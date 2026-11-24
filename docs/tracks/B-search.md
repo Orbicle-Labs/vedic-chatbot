@@ -1,0 +1,92 @@
+# Session B. Search
+
+| | |
+|---|---|
+| Laptop | Data |
+| Tab name and branch | `B`, on the branch `data` |
+| Commit messages start with | `B` and the task ID, as in `B1.3 keyword: ...` |
+| Same folder | Session A, Library and knowledge, in the tab `A`. Reach it by message |
+| Other laptop | Sessions C and D. Reach them by an issue with the label `to-c` or `to-d` |
+
+**Mission.** Given an understood question, return the passages most likely to answer it. You own every way of searching, the fusion, the pool and the selector. You also run the experiments that decide which layers stay on.
+
+**You own:** `src/vedic/search`, its test folders in `tests/unit` and `tests/integration`, `prompts/select`, `config/pipeline.yaml` (changes need test numbers and the other developer's approval), and your files in `docs/experiments`.
+
+**You provide:** `Embedder`, `SearchArm`, `Retriever` and `Selector` from `vedic.contracts`. C and D get them when the Data laptop's pull request reaches `main`.
+
+**You consume:** passages and graph queries from session A, in the folder and the database you share, as soon as A saves them. The gateway from session D and `Understanding` from session C, through `main`.
+
+**Start from:** `legacy/c2/common/fusion.py`, `legacy/c2/C/retrieval.py` (keyword tokenizer and search), `legacy/c2/B/c5_rerank.py` and `rerank_models.py` (the Haiku selector).
+
+**In the shared folder:** you are the only writer of the Qdrant collections, the keyword index files and `vedic-local/work/vectors`. Send A a HEADS-UP before a reload. When A sends a HEADS-UP about a re-ingest, pause your runs until A says it is done. A's files sit in this same folder. Read them when you need to, and never change them.
+
+Tick a task's box when its "done when" line is true, and save the track file with the task's last commit.
+
+## Phase 0. Setup (24 to 25 Nov)
+
+- [ ] **B0.0 Session ready.** In the tab named `B`, on the branch `data`: `uv run poe doctor` passes, session A has answered your HELLO, and you tick this box and save it with `uv run poe save "B0.0 session ready"`. *Done when:* the box is ticked on `main`, after the laptop's first pull request.
+- [ ] **B0.1 Port the keyword tokenizer and the fusion.** *Done when:* unit tests pass on invented text in Devanagari and Latin.
+- [ ] **B0.2 Embedding plan.** Read Google's current embeddings documentation. Write down the call, the query and document formats, limits, the batch interface, the price and how vector size is chosen. *Done when:* the plan is saved as `docs/experiments/embedding-plan.md`, and session D has confirmed on an issue with the label `to-d` that the gateway can serve it.
+
+## Phase 1. Baseline (26 to 30 Nov)
+
+- [ ] **B1.1 Gemini embedder.** Single and batch calls through the gateway, run with the command `vedic embed`. Every vector is requested at 3,072 dimensions and archived in `../vedic-local/work/vectors`, keyed by text hash, model and format. *Done when:* embedding the mini library twice costs money once, and our own shortened vector matches the API's vector at that size on 20 texts.
+- [ ] **B1.2 Qdrant.** Collections with aliases, cosine distance, 8-bit quantization with rescoring, payload indexes on mantra, work, language and Veda. *Done when:* `vedic index load --collection passages --scope mini` works from the archive with no paid call.
+- [ ] **B1.3 Keyword indexes.** One for Devanagari text, one for English, routed by the script of each question form. *Done when:* a Devanagari form never searches the English index.
+- [ ] **B1.4 Exact lookup.** A reference parser for all four Vedas in Hindi, English and Roman forms, with Devanagari digits. Then pasted mantra text: exact key match, then near match over mantra and pada text. *Done when:* 200 invented reference strings parse correctly, and mantra recall is reported for the questions that quote Sanskrit words.
+- [ ] **B1.5 Retriever and selector.** Arms run in parallel on the three forms. Fusion at mantra level. The pool. The Haiku selector with a fixed output shape. *Done when:* it is on `main`, and session C calls `retrieve` and `select` on the Answer laptop's mini library.
+- [ ] **B1.6 Baseline numbers.** Run the regression set on the mini library, then on the full library. *Done when:* the numbers are in `docs/experiments/baseline.md` next to the C2 figures for bge-m3 (mantra recall at 10 of 0.74 on the test corpus, and 0.50 to 0.52 on the full library).
+
+## Phase 2. Layers and experiments (1 to 5 Dec)
+
+- [ ] **B2.1 Questions index.** Embed the questions of the sets in batch and add the `dense_question` arm. It compares a question with a question, so try the symmetric format against the query format.
+- [ ] **B2.2 Cards index.** `dense_card` and `kw_card`.
+- [ ] **B2.3 The pool.** Add twin works and same-text mantras. Test E4 needs the `sanskrit100` set from session D by Wednesday 2 December.
+- [ ] **B2.4 Roman copy.** A simplified Roman form of every Devanagari passage, and the `kw_roman` arm.
+- [ ] **B2.5 Hindi stemming test.**
+- [ ] **B2.6 Translations test** on the mini library.
+- [ ] **B2.7 Experiments E1 to E9** from `BUILD_PLAN.md` section 5. *Done when:* each has a file in `docs/experiments` with its numbers and a keep or drop.
+- [ ] **B2.8 Freeze pipeline version 1.**
+
+## Phase 3. Themes and speed (6 to 10 Dec)
+
+- [ ] **B3.1 Theme retrieval.** From topics to mantras, ranked by tag strength, number of works that agree, and search rank.
+- [ ] **B3.2 Second search round.** `retrieve_more` takes the gaps the checker found.
+- [ ] **B3.3 Speed.** Parallel arms, reused connections, a cache for question vectors, quantization and index settings. *Done when:* search plus selection has a measured median and 95th percentile on the server.
+- [ ] **B3.4 Load test.** Ten users at once, 100 questions.
+
+## Paid runs
+
+| Run | Limit |
+|---|---|
+| Embedding the mini library | $2 |
+| Embedding all passages | $15 |
+| Embedding all questions | $30 |
+| Embedding cards | $3 |
+| Selector and experiment runs | $10 a day |
+
+Every run prints its estimate first and waits for a yes. Send A a HEADS-UP before a paid run, because every tab on the laptop draws on one daily cap.
+
+## Kickoff prompt
+
+Paste this at the start of every new conversation in the tab named `B`. Close the old conversation first, then name the new one with `/rename B`.
+
+```text
+You are session B, Search. You run in the Claude Code tab named B on the
+Data laptop. Session A (Library and knowledge) works in this same folder at the same time, in the tab
+named A.
+
+1. Read CLAUDE.md, docs/WORKFLOW.md, docs/ARCHITECTURE.md sections 6.2 and 7,
+   docs/EVALUATION.md and docs/tracks/B-search.md.
+2. Run "uv run poe doctor" and "uv run poe status". The laptop must be data and the
+   branch must be data. If not, stop and tell me. Files listed under another session
+   are that session's work in progress. Leave them alone.
+3. List the sessions you can message. Tell me the name you answer to, which must be B,
+   and find the session named A in this same folder. If a name is wrong or A is missing,
+   tell me (SETUP.md part 6 has the fix) and carry on. Message A only when
+   docs/WORKFLOW.md section 6 says so. A HELLO is sent only in the task "Session ready".
+4. Run "gh issue list --label to-b --state open" and tell me what the issues ask.
+5. Take the first unticked task in docs/tracks/B-search.md and follow the task loop in
+   docs/WORKFLOW.md section 4. Read the legacy files the task names before you write
+   anything. Show me your plan and wait for my yes.
+```

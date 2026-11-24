@@ -1,0 +1,107 @@
+[project]
+name = "vedic"
+version = "0.0.1"
+description = "Question answering over the Vedic library, with references for every answer"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "alembic>=1.13",
+    "anthropic>=0.40",
+    "bm25s>=0.2",
+    "fastapi>=0.115",
+    "google-genai>=1.0",
+    "httpx>=0.27",
+    "indic-transliteration>=2.3",
+    "numpy>=2.1",
+    "pandas>=2.2",
+    "psycopg[binary]>=3.2",
+    "pyarrow>=17.0",
+    "pydantic>=2.8",
+    "pydantic-settings>=2.4",
+    "python-calamine>=0.2",
+    "pyyaml>=6.0",
+    "qdrant-client>=1.11",
+    "rapidfuzz>=3.9",
+    "sqlalchemy>=2.0",
+    "structlog>=24.4",
+    "tenacity>=9.0",
+    "typer>=0.12",
+    "uvicorn[standard]>=0.30",
+]
+
+[project.scripts]
+vedic = "vedic.cli:app"
+
+[dependency-groups]
+dev = [
+    "mypy>=1.11",
+    "poethepoet>=0.29",
+    "pytest>=8.0",
+    "pytest-asyncio>=0.24",
+    "ruff>=0.6",
+    "types-pyyaml>=6.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/vedic"]
+
+# ---------------------------------------------------------------- tools
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+src = ["src", "tests"]
+extend-exclude = ["legacy", "web"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+# Devanagari and other Indic letters are expected in strings and comments.
+ignore = ["RUF001", "RUF002", "RUF003"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["vedic"]
+
+[tool.mypy]
+python_version = "3.13"
+strict = true
+files = ["src", "scripts"]
+mypy_path = ["scripts"]  # the scripts import each other by plain name
+plugins = ["pydantic.mypy"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+markers = [
+    "data: needs the real library in ../vedic-local (never runs in CI)",
+    "paid: makes paid API calls (never runs in CI)",
+]
+addopts = "-q --import-mode=importlib -m 'not data and not paid'"
+
+# ---------------------------------------------------------------- tasks
+# Run with: uv run poe <task>
+
+[tool.poe.tasks]
+fmt = [{ cmd = "ruff format ." }, { cmd = "ruff check --fix ." }]
+lint = [{ cmd = "ruff format --check ." }, { cmd = "ruff check ." }]
+types = "mypy"
+test = "pytest"
+guard = "python scripts/guard_repo.py"
+check = ["lint", "types", "test", "guard"]
+up = "docker compose --env-file ../vedic-secrets/.env -f infra/docker-compose.yml up -d --wait"
+down = "docker compose --env-file ../vedic-secrets/.env -f infra/docker-compose.yml down"
+migrate = "alembic upgrade head"
+doctor = "vedic doctor"
+# One folder, several sessions. See docs/WORKFLOW.md.
+laptop = "python scripts/laptop.py init"
+status = "python scripts/laptop.py status"
+mine = "python scripts/laptop.py mine"
+save = "python scripts/laptop.py save"
+review = "python scripts/laptop.py review"
+sync = "python scripts/laptop.py sync"
+# On the server only: take the latest main and its packages.
+update = [{ cmd = "git pull --ff-only" }, { cmd = "uv sync" }]
+api = "uvicorn vedic.api.app:app --reload --port 8000"

@@ -1,0 +1,45 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+*.egg-info/
+dist/
+build/
+
+# Secrets. Real keys live in ../vedic-secrets/.env, outside this repo.
+.env
+.env.*
+!.env.example
+
+# Personal Claude Code files
+CLAUDE.local.md
+.claude/settings.local.json
+.claude/worktrees/
+
+# Library data and anything derived from it. It lives in ../vedic-local.
+*.xlsx
+*.xls
+*.parquet
+*.npy
+*.npz
+*.dump
+*.snapshot
+*.sqlite
+*.db
+/local/
+/data/
+/work/
+/reports/
+
+# Web
+node_modules/
+web/dist/
+
+# OS and editors
+.DS_Store
+Thumbs.db
+*.log
+.idea/

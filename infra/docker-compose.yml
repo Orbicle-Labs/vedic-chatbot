@@ -1,0 +1,37 @@
+# Local services for one laptop: Postgres and Qdrant.
+#   uv run poe up      start
+#   uv run poe down    stop (data stays in the named volumes)
+#
+# Both ports listen on this machine only. The password comes from ../vedic-secrets/.env.
+
+name: vedic
+
+services:
+  postgres:
+    image: ${VEDIC_POSTGRES_IMAGE:-postgres:17}
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: vedic
+      POSTGRES_DB: vedic
+      POSTGRES_PASSWORD: ${VEDIC_PG_PASSWORD:?Set VEDIC_PG_PASSWORD in ../vedic-secrets/.env}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - vedic_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vedic -d vedic"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  qdrant:
+    image: ${VEDIC_QDRANT_IMAGE:-qdrant/qdrant:latest}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6333:6333"
+    volumes:
+      - vedic_qdrant:/qdrant/storage
+
+volumes:
+  vedic_pgdata:
+  vedic_qdrant:

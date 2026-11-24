@@ -1,0 +1,64 @@
+# Who is asked to approve what. There are two developers:
+#   LEAD     drives sessions C and D on the Answer laptop, on the branch answer
+#   SECOND   drives sessions A and B, and X, on the Data laptop, on the branch data
+#
+# In SETUP part 7 session D replaces LEAD and SECOND with the two GitHub user names, each
+# written with an @ in front, and removes the leading "# " from every rule line below.
+# The last matching line wins, so the specific lines come after the general ones.
+#
+# A pull request comes from one laptop and carries the work of its tabs. GitHub then asks
+# the other developer whenever it touches one of their lines below. That is the same list
+# that "uv run poe status" prints under "needs the other developer's approval".
+#
+# Shared files: the developer at the other laptop approves.
+# /CLAUDE.md                     LEAD SECOND
+# /SETUP.md                      LEAD SECOND
+# /README.md                     LEAD SECOND
+# /pyproject.toml                LEAD SECOND
+# /uv.lock                       LEAD SECOND
+# /src/vedic/cli.py              LEAD SECOND
+# /src/vedic/contracts/          LEAD SECOND
+# /src/vedic/core/               LEAD SECOND
+# /migrations/                   LEAD SECOND
+# /config/                       LEAD SECOND
+# /docs/                         LEAD SECOND
+# /scripts/                      LEAD SECOND
+# /legacy/                       LEAD SECOND
+# /.claude/                      LEAD SECOND
+# /.github/                      LEAD SECOND
+# /.githooks/                    LEAD SECOND
+#
+# Sessions A, B and X: the Data laptop
+# /src/vedic/library/            SECOND
+# /src/vedic/knowledge/          SECOND
+# /src/vedic/db/                 SECOND
+# /src/vedic/search/             SECOND
+# /tests/unit/library/           SECOND
+# /tests/unit/knowledge/         SECOND
+# /tests/unit/db/                SECOND
+# /tests/unit/search/            SECOND
+# /web/                          SECOND
+# /docs/tracks/A-library.md      SECOND
+# /docs/tracks/B-search.md       SECOND
+# /docs/tracks/E-extras.md       SECOND
+# /docs/experiments/             SECOND
+#
+# Sessions C and D: the Answer laptop. Session C reviews every prompt, so all of
+# /prompts/ asks the lead, also for the prompt folders that sessions A and B own.
+# /src/vedic/answer/             LEAD
+# /prompts/                      LEAD
+# /src/vedic/llm/                LEAD
+# /src/vedic/api/                LEAD
+# /src/vedic/guard/              LEAD
+# /src/vedic/ops/                LEAD
+# /src/vedic/evals/              LEAD
+# /tests/unit/answer/            LEAD
+# /tests/unit/llm/               LEAD
+# /tests/unit/api/               LEAD
+# /tests/unit/guard/             LEAD
+# /tests/unit/ops/               LEAD
+# /tests/unit/evals/             LEAD
+# /evals/                        LEAD
+# /infra/                        LEAD
+# /docs/tracks/C-answer.md       LEAD
+# /docs/tracks/D-quality-platform.md  LEAD

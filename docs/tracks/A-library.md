@@ -1,0 +1,95 @@
+# Session A. Library and knowledge
+
+| | |
+|---|---|
+| Laptop | Data |
+| Tab name and branch | `A`, on the branch `data` |
+| Commit messages start with | `A` and the task ID, as in `A1.2 ingest: ...` |
+| Same folder | Session B, Search, in the tab `B`. Reach it by message |
+| Other laptop | Sessions C and D. Reach them by an issue with the label `to-c` or `to-d` |
+
+**Mission.** Turn the Excel export into clean, linked tables, then build the knowledge on top: word index, dictionary, topics, study cards and question-and-answer sets. Every other session reads what you build.
+
+**You own:** `src/vedic/library`, `src/vedic/knowledge`, `src/vedic/db`, their test folders in `tests/unit` and `tests/integration`, `prompts/sets`, `prompts/cards`, `prompts/topic_list`, `config/tables.yaml` and `config/taxonomy`. You also write the migrations for `lib` and `kb`. A migration is a shared file, so take the turn and save it by name.
+
+**You provide:** the `lib` and `kb` tables, and the query functions in `vedic.db` that B and C call. Nobody else writes SQL against your tables. B gets them at once, in the folder and the database you share. C and D get them when the Data laptop's pull request reaches `main`.
+
+**You consume:** the gateway from session D, through `main`.
+
+**Start from:** `legacy/c2/common` (loader, text rules, chunker, mantra groups), `legacy/c2/D` (set generation and filters), `legacy/c2/c2_config.yaml` (the column map for every work). Port, do not rewrite.
+
+**In the shared folder:** you are the only writer of the schemas `lib` and `kb`. Send B a HEADS-UP before a re-ingest, a rebuild or a migration. B's files sit in this same folder. Read them when you need to, and never change them.
+
+Tick a task's box when its "done when" line is true, and save the track file with the task's last commit.
+
+## Phase 0. Setup (24 to 25 Nov)
+
+- [ ] **A0.0 Session ready.** In the tab named `A`, on the branch `data`: `uv run poe doctor` passes, session B has answered your HELLO, and you tick this box and save it with `uv run poe save "A0.0 session ready"`. *Done when:* the box is ticked on `main`, after the laptop's first pull request.
+- [ ] **A0.1 Port the loader and text rules.** Excel reading, filler cells, cleaning. Move the per-work column map into `config/tables.yaml`. *Done when:* the cleaning rules have unit tests on invented rows.
+- [ ] **A0.2 Port the chunker and the mantra key.** Change the size target from tokens to characters, about 500. *Done when:* the same input always gives the same passages and IDs.
+- [ ] **A0.3 Draft the `lib` schema** from ARCHITECTURE 4.2. Agree it with B by message, and bring it to the architecture review for C and D.
+
+## Phase 1. Foundation (26 to 30 Nov)
+
+- [ ] **A1.1 Schema.** Migrations and models for `mantras`, `works`, `records`, `sections`, `passages`, `data_issues`, `ingest_runs`. Take the migration turn first. *Done when:* `uv run poe migrate` builds them on an empty database.
+- [ ] **A1.2 Ingest.** `vedic lib ingest` loads all 155 files, every language. *Done when:* 20,380 mantras and 208,521 records are loaded, and a second run changes nothing.
+- [ ] **A1.3 Issues and the work list.** Occurrence numbers for repeated references. Flags for the unclear, missing and unreadable rows. Each work gets its language, status, twin and series. *Done when:* `data_issues` matches the 821 rows of `data-issues.csv`, the nine Sanskrit works each point to their Hindi twin, and the five Hindi Rigveda works form one series.
+- [ ] **A1.4 Passages.** `vedic lib passages` cuts records at column boundaries first, then at sentence ends. No header in the text. *Done when:* every passage is an exact substring of its record at the stored position, and a second run gives identical IDs.
+- [ ] **A1.5 Structure.** Same-text groups, coverage per work, neighbours. *Done when:* 2,755 mantras sit in a same-text group, as C2 found.
+- [ ] **A1.6 Mini and full builds.** `vedic lib build --scope mini` and `--scope full`, plus `vedic lib fingerprint`, which prints one line made from every passage ID. *Done when:* session D builds the mini library on the Answer laptop from merged code in under ten minutes, and its fingerprint equals yours.
+- [ ] **A1.7 Question-and-answer sets.** Port the C2 generator to the gateway's batch interface, as the command `vedic gen sets`. Pilot on 2,000 passages, give the lead the report, then run the bulk on the lead's yes. *Done when:* `kb.qa_sets` holds sets for every searched passage with its three check flags, and a second run skips finished passages.
+
+## Phase 2. Knowledge layers (1 to 5 Dec)
+
+- [ ] **A2.1 Pada word index.** *Done when:* every mantra's words are in `pada_words` with a search key.
+- [ ] **A2.2 Word-meaning dictionary.** One parser profile per work, starting with the five largest. *Done when:* for each accepted profile, a human has checked 300 sampled entries and at least 95% are right. Works that cannot be parsed reliably are listed and skipped. Session X takes the profiles after the first five, as task X5.1.
+- [ ] **A2.3 Topic list version 1.** Opus drafts 300 to 500 topics in two or three levels from the subject lines. Export a sheet for the scholars and import their edits. *Done when:* the list is versioned in `config/taxonomy`.
+- [ ] **A2.4 Study cards.** The command `vedic gen cards`. Pilot on 500 mantras, the lead reads 20, then all 20,380. *Done when:* every teaching point's quote is found word for word in the passage it names, and every topic is in the list.
+- [ ] **A2.5 Topic tags.** *Done when:* `mantra_topics` is filled from cards and subject lines, with evidence passages.
+- [ ] **A2.6 Graph queries.** `commentaries_for`, `twin_passages`, `same_text_mantras`, `series_for`, `mantras_for_topics`, `coverage`. *Done when:* B and C use them with no SQL of their own.
+- [ ] **A2.7 Translation sample for test E7.** Hindi and English search-only copies of the mini library's passages.
+- [ ] **A2.8 Fresh export**, if the data owner sends one.
+
+## Phase 3. Deep path support and freeze (6 to 10 Dec)
+
+- [ ] **A3.1 Theme drafts.** With session C, run the deep path on the top 50 themes on the server and store the results as drafts for the committee. Agree the command and the day with C through an issue.
+- [ ] **A3.2 Data fixes** from the society's answers: names, the two author pairs, Yajurveda 25/47 and 25/48, the anthology rows.
+- [ ] **A3.3 Display names and the approved work list** applied.
+- [ ] **A3.4 Freeze the library as version 1.** Dump, snapshot, and a line in `docs/VERSIONS.md`.
+
+## Paid runs
+
+| Run | Limit |
+|---|---|
+| Sets pilot | $2 |
+| Sets bulk | $95 |
+| Topic list | $10 |
+| Cards pilot | $5 |
+| Cards bulk | $170 |
+| Translation sample | $3 |
+
+Every run prints its estimate first and waits for a yes. Send B a HEADS-UP before a paid run, because every tab on the laptop draws on one daily cap.
+
+## Kickoff prompt
+
+Paste this at the start of every new conversation in the tab named `A`. Close the old conversation first, then name the new one with `/rename A`.
+
+```text
+You are session A, Library and knowledge. You run in the Claude Code tab named A on the
+Data laptop. Session B (Search) works in this same folder at the same time, in the tab
+named B.
+
+1. Read CLAUDE.md, docs/WORKFLOW.md, docs/ARCHITECTURE.md sections 4 and 5,
+   docs/DATA_SCOPE.md and docs/tracks/A-library.md.
+2. Run "uv run poe doctor" and "uv run poe status". The laptop must be data and the
+   branch must be data. If not, stop and tell me. Files listed under another session
+   are that session's work in progress. Leave them alone.
+3. List the sessions you can message. Tell me the name you answer to, which must be A,
+   and find the session named B in this same folder. If a name is wrong or B is missing,
+   tell me (SETUP.md part 6 has the fix) and carry on. Message B only when
+   docs/WORKFLOW.md section 6 says so. A HELLO is sent only in the task "Session ready".
+4. Run "gh issue list --label to-a --state open" and tell me what the issues ask.
+5. Take the first unticked task in docs/tracks/A-library.md and follow the task loop in
+   docs/WORKFLOW.md section 4. Read the legacy files the task names before you write
+   anything. Show me your plan and wait for my yes.
+```
