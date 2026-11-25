@@ -24,7 +24,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 
 ## Phase 0. Setup (24 to 25 Nov)
 
-- [ ] **B0.0 Session ready.** In the tab named `B`, on the branch `data`: `uv run poe doctor` passes, session A has answered your HELLO, and you tick this box and save it with `uv run poe save "B0.0 session ready"`. *Done when:* the box is ticked on `main`, after the laptop's first pull request.
+- [x] **B0.0 Session ready.** In the tab named `B`, on the branch `data`: `uv run poe doctor` passes, session A has answered your HELLO, and you tick this box and save it with `uv run poe save "B0.0 session ready"`. *Done when:* the box is ticked on `main`, after the laptop's first pull request.
 - [ ] **B0.1 Port the keyword tokenizer and the fusion.** *Done when:* unit tests pass on invented text in Devanagari and Latin.
 - [ ] **B0.2 Embedding plan.** Read Google's current embeddings documentation. Write down the call, the query and document formats, limits, the batch interface, the price and how vector size is chosen. *Done when:* the plan is saved as `docs/experiments/embedding-plan.md`, and session D has confirmed on an issue with the label `to-d` that the gateway can serve it.
 
