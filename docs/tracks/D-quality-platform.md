@@ -24,7 +24,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 
 ## Phase 0. Setup (24 to 25 Nov)
 
-- [ ] **D0.0 Session ready.** In the tab named `D`, on the branch `answer`: `uv run poe doctor` passes, session C has answered your HELLO, and you tick this box and save it with `uv run poe save "D0.0 session ready"`. *Done when:* the box is ticked on `main`, after the laptop's first pull request.
+- [x] **D0.0 Session ready.** In the tab named `D`, on the branch `answer`: `uv run poe doctor` passes, session C has answered your HELLO, and you tick this box and save it with `uv run poe save "D0.0 session ready"`. *Done when:* the box is ticked on `main`, after the laptop's first pull request.
 - [ ] **D0.1 Model gateway version 0.** This is the most urgent task in the project. One call for Claude by role, one for Gemini embeddings. Model from `config/models.yaml`, prompt from `prompts/`, time limit, retries, cost logged, daily spend cap, and a recorded mode so unit tests never pay. *Done when:* one Haiku call and one embedding call run from a laptop, their cost is logged, and the code is on `main` by Wednesday evening.
 - [ ] **D0.2 CI and hooks.** The kit ships CI and three Git hooks. Prove them on both laptops. *Done when:* a pull request with a failing check cannot be merged, and on both laptops a commit that holds another session's files, a commit on `main` and a push to `main` are refused.
 - [ ] **D0.3 Port the scorer and map the 360 questions** to record and mantra IDs. They already carry `record_id`, `verse_id` and character positions.
