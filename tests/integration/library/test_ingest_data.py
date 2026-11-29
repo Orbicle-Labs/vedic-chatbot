@@ -1,0 +1,93 @@
+"""What `uv run vedic lib ingest` left in the local database. Reads only. Needs the ingest to
+have run twice on the real export, so it never runs in CI.
+
+    uv run vedic lib ingest
+    uv run vedic lib ingest
+    uv run pytest -m data tests/integration/library/test_ingest_data.py -s
+
+Prints counts only, never text.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+
+import pytest
+from sqlalchemy import Connection, func, inspect, select
+from sqlalchemy.exc import OperationalError
+
+from vedic.core.database import get_engine
+from vedic.db import lib_tables as lib
+
+pytestmark = pytest.mark.data
+
+MANTRAS = 20_380
+WORKS = 107
+RECORDS = 208_521  # every data row of every work, each anthology counted once
+NO_SINGLE_MANTRA = 613  # 515 with an unclear Veda, 95 missing, 3 unreadable (DATA_SCOPE 5)
+
+
+@pytest.fixture(scope="module")
+def conn() -> Iterator[Connection]:
+    try:
+        connection = get_engine().connect()
+    except OperationalError:
+        pytest.skip("no database")
+    if not inspect(connection).has_table("records", schema="lib"):
+        connection.close()
+        pytest.skip("migration 0002 is not applied to this database")
+    if not connection.execute(select(func.count()).select_from(lib.records)).scalar_one():
+        connection.close()
+        pytest.skip("nothing ingested yet")
+    yield connection
+    connection.close()
+
+
+def _count(conn: Connection, table: object, *where: object) -> int:
+    stmt = select(func.count()).select_from(table)  # type: ignore[arg-type]
+    for condition in where:
+        stmt = stmt.where(condition)  # type: ignore[arg-type]
+    return int(conn.execute(stmt).scalar_one())
+
+
+def test_every_mantra_work_and_excel_row_is_loaded(conn: Connection) -> None:
+    counts = (
+        _count(conn, lib.mantras),
+        _count(conn, lib.works),
+        _count(conn, lib.records),
+    )
+    print(f"\nmantras {counts[0]:,}, works {counts[1]:,}, records {counts[2]:,}")
+    assert counts == (MANTRAS, WORKS, RECORDS)
+    data_rows = conn.execute(select(func.sum(lib.works.c.data_rows))).scalar_one()
+    assert data_rows == RECORDS
+
+
+def test_the_rows_that_name_no_single_mantra_are_the_ones_the_audit_found(
+    conn: Connection,
+) -> None:
+    flagged = _count(conn, lib.records, lib.records.c.flags.any("no_single_mantra"))
+    unlinked = _count(conn, lib.records, lib.records.c.mantra_id.is_(None))
+    assert flagged == unlinked == NO_SINGLE_MANTRA
+
+
+def test_every_work_language_is_stored_and_only_hi_sa_en_are_searched(conn: Connection) -> None:
+    rows = conn.execute(select(lib.works.c.lang, lib.works.c.searched, lib.works.c.status)).all()
+    searched = {row.lang for row in rows if row.searched}
+    assert searched == {"hi", "sa", "en"}
+    assert len({row.lang for row in rows}) == 10
+    assert [row.status for row in rows if row.status == "excluded"] == ["excluded"]
+
+
+def test_the_latest_run_over_an_unchanged_export_changed_nothing(conn: Connection) -> None:
+    runs = conn.execute(
+        select(lib.ingest_runs.c.run_id, lib.ingest_runs.c.file_hashes, lib.ingest_runs.c.counts)
+        .where(lib.ingest_runs.c.status == "done")
+        .order_by(lib.ingest_runs.c.run_id.desc())
+        .limit(2)
+    ).all()
+    if len(runs) < 2 or runs[0].file_hashes != runs[1].file_hashes:
+        pytest.skip("run the ingest twice on the same export first")
+    latest = runs[0].counts
+    print(f"\nrun {runs[0].run_id}: built {latest['built']}, changed {latest['changed']}")
+    assert latest["built"] == {"mantras": MANTRAS, "works": WORKS, "records": RECORDS}
+    assert set(latest["changed"].values()) == {0}
