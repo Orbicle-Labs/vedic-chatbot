@@ -39,10 +39,11 @@ pool:
 select:
   max_picks: 8
 
-read: # D-56, father and children: what the writer reads besides the selected passages
-  family: record # record: the other passages of each selected passage's record. mantra: every
-  # commentator on the selected passage's mantra. Both are measured before one is kept
-  max_chars: 12000 # all the writer reads, in characters, the selected passages first
+family: # D-56, father and children: what the writer reads besides the selected passages
+  scope: record # record: the other passages of each selected passage's record. mantra: also
+  # every other commentator on its mantra. Both are measured before one is kept
+  max_chars: 16000 # all the writer reads, in characters: the selected passages first, each whole,
+  # then their brothers nearest first, ring by ring (agreed with session C on #59)
 
 normal:
   first_words_target_s: 6

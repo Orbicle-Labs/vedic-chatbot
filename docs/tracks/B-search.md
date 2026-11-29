@@ -40,7 +40,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 ## Phase 2. Layers and experiments (1 to 5 Dec)
 
 - [x] **B2.0 Family settings (D-56, #55).** Two settings in `config/pipeline.yaml`: the family the writer reads around each selected passage (`record` by default, or `mantra`), and the limit on what the writer reads. The names are agreed with session C on an issue with the label `to-c`. The pool and the selector stay as they are. *Done when:* the settings are in `config/pipeline.yaml` with C's written OK, and a test reads them.
-- [x] **B2.9 Who notices a list question (D-54, #55).** Agree with session C whether the understand step or a lookup of B's notices a question that asks for a list by a deity, seer or metre name, or by a word. *Done when:* C's written OK is on an issue, and B's side, if it is a lookup, is built and tested.
+- [ ] **B2.9 Who notices a list question (D-54, #55).** Agree with session C whether the understand step or a lookup of B's notices a question that asks for a list by a deity, seer or metre name, or by a word. *Done when:* C's written OK is on an issue, and B's side, if it is a lookup, is built and tested.
 - [ ] PARKED #12 **B2.1 Questions index.** Embed the questions of the sets in batch and add the `dense_question` arm. It compares a question with a question, so try the symmetric format against the query format.
 - [ ] PARKED #12 **B2.2 Cards index.** `dense_card` and `kw_card`.
 - [ ] **B2.3 The pool.** Add twin works and same-text mantras. Test E4 needs the `sanskrit100` set from session D by Wednesday 2 December.
@@ -156,7 +156,10 @@ named A.
 
 - **Start.** #31 closed and #55 lifted the hold: the lead's decision on `rebuild` (D-53 to D-57) keeps our design and adds three ideas. Synced #54 (1,015 passed). PHASE-START 2 sent to A. #12 still holds every live Gemini call, and no budget is open.
 - **New tasks from #55:** B2.0 (family settings, D-56) and B2.9 (who notices a list question, D-54) go first, because they block C. B2.10 (`human-v0` numbers, D-55) goes last. Asked of C: #59 (B2.0 names) and #60 (B2.9 choice, B proposes a lookup by code).
-- **B2.0 and B2.9 done, agreed with C on C's #56** (which crossed with B's #59 and #60, now closed). B took C's names: `read.family` (`record` or `mantra`) and `read.max_chars: 12000`, now in `config/pipeline.yaml`. `pool.whole_record_max_chars` is dropped: no code read it, and D-56's record reading replaces it. Test: `tests/unit/search/test_pipeline_config.py`. D-54: session C notices a list question by code, with A's name read function, so B builds no lookup. B said OK to C's `Route.LIST` contract change.
+- **B2.0 done, B2.9 decided: settled by C's last word.** Our replies crossed twice: C's #56 against B's #59 and #60. B first took C's names (af8f29b). Then C's closing word on #56, written after it had answered #59 and #60, took B's proposals, and C's code is built on them. So B followed C's last word and said so on #59 and on #60, reopened.
+  - **B2.0:** `family.scope` (`record` or `mantra`) and `family.max_chars: 16000`, filled nearest first, ring by ring, in `config/pipeline.yaml`. C's "OK for B2.0" is on #59. Reader: `vedic.search.family.family_settings()`. Test: `tests/unit/search/test_pipeline_config.py`. `pool.whole_record_max_chars` is dropped; no code read it.
+  - **B2.9:** B builds `vedic.search.lists.parse_list_request(text) -> ListRequest(kind, typed, name)` in C's shape. It notices the list and kind cues by code and asks A's `mantras_listed(kind, text, scope)` (#57) for the stored name. B builds on a fake of A's shape until A saves it.
+  - B said OK to C's `Route.LIST` contract change (turn #58).
 - **Order while C answers:** B2.1 and B2.2 need embeddings (#12) and A's paid sets and cards (#38), so they are parked. B takes B2.3 (the pool with twins and same-text mantras), B2.4 (the Roman copy and `kw_roman`, aimed at the `hi_roman` group's 0.167) and B2.5 (Hindi stemming), which need no paid call.
 
 #### Needs the lead

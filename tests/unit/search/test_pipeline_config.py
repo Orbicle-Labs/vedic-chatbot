@@ -2,14 +2,25 @@
 
 from __future__ import annotations
 
+import pytest
+
 from vedic.core.config import load_config
+from vedic.search.family import family_settings
 
 
-def test_the_read_settings_of_d56_are_there_and_valid() -> None:
-    read = load_config("pipeline")["read"]
-    assert read["family"] in ("record", "mantra")
-    assert isinstance(read["max_chars"], int) and read["max_chars"] > 0
-    assert read == {"family": "record", "max_chars": 12000}  # agreed with session C on #56
+def test_the_family_settings_of_d56_are_as_agreed_with_c() -> None:
+    settings = family_settings()
+    assert (settings.scope, settings.max_chars) == ("record", 16000)  # #59
+
+
+def test_a_wrong_family_scope_fails_loudly() -> None:
+    with pytest.raises(ValueError, match=r"family\.scope"):
+        family_settings({"family": {"scope": "work", "max_chars": 16000}})
+
+
+def test_a_wrong_family_limit_fails_loudly() -> None:
+    with pytest.raises(ValueError, match=r"family\.max_chars"):
+        family_settings({"family": {"scope": "mantra", "max_chars": 0}})
 
 
 def test_the_unused_whole_record_setting_is_gone() -> None:
