@@ -59,7 +59,7 @@ Added by `PHASE-START 3` from the tab `Brain`, after the lead's decision on the 
 - [ ] **C3.11 The list route (D-54).** Mantras by deity, by seer, by metre, and where a word occurs, answered from session A's read functions with no model call: a count, references built from IDs, fixed texts. Built on a fake until A's functions are on `main`. Who notices such a question is agreed with B. Session X is told the events. *Done when:* tests hold it, and D's `exact-v0` can run the list route.
 - [x] **C3.12 ARCHITECTURE in line** with C3.8 to C3.11: the read step and the list route. A shared file: HEADS-UP first, saved by name.
 - [x] **C3.1 Planner.** One Sonnet call: up to five sub-questions, and topics chosen from a shortlist.
-- [ ] **C3.2 Collect and read.** Search per sub-question, add tagged mantras, load whole commentaries up to the token cap.
+- [x] **C3.2 Collect and read.** Search per sub-question, add tagged mantras, load whole commentaries up to the token cap.
 - [ ] **C3.3 Deep writer.**
 - [ ] **C3.4 Second-model check.** Opus checks every sentence. One gap round at most.
 - [ ] **C3.5 Progress events** the page can show. Tell session X through an issue with the label `to-x` when a new event appears.
@@ -303,6 +303,14 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - The same kind of question in Hindi: $0.0028.
     - The nested output shape (`$defs`) is accepted, and no call was cut off at 700 tokens with effort high.
 
+- **Measured: characters per token** (`docs/experiments/token-ratio.md`). Three Haiku calls, under one cent: Hindi 1.34, Sanskrit 1.20, English 2.77. Devanagari costs about twice the tokens of English. `family.max_chars: 16000` is about 12,000 to 13,000 tokens of Hindi.
+- **C3.2 done** (`answer/collect.py`).
+  - B's search runs once per sub-question, all at once.
+  - Tagged mantras join as one more ranking, through a hook that is empty until B's theme retrieval exists (B3.1).
+  - Code chooses up to `deep.max_mantras` mantras by RRF (k = 60), then by works agreeing, then by the order found.
+  - It reads whole records, mantra by mantra, until `deep.max_read_tokens` by a safe estimate. A record that does not fit is left out and never cut.
+  - 7 tests. It runs live with C3.3.
+
 #### Decided without the lead (Phase 3)
 
 - **C3.8: brothers are added nearest first, ring by ring across all selected passages.** B proposed brothers in record order (#59). Nearest first keeps the context next to the selected piece when a long record does not fit. A brother that does not fit closes its side, so a far piece is never read without the near one. Told to B on #59.
@@ -315,4 +323,6 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
 - **C3.11: every list by deity, seer or metre carries the fixed line "Some Atharvaveda mantras are not in this list until their source is checked."** It follows D-59, which the lead left to C to word. A word list does not carry it.
 - **C3.11: a question with a meaning cue never goes to the list route** until B's parser tells a meaning question from a word list (#66).
 - **C3.11: a plain Roman word with no Sanskrit marks is not turned into Devanagari.** Only words in a scheme C can prove, such as IAST, Harvard-Kyoto or ITRANS, are. So "where does the word agni occur" in plain letters goes the normal way. A's loose key still finds deity, seer and metre names in plain Roman letters.
+- **C3.2: tokens are estimated from characters**, as Devanagari divided by 1.2 plus the rest divided by 2.7. These are the measured ratios, rounded to the safe side, so the estimate is never below the real count.
+- **C3.2: the deep path chooses its mantras by code alone** (RRF, then works agreeing, then order found). ARCHITECTURE says "code and Haiku". A Haiku pick can be added if `themes50` shows the code's choice misses mantras.
 
