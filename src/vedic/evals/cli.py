@@ -82,6 +82,12 @@ def refuse(message: str) -> NoReturn:
     raise typer.Exit(2)
 
 
+def wiring_families() -> tuple[str, ...]:
+    from vedic.api.wiring import FAMILIES  # builds nothing: only the names
+
+    return FAMILIES
+
+
 def set_path(name: str) -> Path:
     path = human.questions_path() if name == human.SET_NAME else SETS.get(name) or Path(name)
     if not path.is_file():
@@ -227,12 +233,18 @@ def run(
         bool,
         typer.Option(help="Off only for a run that gives check-v0 its points. Never in history."),
     ] = True,
+    family: Annotated[
+        str,
+        typer.Option(help="D-56's measure: off, record or mantra. Empty: config/pipeline.yaml."),
+    ] = "",
 ) -> None:
     """Run a question set through the pipeline: a trace per question and the measures."""
     if history and invented:
         refuse("an invented run never goes into evals/history.csv")
     if history and not support_check:
         refuse("a run without the support check never goes into evals/history.csv")
+    if family and family not in wiring_families():
+        refuse(f"--family must be one of {', '.join(wiring_families())}")
     path = set_path(set_name)
     questions, part = _pick_part(path, set_name, held_out)
     if limit:
@@ -249,7 +261,9 @@ def run(
         answer: runner.AnswerFn = invented_pipeline
     else:
         try:
-            answer = runner.live_answer(pipeline, scope, support_check=support_check)
+            answer = runner.live_answer(
+                pipeline, scope, support_check=support_check, family=family or None
+            )
         except (runner.NotReady, ValueError) as error:
             typer.echo(f"Not started: {error}.")
             raise typer.Exit(2) from error
@@ -285,6 +299,7 @@ def run(
         scope="none" if invented else scope,
         invented=invented,
         support_check=support_check,
+        family=family or None,
         mode=mode,
         started=started.isoformat(),
         git=version["git"],
