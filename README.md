@@ -11,10 +11,11 @@ Two developers build it. Each runs two Claude Code sessions at the same time, as
 | If you want to | Read |
 |---|---|
 | Set up a laptop and its two tabs | `SETUP.md` |
+| Start a phase, or start the day: the one prompt you paste | `docs/PHASE_PROMPT.md` |
 | Know how the sessions work together, and where every change goes | `docs/WORKFLOW.md` |
 | Understand the design | `docs/ARCHITECTURE.md` |
 | See which session builds what, and when | `docs/BUILD_PLAN.md` |
-| Find a session's tasks and its kickoff prompt | `docs/tracks/` |
+| Find a session's tasks, and its kickoff prompt for manual mode | `docs/tracks/` |
 | Know the rules Claude Code follows | `CLAUDE.md` |
 | Know what was decided and why | `docs/DECISIONS.md` |
 | Know how much data is in the prototype | `docs/DATA_SCOPE.md` |
@@ -32,7 +33,9 @@ C:\vedic\
 | Laptop | Tabs | Branch |
 |---|---|---|
 | Data | `A` Library and knowledge, `B` Search, later `X` Extra packages | `data` |
-| Answer | `C` Answer, `D` Quality and platform | `answer` |
+| Answer | `C` Answer, `D` Quality and platform, `Brain` the lead's own tab | `answer` |
+
+The sessions work in phase mode: you paste one prompt into the lead tab of each laptop, `Brain` on the Answer laptop and `B` on the Data laptop, and they do the whole phase and report at the end.
 
 ## Daily commands
 
@@ -58,3 +61,5 @@ uv run poe laptop data         name the laptop, once: data or answer
 4. Each session edits and saves only its own files. The folder is shared.
 5. Each laptop works on one branch, and nothing sweeps or rewrites the folder.
 6. `main` changes only through a merged pull request.
+
+The rules, the hooks and the checks are guard files. Only the lead's tab saves them.

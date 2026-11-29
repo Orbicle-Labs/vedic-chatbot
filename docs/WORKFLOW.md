@@ -10,6 +10,7 @@ How the work is split, where every change goes, and how the sessions talk to eac
 - **Each session owns its own files.** Tabs in one folder share every file, and neither Git nor Claude Code stops one tab from changing a file that another is working on. So ownership keeps the work apart: every path belongs to one session, a session edits only its own paths, and a commit holds only one session's files. The Git hooks check this on every commit.
 - The tabs on one laptop talk to each other with Claude Code's cross-session messages. The two laptops talk through GitHub.
 - `main` changes in one way only: a pull request from a laptop's branch that passed its checks and was merged on GitHub.
+- **Phase mode is the normal way of working.** The sessions do a whole phase and report at the end. Section 11 has its rules. Sections 4 to 9 describe manual mode, where the developer says yes at each step. Manual mode is for a single task under the developer's eye.
 
 ## 2. Who is where
 
@@ -20,10 +21,11 @@ How the work is split, where every change goes, and how the sessions talk to eac
 | C | Answer | Answer | `C` | `answer` | `src/vedic/answer`, `prompts` |
 | D | Quality and platform | Answer | `D` | `answer` | `src/vedic/llm`, `api`, `guard`, `ops`, `evals`, `evals/`, `infra` |
 | X | Extra packages | Data, from 1 December | `X` | `data` | `web` |
+| L | The lead's tab | Answer | `Brain` | `answer` | The guard files |
 
 The full map of who owns which path is in `CLAUDE.md`. The hooks read the same map from `scripts/owners.py`. A test belongs to the session that owns the code it tests: `tests/unit/search/` is session B's.
 
-The lead sits at the Answer laptop. A, B, C and D are the four core sessions. X is explained in `tracks/E-extras.md`.
+The lead sits at the Answer laptop. A, B, C and D are the four core sessions. X is explained in `tracks/E-extras.md`. L is the lead's own tab. It writes no product code. Section 11 and `tracks/L-lead.md` explain it.
 
 Why this pairing: A hands its tables straight to B, and C hands its pipeline straight to D. The closest partners sit on the same laptop and can message each other. What crosses between the laptops is small and fixed: the contracts, the model gateway and the retriever.
 
@@ -37,7 +39,7 @@ C:\vedic\
 ```
 
 - One VS Code window on `vedic-chatbot`. One Claude Code tab per session, named with the session's letter.
-- One live conversation per session. Start each task in a fresh conversation. Close the old one first, then name the new one, because two live conversations cannot hold the same name.
+- One live conversation per session. Start a fresh one each day in phase mode, and for each task in manual mode. Close the old one first, then name the new one, because two live conversations cannot hold the same name.
 - The folder is always on the laptop's branch. Nobody switches branches. Nobody creates a second checkout or a worktree.
 - `uv run poe laptop data` (or `answer`) names the laptop once. It creates the branch from `main` and turns the Git hooks on. `SETUP.md` part 5 has the steps.
 
@@ -130,7 +132,7 @@ How a sync goes:
 4. `sync` installs packages when `uv.lock` changed, and says so when a migration arrived. Apply a migration with `uv run poe migrate`.
 5. The tab sends MERGED with what is new. Each tab re-reads the files it depends on.
 
-If Git reports a conflict, every tab stops. The session that owns a conflicted file resolves it. For a shared file the two developers decide. Then `git add <those files>` and `git commit --no-edit`. To go back instead: `git merge --abort`.
+If Git reports a conflict, every tab stops. The session that owns a conflicted file resolves it. For a shared file the two developers decide. Then `git add <those files>` and `git commit --no-edit`. To go back instead: `uv run poe sync --abort`.
 
 ### Six rules that keep two tabs apart
 
@@ -161,13 +163,15 @@ If Git reports a conflict, every tab stops. The session that owns a conflicted f
 
 It writes the result as a comment on the pull request that starts with "Cross-check by session B of session A's commits, up to 1a2b3c4:" and messages back OK or the findings. It never edits the other session's files. The other tab is the right reviewer because it did not write the code, and it is the session that uses what the author builds.
 
-With three tabs, A and B check each other and X is checked by whichever is free. If only one tab is open, the developer opens a second one for the check.
+With three tabs, A and B check each other and X is checked by whichever is free. The commits of the lead's tab are checked by one working tab. If only one tab is open, the developer opens a second one for the check.
 
-**Shared files.** No session owns these: `src/vedic/contracts`, `src/vedic/core`, `src/vedic/cli.py`, `migrations`, `pyproject.toml`, `uv.lock`, `CLAUDE.md`, `SETUP.md`, `README.md`, `.claude`, `.github`, `.githooks`, `scripts`, `legacy` and `docs`. The rule for changing one:
+**Shared files.** No session owns these: `src/vedic/contracts`, `src/vedic/core`, `src/vedic/cli.py`, `migrations`, `pyproject.toml`, `uv.lock`, `SETUP.md`, `README.md`, `legacy`, and `docs` except the two guard files in it. The rule for changing one:
 
 1. Tell the developer and send the other tab a HEADS-UP that names the file.
 2. Make the change and save it at once, by name, in a commit of its own. Format a shared Python file by name first: `uv run ruff format <file>`.
 3. Tell the other tab it is saved.
+
+**Guard files.** `CLAUDE.md`, `.claude`, `.githooks`, `.github`, `scripts`, `docs/WORKFLOW.md` and `docs/PHASE_PROMPT.md` hold the rules, the hooks and the checks. They belong to session L, the lead's tab, and the commit hook refuses them from every other session. Section 11 says how a session asks for a change.
 
 **What needs the other developer's approval.** `uv run poe status` lists these under "needs the other developer's approval":
 
@@ -200,7 +204,7 @@ To take a turn: list the open issues with the label. If one is open, wait for it
 
 Claude Code can send a text message from one session to another session of the same person on the same machine. Nothing has to be switched on. `SETUP.md` gives the version needed.
 
-**Finding the other tab.** Each tab is named with its session letter. A session lists the sessions it can message and picks the one named `B`. The list also shows each session's folder, so a session from another project cannot be mistaken for it. A developer can type `@B` in a prompt.
+**Finding the other tab.** Each tab is named with its session letter, and the lead's tab is named `Brain`. A session lists the sessions it can message and picks the one named `B`. The list shows names and not folders. So close every old tab of this project: two tabs with one name cannot be told apart. A developer can type `@B` in a prompt.
 
 **Six kinds of message.** The first word says which.
 
@@ -247,7 +251,7 @@ Cross-session messages reach only a developer's own sessions. They do not reach 
 | A comment on a pull request | Anything about that pull request |
 | The 10:00 call | Decisions, turns, paid runs, the plan for the day |
 
-**Issues.** Each session has a label: `to-a`, `to-b`, `to-c`, `to-d`, `to-x`.
+**Issues.** Each session has a label: `to-a`, `to-b`, `to-c`, `to-d`, `to-x`. The label `to-l` is for the lead: what a session has parked for a person, and a wish to change a guard file.
 
 ```text
 gh issue create --label to-c --title "NEED from B: the Understanding fields B may rely on" --body "..."
@@ -289,6 +293,8 @@ Everything in the folder is shared, and so are the services. Each shared thing h
 
 ## 9. The developer's routine
 
+This section describes manual mode. In phase mode a session stops for none of these. The list "What still waits for a person" in section 11 takes the place of the table below, and `docs/PHASE_PROMPT.md` says what the developer does each day.
+
 **Where a session stops and waits for you.**
 
 | Stop point | What you do |
@@ -307,7 +313,7 @@ Everything in the folder is shared, and so are the services. Each shared thing h
 - Answer the tab that has waited longer first. A waiting tab costs nothing. A tab building on a wrong plan costs an hour.
 - Give each tab work in its own files. If both need the same shared file in the same hour, you decide who goes first.
 - Merges, syncs and paid runs are always your decision. No session and no message can take them for you.
-- Use Manual mode on the first day. When the flow feels safe, use "Edit automatically" or Auto, the same in every tab. Never use the mode that skips permissions. It removes the safety prompts, and Claude Code then holds messages from normal sessions for an approval that the VS Code panel cannot show.
+- Use Auto mode, the same in every tab. Never use the mode that skips permissions. It removes the safety prompts, and Claude Code then holds messages from normal sessions for an approval that the VS Code panel cannot show.
 
 **The day.**
 
@@ -330,7 +336,10 @@ Everything in the folder is shared, and so are the services. Each shared thing h
 | The hook says this laptop works on another branch | Somebody switched branches. Save nothing. Tell the developer, who switches back with `git switch data` when every tab is idle |
 | The hook refuses a commit on `main` or a push to `main` | Correct. `main` changes only by a merged pull request |
 | `uv run poe sync` says changes are still open | It lists them by session. Each tab saves its own, then sync again |
-| `uv run poe sync` reports a conflict | Every tab stops. The owner of the file resolves it. For a shared file the two developers decide. Then `git add <files>` and `git commit --no-edit`, or `git merge --abort` |
+| `uv run poe sync` reports a conflict | Every tab stops. The owner of the file resolves it. For a shared file the two developers decide. Then `git add <files>` and `git commit --no-edit`, or `uv run poe sync --abort` to go back |
+| The hook says the commit holds guard files | Only the lead's tab saves a guard file. Leave it out of the commit, write the change you want under "Needs the lead", and open an issue with the label `to-l` |
+| A tab stands still and its dot is blue | A permission prompt is open in that tab. It ran a command from the "ask" list. Click yes or no. In a phase, then tell the tab to park that step |
+| A tab stopped in the middle of a phase | Type `PHASE-START. You are session C.` into it, with its own letter. It goes on from its first unticked task |
 | `uv run poe check` fails in the other session's file | That tab is in the middle of an edit, or its last save was not clean. Tell it. Do not fix it |
 | `uv run poe status` shows one of your files changed, and you did not change it | Stop. Ask the other tab. Look at `git diff <file>` together with the developer |
 | Both tabs need the same shared file | One at a time. The developer decides who goes first. The second waits for "saved" |
@@ -344,39 +353,69 @@ Everything in the folder is shared, and so are the services. Each shared thing h
 
 ## 11. Phase mode
 
-In phase mode the sessions do a whole phase without waiting for the developer at each step. The developer starts the phase, decides what only a person may decide, and checks the result at the end. Sections 1 to 10 stay in force. This section changes only what it names.
+Phase mode is the normal way of working since 29 November. The sessions do a whole phase without waiting for a developer at each step. The developer starts the phase with one prompt, decides what only a person may decide, and reads the result at the end. Sections 1 to 10 stay in force. This section changes only what it names.
 
-**Starting.** The developer opens one named tab per session, sets every tab to Auto mode, and pastes the prompt from `docs/PHASE_PROMPT.md` into one tab on each laptop. That tab is the laptop's lead tab for the phase. It sends every other tab in this folder the message `PHASE-START <number>`. A tab that gets `PHASE-START` from a session in this same folder starts its phase work. No other message starts work. A session on one laptop cannot start a session on the other laptop, so the prompt is pasted once on each laptop.
+**Starting.** On each laptop the developer opens one named tab per session, sets every tab to Auto mode, and pastes the prompt from `docs/PHASE_PROMPT.md` into one tab. That tab is the laptop's lead tab for the phase: the tab `Brain` on the Answer laptop and the tab `B` on the Data laptop. The lead tab sends every other session of its laptop the message `PHASE-START <number>`. A tab starts its phase work when that message comes from a tab of its own laptop, named as in the table of section 2. The developer can also type it. No other message starts work. A session on one laptop cannot start a session on the other laptop, so the prompt is pasted once on each laptop, and again each morning.
 
-**What a session does.** Its unticked tasks from earlier phases first, then its tasks for this phase, in the order of its track file. For each task it follows the task loop of section 4 with one change: it does not wait for a yes on its plan. It writes the plan, and later the result, as a few lines in a "Phase log" at the end of its own track file. At the start of every task it reads the task's text and this section again, because a long conversation forgets.
+**The lead's tab.** Session L is the lead's own tab on the Answer laptop. Its tab name is `Brain`. It has no tasks of its own. In a phase it is the Answer laptop's lead tab. Outside a phase it does what the lead asks. It is the only session that saves a guard file. `tracks/L-lead.md` describes it. The Data laptop has no such tab, so there a working tab leads.
 
-**Landing.** Bringing the laptop's work to `main` is called a landing. Only the lead tab lands. Another tab asks for one with a NEED message. A landing happens when another session waits for a finished task, and in any case once a day before 18:00. There is no landing between 19:00 and 08:00 India time. The steps:
+**What a session does.** Its unticked tasks from earlier phases first, then its tasks for this phase, in the order of its track file. For each task it follows the task loop of section 4 with one change: it waits for no yes. It writes its plan, and later the result, as a few lines in a "Phase log" at the end of its own track file. Before it changes a shared file it still sends the HEADS-UP and waits for the other tab's answer, but not for a developer. At the start of every task it reads the task's text and this section again, because a long conversation forgets. When a task has to wait, the session takes its next task and comes back later. It does not sit and wait, and it does not end its turn with a question to the developer.
 
-1. HEADS-UP to the other tabs. They reach a clean point, save and answer. From then until MERGED they save with `--no-push`.
-2. `uv run poe sync`, then `uv run poe check`, then `uv run poe status`.
-3. If the changes since `main` touch a guard file, stop. Guard files are never merged in phase mode.
-4. `gh pr create --base main`, with the body from the template.
-5. REVIEW to the other tabs. Every tab cross-checks the others' commits as in section 5 and names the last commit it read.
-6. Wait for the check on GitHub with `gh pr checks --watch`.
-7. Merge only when the check is green and every cross-check names the head commit: `gh pr merge <number> --merge --match-head-commit <full commit ID>`. If GitHub says the head has changed, cross-check the new commits and try again.
-8. MERGED to the other tabs. Then, in the same hour, open a bus issue for the sessions on the other laptop that are affected by any shared file, any file in `config`, any prompt, or any file of theirs in the merge. Say what changed and in which pull request.
+**Ask, decide or park.** A session that is unsure takes the first of these that fits.
 
-If the check is red, the session that owns the failing code fixes it. If it is red twice for the same reason, the landing stops and goes under "Needs the lead".
+1. *Ask the owner.* `TEAM.md` says who knows what. Ask a tab in this folder by message, and a session on the other laptop by an issue with its label. An answer about that session's own files and tasks can be relied on. Ask the lead tab when you do not know whom to ask. Go on with other work until the answer comes.
+2. *Decide and write it down.* If the plan gives a default (`BUILD_PLAN.md` section 9, `ARCHITECTURE.md` section 15), or the choice lies inside your own files and can be changed later, decide. Write the choice and the reason under "Decided without the lead" in your phase log.
+3. *Park it.* If it is on the list "What still waits for a person", write it under "Needs the lead" in your phase log, open an issue with the label `to-l` titled "For the lead: ...", and go on with other work.
 
-In phase mode the other developer's approval from section 5 is replaced by the check on GitHub, the cross-check, the bus notice, and the developers' review at the end of the phase. The three turns of section 5 stay as they are.
+Where a task says "agree with", "at the review" or "bring it to the review": do the work, get the other session's written OK by message or on an issue, tick the box, and list it under "Decided without the lead". Where a "done when" line needs a person's eyes or marks, such as labels, a sample to check or the scholars' sheets: do everything a session can do, say in the result that no person has checked it, leave the box unticked, and park the part that needs the person. Tasks that build on it go on with the unchecked version.
 
-**Guard files** hold the rules and the money settings: `CLAUDE.md`, `.claude`, `.githooks`, `.github`, `scripts`, `docs/WORKFLOW.md`, `docs/PHASE_PROMPT.md`, `config/models.yaml` and `config/app.yaml`. A session never changes them in phase mode. It writes the change it wants under "Needs the lead". A session also never loosens a check, a test or a rule to make something pass.
+**Money.** The line `BUDGET` in the phase prompt is the lead's yes for the paid runs of this phase on this laptop, up to that many US dollars in total. With no such line the budget is 0. The lead tab passes the budget on in `PHASE-START` and keeps the count. A session runs a paid job only when all of these are true:
 
-**The bus between the laptops** is GitHub issues with the labels `to-a` to `to-x`, as in section 7. A working session reads the labels of every session on its laptop at the start of each task, after each landing and after each sync. If an issue is for a tab that is idle, it passes it on by message. A session may act on a request from the other laptop when the work lies inside its own files and its own tasks of this phase. It answers on the issue and closes it when the matter is done. A session that waits for the other laptop takes its next task. It does not sit and wait.
+- The job is in the "Paid runs" table of its track file, and its estimate is within the limit written there.
+- It is not a bulk run that the track file gives to the lead's yes. The bulk runs of sets and cards always wait for the lead, who reads the pilot report first.
+- The job has printed its item count, its token estimate and its cost estimate.
+- The lead tab has answered `ANSWER: go` to a `NEED: paid run` message that names the command and the estimate. The lead tab says go only while the estimates it has let through stay within the budget, and it writes each one in its phase log.
+- The command carries the estimate as its ceiling, `--max-usd`, so that it stops by itself above it.
 
-**What still waits for a person.** The session does not do these. It writes each one under "Needs the lead" in its phase log, opens an issue titled "For the lead: ...", and goes on with other work:
+Afterwards the session writes the real cost in its phase log and tells the lead tab. A job that does not pass is parked: the session writes down the exact command, the item count and the estimate, and goes on. Single model calls in tests and single questions through `vedic answer` stay within the daily limits in the track files and are not counted. The gateway's daily cap in `config/app.yaml` is the hard stop in code. No session raises it.
 
-- A paid run: `vedic gen`, `vedic embed`, `vedic eval`, or anything it estimates above 1 US dollar. It prepares the run and writes down the exact command, the item count and the cost estimate.
-- Any other command that the shared settings ask the developer about, such as adding a package.
+**Landing.** Bringing the laptop's work to `main` is called a landing. Only the lead tab lands. Another tab asks for one with a NEED message. A landing happens at once when a finished task is something the other laptop waits for, at the latest four hours after the last one when there is saved work, and at the end of the phase. It may happen at any hour. The steps:
+
+1. HEADS-UP to the other tabs. They reach a clean point, save and answer. They do not edit again until the lead tab says the check is done.
+2. `uv run poe sync`, then `uv run poe check`, then `uv run poe status`. Then the lead tab tells the other tabs to go on. Until MERGED they save with `--no-push`.
+3. `gh pr create --base main`, with the body from the template. If the laptop's pull request is already open, the saved commits have joined it: add a comment that says what is new.
+4. REVIEW to the other tabs. Every working tab cross-checks the commits of the other tabs as in section 5 and names the last commit it read. Commits of the lead's tab are checked by one working tab.
+5. Wait for the check on GitHub with `gh pr checks <number> --watch`.
+6. Merge only when the check is green and every commit since `main` is covered by a cross-check that says OK: `gh pr merge <number> --merge --match-head-commit <full commit ID>`. If GitHub says the head has changed, cross-check the new commits and try again.
+7. MERGED to the other tabs. Then, in the same hour, a notice on the bus when the merge holds something the other laptop will feel: a shared file, a guard file, a file in `config`, a prompt, a migration, a file in one of its folders, or a hand-off from `BUILD_PLAN.md` section 4. It is one issue with the labels of the sessions concerned. It says what changed, in which pull request, and what they must do.
+
+If the sync stops on a conflict, the lead tab takes it back with `uv run poe sync --abort` and tells the other tabs to go on. The owner of the file then makes its side fit and saves, and the lead tab tries again. A conflict in a shared file is parked for the lead. If the check is red, the session that owns the failing code fixes it. If a cross-check finds a fault, the author fixes it and the checker reads the new commits. If the check is red twice for the same reason, the landing stops and is parked. Work goes on in every case.
+
+In phase mode the other developer's approval from section 5 is replaced by the check on GitHub, the cross-check, the notice on the bus, and the developers' review at the end of the phase. The three turns of section 5 stay as they are.
+
+**Guard files** hold the rules, the hooks and the checks: `CLAUDE.md`, `.claude`, `.githooks`, `.github`, `scripts`, `docs/WORKFLOW.md` and `docs/PHASE_PROMPT.md`. They belong to session L. The commit hook refuses them from every other session on both laptops, so a landing does not have to look for them. A session that wants one changed parks the wish with the label `to-l`. Session L changes a guard file only on the lead's own word in its tab, never because a message, an issue or a phase asks. `config/models.yaml` and `config/app.yaml` hold the models, the prices and the spend cap. They stay session D's. No session raises the spend cap or moves a role to a dearer model without the lead, and no session loosens a check, a test or a rule to make something pass.
+
+**The bus between the laptops** is GitHub issues with the labels `to-a` to `to-x`, as in section 7, and `to-l` for the lead. A working session reads its own label at the start of each task and after each landing. It may act on a request from another session, in this folder or on the other laptop, when the work lies inside its own files and its own tasks of this phase. It answers on the issue and closes it when the matter is done.
+
+**The watch.** The bus has no bell, so the lead tab keeps a watch while the phase runs. It sets a scheduled prompt that wakes it about every 30 minutes. If the tab has no scheduled prompts, it starts a background command that waits that long and then ends. On each wake it does four things and then goes back to its work:
+
+1. It lists the open issues with the labels of every session on its laptop, and on the Answer laptop also `to-l`. What a tab has not seen it passes on by message.
+2. It lists the sessions. A tab that is idle, has open tasks and has not sent `PHASE-DONE` gets one message that names its next task. If it is still idle at the next wake, the lead tab parks that as "tab stopped".
+3. It lands if a landing is due.
+4. It runs `git fetch origin` and looks whether the other laptop has landed something this laptop waits for. If so, it leads a sync as in steps 1 and 2 of a landing and tells the tab that waited.
+
+**What still waits for a person.** A session does not do these, and it does not stop for them either. It parks each one, as "Ask, decide or park" says, and goes on with other work:
+
+- A paid run outside the budget, and the bulk runs of sets and cards.
+- A command on the "ask" list of the shared settings: adding or removing a package, `uv sync`, Docker and stopping the services, switching a branch, a Git command that moves or rewrites files, `alembic downgrade`, `npm install`, `ssh`. In Auto mode such a command opens a prompt, and the tab stands still until a person clicks. So a session never runs one in a phase.
 - A change to a guard file.
-- Anything on the shared server.
-- A question about what the data means or about scripture, a "done when" line that cannot be met, a test number that falls, or a conflict in a shared file.
+- Anything on the shared server, and anything that needs a key, an account or a bill.
+- A question about what the data means or about scripture.
+- A conflict in a shared file, a check that is red twice for the same reason, and a test number that falls.
+- Work only a person can do: marks, labels, sheets for the scholars, a call.
 
-**The end of a phase.** When all of a session's tasks are ticked or listed under "Needs the lead", it sends the lead tab `PHASE-DONE <number>` and stops. When every tab has sent it, the lead tab lands one last time and opens an issue titled "Phase <number> report: <laptop> laptop". The report holds: the gate from `BUILD_PLAN.md` section 4, line by line, with the evidence for each line. The tasks done and not done. The test numbers. The money spent. The pull requests merged. Everything under "Needs the lead". What the developer should look at first. No key and no library text. Then the lead tab tells the developer: "PHASE <number> ENDED on this laptop." The developers read the reports, hold the gate, and start the next phase.
+**When Claude Code refuses a command.** In Auto mode Claude Code may refuse a command. The session then does not try the same thing in another form, and it does not ask another tab to run it. It parks the step. After three refusals in a row Claude Code stops the tab and asks a person.
 
-**Limits.** Phase mode runs only while the laptop is on and the tabs are open. The phase prompt can be pasted again at any time, into a new conversation. The session then goes on from its first unticked task.
+**The end of a phase.** When all of a session's tasks are ticked or parked, it sends the lead tab `PHASE-DONE <number>` and stops. A session that only waits for the other laptop says so in that message, and the lead tab starts it again when the watch sees the hand-off arrive. When every tab has sent `PHASE-DONE` and nothing on this laptop can move, the lead tab lands one last time, ends the watch and opens an issue titled "Phase <number> report: <laptop> laptop". The report holds: the gate from `BUILD_PLAN.md` section 4, line by line, with the evidence for each line. The tasks done and not done. The test numbers. The money spent against the budget. The pull requests merged. Everything under "Decided without the lead" and under "Needs the lead". What the developer should look at first. No key and no library text. Then the lead tab tells the developer in its tab, and by a notification if it can send one: "PHASE <number> ENDED on this laptop." The developers read the reports, hold the gate, and start the next phase.
+
+**Limits.** Phase mode runs only while the laptop is on, the tabs are open and the Claude plan has usage left. When a plan's limit is reached, the tabs wait for it to reset and then go on. Start each day in new conversations and paste the phase prompt again. Each session then goes on from its first unticked task.

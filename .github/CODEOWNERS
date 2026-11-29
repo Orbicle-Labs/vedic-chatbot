@@ -11,7 +11,6 @@
 # does not enforce them. The developers do.
 
 # Shared files: the developer at the other laptop approves.
-/CLAUDE.md                     @Tejash16 @WISEMEN-Games
 /SETUP.md                      @Tejash16 @WISEMEN-Games
 /README.md                     @Tejash16 @WISEMEN-Games
 /pyproject.toml                @Tejash16 @WISEMEN-Games
@@ -22,11 +21,18 @@
 /migrations/                   @Tejash16 @WISEMEN-Games
 /config/                       @Tejash16 @WISEMEN-Games
 /docs/                         @Tejash16 @WISEMEN-Games
-/scripts/                      @Tejash16 @WISEMEN-Games
 /legacy/                       @Tejash16 @WISEMEN-Games
-/.claude/                      @Tejash16 @WISEMEN-Games
-/.github/                      @Tejash16 @WISEMEN-Games
-/.githooks/                    @Tejash16 @WISEMEN-Games
+
+# Guard files: the rules, the hooks and the checks. They belong to session L, the lead's
+# own tab on the Answer laptop. The commit hook refuses them from every other session.
+/CLAUDE.md                     @Tejash16
+/scripts/                      @Tejash16
+/.claude/                      @Tejash16
+/.github/                      @Tejash16
+/.githooks/                    @Tejash16
+/docs/WORKFLOW.md              @Tejash16
+/docs/PHASE_PROMPT.md          @Tejash16
+/docs/tracks/L-lead.md         @Tejash16
 
 # Sessions A, B and X: the Data laptop
 /src/vedic/library/            @WISEMEN-Games
