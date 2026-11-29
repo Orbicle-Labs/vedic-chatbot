@@ -51,7 +51,7 @@ From our own work:
 - C2: the question sets as a search arm, 0.47 to 0.61 on a small corpus.
 - Citations (C1.2): 116 citations on 40 real passages, and all 116 quotes equal the stored text.
 - The first real question on the full library, 29 November. The first run was cut off at the writer's limit of 700 tokens: 5 of 9 sentences shown, marked partial. After the limit was raised to 1,200: 8 sentences written and all 8 shown, each exact and supported. The first sentence came after 8.8 seconds, above the target of 6.
-- Search with the keyword and exact arms only, on the mini library, 29 November: 0.497. This is a floor: no vectors and no question sets yet.
+- Search with the keyword and exact arms only, on the mini library, 29 November: 0.497. This is a floor: no vectors, no question forms and no question sets yet.
 
 From `rebuild`'s own profile of the export:
 
@@ -67,6 +67,8 @@ Cost, as each plan estimates it. One figure has a first measurement: the first r
 | Build, Google | $50 to $80 | $5 to $12 |
 | One normal question | About $0.016 | About $0.07 |
 | One theme question | $0.10 to $0.18 | About $0.13 |
+
+The two build totals are not like for like. About $260 to $330 of ours pays for the layers that `rebuild` does not build: the question sets, the cards and topics, and the theme drafts. The rest of ours, questions, judging and experiments, is $235 to $295 against its $130 to $170. The rerun of our first real question, which showed 8 of 8 sentences, cost $0.0137 in all.
 
 ## How far each was on 29 November
 
