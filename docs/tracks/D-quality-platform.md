@@ -256,6 +256,30 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - A person's "no" turns a point's expected verdict round. A true point marked no counts as a real error of the writer (`writer_errors`), not as a point left out.
 - 30 Nov, D-59 in `exact-v0`: a list that holds one of the 663 left-out mantras is judged wrong only against session A's set (`vedic.library.shifted`, coming with the Data laptop's next landing). Kandas 14 to 19 hold 1,228 mantras, so the range alone could mark a right list wrong. Until A's set arrives, those mantras are counted, not judged. None of the 20 deity names drawn is the one A says is also a Hindi question word.
 - 30 Nov, the scholar pack's Hindi page, a draft for the society to check: `../vedic-local/reports/d/scholar_pack/INSTRUCTIONS.hi.md`. Brain tells the lead that both pages still give 30 November for the first 100 questions.
+- 30 Nov, `config/models.yaml` (3da77ed), on C's NEED with numbers. C's first live theme question had spent all 1,800 `write_deep` tokens thinking and wrote no sentence, at $0.22.
+  - `write_deep`: no thinking (Sonnet's `between_tools`), 3,000 tokens.
+  - `check_deep`: Opus at medium keeps its thinking, which it cannot turn off, with 3,000 tokens.
+  - No model changed. C measured it on the same question: 29.5 s in all, `write_deep` 11.3 s for $0.131, `check_deep` 12.6 s for $0.038, no cut-off, 12 of 19 sentences shown. About $0.17 a theme question.
+- 30 Nov, the full library's keyword indexes, which D1.8 had built for mini only, on C's find: `vedic index keyword --scope full` read 300,822 searched passages. Before it, a normal or theme question on full had no keyword arm and was declined.
+- 30 Nov, D2.12's tool: `vedic eval run --family off|record|mantra` sets D-56's family on a copy of the services, for the measure only. `off` reads the selected passages alone. The run records it.
+- 30 Nov, the first paid run: `smoke` live on the mini library, 30 questions, run `20261129-190315-smoke`. The budget let through its $0.90 ceiling; it really spent $0.36.
+  - Search was keyword and exact only, because the Gemini key is not in (#12). The family reading was on (`record`, 16,000 characters). The deep path was off: C had switched it off for this run.
+
+    | Measure | Value |
+    |---|---|
+    | Mantra recall at 10 | 0.5333 |
+    | Record in the pool | 0.5000 |
+    | Record among the selected | 0.4333 |
+    | Wrong references | 0 |
+    | Inexact quotes | 0 |
+    | Supported sentences | 1.0 |
+    | First sentence, median / 95th percentile | 8.31 s / 10.16 s (target 6) |
+    | Dollars per question, every call | $0.0121 |
+    | Errors | 1 |
+
+  - Decisions: 15 answered, 7 partial, 7 declined, 1 error. Routes: 18 specific, 7 theme, 4 word meaning, 1 mantra quote.
+  - The error was q3074: the `select` call spent 430 of its 500 tokens thinking and was cut off. 3 of 31 `select` calls thought at all. I asked B on #81 for an OK to set `no_thinking` on that role, as for `support_check`. One `write_normal` call was also cut off at 1,200 tokens; its answer was kept as partial.
+- 30 Nov, the run's estimate per question is now $0.05 and 40,000 tokens, from $0.03. Reason: the measured average with the deep path on. A normal question costs $0.012 with every call, a theme question about $0.17, and about one question in four is a theme.
 - 30 Nov, C's characters per token for the library (Hindi 1.34, Sanskrit 1.20, English 2.77; `docs/experiments/token-ratio.md`): the judge's estimate counts one token per character, so it stays above the real cost. No change.
 
 ### Decided without the lead

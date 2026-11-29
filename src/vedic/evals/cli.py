@@ -60,10 +60,12 @@ app = typer.Typer(no_args_is_help=True)
 SANSKRIT_FILE = MAPPED_FILE.parent / "sanskrit100.jsonl"  # questions only, no library text
 SETS = {"smoke": SMOKE_FILE, "regression360": MAPPED_FILE, "sanskrit100": SANSKRIT_FILE}
 PIPELINE_CONFIG = CONFIG_DIR / "pipeline.yaml"
-# Ceilings per question until the first smoke run on the mini library measures them (D1.8).
-# CLAUDE.md puts one question through the pipeline at about two cents.
-USD_PER_QUESTION = 0.03
-TOKENS_PER_QUESTION = 30_000
+# Ceilings per question, from the first live smoke run on the mini library (30 Nov): a
+# normal question cost $0.012 with every call, a theme question on the deep path about
+# $0.17, and about one question in four was a theme. A run also stops itself before the
+# question that could pass its --max-usd.
+USD_PER_QUESTION = 0.05
+TOKENS_PER_QUESTION = 40_000
 
 MaxUsd = Annotated[
     float | None,
