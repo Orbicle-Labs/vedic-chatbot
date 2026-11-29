@@ -178,14 +178,19 @@ named A.
   - Numbers: `docs/experiments/E05-roman-copy.md`.
 - **#81, a fault D's smoke run found in B's selector:** a reply cut off at max_tokens (`Truncated`) was not caught, so the question ended as an error. It now falls back to the first eight passages, as a bad or refused reply does, and has a test. OK given to D for `no_thinking` on `select`.
 - **#78, the lists:** B's parser reads both shapes that came back "not routed". The misses were A's Roman matching (fixed in A's 294da63) and D's word items written without diacritics (C on #78).
+- **The accented text, keyed as well (#65, A's 87eb3e0 `text_accented`).** `MantraTextIndex` matches a pasted text and a quote also against the accented text, which is often spelled otherwise than the plain text. Same-text mantras are still compared on the plain text only. exact-v0's 800 pasted items, full library, first match right:
+  - accented: 0.915 → **0.970** (183 → 194 of 200);
+  - plain 1.000, pada 1.000 and with a question 0.995, all unchanged.
+- **#88 (C4.1):** the selector is where the time to the first sentence can still come from. B measures the pool at 40, 60 and 80 unpaid first, then hands the paid selector comparison to D (D-60).
+- **The landing is parked on #86.** `poe sync` refuses because of D's CRLF-only copy of `evals/sets/exact_v0_references.jsonl`. A person runs one `git checkout` on it. Then B syncs #84 and lands.
 - **#80:** OK to C's contracts turn (`StageEvent.count`). B and A do not use `StageEvent`.
 - **The budget (#75):** opened at 500 on the lead's answer as L relayed it. L's request to wait crossed it by seconds. The lead will name a lower number, and B then resets it and Kedar confirms. Until then: pilots and small test runs only. A's sets pilot runs at a ceiling of 1.
 - **#12:** the paid Gemini key is on both laptops (L, on the lead's word). The hold closes with D's MERGED notice for `gemini_paid_tier`. Live Gemini calls start here after that sync. On #75 B told L how the vectors reach the Answer laptop: a person copies `../vedic-local/work/vectors/<model>/`, and `vedic index load` builds from it with no paid call.
 
 #### Needs the lead
 
-- #12: live Gemini calls wait for D's MERGED notice on #12 and the sync. Then B1.1's pilot, B1.2's load and B1.6 move.
-- #75: the lower budget number for the Data laptop. It is open at 500 until then, pilots only.
+- #12 is closed (MERGED #85). Under D-60, B1.1, B1.2 and B1.6 run on the Answer laptop by `to-d` issues, after B lands the code.
+- #86: a person restores D's line-ending-only file, so B can sync #84 and land. Then a person confirms the Data laptop's 50-dollar budget for single test questions (D-60 as corrected on #85).
 
 #### Decided without the lead
 

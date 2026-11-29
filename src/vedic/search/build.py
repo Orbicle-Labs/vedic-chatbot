@@ -48,7 +48,9 @@ def dense_alias(scope: Scope, collection: str = "passages") -> str:
 
 def exact_index(scope: Scope) -> MantraTextIndex:
     rows = lib_read.mantras_for_lookup(scope)
-    return MantraTextIndex(MantraText(row.mantra_id, row.text, row.pada) for row in rows)
+    return MantraTextIndex(
+        MantraText(row.mantra_id, row.text, row.pada, row.text_accented) for row in rows
+    )
 
 
 @dataclass(frozen=True)
