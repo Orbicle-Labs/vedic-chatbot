@@ -24,8 +24,9 @@ from vedic.search.references import parse_references
 ROLE = "understand"
 PROMPT = ("understand", 2)
 
-# The routes a model may choose. Code decides `reference` from the parsed references, and the
-# guard decides `unsafe`, so the model never returns either.
+# The routes a model may choose. Code decides `reference` from the parsed references and
+# `list` from the list lookup (D-54), and the guard decides `unsafe`, so the model never
+# returns any of them.
 ModelRoute = Literal[
     "specific",
     "theme",
@@ -37,7 +38,7 @@ ModelRoute = Literal[
     "out_of_scope",
 ]
 
-CODE_ROUTES = frozenset({Route.REFERENCE, Route.UNSAFE})
+CODE_ROUTES = frozenset({Route.REFERENCE, Route.LIST, Route.UNSAFE})
 # When the question names a mantra, these routes mean "answer from that mantra": the reference
 # route. Compare, coverage, word meaning and out of scope keep the model's route.
 _NAMED_MANTRA_ROUTES = frozenset({Route.SPECIFIC, Route.THEME, Route.MANTRA_QUOTE, Route.CLARIFY})
