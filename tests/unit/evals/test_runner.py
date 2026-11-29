@@ -151,6 +151,8 @@ async def test_a_trace_counts_the_checks_of_the_shown_sentences() -> None:
         "selected_ids": ("p-a",),
         "cost_usd": 0.0123,
         "stage_ms": {"understand": 400, "write": 900},
+        "dropped": {"attribution": 2, "support": 1},
+        "gap_reported": True,
     }
     outcome = await runner.run_question(q, fake_answer({q.question: (shown, fields)}), "run1")
     result = outcome.trace
@@ -164,6 +166,8 @@ async def test_a_trace_counts_the_checks_of_the_shown_sentences() -> None:
     assert result.selected_ids == ("p-a",)
     assert result.cost_usd == pytest.approx(0.0123)
     assert result.stage_ms == {"understand": 400, "write": 900}
+    assert result.dropped == {"attribution": 2, "support": 1}  # what each check dropped
+    assert result.gap_reported is True
     assert result.request_id == "run1-q1"
     assert result.first_sentence_s is not None
     assert result.error is None

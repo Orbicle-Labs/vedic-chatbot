@@ -117,6 +117,8 @@ class Trace(BaseModel):
     first_sentence_s: float | None = None
     total_s: float = 0.0
     stage_ms: dict[str, int] = Field(default_factory=dict)
+    dropped: dict[str, int] = Field(default_factory=dict)  # session C's record: check -> sentences
+    gap_reported: bool | None = None  # session C's record: the writer named a gap, or was cut off
     cost_usd: float = 0.0
     error: str | None = None
 
@@ -254,6 +256,8 @@ async def run_question(question: SetQuestion, answer: AnswerFn, run_id: str) -> 
         first_sentence_s=first,
         total_s=time.perf_counter() - started,
         stage_ms=data.get("stage_ms", {}),
+        dropped=data.get("dropped", {}),
+        gap_reported=data.get("gap_reported"),
         # The call log's sum covers every call; the record's covers session C's calls only.
         cost_usd=max(logged, float(data.get("cost_usd", 0.0))),
         error=data.get("error") if record is not None else "no_record",
