@@ -7,10 +7,11 @@ left out. The rows are frozen values. Pass `engine` only in tests; it defaults t
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import Engine, select
+from sqlalchemy import ColumnElement, Engine, select, true
 
 from vedic.core.database import get_engine
 from vedic.db import lib_tables as lib
@@ -64,6 +65,105 @@ def passages_by_ids(
     with (engine or get_engine()).connect() as conn:
         rows = conn.execute(stmt).all()
     return {row.passage_id: PassageRow(**row._asdict()) for row in rows}
+
+
+Scope = Literal["mini", "full"]
+
+
+class IndexPassageRow(PassageRow):
+    """A passage for the keyword and dense index builds."""
+
+    veda: str
+
+
+class LookupMantraRow(_Frozen):
+    """A mantra for the exact lookup: plain text and pada, and its same-text group."""
+
+    mantra_id: str
+    text: str
+    pada: str
+    group_id: str
+
+
+def _in_scope(scope: Scope) -> ColumnElement[bool]:
+    """Mini: only the mantras marked `in_mini` (task A1.6). Full: everything."""
+    if scope == "full":
+        return true()
+    if scope == "mini":
+        return lib.mantras.c.in_mini.is_(True)
+    raise ValueError(f"scope must be 'mini' or 'full', not {scope!r}")
+
+
+def searched_passages_for_mantras(
+    mantra_ids: Sequence[str], scope: Scope = "full", engine: Engine | None = None
+) -> list[PassageRow]:
+    """The searched passages of the given mantras, in work, record and passage order."""
+    if not mantra_ids:
+        return []
+    p, m = lib.passages, lib.mantras
+    stmt = (
+        select(
+            p.c.passage_id,
+            p.c.record_id,
+            p.c.mantra_id,
+            p.c.work_id,
+            p.c.lang,
+            p.c.sections,
+            p.c.text,
+        )
+        .join(m, m.c.mantra_id == p.c.mantra_id)
+        .where(p.c.mantra_id.in_(list(set(mantra_ids))), p.c.searched, _in_scope(scope))
+        .order_by(p.c.work_id, p.c.record_id, p.c.ordinal)
+    )
+    with (engine or get_engine()).connect() as conn:
+        return [PassageRow(**row._asdict()) for row in conn.execute(stmt).all()]
+
+
+def searched_passages(
+    scope: Scope = "full", batch_size: int = 2000, engine: Engine | None = None
+) -> Iterator[list[IndexPassageRow]]:
+    """Every searched passage of a scope, in batches, in passage_id order. Each batch is read
+    in its own short query, so a long index build holds no transaction open."""
+    p, m = lib.passages, lib.mantras
+    columns = (
+        p.c.passage_id,
+        p.c.record_id,
+        p.c.mantra_id,
+        p.c.work_id,
+        p.c.lang,
+        p.c.sections,
+        p.c.text,
+        p.c.veda,
+    )
+    after = ""
+    while True:
+        stmt = (
+            select(*columns)
+            .join(m, m.c.mantra_id == p.c.mantra_id)
+            .where(p.c.searched, _in_scope(scope), p.c.passage_id > after)
+            .order_by(p.c.passage_id)
+            .limit(batch_size)
+        )
+        with (engine or get_engine()).connect() as conn:
+            batch = [IndexPassageRow(**row._asdict()) for row in conn.execute(stmt).all()]
+        if not batch:
+            return
+        yield batch
+        after = batch[-1].passage_id
+
+
+def mantras_for_lookup(
+    scope: Scope = "full", engine: Engine | None = None
+) -> list[LookupMantraRow]:
+    """Every mantra of a scope, for the exact lookup index, ordered by Veda name and reference."""
+    m = lib.mantras
+    stmt = (
+        select(m.c.mantra_id, m.c.text, m.c.pada, m.c.group_id)
+        .where(_in_scope(scope))
+        .order_by(m.c.veda, m.c.seq)
+    )
+    with (engine or get_engine()).connect() as conn:
+        return [LookupMantraRow(**row._asdict()) for row in conn.execute(stmt).all()]
 
 
 def works_by_ids(work_ids: Sequence[str], engine: Engine | None = None) -> dict[str, WorkNamesRow]:
