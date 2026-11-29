@@ -1,0 +1,144 @@
+"""POST /v1/ask: the event stream, the IDs, the audit row and safe errors. Invented text only."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import AsyncIterator, Iterator
+from pathlib import Path
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+
+from vedic.api import demo
+from vedic.api.app import app
+from vedic.api.stream import ClientEvent
+
+
+@pytest.fixture
+def ask_log(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    path = tmp_path / "ask_log.jsonl"
+    monkeypatch.setenv("VEDIC_ASK_LOG", str(path))
+    return path
+
+
+@pytest.fixture
+def wire() -> Iterator[Any]:
+    """Wire a pipeline into the app for one test, and take it out again afterwards."""
+
+    def set_pipeline(pipeline: Any) -> TestClient:
+        app.state.pipeline = pipeline
+        return TestClient(app)
+
+    yield set_pipeline
+    app.state.pipeline = None
+
+
+@pytest.fixture
+def client(wire: Any) -> TestClient:
+    client: TestClient = wire(demo.invented_pipeline)
+    return client
+
+
+def events_of(body: str) -> list[tuple[str, dict[str, Any]]]:
+    found = []
+    for block in body.strip().split("\n\n"):
+        kind = next(line[7:] for line in block.splitlines() if line.startswith("event: "))
+        data = next(line[6:] for line in block.splitlines() if line.startswith("data: "))
+        found.append((kind, json.loads(data)))
+    return found
+
+
+def test_without_a_pipeline_ask_answers_501() -> None:
+    assert TestClient(app).post("/v1/ask", json={"question": "x"}).status_code == 501
+
+
+def test_an_answer_streams_as_server_sent_events(client: TestClient, ask_log: Path) -> None:
+    response = client.post("/v1/ask", json={"question": demo.QUESTION})
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/event-stream")
+    request_id = response.headers["x-request-id"]
+    assert len(request_id) == 32 and response.headers["x-session-id"]
+
+    events = events_of(response.text)
+    kinds = [kind for kind, _ in events]
+    assert kinds[:2] == ["stage", "stage"] and kinds[-2:] == ["references", "done"]
+    assert kinds.count("sentence") == 2
+    done = events[-1][1]
+    assert set(done) == {"request_id", "decision", "language", "approved_answer_id", "fixed_text"}
+    assert (done["request_id"], done["decision"]) == (request_id, "answered")
+    references = events[-2][1]
+    assert references["reference_numbers"] == {"p-invented-lamp": 1, "p-invented-river": 2}
+    assert "record" not in response.text and demo.QUESTION not in response.text
+
+    [row] = [json.loads(line) for line in ask_log.read_text(encoding="utf-8").splitlines()]
+    assert row["request_id"] == request_id
+    assert row["record"]["question"] == demo.QUESTION  # the audit row stays on the server
+
+
+def test_a_session_id_is_kept_and_a_bad_one_refused(client: TestClient, ask_log: Path) -> None:
+    kept = client.post("/v1/ask", json={"question": "q", "session_id": "my-session_1"})
+    assert kept.headers["x-session-id"] == "my-session_1"
+    assert (
+        client.post("/v1/ask", json={"question": "q", "session_id": "no spaces"}).status_code == 422
+    )
+
+
+@pytest.mark.parametrize("question", ["", "x" * 1001])
+def test_an_empty_or_too_long_question_is_refused(client: TestClient, question: str) -> None:
+    assert client.post("/v1/ask", json={"question": question}).status_code == 422
+
+
+def test_a_question_of_only_spaces_is_refused(client: TestClient) -> None:
+    assert client.post("/v1/ask", json={"question": "   "}).status_code == 422
+
+
+def test_an_error_inside_the_pipeline_becomes_a_safe_event(
+    wire: Any, ask_log: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    secret = "an invented internal detail that must not leak"
+
+    async def failing(question: str, request_id: str) -> AsyncIterator[Any]:
+        for event in demo.invented_events(request_id)[:2]:
+            yield event
+        raise RuntimeError(secret)
+
+    response = wire(failing).post("/v1/ask", json={"question": "q"})
+    kind, data = events_of(response.text)[-1]
+    assert kind == "error"
+    assert data == {
+        "request_id": response.headers["x-request-id"],
+        "fixed_text": None,
+        "message_key": "error.generic",
+    }
+    assert secret not in response.text
+    assert secret not in capsys.readouterr().out  # the log holds the class name only
+
+
+def test_the_pipelines_own_error_event_carries_its_fixed_text_and_is_audited(
+    wire: Any, ask_log: Path
+) -> None:
+    ending = demo.other_endings()["error"]
+
+    async def erring(question: str, request_id: str) -> AsyncIterator[Any]:
+        for event in ending:
+            yield event
+
+    response = wire(erring).post("/v1/ask", json={"question": "q"})
+    kind, data = events_of(response.text)[-1]
+    assert kind == "error" and data["fixed_text"] and "message_key" not in data
+    assert len(ask_log.read_text(encoding="utf-8").splitlines()) == 1
+
+
+def test_the_fixtures_are_exactly_what_the_api_sends(tmp_path: Path) -> None:
+    main, other = tmp_path / "main.jsonl", tmp_path / "other.jsonl"
+    demo.write_fixtures(main, other)
+    assert main.read_text(encoding="utf-8") == demo.FIXTURE.read_text(encoding="utf-8")
+    assert other.read_text(encoding="utf-8") == demo.FIXTURE_OTHER.read_text(encoding="utf-8")
+    for line in demo.FIXTURE.read_text(encoding="utf-8").splitlines():
+        ClientEvent.model_validate_json(line)
+    streams = {
+        json.loads(line)["stream"]
+        for line in demo.FIXTURE_OTHER.read_text(encoding="utf-8").splitlines()
+    }
+    assert streams == {"clarify", "not_found", "error"}
