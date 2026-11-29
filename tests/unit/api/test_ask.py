@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 from vedic.api import demo
 from vedic.api.app import app
 from vedic.api.stream import ClientEvent
+from vedic.guard.limits import Limits, RateLimiter
 from vedic.ops import asklog
 from vedic.ops.audit import record_question
 
@@ -36,9 +37,13 @@ def wire() -> Iterator[Any]:
     app.state.audit = lambda request_id, session_id, earlier, record: asklog.append(
         request_id, session_id, record, earlier=earlier
     )
+    # A limiter of its own for each test, so the tests' questions never add up across tests.
+    saved_limits = app.state.limits
+    app.state.limits = RateLimiter(Limits(1000, 1000, 1000))
     yield set_pipeline
     app.state.pipeline = None
     app.state.audit = record_question
+    app.state.limits = saved_limits
 
 
 @pytest.fixture
@@ -169,3 +174,24 @@ def test_a_follow_up_gets_the_earlier_turns_of_its_session(wire: Any, ask_log: P
     [turn] = seen[1]
     assert turn.question == "first invented question"
     assert turn.answer.startswith("An invented commentator says")
+
+
+def test_questions_over_a_rate_limit_get_429_before_the_pipeline(wire: Any) -> None:
+    asked: list[str] = []
+
+    async def counting(question: str, request_id: str, earlier: Any) -> AsyncIterator[Any]:
+        asked.append(question)
+        async for event in demo.invented_pipeline(question, request_id):
+            yield event
+
+    client = wire(counting)
+    app.state.limits = RateLimiter(
+        Limits(per_ip_per_minute=2, per_ip_per_day=100, per_session_per_minute=10)
+    )
+    assert client.post("/v1/ask", json={"question": "one"}).status_code == 200
+    assert client.post("/v1/ask", json={"question": "two"}).status_code == 200
+    refused = client.post("/v1/ask", json={"question": "three"})
+    assert refused.status_code == 429
+    assert refused.json()["message_key"] == "limits.address_minute"
+    assert int(refused.headers["Retry-After"]) >= 1
+    assert asked == ["one", "two"]  # the refused question never reached the pipeline
