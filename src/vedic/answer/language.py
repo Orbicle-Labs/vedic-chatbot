@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 import unicodedata
 
-from vedic.answer.script import script_of
+from vedic.answer.script import detect_script, script_of
 from vedic.contracts.models import Sentence
 from vedic.core.text import search_key
 
@@ -62,6 +62,32 @@ def small_talk(question: str) -> str | None:
     if plain in _THANKS:
         return "thanks"
     return None
+
+
+_HINDI_TALK = frozenset(
+    {
+        "namaste",
+        "namaskar",
+        "namaskaar",
+        "pranam",
+        "pranaam",
+        "hari om",
+        "dhanyavad",
+        "dhanyavaad",
+        "shukriya",
+    }
+)
+
+
+def talk_language(question: str) -> tuple[str, str]:
+    """(language, script) for the fixed reply to small talk: Hindi for a Hindi word in either
+    script, else English."""
+    plain = _plain(question)
+    if detect_script(question) == "Deva":
+        return "hi", "Deva"
+    if plain in _HINDI_TALK:
+        return "hi", "Latn"
+    return "en", "Latn"
 
 
 def _is_quote(sentence: Sentence) -> bool:

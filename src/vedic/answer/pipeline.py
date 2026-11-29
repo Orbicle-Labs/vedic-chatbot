@@ -19,6 +19,8 @@ import structlog
 from pydantic import BaseModel, ConfigDict, Field
 
 from vedic.answer.checks import check_sentence, decide, passes
+from vedic.answer.language import language_ok, small_talk, talk_language
+from vedic.answer.paths import FROM_NAMED_MANTRAS, Library, coverage_text, named_pool
 from vedic.answer.references import (
     WorkNames,
     build_references,
@@ -35,6 +37,7 @@ from vedic.contracts.models import (
     Clarify,
     Decision,
     Passage,
+    QuestionForms,
     Reference,
     Route,
     Sentence,
@@ -57,6 +60,7 @@ class Services:
     selector: Selector
     works: WorksLookup
     find_references: ReferenceFinder = no_references
+    library: Library | None = None  # for the special paths (C2.5); None: search only
 
 
 class AskRecord(BaseModel):
@@ -177,6 +181,7 @@ class _Run:
         references: Sequence[Reference] = (),
         related: Sequence[Reference] = (),
         clarify: Clarify | None = None,
+        text: str | None = None,
     ) -> Event:
         answer = Answer(
             request_id=self.request_id,
@@ -190,7 +195,7 @@ class _Run:
         return Event(
             kind="done",
             decision=decision,
-            fixed_text=fixed_reply(fixed, self.language, self.script) if fixed else None,
+            fixed_text=text or (fixed_reply(fixed, self.language, self.script) if fixed else None),
             answer=answer,
             record=self.record(decision, shown, references),
         )
@@ -235,6 +240,18 @@ async def answer_question(
 
 
 async def _answer(run: _Run, services: Services, earlier: Sequence[Turn]) -> AsyncIterator[Event]:
+    talk = small_talk(run.question)
+    if talk is not None:  # a greeting or a thank-you alone: a fixed reply, no model call
+        language, script = talk_language(run.question)
+        run.understanding = Understanding(
+            route=Route.OUT_OF_SCOPE,
+            user_language=language,
+            user_script=script,
+            standalone_question=run.question,
+            forms=QuestionForms(original=run.question),
+        )
+        yield run.done(Decision.DECLINED, "greeting" if talk == "greeting" else "thanks")
+        return
     yield run.stage("understand", "start")
     understood = await understand(
         run.question, find_references=services.find_references, earlier=earlier
@@ -258,9 +275,23 @@ async def _answer(run: _Run, services: Services, earlier: Sequence[Turn]) -> Asy
         yield run.done(Decision.DECLINED, "not_found")  # the named mantra does not exist
         return
 
-    # Every other route takes the normal path until its own path exists (C2.5, Phase 3).
+    library = services.library
+    if u.route is Route.COVERAGE and u.mantra_ids and library is not None:
+        # Which works comment on the mantra: code answers from the library, no model.
+        mantra_id = u.mantra_ids[0]
+        named = mantra_references([mantra_id], script=u.user_script)
+        text = coverage_text(library, mantra_id, language=u.user_language, script=u.user_script)
+        yield Event(kind="references", references=tuple(named))
+        yield run.done(Decision.ANSWERED, references=named, text=text)
+        return
+
+    # Reference and compare read the named mantras' commentaries. Every other route searches,
+    # theme too until the deep path exists (Phase 3).
     yield run.stage("search", "start")
-    candidates = await services.retriever.retrieve(u)
+    if u.route in FROM_NAMED_MANTRAS and u.mantra_ids and library is not None:
+        candidates = named_pool(library, u.mantra_ids)
+    else:
+        candidates = await services.retriever.retrieve(u)
     yield run.stage("search", "done")
     yield run.stage("select", "start")
     selection = await services.selector.select(u, candidates)
@@ -291,7 +322,7 @@ async def _answer(run: _Run, services: Services, earlier: Sequence[Turn]) -> Asy
             if supported.reply is not None:
                 run.calls.append(supported.reply)
             run.written.append(supported.sentence)
-            if passes(supported.sentence):
+            if passes(supported.sentence) and language_ok(supported.sentence, u.user_script):
                 out.append(supported.sentence)
         return out
 
@@ -325,7 +356,12 @@ async def _answer(run: _Run, services: Services, earlier: Sequence[Turn]) -> Asy
             task.cancel()
     yield run.stage("write", "done")
 
-    outcome = decide(can_answer=True, sentences=run.written, gap_reported=gap)
+    outcome = decide(
+        can_answer=True,
+        sentences=run.written,
+        gap_reported=gap,
+        also=lambda sentence: language_ok(sentence, u.user_script),
+    )
     if outcome.decision is Decision.DECLINED:
         yield run.done(Decision.DECLINED, "not_found")
         return

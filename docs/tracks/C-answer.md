@@ -46,8 +46,8 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 - [ ] **C2.3 Approved answers.** Match by vector, confirm with one strict check, serve with the approved mark.
 - [x] **C2.4 Clarifying question and follow-ups.** One short question with choices. The last three turns make a follow-up stand alone.
 - [ ] **C2.5 The special paths.** Reference, mantra quote, word meaning, coverage and compare.
-- [ ] **C2.6 Reply language.** Quote in the source language, explain in the user's.
-- [ ] **C2.7 Out-of-scope replies.**
+- [x] **C2.6 Reply language.** Quote in the source language, explain in the user's.
+- [x] **C2.7 Out-of-scope replies.**
 
 ## Phase 3. The deep path (6 to 10 Dec)
 
@@ -171,6 +171,17 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - When a follow-up names its mantra only in an earlier turn, code reads the references from the model's stand-alone question.
   - D's API keeps a session's turns and passes them (told D).
 
+- **From the lead, 17:55:** finish Phase 2, save and push, send PHASE-DONE 2, then stop until PHASE-START. Do not touch the branch `rebuild`, and do not change the design because of it.
+- **C2.5 state.** `src/vedic/answer/paths.py`, tested on a fake library.
+  - **Reference and compare** read the named mantras' own commentaries: up to 3 mantras and 80 passages, then the selector and the writer. No search.
+  - **Coverage** is answered by code from the library, with no model: "These works in the library comment on Rigveda 1.1.1: ...", in English, Hindi and Roman Hindi.
+  - **Mantra quote** takes search, whose exact arm reads quoted mantra text. **Word meaning** takes search until a dictionary exists.
+  - **Waits for session A** (#30): the library read functions behind `Library`, and the dictionary. Not for a person.
+- **C2.6 result.** A sentence must have at least half its letters, outside quotation marks, in the reply's script. A sentence that only quotes its cited text word for word is allowed. A sentence that fails is not shown, and the decision counts it as dropped.
+- **C2.7 result.**
+  - A greeting or a thank-you alone ("Namaste", "धन्यवाद", "Thank you") gets a friendly fixed reply by rule, in English, Hindi or Roman Hindi, with no model call.
+  - Everything else out of scope gets the fixed out-of-scope reply (C1.3).
+
 #### Decided without the lead
 
 - **C0.2: output models carry comments, not docstrings.** Pydantic sends a class docstring to the model as the schema's description. A test holds it.
@@ -190,6 +201,9 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
 
 - **C2.1: `partly` is dropped like `not_supported`.** A sentence that says more than its cited text is not shown. This is strict on purpose. Revisit with D's judge numbers if too many good sentences go.
 - **C2.1: a support check that times out (4 s) or fails leaves the sentence `not_checked`, and it is shown**, because it passed the source and exact-quote checks. The ask log counts the support verdicts.
+
+- **C2.6: a sentence in the wrong script is dropped, with no rewrite of the answer.** ARCHITECTURE 8.3 says one rewrite. Sentences are shown as they pass, so a rewrite would replace text already shown. Dropping keeps the rule in code, and many drops make the answer partial.
+- **C2.7: small talk is found by a short list of whole phrases**, not by the model, so a greeting costs nothing. A question with more words goes to the understand step as usual.
 
 #### Needs the lead
 

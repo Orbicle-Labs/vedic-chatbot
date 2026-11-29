@@ -19,6 +19,7 @@ from vedic.contracts.models import (
     Candidate,
     Decision,
     Passage,
+    Route,
     Selection,
     Understanding,
 )
@@ -294,3 +295,111 @@ async def test_a_sentence_the_support_check_rejects_is_never_shown(
     assert done.record.support == {"supported": 1, "not_supported": 1}
     references = next(e for e in events if e.kind == "references")
     assert [r.mantra_id for r in references.references] == ["rig/1/1/1"]
+
+
+# C2.5: a named mantra is read from the library, and coverage is answered by code.
+
+
+class FakeLibrary:
+    def passages_of(self, mantra_ids: Sequence[str]) -> list[Passage]:
+        return [p for p in (P1, P2, P3) if p.mantra_id in mantra_ids or not mantra_ids]
+
+    def works_of(self, mantra_id: str) -> list[WorkNames]:
+        return [WORKS["work_a"], WORKS["work_b"]] if mantra_id == "rig/1/1/1" else []
+
+
+def names_mantras(*mantra_ids: str) -> Any:
+    def find(text: str) -> References:
+        start = text.find("Rigveda")
+        span = ((start, start + 13),) if start >= 0 else ()
+        return References(mantra_ids=mantra_ids, spans=span)
+
+    return find
+
+
+async def test_a_named_mantra_is_answered_from_its_own_commentaries_without_search(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    question = "Why is the lamp kept burning in Rigveda 1.1.1?"
+    env = temp_gateway(tmp_path, monkeypatch.setenv)
+    register_reply(
+        env.recordings,
+        role=understand_step.ROLE,
+        prompt=understand_step.PROMPT,
+        user=understand_step.user_message(question),
+        text=model_out(standalone_question=question),
+        schema=UnderstandOut,
+    )
+    register_reply(
+        env.recordings,
+        role=writer.ROLE,
+        prompt=writer.PROMPT,
+        user=writer.user_message(question, "en", "Latn"),
+        documents=writer.documents_for(SELECTED, document_titles(SELECTED, WORKS)),
+        segments=GOOD,
+    )
+    retriever = FakeRetriever()
+    svc = Services(
+        retriever=retriever,
+        selector=FakeSelector(Selection(passage_ids=["p1", "p2"], can_answer=True)),
+        works=works,
+        find_references=names_mantras("rig/1/1/1", "rig/1/1/2"),
+        library=FakeLibrary(),
+    )
+    events = await run(question, svc)
+    assert retriever.calls == 0
+    assert events[-1].decision is Decision.ANSWERED
+    assert events[-1].record is not None
+    assert events[-1].record.route is Route.REFERENCE
+    assert events[-1].record.candidate_ids == ("p1", "p2")
+
+
+async def test_coverage_is_answered_by_code_from_the_library(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    question = "Which works comment on Rigveda 1.1.1?"
+    env = temp_gateway(tmp_path, monkeypatch.setenv)
+    register_reply(
+        env.recordings,
+        role=understand_step.ROLE,
+        prompt=understand_step.PROMPT,
+        user=understand_step.user_message(question),
+        text=model_out(route="coverage", standalone_question=question),
+        schema=UnderstandOut,
+    )
+    retriever = FakeRetriever()
+    svc = Services(
+        retriever=retriever,
+        selector=FakeSelector(Selection(passage_ids=[], can_answer=False)),
+        works=works,
+        find_references=names_mantras("rig/1/1/1"),
+        library=FakeLibrary(),
+    )
+    events = await run(question, svc)
+    assert retriever.calls == 0
+    done = events[-1]
+    assert done.decision is Decision.ANSWERED
+    assert done.fixed_text == (
+        "These works in the library comment on Rigveda 1.1.1: "
+        "An Invented Commentary, A. Writer; Another Invented Work."
+    )
+    assert done.record is not None and done.record.call_ids != ()  # only the understand call
+
+
+def test_coverage_with_no_work_says_so_in_the_reply_language() -> None:
+    from vedic.answer.paths import coverage_text
+
+    text = coverage_text(FakeLibrary(), "rig/1/1/9", language="hi", script="Deva")
+    assert text == "पुस्तकालय के किसी ग्रन्थ में ऋग्वेद 1.1.9 पर टीका नहीं है।"
+
+
+async def test_small_talk_gets_its_fixed_reply_with_no_model_call(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    temp_gateway(tmp_path, monkeypatch.setenv)  # nothing registered: any call would fail
+    retriever = FakeRetriever()
+    events = await run("Namaste!", services(retriever=retriever))
+    assert retriever.calls == 0
+    assert events[-1].decision is Decision.DECLINED
+    assert events[-1].fixed_text == fixed_reply("greeting", "hi", "Latn")
+    assert events[-1].record is not None and events[-1].record.call_ids == ()
