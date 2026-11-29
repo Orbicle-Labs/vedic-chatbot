@@ -1,0 +1,283 @@
+"""The gateway end to end, in replay mode or with fake providers. Invented text only."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import anthropic
+import httpx2
+import pytest
+from pydantic import BaseModel
+
+from vedic.llm import (
+    BadOutput,
+    GatewayError,
+    ProviderError,
+    RecordingMissing,
+    Refused,
+    SpendCapReached,
+    Truncated,
+    complete,
+    complete_structured,
+    embed,
+    ledger,
+)
+from vedic.llm import claude as claude_module
+from vedic.llm import gemini as gemini_module
+from vedic.llm.claude import ClaudeResult
+from vedic.llm.config import model_book
+from vedic.llm.gemini import EmbedResult
+from vedic.llm.ledger import CallRecord
+from vedic.llm.testing import GatewayEnv, register_reply, register_vectors
+
+PROMPT = ("test", 1)
+USER = "An invented question about a lamp and a river."
+
+
+class Route(BaseModel):
+    route: str
+
+
+def _no_client(*args: Any, **kwargs: Any) -> Any:
+    raise AssertionError("replay mode must never build a provider client")
+
+
+class _FakeClient:
+    closed = False
+
+    async def close(self) -> None:
+        self.closed = True
+
+
+def _go_live(monkeypatch: pytest.MonkeyPatch, *results: ClaudeResult | Exception) -> list[int]:
+    """Live mode with a fake Claude. Returns a list that counts the sends."""
+    queue = list(results)
+    sends: list[int] = []
+
+    async def fake_send(client: Any, request: dict[str, Any]) -> ClaudeResult:
+        sends.append(1)
+        item = queue.pop(0)
+        if isinstance(item, Exception):
+            raise item
+        return item
+
+    monkeypatch.setenv("VEDIC_LLM_MODE", "live")
+    monkeypatch.setattr(claude_module, "make_client", lambda settings, timeout_s: _FakeClient())
+    monkeypatch.setattr(claude_module, "send", fake_send)
+    return sends
+
+
+def _ok(text: str = "a short answer", stop: str = "end_turn") -> ClaudeResult:
+    return ClaudeResult(
+        text=text, stop_reason=stop, input_tokens=1000, output_tokens=200, thinking_tokens=50
+    )
+
+
+def _lines(env: GatewayEnv) -> list[CallRecord]:
+    return ledger.read(env.ledger)[0]
+
+
+# ---------------------------------------------------------------- replay
+
+
+async def test_a_registered_reply_is_replayed_without_a_client(
+    gateway_env: GatewayEnv, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(claude_module, "make_client", _no_client)
+    register_reply(gateway_env.recordings, role="understand", prompt=PROMPT, user=USER, text="hi")
+    reply = await complete("understand", PROMPT, USER)
+    assert reply.text == "hi"
+    assert reply.mode == "replay"
+    assert reply.model == model_book().claude["haiku"].id
+    assert reply.prompt == "test/v1"
+    assert not gateway_env.ledger.exists()  # a replayed call cost nothing and logs nothing
+
+
+async def test_a_missing_recording_is_an_error_and_never_a_paid_call(
+    gateway_env: GatewayEnv, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(claude_module, "make_client", _no_client)
+    with pytest.raises(RecordingMissing):
+        await complete("understand", PROMPT, USER)
+
+
+async def test_a_structured_reply_is_parsed_into_its_schema(gateway_env: GatewayEnv) -> None:
+    register_reply(
+        gateway_env.recordings,
+        role="understand",
+        prompt=PROMPT,
+        user=USER,
+        text='{"route": "normal"}',
+        schema=Route,
+    )
+    result = await complete_structured("understand", PROMPT, USER, Route)
+    assert result.value == Route(route="normal")
+    assert result.reply.text == '{"route": "normal"}'
+
+
+async def test_a_reply_that_breaks_the_schema_raises_bad_output(gateway_env: GatewayEnv) -> None:
+    register_reply(
+        gateway_env.recordings, role="understand", prompt=PROMPT, user=USER, text="{}", schema=Route
+    )
+    with pytest.raises(BadOutput):
+        await complete_structured("understand", PROMPT, USER, Route)
+
+
+@pytest.mark.parametrize(
+    ("stop", "error"),
+    [("refusal", Refused), ("max_tokens", Truncated), ("tool_use", GatewayError)],
+)
+async def test_a_reply_that_did_not_end_normally_is_never_returned(
+    gateway_env: GatewayEnv, stop: str, error: type[Exception]
+) -> None:
+    register_reply(
+        gateway_env.recordings,
+        role="understand",
+        prompt=PROMPT,
+        user=USER,
+        text="x",
+        stop_reason=stop,
+    )
+    with pytest.raises(error):
+        await complete("understand", PROMPT, USER)
+
+
+async def test_a_batch_role_is_refused(gateway_env: GatewayEnv) -> None:
+    with pytest.raises(GatewayError, match="batch"):
+        await complete("judge", PROMPT, USER)
+
+
+async def test_embed_replays_one_vector_per_text(
+    gateway_env: GatewayEnv, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(gemini_module, "make_client", _no_client)
+    texts = ["an invented line", "another invented line"]
+    register_vectors(
+        gateway_env.recordings, texts=texts, dim=128, vectors=[[0.1] * 128, [0.2] * 128]
+    )
+    result = await embed(texts, dim=128)
+    assert len(result.vectors) == 2
+    assert result.mode == "replay"
+
+
+@pytest.mark.parametrize(
+    ("texts", "dim"),
+    [([], 768), (["x"] * 101, 768), (["  "], 768), (["x"], 64), (["x"], 4096)],
+)
+async def test_embed_refuses_bad_input_before_any_call(
+    gateway_env: GatewayEnv, texts: list[str], dim: int
+) -> None:
+    with pytest.raises(GatewayError):
+        await embed(texts, dim=dim)
+
+
+# ---------------------------------------------------------------- live, with fake providers
+
+
+async def test_a_live_call_writes_one_log_line_with_tokens_cost_and_time(
+    gateway_env: GatewayEnv, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _go_live(monkeypatch, _ok())
+    reply = await complete("understand", PROMPT, USER)
+    haiku = model_book().claude["haiku"]
+    assert reply.cost_usd == pytest.approx((1000 * haiku.usd_in + 200 * haiku.usd_out) / 1e6)
+    [line] = _lines(gateway_env)
+    assert line.call_id == reply.call_id
+    assert (line.status, line.stop_reason, line.thinking_tokens) == ("ok", "end_turn", 50)
+    assert line.cost_usd == reply.cost_usd
+    assert line.duration_ms >= 0
+    assert line.prompt == "test/v1"
+    raw = gateway_env.ledger.read_text(encoding="utf-8")
+    assert USER not in raw and "a short answer" not in raw  # numbers and labels only
+
+
+async def test_a_timeout_is_retried_and_every_attempt_is_logged(
+    gateway_env: GatewayEnv, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    timeout = anthropic.APITimeoutError(request=httpx2.Request("POST", "https://x.invalid"))
+    sends = _go_live(monkeypatch, timeout, _ok())
+    reply = await complete("understand", PROMPT, USER)
+    assert reply.attempts == 2
+    assert len(sends) == 2
+    assert [(line.attempt, line.status) for line in _lines(gateway_env)] == [
+        (1, "timeout"),
+        (2, "ok"),
+    ]
+
+
+async def test_a_bad_request_is_logged_and_not_retried(
+    gateway_env: GatewayEnv, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    response = httpx2.Response(400, request=httpx2.Request("POST", "https://x.invalid"))
+    bad = anthropic.BadRequestError("invented", response=response, body=None)
+    sends = _go_live(monkeypatch, bad, _ok())
+    with pytest.raises(ProviderError):
+        await complete("understand", PROMPT, USER)
+    assert len(sends) == 1
+    assert [line.status for line in _lines(gateway_env)] == ["error"]
+
+
+async def test_a_refusal_is_logged_with_its_cost_and_not_retried(
+    gateway_env: GatewayEnv, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sends = _go_live(monkeypatch, _ok(stop="refusal"), _ok())
+    with pytest.raises(Refused):
+        await complete("understand", PROMPT, USER)
+    assert len(sends) == 1
+    [line] = _lines(gateway_env)
+    assert line.status == "refused"
+    assert line.cost_usd > 0
+
+
+async def test_the_daily_cap_stops_a_call_before_it_is_sent(
+    gateway_env: GatewayEnv, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    today = ledger.now_utc().date().isoformat()
+    spent = CallRecord(
+        ts=f"{today}T00:00:00.000+00:00",
+        day=today,
+        call_id="earlier",
+        attempt=1,
+        provider="anthropic",
+        model="m",
+        status="ok",
+        cost_usd=model_book().daily_cap_usd,
+    )
+    ledger.append(spent, gateway_env.ledger)
+    sends = _go_live(monkeypatch, _ok())
+    with pytest.raises(SpendCapReached):
+        await complete("understand", PROMPT, USER)
+    assert sends == []
+    assert _lines(gateway_env)[-1].status == "cap_refused"
+
+
+async def test_record_mode_saves_a_reply_that_replay_then_returns(
+    gateway_env: GatewayEnv, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _go_live(monkeypatch, _ok(text="recorded answer"))
+    monkeypatch.setenv("VEDIC_LLM_MODE", "record")
+    await complete("understand", PROMPT, USER)
+    monkeypatch.setenv("VEDIC_LLM_MODE", "replay")
+    monkeypatch.setattr(claude_module, "make_client", _no_client)
+    assert (await complete("understand", PROMPT, USER)).text == "recorded answer"
+
+
+async def test_a_live_embed_with_the_wrong_number_of_vectors_is_an_error(
+    gateway_env: GatewayEnv, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def one_combined_vector(client: Any, model_id: str, texts: Any, dim: int) -> EmbedResult:
+        return EmbedResult(vectors=[[0.5] * dim], input_tokens=9)
+
+    class _Client:
+        pass
+
+    async def _close(client: Any) -> None:
+        return None
+
+    monkeypatch.setenv("VEDIC_LLM_MODE", "live")
+    monkeypatch.setattr(gemini_module, "make_client", lambda settings, timeout_s: _Client())
+    monkeypatch.setattr(gemini_module, "close", _close)
+    monkeypatch.setattr(gemini_module, "send", one_combined_vector)
+    with pytest.raises(GatewayError, match="2 vectors"):
+        await embed(["an invented line", "another invented line"], dim=128)
+    assert [line.status for line in _lines(gateway_env)] == ["error"]

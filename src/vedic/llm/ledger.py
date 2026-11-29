@@ -1,0 +1,111 @@
+"""The call log: one JSON line per attempt, numbers and labels only, never text.
+
+It stands in for the table ops.llm_calls until task D1.3. Both tabs and the API append to the
+same file, so each record is written as one line in a single write, and a reader skips a broken
+line (for example the last line of a process that died mid-write).
+"""
+
+from __future__ import annotations
+
+import os
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, ValidationError
+
+from vedic.core.config import get_settings
+
+LEDGER_ENV = "VEDIC_LLM_LEDGER"
+
+Status = Literal[
+    "ok", "timeout", "rate_limit", "overloaded", "refused", "truncated", "error", "cap_refused"
+]
+
+
+class CallRecord(BaseModel):
+    """One attempt at one model call. `day` is the UTC date, which the daily cap counts by."""
+
+    model_config = ConfigDict(frozen=True)
+
+    ts: str
+    day: str
+    call_id: str
+    attempt: int
+    provider: Literal["anthropic", "google"]
+    model: str
+    role: str | None = None
+    prompt: str | None = None
+    prompt_sha: str | None = None
+    status: Status
+    stop_reason: str | None = None
+    input_tokens: int = 0
+    output_tokens: int = 0
+    thinking_tokens: int | None = None
+    cache_read_tokens: int = 0
+    cache_write_tokens: int = 0
+    items: int = 1
+    cost_usd: float = 0.0
+    cost_complete: bool = True
+    duration_ms: int = 0
+    request_id: str | None = None
+    error: str | None = None  # an error class and status code, never the message text
+
+
+def now_utc() -> datetime:
+    return datetime.now(UTC)
+
+
+def ledger_path() -> Path:
+    override = os.environ.get(LEDGER_ENV)
+    if override:
+        return Path(override)
+    return get_settings().work_dir / "ops" / "llm_calls.jsonl"
+
+
+def _ends_mid_line(path: Path) -> bool:
+    if not path.exists() or path.stat().st_size == 0:
+        return False
+    with path.open("rb") as handle:
+        handle.seek(-1, os.SEEK_END)
+        return handle.read(1) != b"\n"
+
+
+def append(record: CallRecord, path: Path | None = None) -> None:
+    """Write one record as one line, in one write call."""
+    target = path or ledger_path()
+    target.parent.mkdir(parents=True, exist_ok=True)
+    data = (record.model_dump_json() + "\n").encode("utf-8")
+    if _ends_mid_line(target):
+        data = b"\n" + data  # never glue a new record onto a broken line
+    flags = os.O_WRONLY | os.O_APPEND | os.O_CREAT | getattr(os, "O_BINARY", 0)
+    handle = os.open(target, flags, 0o644)
+    try:
+        written = os.write(handle, data)
+    finally:
+        os.close(handle)
+    if written != len(data):
+        raise OSError(f"short write to the call log {target}")
+
+
+def read(path: Path | None = None) -> tuple[list[CallRecord], int]:
+    """Return (records, broken line count)."""
+    source = path or ledger_path()
+    if not source.exists():
+        return [], 0
+    records: list[CallRecord] = []
+    broken = 0
+    with source.open(encoding="utf-8", errors="replace") as handle:
+        for line in handle:
+            if not line.strip():
+                continue
+            try:
+                records.append(CallRecord.model_validate_json(line))
+            except ValidationError:
+                broken += 1
+    return records, broken
+
+
+def spent_on(day: str, path: Path | None = None) -> float:
+    records, _ = read(path)
+    return sum(record.cost_usd for record in records if record.day == day)
