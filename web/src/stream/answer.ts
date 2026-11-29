@@ -1,0 +1,193 @@
+// What the page shows for one question, folded from the stream's events one at a time.
+// A pure function with no package, so the tests run it on the recorded streams with Node alone.
+
+import type {
+  Citation,
+  ClarifyData,
+  Decision,
+  ListData,
+  PartData,
+  Reference,
+  ShownPassage,
+  StageStatus,
+  StreamEvent,
+} from './events.ts';
+import { KEY_GENERIC } from './events.ts';
+
+export interface StageLine {
+  stage: string;
+  messageKey: string | null;
+  status: StageStatus;
+  count: number | null;
+}
+
+export interface ShownSentence {
+  text: string;
+  citations: Citation[];
+  works: string[];
+  part: number | null; // the deep path's part it belongs to
+}
+
+export type Phase = 'waiting' | 'done' | 'error';
+
+export interface AnswerView {
+  phase: Phase;
+  requestId: string | null;
+  stages: StageLine[]; // in the order the stages started
+  clarify: ClarifyData | null;
+  parts: PartData[];
+  sentences: ShownSentence[];
+  references: Reference[];
+  related: Reference[];
+  numbers: Record<string, number>; // passage_id -> n
+  passages: ShownPassage[];
+  list: ListData | null;
+  decision: Decision | null;
+  language: string | null;
+  approvedAnswerId: string | null;
+  fixedText: string | null; // shown exactly as given
+  messageKey: string | null; // an error without a fixed text: the page's own text for it
+}
+
+export const EMPTY_VIEW: AnswerView = {
+  phase: 'waiting',
+  requestId: null,
+  stages: [],
+  clarify: null,
+  parts: [],
+  sentences: [],
+  references: [],
+  related: [],
+  numbers: {},
+  passages: [],
+  list: null,
+  decision: null,
+  language: null,
+  approvedAnswerId: null,
+  fixedText: null,
+  messageKey: null,
+};
+
+function withStage(stages: StageLine[], next: StageLine): StageLine[] {
+  const index = stages.findIndex((line) => line.stage === next.stage);
+  if (index === -1) {
+    return [...stages, next];
+  }
+  return stages.map((line, i) => (i === index ? next : line));
+}
+
+/** The view after one more event. The view passed in is never changed. */
+export function foldEvent(view: AnswerView, event: StreamEvent): AnswerView {
+  if (view.phase !== 'waiting') {
+    return view; // done and error end the stream; anything later is ignored
+  }
+  switch (event.event) {
+    case 'stage': {
+      const { data } = event;
+      const line: StageLine = {
+        stage: data.stage,
+        messageKey: data.message_key,
+        status: data.status,
+        count: data.count,
+      };
+      return {
+        ...view,
+        requestId: view.requestId ?? data.request_id,
+        stages: withStage(view.stages, line),
+      };
+    }
+    case 'clarify':
+      return { ...view, clarify: event.data };
+    case 'part':
+      return { ...view, parts: [...view.parts, event.data] };
+    case 'sentence': {
+      const last = view.parts.at(-1);
+      const sentence: ShownSentence = {
+        text: event.data.sentence.text,
+        citations: event.data.sentence.citations,
+        works: event.data.works,
+        part: last === undefined ? null : last.number,
+      };
+      return { ...view, sentences: [...view.sentences, sentence] };
+    }
+    case 'references':
+      return {
+        ...view,
+        references: event.data.references,
+        related: event.data.related,
+        numbers: event.data.reference_numbers,
+      };
+    case 'passages':
+      return { ...view, passages: event.data.passages };
+    case 'list':
+      return { ...view, list: event.data };
+    case 'done':
+      return {
+        ...view,
+        phase: 'done',
+        requestId: event.data.request_id || view.requestId,
+        decision: event.data.decision,
+        language: event.data.language,
+        approvedAnswerId: event.data.approved_answer_id,
+        fixedText: event.data.fixed_text,
+      };
+    case 'error':
+      // An answer that ends in an error after sentences: the page clears what it showed.
+      return {
+        ...EMPTY_VIEW,
+        phase: 'error',
+        stages: view.stages,
+        requestId: event.data.request_id || view.requestId,
+        fixedText: event.data.fixed_text,
+        messageKey: event.data.fixed_text === null ? (event.data.message_key ?? KEY_GENERIC) : null,
+      };
+  }
+}
+
+export function foldEvents(events: readonly StreamEvent[], view: AnswerView = EMPTY_VIEW): AnswerView {
+  return events.reduce(foldEvent, view);
+}
+
+/** The reference numbers to show after a sentence: one per reference it cites, in order. */
+export function markers(sentence: ShownSentence, numbers: Record<string, number>): number[] {
+  const found = sentence.citations
+    .map((citation) => numbers[citation.passage_id])
+    .filter((n): n is number => n !== undefined);
+  return [...new Set(found)].sort((a, b) => a - b);
+}
+
+export interface CommentatorBlock {
+  works: string[];
+  part: number | null;
+  sentences: ShownSentence[];
+}
+
+/** Sentences grouped as the page draws them: a new block when the cited works or the part change. */
+export function commentatorBlocks(sentences: readonly ShownSentence[]): CommentatorBlock[] {
+  const blocks: CommentatorBlock[] = [];
+  for (const sentence of sentences) {
+    const last = blocks.at(-1);
+    const same =
+      last !== undefined &&
+      last.part === sentence.part &&
+      last.works.length === sentence.works.length &&
+      last.works.every((work, i) => work === sentence.works[i]);
+    if (same) {
+      last.sentences.push(sentence);
+    } else {
+      blocks.push({ works: sentence.works, part: sentence.part, sentences: [sentence] });
+    }
+  }
+  return blocks;
+}
+
+/** True while the page should show progress lines: nothing of the answer has arrived yet. */
+export function stillWorking(view: AnswerView): boolean {
+  return (
+    view.phase === 'waiting' &&
+    view.sentences.length === 0 &&
+    view.list === null &&
+    view.passages.length === 0 &&
+    view.clarify === null
+  );
+}
