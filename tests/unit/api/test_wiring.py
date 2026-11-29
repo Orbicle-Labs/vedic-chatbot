@@ -127,3 +127,24 @@ def test_the_api_wires_the_pipeline_at_start_only_when_a_scope_is_named(
     with TestClient(unwired):
         assert unwired.state.pipeline == "a live pipeline"
     assert asked == ["mini"]
+
+
+def test_a_measured_run_changes_only_the_named_pool_settings() -> None:
+    @dataclasses.dataclass(frozen=True)
+    class Settings:
+        max_passages: int = 80
+        add_twins: bool = False
+        add_group_mantras: bool = False
+
+    class Retriever:
+        def __init__(self, settings: Settings) -> None:
+            self.settings = settings
+
+        def with_settings(self, settings: Settings) -> Retriever:
+            return Retriever(settings)
+
+    first = Retriever(Settings())
+    copy = wiring.retriever_with(first, {"max_passages": 40})
+    assert copy.settings == Settings(max_passages=40) and first.settings == Settings()
+    with pytest.raises(ValueError, match="unknown pool settings"):
+        wiring.retriever_with(first, {"top_mantras": 5})

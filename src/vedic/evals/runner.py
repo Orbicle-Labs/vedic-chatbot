@@ -138,6 +138,7 @@ class RunInfo(BaseModel):
     support_check: bool = True  # False for a measuring run that gives check-v0 its points
     family: str | None = None  # off, record or mantra for the D-56 measure; None: as configured
     attribution: str | None = None  # off, check or name_and_check; None: session C's default
+    pool: dict[str, int | bool] = Field(default_factory=dict)  # B's pool settings changed
     mode: str
     started: str
     git: str
@@ -164,6 +165,7 @@ def live_answer(
     support_check: bool = True,
     family: str | None = None,
     attribution: str | None = None,
+    pool: dict[str, int | bool] | None = None,
 ) -> AnswerFn:
     """Session C's pipeline on live services (vedic.api.wiring), built once, at the first
     question. Session B's search reads its settings from config/pipeline.yaml only, so another
@@ -183,7 +185,11 @@ def live_answer(
         if not built:
             built.append(
                 await wiring.live_pipeline(
-                    chosen, support_check=support_check, family=family, attribution=attribution
+                    chosen,
+                    support_check=support_check,
+                    family=family,
+                    attribution=attribution,
+                    pool=pool,
                 )
             )
         async for event in built[0](question, request_id, ()):

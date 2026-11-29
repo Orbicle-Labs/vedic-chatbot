@@ -48,6 +48,18 @@ def family_for(choice: str, current: FamilySettings) -> FamilySettings:
 
 
 ATTRIBUTIONS = ("off", "check", "name_and_check")
+# Session B's pool settings for a measured run: max_passages (#102), add_twins and
+# add_group_mantras (E4). Only the settings named change.
+PoolChanges = dict[str, int | bool]
+POOL_SETTINGS = ("max_passages", "add_twins", "add_group_mantras")
+
+
+def retriever_with(retriever: Any, changes: PoolChanges) -> Any:
+    """Session B's retriever over the same arms and store, with other pool settings."""
+    unknown = set(changes) - set(POOL_SETTINGS)
+    if unknown:
+        raise ValueError(f"unknown pool settings: {', '.join(sorted(unknown))}")
+    return retriever.with_settings(dataclasses.replace(retriever.settings, **changes))
 
 
 async def live_pipeline(
@@ -56,6 +68,7 @@ async def live_pipeline(
     support_check: bool = True,
     family: str | None = None,
     attribution: str | None = None,
+    pool: PoolChanges | None = None,
 ) -> LivePipeline:
     """For measuring runs only; the API always takes the defaults. `support_check=False`, such
     as the run that gives check-v0 its points: session C's pipeline then makes no support call
@@ -72,6 +85,8 @@ async def live_pipeline(
         if attribution not in ATTRIBUTIONS:
             raise ValueError(f"attribution must be one of {', '.join(ATTRIBUTIONS)}")
         services = dataclasses.replace(services, attribution=cast(Attribution, attribution))
+    if pool:
+        services = dataclasses.replace(services, retriever=retriever_with(services.retriever, pool))
 
     async def pipeline(
         question: str,
