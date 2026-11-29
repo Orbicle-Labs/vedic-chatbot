@@ -1,64 +1,64 @@
 # Who is asked to approve what. There are two developers:
-#   LEAD     drives sessions C and D on the Answer laptop, on the branch answer
-#   SECOND   drives sessions A and B, and X, on the Data laptop, on the branch data
+#   @Tejash16        the lead: sessions C and D on the Answer laptop, on the branch answer
+#   @WISEMEN-Games   the second developer: sessions A, B and X on the Data laptop, branch data
 #
-# In SETUP part 7 session D replaces LEAD and SECOND with the two GitHub user names, each
-# written with an @ in front, and removes the leading "# " from every rule line below.
 # The last matching line wins, so the specific lines come after the general ones.
 #
 # A pull request comes from one laptop and carries the work of its tabs. GitHub then asks
 # the other developer whenever it touches one of their lines below. That is the same list
 # that "uv run poe status" prints under "needs the other developer's approval".
-#
+# This private repository has no branch protection, so GitHub requests these reviews but
+# does not enforce them. The developers do.
+
 # Shared files: the developer at the other laptop approves.
-# /CLAUDE.md                     LEAD SECOND
-# /SETUP.md                      LEAD SECOND
-# /README.md                     LEAD SECOND
-# /pyproject.toml                LEAD SECOND
-# /uv.lock                       LEAD SECOND
-# /src/vedic/cli.py              LEAD SECOND
-# /src/vedic/contracts/          LEAD SECOND
-# /src/vedic/core/               LEAD SECOND
-# /migrations/                   LEAD SECOND
-# /config/                       LEAD SECOND
-# /docs/                         LEAD SECOND
-# /scripts/                      LEAD SECOND
-# /legacy/                       LEAD SECOND
-# /.claude/                      LEAD SECOND
-# /.github/                      LEAD SECOND
-# /.githooks/                    LEAD SECOND
-#
+/CLAUDE.md                     @Tejash16 @WISEMEN-Games
+/SETUP.md                      @Tejash16 @WISEMEN-Games
+/README.md                     @Tejash16 @WISEMEN-Games
+/pyproject.toml                @Tejash16 @WISEMEN-Games
+/uv.lock                       @Tejash16 @WISEMEN-Games
+/src/vedic/cli.py              @Tejash16 @WISEMEN-Games
+/src/vedic/contracts/          @Tejash16 @WISEMEN-Games
+/src/vedic/core/               @Tejash16 @WISEMEN-Games
+/migrations/                   @Tejash16 @WISEMEN-Games
+/config/                       @Tejash16 @WISEMEN-Games
+/docs/                         @Tejash16 @WISEMEN-Games
+/scripts/                      @Tejash16 @WISEMEN-Games
+/legacy/                       @Tejash16 @WISEMEN-Games
+/.claude/                      @Tejash16 @WISEMEN-Games
+/.github/                      @Tejash16 @WISEMEN-Games
+/.githooks/                    @Tejash16 @WISEMEN-Games
+
 # Sessions A, B and X: the Data laptop
-# /src/vedic/library/            SECOND
-# /src/vedic/knowledge/          SECOND
-# /src/vedic/db/                 SECOND
-# /src/vedic/search/             SECOND
-# /tests/unit/library/           SECOND
-# /tests/unit/knowledge/         SECOND
-# /tests/unit/db/                SECOND
-# /tests/unit/search/            SECOND
-# /web/                          SECOND
-# /docs/tracks/A-library.md      SECOND
-# /docs/tracks/B-search.md       SECOND
-# /docs/tracks/E-extras.md       SECOND
-# /docs/experiments/             SECOND
-#
+/src/vedic/library/            @WISEMEN-Games
+/src/vedic/knowledge/          @WISEMEN-Games
+/src/vedic/db/                 @WISEMEN-Games
+/src/vedic/search/             @WISEMEN-Games
+/tests/unit/library/           @WISEMEN-Games
+/tests/unit/knowledge/         @WISEMEN-Games
+/tests/unit/db/                @WISEMEN-Games
+/tests/unit/search/            @WISEMEN-Games
+/web/                          @WISEMEN-Games
+/docs/tracks/A-library.md      @WISEMEN-Games
+/docs/tracks/B-search.md       @WISEMEN-Games
+/docs/tracks/E-extras.md       @WISEMEN-Games
+/docs/experiments/             @WISEMEN-Games
+
 # Sessions C and D: the Answer laptop. Session C reviews every prompt, so all of
 # /prompts/ asks the lead, also for the prompt folders that sessions A and B own.
-# /src/vedic/answer/             LEAD
-# /prompts/                      LEAD
-# /src/vedic/llm/                LEAD
-# /src/vedic/api/                LEAD
-# /src/vedic/guard/              LEAD
-# /src/vedic/ops/                LEAD
-# /src/vedic/evals/              LEAD
-# /tests/unit/answer/            LEAD
-# /tests/unit/llm/               LEAD
-# /tests/unit/api/               LEAD
-# /tests/unit/guard/             LEAD
-# /tests/unit/ops/               LEAD
-# /tests/unit/evals/             LEAD
-# /evals/                        LEAD
-# /infra/                        LEAD
-# /docs/tracks/C-answer.md       LEAD
-# /docs/tracks/D-quality-platform.md  LEAD
+/src/vedic/answer/             @Tejash16
+/prompts/                      @Tejash16
+/src/vedic/llm/                @Tejash16
+/src/vedic/api/                @Tejash16
+/src/vedic/guard/              @Tejash16
+/src/vedic/ops/                @Tejash16
+/src/vedic/evals/              @Tejash16
+/tests/unit/answer/            @Tejash16
+/tests/unit/llm/               @Tejash16
+/tests/unit/api/               @Tejash16
+/tests/unit/guard/             @Tejash16
+/tests/unit/ops/               @Tejash16
+/tests/unit/evals/             @Tejash16
+/evals/                        @Tejash16
+/infra/                        @Tejash16
+/docs/tracks/C-answer.md       @Tejash16
+/docs/tracks/D-quality-platform.md  @Tejash16
