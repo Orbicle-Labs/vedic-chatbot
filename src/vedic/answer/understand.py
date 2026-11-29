@@ -69,6 +69,7 @@ _TERM_FILLER = re.compile(r"[\s‌‍\-]")
 
 
 # What the understand prompt returns. Every field is required, so the shape is fixed.
+# prompts/understand/schema.json holds the same shape, and a test keeps the two equal.
 class UnderstandOut(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -82,14 +83,6 @@ class UnderstandOut(BaseModel):
     word_asked: str | None  # for the route word_meaning
     clarify_question: str | None  # for the route clarify
     clarify_options: list[str]
-
-
-# What prompt version 1 returns: the C2 rewrite, two forms only. Matches schema.json.
-class RewriteOut(BaseModel):
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    devanagari: str
-    english: str
 
 
 class CodeFacts(BaseModel):

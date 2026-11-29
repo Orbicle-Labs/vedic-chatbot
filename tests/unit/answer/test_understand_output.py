@@ -16,7 +16,6 @@ from vedic.answer.understand import (
     ROLE,
     CodeFacts,
     References,
-    RewriteOut,
     UnderstandOut,
     only_references,
     to_understanding,
@@ -28,7 +27,7 @@ from vedic.llm.gateway import claude_call
 from vedic.llm.testing import register_reply, temp_gateway
 
 ROOT = Path(__file__).resolve().parents[3]
-SCHEMA_V1 = ROOT / "prompts" / "understand" / "schema.json"
+SCHEMA = ROOT / "prompts" / "understand" / "schema.json"
 
 
 def sent_schema(model: type[BaseModel]) -> dict[str, Any]:
@@ -66,8 +65,8 @@ LATIN = CodeFacts(user_script="Latn")
 QUESTION = "why is the fire called a messenger"
 
 
-def test_v1_schema_file_is_what_the_gateway_sends() -> None:
-    assert sent_schema(RewriteOut) == json.loads(SCHEMA_V1.read_text(encoding="utf-8"))
+def test_schema_file_beside_the_prompt_is_what_the_gateway_sends() -> None:
+    assert sent_schema(UnderstandOut) == json.loads(SCHEMA.read_text(encoding="utf-8"))
 
 
 def test_output_shape_is_closed_and_every_field_required() -> None:
