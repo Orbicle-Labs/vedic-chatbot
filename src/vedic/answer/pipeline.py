@@ -1,0 +1,302 @@
+"""The answer pipeline: one function that takes a question and yields the events of the
+stream (ARCHITECTURE 6.5). Session D's API turns each event into a server-sent event and
+writes the ask-log row that the last event carries (rule 11).
+
+Code decides everything that decides what the user sees: what each route does, whether a
+sentence is shown, the decision, the fixed replies and the references.
+"""
+
+from __future__ import annotations
+
+import time
+from collections.abc import AsyncIterator, Callable, Mapping, Sequence
+from dataclasses import dataclass, field
+from typing import Literal
+
+import structlog
+from pydantic import BaseModel, ConfigDict, Field
+
+from vedic.answer.checks import check_sentence, decide, passes
+from vedic.answer.references import (
+    WorkNames,
+    build_references,
+    document_titles,
+    mantra_references,
+)
+from vedic.answer.replies import FixedKind, fixed_reply
+from vedic.answer.understand import ReferenceFinder, no_references, understand
+from vedic.answer.writer import documents_for, write
+from vedic.contracts.interfaces import Retriever, Selector
+from vedic.contracts.models import (
+    Answer,
+    Clarify,
+    Decision,
+    Reference,
+    Route,
+    Sentence,
+    StageEvent,
+    Understanding,
+)
+from vedic.llm import Reply, Truncated
+
+log = structlog.get_logger("vedic.answer")
+
+WorksLookup = Callable[[Sequence[str]], Mapping[str, WorkNames]]
+
+
+@dataclass(frozen=True)
+class Services:
+    """What the pipeline calls: session B's retriever and selector, the works table, and
+    session B's reference finder. Tests pass fakes."""
+
+    retriever: Retriever
+    selector: Selector
+    works: WorksLookup
+    find_references: ReferenceFinder = no_references
+
+
+class AskRecord(BaseModel):
+    """What one question did, for the ask log (ARCHITECTURE 4.4). Session D writes it.
+
+    It holds the user's question and our IDs and numbers, never library text."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    request_id: str
+    question: str
+    route: Route | None = None
+    language: str | None = None
+    forms: tuple[str, ...] = ()
+    candidate_ids: tuple[str, ...] = ()
+    selected_ids: tuple[str, ...] = ()
+    decision: Decision | None = None
+    sentences_written: int = 0
+    sentences_shown: int = 0
+    references: tuple[str, ...] = ()  # "mantra_id|work_id"
+    call_ids: tuple[str, ...] = ()
+    cost_usd: float = 0.0  # session C's calls; the selector's are in the call log
+    stage_ms: dict[str, int] = Field(default_factory=dict)
+    error: str | None = None
+
+
+class Event(BaseModel):
+    """One event of the stream. `kind` says which fields it carries."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    kind: Literal["stage", "clarify", "sentence", "references", "done", "error"]
+    stage: StageEvent | None = None
+    clarify: Clarify | None = None
+    sentence: Sentence | None = None
+    references: tuple[Reference, ...] = ()
+    related: tuple[Reference, ...] = ()
+    reference_numbers: dict[str, int] = Field(default_factory=dict)  # passage_id -> number
+    decision: Decision | None = None
+    fixed_text: str | None = None  # a fixed reply chosen by code, in the user's language
+    answer: Answer | None = None  # on `done`
+    record: AskRecord | None = None  # on `done` and `error`
+
+
+@dataclass
+class _Run:
+    """What one question has done so far, for the events and the ask-log row."""
+
+    request_id: str
+    question: str
+    understanding: Understanding | None = None
+    calls: list[Reply] = field(default_factory=list)
+    stage_ms: dict[str, int] = field(default_factory=dict)
+    candidate_ids: tuple[str, ...] = ()
+    selected_ids: tuple[str, ...] = ()
+    written: list[Sentence] = field(default_factory=list)
+    _started: dict[str, float] = field(default_factory=dict)
+
+    @property
+    def language(self) -> str:
+        return self.understanding.user_language if self.understanding else "en"
+
+    @property
+    def script(self) -> str:
+        return self.understanding.user_script if self.understanding else "Latn"
+
+    def stage(self, name: str, status: Literal["start", "done"]) -> Event:
+        elapsed = None
+        if status == "start":
+            self._started[name] = time.perf_counter()
+        else:
+            elapsed = int((time.perf_counter() - self._started.pop(name)) * 1000)
+            self.stage_ms[name] = elapsed
+        stage = StageEvent(
+            request_id=self.request_id,
+            stage=name,
+            status=status,
+            message_key=f"stage.{name}",
+            elapsed_ms=elapsed,
+        )
+        return Event(kind="stage", stage=stage)
+
+    def record(
+        self,
+        decision: Decision | None,
+        shown: Sequence[Sentence] = (),
+        references: Sequence[Reference] = (),
+        error: str | None = None,
+    ) -> AskRecord:
+        u = self.understanding
+        return AskRecord(
+            request_id=self.request_id,
+            question=self.question,
+            route=u.route if u else None,
+            language=u.user_language if u else None,
+            forms=tuple(u.forms.all()) if u else (),
+            candidate_ids=self.candidate_ids,
+            selected_ids=self.selected_ids,
+            decision=decision,
+            sentences_written=len(self.written),
+            sentences_shown=len(shown),
+            references=tuple(f"{ref.mantra_id}|{ref.work_id}" for ref in references),
+            call_ids=tuple(reply.call_id for reply in self.calls),
+            cost_usd=sum(reply.cost_usd for reply in self.calls),
+            stage_ms=dict(self.stage_ms),
+            error=error,
+        )
+
+    def done(
+        self,
+        decision: Decision,
+        fixed: FixedKind | None = None,
+        *,
+        shown: Sequence[Sentence] = (),
+        references: Sequence[Reference] = (),
+        related: Sequence[Reference] = (),
+        clarify: Clarify | None = None,
+    ) -> Event:
+        answer = Answer(
+            request_id=self.request_id,
+            decision=decision,
+            language=self.language,
+            sentences=list(shown),
+            references=list(references),
+            related_mantra_ids=[ref.mantra_id for ref in related],
+            clarify=clarify,
+        )
+        return Event(
+            kind="done",
+            decision=decision,
+            fixed_text=fixed_reply(fixed, self.language, self.script) if fixed else None,
+            answer=answer,
+            record=self.record(decision, shown, references),
+        )
+
+
+async def answer_question(
+    question: str, *, request_id: str, services: Services
+) -> AsyncIterator[Event]:
+    """Answer one question as a stream of events, ending with `done` or `error`.
+
+    A failure anywhere ends the stream with an `error` event that carries a safe fixed text
+    and the ask-log row. The error's type is logged, never its text."""
+    run = _Run(request_id=request_id, question=question)
+    try:
+        async for event in _answer(run, services):
+            yield event
+    except Exception as error:  # the API returns the safe reply and logs the error
+        log.error("answer_failed", request_id=request_id, error=type(error).__name__)
+        yield Event(
+            kind="error",
+            fixed_text=fixed_reply("error", run.language, run.script),
+            record=run.record(None, error=type(error).__name__),
+        )
+
+
+async def _answer(run: _Run, services: Services) -> AsyncIterator[Event]:
+    yield run.stage("understand", "start")
+    understood = await understand(run.question, find_references=services.find_references)
+    u = run.understanding = understood.understanding
+    if understood.reply is not None:
+        run.calls.append(understood.reply)
+    yield run.stage("understand", "done")
+
+    if u.route is Route.OUT_OF_SCOPE:
+        yield run.done(Decision.DECLINED, "out_of_scope")
+        return
+    if u.route is Route.UNSAFE:
+        yield run.done(Decision.BLOCKED, "blocked")
+        return
+    if u.route is Route.CLARIFY and u.clarify is not None:
+        yield Event(kind="clarify", clarify=u.clarify)
+        yield run.done(Decision.CLARIFY, clarify=u.clarify)
+        return
+    if u.route is Route.REFERENCE and not u.mantra_ids:
+        yield run.done(Decision.DECLINED, "not_found")  # the named mantra does not exist
+        return
+
+    # Every other route takes the normal path until its own path exists (C2.5, Phase 3).
+    yield run.stage("search", "start")
+    candidates = await services.retriever.retrieve(u)
+    yield run.stage("search", "done")
+    yield run.stage("select", "start")
+    selection = await services.selector.select(u, candidates)
+    yield run.stage("select", "done")
+
+    pool = {candidate.passage.passage_id: candidate.passage for candidate in candidates}
+    # Code keeps only selected IDs that are in the pool: a selector cannot add a passage.
+    selected = [pool[pid] for pid in dict.fromkeys(selection.passage_ids) if pid in pool]
+    run.candidate_ids = tuple(pool)
+    run.selected_ids = tuple(passage.passage_id for passage in selected)
+    if not selection.can_answer or not selected:
+        yield run.done(Decision.DECLINED, "not_found")
+        return
+
+    works = services.works(sorted({passage.work_id for passage in selected}))
+    titles = document_titles(selected, works)
+    by_id = {passage.passage_id: passage for passage in selected}
+    documents = {doc.passage_id: doc for doc in documents_for(selected, titles)}
+    gap = False
+    yield run.stage("write", "start")
+    try:
+        async for written in write(
+            u.standalone_question,
+            selected,
+            language=u.user_language,
+            script=u.user_script,
+            titles=titles,
+        ):
+            if written.sentence is not None:
+                checked = check_sentence(written.sentence, by_id, documents)
+                run.written.append(checked)
+                if passes(checked):  # released as soon as its checks pass
+                    yield Event(kind="sentence", sentence=checked)
+            else:
+                gap = written.gap_reported
+                if written.reply is not None:
+                    run.calls.append(written.reply)
+    except Truncated:
+        # The sentences already shown passed their checks. The unfinished rest is thrown
+        # away, and the answer is marked partial.
+        gap = True
+    yield run.stage("write", "done")
+
+    outcome = decide(can_answer=True, sentences=run.written, gap_reported=gap)
+    if outcome.decision is Decision.DECLINED:
+        yield run.done(Decision.DECLINED, "not_found")
+        return
+    built = build_references(outcome.kept, by_id, works, script=u.user_script)
+    cited = {ref.mantra_id for ref in built.references}
+    related = mantra_references(
+        [m for m in [*u.mantra_ids, *(p.mantra_id for p in selected)] if m not in cited],
+        script=u.user_script,
+    )
+    yield Event(
+        kind="references",
+        references=built.references,
+        related=tuple(related),
+        reference_numbers=built.numbers,
+    )
+    yield run.done(
+        outcome.decision,
+        "partial" if outcome.decision is Decision.PARTIAL else None,
+        shown=outcome.kept,
+        references=built.references,
+        related=related,
+    )

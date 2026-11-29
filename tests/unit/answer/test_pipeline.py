@@ -1,0 +1,270 @@
+"""The answer pipeline, end to end on fakes: a fake retriever and selector, replayed model
+calls, invented passages and works. No model is paid."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from vedic.answer import understand as understand_step
+from vedic.answer import writer
+from vedic.answer.pipeline import Event, Services, answer_question
+from vedic.answer.references import WorkNames, document_titles
+from vedic.answer.replies import fixed_reply
+from vedic.answer.understand import References, UnderstandOut
+from vedic.contracts.models import (
+    Candidate,
+    Decision,
+    Passage,
+    Selection,
+    Understanding,
+)
+from vedic.llm.testing import CannedSegment, register_reply, temp_gateway
+
+QUESTION = "Why is the lamp kept burning?"
+P1 = Passage(
+    passage_id="p1",
+    record_id="r1",
+    mantra_id="rig/1/1/1",
+    work_id="work_a",
+    lang="hi",
+    text="दीपक सदा जलता है। वह मार्ग दिखाता है।",
+)
+P2 = Passage(
+    passage_id="p2",
+    record_id="r2",
+    mantra_id="rig/1/1/2",
+    work_id="work_b",
+    lang="en",
+    text="The lamp is a sign of care. It is never left out.",
+)
+P3 = Passage(
+    passage_id="p3",
+    record_id="r3",
+    mantra_id="rig/1/1/3",
+    work_id="work_b",
+    lang="en",
+    text="An invented passage that is not selected.",
+)
+WORKS = {
+    "work_a": WorkNames(work_id="work_a", title="An Invented Commentary", author="A. Writer"),
+    "work_b": WorkNames(work_id="work_b", title="Another Invented Work"),
+}
+SELECTED = [P1, P2]
+
+
+class FakeRetriever:
+    def __init__(self, error: Exception | None = None) -> None:
+        self.calls = 0
+        self.error = error
+
+    async def retrieve(self, understanding: Understanding) -> list[Candidate]:
+        self.calls += 1
+        if self.error is not None:
+            raise self.error
+        return [Candidate(passage=p, fused_score=1.0 / (i + 1)) for i, p in enumerate([P1, P2, P3])]
+
+
+class FakeSelector:
+    def __init__(self, selection: Selection) -> None:
+        self.selection = selection
+
+    async def select(
+        self, understanding: Understanding, candidates: Sequence[Candidate]
+    ) -> Selection:
+        return self.selection
+
+
+def works(ids: Sequence[str]) -> dict[str, WorkNames]:
+    return {work_id: WORKS[work_id] for work_id in ids if work_id in WORKS}
+
+
+def model_out(**changes: Any) -> str:
+    fields: dict[str, Any] = {
+        "route": "specific",
+        "user_language": "en",
+        "standalone_question": QUESTION,
+        "devanagari": "दीपक को सदा क्यों जलाया जाता है?",
+        "english": QUESTION,
+        "sanskrit_terms": [],
+        "commentators": [],
+        "word_asked": None,
+        "clarify_question": None,
+        "clarify_options": [],
+    }
+    fields.update(changes)
+    return UnderstandOut(**fields).model_dump_json()
+
+
+def services(
+    *,
+    can_answer: bool = True,
+    retriever: FakeRetriever | None = None,
+    find: Any = understand_step.no_references,
+) -> Services:
+    selection = Selection(passage_ids=["p1", "p2", "p9"], can_answer=can_answer)  # p9: not in pool
+    return Services(
+        retriever=retriever or FakeRetriever(),
+        selector=FakeSelector(selection),
+        works=works,
+        find_references=find,
+    )
+
+
+def replay(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    understood: str | None = None,
+    segments: list[CannedSegment] | None = None,
+) -> None:
+    env = temp_gateway(tmp_path, monkeypatch.setenv)
+    register_reply(
+        env.recordings,
+        role=understand_step.ROLE,
+        prompt=understand_step.PROMPT,
+        user=understand_step.user_message(QUESTION),
+        text=understood or model_out(),
+        schema=UnderstandOut,
+    )
+    if segments is not None:
+        register_reply(
+            env.recordings,
+            role=writer.ROLE,
+            prompt=writer.PROMPT,
+            user=writer.user_message(QUESTION, "en", "Latn"),
+            documents=writer.documents_for(SELECTED, document_titles(SELECTED, WORKS)),
+            segments=segments,
+        )
+
+
+async def run(question: str, svc: Services) -> list[Event]:
+    return [event async for event in answer_question(question, request_id="req1", services=svc)]
+
+
+GOOD = [
+    ("One commentator says ", []),
+    ("the lamp always burns", [("p1", 0, 1)]),
+    (". Another calls it ", []),
+    ("a sign of care", [("p2", 0, 1)]),
+    (".", []),
+]
+
+
+async def test_a_question_runs_end_to_end_into_checked_sentences_and_references(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    replay(tmp_path, monkeypatch, segments=GOOD)
+    events = await run(QUESTION, services())
+    kinds = [e.kind for e in events]
+    assert kinds == ["stage"] * 7 + ["sentence", "sentence", "stage", "references", "done"]
+    stages = [(e.stage.stage, e.stage.status) for e in events if e.stage is not None]
+    assert stages[:2] == [("understand", "start"), ("understand", "done")]
+    references = events[-2]
+    assert [r.display for r in references.references] == [
+        "Rigveda 1.1.1 · An Invented Commentary, A. Writer",
+        "Rigveda 1.1.2 · Another Invented Work",
+    ]
+    assert references.reference_numbers == {"p1": 1, "p2": 2}
+    done = events[-1]
+    assert done.decision is Decision.ANSWERED
+    assert done.fixed_text is None
+    assert done.answer is not None and len(done.answer.sentences) == 2
+    record = done.record
+    assert record is not None
+    assert record.selected_ids == ("p1", "p2")  # p9 was not in the pool
+    assert len(record.call_ids) == 2
+    assert (record.sentences_written, record.sentences_shown) == (2, 2)
+    assert set(record.stage_ms) == {"understand", "search", "select", "write"}
+
+
+async def test_a_sentence_without_a_source_is_never_shown_and_too_many_make_it_partial(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    segments: list[CannedSegment] = [
+        ("The lamp always burns.", [("p1", 0, 1)]),
+        (" This remark has no source.", []),
+        (" Nor does this one.", []),
+    ]
+    replay(tmp_path, monkeypatch, segments=segments)
+    events = await run(QUESTION, services())
+    shown = [e.sentence.text for e in events if e.sentence is not None]
+    assert shown == ["The lamp always burns."]
+    done = events[-1]
+    assert done.decision is Decision.PARTIAL
+    assert done.fixed_text == fixed_reply("partial", "en", "Latn")
+
+
+async def test_nothing_the_passages_support_means_not_found(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    replay(tmp_path, monkeypatch, segments=[("NOT_IN_PASSAGES", [])])
+    events = await run(QUESTION, services())
+    assert [e.kind for e in events if e.kind != "stage"] == ["done"]
+    assert events[-1].decision is Decision.DECLINED
+    assert events[-1].fixed_text == fixed_reply("not_found", "en", "Latn")
+
+
+async def test_out_of_scope_gets_the_fixed_reply_without_a_search(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    replay(tmp_path, monkeypatch, understood=model_out(route="out_of_scope"))
+    retriever = FakeRetriever()
+    events = await run(QUESTION, services(retriever=retriever))
+    assert retriever.calls == 0
+    assert events[-1].decision is Decision.DECLINED
+    assert events[-1].fixed_text == fixed_reply("out_of_scope", "en", "Latn")
+
+
+async def test_an_unclear_question_gets_one_short_question(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    understood = model_out(
+        route="clarify", clarify_question="Which one?", clarify_options=["a", "b"]
+    )
+    replay(tmp_path, monkeypatch, understood=understood)
+    events = await run(QUESTION, services())
+    assert [e.kind for e in events if e.kind != "stage"] == ["clarify", "done"]
+    assert events[-1].decision is Decision.CLARIFY
+    assert events[-1].answer is not None and events[-1].answer.clarify is not None
+
+
+async def test_when_the_selector_says_the_pool_cannot_answer_nothing_is_written(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    replay(tmp_path, monkeypatch)  # no writer reply registered: a write would fail
+    events = await run(QUESTION, services(can_answer=False))
+    assert events[-1].kind == "done"
+    assert events[-1].decision is Decision.DECLINED
+
+
+async def test_a_named_mantra_that_does_not_exist_is_not_found_without_any_call(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    temp_gateway(tmp_path, monkeypatch.setenv)  # nothing registered: any call would fail
+    question = "Rigveda 9.99.9"
+    retriever = FakeRetriever()
+
+    def find(text: str) -> References:
+        return References(spans=((0, len(text)),))
+
+    events = await run(question, services(retriever=retriever, find=find))
+    assert retriever.calls == 0
+    assert events[-1].decision is Decision.DECLINED
+    assert events[-1].record is not None and events[-1].record.call_ids == ()
+
+
+async def test_a_failure_ends_the_stream_with_a_safe_reply_and_the_record(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    replay(tmp_path, monkeypatch)
+    events = await run(QUESTION, services(retriever=FakeRetriever(RuntimeError("index down"))))
+    last = events[-1]
+    assert last.kind == "error"
+    assert last.fixed_text == fixed_reply("error", "en", "Latn")
+    assert last.record is not None
+    assert last.record.error == "RuntimeError"
+    assert "index down" not in last.model_dump_json()  # the error's text never travels
