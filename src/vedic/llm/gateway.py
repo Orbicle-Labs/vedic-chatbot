@@ -228,11 +228,13 @@ def _cap_check(base: dict[str, Any], worst_usd: float) -> Callable[[int], None]:
 
     def check(attempt: int) -> None:
         spent = ledger.spent_on(ledger.now_utc().date().isoformat())
-        if spent + worst_usd > cap:
+        reserved = ledger.reserved_usd()  # batches submitted and not yet fetched
+        if spent + reserved + worst_usd > cap:
             _write(base, attempt, "cap_refused", error="SpendCapReached")
             raise SpendCapReached(
-                f"today's spend ${spent:.4f} plus this call's worst case ${worst_usd:.4f} "
-                f"passes the daily cap of ${cap:.2f} in config/app.yaml"
+                f"today's spend ${spent:.4f}, plus ${reserved:.4f} held for batches not yet "
+                f"fetched, plus this call's worst case ${worst_usd:.4f} passes the daily cap "
+                f"of ${cap:.2f} in config/app.yaml"
             )
 
     return check

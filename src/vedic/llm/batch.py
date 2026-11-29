@@ -11,14 +11,15 @@ is exactly what `complete` would send, so replay and record mode use the same re
 The job is kept in a file under ../vedic-local/work/ops/jobs, so a job can be polled and
 fetched after a crash. It stands in for the table ops.jobs until task D1.3. Before submitting,
 the daily cap is checked against the highest cost the batch can have, with no discount
-(rule 4). The real cost is logged once, at the first fetch. Fetching again reads the saved
+(rule 4). From then until the first fetch, that worst case is held: every later cap check
+counts it as spent (`ledger.reserved_usd`). The fetch logs the real cost and releases the
+hold, also when the batch failed, was cancelled or expired. Fetching again reads the saved
 results and costs nothing.
 """
 
 from __future__ import annotations
 
 import json
-import os
 import re
 from collections.abc import Sequence
 from pathlib import Path
@@ -31,11 +32,24 @@ from vedic.core.ids import content_hash
 from vedic.llm import claude, cost, gateway, ledger, recording
 from vedic.llm.config import model_book
 from vedic.llm.errors import GatewayError
+from vedic.llm.ledger import JOBS_ENV, jobs_dir
 from vedic.llm.prompts import PromptRef
 from vedic.llm.recording import Mode
 from vedic.llm.retry import with_retries
 
-JOBS_ENV = "VEDIC_LLM_JOBS"
+__all__ = [
+    "JOBS_ENV",
+    "BatchItem",
+    "BatchJob",
+    "BatchResult",
+    "fetch_batch",
+    "jobs_dir",
+    "load_job",
+    "parse_results",
+    "poll_batch",
+    "submit_batch",
+]
+
 _KEY = re.compile(r"^[A-Za-z0-9_-]{1,64}$")  # what the API accepts as a custom_id
 MAX_ITEMS = 100_000  # the API's limit per batch
 
@@ -83,11 +97,6 @@ class BatchResult(BaseModel):
     text: str = ""
     stop_reason: str | None = None
     error: str | None = None  # an error type, never text
-
-
-def jobs_dir() -> Path:
-    override = os.environ.get(JOBS_ENV)
-    return Path(override) if override else get_settings().work_dir / "ops" / "jobs"
 
 
 def _job_path(job_id: str) -> Path:
@@ -175,8 +184,9 @@ async def submit_batch(
         )
     finally:
         await client.close()
+    submitted = {**base, "call_id": done.value.id[:64]}  # the same ID as the fetch line
     gateway._write(
-        base, done.attempt, "ok", stop_reason="batch_submitted", duration_ms=done.duration_ms
+        submitted, done.attempt, "ok", stop_reason="batch_submitted", duration_ms=done.duration_ms
     )
     job = job.model_copy(update={"job_id": done.value.id})
     _save(job)

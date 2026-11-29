@@ -105,7 +105,7 @@ class _Batches:
 
     async def create(self, requests: Any) -> Any:
         self.created.append(requests)
-        return SimpleNamespace(id="msgbatch_invented1")
+        return SimpleNamespace(id=f"msgbatch_invented{len(self.created)}")
 
     async def retrieve(self, job_id: str) -> Any:
         counts = MessageBatchRequestCounts(
@@ -170,6 +170,44 @@ async def test_a_live_batch_is_submitted_polled_and_fetched_once(
     await fetch_batch(job.job_id)  # a second fetch reads the file and logs nothing
     assert len(ledger.read(gateway_env.ledger)[0]) == 2
     assert load_job(job.job_id).cost_usd == pytest.approx(half)
+
+
+async def test_a_batch_not_yet_fetched_holds_its_worst_case_against_the_cap(
+    jobs: Path, gateway_env: GatewayEnv, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Two batches submitted before either is fetched cannot pass the cap together."""
+    batches = _go_live(monkeypatch)
+
+    def big(prefix: str) -> list[BatchItem]:  # each one's worst case is about 28 of the 40
+        return [BatchItem(key=f"{prefix}{n}", user="An invented passage.") for n in range(7_000)]
+
+    first = await submit_batch("sets", PROMPT, big("a"))
+    assert 20 < first.worst_usd < model_book().daily_cap_usd
+    assert ledger.reserved_usd(jobs) == pytest.approx(first.worst_usd)
+    with pytest.raises(SpendCapReached, match="held for batches"):
+        await submit_batch("sets", PROMPT, big("b"))
+    assert len(batches.created) == 1
+
+    batches.status = "ended"
+    await poll_batch(first.job_id)
+    assert ledger.reserved_usd(jobs) == pytest.approx(first.worst_usd)  # ended, not fetched
+    await fetch_batch(first.job_id)  # the real cost replaces the hold
+    assert ledger.reserved_usd(jobs) == 0
+    await submit_batch("sets", PROMPT, big("c"))
+    assert len(batches.created) == 2
+
+
+async def test_a_replayed_batch_holds_nothing(jobs: Path, gateway_env: GatewayEnv) -> None:
+    register_reply(
+        gateway_env.recordings,
+        role="sets",
+        prompt=PROMPT,
+        user=ITEMS[0].user,
+        text="x",
+        for_batch=True,
+    )
+    await submit_batch("sets", PROMPT, ITEMS[:1])
+    assert ledger.reserved_usd(jobs) == 0
 
 
 async def test_the_cap_is_checked_against_the_whole_batch_before_it_is_sent(
