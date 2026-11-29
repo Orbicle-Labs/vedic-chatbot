@@ -44,19 +44,19 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 - [x] **A2.0 Lists by code (D-54, #55).** `mantras_listed(kind, text, scope)` in `vedic.db.lib_read`: the mantras of a deity, a seer or a metre, with the name found in the question across spellings and scripts, and the mantras where a word occurs by its exact pada form. Shape agreed with C on #57 and with B. *Done when:* it is on `main` and session C has been told on a `to-c` issue.
 - [x] **A2.1 Pada word index.** *Done when:* every mantra's words are in `pada_words` with a search key.
 - [ ] PARKED #105 **A2.2 Word-meaning dictionary.** One parser profile per work, starting with the five largest. *Done when:* for each accepted profile, a human has checked 300 sampled entries and at least 95% are right. Works that cannot be parsed reliably are listed and skipped. Session X takes the profiles after the first five, as task X5.1.
-- [ ] **A2.3 Topic list version 1.** Opus drafts 300 to 500 topics in two or three levels from the subject lines. Export a sheet for the scholars and import their edits. *Done when:* the list is versioned in `config/taxonomy`.
-- [ ] **A2.4 Study cards.** The command `vedic gen cards`. Pilot on 500 mantras, the lead reads 20, then all 20,380. *Done when:* every teaching point's quote is found word for word in the passage it names, and every topic is in the list.
-- [ ] **A2.5 Topic tags.** *Done when:* `mantra_topics` is filled from cards and subject lines, with evidence passages.
-- [ ] **A2.6 Graph queries.** `commentaries_for`, `twin_passages`, `same_text_mantras`, `series_for`, `mantras_for_topics`, `coverage`. *Done when:* B and C use them with no SQL of their own.
-- [ ] **A2.7 Translation sample for test E7.** Hindi and English search-only copies of the mini library's passages.
-- [ ] **A2.8 Fresh export**, if the data owner sends one.
+- [ ] PARKED #109 **A2.3 Topic list version 1.** Opus drafts 300 to 500 topics in two or three levels from the subject lines. Export a sheet for the scholars and import their edits. *Done when:* the list is versioned in `config/taxonomy`.
+- [ ] PARKED #109 **A2.4 Study cards.** The command `vedic gen cards`. Pilot on 500 mantras, the lead reads 20, then all 20,380. *Done when:* every teaching point's quote is found word for word in the passage it names, and every topic is in the list.
+- [ ] PARKED #109 **A2.5 Topic tags.** *Done when:* `mantra_topics` is filled from cards and subject lines, with evidence passages.
+- [ ] PARKED #109 **A2.6 Graph queries.** `commentaries_for`, `twin_passages`, `same_text_mantras`, `series_for`, `mantras_for_topics`, `coverage`. *Done when:* B and C use them with no SQL of their own.
+- [ ] PARKED #111 **A2.7 Translation sample for test E7.** Hindi and English search-only copies of the mini library's passages.
+- [ ] PARKED #112 **A2.8 Fresh export**, if the data owner sends one.
 
 ## Phase 3. Deep path support and freeze (6 to 10 Dec)
 
-- [ ] **A3.1 Theme drafts.** With session C, run the deep path on the top 50 themes on the server and store the results as drafts for the committee. Agree the command and the day with C through an issue.
-- [ ] **A3.2 Data fixes** from the society's answers: names, the two author pairs, Yajurveda 25/47 and 25/48, the anthology rows.
-- [ ] **A3.3 Display names and the approved work list** applied.
-- [ ] **A3.4 Freeze the library as version 1.** Dump, snapshot, and a line in `docs/VERSIONS.md`.
+- [ ] PARKED #46 **A3.1 Theme drafts.** With session C, run the deep path on the top 50 themes on the server and store the results as drafts for the committee. Agree the command and the day with C through an issue.
+- [ ] PARKED #79 **A3.2 Data fixes** from the society's answers: names, the two author pairs, Yajurveda 25/47 and 25/48, the anthology rows.
+- [ ] PARKED #79 **A3.3 Display names and the approved work list** applied.
+- [ ] PARKED #79 **A3.4 Freeze the library as version 1.** Dump, snapshot, and a line in `docs/VERSIONS.md`.
 
 ## Paid runs
 
@@ -179,7 +179,33 @@ named B.
   - Share of words that are a pada form of their mantra: harisharan-rig 0.778, harisharan-atharva 0.624, dayalmuni-rig-gu 0.846, harisharan-yajur 0.766, dayanand-rig-hi 0.904.
   - `vedic lib meanings-sample` wrote five sheets of 300 entries to `../vedic-local/reports/a/dictionary/`. A person's marks wait for the lead (#105). X5.1 takes the next seven works (#103).
 - **#99 (X):** runs of records with the same text, nearly all inside one hymn (1,065 records in Harisharan's Atharvaveda commentary, 482 in Jaydev Sharma's), and the rig/5/73 deity cells (stored as the export has them). The facts are on #99, parked for the lead on #104 as possible rows 3 and 4 of the society list.
+- **Rule 1, found by B on #106.** The docstring of `vedic.knowledge.dictionary` quoted the opening words of a mantra in its format examples, and A's own dictionary test held a phrase from a commentary cell. Both are now invented syllables (00abfc1, ef87c23). The earlier commit stays in the history, which no session rewrites.
+- **A2.3 plan and code (1bf356c).** The command `vedic gen topics` sends one Opus call (role `topic_list`) with a sample of the subject lines: the 1,500 most frequent distinct lines and 1,500 more in a fixed random order, each with its count. 85,683 records carry a subject line.
+  - The draft is kept by a hash of its input, prompt and model (rule 10), so a second run pays nothing.
+  - It writes the labels to `config/taxonomy/v1-draft.yaml` and a sheet for the scholars to `../vedic-local/reports/a/topics/`. Code checks the draft: 300 to 500 topics, unique IDs, parents in the list, at most three levels, no empty label.
+  - Estimate at `--max-usd 0`: about 80,000 tokens in and 40,000 out, $1.12, one call and not a batch.
+  - Next: C reviews the prompt `topic_list/v1` (`to-c`), then session D runs it (D-60, `to-d`) and saves the draft as guest work for A. The scholars' edits wait for a person.
+- **A2.3 handed to D (#109).** C gave OK for `topic_list/v1` on #108. Its two suggestions are in v1, which no run has used yet: Sanskrit terms kept in `label_hi`, and the level 1 areas covering the subject lines' main mass. The estimate now counts 60,000 output tokens: $1.52.
+  - D sets `max_tokens` for the role `topic_list` before the run (C's point; `config/models.yaml` is D's), runs it from `main`, and saves `config/taxonomy/v1-draft.yaml` as guest work for A.
+  - Then the scholars edit the sheet, which waits for a person.
+- **A2.4 code (cc7d5c9).** `vedic gen cards`: one batch request per mantra with the topic list, the mantra and its numbered searched passages. The card has a gist in Hindi and English, at most 8 points each with a quote and a passage number, key terms and at most 5 topic IDs.
+  - Code maps the numbers to passage IDs, checks every quote word for word in its passage, and keeps only topics of the list. A card passes when all quotes are found and all topics are known (the "done when").
+  - Cards are kept under `../vedic-local/work/knowledge/cards/` until a `kb.cards` table exists. The command refuses until a topic list version exists.
+  - The prompt `cards/v1` is with C for review (#110). The 500-mantra pilot follows the topic list (#109), through D.
+- **Phase 2: every task ticked or parked.**
+  - A2.5 needs the cards, which need the topic list (#109).
+  - A2.6 has five of its six functions, used by B's pool with no SQL of B's own. `mantras_for_topics` needs the topic tags (A2.5).
+  - A2.7 waits for C's choice of who writes `prompts/translations` (#111).
+  - A2.8 waits for a fresh export (#112).
 - **A2.6 started.** `commentaries_for`, `twin_passages` and `series_for` in `vedic.db.lib_read`, for B's pool (B2.3) and C. `tests/integration/library/test_graph_data.py` checks them on the full library. `same_text_mantras` and `coverage_by_work` exist since A1.5. `mantras_for_topics` waits for the topics (A2.3 to A2.5).
+
+### Phase 3
+
+- **Start, right after phase 2 (30 Nov).** No task can move yet:
+  - A3.1 runs the deep path on the server with session C, and the server waits for a machine (#46).
+  - A3.2 and A3.3 apply the society's answers. The list of questions (DATA_SCOPE section 8) waits to be sent (#79).
+  - A3.4 freezes the library after those fixes.
+- Session A meanwhile answers the bus and cross-checks, and follows the runs handed to session D: #92 (sets without thinking), #109 (the topic list), and the mini library's sets after #92.
 
 ### Decided without the lead
 

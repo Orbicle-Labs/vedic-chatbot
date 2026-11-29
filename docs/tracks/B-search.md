@@ -45,7 +45,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 - [ ] PARKED #38 **B2.2 Cards index.** `dense_card` and `kw_card`.
 - [ ] **B2.3 The pool.** Add twin works and same-text mantras. Test E4 needs the `sanskrit100` set from session D by Wednesday 2 December.
 - [x] **B2.4 Roman copy.** A simplified Roman form of every Devanagari passage, and the `kw_roman` arm.
-- [ ] **B2.5 Hindi stemming test.**
+- [x] **B2.5 Hindi stemming test.**
 - [ ] **B2.6 Translations test** on the mini library.
 - [ ] **B2.7 Experiments E1 to E9** from `BUILD_PLAN.md` section 5. *Done when:* each has a file in `docs/experiments` with its numbers and a keep or drop.
 - [ ] **B2.8 Freeze pipeline version 1.**
@@ -195,6 +195,15 @@ named A.
 - **B1.1 command `vedic embed passages`** (072e807): a scope's passages into the archive, with `--lang` and `--limit` for the pilot. A second run pays nothing, and each passage is keyed as `vedic index load` reads it.
 - **Hand-off #97 to D:** the shortening check, the pilot (200 passages by language, about $0.017), the mini library (14,755 texts, at most $1.24), the second run at zero, and the vector load. The estimates were printed here at `--max-usd 0`.
 - B2.1 and B2.2 wait on A's sets and cards (#38), which D now runs.
+- **B2.3 built** (a5e192a): the pool's 7.4 steps 2 (twins) and 4 (same-text mantras), behind `pool.add_twins` and `pool.add_group_mantras`, both off. E4 decides on `sanskrit100` (#100): record in the pool runs here once the set is on `main`, and record among the selected runs on a `to-d` issue.
+- **The pool size (#88):** no model, mini library: the right mantra is in the pool as often at 40 passages as at 80 (0.608, every group). The selector's time and picks at 40 against 80 go to D on #102. D needed a hook, so `PipelineRetriever.with_settings` and `build_search(settings=...)` are in (3f6bcad).
+- **Landing #106 merged** as a8b1ee3, notice #107.
+  - It carried A's migration 0005 (turn #98), A2.1 and A2.2, B2.3, the pool-size measure and the hook.
+  - The cross-check found real mantra words in a docstring of A's dictionary. A then found a commentary phrase in its own test. Both were replaced with invented syllables before the merge (rule 1).
+- **B2.5 ticked: E6 drops light Hindi stemming.**
+  - Mini library, 360 questions as typed: 0.594 → 0.597 (5 won, 4 lost), under the rule's 0.02.
+  - The stemmer (`vedic.search.stem`, the Ramanathan and Rao suffix lists) stays behind `KeywordPassageArm(stem=True)` and the `deva_stem` index, which is built only when asked for. B2.7's run with the understand step's Devanagari forms can measure it again.
+  - Numbers: `docs/experiments/E06-hindi-stemming.md`.
 
 #### Needs the lead
 

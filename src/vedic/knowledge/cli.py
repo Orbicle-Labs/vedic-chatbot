@@ -23,7 +23,9 @@ from typing import Annotated, Any
 import typer
 
 from vedic.core.database import get_engine
-from vedic.knowledge import sets_run
+from vedic.core.ids import content_hash
+from vedic.knowledge import cards as card_rules
+from vedic.knowledge import cards_run, sets_run, topics, topics_run
 from vedic.knowledge.sets import (
     PROMPT,
     ROLE,
@@ -34,6 +36,7 @@ from vedic.knowledge.sets import (
     pilot_order,
     user_message,
 )
+from vedic.llm import complete_structured
 from vedic.llm.batch import BatchItem, fetch_batch, parse_results, poll_batch, submit_batch
 from vedic.llm.config import model_book
 from vedic.llm.prompts import load_prompt
@@ -210,3 +213,157 @@ def sets(
         sets_run.save_job_keys({job["job_id"]: job["keys"] for job in jobs}, root)  # each batch
         typer.echo(f"Sent batch {job.job_id} with {len(items):,} passages. Run again to fetch it.")
     sets_run.save_job_keys({job["job_id"]: job["keys"] for job in jobs}, root)
+
+
+@app.command("topics")
+def topic_list(max_usd: MaxUsd = None) -> None:
+    """Draft the topic list from the subject lines with one Opus call (task A2.3). The draft
+    is kept by a hash of its input, prompt and model, so a second run pays nothing and only
+    writes the files again: config/taxonomy/v1-draft.yaml and the scholars' sheet."""
+    with get_engine().connect() as conn:
+        lines = topics_run.subject_lines(conn)
+    sample = topics.sample_lines(lines)
+    user = topics.user_message(sample, len(lines))
+    book = model_book()
+    spec = book.role(topics.ROLE)
+    model = book.claude_model(spec)
+    prompt = load_prompt(topics.PROMPT)
+    key = content_hash(user, prompt.sha, model.id)
+    typer.echo(f"Subject lines: {len(lines):,} records, {len(sample):,} distinct lines sent.")
+    draft = topics_run.load_draft(key)
+    if draft is None:
+        tokens_in = topics_run.tokens_of(prompt.text) + topics_run.tokens_of(user)
+        tokens_out = topics_run.OUTPUT_TOKENS
+        usd = (tokens_in * model.usd_in + tokens_out * model.usd_out) / 1_000_000
+        typer.echo(
+            f"Items: 1 call to {model.id}. Tokens: about {tokens_in:,} in and {tokens_out:,} out."
+        )
+        if not may_spend(usd, max_usd):
+            return
+        draft = asyncio.run(
+            complete_structured(topics.ROLE, topics.PROMPT, user, topics.TopicListOutput)
+        ).value
+        topics_run.save_draft(key, draft)
+    else:
+        typer.echo("This draft exists already. Nothing is sent; the files are written again.")
+    for problem in topics.problems(draft):
+        typer.echo(f"Check: {problem}")
+    source = f"{prompt.ref.name}/v{prompt.ref.version} {model.id} {key}"
+    typer.echo(f"Topics: {len(draft.topics)}. Wrote {topics_run.write_taxonomy(draft, source)}")
+    typer.echo(f"Wrote the scholars' sheet {topics_run.write_sheet(draft)}")
+
+
+def _fetch_cards(
+    jobs: list[dict[str, Any]], root: Path, topic_ids: frozenset[str]
+) -> list[dict[str, Any]]:
+    """Fetch every card job that has ended, check its cards and store them under `root`.
+    Returns the jobs left."""
+    left: list[dict[str, Any]] = []
+    for job in jobs:
+        polled = asyncio.run(poll_batch(job["job_id"]))
+        if polled.status == "submitted":
+            left.append(job)
+            continue
+        parsed = parse_results(asyncio.run(fetch_batch(job["job_id"])), card_rules.CardOutput)
+        with get_engine().connect() as conn:
+            mantras = {
+                m.mantra_id: m for m in cards_run.load_mantras(conn, list(job["keys"].values()))
+            }
+        rows: list[dict[str, Any]] = []
+        done: list[dict[str, Any]] = []
+        failed = 0
+        for key, mantra_id in job["keys"].items():
+            output = parsed.get(key)
+            mantra = mantras.get(mantra_id)
+            if output is None or mantra is None:
+                failed += 1  # not marked done: the next run sends it again
+                continue
+            rows.append(card_rules.card_row(mantra, key, output, topic_ids))
+            done.append({"key": key, "mantra_id": mantra_id, "job_id": job["job_id"]})
+        sets_run.append_lines("cards.jsonl", rows, root)
+        sets_run.append_lines("done.jsonl", done, root)
+        good = sum(1 for row in rows if row["points_ok"] and row["topics_ok"])
+        typer.echo(
+            f"Job {job['job_id']}: {len(done):,} cards, {failed:,} failed; "
+            f"{good:,} pass the quote and topic checks."
+        )
+    return left
+
+
+@app.command("cards")
+def cards(
+    max_usd: MaxUsd = None,
+    pilot: Annotated[
+        int, typer.Option(help="The first N mantras of the pilot order. 0 means every one.")
+    ] = 500,
+    scope: Annotated[str, typer.Option(help="full or mini")] = "full",
+    topics_version: Annotated[
+        str, typer.Option("--topics", help="The topic list in config/taxonomy, such as v1.")
+    ] = "v1",
+    batch_items: Annotated[int, typer.Option(min=1, help="Mantras per batch.")] = 1000,
+) -> None:
+    """Study cards for mantras, through the batch interface (task A2.4). A mantra that has its
+    card for this prompt, model and topic list, or waits in a batch, is never sent again."""
+    try:
+        topic_list = cards_run.load_topics(topics_version)
+    except FileNotFoundError as error:
+        typer.echo(f"Refused: {error}.")
+        raise typer.Exit(2) from error
+    topics_text = card_rules.topic_lines(topic_list)
+    topic_ids = frozenset(tid for tid, _, _ in topic_list)
+    book = model_book()
+    spec = book.role(card_rules.ROLE)
+    model = book.claude_model(spec)
+    prompt = load_prompt(card_rules.PROMPT)
+    root = cards_run.store_dir()
+    with get_engine().connect() as conn:
+        try:
+            ids = cards_run.pilot_order(cards_run.mantra_ids(conn, scope))
+        except ValueError as error:
+            raise typer.BadParameter(str(error)) from error
+        chosen = ids[:pilot] if pilot else ids
+        mantras = cards_run.load_mantras(conn, chosen)
+    jobs: list[dict[str, Any]] = [
+        {"job_id": j, "keys": k} for j, k in sets_run.pending_job_keys(root).items()
+    ]
+    waiting = {key for job in jobs for key in job["keys"]}
+    done = sets_run.done_keys(root)
+    todo = {}
+    for mantra in mantras:
+        key = card_rules.item_key(mantra, prompt.sha, model.id, topics_version)
+        if key not in done and key not in waiting:
+            todo[key] = mantra
+    typer.echo(
+        f"Mantras: {len(mantras):,} chosen, {len(mantras) - len(todo):,} done or waiting, "
+        f"{len(todo):,} to send. Topic list {topics_version}: {len(topic_list)} topics."
+    )
+    est = card_rules.estimate(
+        list(todo.values()),
+        fixed_chars=len(prompt.text) + len(topics_text),
+        usd_in=model.usd_in,
+        usd_out=model.usd_out,
+        batch_discount=book.batch_discount,
+        max_tokens=spec.max_tokens or 0,
+    )
+    typer.echo(
+        f"Items: {est.items:,}. Tokens: about {est.input_tokens:,} in and {est.output_tokens:,} "
+        f"out. If every reply used max_tokens: at most ${est.usd_worst:.2f}."
+    )
+    if todo and not may_spend(est.usd, max_usd):
+        return
+    if not todo:  # nothing to send, so nothing can be spent: fetch even at --max-usd 0 (rule 4)
+        typer.echo("Nothing to send. Fetching the batches that have ended; no model is called.")
+    jobs = _fetch_cards(jobs, root, topic_ids)
+    pending = list(todo.items())
+    for start in range(0, len(pending), batch_items):
+        part = pending[start : start + batch_items]
+        items = [
+            BatchItem(key=key, user=card_rules.user_message(m, topics_text)) for key, m in part
+        ]
+        job = asyncio.run(
+            submit_batch(card_rules.ROLE, card_rules.PROMPT, items, schema=card_rules.CardOutput)
+        )
+        jobs.append({"job_id": job.job_id, "keys": {key: m.mantra_id for key, m in part}})
+        sets_run.save_job_keys({j["job_id"]: j["keys"] for j in jobs}, root)
+        typer.echo(f"Sent batch {job.job_id} with {len(items):,} mantras. Run again to fetch it.")
+    sets_run.save_job_keys({j["job_id"]: j["keys"] for j in jobs}, root)

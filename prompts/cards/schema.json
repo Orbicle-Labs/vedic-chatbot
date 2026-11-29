@@ -1,0 +1,74 @@
+{
+  "$defs": {
+    "CardPoint": {
+      "additionalProperties": false,
+      "properties": {
+        "point_hi": {
+          "title": "Point Hi",
+          "type": "string"
+        },
+        "point_en": {
+          "title": "Point En",
+          "type": "string"
+        },
+        "passage": {
+          "title": "Passage",
+          "type": "integer"
+        },
+        "quote": {
+          "title": "Quote",
+          "type": "string"
+        }
+      },
+      "required": [
+        "point_hi",
+        "point_en",
+        "passage",
+        "quote"
+      ],
+      "title": "CardPoint",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "gist_hi": {
+      "title": "Gist Hi",
+      "type": "string"
+    },
+    "gist_en": {
+      "title": "Gist En",
+      "type": "string"
+    },
+    "points": {
+      "items": {
+        "$ref": "#/$defs/CardPoint"
+      },
+      "title": "Points",
+      "type": "array"
+    },
+    "key_terms": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Key Terms",
+      "type": "array"
+    },
+    "topics": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Topics",
+      "type": "array"
+    }
+  },
+  "required": [
+    "gist_hi",
+    "gist_en",
+    "points",
+    "key_terms",
+    "topics"
+  ],
+  "title": "CardOutput",
+  "type": "object"
+}
