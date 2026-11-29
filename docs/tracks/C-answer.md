@@ -57,7 +57,7 @@ Added by `PHASE-START 3` from the tab `Brain`, after the lead's decision on the 
 - [x] **C3.9 A sentence that names a mantra it does not cite is dropped (D-54).** A code check. *Done when:* a test holds it.
 - [x] **C3.10 A decline carries the related mantras (D-54).** *Done when:* a test holds it.
 - [ ] **C3.11 The list route (D-54).** Mantras by deity, by seer, by metre, and where a word occurs, answered from session A's read functions with no model call: a count, references built from IDs, fixed texts. Built on a fake until A's functions are on `main`. Who notices such a question is agreed with B. Session X is told the events. *Done when:* tests hold it, and D's `exact-v0` can run the list route.
-- [ ] **C3.12 ARCHITECTURE in line** with C3.8 to C3.11: the read step and the list route. A shared file: HEADS-UP first, saved by name.
+- [x] **C3.12 ARCHITECTURE in line** with C3.8 to C3.11: the read step and the list route. A shared file: HEADS-UP first, saved by name.
 - [ ] **C3.1 Planner.** One Sonnet call: up to five sub-questions, and topics chosen from a shortlist.
 - [ ] **C3.2 Collect and read.** Search per sub-question, add tagged mantras, load whole commentaries up to the token cap.
 - [ ] **C3.3 Deep writer.**
@@ -286,6 +286,13 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - The pipeline gives a `list` event (the total, then each stored name with its count and its first mantras) and `done` with a fixed text and the references. The ask-log record gets `list_kind`, `list_name`, `list_count`, `list_rows` and `list_sha`.
   - `listed_ids(question, find)` is there for D's exact-v0.
   - 13 tests. Waiting for A's `mantras_listed` on `main` to wire it into `build_services`.
+
+- **C3.12 done** (e09ad79): `ARCHITECTURE.md` version 1.2, sections 6, 7.4 and 8. Saved by name after a HEADS-UP to D, who was clear of the file.
+  - The list route and its stream event.
+  - The read step (D-56).
+  - The checks as they run: the uncited-mantra check; language drops, with no rewrite; `partly` and the 4-second limit; the support switch.
+  - Related mantras with a decline, and the writer's gap row in the decision table.
+- **Told:** X the list and related events on #70. D to let the `list` event through in `api/stream.py`, which D is doing.
 
 #### Decided without the lead (Phase 3)
 
