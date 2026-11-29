@@ -1,0 +1,1219 @@
+# The columns of every Excel file in the export, by role. Owned by session A.
+# Ported from legacy/c2/c2_config.yaml in task A0.1. Every change needs the other developer's approval.
+#
+# mantra_columns  the four text columns, named the same in every mantra table
+# mantra_tables   one per Veda: the file, its data rows, the detail and number columns
+# works           one entry per work. The key is the work_id: the Excel file name without extension
+#   files           every copy of the file. An anthology sits in more than one Veda folder
+#   veda            rig, sama, yajur, atharva, or multi when each row's reference decides the Veda
+#   lang            the language of the work
+#   rows            data rows in the file, not counting rows with every cell empty
+#   commentary      the commentary columns in sheet order. Only these become record text
+#   column_lang     a commentary column whose language is not the work's
+#   details         columns about the mantra: seer, deity, metre and similar lines
+#   excluded        every other column, with the reason
+#   cell_rules      cells of a commentary column that are dropped, with the pattern and the reason
+#   exclude_reason  set when the whole work is left out
+# A repeated column name carries a suffix: the second "Notes" is "Notes__2".
+
+mantra_columns:
+  text: स्वर रहित मन्त्र
+  text_accented: Mantra with Swara
+  pada: स्वर रहित पद पाठ
+  pada_accented: स्वर सहित पद पाठ
+
+mantra_tables:
+  rig:
+    file: samhitas/rigveda-samhita.xlsx
+    rows: 10552
+    details: [Devata, Rishi, Chhanda, Swara]
+    numbers: [Mantra Ref ID, Mandal, Sukta, Mantra No]
+
+  sama:
+    file: samhitas/samaveda-samhita.xlsx
+    rows: 1875
+    details: [Devata, Rishi, Chhanda]
+    numbers: [Mantra Ref ID, Mantra Sankhya]
+
+  yajur:
+    file: samhitas/yajurveda-samhita.xlsx
+    rows: 1976
+    details: [Devata, Rishi, Chhanda]
+    numbers: [Mantra Ref ID, Adhyay, Mantra No]
+
+  atharva:
+    file: samhitas/atharvaveda-samhita.xlsx
+    rows: 5977
+    details: [Devata, Rishi, Chhanda, Swara]
+    numbers: [Mantra Ref ID, Kand, Sukta, Paryayah, Mantra No]
+
+works:
+  AnthologyofVedicHymnsEnglish:
+    files: [bhashyas/rigved/AnthologyofVedicHymnsEnglish.xlsx]
+    veda: rig
+    lang: en
+    rows: 9
+    commentary: [Subject, Anvaya, Word Meaning, Translation, Purport, Footnotes]
+    column_lang:
+      Anvaya: sa
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  ChaturvedaShatakamAchyutananadSaraswatiRigvedaHindi:
+    files: [bhashyas/rigved/ChaturvedaShatakamAchyutananadSaraswatiRigvedaHindi.xlsx]
+    veda: rig
+    lang: hi
+    rows: 100
+    commentary: [पदार्थ, भावार्थ]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  DeviSuktaRojitChandraBengali:
+    files: [bhashyas/rigved/DeviSuktaRojitChandraBengali.xlsx]
+    veda: rig
+    lang: bn
+    rows: 8
+    commentary: [पदार्थ, अनुवाद, पदार्थ__2, अनुवाद__2]
+    details: [ऋषि | देवता | छन्द | स्वर]
+    excluded:
+      Mantra Ref ID: verse reference or number
+      विषय: empty after cleaning
+      मंत्र: verse text
+
+  HolyRigvedaDrKrishnakantVedicShastriEnglish:
+    files: [bhashyas/rigved/HolyRigvedaDrKrishnakantVedicShastriEnglish.xlsx]
+    veda: rig
+    lang: en
+    rows: 3052
+    commentary: [Subject of the mantra, Etymology and English translation based on Anvaya (logical connection
+        of words) of Maharshi Dayanad Saraswati (M.D.S)-, English Translation (K.K.V.), Footnote, Translation
+        of gist of the mantra by Maharshi Dayanand, TRANSLATOR’S NOTES-]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  RigvedaBhashaBhashyaPanditHarishchandraVidyalankarHindi:
+    files: [bhashyas/rigved/RigvedaBhashaBhashyaPanditHarishchandraVidyalankarHindi.xlsx]
+    veda: rig
+    lang: hi
+    rows: 491
+    commentary: [पदार्थ, भावार्थ]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  RigvedaBhashyaAryamuniHindi:
+    files: [bhashyas/rigved/RigvedaBhashyaAryamuniHindi.xlsx]
+    veda: rig
+    lang: hi
+    rows: 2009
+    commentary: [विषय, पदार्थ, भावार्थ]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+      अन्वय: empty after cleaning
+      टिप्पणी: empty after cleaning
+
+  RigvedaBhashyaBasedontheSanskritcommentaryofSwamiDayanandSaraswatiHindi:
+    files: [bhashyas/rigved/RigvedaBhashyaBasedontheSanskritcommentaryofSwamiDayanandSaraswatiHindi.xlsx]
+    veda: rig
+    lang: hi
+    rows: 5649
+    commentary: [विषय, पदार्थ, भावार्थ]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+      टिप्पणी: empty after cleaning
+
+  RigvedaBhashyaDipangkarSinghaDeepHarisharanSiddhantalankarBengali:
+    files: [bhashyas/rigved/RigvedaBhashyaDipangkarSinghaDeepHarisharanSiddhantalankarBengali.xlsx]
+    veda: rig
+    lang: bn
+    rows: 50
+    commentary: [বিষয় (Subject), পদার্থ (Padartha), ভাবার্থ (Bhabartha)]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  RigvedaBhashyaHarisharanSiddhantalankarHindi:
+    files: [bhashyas/rigved/RigvedaBhashyaHarisharanSiddhantalankarHindi.xlsx]
+    veda: rig
+    lang: hi
+    rows: 10554
+    commentary: [विषय, पदार्थ, भावार्थ, विशेष / सूचना]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  RigvedaBhashyamAryamuniSanskrit:
+    files: [bhashyas/rigved/RigvedaBhashyamAryamuniSanskrit.xlsx]
+    veda: rig
+    lang: sa
+    rows: 2017
+    commentary: [विषयः, पदार्थः, भावार्थः]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+      अन्वयः: empty after cleaning
+      टिप्पणीः: empty after cleaning
+
+  RigvedaBhashyamShivShankarSharmaSanskrit:
+    files: [bhashyas/rigved/RigvedaBhashyamShivShankarSharmaSanskrit.xlsx]
+    veda: rig
+    lang: sa
+    rows: 1225
+    commentary: [विषयः, पदार्थः, टिप्पणीः]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+      अन्वयः: empty after cleaning
+      भावार्थः: empty after cleaning
+
+  RigvedabhashyamSubodhBhashyaDrKrishnakantVaidikShastriHindi:
+    files: [bhashyas/rigved/RigvedabhashyamSubodhBhashyaDrKrishnakantVaidikShastriHindi.xlsx]
+    veda: rig
+    lang: hi
+    rows: 3052
+    commentary: [विषय, सन्धिविच्छेदसहितोऽन्वयः, पदार्थ, महर्षिकृत भावार्थ का भाषानुवाद, विशेष, पदार्थान्वयः(म.द.स.)]
+    column_lang:
+      सन्धिविच्छेदसहितोऽन्वयः: sa
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+      संस्कृत भाग: verse text, pada text and a copy of Dayanand's Sanskrit commentary in one cell
+    cell_rules:
+      विशेष:
+        drop_if_matches: (?s)^(?=.{0,60}ऋषि)(?=.{0,150}देवता)|^\s*शाक्तः\s+देवता|^\s*ऋषि[ः:]?\s*[-–—]|^\s*छन्दः\s*[-–—]
+        reason: seer/deity/metre lines
+
+  RigvedaBhashyamSwamiBrahmamuniParivrajakSanskrit:
+    files: [bhashyas/rigved/RigvedaBhashyamSwamiBrahmamuniParivrajakSanskrit.xlsx]
+    veda: rig
+    lang: sa
+    rows: 1735
+    commentary: [विषयः, पदार्थः]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+      अन्वयः: empty after cleaning
+      भावार्थः: empty after cleaning
+      टिप्पणीः: empty after cleaning
+
+  RigvedaBhashyamSwamiDayanandSaraswatiSanskrit:
+    files: [bhashyas/rigved/RigvedaBhashyamSwamiDayanandSaraswatiSanskrit.xlsx]
+    veda: rig
+    lang: sa
+    rows: 5649
+    commentary: [विषयः, अन्वयः, पदार्थः, भावार्थः]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+      टिप्पणीः: empty after cleaning
+
+  RigvedaBhashyaPanditAryamuniRojitChandraBengali:
+    files: [bhashyas/rigved/RigvedaBhashyaPanditAryamuniRojitChandraBengali.xlsx]
+    veda: rig
+    lang: bn
+    rows: 51
+    commentary: [विषय, पदार्थ, भावार्थ]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  RigvedaBhashyaPanditHarishchandraVidyalankarRojitChandraBengali:
+    files: [bhashyas/rigved/RigvedaBhashyaPanditHarishchandraVidyalankarRojitChandraBengali.xlsx]
+    veda: rig
+    lang: bn
+    rows: 492
+    commentary: [পদার্থ, ভাবার্থ]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+      বিষয়: empty after cleaning
+
+  RigvedaBhashyaShivShankarSharmaHindi:
+    files: [bhashyas/rigved/RigvedaBhashyaShivShankarSharmaHindi.xlsx]
+    veda: rig
+    lang: hi
+    rows: 1225
+    commentary: [विषय, पदार्थ, भावार्थ, टिप्पणी]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+      अन्वय: empty after cleaning
+
+  RigvedaBhashyaSwamiBrahmamuniParivrajakHindi:
+    files: [bhashyas/rigved/RigvedaBhashyaSwamiBrahmamuniParivrajakHindi.xlsx]
+    veda: rig
+    lang: hi
+    rows: 1756
+    commentary: [विषय, पदार्थ, भावार्थ, टिप्पणी]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+      अन्वय: empty after cleaning
+
+  RigvedaBhashyaVaidyaDayalmuniAryaGujarati:
+    files: [bhashyas/rigved/RigvedaBhashyaVaidyaDayalmuniAryaGujarati.xlsx]
+    veda: rig
+    lang: gu
+    rows: 8802
+    commentary: [पदार्थ, भावार्थ]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  RigvedaMarathiBhashyaMataSavitaJoshiMarathi:
+    files: [bhashyas/rigved/RigvedaMarathiBhashyaMataSavitaJoshiMarathi.xlsx]
+    veda: rig
+    lang: mr
+    rows: 10519
+    commentary: [विषय, भावार्थ, टिप्पणी]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  RigvedaParichayVishwanathVidyalankarRojitChandraBengali:
+    files: [bhashyas/rigved/RigvedaParichayVishwanathVidyalankarRojitChandraBengali.xlsx]
+    veda: rig
+    lang: bn
+    rows: 193
+    commentary: [বিষয় (Subject), পদার্থ (Padartha), টিপ্পনী (Tippani)]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  RigVedaSanhitaACollectionofAncientHinduHymnsEnglish:
+    files: [bhashyas/rigved/RigVedaSanhitaACollectionofAncientHinduHymnsEnglish.xlsx]
+    veda: rig
+    lang: en
+    rows: 1
+    commentary: [Subject]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+      Translation: empty after cleaning
+      Commentary: empty after cleaning
+
+  RigvedaSanhitaBhashaBhashyaPtJaydevSharmaHindi:
+    files: [bhashyas/rigved/RigvedaSanhitaBhashaBhashyaPtJaydevSharmaHindi.xlsx]
+    veda: rig
+    lang: hi
+    rows: 10509
+    commentary: [विषय, भावार्थ, टिप्पणी]
+    details: [ऋषि | देवता | छन्द | स्वर]
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  RigVedaSwamiSatyaprakashSaraswatiEnglish:
+    files: [bhashyas/rigved/RigVedaSwamiSatyaprakashSaraswatiEnglish.xlsx]
+    veda: rig
+    lang: en
+    rows: 60
+    commentary: [Translation]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+      Notes: empty after cleaning
+
+  RigvedaTranslationDrTulsiRamEnglish:
+    files: [bhashyas/rigved/RigvedaTranslationDrTulsiRamEnglish.xlsx]
+    veda: rig
+    lang: en
+    rows: 10552
+    commentary: [Meaning]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  RigvedBhashyaJaydevSharmaRojitChandraBengali:
+    files: [bhashyas/rigved/RigvedBhashyaJaydevSharmaRojitChandraBengali.xlsx]
+    veda: rig
+    lang: bn
+    rows: 663
+    commentary: [विषय, पदार्थ, भावार्थ]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  RigvedBhashyaShubhankarMandalBasedOnTheRigvedaBhashyaTranslationofSwamiDharamadevVidyamartandfromBengali:
+    files: [bhashyas/rigved/RigvedBhashyaShubhankarMandalBasedOnTheRigvedaBhashyaTranslationofSwamiDharamadevVidyamartandfromBengali.xlsx]
+    veda: rig
+    lang: bn
+    rows: 2208
+    commentary: ['Subject [विषय - स्वामी दयानन्द]', 'Translation [अन्वय - स्वामी दयानन्द]', 'Commentator''s
+        Notes [पदार्थ - स्वामी दयानन्द]', 'Purport [भावार्थ - स्वामी दयानन्द]', Translator's Notes, Foot
+        Notes]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  TheRigvedaBasedontranslationofSwamiDayanandSwamiDharmanandSaraswatiVidyaMartandEnglish:
+    files: [bhashyas/rigved/TheRigvedaBasedontranslationofSwamiDayanandSwamiDharmanandSaraswatiVidyaMartandEnglish.xlsx]
+    veda: rig
+    lang: en
+    rows: 5060
+    commentary: ['Subject [विषय - स्वामी दयानन्द]', 'Translation [अन्वय - स्वामी दयानन्द]', 'Commentator''s
+        Notes [पदार्थ - स्वामी दयानन्द]', 'Purport [भावार्थ - स्वामी दयानन्द]', Translator's Notes, Foot
+        Notes]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  VedasmadeEasyEnglish:
+    files: [bhashyas/rigved/VedasmadeEasyEnglish.xlsx]
+    veda: rig
+    lang: en
+    rows: 599
+    commentary: [Literal meaning, Meaning, Note]
+    column_lang:
+      Literal meaning: sa
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+      Subject: empty after cleaning
+
+  VedritamEnglish:
+    files: [bhashyas/rigved/VedritamEnglish.xlsx]
+    veda: rig
+    lang: en
+    rows: 2
+    commentary: [Subject, Reflection, Essence]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  VedSandeshHindi:
+    files: [bhashyas/rigved/VedSandeshHindi.xlsx]
+    veda: rig
+    lang: hi
+    rows: 1
+    commentary: []
+    details: []
+    excluded:
+      Mantra Ref ID: test data
+      विषय (Subject): test data
+      पदार्थ (Meaning): test data
+      व्याख्या (Explanation): test data
+      टिप्पणी (Notes): test data
+    exclude_reason: test data only ('adfasdf')
+
+  VishvedevaRigvedaGurudattHindi:
+    files: [bhashyas/rigved/VishvedevaRigvedaGurudattHindi.xlsx]
+    veda: rig
+    lang: hi
+    rows: 2
+    commentary: [विषय, पदार्थ, व्याख्या]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  YamaYamiSuktaPanditJoydevSharmaRojitChandraBarmanBengali:
+    files: [bhashyas/rigved/YamaYamiSuktaPanditJoydevSharmaRojitChandraBarmanBengali.xlsx]
+    veda: rig
+    lang: bn
+    rows: 14
+    commentary: [विषय, पदार्थ, भावार्थ]
+    details: [ऋषि | देवता | छन्द | स्वर]
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  YamYamiSuktaKiAdhyatmikVyakhyaDrSatyaBratRajeshHindi:
+    files: [bhashyas/rigved/YamYamiSuktaKiAdhyatmikVyakhyaDrSatyaBratRajeshHindi.xlsx]
+    veda: rig
+    lang: hi
+    rows: 14
+    commentary: [पदार्थ, व्याख्या, टिप्पणी]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+      विषय: empty after cleaning
+
+  ChaturvedaShatakamAchyutanandSaraswatiSamvedaHindi:
+    files: [bhashyas/samved/ChaturvedaShatakamAchyutanandSaraswatiSamvedaHindi.xlsx]
+    veda: sama
+    lang: hi
+    rows: 100
+    commentary: [पदार्थ, भावार्थ]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  SaamaVedamPdtMRJambunathanTamil (1):
+    files: [bhashyas/samved/SaamaVedamPdtMRJambunathanTamil (1).xlsx]
+    veda: sama
+    lang: ta
+    rows: 1875
+    commentary: [Word Meaning, FootNotes]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  SamvedaAcharyaDharmaDevaVidyaMartandaEnglish:
+    files: [bhashyas/samved/SamvedaAcharyaDharmaDevaVidyaMartandaEnglish.xlsx]
+    veda: sama
+    lang: en
+    rows: 1876
+    commentary: [Translation, Comments]
+    column_lang:
+      Comments: sa
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  SamVedaAdhyatmikBhashyaPdtVishvanathaVidyamartandaHindi:
+    files: [bhashyas/samved/SamVedaAdhyatmikBhashyaPdtVishvanathaVidyamartandaHindi.xlsx]
+    veda: sama
+    lang: hi
+    rows: 1871
+    commentary: [भावार्थ (Bhavarth), टिप्पणी (Tippani)]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  SamVedaAdhyatmikBhashyaPdtVishvanathaVidyamartandaRojitChandraBengali:
+    files: [bhashyas/samved/SamVedaAdhyatmikBhashyaPdtVishvanathaVidyamartandaRojitChandraBengali.xlsx]
+    veda: sama
+    lang: bn
+    rows: 114
+    commentary: [পদার্থ, টিপ্পনী]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+      বিষয়: empty after cleaning
+
+  SamvedaBhashyamHarisharanSiddhantalankarHindi:
+    files: [bhashyas/samved/SamvedaBhashyamHarisharanSiddhantalankarHindi.xlsx]
+    veda: sama
+    lang: hi
+    rows: 1875
+    commentary: [विषय, पदार्थ, भावार्थ, टिप्पणी]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  SamvedaBhashyamTulsiramSwamiHindi:
+    files: [bhashyas/samved/SamvedaBhashyamTulsiramSwamiHindi.xlsx]
+    veda: sama
+    lang: hi
+    rows: 1875
+    commentary: [भावार्थ (Bhavarth), टिप्पणी (Tippani)]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  SamvedaMarathiBhashyaMataSavitaJoshiMarathi:
+    files: [bhashyas/samved/SamvedaMarathiBhashyaMataSavitaJoshiMarathi.xlsx]
+    veda: sama
+    lang: mr
+    rows: 1875
+    commentary: [भावार्थ, टिप्पणी]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  SamvedaSanhitaBhashaBhashyaPtJaydevSharmaHindi:
+    files: [bhashyas/samved/SamvedaSanhitaBhashaBhashyaPtJaydevSharmaHindi.xlsx]
+    veda: sama
+    lang: hi
+    rows: 1875
+    commentary: [विषय, भावार्थ, टिप्पणी]
+    details: [ऋषि | देवता | छन्द | स्वर]
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  SamVedaSwamiSatyaprakashSaraswatiEnglish:
+    files: [bhashyas/samved/SamVedaSwamiSatyaprakashSaraswatiEnglish.xlsx]
+    veda: sama
+    lang: en
+    rows: 1875
+    commentary: [Translation]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+      Notes: cross-references to other verses only ('Cf. Rv ...')
+
+  SamvedaTarjumaAshuRamAryaUrduUrdu:
+    files: [bhashyas/samved/SamvedaTarjumaAshuRamAryaUrduUrdu.xlsx]
+    veda: sama
+    lang: ur
+    rows: 650
+    commentary: [Mazmoon, Lafzi Maana, Tashree, Khaas]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  SamvedaTranslationDrTulsiRamEnglish:
+    files: [bhashyas/samved/SamvedaTranslationDrTulsiRamEnglish.xlsx]
+    veda: sama
+    lang: en
+    rows: 1875
+    commentary: [Meaning]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  SamvedaTranslationPdtDeviChandMAEnglish:
+    files: [bhashyas/samved/SamvedaTranslationPdtDeviChandMAEnglish.xlsx]
+    veda: sama
+    lang: en
+    rows: 1875
+    commentary: [Meaning, Translator Comment]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  SamvedaTranslationVedkumarVedalankarMarathi:
+    files: [bhashyas/samved/SamvedaTranslationVedkumarVedalankarMarathi.xlsx]
+    veda: sama
+    lang: mr
+    rows: 733
+    commentary: [विषय, शब्दार्थ, भावार्थ, विशेष]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  SamVedBhashaBhashyaPdtHarishchandraVidyalankarHindi:
+    files: [bhashyas/samved/SamVedBhashaBhashyaPdtHarishchandraVidyalankarHindi.xlsx]
+    veda: sama
+    lang: hi
+    rows: 650
+    commentary: [भाषा भाष्य (Bhasha Bhashya)]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+      टिप्पणी (Tippani): empty after cleaning
+
+  SamvedBhashyaAcharyaRamnathVedalankarHindi:
+    files: [bhashyas/samved/SamvedBhashyaAcharyaRamnathVedalankarHindi.xlsx]
+    veda: sama
+    lang: hi
+    rows: 1875
+    commentary: [विषय, पदार्थ, भावार्थ, टिपण्णी]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+      अन्वय: empty after cleaning
+
+  SamvedBhashyaJaydevSharmaRojitChandraBengali:
+    files: [bhashyas/samved/SamvedBhashyaJaydevSharmaRojitChandraBengali.xlsx]
+    veda: sama
+    lang: bn
+    rows: 114
+    commentary: [বিষয়, পদার্থ, টিপ্পনী]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  SamvedBhashyamAcharyaRamnathVedalankarSanskrit:
+    files: [bhashyas/samved/SamvedBhashyamAcharyaRamnathVedalankarSanskrit.xlsx]
+    veda: sama
+    lang: sa
+    rows: 1875
+    commentary: [विषयः, पदार्थः, भावार्थः, टिप्पणीः]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+      अन्वयः: empty after cleaning
+
+  SamvedBhashyaSwamiBrahmamuniParivrajakHindi:
+    files: [bhashyas/samved/SamvedBhashyaSwamiBrahmamuniParivrajakHindi.xlsx]
+    veda: sama
+    lang: hi
+    rows: 1875
+    commentary: [पदार्थ, भावार्थ, टिप्पणी]
+    details: [विशेष]
+    excluded:
+      Mantra Ref ID: verse reference or number
+      विषय: empty after cleaning
+      अन्वय: empty after cleaning
+
+  SamvedBhashyaSwamiJagadishwaranandSaraswatiRojitChandraBengali:
+    files: [bhashyas/samved/SamvedBhashyaSwamiJagadishwaranandSaraswatiRojitChandraBengali.xlsx]
+    veda: sama
+    lang: bn
+    rows: 114
+    commentary: [ভাষ্য]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+      বিষয়: empty after cleaning
+
+  SamvedBhashyaVaidyaDayalmuniAryaGujarati:
+    files: [bhashyas/samved/SamvedBhashyaVaidyaDayalmuniAryaGujarati.xlsx]
+    veda: sama
+    lang: gu
+    rows: 1875
+    commentary: [पदार्थ, भावार्थ]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  ChaturvedaShatakamAchyutanandSaraswatiYajurvedaHindi:
+    files: [bhashyas/yajurved/ChaturvedaShatakamAchyutanandSaraswatiYajurvedaHindi.xlsx]
+    veda: yajur
+    lang: hi
+    rows: 100
+    commentary: [पदार्थ, भावार्थ]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  DayanandYajurvedabhashyaBhaskarBengali:
+    files: [bhashyas/yajurved/DayanandYajurvedabhashyaBhaskarBengali.xlsx]
+    veda: yajur
+    lang: bn
+    rows: 208
+    commentary: [বিষয়, পদার্থ, ভাবার্থ, অন্যত্র ব্যাখ্যা, ভাষ্যসার]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+      মন্ত্র: verse text
+
+  DayanandYajurvedaBhashyaBhaskarPtSudarshandevAcharyaMAHindi:
+    files: [bhashyas/yajurved/DayanandYajurvedaBhashyaBhaskarPtSudarshandevAcharyaMAHindi.xlsx]
+    veda: yajur
+    lang: hi
+    rows: 801
+    commentary: [विषय, भाषार्थ, भावार्थ, प्रमाणार्थ, भाष्यसार, अन्यत्र व्याख्यात]
+    details: [विशेष]
+    excluded:
+      Mantra Ref ID: verse reference or number
+      अन्वय-अर्थ: empty after cleaning
+
+  DayanandYajurvedaBhashyaBhaskarPtSudarshandevAcharyaMASanskrit:
+    files: [bhashyas/yajurved/DayanandYajurvedaBhashyaBhaskarPtSudarshandevAcharyaMASanskrit.xlsx]
+    veda: yajur
+    lang: sa
+    rows: 764
+    commentary: [विषयः, सपदार्थान्वयः, पदार्थः, भावार्थः, प्रमाणार्थ, भावार्थ पदार्थः]
+    details: [विशेषः]
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  YajurVedaBhashyamHarisharanSiddhantalankarHindi:
+    files: [bhashyas/yajurved/YajurVedaBhashyamHarisharanSiddhantalankarHindi.xlsx]
+    veda: yajur
+    lang: hi
+    rows: 1928
+    commentary: [विषय, पदार्थ, भावार्थ, टिप्पणी]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  YajurvedaBhashyamSwamiDayanandSaraswatiSanskrit:
+    files: [bhashyas/yajurved/YajurvedaBhashyamSwamiDayanandSaraswatiSanskrit.xlsx]
+    veda: yajur
+    lang: sa
+    rows: 1976
+    commentary: [विषयः, अन्वयः, पदार्थः, भावार्थः]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+      टिप्पणीः: empty after cleaning
+
+  YajurvedaBhashyaRojitChandraPtJaydevSharmaBengali:
+    files: [bhashyas/yajurved/YajurvedaBhashyaRojitChandraPtJaydevSharmaBengali.xlsx]
+    veda: yajur
+    lang: bn
+    rows: 31
+    commentary: [বিষয় (Subject), পদার্থ (Padartha), টিপ্পনী (Tippani)]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  YajurvedaBhashyaSwamiDayanandSaraswatiHindi:
+    files: [bhashyas/yajurved/YajurvedaBhashyaSwamiDayanandSaraswatiHindi.xlsx]
+    veda: yajur
+    lang: hi
+    rows: 1977
+    commentary: [विषय, पदार्थ, भावार्थ]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+      अन्वय: empty after cleaning
+      टिप्पणी: empty after cleaning
+
+  YajurvedaBhashyaVaidyaDayalmuniAryaGujarati:
+    files: [bhashyas/yajurved/YajurvedaBhashyaVaidyaDayalmuniAryaGujarati.xlsx]
+    veda: yajur
+    lang: gu
+    rows: 1977
+    commentary: [पदार्थ, भावार्थ]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  YajurvedaMarathiBhashyaMataSavitaJoshiMarathi:
+    files: [bhashyas/yajurved/YajurvedaMarathiBhashyaMataSavitaJoshiMarathi.xlsx]
+    veda: yajur
+    lang: mr
+    rows: 1976
+    commentary: [भावार्थ, टिप्पणी]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+      विषय: empty after cleaning
+
+  YajurvedaSanhitaBhashaBhashyaPtJaydevSharmaHindi:
+    files: [bhashyas/yajurved/YajurvedaSanhitaBhashaBhashyaPtJaydevSharmaHindi.xlsx]
+    veda: yajur
+    lang: hi
+    rows: 1982
+    commentary: [विषय, भावार्थ, टिप्पणी]
+    details: [ऋषि | देवता | छन्द | स्वर]
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  YajurVedaSwamiSatyaprakashSaraswatiEnglish:
+    files: [bhashyas/yajurved/YajurVedaSwamiSatyaprakashSaraswatiEnglish.xlsx]
+    veda: yajur
+    lang: en
+    rows: 1975
+    commentary: [Translation, Notes]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  YajurvedaTarjumaAshuRamAryaUrduUrdu:
+    files: [bhashyas/yajurved/YajurvedaTarjumaAshuRamAryaUrduUrdu.xlsx]
+    veda: yajur
+    lang: ur
+    rows: 6
+    commentary: [Vishay, Padarth, Bhavarth]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+      Vishesh: empty after cleaning
+
+  YajurvedaTranslationBengaliPanditSatishChandraVidyaratnaBengali:
+    files: [bhashyas/yajurved/YajurvedaTranslationBengaliPanditSatishChandraVidyaratnaBengali.xlsx]
+    veda: yajur
+    lang: bn
+    rows: 1976
+    commentary: [विषय, पदार्थ, भावार्थ]
+    details: [ऋषि | देवता | छन्द | स्वर]
+    excluded:
+      Mantra Ref ID: verse reference or number
+      मन्त्र (बांग्ला): verse text
+
+  YajurvedaTranslationDrTulsiRamEnglish:
+    files: [bhashyas/yajurved/YajurvedaTranslationDrTulsiRamEnglish.xlsx]
+    veda: yajur
+    lang: en
+    rows: 1976
+    commentary: [Meaning]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  YajurvedaTranslationPdtDeviChandMAEnglish:
+    files: [bhashyas/yajurved/YajurvedaTranslationPdtDeviChandMAEnglish.xlsx]
+    veda: yajur
+    lang: en
+    rows: 1976
+    commentary: [Meaning]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  YajurvedBhashyaDipangkarSinghaDeepHarisharanSiddhantalankarBengali:
+    files: [bhashyas/yajurved/YajurvedBhashyaDipangkarSinghaDeepHarisharanSiddhantalankarBengali.xlsx]
+    veda: yajur
+    lang: bn
+    rows: 4
+    commentary: [বিষয় (Subject), পদার্থ (Padartha), ভাবার্থ (Bhabartha)]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  YajurVedBhashyaPtVedkumarVedalankarMarathi:
+    files: [bhashyas/yajurved/YajurVedBhashyaPtVedkumarVedalankarMarathi.xlsx]
+    veda: yajur
+    lang: mr
+    rows: 1976
+    commentary: [विषय, शब्दार्थ, भावार्थ, टिप्पणी]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  AtharvavedaBhashyamHarisharanSiddhantalankarHindi:
+    files: [bhashyas/atharvaved/AtharvavedaBhashyamHarisharanSiddhantalankarHindi.xlsx]
+    veda: atharva
+    lang: hi
+    rows: 5972
+    commentary: [विषय, पदार्थ, भावार्थ, विशेष, सूचना]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  AtharvavedaBhashyamPanditKshemkaranDasTrivediSanskrit:
+    files: [bhashyas/atharvaved/AtharvavedaBhashyamPanditKshemkaranDasTrivediSanskrit.xlsx]
+    veda: atharva
+    lang: sa
+    rows: 5977
+    commentary: [टिप्पणीः]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+      विषयः: empty after cleaning
+      अन्वयः: empty after cleaning
+      पदार्थः: empty after cleaning
+      भावार्थः: empty after cleaning
+      सूचना: 'editorial pointer: ''see the Hindi bhashya'''
+
+  AtharvavedaBhashyaPanditKshemkaranDasTrivediHindi:
+    files: [bhashyas/atharvaved/AtharvavedaBhashyaPanditKshemkaranDasTrivediHindi.xlsx]
+    veda: atharva
+    lang: hi
+    rows: 5981
+    commentary: [विषय, पदार्थ, भावार्थ, टिप्पणी]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+      अन्वय: empty after cleaning
+
+  AtharvavedaBhashyaRojitChandraPtJaydevSharmaBengali:
+    files: [bhashyas/atharvaved/AtharvavedaBhashyaRojitChandraPtJaydevSharmaBengali.xlsx]
+    veda: atharva
+    lang: bn
+    rows: 10
+    commentary: [বিষয় (Subject), পদার্থ (Padartha), টিপ্পনী (Tippani)]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  AtharvavedaBhashyaVaidyaDayalmuniAryaGujarati:
+    files: [bhashyas/atharvaved/AtharvavedaBhashyaVaidyaDayalmuniAryaGujarati.xlsx]
+    veda: atharva
+    lang: gu
+    rows: 5976
+    commentary: [पदार्थ, भावार्थ]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  AtharvavedaBhashyaVaidyanathShastriEnglish:
+    files: [bhashyas/atharvaved/AtharvavedaBhashyaVaidyanathShastriEnglish.xlsx]
+    veda: atharva
+    lang: en
+    rows: 5977
+    commentary: [Translation]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+      Note: empty after cleaning
+
+  AtharvavedaBhashyaVishwanathVidyalankarHindi:
+    files: [bhashyas/atharvaved/AtharvavedaBhashyaVishwanathVidyalankarHindi.xlsx]
+    veda: atharva
+    lang: hi
+    rows: 5977
+    commentary: [भाषार्थ, टिप्पणी]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  AtharvavedaDeenbandhuVedshashtriBengali:
+    files: [bhashyas/atharvaved/AtharvavedaDeenbandhuVedshashtriBengali.xlsx]
+    veda: atharva
+    lang: bn
+    rows: 200
+    commentary: [पदार्थ, भावार्थ]
+    details: [ऋषि | देवता | छन्द]
+    excluded:
+      Mantra Ref ID: verse reference or number
+      मन्त्र (बांग्ला): verse text
+
+  AtharvaVedamPdtMRJambunathanTamil:
+    files: [bhashyas/atharvaved/AtharvaVedamPdtMRJambunathanTamil.xlsx]
+    veda: atharva
+    lang: ta
+    rows: 4566
+    commentary: [Word Meaning, FootNotes]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+      Subject: empty after cleaning
+
+  AtharvavedaSanhitaBhashaBhashyaPtJaydevSharmaHindi:
+    files: [bhashyas/atharvaved/AtharvavedaSanhitaBhashaBhashyaPtJaydevSharmaHindi.xlsx]
+    veda: atharva
+    lang: hi
+    rows: 5956
+    commentary: [विषय, भावार्थ, टिप्पणी]
+    details: [ऋषि | देवता | छन्द | स्वर]
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  AtharvaVedaSwamiSatyaPrakashSaraswatiEnglish:
+    files: [bhashyas/atharvaved/AtharvaVedaSwamiSatyaPrakashSaraswatiEnglish.xlsx]
+    veda: atharva
+    lang: en
+    rows: 5977
+    commentary: [Subject, Translation]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+      Comments / Notes: editorial notes on numbering ('MANTRA NO ... AS PER THE BOOK')
+
+  AtharvavedaTranslationDrTulsiRamEnglish:
+    files: [bhashyas/atharvaved/AtharvavedaTranslationDrTulsiRamEnglish.xlsx]
+    veda: atharva
+    lang: en
+    rows: 5977
+    commentary: [Subject, Meaning]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  AtharvavedaTranslationPdtDeviChandMAEnglish:
+    files: [bhashyas/atharvaved/AtharvavedaTranslationPdtDeviChandMAEnglish.xlsx]
+    veda: atharva
+    lang: en
+    rows: 5977
+    commentary: [Translation, Footnote]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  ChaturvedaShatakamAchyutanandSaraswatiAtharvavedaHindi:
+    files: [bhashyas/atharvaved/ChaturvedaShatakamAchyutanandSaraswatiAtharvavedaHindi.xlsx]
+    veda: atharva
+    lang: hi
+    rows: 107
+    commentary: [पदार्थ, भावार्थ]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  AryaabhivinaySwamiDayanandaMataSavitaJoshiMarathi:
+    files: [bhashyas/rigved/AryaabhivinaySwamiDayanandaMataSavitaJoshiMarathi.xlsx, bhashyas/yajurved/AryaabhivinaySwamiDayanandaMataSavitaJoshiMarathi.xlsx]
+    veda: multi
+    lang: mr
+    rows: 107
+    commentary: [विषय, व्याखान]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+      टिप्पणी: empty after cleaning
+
+  AryaabhivinaySwamiDayanandBhumanandEnglish:
+    files: [bhashyas/rigved/AryaabhivinaySwamiDayanandBhumanandEnglish.xlsx, bhashyas/yajurved/AryaabhivinaySwamiDayanandBhumanandEnglish.xlsx]
+    veda: multi
+    lang: en
+    rows: 106
+    commentary: [Purport, Footnote]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+      Subject: empty after cleaning
+
+  AryaabhivinaySwamiDayanandHindi:
+    files: [bhashyas/rigved/AryaabhivinaySwamiDayanandHindi.xlsx, bhashyas/yajurved/AryaabhivinaySwamiDayanandHindi.xlsx]
+    veda: multi
+    lang: hi
+    rows: 107
+    commentary: [विषय, व्याखान, टिपण्णी]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  AryaabhivinaySwamiDayanandKamalakantNepali:
+    files: [bhashyas/rigved/AryaabhivinaySwamiDayanandKamalakantNepali.xlsx, bhashyas/yajurved/AryaabhivinaySwamiDayanandKamalakantNepali.xlsx]
+    veda: multi
+    lang: ne
+    rows: 105
+    commentary: [विषय, व्याखान, टिप्पणी]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  ChaturvedaShatakamBangladeshAgniveertranslatedfromAchyutanandSaraswatisBookBengali:
+    files: [bhashyas/atharvaved/ChaturvedaShatakamBangladeshAgniveertranslatedfromAchyutanandSaraswatisBookBengali.xlsx,
+      bhashyas/rigved/ChaturvedaShatakamBangladeshAgniveertranslatedfromAchyutanandSaraswatisBookBengali.xlsx,
+      bhashyas/samved/ChaturvedaShatakamBangladeshAgniveertranslatedfromAchyutanandSaraswatisBookBengali.xlsx,
+      bhashyas/yajurved/ChaturvedaShatakamBangladeshAgniveertranslatedfromAchyutanandSaraswatisBookBengali.xlsx]
+    veda: multi
+    lang: bn
+    rows: 399
+    commentary: [পদার্থ, ভাবার্থ]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+      সরলার্থ: empty after cleaning
+
+  PravachanonKeGarbhMenVedaMantraKrishnaduttaJiMaharajHindi:
+    files: [bhashyas/atharvaved/PravachanonKeGarbhMenVedaMantraKrishnaduttaJiMaharajHindi.xlsx, bhashyas/rigved/PravachanonKeGarbhMenVedaMantraKrishnaduttaJiMaharajHindi.xlsx,
+      bhashyas/yajurved/PravachanonKeGarbhMenVedaMantraKrishnaduttaJiMaharajHindi.xlsx]
+    veda: multi
+    lang: hi
+    rows: 150
+    commentary: [विषय, व्याख्याः शृङ्गी ऋषि कृष्ण दत्त जी महाराज]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  RigvedadiBhashyaBhumikaHindiHindi:
+    files: [bhashyas/atharvaved/RigvedadiBhashyaBhumikaHindiHindi.xlsx, bhashyas/rigved/RigvedadiBhashyaBhumikaHindiHindi.xlsx,
+      bhashyas/yajurved/RigvedadiBhashyaBhumikaHindiHindi.xlsx]
+    veda: multi
+    lang: hi
+    rows: 17
+    commentary: [विषय, व्याख्यान]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+      टिप्पणी: empty after cleaning
+
+  RigvedadibhashyaBhumikaMarathiMataSavitaJoshiMarathi:
+    files: [bhashyas/atharvaved/RigvedadibhashyaBhumikaMarathiMataSavitaJoshiMarathi.xlsx, bhashyas/rigved/RigvedadibhashyaBhumikaMarathiMataSavitaJoshiMarathi.xlsx,
+      bhashyas/yajurved/RigvedadibhashyaBhumikaMarathiMataSavitaJoshiMarathi.xlsx]
+    veda: multi
+    lang: mr
+    rows: 17
+    commentary: [व्याख्यान]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+      विषय: empty after cleaning
+      टिप्पणी: empty after cleaning
+
+  RigvedadiBhashyaBhumikaSanskritSanskrit:
+    files: [bhashyas/atharvaved/RigvedadiBhashyaBhumikaSanskritSanskrit.xlsx, bhashyas/rigved/RigvedadiBhashyaBhumikaSanskritSanskrit.xlsx,
+      bhashyas/yajurved/RigvedadiBhashyaBhumikaSanskritSanskrit.xlsx]
+    veda: multi
+    lang: sa
+    rows: 17
+    commentary: [विषयः, व्याख्यानम्]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+      टिप्पणीः: empty after cleaning
+
+  VedaadhyayanPraveshikaSwamiBrahmmuniParivrajakHindi:
+    files: [bhashyas/atharvaved/VedaadhyayanPraveshikaSwamiBrahmmuniParivrajakHindi.xlsx, bhashyas/rigved/VedaadhyayanPraveshikaSwamiBrahmmuniParivrajakHindi.xlsx,
+      bhashyas/yajurved/VedaadhyayanPraveshikaSwamiBrahmmuniParivrajakHindi.xlsx]
+    veda: multi
+    lang: hi
+    rows: 510
+    commentary: [विषय, मन्त्रार्थ, व्यक्तव्य, टिप्पणी]
+    details: [विशेष]
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  VedaInspirationsSriSubodhKumarHinglish:
+    files: [bhashyas/atharvaved/VedaInspirationsSriSubodhKumarHinglish.xlsx, bhashyas/rigved/VedaInspirationsSriSubodhKumarHinglish.xlsx,
+      bhashyas/yajurved/VedaInspirationsSriSubodhKumarHinglish.xlsx]
+    veda: multi
+    lang: hinglish
+    rows: 179
+    commentary: [Subject, Word Meaning, Tika / Tippani]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  VedamritBengali:
+    files: [bhashyas/atharvaved/VedamritBengali.xlsx, bhashyas/rigved/VedamritBengali.xlsx, bhashyas/samved/VedamritBengali.xlsx,
+      bhashyas/yajurved/VedamritBengali.xlsx]
+    veda: multi
+    lang: bn
+    rows: 318
+    commentary: [विषय, पदार्थ, भावार्थ, विशेष विवेचन]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  VedasVerbatimEnglish:
+    files: [bhashyas/atharvaved/VedasVerbatimEnglish.xlsx, bhashyas/rigved/VedasVerbatimEnglish.xlsx]
+    veda: multi
+    lang: en
+    rows: 3
+    commentary: [Word Meaning, Mantra Meaning]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  VedicBhajanShriLalitMohanSahniHindi:
+    files: [bhashyas/atharvaved/VedicBhajanShriLalitMohanSahniHindi.xlsx, bhashyas/rigved/VedicBhajanShriLalitMohanSahniHindi.xlsx,
+      bhashyas/samved/VedicBhajanShriLalitMohanSahniHindi.xlsx, bhashyas/yajurved/VedicBhajanShriLalitMohanSahniHindi.xlsx]
+    veda: multi
+    lang: hi
+    rows: 152
+    commentary: [Bhajan, Vyakhya]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  VedicVinayAcharyaAbhaydevVidyalankarTranslatedtoBengaliBengali:
+    files: [bhashyas/atharvaved/VedicVinayAcharyaAbhaydevVidyalankarTranslatedtoBengaliBengali.xlsx, bhashyas/rigved/VedicVinayAcharyaAbhaydevVidyalankarTranslatedtoBengaliBengali.xlsx,
+      bhashyas/samved/VedicVinayAcharyaAbhaydevVidyalankarTranslatedtoBengaliBengali.xlsx, bhashyas/yajurved/VedicVinayAcharyaAbhaydevVidyalankarTranslatedtoBengaliBengali.xlsx]
+    veda: multi
+    lang: bn
+    rows: 23
+    commentary: [Padartha (পদার্থ), Vinay (বিনয়)]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  vedonkemotiHindi:
+    files: [bhashyas/atharvaved/vedonkemotiHindi.xlsx, bhashyas/rigved/vedonkemotiHindi.xlsx, bhashyas/samved/vedonkemotiHindi.xlsx,
+      bhashyas/yajurved/vedonkemotiHindi.xlsx]
+    veda: multi
+    lang: hi
+    rows: 97
+    commentary: [सूक्तार्थ, भावार्थ, Purport, Sukta Meaning]
+    column_lang:
+      Purport: en
+      Sukta Meaning: en
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+      सूक्त: a quoted phrase of the verse (verse text)
+
+  VedsarPanditDeenabandhuVedashastriBengali:
+    files: [bhashyas/atharvaved/VedsarPanditDeenabandhuVedashastriBengali.xlsx, bhashyas/rigved/VedsarPanditDeenabandhuVedashastriBengali.xlsx,
+      bhashyas/samved/VedsarPanditDeenabandhuVedashastriBengali.xlsx, bhashyas/yajurved/VedsarPanditDeenabandhuVedashastriBengali.xlsx]
+    veda: multi
+    lang: bn
+    rows: 406
+    commentary: [বিষয়, পদার্থ, বঙ্গানুবাদ, ভাবার্থ]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  VedSourabhSwamiJagadishwaranandHindiHindi:
+    files: [bhashyas/atharvaved/VedSourabhSwamiJagadishwaranandHindiHindi.xlsx, bhashyas/rigved/VedSourabhSwamiJagadishwaranandHindiHindi.xlsx,
+      bhashyas/samved/VedSourabhSwamiJagadishwaranandHindiHindi.xlsx, bhashyas/yajurved/VedSourabhSwamiJagadishwaranandHindiHindi.xlsx]
+    veda: multi
+    lang: hi
+    rows: 169
+    commentary: [विषय, शब्दार्थ, भावार्थ]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+
+  VedSouravRojitChandraSwamiJagdishwaranandSaraswatiBengali:
+    files: [bhashyas/atharvaved/VedSouravRojitChandraSwamiJagdishwaranandSaraswatiBengali.xlsx, bhashyas/rigved/VedSouravRojitChandraSwamiJagdishwaranandSaraswatiBengali.xlsx,
+      bhashyas/samved/VedSouravRojitChandraSwamiJagdishwaranandSaraswatiBengali.xlsx, bhashyas/yajurved/VedSouravRojitChandraSwamiJagdishwaranandSaraswatiBengali.xlsx]
+    veda: multi
+    lang: bn
+    rows: 155
+    commentary: [विषय, पदार्थ, अनुवाद, भावार्थ]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
+      मंत्र: verse text
+
+  YagyaDigDarshanRojitChandraBarmanBengali:
+    files: [bhashyas/atharvaved/YagyaDigDarshanRojitChandraBarmanBengali.xlsx, bhashyas/rigved/YagyaDigDarshanRojitChandraBarmanBengali.xlsx,
+      bhashyas/samved/YagyaDigDarshanRojitChandraBarmanBengali.xlsx, bhashyas/yajurved/YagyaDigDarshanRojitChandraBarmanBengali.xlsx]
+    veda: multi
+    lang: bn
+    rows: 200
+    commentary: [বিষয়, পদার্থ, ভাবার্থ]
+    details: []
+    excluded:
+      Mantra Ref ID: verse reference or number
