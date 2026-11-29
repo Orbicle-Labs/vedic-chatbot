@@ -36,6 +36,8 @@ from vedic.answer.deep import (
     renumbered,
     write_parts,
 )
+from vedic.answer.deep_writer import PROMPT as DEEP_PROMPT
+from vedic.answer.deep_writer import PROMPT_NAMING as DEEP_NAMING
 from vedic.answer.family import DEFAULT_SETTINGS, with_family
 from vedic.answer.language import reply_language, small_talk, talk_language
 from vedic.answer.lists import ListFinder, Listing, ShownList, list_text, no_lists, shown_list
@@ -51,6 +53,8 @@ from vedic.answer.references import (
 from vedic.answer.replies import FixedKind, fixed_reply
 from vedic.answer.support import Supported, check_support, support_counts
 from vedic.answer.understand import ReferenceFinder, Turn, no_references, understand
+from vedic.answer.writer import PROMPT as WRITE_PROMPT
+from vedic.answer.writer import PROMPT_NAMING as WRITE_NAMING
 from vedic.answer.writer import documents_for, write
 from vedic.contracts.interfaces import Retriever, Selector
 from vedic.contracts.models import (
@@ -93,6 +97,10 @@ class Services:
     # config/pipeline.yaml `normal.support_check`. Off only for a measuring run, such as
     # check-v0's: every sentence that passes the code checks is then shown, not checked.
     support_check: bool = True
+    # C4.2, the lead chooses (docs/experiments/attribution.md). off: as before. check: drop a
+    # sentence that points back (he, there, this commentary) but cites a source the sentence
+    # before did not. name_and_check: the writers name a new source too, and code checks.
+    attribution: Attribution = "off"
 
 
 def _list_fields(listing: Listing | None) -> dict[str, object]:
@@ -119,6 +127,7 @@ class Part(BaseModel):
 
 # The service's operating modes (ARCHITECTURE 11 and 13), as in config/app.yaml.
 Mode = Literal["normal", "approved_only", "passages_only", "off"]
+Attribution = Literal["off", "check", "name_and_check"]
 PASSAGES_SHOWN = 8  # passages_only: as many as the selector would keep
 
 
@@ -543,6 +552,10 @@ async def _answer(
     # beside the writing. Sentences are released in order, each when all its checks are done.
     pending: deque[asyncio.Task[Supported]] = deque()
 
+    attributing = services.attribution != "off"
+    shown_ids: set[int] = set()
+    last_shown: list[Sentence] = []  # the sentence shown last, for the attribution check
+
     async def released(*, wait: bool) -> list[Sentence]:
         out: list[Sentence] = []
         while pending and (wait or pending[0].done()):
@@ -550,13 +563,18 @@ async def _answer(
             if supported.reply is not None:
                 run.calls.append(supported.reply)
             run.written.append(supported.sentence)
-            reason = rules.dropped_by(supported.sentence)
+            previous = last_shown[-1] if attributing and last_shown else None
+            reason = rules.dropped_by(supported.sentence, previous)
             if reason is None:
                 out.append(supported.sentence)
+                shown_ids.add(id(supported.sentence))
+                last_shown.append(supported.sentence)
             else:
                 run.dropped[reason] += 1
         return out
 
+    naming = services.attribution == "name_and_check"
+    writer_prompt = WRITE_NAMING if naming else WRITE_PROMPT
     yield run.stage("write", "start")
     try:
         try:
@@ -566,6 +584,7 @@ async def _answer(
                 language=u.user_language,
                 script=u.user_script,
                 titles=titles,
+                prompt=writer_prompt,
             ):
                 if written.sentence is not None:
                     checked = check_sentence(written.sentence, by_id, documents)
@@ -594,7 +613,7 @@ async def _answer(
         can_answer=True,
         sentences=run.written,
         gap_reported=gap,
-        also=lambda sentence: rules.dropped_by(sentence) is None,
+        also=lambda sentence: id(sentence) in shown_ids,  # as released, in order
     )
     if outcome.decision is Decision.DECLINED:
         for event in run.declined(_related((p.mantra_id for p in selected), u)):
@@ -668,6 +687,7 @@ async def _deep(
     works = dict(services.works(sorted({p.work_id for p in read})))
     titles = document_titles(read, works)
     yield run.stage("write", "start")
+    deep_prompt = DEEP_NAMING if services.attribution == "name_and_check" else DEEP_PROMPT
     written = await write_parts(
         u.standalone_question,
         parts,
@@ -675,6 +695,7 @@ async def _deep(
         language=u.user_language,
         script=u.user_script,
         titles=titles,
+        prompt=deep_prompt,
     )
     run.calls.extend(written.replies)
     run.ended.extend(written.ended)
@@ -709,6 +730,7 @@ async def _deep(
                 language=u.user_language,
                 script=u.user_script,
                 titles=titles,
+                prompt=deep_prompt,
             )
             again = renumbered(again, missing)
             run.calls.extend(again.replies)
@@ -726,24 +748,25 @@ async def _deep(
     run.deep_mantras = tuple(dict.fromkeys(p.mantra_id for p in read))
     run.read_ids = tuple(p.passage_id for p in read)
 
+    shown, reasons = _shown_by_part(
+        sentences, rules, len(parts), attributing=services.attribution != "off"
+    )
+    shown_ids = {id(s) for _, in_part in shown for s in in_part}
     for item in sentences:
         run.written.append(item.sentence)
-        reason = rules.dropped_by(item.sentence)
-        if reason is not None:
-            run.dropped[reason] += 1
+    run.dropped.update(reasons)
     run.gap_reported = gap
     outcome = decide(
         can_answer=not written.not_in_passages,
         sentences=[item.sentence for item in sentences],
         gap_reported=gap,
-        also=lambda sentence: rules.dropped_by(sentence) is None,
+        also=lambda sentence: id(sentence) in shown_ids,  # as read, part by part
     )
     if outcome.decision is Decision.DECLINED:
         for event in run.declined(_related(run.deep_mantras, u)):
             yield event
         return
 
-    shown = _shown_by_part(sentences, rules, len(parts))
     for number, in_part in shown:
         yield Event(kind="part", part=Part(number=number, question=parts[number - 1]))
         for sentence in in_part:
@@ -779,19 +802,32 @@ def _checked_by(replies: Sequence[Reply]) -> str:
 
 
 def _shown_by_part(
-    sentences: Sequence[PartSentence], rules: SentenceRules, count: int
-) -> list[tuple[int, list[Sentence]]]:
-    """The sentences that pass every check, part by part, each part in its writing order."""
+    sentences: Sequence[PartSentence],
+    rules: SentenceRules,
+    count: int,
+    *,
+    attributing: bool = False,
+) -> tuple[list[tuple[int, list[Sentence]]], Counter[str]]:
+    """The sentences that pass every check, part by part, each part in its writing order,
+    and the drops by check. With `attributing`, a sentence is also checked against the one
+    shown just before it, in this reading order."""
     shown: list[tuple[int, list[Sentence]]] = []
+    reasons: Counter[str] = Counter()
+    last: Sentence | None = None
     for number in range(1, count + 1):
-        in_part = [
-            item.sentence
-            for item in sentences
-            if item.part == number and rules.dropped_by(item.sentence) is None
-        ]
+        in_part: list[Sentence] = []
+        for item in sentences:
+            if item.part != number:
+                continue
+            reason = rules.dropped_by(item.sentence, last if attributing else None)
+            if reason is None:
+                in_part.append(item.sentence)
+                last = item.sentence
+            else:
+                reasons[reason] += 1
         if in_part:
             shown.append((number, in_part))
-    return shown
+    return shown, reasons
 
 
 def _plain_understanding(question: str, language: str, script: str) -> Understanding:

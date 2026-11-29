@@ -617,3 +617,65 @@ async def test_with_the_support_check_off_every_sentence_passing_the_code_checks
     assert len(shown) == 2
     assert {s.checks.support.value for s in shown} == {"not_checked"}
     assert calls == []
+
+
+# C4.2: the attribution setting, off by default; the lead chooses the way.
+
+POINTING: list[CannedSegment] = [
+    ("An Invented Commentary says the lamp always burns.", [("p1", 0, 1)]),
+    (" He also calls it a sign of care.", [("p2", 0, 1)]),  # p2 is another work's passage
+]
+
+
+def attribution_replay(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, prompt: tuple[str, int]
+) -> None:
+    env = temp_gateway(tmp_path, monkeypatch.setenv)
+    register_reply(
+        env.recordings,
+        role=understand_step.ROLE,
+        prompt=understand_step.PROMPT,
+        user=understand_step.user_message(QUESTION),
+        text=model_out(),
+        schema=UnderstandOut,
+    )
+    register_reply(
+        env.recordings,
+        role=writer.ROLE,
+        prompt=prompt,
+        user=writer.user_message(QUESTION, "en", "Latn"),
+        documents=writer.documents_for(SELECTED, document_titles(SELECTED, WORKS)),
+        segments=POINTING,
+    )
+
+
+async def test_by_default_a_pointing_sentence_is_shown_as_before(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    attribution_replay(tmp_path, monkeypatch, writer.PROMPT)
+    events = await run(QUESTION, services())
+    assert len([e for e in events if e.sentence is not None]) == 2
+
+
+async def test_with_the_check_a_sentence_pointing_to_another_work_is_dropped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    attribution_replay(tmp_path, monkeypatch, writer.PROMPT)
+    svc = dataclasses.replace(services(), attribution="check")
+    events = await run(QUESTION, svc)
+    shown = [e.sentence.text for e in events if e.sentence is not None]
+    assert shown == ["An Invented Commentary says the lamp always burns."]
+    record = events[-1].record
+    assert record is not None and record.dropped == {"attribution": 1}
+
+
+async def test_name_and_check_asks_the_writer_with_the_naming_prompt_and_still_checks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Recorded only for the naming prompt: the call would fail with any other version.
+    attribution_replay(tmp_path, monkeypatch, writer.PROMPT_NAMING)
+    svc = dataclasses.replace(services(), attribution="name_and_check")
+    events = await run(QUESTION, svc)
+    record = events[-1].record
+    assert record is not None and record.error is None
+    assert record.dropped == {"attribution": 1}

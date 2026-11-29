@@ -415,4 +415,12 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - **A code rule would catch all 19** (25 sentences), and would cost 7 sentences in 5 of the 36 fully right answers.
   - **A second fault:** 9 shown "sentences" are only "पं." or "डॉ.", because the sentence cutter takes an abbreviation's full stop for a sentence end.
   - The lead chooses between the two ways for the attribution fault; until then both are built behind a setting, off by default.
+- **C4.2, the abbreviation fault fixed:** a plain bug.
+  - The writer's sentence cutter no longer ends a sentence at a full stop after a Devanagari letter, or after a known short title (Dr, Pt, Shri and a few more).
+  - The writer's passage blocks join a title's span to the next one, so no block or citation is a title alone, and the blocks still join back exactly. 2 tests.
+  - **A's passage cutter shares the rule:** `sentence_spans`, C2's, ends a sentence at "पं.", "डॉ." and "Dr.". Told on #91; A's file is not touched.
+- **C4.2, the attribution fault, built both ways behind `Services.attribution`, off by default, until the lead chooses:**
+  - `check`: drop a sentence that opens with a pointing word but cites a (work, mantra) the sentence shown before it did not. It is checked in reading order: at release on the normal path, part by part on the deep path. The ask log counts it as `attribution`.
+  - `name_and_check`: the same check, and the writers use `write_normal` v3 and `write_deep` v2. Each is its last version plus one rule: a sentence that turns to another commentator, work or document names it, and pointing words only go on with the same document. `write_normal` v3 had been an unused draft; it now holds this rule only, so the measure compares one change.
+  - 11 tests. D measures the two ways and off on the same 80 questions, with its judge. No default is changed.
 

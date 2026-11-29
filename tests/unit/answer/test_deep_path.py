@@ -4,6 +4,7 @@ calls and invented text only; no model is paid."""
 
 from __future__ import annotations
 
+import dataclasses
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -120,6 +121,7 @@ def record_calls(
     segments: list[CannedSegment],
     verdicts: list[VerdictOut],
     sentences: list[Sentence],
+    writer_prompt: tuple[str, int] = deep_writer.PROMPT,
 ) -> None:
     env = temp_gateway(tmp_path, monkeypatch.setenv)
     register_reply(
@@ -146,7 +148,7 @@ def record_calls(
     register_reply(
         env.recordings,
         role=deep_writer.ROLE,
-        prompt=deep_writer.PROMPT,
+        prompt=writer_prompt,
         user=deep_writer.user_message(QUESTION, SUBS, "en", "Latn"),
         documents=documents_for(read, titles),
         segments=segments,
@@ -231,3 +233,59 @@ async def test_when_nothing_survives_the_check_the_mantras_read_are_offered_as_r
     assert done.decision is Decision.DECLINED
     assert done.answer is not None
     assert done.answer.related_mantra_ids == ["rig/1/1/1", "rig/1/1/2"]
+
+
+# C4.2: the attribution setting on the deep path, checked in reading order, part by part.
+
+POINTING: list[CannedSegment] = [
+    ("[[PART 1]]\n", []),
+    ("The commentary says the lamp always burns.", [("rig/1/1/1#1", 0, 1)]),
+    ("\n[[PART 2]]\n", []),
+    ("There it calls the lamp a sign of care.", [("rig/1/1/2#1", 0, 1)]),  # another mantra
+    ("\nIt says the lamp is made of gold.", [("rig/1/1/2#1", 0, 1)]),
+]
+POINTING_WRITTEN = [
+    checked("The commentary says the lamp always burns.", LIBRARY[0], "The lamp always burns."),
+    checked("There it calls the lamp a sign of care.", LIBRARY[2], "The lamp is a sign of care."),
+    checked("It says the lamp is made of gold.", LIBRARY[2], "The lamp is a sign of care."),
+]
+ALL_SUPPORTED = [VerdictOut(n=n, verdict="supported") for n in (1, 2, 3)]
+
+
+async def test_with_the_check_the_deep_path_drops_a_sentence_pointing_to_another_mantra(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    record_calls(tmp_path, monkeypatch, POINTING, ALL_SUPPORTED, POINTING_WRITTEN)
+    events = await run(dataclasses.replace(services(), attribution="check"))
+    shown = [e.sentence.text for e in events if e.sentence is not None]
+    assert shown == [
+        "The commentary says the lamp always burns.",
+        "It says the lamp is made of gold.",  # goes on with its own source: kept
+    ]
+    record = events[-1].record
+    assert record is not None and record.dropped == {"attribution": 1}
+
+
+async def test_by_default_the_deep_path_shows_the_pointing_sentence(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    record_calls(tmp_path, monkeypatch, POINTING, ALL_SUPPORTED, POINTING_WRITTEN)
+    events = await run(services())
+    assert len([e for e in events if e.sentence is not None]) == 3
+
+
+async def test_name_and_check_writes_the_deep_answer_with_the_naming_prompt(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    record_calls(
+        tmp_path,
+        monkeypatch,
+        POINTING,
+        ALL_SUPPORTED,
+        POINTING_WRITTEN,
+        writer_prompt=deep_writer.PROMPT_NAMING,
+    )
+    events = await run(dataclasses.replace(services(), attribution="name_and_check"))
+    record = events[-1].record
+    assert record is not None and record.error is None
+    assert record.dropped == {"attribution": 1}
