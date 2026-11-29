@@ -109,12 +109,21 @@ def test_shared_claude_code_settings_keep_their_guards() -> None:
                     f"{shell}(uv run vedic ops spend)",
                     f"{shell}(uv run vedic ops spend *)",
                 }
+        # A merge that stopped on a conflict names no session, so a tab never finishes one.
+        for merge in ('git commit -m "Merge*', "git commit -m 'Merge*", "git commit -m Merge*"):
+            assert f"{shell}({merge})" in deny
     assert not (deny & allow) and not (ask & allow) and not (deny & ask)
-    for personal in ("Edit(/.claude/settings.local.json)", "Edit(/CLAUDE.local.md)"):
-        assert personal in deny  # a tab must not write rules or permissions for every tab
+    # A tab must not write rules or permissions for every tab, or switch the hooks off.
+    for personal in (
+        "Edit(/.claude/settings.local.json)",
+        "Edit(/CLAUDE.local.md)",
+        "Edit(~/.claude/settings.json)",
+    ):
+        assert personal in deny
     assert "Edit(//**/vedic-secrets/**)" in deny
     assert settings["isolatePeerMachines"] is True
     assert rules["additionalDirectories"] == ["../vedic-local"]
+    assert "disableAllHooks" not in settings
     # Claude Code reads this key from a developer's own settings only. In a project file it
     # switches the feature off, which is the opposite of what a phase needs.
     assert "autoContinueAtUsageLimit" not in settings
@@ -124,22 +133,28 @@ def test_a_paid_command_always_meets_the_budget_gate() -> None:
     """The three paid groups are on no list. A hook asks the phase budget instead."""
     settings = json.loads((ROOT / ".claude" / "settings.json").read_text(encoding="utf-8"))
     rules = settings["permissions"]
-    for rule in set(rules["allow"]) | set(rules["ask"]):
+    deny, ask, allow = set(rules["deny"]), set(rules["ask"]), set(rules["allow"])
+    for rule in allow | ask:
         for paid in ("gen", "embed", "eval"):
             assert f"vedic {paid}" not in rule
 
-    hooks = {
-        hook["if"]: hook
-        for group in settings["hooks"]["PreToolUse"]
-        for hook in group["hooks"]
-        if group["matcher"] in hook["if"]
-    }
+    hooks = {group["matcher"]: group["hooks"] for group in settings["hooks"]["PreToolUse"]}
     for shell in ("Bash", "PowerShell"):
-        for paid in ("gen", "embed", "eval"):
-            gate = hooks[f"{shell}(uv run vedic {paid} *)"]
-            assert gate["type"] == "command"
-            assert "scripts/budget.py" in gate["command"] and gate["command"].endswith(" gate")
-            assert gate["onFailure"] == "block"  # a gate that cannot run stops the paid command
+        (gate,) = hooks[shell]  # one hook for each shell
+        # every spelling that names vedic reaches the gate, and the gate refuses all but one
+        assert gate["if"] == f"{shell}(*vedic*)"
+        assert gate["type"] == "command"
+        assert "scripts/budget.py" in gate["command"] and gate["command"].endswith(" gate")
+        assert gate["onFailure"] == "block"  # a gate that cannot run stops the command
+
+        # Opening a budget is the lead's yes for money: Claude Code asks a person for it.
+        assert f"{shell}(uv run poe budget open *)" in ask
+        for harmless in ("budget", "budget show", "budget keep", "budget close"):
+            assert f"{shell}(uv run poe {harmless})" in allow
+        assert not any("budget open" in rule or "budget *" in rule for rule in allow)
+        assert f"{shell}(*budget.py open*)" in deny  # and not by calling the script directly
+    # The budget file and the gateway's call log are written by code, never by a tab's tools.
+    assert "Edit(//**/vedic-local/work/ops/**)" in deny
     assert (ROOT / "scripts" / "budget.py").is_file()
 
 

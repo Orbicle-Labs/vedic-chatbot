@@ -371,14 +371,18 @@ A parked task keeps its box unticked. Write `PARKED #<issue number>` right after
 
 Where a task says "agree with", "at the review" or "bring it to the review": do the work, get the other session's written OK by message or on an issue, tick the box, and list it under "Decided without the lead". A change to the contracts works the same way: take the `contracts` turn, get the written OK of every session it affects, and park it only if one of them objects. Where a "done when" line needs a person's eyes or marks, such as labels, a sample to check or the scholars' sheets: do everything a session can do, say in the result that no person has checked it, and park the part that needs the person. Tasks that build on it go on with the unchecked version.
 
-**Money.** The line `BUDGET` in the phase prompt is the lead's yes for the paid runs of this phase on this laptop, up to that many US dollars in total. With no such line the budget is 0. The lead tab opens it with `uv run poe budget open <phase> <dollars>` and names it in `PHASE-START`. Code keeps the count from then on: before every command under `vedic gen`, `vedic embed` or `vedic eval`, in every tab, Claude Code asks the budget gate in `scripts/budget.py`.
+**Money.** The line `BUDGET` in the phase prompt is the lead's yes for the paid runs of this phase on this laptop, up to that many US dollars in total. With no such line the budget is 0. The lead tab opens it with `uv run poe budget open <phase> <dollars>` and names it in `PHASE-START`. Claude Code asks the lead to confirm that one command. It is the one click of a phase, and no tab can open or raise a budget without it. Each morning the lead tab keeps the open budget with `uv run poe budget keep`. A budget that nobody kept for 36 hours counts as closed. `BUDGET: 0` closes it.
+
+Code keeps the count from then on. Before every shell command that names `vedic`, in every tab, Claude Code asks the budget gate in `scripts/budget.py`. For a command under `vedic gen`, `vedic embed` or `vedic eval` the gate answers like this:
 
 | The command | What the gate does |
 |---|---|
-| Has no `--max-usd` | Refuses it. Every command in the three groups names its ceiling |
+| Is not written as `uv run vedic <group> ...`, or shares its line with another command | Refuses it. There is one form, alone on its line |
+| Has no `--max-usd`, or has it more than once | Refuses it. Every command in the three groups names its ceiling once |
 | Has `--max-usd 0` | Lets it pass. The command prints its estimate and cannot spend |
 | No budget is open, or the budget is 0 | Claude Code asks a person, as in manual mode |
-| Asks for more than 20 US dollars in one run | Claude Code asks a person. This holds the bulk runs back |
+| Asks for more than 20 US dollars in one run | Claude Code asks a person |
+| Is `vedic gen sets` beyond 2 US dollars in the phase, or `vedic gen cards` beyond 5 | Claude Code asks a person. Only the two pilots are inside a budget. A bulk run waits for the lead |
 | Does not fit into what is left | Refuses it |
 | Fits | Counts its ceiling and lets it run with no prompt |
 
@@ -387,10 +391,11 @@ A session runs a paid job only when all of these are true:
 - The job is named under "Paid runs" in its track file, and its estimate is within the limit written there.
 - It is not a bulk run of sets or cards. Those always wait for the lead, who reads the pilot report first. A pilot has run before any bulk job.
 - It ran first with `--max-usd 0` and printed its item count, its token estimate and its cost estimate.
+- `uv run poe budget` shows that the run fits. A question from the gate stops the tab until a person clicks, so a session does not try a run that the gate would ask about or refuse.
 - The other tabs have had a HEADS-UP, because every tab draws on one daily cap.
 - The command carries the estimate as `--max-usd`.
 
-When the gate refuses, or would ask a person, the run is parked: the session writes down the exact command, the item count and the estimate, and goes on. It does not wait at a prompt and does not try another form of the command. Afterwards it writes the real cost in its phase log. Single model calls through the gateway in tests and in prompt work, and single questions through `vedic answer`, stay within the daily limit of the track file and do not meet the gate. The gate counts ceilings and guards against a mistake. The gateway's daily cap in `config/app.yaml` is the hard stop for money. No session raises it, and a test fails if the number changes.
+A run that does not pass is parked: the session writes down the exact command, the item count and the estimate, and goes on. It does not try another form of the command. Afterwards it writes the real cost in its phase log. Single model calls through the gateway in tests and in prompt work, and single questions through `vedic answer`, stay within the daily limit of the track file and do not meet the gate. Only the gateway's daily cap bounds them. The gate counts ceilings and guards against a mistake. The gateway's daily cap in `config/app.yaml` is the hard stop for money. No session raises it, and a test fails if the number changes.
 
 **Landing.** Bringing the laptop's work to `main` is called a landing. Only the lead tab lands. Another tab asks for one with a NEED message. A landing happens at once when a finished task is something the other laptop waits for, at the latest four hours after the last one when there is saved work, and at the end of the phase. It may happen at any hour. The steps:
 
@@ -423,7 +428,7 @@ One limit, stated plainly: the hook reads the session letter from the commit mes
 
 **What still waits for a person.** A session does not do these, and it does not stop for them either. It parks each one, as "Ask, decide or park" says, and goes on with other work:
 
-- A paid run outside the budget, one run above 20 US dollars, and the bulk runs of sets and cards.
+- A paid run outside the budget, one run above 20 US dollars, the bulk runs of sets and cards, and a higher budget.
 - A command on the "ask" list of the shared settings: adding or removing a package, `uv sync`, Docker and stopping the services, switching a branch, a Git command that moves or rewrites files, finishing a merge with `git commit --no-edit`, every `alembic` command, `npm install`, `ssh`. In Auto mode such a command opens a prompt, and the tab stands still until a person clicks. So a session never runs one in a phase. For the SQL of a migration use `uv run poe sql`, and to apply one `uv run poe migrate`.
 - A change to a guard file, and a change to what a guard test holds: a `uv run poe` command, the strength of a check, the spend cap, the model of a role.
 - Anything on the shared server, and anything that needs a key, an account or a bill.

@@ -15,7 +15,7 @@
 
 **The guard tests hold three files that are not yours:** the `uv run poe` commands and the strength of the checks in `pyproject.toml`, the spend cap in `config/app.yaml`, and the model of each role in `config/models.yaml`. When the lead decides to change one of these, the owner of the file changes the file and you change the test, in the same landing.
 
-**The budget.** Only you open and close it, with the number the lead wrote into the phase prompt: `uv run poe budget open <phase> <dollars>` and `uv run poe budget close`. Never raise it because a tab asks. A higher number comes only from the lead.
+**The budget.** Only the lead tab opens, keeps and closes it, with the number the lead wrote into the phase prompt: `uv run poe budget open <phase> <dollars>`, each morning `uv run poe budget keep`, and at the end `uv run poe budget close`. Claude Code asks the lead to confirm every `open`. Never ask for a higher budget because a tab wants one. A higher number comes only from the lead.
 
 **You do not** write product code, and you never change a file of session C or D. If their code is wrong, tell its owner.
 
