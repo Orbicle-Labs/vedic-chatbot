@@ -3,7 +3,14 @@ names only."""
 
 from __future__ import annotations
 
-from vedic.library.shifted import MIN_SEEN, DetailCells, home_columns, shifted_mantras
+from vedic.db.lib_tables import ISSUE_KINDS
+from vedic.library.shifted import (
+    MIN_SEEN,
+    SHIFTED_KIND,
+    DetailCells,
+    home_columns,
+    shifted_mantras,
+)
 
 SEER, DEITY, METRE = "सुकविः", "कलशः", "वेणुका"
 
@@ -45,3 +52,8 @@ def test_a_seer_who_is_also_a_deity_is_not_a_shift() -> None:
 
 def test_empty_cells_are_never_a_shift() -> None:
     assert shifted_mantras([*normal(5), DetailCells("sama/1", None, None, None)]) == {}
+
+
+def test_the_issue_table_allows_the_kind() -> None:
+    # The ingest failed once on the database's check of the kinds; migration 0004 adds it.
+    assert SHIFTED_KIND in ISSUE_KINDS

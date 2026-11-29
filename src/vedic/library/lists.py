@@ -61,6 +61,8 @@ _FOLDS = (
 _M_BEFORE_CONSONANT = re.compile(r"m(?=[^aeiou])")
 _ENDING = re.compile(r"[aeiou]*h?$")  # the case ending: final vowels and a visarga
 _PLURAL_ENDING = re.compile(r"[aeiou]*s?h?$")  # also an English plural s: "Maruts"
+_ROMAN_VISARGA = re.compile(r"(?<=[aeiou])h\b")
+_ROMAN_DEVATA = re.compile(r"(?<=[a-z]{2})r?devata?$")  # as clean_name does for Devanagari
 _RUN_GAP = re.compile(r"[\s\-\u2010\u2013()\[\]]*")  # what may stand between a name's words
 _HYPHEN = re.compile(r"[\-\u2010]")
 _PADA_SPLIT = re.compile(r"[।॥|.]+|[0-9०-९]+")
@@ -142,10 +144,13 @@ def name_key(phrase: str, plural: bool = False) -> str:
     if _has_devanagari(phrase):
         phrase = sanscript.transliterate(phrase, sanscript.DEVANAGARI, sanscript.IAST)
     decomposed = unicodedata.normalize("NFD", phrase.lower()).replace(_IAST_VISARGA, "")
-    key = re.sub(r"[^a-z]", "", "".join(c for c in decomposed if not unicodedata.combining(c)))
+    plain = "".join(c for c in decomposed if not unicodedata.combining(c))
+    plain = _ROMAN_VISARGA.sub("", plain)  # "pavamanah somah": a visarga typed as h, any word
+    key = re.sub(r"[^a-z]", "", plain)
     for old, new in _FOLDS:
         key = key.replace(old, new)
     key = _M_BEFORE_CONSONANT.sub("n", key)
+    key = _ROMAN_DEVATA.sub("", key)  # "Agnirdevata": the word "deity" joined to a name
     return (_PLURAL_ENDING if plural else _ENDING).sub("", key)
 
 
@@ -291,9 +296,9 @@ class _NameIndex:
         return None
 
 
-# A candidate: exact first, then the key's length, then the earliest start; then the key and
-# the first and last word of the run that matched.
-_Best = tuple[bool, int, int, str, Token, Token]
+# A candidate: its rank (an exact match ranks higher), then the key's length, then the earliest
+# start; then the key and the first and last word of the run that matched.
+_Best = tuple[int, int, int, str, Token, Token]
 
 
 def _better(found: _Best, best: _Best | None) -> _Best:
@@ -373,9 +378,11 @@ class ListIndex:
         best: _Best | None = None
         if kind == "word":
             for token in tokens:
-                key = word_key(token.text)
-                if key in self._words:
-                    best = _better((True, len(key), -token.start, key, token, token), best)
+                found = self._word(token.text)
+                if found:
+                    key, rank = found
+                    rank = 0 if is_question_word(token.text) else rank  # "में" is a form too
+                    best = _better((rank, len(key), -token.start, key, token, token), best)
         else:
             index = self._names[kind]
             for i, first in enumerate(tokens):
@@ -390,8 +397,18 @@ class ListIndex:
                     # words, typed exactly: "X and Y" may be one name, "and" alone never.
                     if found and (not asked or (found[1] and j > i)):
                         key, exact = found
-                        best = _better((exact, len(key), -first.start, key, first, last), best)
+                        best = _better((int(exact), len(key), -first.start, key, first, last), best)
         return best
+
+    def _word(self, typed: str) -> tuple[str, int] | None:
+        """The key of the pada form typed, and its rank: 2 when it is a stored form, 1 when
+        it is one only with or without a final visarga, which a reader often drops or adds.
+        In this export a colon often stands for the visarga, and some lists drop it."""
+        key = word_key(typed)
+        if key in self._words:
+            return key, 2
+        other = key.removesuffix(_VISARGA) if key.endswith(_VISARGA) else key + _VISARGA
+        return (other, 1) if other in self._words else None
 
     def counts(self) -> dict[str, int]:
         """How many keys each kind holds, how many main metres, and how many mantras."""

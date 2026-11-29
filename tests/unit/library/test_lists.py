@@ -256,7 +256,7 @@ def test_a_word_is_found_by_its_pada_form_with_or_without_the_avagraha() -> None
 
 
 def test_a_word_must_be_exact_and_the_longest_wins() -> None:
-    assert found(WORDS, "word", "वनधर") is None
+    assert found(WORDS, "word", "वनध") is None
     assert found(WORDS, "word", "vanadharah") is None  # Devanagari only
     assert found(WORDS, "word", "वन or वनधरः") == (
         "वनऽधरः",
@@ -268,3 +268,34 @@ def test_a_word_must_be_exact_and_the_longest_wins() -> None:
 def test_the_index_counts_its_keys() -> None:
     assert WORDS.counts()["mantras"] == 3
     assert NAMES.counts()["deity"] >= 6
+
+
+def test_a_word_without_its_visarga_finds_the_form_with_it_and_the_reverse() -> None:
+    # exact-v0 (#78): some lists drop the visarga that the export writes as a colon.
+    ids = ["rig/1/1/1", "rig/1/1/2", "sama/7"]
+    assert found(WORDS, "word", "'वनधर' शब्द किन मंत्रों में आता है?") == ("वनऽधरः", "वनधर", ids)
+    assert found(WORDS, "word", "कलम्ः") == ("कलम्", "कलम्ः", ["rig/1/1/1"])
+
+
+def test_a_stored_form_beats_the_same_form_with_a_visarga_added() -> None:
+    index = ListIndex([mantra("rig/1/1/1", pada="धाना ॥"), mantra("rig/1/1/2", pada="धानाः ॥")])
+    assert found(index, "word", "धाना") == ("धाना", "धाना", ["rig/1/1/1"])
+    assert found(index, "word", "धानाः") == ("धानाः", "धानाः", ["rig/1/1/2"])
+
+
+def test_a_question_word_that_is_also_a_pada_form_ranks_last() -> None:
+    index = ListIndex([mantra("rig/1/1/1", pada="में । कलम् ॥"), mantra("rig/1/1/2", pada="में ॥")])
+    assert found(index, "word", "कलम् किन मंत्रों में है") == ("कलम्", "कलम्", ["rig/1/1/1"])
+    assert found(index, "word", "में") == ("में", "में", ["rig/1/1/1", "rig/1/1/2"])
+
+
+def test_a_visarga_typed_as_h_and_a_joined_word_deity_still_find_the_name() -> None:
+    # exact-v0 (#78): IAST without its diacritics, as session D's items ask.
+    assert name_key("Vanapatih sudharah") == name_key("वनपतिः सुधरः")
+    assert name_key("Kalasirdevata") == name_key("कलशिर्देवता") == name_key("कलशिः")
+    assert name_key("devata") == name_key("देवता")  # the word alone stays
+    assert found(NAMES, "deity", "Which mantras have Vanapatih sudharah as their deity?") == (
+        "वनपतिः सुधरः",
+        "Vanapatih sudharah",
+        ["rig/1/1/3"],
+    )
