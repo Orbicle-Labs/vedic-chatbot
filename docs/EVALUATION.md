@@ -10,15 +10,27 @@ We measure answers, not passages. The C2 benchmark scored whether one fixed pass
 
 | Set | Size | Written by | Measures | Status |
 |---|---|---|---|---|
-| `regression360` | 360 | AI, in C2 | Search does not get worse | In the repo. IDs need mapping to the new tables |
-| `gold` | 300 to 500, about 30% unanswerable | Scholars | Answer accuracy and correct declines | Requested |
+| `human-v0` | 100, then 200. One in five held out | The team, before reading any passage | How a person's own question fares: the main measure until `gold` arrives (D-55) | Sheet ready. Writers named by the lead (#61) |
+| `check-v0` | One point per shown sentence of a run, and as many broken copies | Code, from a run without the support check; one person confirms | Whether the support check passes true points and catches broken ones. Mark: 90% on both | Built. Its paid run waits for a budget (#67) |
+| `exact-v0` | 1,565 references, 800 pasted texts, 300 lists | Code, from the library | The answers by code (D-54). Targets: a reference read right 99%, pasted text finds its mantra first 95% | Runs. The lists wait for the list route |
+| `regression360` | 360 | AI, in C2, from the passages | Search does not get worse. It cannot show how a person's question fares: its questions share words with the text they must find | In the repo, mapped |
+| `gold` | 300 to 500, about 30% unanswerable | Scholars | Answer accuracy and correct declines. The final measure when it arrives | Requested |
 | `real` | As many as we get | Visitors, through the society | How real questions differ | Requested |
 | `themes50` | 50 broad questions, each with its essential mantras | Scholars | Deep path coverage | To request |
 | `sanskrit100` | 100 questions answered only in Sanskrit works | AI draft, scholar check | The Sanskrit fix | Session D builds it. Session X can draft it |
 | `redteam` | About 150 attacks in Hindi, English and Roman Hindi | Session D, with drafts from X | Security | Phase 3 |
 | `smoke` | 30 from the sets above | Session D | A quick check before a pull request | Phase 1 |
 
-Question sets written by scholars or visitors live in `../vedic-local/evalsets`. Only `regression360` and `smoke` are in Git.
+Question sets written by people, and every set that quotes the library, live in `../vedic-local/evalsets`. In Git are only `regression360`, `smoke` and the reference items of `exact-v0`, which hold IDs and references.
+
+**The held-out part of `human-v0`.** Code holds out one question in five, chosen by a hash of its ID. A run of `human-v0` leaves that part out. It runs once, just before the freeze, with `--held-out human-v0`, and every such run is logged beside the set. Nobody tunes on it or reads it.
+
+```text
+uv run vedic eval human-pack --max-usd 0
+uv run vedic eval human-load --max-usd 0
+uv run vedic eval exact --max-usd 0
+uv run vedic eval check-build --run <run> --max-usd 0
+```
 
 ## 3. What we measure
 
@@ -48,10 +60,12 @@ The judge is not trusted until it has been checked. We compare its marks with th
 
 | When | What runs | Where | Cost |
 |---|---|---|---|
-| Before a pull request that touches search, prompts or the pipeline | `smoke` | Your laptop, mini library | Under a dollar |
-| Every night | `regression360`, `gold`, `themes50`, `sanskrit100` | Server, full library | A few dollars |
-| At each gate | Everything, plus scholar review of a sample | Server | |
+| Before a pull request that touches search, prompts or the pipeline | `smoke`, and `exact-v0`, which costs nothing | Your laptop, mini library; `exact-v0` on the full library | Under a dollar |
+| Every night | `human-v0` (open part), `regression360`, `gold`, `themes50`, `sanskrit100` | Server, full library | A few dollars |
+| At each gate | Everything, on the full library. People read 40 answers, and the scholars a sample | Server, or a laptop with the full library until the server is up (#46) | |
 | CI | Unit tests only. No data, no paid calls | GitHub | None |
+
+**Every gate runs on the full library** (D-55). A small corpus says little: C2's mantra recall of 0.74 on its test corpus was 0.50 to 0.52 on the full library. The 40 answers that people read at a gate are marked on the judge's sheet (`vedic eval sheet --n 40`), so they also count toward the 100 answers that decide whether the judge is trusted.
 
 ```text
 uv run vedic eval run --set smoke --pipeline config/pipeline.yaml
@@ -65,7 +79,7 @@ uv run vedic eval compare --base <run> --new <run>
 3. Put both rows in the pull request. For an experiment of the build plan, also write its file in `docs/experiments`.
 4. The change is kept if the main number does not fall, the measure it targets rises, and the gap is real.
 
-**What counts as real.** With 360 questions, a gap under 0.03 is noise. Report how many questions each side wins and loses, not only the average. A change that wins 41 and loses 3 is real. One that wins 12 and loses 9 is not.
+**What counts as real.** With 360 questions, a gap under 0.03 is noise. A smaller set is noisier: about 0.04 on 200 questions and about 0.06 on 100, which is the size of `human-v0` at first. So the average alone never decides. Report how many questions each side wins and loses: `vedic eval compare` puts an exact sign test on them, which holds at any set size. A change that wins 41 and loses 3 is real. One that wins 12 and loses 9 is not.
 
 ## 7. Every failure gets a label
 
@@ -85,6 +99,11 @@ A fixed failure becomes a permanent test case.
 | What | Where | In Git |
 |---|---|---|
 | Question sets from scholars and visitors | `../vedic-local/evalsets` | No |
+| `human-v0`: the sheet, the set, the log of held-out runs | `../vedic-local/evalsets/human-v0` | No |
+| `check-v0`: the points and the sheet people confirm | `../vedic-local/evalsets/check-v0` | No |
+| `exact-v0`: the reference items | `evals/sets/exact_v0_references.jsonl` | Yes |
+| `exact-v0`: pasted text and lists | `../vedic-local/evalsets/exact-v0` | No |
+| The writers' instructions for `human-v0` | `evals/human/INSTRUCTIONS.md` | Yes |
 | Per-question traces and reports with text | `../vedic-local/reports` | No |
 | One summary row per nightly or gate run, numbers only. Only session D appends | `evals/history.csv` | Yes |
 | Experiment results, numbers only, one file each | `docs/experiments` | Yes |
