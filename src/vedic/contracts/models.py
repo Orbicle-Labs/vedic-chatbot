@@ -25,6 +25,7 @@ class Route(StrEnum):
     THEME = "theme"  # deep path
     COMPARE = "compare"  # compare commentators on one mantra
     COVERAGE = "coverage"  # which works cover a mantra
+    LIST = "list"  # mantras by deity, seer or metre, or where a word occurs; answered by code
     CLARIFY = "clarify"  # too unclear to search, ask one short question
     OUT_OF_SCOPE = "out_of_scope"  # not about the library
     UNSAFE = "unsafe"  # blocked by the guard
