@@ -26,7 +26,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 
 - [x] **B0.0 Session ready.** In the tab named `B`, on the branch `data`: `uv run poe doctor` passes, session A has answered your HELLO, and you tick this box and save it with `uv run poe save "B0.0 session ready"`. *Done when:* the box is ticked on `main`, after the laptop's first pull request.
 - [x] **B0.1 Port the keyword tokenizer and the fusion.** *Done when:* unit tests pass on invented text in Devanagari and Latin.
-- [ ] **B0.2 Embedding plan.** Read Google's current embeddings documentation. Write down the call, the query and document formats, limits, the batch interface, the price and how vector size is chosen. *Done when:* the plan is saved as `docs/experiments/embedding-plan.md`, and session D has confirmed on an issue with the label `to-d` that the gateway can serve it.
+- [x] **B0.2 Embedding plan.** Read Google's current embeddings documentation. Write down the call, the query and document formats, limits, the batch interface, the price and how vector size is chosen. *Done when:* the plan is saved as `docs/experiments/embedding-plan.md`, and session D has confirmed on an issue with the label `to-d` that the gateway can serve it.
 
 ## Phase 1. Baseline (26 to 30 Nov)
 
@@ -69,7 +69,7 @@ Every run prints its estimate first and waits for a yes. Send A a HEADS-UP befor
 
 ## Kickoff prompt
 
-Paste this at the start of every new conversation in the tab named `B`. Close the old conversation first, then name the new one with `/rename B`.
+For manual mode only: one task, under the developer's eye, with a yes at each step. In a phase, the developer pastes `docs/PHASE_PROMPT.md` into the tab `B` instead, and this prompt is not used. To use it, close the old conversation first, then name the new one with `/rename B`.
 
 ```text
 You are session B, Search. You run in the Claude Code tab named B on the
@@ -90,3 +90,15 @@ named A.
    docs/WORKFLOW.md section 4. Read the legacy files the task names before you write
    anything. Show me your plan and wait for my yes.
 ```
+
+## Phase log
+
+### Phase 1, from 29 November. B is the Data laptop's lead tab. Budget 0
+
+- **B0.2 ticked** before the phase was worked out. Its done-when line was true: the plan is `docs/experiments/embedding-plan.md` (280512d), and D confirmed on #5. D's differences, for B1.1:
+  - The token count comes back per call only. For tokens per text in the pilot, send one text per call.
+  - The gateway refuses a text over 8,192 characters before the call. Tell D if the pilot shows Devanagari above 1 token per character.
+  - At most 4 `embed` calls at a time, at most 100 texts each.
+  - Batch (`submit_embed_batch`, keyed items, a resumable job file) comes later in D1.1.
+  - `providers.gemini_paid_tier` in `config/app.yaml` is false, so the gateway refuses every live Gemini call. The lead sets it when the key is on a paid tier (#12). On the developer's word: no live Gemini call until the lead says the key is in.
+- Open for B in #11: the paryaya-0 follow-up of B1.4, the B1.4 numbers for the landing, B1.3 as planned there.
