@@ -617,8 +617,10 @@ def exact_run(
         )
         if kind in ("reference", "pasted"):
             for style, part in values["styles"].items():
-                if part["share"] < 1:
-                    typer.echo(f"      {style:<18} {part['n']:>4}  {part['share']:.4f}")
+                outside = values["outside_target"].get(style)
+                if part["share"] < 1 or outside:
+                    note = "  outside the target: " + outside if outside else ""
+                    typer.echo(f"      {style:<18} {part['n']:>4}  {part['share']:.4f}{note}")
 
 
 # ---------------------------------------------------------------- check-v0 (task D2.10)
@@ -634,6 +636,11 @@ def check_build(
     info = runner.load_info(run)
     if info.invented:
         refuse("an invented run cites no library passage: no points")
+    if info.support_check:
+        refuse(
+            "points come only from a run with --no-support-check: a normal run shows only the "
+            "sentences the support check already passed"
+        )
     answers = runner.load_answers(run)
     _estimate(
         len(answers), 0, 0.0, "reads a run's answers and makes points, no model call", "answers"
@@ -671,7 +678,7 @@ def check_run(
     max_usd: MaxUsd = None,
     confirmed: Annotated[
         Path | None,
-        typer.Option("--sheet", help="A sheet people marked: only points confirmed yes."),
+        typer.Option("--sheet", help="A sheet people marked: its marked points, as marked."),
     ] = None,
 ) -> None:
     """Run session C's support check on every check-v0 point: how often the true points pass
@@ -679,7 +686,7 @@ def check_run(
     points = check.load_points(check.set_dir() / check.POINTS_FILE)
     if confirmed is not None:
         marks = check.read_confirmed(confirmed)
-        points = [p for p in points if marks.get(p.pid) is True]
+        points = check.apply_marks(points, marks)
     mode = recording.current_mode()
     cannot_spend = mode == "replay" or not points
     usd = 0.0 if cannot_spend else len(points) * check.USD_PER_POINT

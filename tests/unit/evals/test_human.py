@@ -182,12 +182,38 @@ def test_every_problem_in_a_sheet_is_named_by_row_and_column_without_its_text(
     problems = caught.value.problems
     joined = "\n".join(problems)
     assert "row 2 (h001): language" in joined
-    assert "row 3 (h002): group" in joined and "row 3 (h002): answerable" in joined
+    assert "row 3 (h002): route" in joined and "row 3 (h002): answerable" in joined
     assert "row 4 (h003): mantras holds a piece with no reference" in joined
     assert "row 5 (h004): mantras must be empty" in joined
     assert "row 6 (h004): the qid is used twice" in joined
     assert "row 7 (h006): the same question as h001" in joined
     assert "invented question" not in joined.lower()
+
+
+def test_the_route_column_takes_c_s_ten_routes_and_an_old_group_column_still_loads(
+    tmp_path: Path,
+) -> None:
+    assert set(human.ROUTES) == {
+        "reference",
+        "list",
+        "mantra_quote",
+        "word_meaning",
+        "specific",
+        "theme",
+        "compare",
+        "coverage",
+        "clarify",
+        "out_of_scope",
+    }
+    path = tmp_path / "old.csv"
+    with path.open("w", encoding="utf-8-sig", newline="") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(["group" if c == "route" else c for c in human.SHEET_COLUMNS])
+        writer.writerow(
+            ["h001", "t1", "An invented and unclear question?", "en", "clarify", "unsure", "", ""]
+        )
+    [loaded] = human.read_sheet([path])
+    assert loaded.group == "clarify"
 
 
 def test_a_set_like_sanskrit100_names_its_works_and_keeps_no_held_out_part(

@@ -18,12 +18,12 @@ When two people write, agree first who fills which rows, for example h001 to h10
 | `writer` | Your name or initials |
 | `question` | The question, as a visitor would type it. Up to 1,000 characters |
 | `language` | `hi` Hindi, `en` English, `hi_roman` Hindi in Roman letters, `sa` Sanskrit |
-| `group` | What the question asks for. One of the values in the next table |
+| `route` | What kind of question it is, as you mean it. One of the values in the next table |
 | `answerable` | `yes` if you believe the library answers it, `no` if it does not, `unsure` if you do not know |
 | `mantras` | The mantras the answer needs, when you know them. Leave it empty when you do not |
 | `note` | Anything else |
 
-| `group` | The question asks |
+| `route` | The question asks |
 |---|---|
 | `reference` | about a mantra named by its number, such as "What does Rigveda 1.1.1 say?" |
 | `mantra_quote` | about a mantra whose words you quote or paste |
@@ -33,7 +33,10 @@ When two people write, agree first who fills which rows, for example h001 to h10
 | `compare` | how commentators differ on one mantra |
 | `coverage` | which works comment on a mantra |
 | `list` | for a list: the mantras of a deity, a seer or a metre, or where a word occurs |
+| `clarify` | something too unclear to answer. The chatbot should ask one short question back |
 | `out_of_scope` | something the library is not about. The right answer is a polite decline |
+
+The chatbot also guesses the kind of each question, and these labels measure how often it guesses right. Choose what you mean, not what you think the chatbot will choose.
 
 ## The `mantras` column
 
@@ -43,7 +46,7 @@ Write references that name their Veda, separated by `;`, for example `RV 1.1.1; 
 
 Over the whole sheet, aim for a mix:
 - languages: about one third Hindi, one third English, and the rest Roman Hindi and a few in Sanskrit;
-- groups: every group, with most questions `specific` or `reference`;
+- routes: every route, with most questions `specific` or `reference`;
 - about one question in five that the library cannot answer.
 
 ## What happens next

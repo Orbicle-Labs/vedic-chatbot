@@ -202,6 +202,7 @@ def live_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
         pipeline="p",
         scope="mini",
         invented=False,
+        support_check=False,  # a run that gives check-v0 its points
         mode="live",
         started="2026-11-29T00:00:00+00:00",
         git="g",
@@ -261,3 +262,32 @@ def test_check_in_replay_mode_writes_a_report_of_ids_only(
     body = json.loads(path.read_text(encoding="utf-8"))
     assert body["n"] == 6 and body["mode"] == "replay"
     assert "Invented" not in path.read_text(encoding="utf-8")
+
+
+def test_check_build_refuses_a_run_whose_support_check_was_on(live_run: str) -> None:
+    info = runner.load_info(live_run)
+    folder = runner.runs_dir() / live_run
+    runner.write_info(info.model_copy(update={"support_check": True}), folder)
+    result = app_runner.invoke(
+        cli.app, ["check-build", "--run", live_run, "--max-usd", "0"], env=GITHUB_LIKE
+    )
+    assert result.exit_code == 2
+    assert "only from a run with --no-support-check" in result.output
+
+
+def test_a_mark_of_no_turns_the_expected_verdict_round_and_counts_it() -> None:
+    points = check.build("run1", answers(), TITLES)
+    truth = next(p for p in points if p.how == "as_written")
+    broken = next(p for p in points if p.how != "as_written")
+    marked = check.apply_marks(points, {truth.pid: False, broken.pid: False})
+    assert [p.pid for p in marked] == [p.pid for p in points if p.pid in (truth.pid, broken.pid)]
+    by_pid = {p.pid: p for p in marked}
+    assert by_pid[truth.pid].expected == "not_supported"  # a real error of the writer
+    assert by_pid[broken.pid].expected == "supported"
+    results = [
+        check.Checked(pid=truth.pid, how="as_written", expected="not_supported", verdict="partly"),
+        check.Checked(pid="t2", how="as_written", expected="supported", verdict="supported"),
+    ]
+    body = check.report(results)
+    assert body["broken_caught"] == 1.0 and body["true_passed"] == 1.0
+    assert body["writer_errors"] == 1 and body["wrong"] == []

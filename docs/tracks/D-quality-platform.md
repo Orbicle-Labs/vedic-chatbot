@@ -227,6 +227,35 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - `vedic eval human-load --out <path> --no-held-out` writes such a set with every question open. With works named, the two record measures apply: the named work's record on the named mantra is in the pool, and among the selected.
   - `vedic eval run --set sanskrit100` reads `evals/sets/sanskrit100.jsonl`. Like `regression360`, it holds questions and IDs only, never library text.
 - 30 Nov, the lead's answers (through Brain): D0.2 ticked with the known limit (#19). A $500 budget for Phase 2 is open on this laptop, and #67 is closed. #45 is approved: the lead and Kedar each mark the same 50 answers on a sheet of their own.
+- 30 Nov, `exact-v0` on the full library, before and after the Data laptop's #71, which brought B's fixes on #65. Both runs cost $0.
+
+  | Run | References (target 0.99) | Pasted text (target 0.95) | Accented | Lists |
+  |---|---|---|---|---|
+  | before #71 | 0.9840, not met: "Sāmaveda" not read | 0.9525 | 0.885 | wait |
+  | after #71 | **1.0000**, met | **0.9775** | 0.915 | wait for C's `find_list` |
+
+  - Session A on #65: the accented misses come from the data. In 1,819 of the 1,976 Yajurveda mantras, the export's accented column is spelled differently from the plain one. So accented items are now reported on their own row, with that cause, and kept outside the pasted target until B decides how to match them.
+  - Without them, pasted text stands at **0.9983**, 599 of 600.
+  - After C connected A's reader into `find_list` (on `answer`), the lists ran too:
+
+    | List kind | Share right |
+    |---|---|
+    | deity | 0.8667 (Hindi 1.0, English and Roman Hindi 0.8) |
+    | seer | 0.9333 |
+    | metre | 0.5000 |
+    | word | 0.9333 |
+
+    - The metre families score 0 of 30, because A's family reader (7ea4772 on `data`) has not landed yet. The variants score 30 of 30.
+    - Every other miss is a question in Roman letters that is not routed or reaches another name's list, or a word list short by 1 to 7 mantras. The item IDs went to A, B and C.
+- 30 Nov, cross-check of #76 (C's deep path and list route, L's rule 4): OK, with two notes for C.
+  - The thinking against the output limits of `write_deep` and `check_deep`.
+  - A deep question costs about $0.18 at the 60k reading limit.
+- 30 Nov, the lead's #61 point: the sheet's column is now `route`, with C's ten Route values, `clarify` added, agreed with C by message. It loads as `HumanQuestion.group`, and a sheet that still says `group` loads too. C reads the open part only. The blank sheet was written again: the old one was empty.
+- 30 Nov, C's two musts for `check-v0`, done before its first paid run:
+  - `check-build` refuses a run whose support check was on.
+  - A person's "no" turns a point's expected verdict round. A true point marked no counts as a real error of the writer (`writer_errors`), not as a point left out.
+- 30 Nov, D-59 in `exact-v0`: a list that holds one of the 663 left-out mantras is judged wrong only against session A's set (`vedic.library.shifted`, coming with the Data laptop's next landing). Kandas 14 to 19 hold 1,228 mantras, so the range alone could mark a right list wrong. Until A's set arrives, those mantras are counted, not judged. None of the 20 deity names drawn is the one A says is also a Hindi question word.
+- 30 Nov, the scholar pack's Hindi page, a draft for the society to check: `../vedic-local/reports/d/scholar_pack/INSTRUCTIONS.hi.md`. Brain tells the lead that both pages still give 30 November for the first 100 questions.
 - 30 Nov, C's characters per token for the library (Hindi 1.34, Sanskrit 1.20, English 2.77; `docs/experiments/token-ratio.md`): the judge's estimate counts one token per character, so it stays above the real cost. No change.
 
 ### Decided without the lead

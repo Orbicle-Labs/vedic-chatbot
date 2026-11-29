@@ -39,7 +39,7 @@ import json
 import re
 import unicodedata
 from collections import defaultdict
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Container, Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, Literal
 
@@ -55,6 +55,15 @@ LISTS_FILE = "lists.jsonl"
 KINDS = ("reference", "pasted", "deity", "seer", "metre", "word")
 LIST_KINDS = ("deity", "seer", "metre", "word")
 TARGETS: dict[str, float] = {"reference": 0.99, "pasted": 0.95}
+# Styles run and reported, but not counted against their kind's target, with the reason.
+OUTSIDE_TARGET: dict[str, dict[str, str]] = {
+    "pasted": {
+        "accented": (
+            "the export spells the Yajurveda's accented column differently from its plain "
+            "one (session A on #65); counted when session B decides how to match it"
+        ),
+    },
+}
 REFERENCE_MANTRAS_PER_VEDA = 25
 HYMNS_PER_VEDA = 10
 PASTED_PER_VEDA = 50
@@ -504,7 +513,9 @@ def check_pasted(item: ExactItem, index: Any) -> Result:
     )
 
 
-def check_list(item: ExactItem, reader: ListReader | None) -> Result:
+def check_list(
+    item: ExactItem, reader: ListReader | None, left_out: Container[str] | None = None
+) -> Result:
     """Right when every expected mantra is listed, in Veda and reference order, and no mantra
     of the shifted kandas is in a deity, seer or metre list. A metre family comes row by row,
     so only its members are checked, not their order across rows. A question that does not
@@ -518,12 +529,17 @@ def check_list(item: ExactItem, reader: ListReader | None) -> Result:
     wanted = set(item.expected)
     missing = len(wanted - set(got))
     ordered = item.style == "main_family" or [m for m in got if m in wanted] == list(item.expected)
-    left_in = sum(shifted_fields(m) for m in got) if item.kind != "word" else 0
+    # D-59: with session A's set of the left-out mantras, a deity, seer or metre list that
+    # holds one is wrong. Without it, the kanda range only counts them: the range is wider.
+    named = item.kind != "word"
+    left_in = sum(m in left_out if left_out is not None else shifted_fields(m) for m in got)
+    left_in = left_in if named else 0
+    judged = left_out is not None and named
     return Result(
         iid=item.iid,
         kind=item.kind,
         style=item.style,
-        right=missing == 0 and ordered and left_in == 0,
+        right=missing == 0 and ordered and not (judged and left_in),
         got=len(got),
         missing=missing,
         extra=len(set(got) - wanted),
@@ -532,7 +548,10 @@ def check_list(item: ExactItem, reader: ListReader | None) -> Result:
 
 
 def run_items(
-    items: Sequence[ExactItem], index: Any, reader: ListReader | None = None
+    items: Sequence[ExactItem],
+    index: Any,
+    reader: ListReader | None = None,
+    left_out: Container[str] | None = None,
 ) -> list[Result]:
     results: list[Result] = []
     for item in items:
@@ -541,7 +560,7 @@ def run_items(
         elif item.kind == "pasted":
             result = check_pasted(item, index)
         else:
-            result = check_list(item, reader)
+            result = check_list(item, reader, left_out)
         results.append(result.model_copy(update={"language": item.language}))
     return results
 
@@ -554,12 +573,18 @@ def report(results: Sequence[Result]) -> dict[str, Any]:
         if not mine:
             continue
         marked = [r for r in mine if r.right is not None]
-        share = round(sum(bool(r.right) for r in marked) / len(marked), 4) if marked else None
+        outside = OUTSIDE_TARGET.get(kind, {})
+        counted = [r for r in marked if r.style not in outside]
+        share = round(sum(bool(r.right) for r in counted) / len(counted), 4) if counted else None
         target = TARGETS.get(kind)
         kinds[kind] = {
             "n": len(mine),
             "checked": len(marked),
-            "share": share,
+            "share": share,  # without the styles outside the target
+            "share_all": round(sum(bool(r.right) for r in marked) / len(marked), 4)
+            if marked
+            else None,
+            "outside_target": dict(outside),
             "target": target,
             "met": None if share is None or target is None else share >= target,
             "styles": _split(marked, "style"),
