@@ -204,7 +204,10 @@ class _Run:
     def script(self) -> str:
         return self.understanding.user_script if self.understanding else "Latn"
 
-    def stage(self, name: str, status: Literal["start", "done"]) -> Event:
+    def stage(self, name: str, status: Literal["start", "done"], count: int | None = None) -> Event:
+        """A stage event. On `done`, `count` is what the stage produced, for the page's line
+        (C3.5): parts planned, passages found, passages kept or read, sentences written, and
+        after the deep check the sentences that passed."""
         elapsed = None
         if status == "start":
             self._started[name] = time.perf_counter()
@@ -217,6 +220,7 @@ class _Run:
             status=status,
             message_key=f"stage.{name}",
             elapsed_ms=elapsed,
+            count=count,
         )
         return Event(kind="stage", stage=stage)
 
@@ -442,14 +446,13 @@ async def _answer(run: _Run, services: Services, earlier: Sequence[Turn]) -> Asy
         candidates = named_pool(library, u.mantra_ids)
     else:
         candidates = await services.retriever.retrieve(u)
-    yield run.stage("search", "done")
+    yield run.stage("search", "done", len(candidates))
     yield run.stage("select", "start")
     selection = await services.selector.select(u, candidates)
-    yield run.stage("select", "done")
-
     pool = {candidate.passage.passage_id: candidate.passage for candidate in candidates}
     # Code keeps only selected IDs that are in the pool: a selector cannot add a passage.
     selected = [pool[pid] for pid in dict.fromkeys(selection.passage_ids) if pid in pool]
+    yield run.stage("select", "done", len(selected))
     run.candidate_ids = tuple(pool)
     run.selected_ids = tuple(passage.passage_id for passage in selected)
     if not selection.can_answer or not selected:
@@ -527,7 +530,7 @@ async def _answer(run: _Run, services: Services, earlier: Sequence[Turn]) -> Asy
     finally:
         for task in pending:  # only after a failure: nothing is left running
             task.cancel()
-    yield run.stage("write", "done")
+    yield run.stage("write", "done", len(run.written))
 
     outcome = decide(
         can_answer=True,
@@ -580,7 +583,7 @@ async def _deep(
     run.calls.append(planned.reply)
     subs = planned.plan.sub_questions
     run.deep_parts = len(subs)
-    yield run.stage("plan", "done")
+    yield run.stage("plan", "done", len(subs))
 
     yield run.stage("search", "start")
     collected = await collect(
@@ -588,7 +591,7 @@ async def _deep(
     )
     run.candidate_ids = collected.candidate_ids
     chosen = choose_mantras(collected, limit=deep.max_mantras)
-    yield run.stage("search", "done")
+    yield run.stage("search", "done", len(collected.candidate_ids))
     if not chosen:
         for event in run.declined(()):
             yield event
@@ -596,7 +599,7 @@ async def _deep(
 
     yield run.stage("read", "start")
     read = await read_chosen(library, chosen, max_tokens=deep.max_read_tokens)
-    yield run.stage("read", "done")
+    yield run.stage("read", "done", len(read))
     if not read:
         for event in run.declined(_related(chosen, u)):
             yield event
@@ -617,7 +620,7 @@ async def _deep(
     )
     run.calls.extend(written.replies)
     run.ended.extend(written.ended)
-    yield run.stage("write", "done")
+    yield run.stage("write", "done", len(written.sentences))
 
     rules = SentenceRules(script=u.user_script, passages=by_id, find=services.find_references)
     yield run.stage("check", "start")
@@ -625,7 +628,9 @@ async def _deep(
     run.calls.extend(replies)
     run.ended.extend(ended)
     run.deep_check = _checked_by(replies)
-    yield run.stage("check", "done")
+    yield run.stage(
+        "check", "done", sum(1 for s in sentences if rules.dropped_by(s.sentence) is None)
+    )
     gap = written.gap_reported
 
     # D7: one more round for the parts with nothing to show, while half the time is left.
@@ -658,7 +663,7 @@ async def _deep(
             run.ended.extend(ended)
             sentences.extend(checked)
             read = [*read, *more]
-            yield run.stage("gap", "done")
+            yield run.stage("gap", "done", len(checked))
         gap = gap or bool(gap_parts(sentences, len(parts), rules))
     run.deep_mantras = tuple(dict.fromkeys(p.mantra_id for p in read))
     run.read_ids = tuple(p.passage_id for p in read)

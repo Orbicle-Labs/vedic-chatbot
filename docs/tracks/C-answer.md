@@ -62,7 +62,7 @@ Added by `PHASE-START 3` from the tab `Brain`, after the lead's decision on the 
 - [x] **C3.2 Collect and read.** Search per sub-question, add tagged mantras, load whole commentaries up to the token cap.
 - [x] **C3.3 Deep writer.**
 - [x] **C3.4 Second-model check.** Opus checks every sentence. One gap round at most.
-- [ ] **C3.5 Progress events** the page can show. Tell session X through an issue with the label `to-x` when a new event appears.
+- [x] **C3.5 Progress events** the page can show. Tell session X through an issue with the label `to-x` when a new event appears.
 - [x] **C3.6 The full list of related mantras** with references.
 - [ ] PARKED #12 **C3.7 Approved theme answers** served first.
 
@@ -340,6 +340,10 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
 - **C3.5:** contracts turn #80 for `StageEvent.count`, the number in a progress line such as "Reading 42 commentaries". OK asked of B and D.
 - **#78, C's part:** the English word items use IAST without its marks, which no exact pada form can be read from. The name misses are for A and B.
 
+- **C3.5 done.** Contracts turn #80 (OKs from B and D). `StageEvent.count` (c9b3aad) is saved with D's two stream fixtures, regenerated in the same commit so the branch stays green.
+  - Each stage's done event now counts what it produced: parts planned, passages found, passages kept or read, sentences written, and after the deep check the sentences that passed.
+  - X is told the deep answer's events and the counts on #70. 2 tests extended.
+
 #### Decided without the lead (Phase 3)
 
 - **C3.8: brothers are added nearest first, ring by ring across all selected passages.** B proposed brothers in record order (#59). Nearest first keeps the context next to the selected piece when a long record does not fit. A brother that does not fit closes its side, so a far piece is never read without the near one. Told to B on #59.
@@ -355,4 +359,5 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
 - **C3.2: tokens are estimated from characters**, as Devanagari divided by 1.2 plus the rest divided by 2.7. These are the measured ratios, rounded to the safe side, so the estimate is never below the real count.
 - **C3.2: the deep path chooses its mantras by code alone** (RRF, then works agreeing, then order found). ARCHITECTURE says "code and Haiku". A Haiku pick can be added if `themes50` shows the code's choice misses mantras.
 - **C3.4: one Opus call checks the whole deep answer, not one call per sentence.** Opus reads each cited piece once, which keeps a theme question near its estimated cost. If the call fails, Haiku checks each sentence, so a deep answer is never shown with no check.
+- **C3.5: the count rides on a stage's done event only, and means what that stage produced.** The start of a stage has no number yet. The page shows its line at start and fills the number at done.
 

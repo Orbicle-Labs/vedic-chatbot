@@ -192,6 +192,8 @@ async def test_a_theme_question_is_answered_part_by_part_after_its_check(
     events = await run(services())
     stages = [e.stage.stage for e in events if e.stage is not None and e.stage.status == "start"]
     assert stages == ["understand", "plan", "search", "read", "write", "check"]
+    counts = {e.stage.stage: e.stage.count for e in events if e.stage and e.stage.status == "done"}
+    assert counts == {"understand": None, "plan": 2, "search": 3, "read": 3, "write": 3, "check": 2}
     shown = [
         (e.kind, e.part.number if e.part else e.sentence.text if e.sentence else None)
         for e in events
