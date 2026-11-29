@@ -33,7 +33,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 
 ## Phase 1. First end-to-end answer (26 to 30 Nov)
 
-- [ ] **C1.1 Understand step.** Rules first: script detection and conversion of IAST, ITRANS and Harvard-Kyoto. Then one Haiku call with a fixed output shape. *Done when:* on 100 questions labelled by the two developers, the route is right for at least 90, and both rewritten forms are present.
+- [ ] PARKED #20 **C1.1 Understand step.** Rules first: script detection and conversion of IAST, ITRANS and Harvard-Kyoto. Then one Haiku call with a fixed output shape. *Done when:* on 100 questions labelled by the two developers, the route is right for at least 90, and both rewritten forms are present.
 - [ ] **C1.2 Writer with citations.** Sonnet reads the passages as documents. We split each passage into sentences ourselves, on the danda, and pass each sentence as a block. Parse the stream into `Sentence` objects. *Done when:* on 20 Hindi, 10 Sanskrit and 10 English passages the citations come back and each cited text equals our blocks. If this fails, stop and tell the lead. The fallback is quotes returned by tool call and checked by code.
 - [ ] **C1.3 Checks and decision.** Source check, exact-quote check, has-a-source check, the decision table of ARCHITECTURE 8.4, and the fixed replies.
 - [ ] **C1.4 References and layout.** References built from IDs with names from the `works` table.
@@ -105,6 +105,13 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - Tests in replay mode. Then a small live pilot on invented questions and the regression set's questions.
   - The "done when" line needs 100 questions labelled by the developers. None exist, so that part is parked.
 
+- **C1.1 result.** Saved in f927b55. Live pilot of prompt v2: 32 questions, $0.0086, 1.5 to 3.6 s per call, every reply fit the shape.
+  - 12 invented questions, labelled by C, one or more per route: 12 of 12 routes right.
+  - 20 regression questions: `specific` 13, `theme` 3, `word_meaning` 4. Judging these needs a person's labels.
+  - In all 32, both rewrites are there, or the missing one only repeats the question in its own language and is left out by code on purpose.
+  - Report: `../vedic-local/reports/c1.1-understand-pilot-v2.jsonl`.
+  - Parked as #20: the 100 questions labelled by the developers. The tasks after it go on with the unchecked step.
+
 #### Decided without the lead
 
 - **C0.2: output models carry comments, not docstrings.** Pydantic sends a class docstring to the model as the schema's description. A test holds it.
@@ -115,3 +122,5 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
 - **C1.1: a question that is only a reference gets its reply language from its script**, such as `hi` for Devanagari and `en` for Roman letters. Roman Hindi typed as a bare reference therefore gets English.
 
 #### Needs the lead
+
+- **#20, C1.1:** 100 questions with route labels, written by the developers. Session C runs the measure (about $0.03) when they exist.
