@@ -179,6 +179,12 @@ named B.
   - Share of words that are a pada form of their mantra: harisharan-rig 0.778, harisharan-atharva 0.624, dayalmuni-rig-gu 0.846, harisharan-yajur 0.766, dayanand-rig-hi 0.904.
   - `vedic lib meanings-sample` wrote five sheets of 300 entries to `../vedic-local/reports/a/dictionary/`. A person's marks wait for the lead (#105). X5.1 takes the next seven works (#103).
 - **#99 (X):** runs of records with the same text, nearly all inside one hymn (1,065 records in Harisharan's Atharvaveda commentary, 482 in Jaydev Sharma's), and the rig/5/73 deity cells (stored as the export has them). The facts are on #99, parked for the lead on #104 as possible rows 3 and 4 of the society list.
+- **Rule 1, found by B on #106.** The docstring of `vedic.knowledge.dictionary` quoted the opening words of a mantra in its format examples, and A's own dictionary test held a phrase from a commentary cell. Both are now invented syllables (00abfc1, ef87c23). The earlier commit stays in the history, which no session rewrites.
+- **A2.3 plan and code (1bf356c).** The command `vedic gen topics` sends one Opus call (role `topic_list`) with a sample of the subject lines: the 1,500 most frequent distinct lines and 1,500 more in a fixed random order, each with its count. 85,683 records carry a subject line.
+  - The draft is kept by a hash of its input, prompt and model (rule 10), so a second run pays nothing.
+  - It writes the labels to `config/taxonomy/v1-draft.yaml` and a sheet for the scholars to `../vedic-local/reports/a/topics/`. Code checks the draft: 300 to 500 topics, unique IDs, parents in the list, at most three levels, no empty label.
+  - Estimate at `--max-usd 0`: about 80,000 tokens in and 40,000 out, $1.12, one call and not a batch.
+  - Next: C reviews the prompt `topic_list/v1` (`to-c`), then session D runs it (D-60, `to-d`) and saves the draft as guest work for A. The scholars' edits wait for a person.
 - **A2.6 started.** `commentaries_for`, `twin_passages` and `series_for` in `vedic.db.lib_read`, for B's pool (B2.3) and C. `tests/integration/library/test_graph_data.py` checks them on the full library. `same_text_mantras` and `coverage_by_work` exist since A1.5. `mantras_for_topics` waits for the topics (A2.3 to A2.5).
 
 ### Decided without the lead
