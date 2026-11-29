@@ -1,0 +1,47 @@
+# E04 Twins and same-text mantras in the pool
+
+Session, date, commit:   B, 30 November 2026, the B2.3 save that carries this file
+Library and question set: mini library; `sanskrit100` (100 questions, each answered by one Sanskrit record: 40 Hindi, 40 English, 20 Roman Hindi; AI drafts that no person has checked yet, #100) and the 360 regression questions; each only as typed: no understand-step forms, no dense arm
+Setup compared:          the pool with `pool.add_twins` and `pool.add_group_mantras` off, against each on and both on; the arms `exact_mantra`, `kw_passage` and `kw_roman`
+
+The rule from `BUILD_PLAN.md` section 5: keep if Sanskrit recall rises and nothing else falls.
+
+The two switches change only the pool (ARCHITECTURE 7.4 steps 2 and 4), not the fused mantras, so mantra recall at 10 cannot move. The measure is whether the pool holds the expected record. For `sanskrit100` that record is the Sanskrit one.
+
+**`sanskrit100`, expected Sanskrit record in the pool:**
+
+| Language | Off | Twins on | Same-text on | Both |
+|---|---|---|---|---|
+| hi | 0.25 | 0.40 | 0.25 | 0.40 |
+| en | 0.25 | 0.25 | 0.25 | 0.25 |
+| hi_roman | 0.10 | 0.30 | 0.10 | 0.30 |
+| **all 100** | 0.22 | **0.32** (11 won, 1 lost) | 0.22 | 0.32 |
+
+The mantra is in the pool for 0.50 of the questions in every setting.
+
+**regression360, expected record in the pool,** for "nothing else falls":
+
+| Group | Off | Twins on |
+|---|---|---|
+| en | 0.322 | 0.311 |
+| hi | 0.289 | 0.333 |
+| hi_roman | 0.400 | 0.444 |
+| sa_quote | 0.733 | 0.744 |
+| **all 360** | 0.436 | **0.458** (11 won, 3 lost) |
+
+Same-text mantras on change nothing on either set: the pool is already full when step 4 comes.
+
+**What it says.** The twin step brings the Sanskrit record in with its Hindi partner, as ARCHITECTURE 7.4 intends. On the Sanskrit set, 11 questions are won and 1 is lost, and the regression set gains too. English loses one question of 90 (0.322 → 0.311), under the noise line of 0.03. The twins take the places that the other commentaries of the same mantras had.
+
+Cost and time: nothing paid. Four pools per question on the laptop, a few minutes.
+
+Decision:                **Twins kept**, `pool.add_twins: true`. **Same-text mantras dropped** for now, `pool.add_group_mantras: false`.
+
+Why: Sanskrit record in the pool 0.22 → 0.32, and the regression set 0.436 → 0.458. Nothing falls beyond one English question. The same-text step adds nothing while the pool is full at 80.
+
+What is still open:
+- **Whether the selector then picks the Sanskrit record** needs model calls, so it runs on the Answer laptop (D-60). Session D's `vedic eval run --set sanskrit100` reports record among the selected. Its next run of that set shows it with the twins on.
+- If #102 moves the pool to 40 passages, the twins compete for fewer places. Then this measure runs again at 40.
+- The same-text step may matter on the full library, where more mantras share a text. It is measured again there.
+
+Raw numbers, with no text: `../vedic-local/reports/b/e04_pool_mini.json`. The test that makes them: `tests/integration/search/test_e04_pool_data.py`.
