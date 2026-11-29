@@ -193,3 +193,41 @@ def test_back_off_follows_retry_after_and_grows_without_it() -> None:
     third = backoff_s(3, Failure("timeout", "t"))
     assert 1 <= first < 1.5
     assert 4 <= third < 4.5
+
+
+class RateLimited(Exception):
+    pass
+
+
+def _classify_with_quota(error: Exception) -> Failure | None:
+    if isinstance(error, RateLimited):
+        return Failure("rate_limit", "ClientError 429")
+    return _classify(error)
+
+
+async def _run_patient(send: _Flaky, patience: object) -> list[float]:
+    from vedic.llm.retry import Patience
+
+    waits.clear()
+    assert patience is None or isinstance(patience, Patience)
+    await with_retries(
+        send,
+        classify=_classify_with_quota,
+        before_attempt=lambda attempt: None,
+        log_failure=lambda attempt, failure, took: None,
+        sleep=_no_wait,
+        patience=patience,
+    )
+    return list(waits)
+
+
+async def test_a_bulk_job_waits_out_a_rate_limit_and_a_question_does_not() -> None:
+    from vedic.llm.retry import BULK
+
+    five = [RateLimited() for _ in range(5)]
+    slept = await _run_patient(_Flaky(*five), BULK)  # the sixth attempt succeeds
+    assert len(slept) == 5 and slept[0] >= 5.0 and max(slept) <= 60.0 + 2.5
+    with pytest.raises(ProviderError):
+        await _run_patient(_Flaky(*[RateLimited() for _ in range(5)]), None)  # only 3 tries
+    with pytest.raises(ProviderError):  # patience is for rate limits only: a timeout keeps 3
+        await _run_patient(_Flaky(Timeout(), Timeout(), Timeout(), Timeout()), BULK)

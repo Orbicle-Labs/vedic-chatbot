@@ -37,11 +37,12 @@ from vedic.llm.errors import (
 from vedic.llm.ledger import CallRecord, Status
 from vedic.llm.prompts import Prompt, PromptRef, load_prompt
 from vedic.llm.recording import Mode
-from vedic.llm.retry import Failure, elapsed_ms, with_retries
+from vedic.llm.retry import BULK, Failure, elapsed_ms, with_retries
 
 log = structlog.get_logger("vedic.llm")
 
 CLAUDE_TIMEOUT_S = 60.0
+BULK_TEXTS = 8  # an embed call with more texts than this waits out rate limits (retry.BULK)
 EMBED_TIMEOUT_S = 30.0
 MAX_TEXTS_PER_EMBED = 100
 MIN_EMBED_DIM = 128
@@ -555,6 +556,9 @@ async def embed(
                 classify=gemini.classify,
                 before_attempt=_cap_check(base, worst),
                 log_failure=_failure_logger(base),
+                # Many texts in one call is a bulk job, which waits out a per-minute quota. A
+                # visitor's question (one to three forms) keeps the short tries.
+                patience=BULK if len(items) > BULK_TEXTS else None,
             )
         finally:
             await gemini.close(client)
