@@ -46,6 +46,21 @@ def test_mantra_ids() -> None:
         mantra_id("yajur", [0, 1])
 
 
+def test_an_atharvaveda_paryaya_of_zero_is_kept_and_no_other_zero_is() -> None:
+    assert mantra_id("atharva", [1, 16, 0, 3]) == "atharva/1/16/0/3"
+    assert parse_mantra_id("atharva/1/16/0/3") == ("atharva", (1, 16, 0, 3))
+    for veda, parts in (
+        ("atharva", [0, 16, 1, 3]),
+        ("atharva", [1, 0, 1, 3]),
+        ("atharva", [1, 16, 1, 0]),
+        ("atharva", [1, 0, 3]),
+        ("rig", [1, 0, 3]),
+        ("atharva", [1, 16, -1, 3]),
+    ):
+        with pytest.raises(ValueError):
+            mantra_id(veda, parts)
+
+
 def test_record_id_and_hash_are_stable() -> None:
     assert record_id("SomeWorkHindi", "rig/1/1/1") == "SomeWorkHindi|rig/1/1/1|1"
     first = content_hash("some text", "prompt-v1", "model-a")

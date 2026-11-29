@@ -132,10 +132,10 @@ The export has no record IDs, so we make our own.
 
 | ID | Form | Example |
 |---|---|---|
-| `mantra_id` | Veda and reference | `rig/1/1/1`, `sama/1245`, `yajur/40/1`, `atharva/8/10/4/15` |
+| `mantra_id` | Veda and reference. A four-part Atharvaveda reference keeps a paryaya of 0 as the export writes it | `rig/1/1/1`, `sama/1245`, `yajur/40/1`, `atharva/8/10/4/15`, `atharva/1/16/0/3` |
 | `work_id` | The Excel file name without extension, exactly as it is | |
-| `record_id` | Work, mantra and occurrence | `<work_id>\|rig/1/1/1\|1` |
-| `passage_id` | Hash of the passage text | 20 hex characters |
+| `record_id` | Work, mantra and occurrence. A row that names no single mantra has its Excel row instead, and no passages until it is resolved | `<work_id>\|rig/1/1/1\|1`, `<work_id>\|row/57\|1` |
+| `passage_id` | Hash of the passage text and its record ID. The text alone would repeat: 15% of commentary cells recur elsewhere | 20 hex characters |
 
 A fresh export is matched to the old one by work, mantra reference and occurrence.
 
@@ -145,7 +145,7 @@ The graph is ordinary tables and joins in Postgres. There is no graph database a
 
 | Link | Between | Comes from | Used for |
 |---|---|---|---|
-| Same text | Mantra and mantra | Identical mantra text once accents are removed. 2,755 mantras share their text with a mantra in another Veda | Showing both references, and counting either as right |
+| Same text | Mantra and mantra | Identical mantra text once accents are removed. 2,755 mantras share their text with another mantra, 1,986 of them with a mantra in another Veda | Showing both references, and counting either as right |
 | Neighbours | Mantra and the next one in its hymn | Reference numbers | Context for the writer |
 | Has commentary | Mantra and record | `Mantra Ref ID` | Mantra-first search |
 | Written by | Record, work and author | File names, then the society's name list | References and filters |
