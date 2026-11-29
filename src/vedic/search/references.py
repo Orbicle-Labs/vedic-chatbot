@@ -58,20 +58,20 @@ _WORD_CHAR = re.compile(_W)
 
 _VEDA_NAMES: dict[str, tuple[str, ...]] = {
     "rig": (
-        r"(?i:(?:r|ṛ|ri|ru)g[\s\-]?ved(?:a|am)?)",
+        r"(?i:(?:r|ṛ|ri|ru)g[\s\-]?v[eē]d(?:a|ā|am|aṃ)?)",
         r"ऋग्वेद(?:ः|े|म्)?",
         r"ऋक्",
         r"ऋ[॰0.]",
         r"(?i:r\.?v\.?)",
     ),
     "sama": (
-        r"(?i:sama?[\s\-]?ved(?:a|am)?)",
+        r"(?i:s[aā]m[aā]?[\s\-]?v[eē]d(?:a|ā|am|aṃ)?)",  # IAST Sāmaveda too (exact-v0, #65)
         r"सामवेद(?:ः|े|म्)?",
         r"साम[॰0.]",
         r"(?i:s\.?v\.?)",
     ),
     "yajur": (
-        r"(?i:yaju(?:r|rv)?[\s\-]?ved(?:a|am)?)",
+        r"(?i:yaj[uū](?:r|rv)?[\s\-]?v[eē]d(?:a|ā|am|aṃ)?)",
         r"(?i:v[aā]jasaney[iī](?:[\s\-]+sa[mṃ]hit[aā])?)",
         r"यजुर्वेद(?:ः|े|म्)?",
         r"यजु[॰0.]",
@@ -79,7 +79,7 @@ _VEDA_NAMES: dict[str, tuple[str, ...]] = {
         r"V\.?S\.?",  # upper case only, so "vs" for "versus" is not read as a Veda
     ),
     "atharva": (
-        r"(?i:atharva?[\s\-]?ved(?:a|am)?)",
+        r"(?i:atharv[aā]?[\s\-]?v[eē]d(?:a|ā|am|aṃ)?)",
         r"अथर्ववेद(?:ः|े|म्)?",
         r"अथर्व[॰0.]",
         r"(?i:a\.?v\.?(?:s|ś)?\.?)",

@@ -8,13 +8,15 @@ left out. The rows are frozen values. Pass `engine` only in tests; it defaults t
 from __future__ import annotations
 
 from collections.abc import Iterator, Sequence
+from functools import lru_cache
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import ColumnElement, Engine, func, select, text, true
+from sqlalchemy import ColumnElement, Engine, case, func, select, text, true
 
 from vedic.core.database import get_engine
 from vedic.db import lib_tables as lib
+from vedic.library.lists import ListIndex, ListKind, MantraNames
 
 
 class _Frozen(BaseModel):
@@ -290,3 +292,44 @@ def mantras_by_ids(
     with (engine or get_engine()).connect() as conn:
         rows = conn.execute(stmt).all()
     return {row.mantra_id: MantraTextRow(**row._asdict()) for row in rows}
+
+
+class MantraListRow(_Frozen):
+    """A list by code (D-54): the stored name found in the question, the words of the question
+    that matched, and every mantra of the scope with that name."""
+
+    kind: ListKind
+    name: str  # the stored name, or for "word" the pada form, NFC, as shown in the reply
+    typed: str  # the words of the question that matched, exactly as in the text
+    mantra_ids: list[str]  # in Veda order (rig, sama, yajur, atharva), then by reference
+
+
+@lru_cache(maxsize=4)
+def list_index(engine: Engine, scope: Scope) -> ListIndex:
+    """The index of names and pada forms for a scope, read once per process. A running
+    service keeps it until it restarts, so restart it after a rebuild of the library."""
+    m = lib.mantras
+    veda_order = case({"rig": 0, "sama": 1, "yajur": 2, "atharva": 3}, value=m.c.veda, else_=4)
+    stmt = (
+        select(m.c.mantra_id, m.c.deity, m.c.seer, m.c.metre, m.c.pada)
+        .where(_in_scope(scope))
+        .order_by(veda_order, m.c.seq)
+    )
+    with engine.connect() as conn:
+        rows = conn.execute(stmt).all()
+    return ListIndex(MantraNames(**row._asdict()) for row in rows)
+
+
+def mantras_listed(
+    kind: ListKind, text: str, scope: Scope = "full", engine: Engine | None = None
+) -> MantraListRow | None:
+    """The mantras of the deity, seer or metre named in `text`, or where the pada form in
+    `text` occurs. `text` is the user's question: the stored name of that kind is found in
+    it across spellings and scripts, the longest first. For "word", Devanagari only, with
+    accents and the avagraha mark ignored. None when no stored name or form is in the text."""
+    found = list_index(engine or get_engine(), scope).find(kind, text)
+    if found is None:
+        return None
+    return MantraListRow(
+        kind=found.kind, name=found.name, typed=found.typed, mantra_ids=found.mantra_ids
+    )

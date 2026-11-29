@@ -65,6 +65,9 @@ def test_a_list_question_is_noticed(question: str, expected: tuple[str, str, str
         "Which mantras talk about rain?",  # a list cue but no kind
         "Which mantras are addressed to Zorvan?",  # a kind, but no such name in the tables
         "Tell me about the deity Kalpa",  # a kind and a name, but no list asked
+        "What does the word रथम् mean in these mantras?",  # a meaning, not a list (A on #64)
+        "मंत्रों में शब्द रथम् का अर्थ क्या है?",
+        "Explain the deity Kalpa in which mantras",
         "",
     ],
 )

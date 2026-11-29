@@ -1,0 +1,367 @@
+"""Lists by code (D-54): the mantras of a deity, a seer or a metre, and the mantras where a
+word occurs in its pada form. These are the rules, with no database. `vedic.db.lib_read`
+builds a `ListIndex` from `lib.mantras` and asks it.
+
+A name is found in a question by a loose key, so that plain Roman, IAST and Devanagari find
+the same stored name, and the spelling variants of the data fall together. The key takes
+Devanagari to IAST, drops case, diacritics and everything that is not a letter, folds common
+Roman spellings and cuts the case ending. It is for matching only and is never shown.
+
+A loose key can also hit an ordinary word of the question: a Hindi word that differs from a
+rare name only in its ending has the same key. Three rules keep that out. A key shorter than
+`MIN_LOOSE_KEY` letters matches only its exact Devanagari form. A run of words that holds one
+of the question words in `QUESTION_WORDS` is a name only when it is a stored name of several
+words, typed exactly. And a name typed in its exact Devanagari form ranks before any loose
+match.
+
+The cells are split at commas and semicolons, also inside brackets, as session D's
+`exact-v0` expects (#65). A bracket left without its partner is dropped from the name.
+
+A word is matched exactly: the pada form as stored, without accents, the avagraha mark and
+joiners.
+"""
+
+from __future__ import annotations
+
+import re
+import unicodedata
+from collections import Counter, defaultdict
+from collections.abc import Iterable
+from dataclasses import dataclass, field
+from functools import lru_cache
+from typing import Literal
+
+from indic_transliteration import sanscript  # type: ignore[import-untyped]  # ships no types
+
+from vedic.library.mantras import is_vedic_accent
+
+ListKind = Literal["deity", "seer", "metre", "word"]
+NAME_KINDS: tuple[ListKind, ...] = ("deity", "seer", "metre")
+LIST_KINDS: tuple[ListKind, ...] = (*NAME_KINDS, "word")
+
+MIN_LOOSE_KEY = 3
+MAX_RUN = 12  # the most words a stored name has is 9
+
+_CELL_SPLIT = re.compile(r"[,;]")
+_NOT_NAME = re.compile(r"[0-9०-९।॥|]+")  # numbers and dandas left in a few cells
+_DEVATA = re.compile(r"(?:र्|\s)देवताः?$")  # "... the deity": the word, not the name
+_COLON = re.compile(r"(?<=[ऀ-ॿ]):")  # a colon typed for the visarga
+_FOLDS = (
+    ("chh", "c"),
+    ("ch", "c"),
+    ("sh", "s"),
+    ("w", "v"),
+    ("ri", "r"),
+    ("aa", "a"),
+    ("ee", "i"),
+    ("ii", "i"),
+    ("oo", "u"),
+    ("uu", "u"),
+)
+_M_BEFORE_CONSONANT = re.compile(r"m(?=[^aeiou])")
+_ENDING = re.compile(r"[aeiou]*h?$")  # the case ending: final vowels and a visarga
+_PLURAL_ENDING = re.compile(r"[aeiou]*s?h?$")  # also an English plural s: "Maruts"
+_RUN_GAP = re.compile(r"[\s\-\u2010\u2013()\[\]]*")  # what may stand between a name's words
+_HYPHEN = re.compile(r"[\-\u2010]")
+_PADA_SPLIT = re.compile(r"[।॥|.]+|[0-9०-९]+")
+_AVAGRAHA = "ऽ"
+_JOINERS = "\u200c\u200d"  # ZWNJ, ZWJ
+_VIRAMA = "्"
+_ANUSVARA = "ं"
+_VISARGA = "ः"
+_IAST_VISARGA = "ḥ"  # ḥ, decomposed
+# The nasal of each class of consonants, for an anusvara written before one, as Hindi does.
+_CLASS_NASAL = {
+    **dict.fromkeys("कखगघङ", "ङ"),
+    **dict.fromkeys("चछजझञ", "ञ"),
+    **dict.fromkeys("टठडढण", "ण"),
+    **dict.fromkeys("तथदधन", "न"),
+    **dict.fromkeys("पफबभम", "म"),
+}
+
+# Words a question uses around a name, in English, Roman Hindi and Hindi. None is a name.
+_QUESTION_WORDS = """
+    a about addressed all an and any appear appears are be by called can chand chanda chandas
+    chhand chhanda chhandas composed count deities deity devata devatas do does every find
+    for form give god goddess goddesses gods has have having how hymn hymns i in is it its
+    list lists mantra mantras many me meter meters metre metres my name named number occur
+    occurs of on or please poet revealed rishi rishis sage sages search seen seer seers show
+    tell that the these this those to us veda vedas verse verses was were what where which
+    who whose with word words you
+    aur bataiye batao dikhao hai hain ka kaun kaunse ke ki kin kis kitne kitni ko kya me mein
+    mantron sab sabhi saare sare se vale vali wale wali ya
+    आप इस उस और कितनी कितने किन किस किसका किसके की के को कौन कौनसे क्या जिनका जिनके जिसका
+    जिसके दिखाओ देवता पद बताइए बताइये बताओ ऋषि मंत्र मंत्रों मन्त्र मन्त्रों मुझे में यह या ये
+    वह वाली वाले वे वेद शब्द सब सभी सारे सूक्त सूची से हमें है हैं छंद छन्द
+"""
+QUESTION_WORDS = frozenset(_QUESTION_WORDS.split())
+
+
+_ACCENT_BLOCKS = (range(0x0951, 0x0955), range(0x1CD0, 0x1D00), range(0xA8E0, 0xA900))
+_PRIVATE_USE = range(0xE000, 0xF900)  # font glyphs left in a few pada cells
+_DROPPED = dict.fromkeys(
+    [code for block in _ACCENT_BLOCKS for code in block if is_vedic_accent(chr(code))]
+    + list(_PRIVATE_USE)
+    + [ord(char) for char in _JOINERS]
+)
+
+
+def _plain(text: str) -> str:
+    """NFC, the visarga for a typed colon, no accents, private-use glyphs or joiners."""
+    return _COLON.sub("ः", unicodedata.normalize("NFC", text)).translate(_DROPPED)
+
+
+def clean_name(name: str) -> str:
+    """A name as shown: plain, without numbers or dandas, without a trailing word "deity",
+    and without a bracket whose partner a comma split off."""
+    name = " ".join(_NOT_NAME.sub(" ", _plain(name)).split())
+    if name.count("(") != name.count(")"):
+        name = " ".join(name.replace("(", " ").replace(")", " ").split())
+    without = _DEVATA.sub("", name).strip()
+    return without or name
+
+
+def split_names(cell: str | None) -> list[str]:
+    """The names in a deity, seer or metre cell. Commas and semicolons separate them."""
+    if not cell:
+        return []
+    names = (clean_name(part) for part in _CELL_SPLIT.split(cell))
+    return list(dict.fromkeys(name for name in names if name))
+
+
+def _has_devanagari(text: str) -> bool:
+    return any("ऀ" <= char <= "ॿ" for char in text)
+
+
+@lru_cache(maxsize=1 << 16)  # a few thousand names repeat over 20,380 mantras
+def name_key(phrase: str, plural: bool = False) -> str:
+    """The loose key of a name or of a run of words, in any script. With `plural`, a final
+    s goes too, as in an English plural. A stored name never has one, but a stem may end
+    in s, so a question tries the key without it first."""
+    phrase = clean_name(phrase).replace(_VISARGA, "")  # inside a two-word name too
+    if _has_devanagari(phrase):
+        phrase = sanscript.transliterate(phrase, sanscript.DEVANAGARI, sanscript.IAST)
+    decomposed = unicodedata.normalize("NFD", phrase.lower()).replace(_IAST_VISARGA, "")
+    key = re.sub(r"[^a-z]", "", "".join(c for c in decomposed if not unicodedata.combining(c)))
+    for old, new in _FOLDS:
+        key = key.replace(old, new)
+    key = _M_BEFORE_CONSONANT.sub("n", key)
+    return (_PLURAL_ENDING if plural else _ENDING).sub("", key)
+
+
+def _nasal_for_anusvara(text: str) -> str:
+    chars = list(text)
+    for i, char in enumerate(chars[:-1]):
+        nasal = _CLASS_NASAL.get(chars[i + 1])
+        if char == _ANUSVARA and nasal:
+            chars[i] = nasal + _VIRAMA
+    return "".join(chars)
+
+
+def _letters_only(text: str) -> str:
+    """Each run of characters that are not letters or marks becomes one space."""
+    spaced = "".join(char if unicodedata.category(char)[0] in "LM" else " " for char in text)
+    return " ".join(spaced.split())
+
+
+@lru_cache(maxsize=1 << 16)
+def exact_form(phrase: str) -> str:
+    """A name as typed in Devanagari, for an exact match: the letters of the name as shown,
+    the class nasal for an anusvara before a consonant, and no final visarga."""
+    return _nasal_for_anusvara(_letters_only(clean_name(phrase))).removesuffix(_VISARGA)
+
+
+def is_question_word(word: str) -> bool:
+    return unicodedata.normalize("NFC", word).lower() in QUESTION_WORDS
+
+
+def _is_letter(char: str) -> bool:
+    return unicodedata.category(char)[0] in "LM"
+
+
+def _pada_word(word: str) -> str:
+    """A word of a pada item without the punctuation at its edges. A hyphen inside it marks
+    the parts of a compound, as the avagraha does elsewhere."""
+    start, end = 0, len(word)
+    while start < end and not _is_letter(word[start]):
+        start += 1
+    while end > start and not _is_letter(word[end - 1]):
+        end -= 1
+    return _HYPHEN.sub(_AVAGRAHA, word[start:end])
+
+
+def pada_forms(pada: str) -> list[str]:
+    """The words of a pada text as stored, in order. Dandas, verse numbers and full stops
+    separate them. A form repeated with "iti" in the same item counts once."""
+    forms: list[str] = []
+    for item in _PADA_SPLIT.split(_plain(pada)):
+        words = [word for word in map(_pada_word, item.split()) if word]
+        forms += [word for i, word in enumerate(words) if i == 0 or word != "इति"]
+    return forms
+
+
+@lru_cache(maxsize=1 << 17)  # about 51,000 pada forms
+def word_key(form: str) -> str:
+    """The key of a pada form: exact, but without accents, the avagraha mark and joiners."""
+    return _plain(form).replace(_AVAGRAHA, "").strip()
+
+
+@dataclass(frozen=True)
+class Token:
+    text: str
+    start: int
+    end: int
+
+
+def question_tokens(text: str) -> list[Token]:
+    """The words of a question: runs of letters and marks, with their place in the text."""
+    text = _COLON.sub("ः", text)  # one character for one, so the places stay right
+    tokens: list[Token] = []
+    start: int | None = None
+    for i, char in enumerate([*text, " "]):
+        is_word = unicodedata.category(char)[0] in "LM"
+        if is_word and start is None:
+            start = i
+        elif not is_word and start is not None:
+            tokens.append(Token(text[start:i], start, i))
+            start = None
+    return tokens
+
+
+@dataclass(frozen=True)
+class MantraNames:
+    """What the index reads of one mantra."""
+
+    mantra_id: str
+    deity: str | None
+    seer: str | None
+    metre: str | None
+    pada: str
+
+
+@dataclass(frozen=True)
+class ListMatch:
+    kind: ListKind
+    name: str  # the stored name, or pada form, shown in the reply
+    typed: str  # the words of the question that matched, as typed
+    mantra_ids: list[str]  # in the order the index was given its mantras
+
+
+@dataclass
+class _Entry:
+    mantra_ids: set[str] = field(default_factory=set)
+    spellings: Counter[str] = field(default_factory=Counter)  # names with this key
+    aliases: Counter[str] = field(default_factory=Counter)  # names whose first word has it
+
+    def shown(self) -> str:
+        """The spelling that most mantras carry. A name found only as a first word shows
+        the full name that most mantras carry."""
+        names = self.spellings or self.aliases
+        return min(names, key=lambda name: (-names[name], name))
+
+
+@dataclass
+class _NameIndex:
+    entries: dict[str, _Entry] = field(default_factory=lambda: defaultdict(_Entry))
+    exact: dict[str, str] = field(default_factory=dict)  # a name's exact form: its key
+    max_words: int = 1
+
+    def add(self, name: str, mantra_id: str, alias_of: str | None = None) -> None:
+        key = name_key(name)
+        if not key or (alias_of is not None and len(key) < MIN_LOOSE_KEY):
+            return
+        entry = self.entries[key]
+        entry.mantra_ids.add(mantra_id)
+        if alias_of is not None:
+            entry.aliases[alias_of] += 1
+            return
+        entry.spellings[name] += 1
+        self.max_words = min(MAX_RUN, max(self.max_words, len(question_tokens(name))))
+        self.exact.setdefault(exact_form(name), key)
+
+    def lookup(self, phrase: str) -> tuple[str, bool] | None:
+        """The key of the name the phrase is, and whether it was typed in its exact form."""
+        exact = self.exact.get(exact_form(phrase))
+        if exact is not None:
+            return exact, True
+        for plural in (False, True):
+            key = name_key(phrase, plural)
+            if len(key) >= MIN_LOOSE_KEY and key in self.entries:
+                return key, False
+        return None
+
+
+# A candidate: exact first, then the key's length, then the earliest start; then the key and
+# the first and last word of the run that matched.
+_Best = tuple[bool, int, int, str, Token, Token]
+
+
+def _better(found: _Best, best: _Best | None) -> _Best:
+    return found if best is None or found[:3] > best[:3] else best
+
+
+class ListIndex:
+    """The names of every kind and the pada forms, with their mantras. Build it once."""
+
+    def __init__(self, mantras: Iterable[MantraNames]) -> None:
+        self._order: dict[str, int] = {}
+        self._names: dict[ListKind, _NameIndex] = {kind: _NameIndex() for kind in NAME_KINDS}
+        self._words: dict[str, _Entry] = defaultdict(_Entry)
+        for mantra in mantras:
+            self._order.setdefault(mantra.mantra_id, len(self._order))
+            for kind in NAME_KINDS:
+                for name in split_names(getattr(mantra, kind)):
+                    self._names[kind].add(name, mantra.mantra_id)
+                    first, *rest = name.split()
+                    if kind == "seer" and rest:  # a seer and his family: the seer alone too
+                        self._names[kind].add(first, mantra.mantra_id, alias_of=name)
+            for form in pada_forms(mantra.pada):
+                key = word_key(form)
+                if key:
+                    self._words[key].mantra_ids.add(mantra.mantra_id)
+                    self._words[key].spellings[form] += 1
+
+    def find(self, kind: ListKind, text: str) -> ListMatch | None:
+        """The stored name of this kind, or the pada form, found in the text, with its
+        mantras. A name typed in its exact Devanagari form wins, then the longest key, then
+        the earliest place. None when nothing is found."""
+        if kind not in LIST_KINDS:
+            raise ValueError(f"kind must be one of {LIST_KINDS}, not {kind!r}")
+        tokens = question_tokens(text)
+        best: _Best | None = None
+        if kind == "word":
+            for token in tokens:
+                key = word_key(token.text)
+                if key in self._words:
+                    best = _better((True, len(key), -token.start, key, token, token), best)
+            entries = self._words
+        else:
+            index = self._names[kind]
+            for i, first in enumerate(tokens):
+                asked = False  # the run holds a question word
+                for j in range(i, min(len(tokens), i + index.max_words)):
+                    last = tokens[j]
+                    if j > i and not _RUN_GAP.fullmatch(text, tokens[j - 1].end, last.start):
+                        break
+                    asked = asked or is_question_word(last.text)
+                    found = index.lookup(text[first.start : last.end])
+                    # A run with a question word counts only as a stored name of several
+                    # words, typed exactly: "X and Y" may be one name, "and" alone never.
+                    if found and (not asked or (found[1] and j > i)):
+                        key, exact = found
+                        best = _better((exact, len(key), -first.start, key, first, last), best)
+            entries = index.entries
+        if best is None:
+            return None
+        entry = entries[best[3]]
+        return ListMatch(
+            kind=kind,
+            name=entry.shown(),
+            typed=text[best[4].start : best[5].end],
+            mantra_ids=sorted(entry.mantra_ids, key=self._order.__getitem__),
+        )
+
+    def counts(self) -> dict[str, int]:
+        """How many keys each kind holds, and how many mantras the index read."""
+        found: dict[str, int] = {kind: len(index.entries) for kind, index in self._names.items()}
+        return {**found, "word": len(self._words), "mantras": len(self._order)}

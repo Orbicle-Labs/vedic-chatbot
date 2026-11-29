@@ -41,6 +41,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 
 ## Phase 2. Knowledge layers (1 to 5 Dec)
 
+- [ ] **A2.0 Lists by code (D-54, #55).** `mantras_listed(kind, text, scope)` in `vedic.db.lib_read`: the mantras of a deity, a seer or a metre, with the name found in the question across spellings and scripts, and the mantras where a word occurs by its exact pada form. Shape agreed with C on #57 and with B. *Done when:* it is on `main` and session C has been told on a `to-c` issue.
 - [ ] **A2.1 Pada word index.** *Done when:* every mantra's words are in `pada_words` with a search key.
 - [ ] **A2.2 Word-meaning dictionary.** One parser profile per work, starting with the five largest. *Done when:* for each accepted profile, a human has checked 300 sampled entries and at least 95% are right. Works that cannot be parsed reliably are listed and skipped. Session X takes the profiles after the first five, as task X5.1.
 - [ ] **A2.3 Topic list version 1.** Opus drafts 300 to 500 topics in two or three levels from the subject lines. Export a sheet for the scholars and import their edits. *Done when:* the list is versioned in `config/taxonomy`.
@@ -122,6 +123,18 @@ named B.
 - **A1.6 ticked.** Session D's D1.8 on #34: after the sync with a39fcae, `uv run vedic lib build --scope mini` took 85 seconds on the Answer laptop and printed exactly `mini library: 14,759 passages, fingerprint 3cdab736474766c0f165`.
   - D's database already held the full library. A build from an empty database was timed here: 300 seconds.
   - D's mini keyword indexes match B's numbers. #34 is closed.
+
+### Phase 2
+
+- **Start.** `PHASE-START 2` from B after #55 lifted the hold #31. The budget is 0. A1.7 stays parked on #38. The #37 change to `SetsOutput` is made in this phase, before the pilot.
+- **A2.0 plan.** C proposed the shape on #57 and A took it; B asked for `typed`, the words of the question that matched. Pure rules in `vedic.library.lists`, the read and an in-memory index per process and scope in `vedic.db.lib_read`.
+  - Names come from the deity, seer and metre cells, split at commas and semicolons.
+  - Every name and every run of words in the question gets a loose key: Devanagari to IAST, diacritics and spaces dropped, common Roman spellings folded, the case ending cut. The longest key found in the question wins. A key under three letters matches only its exact Devanagari form.
+  - A word is a pada form, split at the dandas, keyed without accents and the avagraha mark.
+- **A2.0 first result.** `vedic.library.lists` and `mantras_listed`, with 23 unit tests on invented names. On the full library (`tests/integration/library/test_lists_data.py`): every stored name of every kind finds every mantra that carries it, except one deity name that is also a Hindi question word, and every one of 51,723 pada forms finds its mantras. Questions that name nobody find nothing. The index takes 4 to 8 seconds once per process (0.1 s for the mini library); a lookup takes a few milliseconds.
+  - Found while testing: Hindi question words share a key with rare names, so `QUESTION_WORDS` stops them, and a name typed exactly in Devanagari ranks first.
+  - Brackets inside a cell, seer names of up to nine words, and stray punctuation in pada forms are handled.
+  - Answered #62 for L: the shifted seer, deity and metre cells of 663 Atharvaveda mantras are in the export, not in the loader. Parked as #63.
 
 ### Decided without the lead
 
