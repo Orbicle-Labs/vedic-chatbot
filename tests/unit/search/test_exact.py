@@ -1,0 +1,149 @@
+"""The exact_mantra arm, on invented mantras made of nonsense syllables."""
+
+from __future__ import annotations
+
+import pytest
+
+from vedic.contracts.models import QuestionForms, Route, Understanding
+from vedic.search.exact import ExactMantraArm, MantraText, MantraTextIndex, word_keys
+from vedic.search.references import parse_references
+
+UDATTA, ANUDATTA = "॑", "॒"
+
+MANTRAS = [
+    MantraText(
+        "rig/1/1/1", f"क{UDATTA}खगा चछ{ANUDATTA}जा टठडा{UDATTA} तथदा", "कखगा । चछजा । टठडा । तथदा ।"
+    ),
+    MantraText("rig/1/1/2", "पफबा यरला शषसा हकपा", "पफबा । यरला । शषसा । हकपा ।"),
+    MantraText("rig/1/1/3", "मनवा कखगा लपटी धरसू", "मनवा । कखगा । लपऽटी । धरसू ।"),
+    MantraText("rig/10/129/1", "जलधी नभसू", "जलधी । नभसू ।"),
+    MantraText("rig/10/129/2", "वनसू गिरधरू", "वनसू । गिरधरू ।"),
+    MantraText("rig/10/129/3", "सरमी भवतू", "सरमी । भवतू ।"),
+    MantraText("sama/5", "पफबा यरला शषसा हकपा", "पफबा । यरला । शषसा । हकपा ।"),
+    MantraText("yajur/40/1", "ईशवा सपरू गणमी तलवे", "ईशवा । सपरू । गणमी । तलवे ।"),
+    MantraText("atharva/3/20/8", "कखगा रथमू", "कखगा । रथमू ।"),
+    MantraText("atharva/8/10/4/1", "उदका नमरू", "उदका । नमरू ।"),
+    MantraText("atharva/8/10/4/2", "उषसी तपरू", "उषसी । तपरू ।"),
+]
+
+
+@pytest.fixture(scope="module")
+def index() -> MantraTextIndex:
+    return MantraTextIndex(MANTRAS)
+
+
+def resolved(index: MantraTextIndex, text: str) -> list[str]:
+    [reference] = parse_references(text)
+    return index.resolve(reference)
+
+
+def found(index: MantraTextIndex, text: str) -> list[tuple[str, str]]:
+    return [(match.mantra_id, match.tier) for match in index.match_text(text)]
+
+
+# ---------------------------------------------------------------- references
+
+
+def test_a_reference_to_an_existing_mantra_resolves_to_it(index: MantraTextIndex) -> None:
+    assert resolved(index, "Rigveda 1.1.2") == ["rig/1/1/2"]
+
+
+def test_a_reference_to_a_missing_mantra_resolves_to_nothing(index: MantraTextIndex) -> None:
+    assert resolved(index, "Rigveda 1.1.9") == []
+
+
+def test_a_hymn_resolves_to_its_mantras_in_order(index: MantraTextIndex) -> None:
+    assert resolved(index, "Rigveda 10.129") == ["rig/10/129/1", "rig/10/129/2", "rig/10/129/3"]
+
+
+def test_a_hymn_larger_than_the_limit_resolves_to_nothing() -> None:
+    small = MantraTextIndex(MANTRAS, max_expand=2)
+    assert resolved(small, "Rigveda 10.129") == []
+
+
+def test_three_atharvaveda_numbers_reach_the_mantras_of_a_paryaya(index: MantraTextIndex) -> None:
+    assert resolved(index, "Atharvaveda 8.10.4") == ["atharva/8/10/4/1", "atharva/8/10/4/2"]
+
+
+# ---------------------------------------------------------------- text
+
+
+def test_pasting_a_whole_mantra_with_accents_finds_it_exactly(index: MantraTextIndex) -> None:
+    pasted = f"क{UDATTA}खगा चछ{ANUDATTA}जा टठडा{UDATTA} तथदा"
+    assert found(index, pasted)[0] == ("rig/1/1/1", "exact")
+
+
+def test_a_same_text_mantra_in_another_veda_is_found_too(index: MantraTextIndex) -> None:
+    assert found(index, "पफबा यरला शषसा हकपा।") == [("rig/1/1/2", "exact"), ("sama/5", "exact")]
+    assert index.same_text("rig/1/1/2", "sama/5")
+    assert not index.same_text("rig/1/1/1", "sama/5")
+
+
+def test_pasting_the_pada_text_finds_the_mantra(index: MantraTextIndex) -> None:
+    assert found(index, "मनवा । कखगा । लपऽटी । धरसू ।")[0] == ("rig/1/1/3", "exact")
+
+
+def test_three_quoted_words_in_an_english_question_find_the_mantra(
+    index: MantraTextIndex,
+) -> None:
+    assert found(index, "What does 'चछजा टठडा तथदा' mean?")[0] == ("rig/1/1/1", "quote")
+
+
+def test_quoted_words_inside_a_hindi_sentence_find_the_mantra(index: MantraTextIndex) -> None:
+    hits = found(index, "इस मंत्र में यरला शषसा हकपा का क्या अर्थ है")
+    assert hits[:2] == [("rig/1/1/2", "quote"), ("sama/5", "quote")]
+
+
+def test_one_rare_word_finds_its_mantra(index: MantraTextIndex) -> None:
+    assert found(index, "Tell me about वनसू") == [("rig/10/129/2", "word")]
+
+
+def test_a_word_with_another_ending_is_found_by_its_spelling(index: MantraTextIndex) -> None:
+    assert found(index, "Who is गिरधरो?") == [("rig/10/129/2", "word")]
+
+
+def test_a_common_word_alone_finds_nothing() -> None:
+    strict = MantraTextIndex(MANTRAS, rare_df=2, common_df=2)
+    assert found(strict, "What is कखगा?") == []
+
+
+def test_a_question_without_devanagari_finds_no_text(index: MantraTextIndex) -> None:
+    assert found(index, "What is the meaning of life?") == []
+    assert word_keys("Agni and Soma") == []
+
+
+# ---------------------------------------------------------------- lookup and the arm
+
+
+def test_lookup_keeps_each_mantra_once_with_its_best_tier(index: MantraTextIndex) -> None:
+    matches = index.lookup(["Rigveda 1.1.1", "चछजा टठडा तथदा"])
+    assert [(m.mantra_id, m.tier) for m in matches] == [("rig/1/1/1", "reference")]
+
+
+def test_named_mantras_come_first_and_unknown_ones_are_dropped(index: MantraTextIndex) -> None:
+    matches = index.lookup(["Rigveda 1.1.1"], named=["yajur/40/1", "rig/9/9/9"])
+    assert [m.mantra_id for m in matches] == ["yajur/40/1", "rig/1/1/1"]
+
+
+def understanding(original: str, english: str | None = None) -> Understanding:
+    return Understanding(
+        route=Route.MANTRA_QUOTE,
+        user_language="en",
+        user_script="Latn",
+        standalone_question=original,
+        forms=QuestionForms(original=original, english=english),
+    )
+
+
+async def test_the_arm_returns_one_ranked_hit_per_mantra(index: MantraTextIndex) -> None:
+    arm = ExactMantraArm(index)
+    hits = await arm.search(understanding("Rigveda 1.1.2", "पफबा यरला शषसा हकपा"), k=10)
+    assert [(h.mantra_id, h.rank) for h in hits] == [("rig/1/1/2", 1), ("sama/5", 2)]
+    assert all(h.arm == "exact_mantra" and h.unit == "mantra" for h in hits)
+    assert all(h.unit_id == h.mantra_id and h.passage_id is None for h in hits)
+
+
+async def test_the_arm_returns_at_most_k_hits(index: MantraTextIndex) -> None:
+    arm = ExactMantraArm(index)
+    hits = await arm.search(understanding("Rigveda 10.129"), k=2)
+    assert [h.mantra_id for h in hits] == ["rig/10/129/1", "rig/10/129/2"]
