@@ -102,3 +102,9 @@ named A.
   - Batch (`submit_embed_batch`, keyed items, a resumable job file) comes later in D1.1.
   - `providers.gemini_paid_tier` in `config/app.yaml` is false, so the gateway refuses every live Gemini call. The lead sets it when the key is on a paid tier (#12). On the developer's word: no live Gemini call until the lead says the key is in.
 - Open for B in #11: the paryaya-0 follow-up of B1.4, the B1.4 numbers for the landing, B1.3 as planned there.
+- **Landing #22** merged as 5ef8d07 (A0.1 to A0.3, B0.1, B0.2, B1.4 with the paryaya-0 follow-up e6edc24). Notice to C and D: #23. Answered on the bus: #14 (OK for C0.2), #18 (hook tests on this laptop, 5 passed), #16 (X has no tab before 1 December).
+- **B1.1 plan.** `vedic.search.embed`: the formats of the embedding plan (`doc-v1`, `query-v1`, `sym-v1`), passage titles, the archive key `content_hash(text, format, model, 3072)`, our own shortening. `vedic.search.vectors`: the archive in `../vedic-local/work/vectors/<model>/`, shards of float32 rows with a JSON list of keys, read with mmap. The embedder sends at most 4 calls at a time of at most 100 texts, skips every archived key, and writes the tokens and cost of each call. `vedic embed` follows the `--max-usd` contract of rule 4: `shortening-check` on 20 invented texts, and `passages --scope` once A's passage query exists. Tests in replay mode. The live steps (the shortening check and the mini library run twice) wait for #12 and a budget.
+
+#### Decided without the lead
+
+- The passage title names the work by its `work_id`, the Excel file name, not by `works.display_title`. The display title changes when the society's list of names arrives, and a changed title changes the text sent, so every passage would be paid for again. A better name later is a new format ID and one paid run, chosen on purpose.
