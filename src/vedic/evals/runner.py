@@ -1,0 +1,468 @@
+"""The test runner (task D1.4): a question set through session C's pipeline, a trace per
+question, the measures of EVALUATION.md, and one summary row in evals/history.csv.
+
+The runner takes an answer function, (question, request_id) -> the pipeline's events, so tests
+hand in a fake. The live services behind session C's pipeline come with the mini library
+(task D1.8). A run's files hold numbers and IDs only and go to
+../vedic-local/reports/d/runs/<run_id>: run.json, traces.jsonl and summary.json.
+
+Measures, as the columns of evals/history.csv name them:
+
+    mantra_recall_10      the right mantra or its twin among the first 10 mantras of the pool
+    record_in_pool        the record the question came from is in the pool
+    record_in_selected    ... and among the passages chosen
+    wrong_references      shown sentences whose citation fails the source check. Must be 0
+    inexact_quotes        shown sentences whose quote fails the exact-quote check. Must be 0
+    supported_sentences   the share of shown sentences the support check found supported
+    p50 / p95 first sentence, in seconds, and dollars per question
+
+The three search measures count only the generated groups, as in C2. The answer columns (fully
+right, partly right, wrong, declined right or wrong) need the judge (task D1.5) and stay empty
+until then: `judge` says "none". The same measures are split by question group, by route and by
+the answer's language; the split by passage language comes with the library lookup's language.
+A change is compared question by question: each side's wins and losses, and a sign test on
+them, so that 41 wins against 3 losses counts as real and 12 against 9 does not.
+"""
+
+from __future__ import annotations
+
+import csv
+import json
+import math
+import statistics
+import time
+from collections.abc import AsyncIterator, Callable, Mapping, Sequence
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+import sqlalchemy as sa
+from pydantic import BaseModel, ConfigDict, Field
+
+from vedic.core.config import REPO_ROOT, get_settings
+from vedic.core.database import get_engine
+from vedic.evals.regression import GENERATED_GROUPS, RegressionQuestion
+from vedic.evals.score import Ranked, first_rank, twin_map
+from vedic.ops.audit import versions
+
+HISTORY = REPO_ROOT / "evals" / "history.csv"
+COLUMNS = [
+    "run_id",
+    "date",
+    "git_commit",
+    "pipeline_version",
+    "library",
+    "question_set",
+    "n_questions",
+    "mantra_recall_10",
+    "record_in_pool",
+    "record_in_selected",
+    "fully_right",
+    "partly_right",
+    "wrong",
+    "declined_right",
+    "declined_wrong",
+    "wrong_references",
+    "inexact_quotes",
+    "supported_sentences",
+    "theme_coverage",
+    "p50_first_sentence_s",
+    "p95_first_sentence_s",
+    "usd_per_question",
+    "judge",
+    "notes",
+]
+SEARCH_MEASURES = ("mantra_recall_10", "record_in_pool", "record_in_selected")
+ANSWER_MEASURES = ("answered", "clean_citations")  # until the judge marks answers
+ANSWERED = ("answered", "partial", "approved")
+REAL_P = 0.05  # a sign test below this counts a gap as real
+
+AnswerFn = Callable[[str, str], AsyncIterator[Any]]
+# passage_id -> the mantra and record it belongs to, from session A's tables
+PassageLookup = Callable[[Sequence[str]], Mapping[str, Ranked]]
+
+
+class NotReady(RuntimeError):
+    """The live pipeline cannot run on this laptop yet."""
+
+
+class Trace(BaseModel):
+    """What one question did. Numbers and IDs only."""
+
+    model_config = ConfigDict(frozen=True)
+
+    qid: str
+    group: str
+    request_id: str
+    decision: str | None = None
+    route: str | None = None
+    language: str | None = None
+    candidate_ids: tuple[str, ...] = ()
+    selected_ids: tuple[str, ...] = ()
+    shown: int = 0
+    wrong_references: int = 0
+    inexact_quotes: int = 0
+    supported: int = 0
+    first_sentence_s: float | None = None
+    total_s: float = 0.0
+    stage_ms: dict[str, int] = Field(default_factory=dict)
+    cost_usd: float = 0.0
+    error: str | None = None
+
+
+class RunInfo(BaseModel):
+    """What a run was, written before its first question."""
+
+    model_config = ConfigDict(frozen=True)
+
+    run_id: str
+    question_set: str
+    set_path: str
+    pipeline: str
+    invented: bool
+    mode: str
+    started: str
+    git: str
+    config_sha: str
+    n_questions: int
+
+
+def new_run_id(set_name: str) -> str:
+    stem = Path(set_name).stem if set_name.endswith(".jsonl") else set_name
+    return f"{datetime.now(UTC):%Y%m%d-%H%M%S}-{stem}"
+
+
+def runs_dir() -> Path:
+    return get_settings().local_dir / "reports" / "d" / "runs"
+
+
+def live_answer(pipeline: Path) -> AnswerFn:
+    """Session C's pipeline on live services: session B's retriever and selector on the mini
+    library, and session A's works table. They are wired in task D1.8."""
+    raise NotReady(
+        f"the live services for {pipeline.name} are wired in task D1.8, when the mini library "
+        "is built on this laptop"
+    )
+
+
+async def run_question(question: RegressionQuestion, answer: AnswerFn, run_id: str) -> Trace:
+    request_id = f"{run_id}-{question.qid}"
+    started = time.perf_counter()
+    first: float | None = None
+    shown = wrong = inexact = supported = 0
+    record: Any = None
+    async for event in answer(question.question, request_id):
+        if event.kind == "sentence" and event.sentence is not None:
+            first = first if first is not None else time.perf_counter() - started
+            checks = event.sentence.checks
+            shown += 1
+            wrong += not checks.id_ok
+            inexact += not checks.span_ok
+            supported += str(checks.support) == "supported"
+        elif event.kind in ("done", "error"):
+            record = event.record
+    data = record.model_dump(mode="json") if record is not None else {}
+    return Trace(
+        qid=question.qid,
+        group=question.group,
+        request_id=request_id,
+        decision=data.get("decision"),
+        route=data.get("route"),
+        language=data.get("language"),
+        candidate_ids=tuple(data.get("candidate_ids", ())),
+        selected_ids=tuple(data.get("selected_ids", ())),
+        shown=shown,
+        wrong_references=wrong,
+        inexact_quotes=inexact,
+        supported=supported,
+        first_sentence_s=first,
+        total_s=time.perf_counter() - started,
+        stage_ms=data.get("stage_ms", {}),
+        cost_usd=float(data.get("cost_usd", 0.0)),
+        error=data.get("error") if record is not None else "no_record",
+    )
+
+
+async def run_set(
+    questions: Sequence[RegressionQuestion],
+    answer: AnswerFn,
+    *,
+    run_id: str,
+    folder: Path,
+    should_stop: Callable[[], bool] | None = None,
+) -> list[Trace]:
+    """One question at a time, in order, each trace written as soon as it is done.
+    `should_stop` is asked after each question, so a run can stop at its spend ceiling."""
+    folder.mkdir(parents=True, exist_ok=True)
+    traces: list[Trace] = []
+    with (folder / "traces.jsonl").open("w", encoding="utf-8") as handle:
+        for question in questions:
+            trace = await run_question(question, answer, run_id)
+            handle.write(trace.model_dump_json() + "\n")
+            handle.flush()
+            traces.append(trace)
+            if should_stop is not None and should_stop():
+                break
+    return traces
+
+
+def write_info(info: RunInfo, folder: Path) -> None:
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "run.json").write_text(info.model_dump_json(indent=2) + "\n", encoding="utf-8")
+
+
+def load_info(run_id: str, base: Path | None = None) -> RunInfo:
+    path = (base or runs_dir()) / run_id / "run.json"
+    return RunInfo.model_validate_json(path.read_text(encoding="utf-8"))
+
+
+def load_traces(run_id: str, base: Path | None = None) -> list[Trace]:
+    path = (base or runs_dir()) / run_id / "traces.jsonl"
+    with path.open(encoding="utf-8") as handle:
+        return [Trace.model_validate_json(line) for line in handle if line.strip()]
+
+
+def library_lookup(ids: Sequence[str], *, engine: sa.Engine | None = None) -> dict[str, Ranked]:
+    """Each passage's mantra and record, from session A's lib.passages."""
+    from vedic.db.lib_tables import passages  # session A's table, read only
+
+    found: dict[str, Ranked] = {}
+    unique = sorted(set(ids))
+    with (engine or get_engine()).connect() as conn:
+        for start in range(0, len(unique), 5000):
+            chunk = unique[start : start + 5000]
+            rows = conn.execute(
+                sa.select(passages.c.passage_id, passages.c.mantra_id, passages.c.record_id).where(
+                    passages.c.passage_id.in_(chunk)
+                )
+            )
+            for passage_id, mantra, record in rows:
+                found[passage_id] = Ranked(mantra_id=mantra, record_id=record)
+    return found
+
+
+def resolve(traces: Sequence[Trace], lookup: PassageLookup) -> Mapping[str, Ranked]:
+    """One lookup for every passage the run found or chose."""
+    ids = {p for t in traces for p in (*t.candidate_ids, *t.selected_ids)}
+    return lookup(sorted(ids)) if ids else {}
+
+
+def _mantra_pool(ids: Sequence[str], found: Mapping[str, Ranked]) -> list[Ranked]:
+    """The pool as mantras in rank order, each mantra once, for mantra recall."""
+    seen: set[str] = set()
+    ranked: list[Ranked] = []
+    for passage_id in ids:
+        item = found.get(passage_id)
+        if item is not None and item.mantra_id not in seen:
+            seen.add(item.mantra_id)
+            ranked.append(item)
+    return ranked
+
+
+def question_hits(
+    question: RegressionQuestion,
+    trace: Trace,
+    found: Mapping[str, Ranked],
+    twins: Mapping[str, str],
+) -> dict[str, bool]:
+    """Whether one question counts as a success on each measure that is marked per question."""
+    pool = [found[p] for p in trace.candidate_ids if p in found]
+    chosen = [found[p] for p in trace.selected_ids if p in found]
+    mantras = _mantra_pool(trace.candidate_ids, found)
+    return {
+        "mantra_recall_10": first_rank(question, mantras, "mantra", twins, depth=10) is not None,
+        "record_in_pool": first_rank(question, pool, "record", twins, len(pool)) is not None,
+        "record_in_selected": first_rank(question, chosen, "record", twins, len(chosen))
+        is not None,
+        "answered": trace.decision in ANSWERED,
+        "clean_citations": trace.wrong_references == 0 and trace.inexact_quotes == 0,
+    }
+
+
+def _share(hits: Sequence[bool]) -> float | None:
+    return round(sum(hits) / len(hits), 4) if hits else None
+
+
+def _percentile(values: Sequence[float], q: int) -> float | None:
+    if not values:
+        return None
+    if len(values) == 1:
+        return round(values[0], 2)
+    return round(statistics.quantiles(values, n=100, method="inclusive")[q - 1], 2)
+
+
+def measures(
+    questions: Sequence[RegressionQuestion],
+    traces: Sequence[Trace],
+    found: Mapping[str, Ranked],
+) -> dict[str, Any]:
+    """The measure columns for these traces. `questions` is the whole set, for the twins."""
+    twins = twin_map(questions)
+    by_qid = {q.qid: q for q in questions}
+    scored = [t for t in traces if t.group in GENERATED_GROUPS and t.qid in by_qid]
+    hits = [question_hits(by_qid[t.qid], t, found, twins) for t in scored]
+    shown = sum(t.shown for t in traces)
+    firsts = [t.first_sentence_s for t in traces if t.first_sentence_s is not None]
+    return {
+        "n_questions": len(traces),
+        **{name: _share([h[name] for h in hits]) for name in SEARCH_MEASURES},
+        "wrong_references": sum(t.wrong_references for t in traces),
+        "inexact_quotes": sum(t.inexact_quotes for t in traces),
+        "supported_sentences": round(sum(t.supported for t in traces) / shown, 4)
+        if shown
+        else None,
+        "p50_first_sentence_s": _percentile(firsts, 50),
+        "p95_first_sentence_s": _percentile(firsts, 95),
+        "usd_per_question": round(sum(t.cost_usd for t in traces) / len(traces), 5)
+        if traces
+        else None,
+        "errors": sum(t.error is not None for t in traces),
+    }
+
+
+def summarize(
+    questions: Sequence[RegressionQuestion],
+    traces: Sequence[Trace],
+    found: Mapping[str, Ranked],
+    *,
+    run_id: str,
+    set_name: str,
+    library: str = "unknown",
+    notes: str = "",
+) -> dict[str, Any]:
+    """One row for evals/history.csv, plus `errors`, which the file has no column for."""
+    values = measures(questions, traces, found)
+    version = versions()
+    errors = f"errors={values['errors']}" if values["errors"] else ""
+    return {
+        "run_id": run_id,
+        "date": datetime.now(UTC).date().isoformat(),
+        "git_commit": version["git"],
+        "pipeline_version": version["config_sha"],
+        "library": library,
+        "question_set": set_name,
+        **values,
+        "judge": "none",
+        "notes": "; ".join(part for part in (notes, errors) if part),
+    }
+
+
+def breakdown(
+    questions: Sequence[RegressionQuestion],
+    traces: Sequence[Trace],
+    found: Mapping[str, Ranked],
+) -> dict[str, dict[str, dict[str, Any]]]:
+    """The measures split by question group, by route and by the answer's language."""
+    splits: dict[str, Callable[[Trace], str]] = {
+        "question_group": lambda t: t.group,
+        "route": lambda t: t.route or "none",
+        "answer_language": lambda t: t.language or "none",
+    }
+    result: dict[str, dict[str, dict[str, Any]]] = {}
+    for name, key in splits.items():
+        parts: dict[str, list[Trace]] = {}
+        for trace in traces:
+            parts.setdefault(key(trace), []).append(trace)
+        result[name] = {part: measures(questions, parts[part], found) for part in sorted(parts)}
+    return result
+
+
+def write_summary(row: Mapping[str, Any], split: Mapping[str, Any], folder: Path) -> None:
+    body = {"summary": dict(row), "split": dict(split)}
+    text = json.dumps(body, indent=2, ensure_ascii=False)
+    (folder / "summary.json").write_text(text + "\n", encoding="utf-8")
+
+
+def append_history(row: Mapping[str, Any], path: Path | None = None) -> None:
+    """Only session D appends here. Keys that are not columns stay out; missing ones stay empty."""
+    target = path or HISTORY
+    new = not target.exists() or target.stat().st_size == 0
+    with target.open("a", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=COLUMNS)
+        if new:
+            writer.writeheader()
+        writer.writerow({column: _cell(row.get(column)) for column in COLUMNS})
+
+
+def _cell(value: Any) -> Any:
+    return "" if value is None else value
+
+
+class Comparison(BaseModel):
+    """One measure, question by question, as EVALUATION.md section 6 asks."""
+
+    model_config = ConfigDict(frozen=True)
+
+    measure: str
+    n: int
+    both: int
+    neither: int
+    new_wins: int
+    new_loses: int
+    base_share: float | None
+    new_share: float | None
+    p_value: float
+    real: bool
+
+
+def sign_test(wins: int, loses: int) -> float:
+    """Two-sided exact sign test: how likely a split this uneven is if neither side is better.
+    Questions both runs get right, or both get wrong, say nothing and are left out."""
+    n = wins + loses
+    if n == 0:
+        return 1.0
+    tail = sum(math.comb(n, i) for i in range(min(wins, loses) + 1)) / (1 << n)
+    return min(1.0, 2.0 * tail)
+
+
+def compare(base: Mapping[str, bool], new: Mapping[str, bool], measure: str) -> Comparison:
+    """`base` and `new` say, per question ID, whether the question succeeded on the measure.
+    Only questions both runs answered are compared."""
+    shared = sorted(set(base) & set(new))
+    both = sum(base[q] and new[q] for q in shared)
+    wins = sum(new[q] and not base[q] for q in shared)
+    loses = sum(base[q] and not new[q] for q in shared)
+    p_value = sign_test(wins, loses)
+    n = len(shared)
+    return Comparison(
+        measure=measure,
+        n=n,
+        both=both,
+        neither=n - both - wins - loses,
+        new_wins=wins,
+        new_loses=loses,
+        base_share=round((both + loses) / n, 4) if n else None,
+        new_share=round((both + wins) / n, 4) if n else None,
+        p_value=round(p_value, 4),
+        real=p_value < REAL_P,
+    )
+
+
+def compare_runs(
+    questions: Sequence[RegressionQuestion],
+    base: Sequence[Trace],
+    new: Sequence[Trace],
+    found: Mapping[str, Ranked],
+) -> list[Comparison]:
+    """Every measure marked per question. Search measures count the generated groups only."""
+    twins = twin_map(questions)
+    by_qid = {q.qid: q for q in questions}
+
+    def hits(traces: Sequence[Trace]) -> dict[str, dict[str, bool]]:
+        return {
+            t.qid: question_hits(by_qid[t.qid], t, found, twins) for t in traces if t.qid in by_qid
+        }
+
+    old, now = hits(base), hits(new)
+    generated = {q.qid for q in questions if q.group in GENERATED_GROUPS}
+    result: list[Comparison] = []
+    for measure in (*SEARCH_MEASURES, *ANSWER_MEASURES):
+        keep = generated if measure in SEARCH_MEASURES else set(by_qid)
+        result.append(
+            compare(
+                {q: h[measure] for q, h in old.items() if q in keep},
+                {q: h[measure] for q, h in now.items() if q in keep},
+                measure,
+            )
+        )
+    return result

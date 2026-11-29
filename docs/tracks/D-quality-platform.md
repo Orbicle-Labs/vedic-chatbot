@@ -34,7 +34,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 - [x] **D1.1 Gateway complete.** Anthropic Batch API with submit, poll and fetch through the job table. Gemini batch. Prompt caching. Fixed output shapes. Citations passed through. The effort setting. First slice, for session C's task C1.2: passages sent as documents with citations, and a streamed reply.
 - [x] **D1.2 API.** `POST /v1/ask` streams events from session C's pipeline. Sessions, request IDs, safe errors. Record one event stream made from invented passages into `tests/fixtures/stream_invented.jsonl`. Session X builds the web page against it.
 - [x] **D1.3 Audit tables.** `ask_log`, `llm_calls`, `jobs`, `spend_daily`, `feedback`. Take the migration turn first. *Done when:* every question writes one row that is enough to replay it.
-- [ ] **D1.4 Test runner.** `vedic eval run` and `vedic eval compare`. A trace per question, the measures of `EVALUATION.md`, one summary row in `evals/history.csv`.
+- [x] **D1.4 Test runner.** `vedic eval run` and `vedic eval compare`. A trace per question, the measures of `EVALUATION.md`, one summary row in `evals/history.csv`.
 - [ ] **D1.5 Judge version 1.** The rubric, and 50 answers marked by the two developers as a stand-in until the scholars' marks arrive.
 - [ ] **D1.6 Scholar pack.** Sheets and one page of instructions for: the question set, the theme questions, the set review and the answer review. *Done when:* the lead has it by Friday 27.
 - [ ] **D1.7 Server.** Ubuntu, Docker, firewall, one login per person, Postgres and Qdrant, a read-only database login for the laptops, nightly backup, and tunnel instructions.
@@ -109,6 +109,14 @@ Holds from the lead: no live Gemini call until the key is in (issue #12). No pha
   - `load_calls` brings the gateway's call log into `llm_calls` and recounts `spend_daily`, idempotently. `load_jobs` brings in the job files. `add_feedback` stores a report.
   - Data tests on the local database, invented rows removed afterwards, including one question through the API to its row.
   - `approved_match` has no thinking now, on C's NEED for C2.3.
+- 29 Nov, #40 merged (1bde652) with 0003 and D1.3. Migration turn #32 closed. Cross-check of C's five commits on #40: OK, with two notes for D2.5.
+- 29 Nov, D1.4 ticked:
+  - `vedic eval run --set <smoke | regression360 | file>` runs a set through C's pipeline one question at a time. It writes `run.json`, `traces.jsonl` (IDs and numbers only) and `summary.json` to `vedic-local/reports/d/runs/<run_id>`.
+  - The measures are those of EVALUATION.md section 3, with the history row's columns: mantra recall at 10, record in pool, record in the selected, wrong references, inexact quotes, supported sentences, p50 and p95 of the first sentence, and dollars per question. They are split by question group, route and answer language. The answer columns wait for the judge (D1.5): `judge` is "none".
+  - `--history` appends the row to `evals/history.csv`, for session D's nightly and gate runs. An invented run is refused there.
+  - `vedic eval compare --base --new` compares two runs question by question: wins, losses and an exact sign test. With EVALUATION.md's examples, 41 to 3 is real and 12 to 9 is noise.
+  - `evals/sets/smoke.jsonl`: 30 questions from regression360, 8/8/7/7 by group, 8/8/7/7 by Veda and 10/10/10 by style. All are mini-library mantras. A test regenerates the set and compares.
+  - Proven with the invented pipeline on smoke: 30 traces, $0. The live estimate for smoke is 30 questions, 900,000 tokens and $0.90. The live run waits for D1.8, which wires C's pipeline to live services, and for an open budget.
 
 ### Decided without the lead
 
@@ -120,6 +128,8 @@ Holds from the lead: no live Gemini call until the key is in (issue #12). No pha
 - `sets` and `cards` use effort `low` and `max_tokens: 8000`, as C2 measured (`legacy/c2/D/gen.py`). This replaces the `high` that `cards` got earlier today, when it copied the API default.
 - A batch's worst case before submit is not discounted. Reason: rule 4 asks for the highest cost the batch can have, and the pricing page gives no batch price for cache tokens.
 - A text longer than 8,192 characters is refused before an embed call. Reason: the Gemini API truncates long input without saying so, and its `auto_truncate` is for Vertex only. Session B's pilot measures the real tokens per character.
+- `vedic eval` at `--max-usd 0` runs to the end when nothing in it can spend: `compare` reads files, an invented run calls no model, and a run in replay mode answers from recordings. A run that could spend prints its estimate and stops, as rule 4 says. Reason: the gate lets `--max-usd 0` through because it cannot spend, and these runs cannot. A paid run also watches the call log and stops after the question that takes it past its ceiling.
+- A live question is estimated at $0.03 and 30,000 tokens, above the two cents CLAUDE.md names, until the first smoke run on the mini library measures it.
 
 ### Needs the lead
 
