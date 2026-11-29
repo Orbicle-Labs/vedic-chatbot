@@ -68,6 +68,14 @@ Added by `PHASE-START 3` from the tab `Brain`, after the lead's decision on the 
 
 *Phase 3 is done when:* the 50 theme questions run inside 40 seconds each, and coverage of the scholars' essential mantras is measured. Session A needs the deep path runnable on the server by Monday 7 December for the theme drafts of task A3.1.
 
+## Phase 4. Fix, freeze, demo (11 to 15 Dec)
+
+Added by the tab `Brain` after PHASE-DONE 3, inside session C's own files, until the lead decides on more.
+
+- [x] **C4.1 Time to the first sentence on the normal path.** The target is 6 seconds; the live runs gave 8.8 s on the full library and 6.9 s on mini. Measure each stage on about ten single questions, write the numbers in one file in `docs/experiments`, and make the changes the numbers support, each with before and after. Every shown sentence still passes its checks.
+- [ ] **C4.2 Fixes from D's judged runs.** The misses that D labels as faults of the answer path, in ranked order, each fix with a test.
+- [ ] **C4.3 The deep path's done line** (theme questions inside 40 seconds) on the theme questions D can run before the scholars' set arrives: a small run, asked of D.
+
 ## Paid runs
 
 Prompt work uses a few dollars a day. The limit is $5 a day without asking, and any larger run prints its estimate first.
@@ -382,4 +390,22 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
 - **C3.5: the count rides on a stage's done event only, and means what that stage produced.** The start of a stage has no number yet. The page shows its line at start and fills the number at done.
 - **C2.3: `MIN_SCORE` stays 0.85.** Different but near questions scored up to 0.94, so the vector score alone cannot tell them apart, and the strict check is what decides. A higher floor would save a Haiku call now and then but could miss a rephrasing.
 - **C3.13: in `passages_only` the stored passages are shown whole, with no check.** They are the source itself, quoted exactly, so rule 6 holds. Nothing written by a model is shown in that mode.
+
+### Phase 4 (from 30 Nov, after PHASE-DONE 3, with tasks from the tab `Brain`)
+
+- **Deep sentences with no citation, looked at again:** a second live theme question ($0.17) wrote 17 sentences, none without a citation; 4 were dropped by Opus's check, and the answer was partial. The 5 of the first run are no pattern, so there is nothing to fix.
+- **C4.3, an early reading from D**, before the scholars' `themes50` exists (it waits for the scholar pack, D2.2). In D's `regression360` run on mini (20261129-190838-regression360), the understand step routed 21 questions to `theme`, and the deep path answered them.
+  - **Time:** all 21 finished within 40 s; the median was 22.5 s and the slowest 30.8 s.
+  - **Decisions:** 13 partial, 6 answered, 2 declined.
+  - **Cost:** $0.157 each, every call included.
+  - The partial share is high. It is the first thing to look at under C4.2, once D's judge has marked those answers.
+- **C4.1 done** (`docs/experiments/first-sentence-time.md`). Ten live questions on the full library put the first sentence at 6.96 s at the median. D's run on mini says 7.97 s.
+  - **Medians by stage:** understand 1.73 s, search 0.07 s, select 1.76 s (up to 3.31), the writer's first sentence 1.81 s, the support check until shown 1.49 s.
+  - **No change in C's steps is supported.**
+    - The understand step does not think.
+    - A prompt v3 that left out repeated forms saved 0.15 s but once lost a form search needs, so it is rejected and never saved.
+    - The writer's start does not depend on how much it reads.
+    - The support check is a guarantee.
+  - **The levers are B's:** select without thinking (#81) for the tail, and a measure of the pool at 40 against 80 for the median.
+  - **About 7 s is the floor** of four model calls in a row. Meeting 6 s needs a faster selector or the lead's word.
 
