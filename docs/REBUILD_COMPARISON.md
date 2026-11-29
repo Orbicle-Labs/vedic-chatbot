@@ -24,7 +24,7 @@ The idea behind `rebuild`: keep the guarantees, build the smallest pipeline that
 | 5 | How the writer cites | Claude's citation feature. Code checks every quote word for word | The writer ends each point with sentence numbers. Code builds the quote | Ours stays | The writer must move to another provider |
 | 6 | Theme questions | The deep path: a planner, wide reading, a deep writer and an Opus check, up to 40 seconds | The normal pipeline with 6 mantras, headed "Selected mantras on this theme" | Ours stays | `themes50` shows no gain from the deep path |
 | 7 | Models | Haiku, Sonnet and Opus | Haiku and Sonnet. Sonnet also checks and judges | Ours stays | An evaluation run shows another model better |
-| 8 | Answers by code, with no model | Reference, mantra quote, word meaning | Also lists by deity, seer and metre, where a word occurs, related mantras with a decline, and a point that names a mantra it does not cite is dropped | **Taken** (D-54) | |
+| 8 | Answers by code, with no model | The reference path today. Mantra quote and word meaning are designed and wait for session A's dictionary | Also lists by deity, seer and metre, where a word occurs, related mantras with a decline, and a point that names a mantra it does not cite is dropped | **Taken** (D-54) | |
 | 9 | Evaluation | 360 questions written by AI from the passages. The scholars' sets when they arrive | Questions written by people, a held-out part, a test of the support check, every gate on the full library, people read 40 answers at the gate | **Taken** (D-55) | |
 | 10 | When a sentence is shown | When its checks pass. If the support check takes over 4 seconds, it is shown unchecked | Only after its support check | Ours stays | Timing numbers exist |
 | 11 | Page and server | A React page by session X. The API keeps the last three turns of a session | A plain HTML page served by the API. The page keeps the history | Ours stays | |
@@ -50,7 +50,7 @@ From our own work:
 - C2, bge-m3: the right mantra was in the top 10 for 0.74 of the questions on the test corpus, and for 0.50 to 0.52 on the full library.
 - C2: the question sets as a search arm, 0.47 to 0.61 on a small corpus.
 - Citations (C1.2): 116 citations on 40 real passages, and all 116 quotes equal the stored text.
-- The first real question on the full library, 29 November: 8 sentences written and all 8 shown, each exact and supported. The first sentence came after 8.8 seconds, above the target of 6.
+- The first real question on the full library, 29 November. The first run was cut off at the writer's limit of 700 tokens: 5 of 9 sentences shown, marked partial. After the limit was raised to 1,200: 8 sentences written and all 8 shown, each exact and supported. The first sentence came after 8.8 seconds, above the target of 6.
 - Search with the keyword and exact arms only, on the mini library, 29 November: 0.497. This is a floor: no vectors and no question sets yet.
 
 From `rebuild`'s own profile of the export:
@@ -59,7 +59,7 @@ From `rebuild`'s own profile of the export:
 - All searched commentary on one mantra: a median of 4,275 characters, 1 in 100 over 14,093, the largest 51,118.
 - A keyword test on the 360 questions: one document per record 0.32, one per mantra 0.38. On Sanskrit quotes: 0.76 and 0.96.
 
-Cost, as each plan estimates it. One figure has a first measurement: our first real question cost about $0.016, as our plan had estimated.
+Cost, as each plan estimates it. One figure has a first measurement: the first run of our first real question cost about $0.016 in all, as our plan had estimated.
 
 | | Ours | `rebuild` |
 |---|---|---|
