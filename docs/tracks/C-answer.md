@@ -67,7 +67,7 @@ Prompt work uses a few dollars a day. The limit is $5 a day without asking, and 
 
 ## Kickoff prompt
 
-Paste this at the start of every new conversation in the tab named `C`. Close the old conversation first, then name the new one with `/rename C`.
+For manual mode only: paste this at the start of a new conversation in the tab named `C` when the human starts a single task. Close the old conversation first, then name the new one with `/rename C`. In phase mode the tab starts from `PHASE-START`, as `docs/WORKFLOW.md` section 11 says, and needs no kickoff prompt.
 
 ```text
 You are session C, Answer. You run in the Claude Code tab named C on the
@@ -88,3 +88,15 @@ named D.
    docs/WORKFLOW.md section 4. Read the legacy file the task names before you write
    anything. Show me your plan and wait for my yes.
 ```
+
+## Phase log
+
+### Phase 1 (started 29 Nov, from `PHASE-START 1` by the tab `Brain`)
+
+Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini call until the key is in, no `vedic gen`, `vedic embed` or `vedic eval` run while no budget is open, single paid test calls within the $5 daily limit above.
+
+- **C0.2 plan.** The model returns `UnderstandOut` (route, language, stand-alone question, two rewrites, Sanskrit terms, commentator names, the word asked, a clarifying question). Code fills what must be exact: the script, `mantra_ids` from session B's reference parser (#8), `work_ids` from the works table, and the routes `reference` and `unsafe`. `to_understanding()` builds the contract's `Understanding` from both. No contract change. Agree it with B on an issue with the label `to-b`.
+
+#### Decided without the lead
+
+#### Needs the lead

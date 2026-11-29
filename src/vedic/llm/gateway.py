@@ -145,6 +145,15 @@ def embedding_request(texts: Sequence[str], dim: int) -> dict[str, Any]:
         raise GatewayError(f"embed takes 1 to {MAX_TEXTS_PER_EMBED} texts, got {len(items)}")
     if any(not text.strip() for text in items):
         raise GatewayError("embed cannot take an empty text")
+    # The Gemini API truncates a long input without saying so, and takes no auto_truncate
+    # (that is Vertex only). So the gateway refuses it first. One token per character is a
+    # bound that our texts stay under; session B's pilot measures the real ratio.
+    longest = max(len(text) for text in items)
+    if longest > model.max_input_tokens:
+        raise GatewayError(
+            f"a text of {longest} characters may pass the model's limit of "
+            f"{model.max_input_tokens} tokens, and Gemini would cut it without saying so"
+        )
     if not MIN_EMBED_DIM <= dim <= model.full_dim:
         raise GatewayError(f"dim must be {MIN_EMBED_DIM} to {model.full_dim}, got {dim}")
     return {"provider": "google", "model": model.id, "texts": items, "dim": dim}
@@ -344,6 +353,11 @@ async def embed(
         result = gemini.EmbedResult.model_validate(recording.load(key))
         attempt, took_ms = 1, 0
     else:
+        if not model_book().gemini_paid_tier:
+            raise GatewayError(
+                "live Gemini calls are off until the lead confirms a paid tier: "
+                "providers.gemini_paid_tier in config/app.yaml (issue #12)"
+            )
         worst = cost.embedding_worst_case(model, chars=chars)
         client = gemini.make_client(get_settings(), timeout_s)
         try:

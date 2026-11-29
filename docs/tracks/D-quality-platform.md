@@ -75,6 +75,25 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 
 Every run prints its estimate first and waits for a yes.
 
+## Phase log
+
+### Phase 1, started 29 Nov by PHASE-START from Brain
+
+Plan, in this order: issue #5 for session B. D1.1's first slice (passages as documents with citations, a streamed reply), because C1.2 needs it. D0.2 (changes to `.github`, `.githooks` and `scripts` go to Brain as a NEED). D0.3, with issue #10 for session A. The review of #9. Then D1.1 in full and the other Phase 1 tasks in order.
+
+Holds from the lead: no live Gemini call until the key is in (issue #12). No phase budget is open, so no run under `vedic gen`, `embed` or `eval`. Single Claude test calls stay inside the $5 a day for smoke runs.
+
+- 29 Nov, #5: the gateway now refuses a text longer than the model's input limit, counted in characters, before an embed call, and refuses every live Gemini call until `providers.gemini_paid_tier` is true in `config/app.yaml`. Answers on #5.
+
+### Decided without the lead
+
+- `providers.gemini_paid_tier: false` in `config/app.yaml`, a new switch the lead sets to true once the Gemini key is on a paid tier. Reason: issue #12 holds live Gemini calls, and Google's free tier uses what it is sent. It sits in my own file and is easy to change.
+- A text longer than 8,192 characters is refused before an embed call. Reason: the Gemini API truncates long input without saying so, and its `auto_truncate` is for Vertex only. Session B's pilot measures the real tokens per character.
+
+### Needs the lead
+
+- Nothing new yet. The Gemini key and its tier are already with the lead as issue #12.
+
 ## Kickoff prompt
 
 Paste this at the start of every new conversation in the tab named `D`. Close the old conversation first, then name the new one with `/rename D`.

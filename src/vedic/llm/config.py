@@ -59,6 +59,7 @@ class ModelBook(BaseModel):
     embedding: EmbeddingModel
     roles: dict[str, Role]
     daily_cap_usd: float
+    gemini_paid_tier: bool = False
 
     def role(self, name: str) -> Role:
         if name not in self.roles:
@@ -80,11 +81,15 @@ def parse_book(models: dict[str, Any], app: dict[str, Any]) -> ModelBook:
     for role in roles.values():
         if role.model not in claude:
             raise GatewayError(f"role {role.name!r} names unknown model {role.model!r}")
+    paid_tier = app.get("providers", {}).get("gemini_paid_tier", False)
+    if not isinstance(paid_tier, bool):
+        raise GatewayError("providers.gemini_paid_tier in config/app.yaml must be true or false")
     return ModelBook(
         claude=claude,
         embedding=EmbeddingModel(**models["google"]["embedding"]),
         roles=roles,
         daily_cap_usd=float(app["spend"]["daily_cap_usd"]),
+        gemini_paid_tier=paid_tier,
     )
 
 

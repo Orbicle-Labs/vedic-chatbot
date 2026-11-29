@@ -23,6 +23,7 @@ from vedic.llm import (
     ledger,
 )
 from vedic.llm import claude as claude_module
+from vedic.llm import gateway as gateway_module
 from vedic.llm import gemini as gemini_module
 from vedic.llm.claude import ClaudeResult
 from vedic.llm.config import model_book
@@ -275,9 +276,35 @@ async def test_a_live_embed_with_the_wrong_number_of_vectors_is_an_error(
         return None
 
     monkeypatch.setenv("VEDIC_LLM_MODE", "live")
+    _paid_tier(monkeypatch)
     monkeypatch.setattr(gemini_module, "make_client", lambda settings, timeout_s: _Client())
     monkeypatch.setattr(gemini_module, "close", _close)
     monkeypatch.setattr(gemini_module, "send", one_combined_vector)
     with pytest.raises(GatewayError, match="2 vectors"):
         await embed(["an invented line", "another invented line"], dim=128)
     assert [line.status for line in _lines(gateway_env)] == ["error"]
+
+
+def _paid_tier(monkeypatch: pytest.MonkeyPatch) -> None:
+    """As if the lead had set providers.gemini_paid_tier: true."""
+    book = model_book().model_copy(update={"gemini_paid_tier": True})
+    monkeypatch.setattr(gateway_module, "model_book", lambda: book)
+
+
+async def test_live_gemini_calls_are_refused_until_the_lead_confirms_a_paid_tier(
+    gateway_env: GatewayEnv, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert model_book().gemini_paid_tier is False  # the committed setting, issue #12
+    monkeypatch.setenv("VEDIC_LLM_MODE", "live")
+    monkeypatch.setattr(gemini_module, "make_client", _no_client)
+    with pytest.raises(GatewayError, match="paid tier"):
+        await embed(["an invented line"], dim=128)
+    assert not gateway_env.ledger.exists()  # refused before any attempt
+
+
+async def test_a_text_longer_than_the_input_limit_is_refused_before_any_call(
+    gateway_env: GatewayEnv,
+) -> None:
+    too_long = "an invented word " * (model_book().embedding.max_input_tokens // 10)
+    with pytest.raises(GatewayError, match="cut it without saying so"):
+        await embed([too_long], dim=128)
