@@ -337,9 +337,15 @@ def _finish(
             request_id=result.request_id,
         )
     if status == "refused":
-        raise Refused(f"call {call_id}: the model declined to answer")
+        raise Refused(
+            f"call {call_id}: the model declined to answer", call_id=call_id, cost_usd=usd
+        )
     if status == "truncated":
-        raise Truncated(f"call {call_id}: the reply was cut off ({result.stop_reason})")
+        raise Truncated(
+            f"call {call_id}: the reply was cut off ({result.stop_reason})",
+            call_id=call_id,
+            cost_usd=usd,
+        )
     if status != "ok":
         raise GatewayError(f"call {call_id}: unexpected stop reason {result.stop_reason!r}")
     return Reply(

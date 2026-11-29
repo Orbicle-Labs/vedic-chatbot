@@ -45,7 +45,7 @@ from vedic.contracts.models import (
     StageEvent,
     Understanding,
 )
-from vedic.llm import Reply, Truncated
+from vedic.llm import CallEnded, Reply, Truncated
 
 log = structlog.get_logger("vedic.answer")
 
@@ -117,6 +117,7 @@ class _Run:
     question: str
     understanding: Understanding | None = None
     calls: list[Reply] = field(default_factory=list)
+    ended: list[CallEnded] = field(default_factory=list)  # paid calls that gave no answer
     stage_ms: dict[str, int] = field(default_factory=dict)
     candidate_ids: tuple[str, ...] = ()
     selected_ids: tuple[str, ...] = ()
@@ -168,8 +169,10 @@ class _Run:
             sentences_shown=len(shown),
             support=support_counts(self.written),
             references=tuple(f"{ref.mantra_id}|{ref.work_id}" for ref in references),
-            call_ids=tuple(reply.call_id for reply in self.calls),
-            cost_usd=sum(reply.cost_usd for reply in self.calls),
+            call_ids=tuple(reply.call_id for reply in self.calls)
+            + tuple(e.call_id for e in self.ended if e.call_id),
+            cost_usd=sum(reply.cost_usd for reply in self.calls)
+            + sum(e.cost_usd for e in self.ended),
             stage_ms=dict(self.stage_ms),
             error=error,
         )
@@ -235,6 +238,8 @@ async def answer_question(
         async for event in _answer(run, services, earlier):
             yield event
     except Exception as error:  # the API returns the safe reply and logs the error
+        if isinstance(error, CallEnded):  # a refused call was paid for: count it
+            run.ended.append(error)
         log.error("answer_failed", request_id=request_id, error=type(error).__name__)
         yield Event(
             kind="error",
@@ -371,9 +376,10 @@ async def _answer(run: _Run, services: Services, earlier: Sequence[Turn]) -> Asy
                         run.calls.append(written.reply)
                 for sentence in await released(wait=False):
                     yield Event(kind="sentence", sentence=sentence, works=_works(sentence, by_id))
-        except Truncated:
+        except Truncated as cut:
             # The sentences written so far keep their checks. The unfinished rest is thrown
-            # away, and the answer is marked partial.
+            # away, and the answer is marked partial. The cut-off call was paid: count it.
+            run.ended.append(cut)
             gap = True
         for sentence in await released(wait=True):
             yield Event(kind="sentence", sentence=sentence, works=_works(sentence, by_id))

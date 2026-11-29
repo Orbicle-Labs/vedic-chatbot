@@ -1,0 +1,42 @@
+{
+  "type": "object",
+  "properties": {
+    "reason": {
+      "type": "string"
+    },
+    "faithful": {
+      "enum": [
+        "yes",
+        "no"
+      ]
+    },
+    "answers": {
+      "enum": [
+        "fully",
+        "partly",
+        "no"
+      ]
+    },
+    "unsupported": {
+      "enum": [
+        "none",
+        "minor",
+        "major"
+      ]
+    },
+    "clear": {
+      "enum": [
+        "yes",
+        "no"
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "reason",
+    "faithful",
+    "answers",
+    "unsupported",
+    "clear"
+  ]
+}

@@ -460,3 +460,35 @@ async def test_an_approved_answer_is_served_with_its_mark_and_no_search(
     assert done.answer is not None and done.answer.approved_answer_id == "aa1"
     assert [e.sentence.text for e in events if e.sentence is not None] == [stored.sentences[0].text]
     assert done.record is not None and len(done.record.call_ids) == 2  # understand and the match
+
+
+async def test_a_cut_off_writer_keeps_its_checked_sentences_and_its_cost_is_counted(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    env = temp_gateway(tmp_path, monkeypatch.setenv)
+    register_reply(
+        env.recordings,
+        role=understand_step.ROLE,
+        prompt=understand_step.PROMPT,
+        user=understand_step.user_message(QUESTION),
+        text=model_out(),
+        schema=UnderstandOut,
+    )
+    register_reply(
+        env.recordings,
+        role=writer.ROLE,
+        prompt=writer.PROMPT,
+        user=writer.user_message(QUESTION, "en", "Latn"),
+        documents=writer.documents_for(SELECTED, document_titles(SELECTED, WORKS)),
+        segments=[("The lamp always burns.", [("p1", 0, 1)]), (" And then the", [])],
+        stop_reason="max_tokens",
+        input_tokens=1000,
+        output_tokens=1200,
+    )
+    events = await run(QUESTION, services())
+    assert [e.sentence.text for e in events if e.sentence is not None] == ["The lamp always burns."]
+    done = events[-1]
+    assert done.decision is Decision.PARTIAL
+    assert done.record is not None
+    assert len(done.record.call_ids) == 2  # understand, and the cut-off writer
+    assert done.record.cost_usd > 0

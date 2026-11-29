@@ -18,7 +18,7 @@ from pydantic import BaseModel, ConfigDict
 from vedic.contracts.models import Citation, Passage, Sentence
 from vedic.library.sentences import sentence_spans
 from vedic.llm import Citation as CitedBlocks
-from vedic.llm import Document, Reply, stream
+from vedic.llm import Document, Reply, Truncated, stream
 
 ROLE = "write_normal"
 PROMPT = ("write_normal", 2)
@@ -208,25 +208,32 @@ async def write(
         return out
 
     documents = documents_for(passages, titles)
-    async for event in stream(
-        ROLE, PROMPT, user_message(question, language, script), documents=documents
-    ):
-        if event.kind == "done":
-            last = max([fed, *texts, *cited]) + 1
-            ready = feed_until(last) + assembler.finish()
-            for sentence in ready:
+    try:
+        async for event in stream(
+            ROLE, PROMPT, user_message(question, language, script), documents=documents
+        ):
+            if event.kind == "done":
+                last = max([fed, *texts, *cited]) + 1
+                ready = feed_until(last) + assembler.finish()
+                for sentence in ready:
+                    yield WriterEvent(kind="sentence", sentence=sentence)
+                yield WriterEvent(
+                    kind="done",
+                    reply=event.reply,
+                    not_in_passages=assembler.not_in_passages,
+                    gap_reported=assembler.gap_reported,
+                )
+                return
+            # A segment is complete once a later segment begins: its citations may come after.
+            for sentence in feed_until(event.segment):
                 yield WriterEvent(kind="sentence", sentence=sentence)
-            yield WriterEvent(
-                kind="done",
-                reply=event.reply,
-                not_in_passages=assembler.not_in_passages,
-                gap_reported=assembler.gap_reported,
-            )
-            return
-        # A segment is complete once a later segment begins: its citations may come after it.
-        for sentence in feed_until(event.segment):
+            if event.kind == "text":
+                texts.setdefault(event.segment, []).append(event.text)
+            elif event.citation is not None:
+                cited.setdefault(event.segment, []).append(event.citation)
+    except Truncated:
+        # Cut off: every segment that arrived is complete. Its whole sentences are given,
+        # the unfinished last one is thrown away, and the caller sees the cut.
+        for sentence in feed_until(max([fed, *texts, *cited]) + 1):
             yield WriterEvent(kind="sentence", sentence=sentence)
-        if event.kind == "text":
-            texts.setdefault(event.segment, []).append(event.text)
-        elif event.citation is not None:
-            cited.setdefault(event.segment, []).append(event.citation)
+        raise
