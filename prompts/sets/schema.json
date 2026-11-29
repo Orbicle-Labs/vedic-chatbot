@@ -1,0 +1,52 @@
+{
+  "$defs": {
+    "SetItem": {
+      "additionalProperties": false,
+      "properties": {
+        "point": {
+          "title": "Point",
+          "type": "integer"
+        },
+        "question_hi": {
+          "title": "Question Hi",
+          "type": "string"
+        },
+        "question_en": {
+          "title": "Question En",
+          "type": "string"
+        }
+      },
+      "required": [
+        "point",
+        "question_hi",
+        "question_en"
+      ],
+      "title": "SetItem",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "What the model returns for one passage. Also written as prompts/sets/schema.json.",
+  "properties": {
+    "points": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Points",
+      "type": "array"
+    },
+    "sets": {
+      "items": {
+        "$ref": "#/$defs/SetItem"
+      },
+      "title": "Sets",
+      "type": "array"
+    }
+  },
+  "required": [
+    "points",
+    "sets"
+  ],
+  "title": "SetsOutput",
+  "type": "object"
+}
