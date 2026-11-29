@@ -15,10 +15,11 @@ Each line is what the page receives for one server-sent event: {"event": ..., "d
 from __future__ import annotations
 
 import json
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from pathlib import Path
 
 from vedic.answer.pipeline import AskRecord, Event
+from vedic.answer.understand import Turn
 from vedic.api.stream import client_event
 from vedic.contracts.models import (
     Answer,
@@ -165,7 +166,9 @@ def other_endings(request_id: str = REQUEST_ID) -> dict[str, list[Event]]:
     }
 
 
-async def invented_pipeline(question: str, request_id: str) -> AsyncIterator[Event]:
+async def invented_pipeline(
+    question: str, request_id: str, earlier: Sequence[Turn] = ()
+) -> AsyncIterator[Event]:
     """A stand-in for session C's pipeline, with the same events and invented text."""
     for event in invented_events(request_id):
         yield event

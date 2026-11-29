@@ -16,7 +16,7 @@ error's text, and the log holds only its class name and the request ID.
 from __future__ import annotations
 
 import uuid
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Sequence
 from typing import Any
 
 import structlog
@@ -25,6 +25,8 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from vedic import __version__
+from vedic.answer.understand import Turn
+from vedic.api.sessions import SessionTurns
 from vedic.api.stream import client_event, safe_error, sse
 from vedic.ops import asklog
 
@@ -32,10 +34,12 @@ log = structlog.get_logger("vedic.api")
 
 MAX_QUESTION_CHARS = 1000  # ARCHITECTURE 11
 
-Pipeline = Callable[[str, str], AsyncIterator[Any]]
+# (question, request_id, earlier turns of the session) -> the pipeline's events
+Pipeline = Callable[[str, str, Sequence[Turn]], AsyncIterator[Any]]
 
 app = FastAPI(title="Vedic chatbot", version=__version__)
 app.state.pipeline = None
+app.state.turns = SessionTurns()
 
 
 class AskRequest(BaseModel):
@@ -67,14 +71,25 @@ async def ask(request: Request, body: AskRequest | None = None) -> JSONResponse 
     request_id = _new_id()
     session_id = body.session_id or _new_id()
     question = body.question
+    turns: SessionTurns = request.app.state.turns
+    earlier = turns.earlier(session_id)
 
     async def events() -> AsyncIterator[str]:
+        shown: list[str] = []
         try:
-            async for event in pipeline(question, request_id):
-                if getattr(event, "kind", None) in ("done", "error"):
+            async for event in pipeline(question, request_id, earlier):
+                kind = getattr(event, "kind", None)
+                if kind in ("done", "error"):
                     record = getattr(event, "record", None)
                     if record is not None:  # every answer writes an audit row (rule 11)
                         asklog.append(request_id, session_id, record)
+                if kind == "sentence" and event.sentence is not None:
+                    shown.append(event.sentence.text)
+                elif kind == "clarify" and event.clarify is not None:
+                    shown.append(event.clarify.question)
+                elif kind == "done":  # the turn as the user saw it, for a follow-up
+                    answer = event.fixed_text or " ".join(shown)
+                    turns.remember(session_id, question, answer)
                 yield sse(client_event(event, request_id))
         except Exception as error:  # the API returns the safe reply and logs the error
             log.error("ask_failed", request_id=request_id, error=type(error).__name__)

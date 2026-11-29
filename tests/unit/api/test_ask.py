@@ -100,7 +100,7 @@ def test_an_error_inside_the_pipeline_becomes_a_safe_event(
 ) -> None:
     secret = "an invented internal detail that must not leak"
 
-    async def failing(question: str, request_id: str) -> AsyncIterator[Any]:
+    async def failing(question: str, request_id: str, earlier: Any = ()) -> AsyncIterator[Any]:
         for event in demo.invented_events(request_id)[:2]:
             yield event
         raise RuntimeError(secret)
@@ -122,7 +122,7 @@ def test_the_pipelines_own_error_event_carries_its_fixed_text_and_is_audited(
 ) -> None:
     ending = demo.other_endings()["error"]
 
-    async def erring(question: str, request_id: str) -> AsyncIterator[Any]:
+    async def erring(question: str, request_id: str, earlier: Any = ()) -> AsyncIterator[Any]:
         for event in ending:
             yield event
 
@@ -144,3 +144,21 @@ def test_the_fixtures_are_exactly_what_the_api_sends(tmp_path: Path) -> None:
         for line in demo.FIXTURE_OTHER.read_text(encoding="utf-8").splitlines()
     }
     assert streams == {"clarify", "not_found", "error"}
+
+
+def test_a_follow_up_gets_the_earlier_turns_of_its_session(wire: Any, ask_log: Path) -> None:
+    seen: list[tuple[Any, ...]] = []
+
+    async def remembering(question: str, request_id: str, earlier: Any = ()) -> AsyncIterator[Any]:
+        seen.append(tuple(earlier))
+        async for event in demo.invented_pipeline(question, request_id):
+            yield event
+
+    client = wire(remembering)
+    client.post("/v1/ask", json={"question": "first invented question", "session_id": "s1"})
+    client.post("/v1/ask", json={"question": "and then?", "session_id": "s1"})
+    client.post("/v1/ask", json={"question": "alone", "session_id": "s2"})
+    assert seen[0] == () and seen[2] == ()
+    [turn] = seen[1]
+    assert turn.question == "first invented question"
+    assert turn.answer.startswith("An invented commentator says")
