@@ -46,7 +46,7 @@ import typer
 
 from vedic.api.demo import invented_pipeline
 from vedic.core.config import CONFIG_DIR
-from vedic.evals import human, runner
+from vedic.evals import exact, human, runner
 from vedic.evals import judge as judging
 from vedic.evals.human import HumanQuestion
 from vedic.evals.regression import MAPPED_FILE, SMOKE_FILE, load_questions
@@ -515,3 +515,72 @@ def human_load(
     typer.echo(f"Loaded {len(questions)} questions into {target}")
     for name, tally in human.counts(questions).items():
         typer.echo(f"  {name:<12} " + "  ".join(f"{k} {v}" for k, v in tally.items()))
+
+
+# ---------------------------------------------------------------- exact-v0 (task D2.9)
+
+
+@app.command("exact-build")
+def exact_build(max_usd: MaxUsd = None) -> None:
+    """Draw exact-v0 from the full library: references into Git, text items into ../vedic-local.
+    Reads session A's mantra table. Costs nothing."""
+    _estimate(0, 0, 0.0, "reads the mantra table and writes three files, no model call", "items")
+    approve(0.0, max_usd, cannot_spend=True)
+    facts = exact.read_facts()
+    written = exact.build(facts)
+    typer.echo(f"From {len(facts)} mantras:")
+    typer.echo(f"  reference {written['reference']:>5}  {exact.REFERENCES_FILE}")
+    typer.echo(f"  pasted    {written['pasted']:>5}  {exact.local_dir() / exact.PASTED_FILE}")
+    typer.echo(f"  lists     {written['lists']:>5}  {exact.local_dir() / exact.LISTS_FILE}")
+
+
+def _exact_items() -> list[exact.ExactItem]:
+    items = exact.load_items(exact.REFERENCES_FILE)
+    for name in (exact.PASTED_FILE, exact.LISTS_FILE):
+        path = exact.local_dir() / name
+        if path.is_file():
+            items.extend(exact.load_items(path))
+        else:
+            typer.echo(f"No {path}: run exact-build on a laptop with the library.")
+    return items
+
+
+@app.command("exact")
+def exact_run(
+    max_usd: MaxUsd = None,
+    scope: Annotated[str, typer.Option(help="The library: full, as every gate uses.")] = "full",
+) -> None:
+    """Run exact-v0 through the code paths: session B's reference parser and exact index, and
+    session A's list readers when they exist. No model call, no cost."""
+    items = _exact_items()
+    _estimate(len(items), 0, 0.0, "code paths only, no model call", "items")
+    approve(0.0, max_usd, cannot_spend=True)
+    if scope not in ("mini", "full"):
+        raise typer.BadParameter("scope must be mini or full")
+    from vedic.search.build import exact_index  # session B's index of session A's table
+
+    index = exact_index("full" if scope == "full" else "mini")
+    results = exact.run_items(items, index, reader=None)
+    kinds = exact.report(results)
+    body: dict[str, Any] = {
+        "set": exact.SET_NAME,
+        "scope": scope,
+        "git": versions()["git"],
+        "kinds": kinds,
+        "results": [r.model_dump() for r in results],
+    }
+    path = runner.runs_dir().parent / "exact" / f"{runner.new_run_id(exact.SET_NAME)}.json"
+    exact.write_report(body, path)
+    typer.echo(f"exact-v0 on the {scope} library, {len(items)} items. Report: {path}")
+    for kind, values in kinds.items():
+        share = "-" if values["share"] is None else f"{values['share']:.4f}"
+        target = "" if values["target"] is None else f"  target {values['target']:.2f}"
+        met = {True: "  met", False: "  NOT MET", None: ""}[values["met"]]
+        waits = "" if values["checked"] else "  waits for session A's list readers (#55)"
+        typer.echo(
+            f"  {kind:<10} {values['checked']:>5} of {values['n']:<5} {share}{target}{met}{waits}"
+        )
+        if kind in ("reference", "pasted"):
+            for style, part in values["styles"].items():
+                if part["share"] < 1:
+                    typer.echo(f"      {style:<18} {part['n']:>4}  {part['share']:.4f}")

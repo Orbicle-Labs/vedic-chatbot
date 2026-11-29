@@ -179,6 +179,16 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - `vedic eval human-pack` writes the blank sheet (h001 to h200) and `evals/human/INSTRUCTIONS.md` to `../vedic-local/evalsets/human-v0`. `vedic eval human-load` writes the set there.
   - The runner scores a written question by the mantras its writer named, or their same-text twins from A's table. The record measures do not apply to it. The judge leaves a decline of an `unsure` question for a person.
   - Tested on an invented sheet. The people's part is parked as #61: who writes the questions, who confirms the `check-v0` points, and who reads the 40 answers at a gate.
+- 29 Nov, D2.9 first part. The list kinds wait for A's list readers (#55).
+  - `vedic.evals.exact` draws `exact-v0` from the full library by a hash of the mantra ID:
+    - 1,565 reference items: 100 mantras and 30 hymns, in 15 styles;
+    - 800 pasted texts: 200 mantras, each plain, accented, as pada text, and with a question around it;
+    - 120 lists: 20 names each for deity, seer and metre, and 60 pada words.
+  - The references are in Git (`evals/sets/exact_v0_references.jsonl`). The rest is in `../vedic-local/evalsets/exact-v0`.
+  - `vedic eval exact` checks the set with B's reference parser and exact index, with no model:
+    - references 0.9840, target 0.99, not met. "Sāmaveda" with ā is not read; every other style is at 100%.
+    - pasted text 0.9525, target 0.95, met. Accented text scores 0.885.
+  - The report is in `../vedic-local/reports/d/exact`. The mantra IDs went to A and B on #65.
 
 ### Decided without the lead
 
@@ -197,6 +207,7 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - A run of the set without the flag leaves that part out and says so; it does not refuse the whole run.
   - A second use is logged and printed, not refused, so a run that broke can be repeated. The log shows how often the part was used.
 - D2.8, the writers' page `evals/human/INSTRUCTIONS.md` is in Git, with a copy in the pack outside Git. Reason: it holds no library text, and a reviewed page cannot drift from the loader's columns. The filled sheet and the set stay outside Git.
+- D2.9, what a list must hold: every mantra whose stored field, split at its commas, holds exactly the name. A reader that returns more is not marked wrong, because whether another spelling belongs is a question for a person. A pasted pada text expects every mantra with the same pada text, because nothing in the paste tells them apart. Asked A on #65 to object if a comma-split name should not count.
 - D2.8, the question groups are C's route names plus `list`, so a run can set the route C chose beside the group the writer meant. `answerable` takes `unsure` too, because a person who has not read the passages cannot always know.
 
 ### Needs the lead
