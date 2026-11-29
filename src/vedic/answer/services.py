@@ -15,6 +15,7 @@ from typing import Any
 
 from sqlalchemy import Engine
 
+from vedic.answer.collect import DeepSettings
 from vedic.answer.lists import ListFinder, StoredRow, list_finder
 from vedic.answer.pipeline import Services
 from vedic.answer.references import WorkNames
@@ -105,6 +106,7 @@ async def build_services(scope: Scope) -> Services:
         works=db_works,
         find_references=reference_finder(index),
         find_list=db_list_finder(scope),
+        deep=DeepSettings.from_pipeline(),
         library=DbLibrary(scope),
         family=family_settings(),
         support_check=support_check_on(),

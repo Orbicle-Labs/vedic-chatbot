@@ -46,16 +46,19 @@ class DeepSettings(BaseModel):
 
     max_mantras: int = 20
     max_read_tokens: int = 60_000
+    time_limit_s: float = 40.0  # the gap round runs only while half of it is left
 
     @classmethod
     def from_pipeline(cls, pipeline: Mapping[str, Any] | None = None) -> DeepSettings:
         config = load_config("pipeline") if pipeline is None else pipeline
         deep = config["deep"]
         settings = cls(
-            max_mantras=int(deep["max_mantras"]), max_read_tokens=int(deep["max_read_tokens"])
+            max_mantras=int(deep["max_mantras"]),
+            max_read_tokens=int(deep["max_read_tokens"]),
+            time_limit_s=float(deep["time_limit_s"]),
         )
-        if settings.max_mantras <= 0 or settings.max_read_tokens <= 0:
-            raise ValueError("deep.max_mantras and deep.max_read_tokens must be above 0")
+        if min(settings.max_mantras, settings.max_read_tokens, settings.time_limit_s) <= 0:
+            raise ValueError("deep.max_mantras, max_read_tokens and time_limit_s must be above 0")
         return settings
 
 

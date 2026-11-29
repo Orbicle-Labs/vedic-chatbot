@@ -1,0 +1,231 @@
+"""The deep path end to end on fakes (C3.3 to C3.6): plan, search per part, read, write part
+by part, one Opus check, and the answer shown part by part after its check. Replayed model
+calls and invented text only; no model is paid."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from pathlib import Path
+
+import pytest
+
+from vedic.answer import deep_check, deep_writer, planner
+from vedic.answer import understand as understand_step
+from vedic.answer.collect import DeepSettings
+from vedic.answer.deep_check import CheckOut, VerdictOut
+from vedic.answer.pipeline import Event, Services, answer_question
+from vedic.answer.planner import PlanOut, SubQuestionOut
+from vedic.answer.references import WorkNames, document_titles
+from vedic.answer.understand import UnderstandOut
+from vedic.answer.writer import documents_for
+from vedic.contracts.models import (
+    Candidate,
+    Citation,
+    Decision,
+    Passage,
+    Route,
+    Selection,
+    Sentence,
+    SentenceChecks,
+    Understanding,
+)
+from vedic.llm.testing import CannedSegment, register_reply, temp_gateway
+
+QUESTION = "What do the commentaries teach about the invented lamp?"
+SUBS = ["Why is the invented lamp kept burning?", "What does the invented lamp stand for?"]
+WORKS = {"wa": WorkNames(work_id="wa", title="An Invented Commentary")}
+
+
+def piece(mantra: str, n: int, text: str) -> Passage:
+    return Passage(
+        passage_id=f"{mantra}#{n}",
+        record_id=f"wa|{mantra}",
+        mantra_id=mantra,
+        work_id="wa",
+        lang="en",
+        text=text,
+    )
+
+
+LIBRARY = [
+    piece("rig/1/1/1", 1, "The lamp always burns."),
+    piece("rig/1/1/1", 2, "It shows the way."),
+    piece("rig/1/1/2", 1, "The lamp is a sign of care."),
+]
+
+
+class Library:
+    def passages_of(self, mantra_ids: Sequence[str]) -> list[Passage]:
+        return [p for p in LIBRARY if p.mantra_id in mantra_ids]
+
+    def works_of(self, mantra_id: str) -> list[WorkNames]:
+        return []
+
+
+class Retriever:
+    """The first part finds mantra 1, the second finds mantras 2 and then 1."""
+
+    async def retrieve(self, understanding: Understanding) -> list[Candidate]:
+        first = understanding.standalone_question == SUBS[0]
+        found = [LIBRARY[0]] if first else [LIBRARY[2], LIBRARY[1]]
+        return [Candidate(passage=p, fused_score=1.0) for p in found]
+
+
+class NoSelect:
+    async def select(
+        self, understanding: Understanding, candidates: Sequence[Candidate]
+    ) -> Selection:
+        raise AssertionError("the deep path does not use the selector")
+
+
+def works(ids: Sequence[str]) -> dict[str, WorkNames]:
+    return {w: WORKS[w] for w in ids if w in WORKS}
+
+
+def services() -> Services:
+    return Services(
+        retriever=Retriever(),
+        selector=NoSelect(),
+        works=works,
+        library=Library(),
+        deep=DeepSettings(max_mantras=5, max_read_tokens=10_000, time_limit_s=40),
+    )
+
+
+def understood() -> str:
+    return UnderstandOut(
+        route="theme",
+        user_language="en",
+        standalone_question=QUESTION,
+        devanagari="",
+        english=QUESTION,
+        sanskrit_terms=[],
+        commentators=[],
+        word_asked=None,
+        clarify_question=None,
+        clarify_options=[],
+    ).model_dump_json()
+
+
+def checked(text: str, passage: Passage, cited: str) -> Sentence:
+    citation = Citation(passage_id=passage.passage_id, cited_text=cited, start_block=0, end_block=1)
+    return Sentence(
+        text=text, citations=[citation], checks=SentenceChecks(id_ok=True, span_ok=True)
+    )
+
+
+def record_calls(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    segments: list[CannedSegment],
+    verdicts: list[VerdictOut],
+    sentences: list[Sentence],
+) -> None:
+    env = temp_gateway(tmp_path, monkeypatch.setenv)
+    register_reply(
+        env.recordings,
+        role=understand_step.ROLE,
+        prompt=understand_step.PROMPT,
+        user=understand_step.user_message(QUESTION),
+        text=understood(),
+        schema=UnderstandOut,
+    )
+    register_reply(
+        env.recordings,
+        role=planner.ROLE,
+        prompt=planner.PROMPT,
+        user=planner.user_message(QUESTION, []),
+        text=PlanOut(
+            sub_questions=[SubQuestionOut(english=s, devanagari="") for s in SUBS], topics=[]
+        ).model_dump_json(),
+        schema=PlanOut,
+    )
+    # Mantra 1 is found by both parts, so it ranks first: its record is read first.
+    read = [LIBRARY[0], LIBRARY[1], LIBRARY[2]]
+    titles = document_titles(read, WORKS)
+    register_reply(
+        env.recordings,
+        role=deep_writer.ROLE,
+        prompt=deep_writer.PROMPT,
+        user=deep_writer.user_message(QUESTION, SUBS, "en", "Latn"),
+        documents=documents_for(read, titles),
+        segments=segments,
+    )
+    register_reply(
+        env.recordings,
+        role=deep_check.ROLE,
+        prompt=deep_check.PROMPT,
+        user=deep_check.user_message(sentences, titles),
+        text=CheckOut(verdicts=verdicts).model_dump_json(),
+        schema=CheckOut,
+    )
+
+
+async def run(svc: Services) -> list[Event]:
+    return [e async for e in answer_question(QUESTION, request_id="d1", services=svc)]
+
+
+SEGMENTS: list[CannedSegment] = [
+    ("[[PART 1]]\n", []),
+    ("The commentary says the lamp always burns", [("rig/1/1/1#1", 0, 1)]),
+    (".\n[[PART 2]]\n", []),
+    ("It calls the lamp a sign of care", [("rig/1/1/2#1", 0, 1)]),
+    (".\nIt says the lamp is made of gold", [("rig/1/1/2#1", 0, 1)]),
+    (".", []),
+]
+WRITTEN = [
+    checked("The commentary says the lamp always burns.", LIBRARY[0], "The lamp always burns."),
+    checked("It calls the lamp a sign of care.", LIBRARY[2], "The lamp is a sign of care."),
+    checked("It says the lamp is made of gold.", LIBRARY[2], "The lamp is a sign of care."),
+]
+
+
+async def test_a_theme_question_is_answered_part_by_part_after_its_check(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    verdicts = [
+        VerdictOut(n=1, verdict="supported"),
+        VerdictOut(n=2, verdict="supported"),
+        VerdictOut(n=3, verdict="not_supported"),
+    ]
+    record_calls(tmp_path, monkeypatch, SEGMENTS, verdicts, WRITTEN)
+    events = await run(services())
+    stages = [e.stage.stage for e in events if e.stage is not None and e.stage.status == "start"]
+    assert stages == ["understand", "plan", "search", "read", "write", "check"]
+    shown = [
+        (e.kind, e.part.number if e.part else e.sentence.text if e.sentence else None)
+        for e in events
+        if e.kind in ("part", "sentence")
+    ]
+    assert shown == [
+        ("part", 1),
+        ("sentence", "The commentary says the lamp always burns."),
+        ("part", 2),
+        ("sentence", "It calls the lamp a sign of care."),
+    ]
+    parts = [e.part.question for e in events if e.part is not None]
+    assert parts == SUBS
+    done = events[-1]
+    assert done.decision is Decision.ANSWERED
+    record = done.record
+    assert record is not None
+    assert record.route is Route.THEME
+    assert record.deep_parts == 2 and record.deep_check == "opus"
+    assert record.deep_mantras == ("rig/1/1/1", "rig/1/1/2")
+    assert record.dropped == {"support": 1}
+    assert (record.sentences_written, record.sentences_shown) == (3, 2)
+    assert len(record.call_ids) == 4  # understand, plan, write, check
+
+
+async def test_when_nothing_survives_the_check_the_mantras_read_are_offered_as_related(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    verdicts = [VerdictOut(n=n, verdict="not_supported") for n in (1, 2, 3)]
+    record_calls(tmp_path, monkeypatch, SEGMENTS, verdicts, WRITTEN)
+    # No gap round: the parts' searches have no further mantra to read.
+    events = await run(services())
+    assert [e.kind for e in events if e.kind in ("part", "sentence")] == []
+    done = events[-1]
+    assert done.decision is Decision.DECLINED
+    assert done.answer is not None
+    assert done.answer.related_mantra_ids == ["rig/1/1/1", "rig/1/1/2"]

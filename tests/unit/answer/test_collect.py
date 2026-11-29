@@ -105,7 +105,11 @@ def test_devanagari_counts_about_twice_the_tokens_of_latin_letters() -> None:
 
 def test_the_deep_settings_come_from_the_pipeline_file() -> None:
     DeepSettings.from_pipeline()  # session B's file as it is: loads, with values above 0
-    given = {"deep": {"max_mantras": 7, "max_read_tokens": 900}}
-    assert DeepSettings.from_pipeline(given) == DeepSettings(max_mantras=7, max_read_tokens=900)
+    given = {"deep": {"max_mantras": 7, "max_read_tokens": 900, "time_limit_s": 30}}
+    assert DeepSettings.from_pipeline(given) == DeepSettings(
+        max_mantras=7, max_read_tokens=900, time_limit_s=30
+    )
     with pytest.raises(ValueError, match="above 0"):
-        DeepSettings.from_pipeline({"deep": {"max_mantras": 0, "max_read_tokens": 10}})
+        DeepSettings.from_pipeline(
+            {"deep": {"max_mantras": 0, "max_read_tokens": 10, "time_limit_s": 1}}
+        )
