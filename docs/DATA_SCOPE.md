@@ -61,6 +61,12 @@ The chatbot still replies in the user's language, including these languages. It 
 
 Every one of these is in `data_issues`, so a fix from the data owner can be applied row by row.
 
+One more kind of row stays in search but is left out of the lists by deity, seer and metre (D-59):
+
+| Rows | Count | Handling |
+|---|---|---|
+| Atharvaveda mantras whose seer, deity and metre cells hold another column's kind of name | 663 | In search and in answers. Left out of the name lists until the society answers. `data_issues` kind `shifted_details`. Section 8 has the question |
+
 ## 6. The mini library for laptops
 
 The 1,012 mantras of the C2 test corpus, with all their Hindi, Sanskrit and English commentaries: 7,763 records, about 10,000 passages. All 360 regression questions have their answer inside it, so both laptops can run the regression test.
@@ -72,3 +78,12 @@ Each laptop builds its own copy from the Excel files with the merged code, becau
 Ingest is a repeatable command. A new export is matched to the old one by work, mantra reference and occurrence. Only items whose text changed are rebuilt, because every derived item is keyed by a hash of its input.
 
 We have asked the data owner for an export with a date, a row count per file and a stable ID for each record.
+
+## 8. Questions for the society
+
+The lead sends these. Each row says what we see and what we need to know. When an answer comes, session A applies it (task A3.2) and the row says so.
+
+| # | What we see | What we ask | Since | Answer |
+|---|---|---|---|---|
+| 1 | In `samhitas/atharvaveda-samhita.xlsx`, the cells `Rishi`, `Devata` and `Chhanda` of many mantras in kands 14 to 19 hold another column's kind of name: a metre under `Devata`, a seer such as Atharva or Brahma under `Chhanda`, and under `Rishi` what reads like the deity. Our check flags 663 mantras: kand 14: 88, kand 15: 220, kand 16: 42, kand 17: 30, kand 18: 282, kand 19: 1. They lie in Excel rows 3793 to 4567 (references 14/1/1 to 18/4/89), with gaps in kands 14 and 16, and on row 5019 (19/71/1). The check counts only names that appear at least three times in the library, so other rows in that block may be shifted too. Row 4479 (18/4/1) shows yet another order. | For these rows, which column holds the seer, which the deity and which the metre? Is it the same for the whole block from row 3793 to row 4567? A corrected file would be best. | 30 Nov 2026, #62, #63, D-59 | Open |
+| 2 | In `samhitas/yajurveda-samhita.xlsx`, the accented column `Mantra with Swara` is written in another spelling than the plain column `स्वर रहित मन्त्र` in 1,819 of the 1,976 mantras, and in no other Veda. The differences are: an avagraha added (1,222 places); a class nasal with virama (म्, न्, ञ्, ङ्) written as an anusvara (2,299 places); a candrabindu written as another sign, as an anusvara or not at all (1,847 places). In about 1,033 of these mantras the reading differs too: a different vowel sign (ा against ो in 131 places), consonants added or left out, and other cases. | Which column holds the reading that should be shown to readers? Are the differences between the two columns meant, for example as two editions or two traditions, or should the two agree? | 30 Nov 2026, #65, #79 | Open |

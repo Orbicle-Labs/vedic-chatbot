@@ -26,7 +26,6 @@
     }
   },
   "additionalProperties": false,
-  "description": "What the model returns for one passage. Also written as prompts/sets/schema.json.",
   "properties": {
     "points": {
       "items": {

@@ -18,14 +18,25 @@ import asyncio
 import math
 import sys
 from collections.abc import Sequence
-from typing import Annotated
+from typing import Annotated, cast
 
 import typer
 
+from vedic.db import lib_read
+from vedic.db.lib_read import IndexPassageRow, Scope
 from vedic.llm import Embeddings, embed
 from vedic.llm.config import model_book
-from vedic.search.embed import format_text, shorten
-from vedic.search.vectors import FULL_DIM
+from vedic.search.build import vectors_root
+from vedic.search.embed import (
+    EmbedItem,
+    document_item,
+    embed_into_archive,
+    estimate,
+    format_text,
+    passage_title,
+    shorten,
+)
+from vedic.search.vectors import FULL_DIM, VectorArchive
 
 app = typer.Typer(no_args_is_help=True)
 
@@ -138,3 +149,63 @@ def shortening_check(max_usd: MaxUsd = None) -> None:
         typer.echo(f"FAILED: a cosine is below {MIN_COSINE}. Shortening is not safe.")
         raise typer.Exit(1)
     typer.echo(f"PASSED: every cosine is at least {MIN_COSINE}.")
+
+
+SCOPES = ("mini", "full")
+
+
+def passage_item(row: IndexPassageRow) -> EmbedItem:
+    """The text sent for a passage: `doc-v1` with its title. `vedic.search.qdrant.passage_key`
+    computes the same key when a load reads the archive."""
+    return document_item(row.text, passage_title(row.mantra_id, row.work_id))
+
+
+def chosen_passages(scope: Scope, lang: str | None, limit: int | None) -> list[IndexPassageRow]:
+    """The searched passages of a scope in passage_id order, the first `limit` of one language
+    when asked: the pilot's fixed sample."""
+    rows: list[IndexPassageRow] = []
+    for batch in lib_read.searched_passages(scope):
+        rows.extend(row for row in batch if lang is None or row.lang == lang)
+        if limit is not None and len(rows) >= limit:
+            return rows[:limit]
+    return rows
+
+
+@app.command("passages")
+def passages(
+    scope: Annotated[str, typer.Option("--scope", help="mini or full")] = "mini",
+    lang: Annotated[
+        str | None, typer.Option("--lang", help="Only this language (hi, sa, en), for the pilot.")
+    ] = None,
+    limit: Annotated[
+        int | None, typer.Option("--limit", min=1, help="Only the first N passages, for the pilot.")
+    ] = None,
+    max_usd: MaxUsd = None,
+) -> None:
+    """Embed the searched passages of a scope into the archive, at full size. Passages whose
+    key is archived already cost nothing, so a second run pays nothing (rule 10)."""
+    if scope not in SCOPES:
+        typer.echo(f"--scope must be one of {', '.join(SCOPES)}, not {scope!r}")
+        raise typer.Exit(2)
+    model = model_book().embedding
+    rows = chosen_passages(cast(Scope, scope), lang, limit)  # the scope is checked above
+    items = [passage_item(row) for row in rows]
+    archive = VectorArchive(vectors_root(model.id), model_id=model.id)
+    plan = estimate(items, archive, model)
+    typer.echo(
+        f"Items: {len(items)} passages of scope {scope}"
+        f"{f', language {lang}' if lang else ''}; {plan.already_archived} archived already, "
+        f"{plan.items} to embed. Tokens: at most {plan.chars}, one per character."
+    )
+    if not may_spend(plan.usd_upper, max_usd):
+        return
+    if plan.items == 0:
+        typer.echo("Every passage is archived already. Nothing was sent.")
+        return
+    done = asyncio.run(embed_into_archive(items, archive, model_id=model.id))
+    per_char = "" if done.input_tokens is None else f", {done.input_tokens / plan.chars:.3f} a char"
+    typer.echo(
+        f"Embedded {done.embedded} in {done.calls} calls. Tokens: "
+        f"{'not reported' if done.input_tokens is None else done.input_tokens}{per_char}. "
+        f"Paid: ${done.cost_usd:.6f}. Archive: {archive.root}"
+    )

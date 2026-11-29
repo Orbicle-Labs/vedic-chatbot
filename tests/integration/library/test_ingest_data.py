@@ -25,15 +25,17 @@ MANTRAS = 20_380
 WORKS = 107
 RECORDS = 208_521  # every data row of every work, each anthology counted once
 NO_SINGLE_MANTRA = 613  # 515 with an unclear Veda, 95 missing, 3 unreadable (DATA_SCOPE 5)
-# What one run builds: the full export, or the mini library's records only (A1.6)
+SHIFTED = 663  # Atharvaveda mantras whose seer, deity and metre cells look shifted (D-59)
+# What one run builds: the full export, or the mini library's records only (A1.6). The issues
+# of the mantra tables are counted in both.
 FULL_BUILT = {
     "mantras": MANTRAS,
     "works": WORKS,
     "records": RECORDS,
     "sections": 453_782,
-    "data_issues": 877,
+    "data_issues": 877 + SHIFTED,
 }
-MINI_BUILT = {**FULL_BUILT, "records": 7_774, "sections": 17_692, "data_issues": 12}
+MINI_BUILT = {**FULL_BUILT, "records": 7_774, "sections": 17_692, "data_issues": 12 + SHIFTED}
 
 
 @pytest.fixture(scope="module")

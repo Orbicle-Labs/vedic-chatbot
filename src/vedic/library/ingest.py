@@ -32,6 +32,7 @@ from vedic.library.excel import ExcelFile, Sheet, file_sha256, list_files, read_
 from vedic.library.mantras import mantra_key
 from vedic.library.records import record_text
 from vedic.library.refs import parse_ref, ref_text, vedas_for
+from vedic.library.shifted import SHIFTED_KIND, DetailCells, shifted_mantras
 from vedic.library.tables import REF_COLUMN, Tables, Veda, Work
 
 Row = dict[str, Any]
@@ -346,6 +347,25 @@ def mantra_table_issues(veda: Veda, sheet: Sheet, tables: Tables) -> list[Row]:
     return rows
 
 
+def shifted_issues(mantras: Sequence[Row]) -> list[Row]:
+    """One issue per mantra whose seer, deity and metre cells look shifted (D-59, #63)."""
+    cells = [DetailCells(m["mantra_id"], m["seer"], m["deity"], m["metre"]) for m in mantras]
+    shifted = shifted_mantras(cells)
+    return [
+        _issue(
+            None,
+            SHIFTED_KIND,
+            row["excel_row"],
+            ref_text(tuple(row["ref_parts"])),
+            mantra_table=row["veda"],
+            column_name=None,
+            detail=shifted[row["mantra_id"]],
+        )
+        for row in sorted(mantras, key=lambda row: (row["veda"], row["excel_row"]))
+        if row["mantra_id"] in shifted
+    ]
+
+
 def check_files(files: Sequence[ExcelFile], tables: Tables) -> None:
     """The export must hold exactly the files the column map names."""
     mantra = {f.name for f in files if f.kind == "mantra"}
@@ -443,6 +463,7 @@ def run_ingest(
                     mantras += mantra_rows(veda, sheet, tables)
                     issues += mantra_table_issues(veda, sheet, tables)
             mantras = [{**row, "in_mini": row["mantra_id"] in mini} for row in with_groups(mantras)]
+            issues += shifted_issues(mantras)
             summary.built["mantras"] = len(mantras)
             summary.changed["mantras"] = lib_write.upsert(conn, "mantras", mantras, summary.run_id)
             known = {row["mantra_id"] for row in mantras}

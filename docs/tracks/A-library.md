@@ -41,9 +41,9 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 
 ## Phase 2. Knowledge layers (1 to 5 Dec)
 
-- [ ] **A2.0 Lists by code (D-54, #55).** `mantras_listed(kind, text, scope)` in `vedic.db.lib_read`: the mantras of a deity, a seer or a metre, with the name found in the question across spellings and scripts, and the mantras where a word occurs by its exact pada form. Shape agreed with C on #57 and with B. *Done when:* it is on `main` and session C has been told on a `to-c` issue.
-- [ ] **A2.1 Pada word index.** *Done when:* every mantra's words are in `pada_words` with a search key.
-- [ ] **A2.2 Word-meaning dictionary.** One parser profile per work, starting with the five largest. *Done when:* for each accepted profile, a human has checked 300 sampled entries and at least 95% are right. Works that cannot be parsed reliably are listed and skipped. Session X takes the profiles after the first five, as task X5.1.
+- [x] **A2.0 Lists by code (D-54, #55).** `mantras_listed(kind, text, scope)` in `vedic.db.lib_read`: the mantras of a deity, a seer or a metre, with the name found in the question across spellings and scripts, and the mantras where a word occurs by its exact pada form. Shape agreed with C on #57 and with B. *Done when:* it is on `main` and session C has been told on a `to-c` issue.
+- [x] **A2.1 Pada word index.** *Done when:* every mantra's words are in `pada_words` with a search key.
+- [ ] PARKED #105 **A2.2 Word-meaning dictionary.** One parser profile per work, starting with the five largest. *Done when:* for each accepted profile, a human has checked 300 sampled entries and at least 95% are right. Works that cannot be parsed reliably are listed and skipped. Session X takes the profiles after the first five, as task X5.1.
 - [ ] **A2.3 Topic list version 1.** Opus drafts 300 to 500 topics in two or three levels from the subject lines. Export a sheet for the scholars and import their edits. *Done when:* the list is versioned in `config/taxonomy`.
 - [ ] **A2.4 Study cards.** The command `vedic gen cards`. Pilot on 500 mantras, the lead reads 20, then all 20,380. *Done when:* every teaching point's quote is found word for word in the passage it names, and every topic is in the list.
 - [ ] **A2.5 Topic tags.** *Done when:* `mantra_topics` is filled from cards and subject lines, with evidence passages.
@@ -135,6 +135,51 @@ named B.
   - Found while testing: Hindi question words share a key with rare names, so `QUESTION_WORDS` stops them, and a name typed exactly in Devanagari ranks first.
   - Brackets inside a cell, seer names of up to nine words, and stray punctuation in pada forms are handled.
   - Answered #62 for L: the shifted seer, deity and metre cells of 663 Atharvaveda mantras are in the export, not in the loader. Parked as #63.
+  - Reached `main` in #71 (6dd45f2).
+- **A2.0 second result: D-58 and D-59.** The lead answered #63 (D-59) and the metre question on #57 (D-58). C's changed shape was agreed on #57.
+  - `mantras_listed` returns `list[MantraListRow]`, empty when no name is found.
+  - A main metre gives its family, one row per stored name: the main metre first, then the most mantras. A main metre is a key that holds no other metre key, by the lead's rule. On the full library: 40 main metres. The most common metre's family has 103 stored names. The lead keeps the rule for the qualifier words that also stand alone (#57, 30 Nov).
+  - `vedic.library.shifted` finds the shifted mantras by code. A value belongs to the column it is most often in, if seen three times. A mantra is shifted when its deity cell holds a metre or its metre cell holds a seer. That gives exactly #62's 663 (kands 14 to 19: 88, 220, 42, 30, 282, 1).
+  - The ingest records them as `data_issues` of kind `shifted_details`. The list index leaves out their seer, deity and metre cells, computed from the cells, so no rebuild is needed for the lists. No shifted mantra is in any name list.
+  - #10 is closed: the paid limits stay, and A1.3's kind-by-kind match stands.
+- **#37 closed.** `SetsOutput` carries a comment instead of a docstring, so the schema sent to the model has no `description` (62864e7).
+- **#65 (D's exact-v0) answered.** The accented Yajurveda text is written in another spelling than the plain text in 1,819 of 1,976 mantras, and in another reading in 1,033. `mantra_key` stays, because the same-text groups rest on it. `LookupMantraRow` carries `text_accented` for B's exact index (87eb3e0).
+- **#74 point 6.** The list of questions for the society is section 8 of `docs/DATA_SCOPE.md`, with the 663 rows (89c82bf). The lead is told on #79.
+- **D-59 in the database.** The first ingest with 7ea4772's code failed and rolled back: the check on `data_issues.kind` did not allow the new kind. Migration 0004 (turn #82, 21ca034) adds it. It was tried on `vedic_scratch` and applied to the shared database after B's OK. Ingest run 60 then added exactly the 663 `shifted_details` rows and changed nothing else.
+- **#78 (exact-v0 lists through C's route).** All of A's misses now pass (294da63):
+  - a visarga typed as `h` inside a name of several words;
+  - a name joined to "devata" typed in Roman;
+  - a pada form asked without the visarga that the export writes as a colon;
+  - Hindi question words that are also pada forms now rank last.
+- **The sets pilot (A1.7).** The Data laptop's budget was open (#75), so A sent the pilot after the `--max-usd 0` estimate and a HEADS-UP to B: batch `msgbatch_01TnxwDCqSowtv7radSaDeRB`, 2,000 passages, $0.33 estimate, ceiling $1, 19:18 UTC.
+  - Minutes later the lead's D-60 (#83) stopped every paid run on this laptop. The gateway cannot cancel a batch, so this one runs to its end once. Reported on #83.
+  - A fetches it at `--max-usd 0`: a run with nothing to send now fetches and cannot spend.
+  - From now on A1.7's bulk run and A2.4's cards go to session D by `to-d` issues, after the code has landed.
+- **A1.7 pilot result (#38).** Fetched at `--max-usd 0`.
+  - Real cost $0.6934; the estimate was $0.3296.
+  - 2,000 of 2,000 replies ended normally; the longest was 4,021 characters.
+  - 10,399 sets: quote check 0.990, term check 0.965, both 0.956.
+  - The output assumption was 2.7 times too low and is corrected (b620a45).
+  - The bulk estimate is now $102.54 for 298,822 passages, above the $95 limit.
+  - Parked on #38 for the lead's yes and the `max_tokens` question. Then a `to-d` issue for session D, and a person copies the pilot's files to the Answer laptop so they are not paid for again.
+  - The landing is parked on #86. Session A's run of D's `exact-build` rewrote D's references file with CRLF endings, and only a person may restore it. Session A does not run D's commands that write into the repo again.
+- **A2.0 ticked.** On `main` in #94 (142b142), with D-58, D-59 and the #78 fixes. Migration 0004 is on `main`, and turn #82 is closed. Session C was told on #96.
+- **The lead on #38 and #79 (30 Nov).**
+  - The full sets run waits for the comparison without thinking (#92, session D).
+  - The mini library's sets are approved at about $5 and go to session D after #92. The sets command's new `--scope mini` estimates 14,656 passages still to send, $5.03.
+  - The Yajurveda accented-column question is row 2 of DATA_SCOPE section 8 (1264f95).
+- **#91 (C):** `sentence_spans` keeps C2's rule. A change would move passage IDs, fingerprints and indexes on both laptops. C's writer handles titles itself.
+- **D on #38:** the pilot's exact usage, read again at no cost. Largest reply 3,366 output tokens, thinking included; 95th percentile 2,304; 2,460,392 in all. `max_tokens` stays 8,000 until the lead decides after #92.
+- **A2.1 result.** `kb.pada_words` holds every word of every mantra from its pada text, with its position, the form as stored and a search key (`search_key` of the form without accents and avagraha).
+  - Migration 0005 (turn #98, 2eaf643) creates `pada_words`, `word_meanings` (A2.2) and `qa_sets` (A1.7). It was tried on `vedic_scratch`, where `tests/integration/db/test_kb_migration.py` compares the tables with `vedic.db.kb_tables`, and applied to the shared database after B's OK.
+  - `vedic lib words`: 327,571 words of 20,375 mantras (5 have no pada text). A second run changed nothing.
+  - `tests/integration/library/test_words_data.py` checks every mantra. `vedic lib build` now builds the words too, after the passages.
+- **A2.2 result, parked on #105.** `vedic.knowledge.dictionary` parses word and meaning pairs by rules, one profile per work and column, in three formats: (word) = meaning, (word) meaning, and word-meaning with the meaning in another script.
+  - `vedic lib meanings` built `kb.word_meanings` for the five largest word-meaning columns: 415,404 entries. Every meaning is the record's own text, by its place.
+  - Share of words that are a pada form of their mantra: harisharan-rig 0.778, harisharan-atharva 0.624, dayalmuni-rig-gu 0.846, harisharan-yajur 0.766, dayanand-rig-hi 0.904.
+  - `vedic lib meanings-sample` wrote five sheets of 300 entries to `../vedic-local/reports/a/dictionary/`. A person's marks wait for the lead (#105). X5.1 takes the next seven works (#103).
+- **#99 (X):** runs of records with the same text, nearly all inside one hymn (1,065 records in Harisharan's Atharvaveda commentary, 482 in Jaydev Sharma's), and the rig/5/73 deity cells (stored as the export has them). The facts are on #99, parked for the lead on #104 as possible rows 3 and 4 of the society list.
+- **A2.6 started.** `commentaries_for`, `twin_passages` and `series_for` in `vedic.db.lib_read`, for B's pool (B2.3) and C. `tests/integration/library/test_graph_data.py` checks them on the full library. `same_text_mantras` and `coverage_by_work` exist since A1.5. `mantras_for_topics` waits for the topics (A2.3 to A2.5).
 
 ### Decided without the lead
 
@@ -148,10 +193,16 @@ named B.
 - A1.7, the output-token estimate is an assumption (1.6 times the passage's tokens plus 60) until the pilot measures it. Input tokens use C2's measured tokens per character.
 - A1.7, the command sends batches of 4,000 passages, so that each batch's worst case (about $17) stays under the $40 daily cap that the gateway holds it against.
 - A1.7, the term check builds its word lists from the library itself: names from the deity, seer and metre fields, Sanskrit words from the mantra and pada text, and common Hindi words from 20,000 Hindi passages in the pilot order, at C2's thresholds of 1 % and 0.1 %.
+- A2.0, the matching rules, all in `vedic.library.lists` and changeable later:
+  - `QUESTION_WORDS`, a fixed list of English, Roman Hindi and Hindi words that are never a name alone. Hindi words such as "all" shared a key with rare names.
+  - A seer is also found by the first word of a two-word name (the seer without his family name).
+  - A variant that holds two main metres is in both families.
+  - A word is matched only in Devanagari.
 
 ### Needs the lead
 
-- #10: the paid limits were sized on 250,000 passages, and the export gives 300,822 searched passages. And where the list of the 1,012 mini-library mantras comes from (A1.6): answered by D on #34. Defaults are written there. Also asked there: C2's `data-issues.csv`, for a row-by-row check of A1.3.
-- #38: the sets pilot (a budget), the bulk run (the lead's yes), and the daily cap against the worst case of a batch. A1.7 is parked on it.
+- #38: the pilot ran and is reported. Two points wait: the bulk run's yes ($102.54, above the $95 limit) and `max_tokens` for the role `sets` (session D's `config/models.yaml`). A1.7 is parked on it. The bulk run goes to session D (D-60).
 - #37 (to C): review of the new prompt `prompts/sets/v1.md`. C said OK, with one suggestion: `SetsOutput` carries a comment instead of its docstring, so no `description` goes to the model. Session A makes it when the hold lifts, before the pilot, and closes #37 then.
+- #105: a person marks 300 entries per dictionary profile (A2.2).
+- #104: two more questions for the society from #99.
 - The local Postgres restarted itself once during an ingest (12:43 UTC). B saw 0.1 GB of 7.7 GB memory free right after; memory pressure on this laptop is the likely cause. A full ingest and passage build fit, but nothing else heavy should run beside them.

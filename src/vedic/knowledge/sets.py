@@ -36,10 +36,11 @@ PILOT_SEED = "7"
 # Tokens per character, measured by C2 on Claude (legacy/c2/D/stage.py).
 TOKENS_PER_CHAR = {"en": 0.38, "hi": 0.732, "sa": 0.848}
 TOKENS_PER_CHAR_OTHER = 0.873
-# Output per passage: an assumption until the pilot measures it. The points quote the whole
-# passage once, and each point adds two short questions: about 1.6 times the passage, plus 60.
-OUT_PER_PASSAGE_TOKEN = 1.6
-OUT_PER_PASSAGE_BASE = 60
+# Output per passage, thinking included. Assumed first: 1.6 times the passage, plus 60. The pilot
+# of 30 Nov (#38: 2,000 passages, $0.6934 real against $0.3296 estimated, the input as estimated)
+# measured 2.7 times that, so both terms are scaled by 2.7.
+OUT_PER_PASSAGE_TOKEN = 4.32
+OUT_PER_PASSAGE_BASE = 162
 
 
 class SetItem(BaseModel):
@@ -50,9 +51,10 @@ class SetItem(BaseModel):
     question_en: str
 
 
+# What the model returns for one passage. Also written as prompts/sets/schema.json. A comment and
+# not a docstring: Pydantic would send a docstring to the model as the schema's description
+# (C's review of the prompt, #37).
 class SetsOutput(BaseModel):
-    """What the model returns for one passage. Also written as prompts/sets/schema.json."""
-
     model_config = ConfigDict(extra="forbid")
 
     points: list[str]
@@ -74,9 +76,16 @@ class PassageForSets:
     metre: str = ""
 
 
-def item_key(passage: PassageForSets, prompt_sha: str, model_id: str) -> str:
-    """The batch key of one passage: a hash of its text and ID, the prompt and the model."""
-    return content_hash(passage.text, passage.passage_id, prompt_sha, model_id)
+def item_key(
+    passage: PassageForSets, prompt_sha: str, model_id: str, experiment: str | None = None
+) -> str:
+    """The batch key of one passage: a hash of its text and ID, the prompt and the model. An
+    experiment's name joins the hash, so its sets never share a key with a product set."""
+    if experiment is None:
+        return content_hash(passage.text, passage.passage_id, prompt_sha, model_id)
+    return content_hash(
+        passage.text, passage.passage_id, prompt_sha, model_id, f"experiment:{experiment}"
+    )
 
 
 def _context_lines(passage: PassageForSets) -> list[str]:

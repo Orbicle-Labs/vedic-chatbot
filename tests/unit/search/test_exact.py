@@ -104,6 +104,34 @@ def test_a_quote_runs_across_a_one_letter_word() -> None:
     assert found and found[0].tier == "quote"
 
 
+# The accented text of a mantra may be written in another spelling than its plain text (#65).
+SPELLED_TWICE = MantraText(
+    "yajur/7/1",
+    "गवटी झफरू ढमनी पसलो",
+    "गवटी । झफरू । ढमनी । पसलो ।",
+    accented=f"गव{UDATTA}टी झफ{ANUDATTA}रुः ढम{UDATTA}नी पस{ANUDATTA}लः",
+)
+
+
+def test_pasting_the_accented_text_in_its_own_spelling_finds_the_mantra_exactly() -> None:
+    corpus = MantraTextIndex([SPELLED_TWICE, *MANTRAS])
+    pasted = f"गव{UDATTA}टी झफ{ANUDATTA}रुः ढम{UDATTA}नी पस{ANUDATTA}लः"
+    first = corpus.match_text(pasted)[0]
+    assert (first.mantra_id, first.tier) == ("yajur/7/1", "exact")
+
+
+def test_a_quote_from_the_accented_spelling_finds_the_mantra() -> None:
+    corpus = MantraTextIndex([SPELLED_TWICE, *MANTRAS])
+    found = corpus.match_text(f"झफ{ANUDATTA}रुः ढम{UDATTA}नी पस{ANUDATTA}लः का अर्थ क्या है?")
+    assert found and (found[0].mantra_id, found[0].tier) == ("yajur/7/1", "quote")
+
+
+def test_the_accented_spelling_does_not_make_two_mantras_the_same_text() -> None:
+    twin = MantraText("yajur/7/2", "गवटी झफरुः ढमनी पसलः")  # the plain text in that spelling
+    corpus = MantraTextIndex([SPELLED_TWICE, twin])
+    assert not corpus.same_text("yajur/7/1", "yajur/7/2")
+
+
 def test_a_same_text_mantra_in_another_veda_is_found_too(index: MantraTextIndex) -> None:
     assert found(index, "पफबा यरला शषसा हकपा।") == [("rig/1/1/2", "exact"), ("sama/5", "exact")]
     assert index.same_text("rig/1/1/2", "sama/5")

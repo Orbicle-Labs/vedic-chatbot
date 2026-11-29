@@ -27,11 +27,16 @@ TABLES = {
 }
 
 
-def fake_lookup(kind: str, text: str, scope: str = "full") -> Row | None:
+def fake_lookup(kind: str, text: str, scope: str = "full") -> list[Row]:
+    """As session A's mantras_listed after D-58: a list of rows, empty when no name is found.
+    A metre gives its family: the main name first, then a variant, with the same `typed`."""
     for typed, name in TABLES.get(kind, {}).items():
         if typed in text:
-            return Row(kind=kind, name=name, typed=typed)
-    return None
+            rows = [Row(kind=kind, name=name, typed=typed)]
+            if kind == "metre":
+                rows.append(Row(kind=kind, name=f"नि{name}", typed=typed))
+            return rows
+    return []
 
 
 def parse(text: str) -> ListRequest | None:
@@ -108,9 +113,9 @@ def test_a_kind_without_a_stored_name_falls_to_the_next_kind() -> None:
 def test_the_scope_reaches_the_lookup() -> None:
     seen: list[str] = []
 
-    def spy(kind: str, text: str, scope: str = "full") -> Row | None:
+    def spy(kind: str, text: str, scope: str = "full") -> list[Row]:
         seen.append(scope)
-        return None
+        return []
 
     parse_list_request("Which mantras are addressed to Kalpa?", lookup=spy, scope="mini")
     assert seen == ["mini"]

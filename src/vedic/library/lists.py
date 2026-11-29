@@ -61,6 +61,8 @@ _FOLDS = (
 _M_BEFORE_CONSONANT = re.compile(r"m(?=[^aeiou])")
 _ENDING = re.compile(r"[aeiou]*h?$")  # the case ending: final vowels and a visarga
 _PLURAL_ENDING = re.compile(r"[aeiou]*s?h?$")  # also an English plural s: "Maruts"
+_ROMAN_VISARGA = re.compile(r"(?<=[aeiou])h\b")
+_ROMAN_DEVATA = re.compile(r"(?<=[a-z]{2})r?devata?$")  # as clean_name does for Devanagari
 _RUN_GAP = re.compile(r"[\s\-\u2010\u2013()\[\]]*")  # what may stand between a name's words
 _HYPHEN = re.compile(r"[\-\u2010]")
 _PADA_SPLIT = re.compile(r"[।॥|.]+|[0-9०-९]+")
@@ -142,10 +144,13 @@ def name_key(phrase: str, plural: bool = False) -> str:
     if _has_devanagari(phrase):
         phrase = sanscript.transliterate(phrase, sanscript.DEVANAGARI, sanscript.IAST)
     decomposed = unicodedata.normalize("NFD", phrase.lower()).replace(_IAST_VISARGA, "")
-    key = re.sub(r"[^a-z]", "", "".join(c for c in decomposed if not unicodedata.combining(c)))
+    plain = "".join(c for c in decomposed if not unicodedata.combining(c))
+    plain = _ROMAN_VISARGA.sub("", plain)  # "pavamanah somah": a visarga typed as h, any word
+    key = re.sub(r"[^a-z]", "", plain)
     for old, new in _FOLDS:
         key = key.replace(old, new)
     key = _M_BEFORE_CONSONANT.sub("n", key)
+    key = _ROMAN_DEVATA.sub("", key)  # "Agnirdevata": the word "deity" joined to a name
     return (_PLURAL_ENDING if plural else _ENDING).sub("", key)
 
 
@@ -291,25 +296,42 @@ class _NameIndex:
         return None
 
 
-# A candidate: exact first, then the key's length, then the earliest start; then the key and
-# the first and last word of the run that matched.
-_Best = tuple[bool, int, int, str, Token, Token]
+# A candidate: its rank (an exact match ranks higher), then the key's length, then the earliest
+# start; then the key and the first and last word of the run that matched.
+_Best = tuple[int, int, int, str, Token, Token]
 
 
 def _better(found: _Best, best: _Best | None) -> _Best:
     return found if best is None or found[:3] > best[:3] else best
 
 
-class ListIndex:
-    """The names of every kind and the pada forms, with their mantras. Build it once."""
+def metre_families(keys: Iterable[str]) -> dict[str, list[str]]:
+    """D-58: the family of each main metre, by key. A key is a main metre when no other key
+    lies inside it, and its family is every other key that holds it. A variant that holds
+    two main metres is in both families. No judgement about prosody: only the stored names."""
+    keys = sorted(set(keys))
+    families: dict[str, list[str]] = {}
+    for key in keys:
+        if not any(other != key and other in key for other in keys):
+            families[key] = [other for other in keys if other != key and key in other]
+    return families
 
-    def __init__(self, mantras: Iterable[MantraNames]) -> None:
+
+class ListIndex:
+    """The names of every kind and the pada forms, with their mantras. Build it once.
+
+    The seer, deity and metre cells of the mantras in `left_out` are not read (D-59); their
+    pada is."""
+
+    def __init__(
+        self, mantras: Iterable[MantraNames], left_out: frozenset[str] = frozenset()
+    ) -> None:
         self._order: dict[str, int] = {}
         self._names: dict[ListKind, _NameIndex] = {kind: _NameIndex() for kind in NAME_KINDS}
         self._words: dict[str, _Entry] = defaultdict(_Entry)
         for mantra in mantras:
             self._order.setdefault(mantra.mantra_id, len(self._order))
-            for kind in NAME_KINDS:
+            for kind in NAME_KINDS if mantra.mantra_id not in left_out else ():
                 for name in split_names(getattr(mantra, kind)):
                     self._names[kind].add(name, mantra.mantra_id)
                     first, *rest = name.split()
@@ -320,21 +342,47 @@ class ListIndex:
                 if key:
                     self._words[key].mantra_ids.add(mantra.mantra_id)
                     self._words[key].spellings[form] += 1
+        self._families = metre_families(self._names["metre"].entries)
 
-    def find(self, kind: ListKind, text: str) -> ListMatch | None:
+    def _match(self, kind: ListKind, key: str, typed: str) -> ListMatch:
+        entries = self._words if kind == "word" else self._names[kind].entries
+        entry = entries[key]
+        return ListMatch(
+            kind=kind,
+            name=entry.shown(),
+            typed=typed,
+            mantra_ids=sorted(entry.mantra_ids, key=self._order.__getitem__),
+        )
+
+    def find(self, kind: ListKind, text: str) -> list[ListMatch]:
         """The stored name of this kind, or the pada form, found in the text, with its
         mantras. A name typed in its exact Devanagari form wins, then the longest key, then
-        the earliest place. None when nothing is found."""
+        the earliest place. Empty when nothing is found.
+
+        One row, except for a main metre (D-58): its own row first, then a row for each
+        variant in its family, the most mantras first, then by name."""
+        best = self._best(kind, text)
+        if best is None:
+            return []
+        key, typed = best[3], text[best[4].start : best[5].end]
+        rows = [self._match(kind, key, typed)]
+        if kind == "metre":
+            family = [self._match(kind, other, typed) for other in self._families.get(key, [])]
+            rows += sorted(family, key=lambda row: (-len(row.mantra_ids), row.name))
+        return rows
+
+    def _best(self, kind: ListKind, text: str) -> _Best | None:
         if kind not in LIST_KINDS:
             raise ValueError(f"kind must be one of {LIST_KINDS}, not {kind!r}")
         tokens = question_tokens(text)
         best: _Best | None = None
         if kind == "word":
             for token in tokens:
-                key = word_key(token.text)
-                if key in self._words:
-                    best = _better((True, len(key), -token.start, key, token, token), best)
-            entries = self._words
+                found = self._word(token.text)
+                if found:
+                    key, rank = found
+                    rank = 0 if is_question_word(token.text) else rank  # "में" is a form too
+                    best = _better((rank, len(key), -token.start, key, token, token), best)
         else:
             index = self._names[kind]
             for i, first in enumerate(tokens):
@@ -349,19 +397,25 @@ class ListIndex:
                     # words, typed exactly: "X and Y" may be one name, "and" alone never.
                     if found and (not asked or (found[1] and j > i)):
                         key, exact = found
-                        best = _better((exact, len(key), -first.start, key, first, last), best)
-            entries = index.entries
-        if best is None:
-            return None
-        entry = entries[best[3]]
-        return ListMatch(
-            kind=kind,
-            name=entry.shown(),
-            typed=text[best[4].start : best[5].end],
-            mantra_ids=sorted(entry.mantra_ids, key=self._order.__getitem__),
-        )
+                        best = _better((int(exact), len(key), -first.start, key, first, last), best)
+        return best
+
+    def _word(self, typed: str) -> tuple[str, int] | None:
+        """The key of the pada form typed, and its rank: 2 when it is a stored form, 1 when
+        it is one only with or without a final visarga, which a reader often drops or adds.
+        In this export a colon often stands for the visarga, and some lists drop it."""
+        key = word_key(typed)
+        if key in self._words:
+            return key, 2
+        other = key.removesuffix(_VISARGA) if key.endswith(_VISARGA) else key + _VISARGA
+        return (other, 1) if other in self._words else None
 
     def counts(self) -> dict[str, int]:
-        """How many keys each kind holds, and how many mantras the index read."""
+        """How many keys each kind holds, how many main metres, and how many mantras."""
         found: dict[str, int] = {kind: len(index.entries) for kind, index in self._names.items()}
-        return {**found, "word": len(self._words), "mantras": len(self._order)}
+        return {
+            **found,
+            "main_metres": len(self._families),
+            "word": len(self._words),
+            "mantras": len(self._order),
+        }

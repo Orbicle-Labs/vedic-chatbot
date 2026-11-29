@@ -27,7 +27,7 @@ arms:
   dense_question: { enabled: false, weight: 1.0, k: 50 } # question-and-answer sets
   dense_card: { enabled: false, weight: 1.0, k: 30 } # study cards
   kw_card: { enabled: false, weight: 1.0, k: 30 }
-  kw_roman: { enabled: false, weight: 1.0, k: 30 } # Sanskrit terms typed in Roman letters
+  kw_roman: { enabled: true, weight: 1.0, k: 30 } # Roman-typed terms; kept by E5 (1.5 hurts English)
   dictionary: { enabled: false, weight: 1.5, k: 20 }
   dense_translation: { enabled: false, weight: 1.0, k: 50 } # kept only if the test says so
 
