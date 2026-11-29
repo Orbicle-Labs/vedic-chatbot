@@ -24,8 +24,8 @@ Then you can leave. The lead tab tells you when the phase has ended on its lapto
 
 ## The two lines you may change
 
-- `PHASE: next` is the lowest phase in which a session on that laptop still has a task that is neither ticked nor parked for you. Write a number, as in `PHASE: 1`, to name the phase yourself. Open tasks from earlier phases are always done first.
-- `BUDGET: 25` is your yes for up to 25 US dollars of paid runs in this phase on this laptop. Code keeps the count and refuses a run that does not fit. Write the same number each morning: the count goes on. A higher number raises the budget, and you confirm it with one click.
+- `PHASE: next` is the lowest phase in which a session on that laptop still has a task that is neither ticked nor parked for you. Write a number, as in `PHASE: 1`, to name the phase yourself. Open tasks from earlier phases are always done first. You name only the first phase: when it is done, the lead tab lands it and starts the next one by itself, whatever the dates in the plan say.
+- `BUDGET: 25` is your yes for up to 25 US dollars of paid runs on this laptop, counted from your click and across the phases that follow. Code keeps the count and refuses a run that does not fit. Write the same number each morning: the count goes on. A new number is confirmed with one click.
 - `BUDGET: 0` means no paid run without you. It also closes a budget that was open. Claude Code then asks a person before each paid run, and the sessions park those runs.
 
 Whatever the budget says, three things still ask a person: one run above 20 US dollars, more than the 2 dollar pilot of `vedic gen sets`, and more than the 5 dollar pilot of `vedic gen cards`. So the bulk runs of sets and cards wait for you. The gateway's daily cap stays the hard stop.
@@ -47,7 +47,7 @@ Run this phase on this laptop in phase mode. You are this laptop's lead tab for 
    lowest phase in which one of them has a task that is neither ticked nor marked PARKED.
 4. The budget. Run "uv run poe budget" and then exactly one of these:
    - BUDGET above is 0: run "uv run poe budget close" if a budget is open.
-   - A budget for this phase is open at the number above: run "uv run poe budget keep".
+   - A budget is open at the number above: run "uv run poe budget keep".
    - Otherwise: run "uv run poe budget open <phase> <dollars>". Claude Code asks me to
      confirm that command, and I am still here for that one click.
 5. Now read these from disk, also if you read them before, because the rules may have changed:
@@ -59,11 +59,14 @@ Run this phase on this laptop in phase mode. You are this laptop's lead tab for 
    "PHASE-START <number>. You are session <its letter>. The budget of this laptop is
    <dollars> US dollars, and the budget gate keeps the count. Read CLAUDE.md and
    docs/WORKFLOW.md section 11 from disk, then follow section 11."
-8. Lead the phase as section 11 says: set the watch, read the bus, lead the landings, answer
-   or park what the other tabs ask, and do your own tasks if your track file has tasks.
-9. When every tab has sent PHASE-DONE and nothing here can move, do the last landing, close
-   the budget, open the phase report issue, and tell me "PHASE <number> ENDED on this
-   laptop" with what waits for me.
+8. Lead the phase as section 11 says: keep "uv run poe bus watch" running in the background
+   and pass on what arrives, lead the landings, answer or park what the other tabs ask, and
+   do your own tasks if your track file has tasks.
+9. When every tab has sent PHASE-DONE, land, open the phase report issue, tell me
+   "PHASE <number> ENDED on this laptop" in one line, and start the next phase at once: run
+   "uv run poe budget keep" and send PHASE-START with the next number. Do not wait for me and
+   do not go by the dates in the plan. Stop only when no task on this laptop can move. Then
+   close the budget and tell me what waits for me.
 
 After step 4, do not ask me to approve a plan, a save, a sync, a pull request or a merge, and
 do not end your turn with a question. What needs a person is parked as section 11 says, and

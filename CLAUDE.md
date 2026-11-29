@@ -79,7 +79,8 @@ Phase mode is the normal way of working. It starts when the human pastes the pha
 - These still wait for a person, so park them: a paid run outside the budget, one run above 20 US dollars, the bulk runs of sets and cards, a guard file, the shared server, a key or an account, a question about what the data means or about scripture, and work only a person can do.
 - A task you have parked keeps its box unticked and gets the word `PARKED` with the issue number after the box. Take it up again when that issue is closed.
 - Never run a command from the "ask" list of `.claude/settings.json` in a phase. It opens a prompt, and your tab stands still until a person clicks. If Claude Code or a hook refuses a command, do not try it in another form. Park the step.
-- When your tasks are all ticked or parked, send the lead tab `PHASE-DONE` and stop.
+- When the lead tab passes a bus item on to you, finish the step you are in, answer on the issue, and go back to your work. A question that the other laptop waits for comes before your own next step.
+- A phase ends when its tasks are done, whatever the dates in the plan say. When your tasks of the phase are all ticked or parked, send the lead tab `PHASE-DONE` and go straight on with the next phase. Stop only when none of your tasks can move, and tell the lead tab why.
 
 ## Commands
 
@@ -96,6 +97,7 @@ Phase mode is the normal way of working. It starts when the human pastes the pha
 | `uv run poe migrate` | Apply database migrations. Send a HEADS-UP first. In a phase, the lead tab runs it after a sync that brought one |
 | `uv run poe sql` | Print the SQL of the migrations without a database |
 | `uv run poe budget` | The phase budget for paid runs: what is open, what was let through, what is left. `open` asks the lead |
+| `uv run poe bus` | The open issues for the sessions of this laptop. `uv run poe bus watch` is the lead tab's watch: it ends when news arrives |
 | `uv run poe up` and `down` | Start and stop local Postgres and Qdrant. A lead tab may run `up` when a phase starts. Only the human runs `down` |
 | `uv run poe api` | Start the API on port 8000. Session D only |
 | `uv run pytest -m data` | Tests that need the local library |

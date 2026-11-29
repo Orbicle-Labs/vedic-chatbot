@@ -30,7 +30,8 @@ uv run poe status                                   this laptop: unsaved work, a
 git fetch origin                                    then the other laptop's track files can be read:
 git show origin/data:docs/tracks/A-library.md       the boxes and the phase log of session A
 gh pr list --state open                             what is landing
-gh issue list --state open                          the bus
+uv run poe bus                                      the bus: the open issues for this laptop's sessions
+gh issue list --state open                          the whole bus, both laptops
 gh issue list --label to-l --state open             what waits for the lead
 uv run poe budget                                   the phase budget: what was let through, what is left
 uv run vedic ops spend                              money really spent today on this laptop
@@ -43,3 +44,9 @@ Every parked matter is an issue with the label `to-l`. When the lead gives an an
 ## Phase log
 
 The lead tab writes here in a phase: each landing with its pull request, each change to a guard file with the lead's words that asked for it, and what it parked.
+
+- **29 Nov, about 16:15, the lead's words.** "Don't go according to the dates. Just do the phase as they got completed." When a phase is done: merge it, then start the next phase in every tab. This is now in `WORKFLOW.md` section 11, "The next phase starts by itself".
+- **29 Nov, about 16:15, the lead's words.** No live Gemini call on either laptop until the lead says the key is in, in two to three hours. Standing notice for all sessions: issue #12. I close it when the lead says so.
+- **29 Nov, about 16:15, the lead's words.** "For now, don't put any budget limit on Claude API." No budget is open yet, because opening one needs the lead's click and the lead had left. I open it when the lead is back, at a number that is no limit in practice. Until then a command under `vedic gen`, `vedic embed` or `vedic eval` is parked.
+- **29 Nov, about 16:20, the lead's words.** Nobody should have to read the bus: an agent watches it all the time and passes on what arrives. This is `uv run poe bus watch`, kept running by each laptop's lead tab.
+- **29 Nov, 16:55.** PHASE-START 1 sent to C and D in their existing tabs, on the lead's word that no new tabs are wanted.
