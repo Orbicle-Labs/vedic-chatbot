@@ -43,7 +43,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 
 - [x] **C2.1 Support check.** Haiku judges each sentence against its cited text. A sentence is released when its checks pass, with a time limit.
 - [x] **C2.2 Commentators shown separately** when they differ.
-- [ ] PARKED #12 **C2.3 Approved answers.** Match by vector, confirm with one strict check, serve with the approved mark.
+- [x] **C2.3 Approved answers.** Match by vector, confirm with one strict check, serve with the approved mark.
 - [x] **C2.4 Clarifying question and follow-ups.** One short question with choices. The last three turns make a follow-up stand alone.
 - [ ] **C2.5 The special paths.** Reference, mantra quote, word meaning, coverage and compare.
 - [x] **C2.6 Reply language.** Quote in the source language, explain in the user's.
@@ -64,7 +64,7 @@ Added by `PHASE-START 3` from the tab `Brain`, after the lead's decision on the 
 - [x] **C3.4 Second-model check.** Opus checks every sentence. One gap round at most.
 - [x] **C3.5 Progress events** the page can show. Tell session X through an issue with the label `to-x` when a new event appears.
 - [x] **C3.6 The full list of related mantras** with references.
-- [ ] PARKED #12 **C3.7 Approved theme answers** served first.
+- [x] **C3.7 Approved theme answers** served first.
 
 *Phase 3 is done when:* the 50 theme questions run inside 40 seconds each, and coverage of the scholars' essential mantras is measured. Session A needs the deep path runnable on the server by Monday 7 December for the theme drafts of task A3.1.
 
@@ -248,7 +248,7 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
 
 - **#61 (was #20), C1.1:** with the lead's yes, the first 100 questions of `human-v0` carry a question-type column with the route labels (agreed with D). Session C runs the measure (about $0.03) when they exist.
 
-- **#12, C2.3:** the live match of approved answers waits for the Gemini key on a paid tier. Session C then runs a small pilot.
+- **#12, C2.3: settled.** The paid Gemini tier is on (bb069ca), and the pilot ran (Phase 3 log).
 
 ### Phase 3 (started 29 Nov, from `PHASE-START 3` by the tab `Brain`, after the hold #31 closed)
 
@@ -344,6 +344,17 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - Each stage's done event now counts what it produced: parts planned, passages found, passages kept or read, sentences written, and after the deep check the sentences that passed.
   - X is told the deep answer's events and the counts on #70. 2 tests extended.
 
+- **C3.13 operating modes** (agreed with D): `answer_question(..., mode=...)`, with `Mode` in `vedic.answer.pipeline`. Only `normal` makes Claude calls.
+  - `approved_only`: code routing, the approved match, else the fixed reply `limited`.
+  - `passages_only`: code routing and search, then the top 8 passages as stored, with code-built references, in a new `passages` event, and the fixed reply `passages_only`.
+  - `off`: the fixed reply `busy`, with no call.
+  - The ask-log record carries `mode`. 5 tests. D wires the API and the stream.
+- **#84 cross-checked:** OK. Both of C's musts for check-v0 are in a08cf68, so check-v0 is now a fair test of the support check. L's d61273f is read too.
+- **C2.3 and C3.7 done: the approved match, piloted live** now that the paid Gemini tier is on (bb069ca, #12).
+  - Both sides of the match now embed in B's symmetric format `sym-v1`; D's store embeds approved questions with `approved.question_text`.
+  - **Pilot:** 4 invented approved questions and 9 new ones, 9 of 9 right. The 4 rephrasings scored 0.96 to 0.99 and were confirmed. The 5 different ones were not served: three scored 0.90 to 0.94, so the strict Haiku check did the work. The cost was a fraction of a cent.
+  - Serving needs D's store, `qa.approved_answers` (D2.5), wired as `Services.approved`. The approved step runs before the deep path, so C3.7 is the same code.
+
 #### Decided without the lead (Phase 3)
 
 - **C3.8: brothers are added nearest first, ring by ring across all selected passages.** B proposed brothers in record order (#59). Nearest first keeps the context next to the selected piece when a long record does not fit. A brother that does not fit closes its side, so a far piece is never read without the near one. Told to B on #59.
@@ -360,4 +371,6 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
 - **C3.2: the deep path chooses its mantras by code alone** (RRF, then works agreeing, then order found). ARCHITECTURE says "code and Haiku". A Haiku pick can be added if `themes50` shows the code's choice misses mantras.
 - **C3.4: one Opus call checks the whole deep answer, not one call per sentence.** Opus reads each cited piece once, which keeps a theme question near its estimated cost. If the call fails, Haiku checks each sentence, so a deep answer is never shown with no check.
 - **C3.5: the count rides on a stage's done event only, and means what that stage produced.** The start of a stage has no number yet. The page shows its line at start and fills the number at done.
+- **C2.3: `MIN_SCORE` stays 0.85.** Different but near questions scored up to 0.94, so the vector score alone cannot tell them apart, and the strict check is what decides. A higher floor would save a Haiku call now and then but could miss a rephrasing.
+- **C3.13: in `passages_only` the stored passages are shown whole, with no check.** They are the source itself, quoted exactly, so rule 6 holds. Nothing written by a model is shown in that mode.
 

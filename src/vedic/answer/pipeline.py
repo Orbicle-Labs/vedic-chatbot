@@ -37,7 +37,7 @@ from vedic.answer.deep import (
     write_parts,
 )
 from vedic.answer.family import DEFAULT_SETTINGS, with_family
-from vedic.answer.language import small_talk, talk_language
+from vedic.answer.language import reply_language, small_talk, talk_language
 from vedic.answer.lists import ListFinder, Listing, ShownList, list_text, no_lists, shown_list
 from vedic.answer.paths import FROM_NAMED_MANTRAS, Library, coverage_text, named_pool
 from vedic.answer.planner import TopicShortlist, no_topics, plan
@@ -46,6 +46,7 @@ from vedic.answer.references import (
     build_references,
     document_titles,
     mantra_references,
+    reference_display,
 )
 from vedic.answer.replies import FixedKind, fixed_reply
 from vedic.answer.support import Supported, check_support, support_counts
@@ -116,6 +117,24 @@ class Part(BaseModel):
     question: str
 
 
+# The service's operating modes (ARCHITECTURE 11 and 13), as in config/app.yaml.
+Mode = Literal["normal", "approved_only", "passages_only", "off"]
+PASSAGES_SHOWN = 8  # passages_only: as many as the selector would keep
+
+
+class ShownPassage(BaseModel):
+    """A passage shown as it is stored, in `passages_only` mode, with its reference built
+    by code. It is the source itself, so it is quoted whole and needs no check."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    passage_id: str
+    mantra_id: str
+    work_id: str
+    text: str
+    reference: Reference
+
+
 class AskRecord(BaseModel):
     """What one question did, for the ask log (ARCHITECTURE 4.4). Session D writes it.
 
@@ -125,6 +144,7 @@ class AskRecord(BaseModel):
 
     request_id: str
     question: str
+    mode: str = "normal"  # the operating mode the question was answered in
     route: Route | None = None
     language: str | None = None
     forms: tuple[str, ...] = ()
@@ -159,7 +179,17 @@ class Event(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    kind: Literal["stage", "clarify", "part", "sentence", "list", "references", "done", "error"]
+    kind: Literal[
+        "stage",
+        "clarify",
+        "part",
+        "sentence",
+        "list",
+        "passages",
+        "references",
+        "done",
+        "error",
+    ]
     stage: StageEvent | None = None
     clarify: Clarify | None = None
     sentence: Sentence | None = None
@@ -170,6 +200,7 @@ class Event(BaseModel):
     decision: Decision | None = None
     fixed_text: str | None = None  # a fixed reply chosen by code, in the user's language
     part: Part | None = None  # on `part`: a deep answer's part, before its sentences
+    passages: tuple[ShownPassage, ...] = ()  # on `passages`: passages_only mode
     listed: ShownList | None = None  # on `list`: the total, then each stored name (D-58)
     answer: Answer | None = None  # on `done`
     record: AskRecord | None = None  # on `done` and `error`
@@ -181,6 +212,7 @@ class _Run:
 
     request_id: str
     question: str
+    mode: str = "normal"
     understanding: Understanding | None = None
     listing: Listing | None = None
     deep_mantras: tuple[str, ...] = ()
@@ -235,6 +267,7 @@ class _Run:
         return AskRecord(
             request_id=self.request_id,
             question=self.question,
+            mode=self.mode,
             route=u.route if u else None,
             language=u.user_language if u else None,
             forms=tuple(u.forms.all()) if u else (),
@@ -334,14 +367,18 @@ async def answer_question(
     request_id: str,
     services: Services,
     earlier: Sequence[Turn] = (),
+    mode: Mode = "normal",
 ) -> AsyncIterator[Event]:
     """Answer one question as a stream of events, ending with `done` or `error`.
 
+    `mode` is the service's operating mode for this request (ARCHITECTURE 11 and 13), read
+    by session D's API from `ops.flags`. Only `normal` makes Claude calls.
+
     A failure anywhere ends the stream with an `error` event that carries a safe fixed text
     and the ask-log row. The error's type is logged, never its text."""
-    run = _Run(request_id=request_id, question=question)
+    run = _Run(request_id=request_id, question=question, mode=mode)
     try:
-        async for event in _answer(run, services, earlier):
+        async for event in _answer(run, services, earlier, mode):
             yield event
     except Exception as error:  # the API returns the safe reply and logs the error
         if isinstance(error, CallEnded):  # a refused call was paid for: count it
@@ -354,7 +391,14 @@ async def answer_question(
         )
 
 
-async def _answer(run: _Run, services: Services, earlier: Sequence[Turn]) -> AsyncIterator[Event]:
+async def _answer(
+    run: _Run, services: Services, earlier: Sequence[Turn], mode: Mode
+) -> AsyncIterator[Event]:
+    if mode == "off":  # the service is paused: a fixed reply, no call of any kind
+        language, script = reply_language(run.question)
+        run.understanding = _plain_understanding(run.question, language, script)
+        yield run.done(Decision.DECLINED, "busy")
+        return
     talk = small_talk(run.question)
     if talk is not None:  # a greeting or a thank-you alone: a fixed reply, no model call
         language, script = talk_language(run.question)
@@ -373,6 +417,7 @@ async def _answer(run: _Run, services: Services, earlier: Sequence[Turn]) -> Asy
         find_references=services.find_references,
         find_list=services.find_list,
         earlier=earlier,
+        use_model=mode == "normal",
     )
     u = run.understanding = understood.understanding
     if understood.reply is not None:
@@ -424,7 +469,14 @@ async def _answer(run: _Run, services: Services, earlier: Sequence[Turn]) -> Asy
             )
             return
 
+    if mode == "approved_only":
+        yield run.done(Decision.DECLINED, "limited")
+        return
     library = services.library
+    if mode == "passages_only":
+        async for event in _passages_only(run, services, u, library):
+            yield event
+        return
     if u.route is Route.COVERAGE and u.mantra_ids and library is not None:
         # Which works comment on the mantra: code answers from the library, no model.
         mantra_id = u.mantra_ids[0]
@@ -733,3 +785,51 @@ def _shown_by_part(
         if in_part:
             shown.append((number, in_part))
     return shown
+
+
+def _plain_understanding(question: str, language: str, script: str) -> Understanding:
+    """The little a fixed reply needs to know: the question and its reply language."""
+    return Understanding(
+        route=Route.OUT_OF_SCOPE,
+        user_language=language,
+        user_script=script,
+        standalone_question=question,
+        forms=QuestionForms(original=question),
+    )
+
+
+async def _passages_only(
+    run: _Run, services: Services, u: Understanding, library: Library | None
+) -> AsyncIterator[Event]:
+    """passages_only mode (ARCHITECTURE 13): search with no Claude call, then the top passages
+    as they are stored, with references built by code, and no written answer."""
+    yield run.stage("search", "start")
+    if u.mantra_ids and library is not None:
+        candidates = named_pool(library, u.mantra_ids)
+    else:
+        candidates = await services.retriever.retrieve(u)
+    run.candidate_ids = tuple(c.passage.passage_id for c in candidates)
+    yield run.stage("search", "done", len(candidates))
+    top = list({c.passage.passage_id: c.passage for c in candidates}.values())[:PASSAGES_SHOWN]
+    if not top:
+        yield run.done(Decision.DECLINED, "not_found")
+        return
+    run.read_ids = tuple(p.passage_id for p in top)
+    works = services.works(sorted({p.work_id for p in top}))
+    shown = tuple(
+        ShownPassage(
+            passage_id=p.passage_id,
+            mantra_id=p.mantra_id,
+            work_id=p.work_id,
+            text=p.text,
+            reference=Reference(
+                mantra_id=p.mantra_id,
+                work_id=p.work_id,
+                display=reference_display(p.mantra_id, p.work_id, works, u.user_script),
+            ),
+        )
+        for p in top
+    )
+    yield Event(kind="passages", passages=shown)
+    references = list({(s.mantra_id, s.work_id): s.reference for s in shown}.values())
+    yield run.done(Decision.ANSWERED, "passages_only", references=references)

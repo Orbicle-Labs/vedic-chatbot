@@ -446,7 +446,7 @@ async def test_an_approved_answer_is_served_with_its_mark_and_no_search(
     recordings = tmp_path / "recordings"
     register_vectors(
         recordings,
-        texts=[QUESTION],
+        texts=[approved_step.question_text(QUESTION)],
         dim=approved_step.EMBED_DIM,
         vectors=[[0.01] * approved_step.EMBED_DIM],
     )
