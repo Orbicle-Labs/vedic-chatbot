@@ -35,6 +35,7 @@ class ClaudeModel(Prices):
     id: str
     long_prompt_tokens: int | None = None
     long: Prices | None = None
+    thinking_off: dict[str, str] | None = None  # the request's thinking value that turns it off
 
     def prices_for(self, prompt_tokens: int) -> Prices:
         threshold = self.long_prompt_tokens
@@ -63,6 +64,7 @@ class Role(BaseModel):
     name: str
     model: str
     effort: Literal["low", "medium", "high", "xhigh", "max"] | None = None
+    no_thinking: bool = False
     max_tokens: int | None = None
     batch: bool = False
 
@@ -99,6 +101,12 @@ def parse_book(models: dict[str, Any], app: dict[str, Any]) -> ModelBook:
     for role in roles.values():
         if role.model not in claude:
             raise GatewayError(f"role {role.name!r} names unknown model {role.model!r}")
+        if role.no_thinking and claude[role.model].thinking_off is None:
+            raise GatewayError(f"role {role.name!r}: model {role.model!r} cannot turn thinking off")
+        if role.no_thinking and role.effort in ("xhigh", "max"):
+            raise GatewayError(
+                f"role {role.name!r}: thinking can be off only at effort high or below"
+            )
     paid_tier = app.get("providers", {}).get("gemini_paid_tier", False)
     if not isinstance(paid_tier, bool):
         raise GatewayError("providers.gemini_paid_tier in config/app.yaml must be true or false")

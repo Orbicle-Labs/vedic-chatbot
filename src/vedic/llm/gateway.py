@@ -147,11 +147,15 @@ def claude_call(
     user: str,
     schema: type[BaseModel] | None,
     documents: Sequence[Document] = (),
+    *,
+    for_batch: bool = False,
 ) -> ClaudeCall:
+    """Everything one call is made of. A batch role is refused outside a batch; inside a
+    batch every role is allowed, for example to run a test set at half price."""
     book = model_book()
     spec = book.role(role)
-    if spec.batch:
-        raise GatewayError(f"role {role!r} is batch only. The batch interface comes in task D1.1")
+    if spec.batch and not for_batch:
+        raise GatewayError(f"role {role!r} is batch only: use vedic.llm.batch.submit_batch")
     if spec.max_tokens is None:
         raise GatewayError(f"role {role!r} has no max_tokens in config/models.yaml")
     model = book.claude_model(spec)
@@ -164,6 +168,7 @@ def claude_call(
         user=user,
         schema=schema,
         documents=documents,
+        thinking=model.thinking_off if spec.no_thinking else None,
     )
     return ClaudeCall(
         role=spec, model=model, prompt=loaded, request=request, documents=tuple(documents)

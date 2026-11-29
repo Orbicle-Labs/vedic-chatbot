@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -46,6 +47,46 @@ _MODELS = {
     "google": {"embedding": {"id": "e", "usd_in": 1, "max_input_tokens": 10, "full_dim": 8}},
     "roles": {"write": {"model": "haiku"}},
 }
+
+
+def test_a_role_without_thinking_sends_its_models_off_switch(tmp_path: Path) -> None:
+    from vedic.llm.gateway import claude_call
+
+    (tmp_path / "p").mkdir()
+    (tmp_path / "p" / "v1.md").write_text("An invented prompt.", encoding="utf-8")
+    import os
+
+    os.environ["VEDIC_PROMPTS_DIR"] = str(tmp_path)
+    try:
+        writer = claude_call("write_normal", ("p", 1), "q", None).request
+        reader = claude_call("understand", ("p", 1), "q", None).request
+    finally:
+        del os.environ["VEDIC_PROMPTS_DIR"]
+    assert writer["thinking"] == {"type": "between_tools"}  # Sonnet 5.5 refuses "disabled"
+    assert writer["output_config"]["effort"] == "low"
+    assert "thinking" not in reader
+
+
+@pytest.mark.parametrize(
+    ("role", "message"),
+    [
+        ({"model": "opus", "no_thinking": True}, "cannot turn thinking off"),
+        ({"model": "haiku", "no_thinking": True, "effort": "max"}, "high or below"),
+    ],
+)
+def test_thinking_off_is_refused_where_the_api_refuses_it(
+    role: dict[str, Any], message: str
+) -> None:
+    models = {
+        "anthropic": {
+            "haiku": {"id": "h", "usd_in": 1, "usd_out": 1, "thinking_off": {"type": "disabled"}},
+            "opus": {"id": "o", "usd_in": 1, "usd_out": 1},
+        },
+        "google": _MODELS["google"],
+        "roles": {"r": role},
+    }
+    with pytest.raises(GatewayError, match=message):
+        parse_book(models, {"spend": {"daily_cap_usd": 1}})
 
 
 def test_gemini_paid_tier_is_off_unless_app_yaml_says_true() -> None:

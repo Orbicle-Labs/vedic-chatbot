@@ -91,6 +91,8 @@ Holds from the lead: no live Gemini call until the key is in (issue #12). No pha
   - `config/models.yaml` now prices every token type of the three Claude models, from the live pricing page: 5-minute cache writes, cache reads (0.05x on Sonnet and Opus 5.5, 0.1x on Haiku), Haiku's long-prompt prices above 100,000 tokens, and the 50% batch discount on input and output. No cost is logged as incomplete any more.
   - The fixed prompt carries a cache breakpoint.
   - Every role names its effort. `write_normal` is `low`, on C's NEED: at `high`, 10 of 10 of C1.2's cited answers spent 388 to 606 of 700 tokens thinking, were cut off, and took about 6.4 s; the call log confirms it.
+- 29 Nov, D1.1 thinking off for `write_normal`, on C's second NEED: at `low`, 4 of 10 answers still thought for 310 to 447 tokens. A role can now say `no_thinking: true`, and the gateway sends the model's own switch from `config/models.yaml`: `{type: between_tools}` on Sonnet 5.5 (which refuses `disabled`), `{type: disabled}` on Haiku 5.5. Opus 5.5 has none and is refused. Live check, one cited stream: 0 thinking tokens, 33 out, 903 ms.
+- 29 Nov, D1.1 the Anthropic batch: `vedic.llm.batch` with `submit_batch`, `poll_batch`, `fetch_batch` and `parse_results`. Items carry the caller's key as `custom_id`. The job file under `vedic-local/work/ops/jobs` stands in for `ops.jobs` until D1.3. The cap is checked against the batch's undiscounted worst case before submit. The cost is logged once, at the first fetch, at the batch discount. Replay and record use the same recordings as `complete`. `sets` and `cards` got `max_tokens: 8000` and `effort: low`, as C2 measured them.
 
 ### Decided without the lead
 
@@ -98,6 +100,9 @@ Holds from the lead: no live Gemini call until the key is in (issue #12). No pha
 - D0.3 is ticked while the record occurrence (always 1) is unchecked. Reason: only session A's tables can check it. WORKFLOW section 11 lets later tasks go on with an unchecked version, and D1.8's data test closes it.
 - The cache breakpoint sits on the fixed prompt, not at the top level. Reason: automatic caching marks the last block, which holds the changing question, so every call would pay a cache write and none would read it. A prompt under 512 tokens is not cached, and costs nothing extra.
 - Every role names its effort. Sonnet roles keep `high` and Opus roles `medium`, the API's defaults today, except `write_normal`, which is `low` on the numbers above. The deep-path roles change only when their own numbers say so.
+- `write_normal` runs with no thinking, not with more tokens. Reason: its answer comes from the passages already selected, and the first text must come in 1 to 2 s (ARCHITECTURE 6.2). Raising `max_tokens` would keep the wait and add cost. If test numbers show a quality loss, the role can take thinking back.
+- `sets` and `cards` use effort `low` and `max_tokens: 8000`, as C2 measured (`legacy/c2/D/gen.py`). This replaces the `high` that `cards` got earlier today, when it copied the API default.
+- A batch's worst case before submit is not discounted. Reason: rule 4 asks for the highest cost the batch can have, and the pricing page gives no batch price for cache tokens.
 - A text longer than 8,192 characters is refused before an embed call. Reason: the Gemini API truncates long input without saying so, and its `auto_truncate` is for Vertex only. Session B's pilot measures the real tokens per character.
 
 ### Needs the lead

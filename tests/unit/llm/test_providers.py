@@ -66,17 +66,22 @@ def test_an_empty_key_is_refused_before_any_call(maker: Any) -> None:
 
 
 def test_the_gateway_reads_only_vedic_environment_variables() -> None:
-    names = {prompts.PROMPTS_ENV, ledger.LEDGER_ENV, recording.MODE_ENV, recording.RECORDINGS_ENV}
+    from vedic.llm import batch
+
+    names = {
+        prompts.PROMPTS_ENV,
+        ledger.LEDGER_ENV,
+        recording.MODE_ENV,
+        recording.RECORDINGS_ENV,
+        batch.JOBS_ENV,
+    }
     assert all(name.startswith("VEDIC_") for name in names)
+    allowed = {"PROMPTS_ENV", "LEDGER_ENV", "MODE_ENV", "RECORDINGS_ENV", "JOBS_ENV"}
     access = re.compile(r"(?:environ(?:\.get)?|getenv)\s*[\[(]\s*([^,\])]+)")
     for path in LLM_SOURCE.glob("*.py"):
         for argument in access.findall(path.read_text(encoding="utf-8")):
-            assert argument.strip() in {
-                "PROMPTS_ENV",
-                "LEDGER_ENV",
-                "MODE_ENV",
-                "RECORDINGS_ENV",
-            }, f"{path.name} reads the environment variable {argument.strip()}"
+            name = argument.strip()
+            assert name in allowed, f"{path.name} reads the environment variable {name}"
 
 
 # ---------------------------------------------------------------- Claude

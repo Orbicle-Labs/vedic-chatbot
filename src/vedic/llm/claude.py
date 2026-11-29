@@ -75,6 +75,7 @@ def build_request(
     user: str,
     schema: type[BaseModel] | None,
     documents: Sequence[Document] = (),
+    thinking: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """The request as plain data. The recording key is a hash of it.
 
@@ -107,6 +108,8 @@ def build_request(
     }
     if output_config:
         request["output_config"] = output_config
+    if thinking is not None:
+        request["thinking"] = thinking
     return request
 
 
@@ -150,6 +153,7 @@ async def send(client: anthropic.AsyncAnthropic, request: dict[str, Any]) -> Cla
         system=request["system"],
         messages=request["messages"],
         output_config=request.get("output_config", anthropic.omit),
+        thinking=request.get("thinking", anthropic.omit),
     )
     return result_from_message(message)
 
@@ -165,6 +169,7 @@ async def open_stream(
         system=request["system"],
         messages=request["messages"],
         output_config=request.get("output_config", anthropic.omit),
+        thinking=request.get("thinking", anthropic.omit),
     )
     return await manager.__aenter__()
 

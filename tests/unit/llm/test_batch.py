@@ -1,0 +1,183 @@
+"""The Message Batches path: submit, poll and fetch. Replay mode and a fake API. Invented text."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+from anthropic.types import Message
+from anthropic.types.messages import MessageBatchRequestCounts
+from pydantic import BaseModel
+
+from vedic.llm import SpendCapReached, ledger
+from vedic.llm import claude as claude_module
+from vedic.llm.batch import (
+    BatchItem,
+    fetch_batch,
+    load_job,
+    parse_results,
+    poll_batch,
+    submit_batch,
+)
+from vedic.llm.config import model_book
+from vedic.llm.errors import GatewayError
+from vedic.llm.testing import GatewayEnv, register_reply
+
+PROMPT = ("test", 1)
+ITEMS = [
+    BatchItem(key="k1", user="An invented passage about a lamp."),
+    BatchItem(key="k2", user="An invented passage about stones."),
+]
+
+
+@pytest.fixture
+def jobs(gateway_env: GatewayEnv, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    folder = tmp_path / "jobs"
+    monkeypatch.setenv("VEDIC_LLM_JOBS", str(folder))
+    return folder
+
+
+def test_a_batch_key_must_fit_the_api() -> None:
+    with pytest.raises(ValueError):
+        BatchItem(key="has a space", user="x")
+    with pytest.raises(ValueError):
+        BatchItem(key="k" * 65, user="x")
+
+
+async def test_repeated_keys_are_refused(jobs: Path) -> None:
+    with pytest.raises(GatewayError, match="repeat"):
+        await submit_batch("sets", PROMPT, [ITEMS[0], ITEMS[0]])
+
+
+async def test_a_replayed_batch_returns_one_result_per_key(
+    jobs: Path, gateway_env: GatewayEnv
+) -> None:
+    for item, text in zip(ITEMS, ('{"n": 1}', '{"n": 2}'), strict=True):
+        register_reply(
+            gateway_env.recordings,
+            role="sets",
+            prompt=PROMPT,
+            user=item.user,
+            text=text,
+            for_batch=True,
+        )
+    job = await submit_batch("sets", PROMPT, ITEMS)
+    assert (job.status, job.mode) == ("ended", "replay")
+    results = await fetch_batch(job.job_id)
+    assert [(r.key, r.status, r.text) for r in results] == [
+        ("k1", "succeeded", '{"n": 1}'),
+        ("k2", "succeeded", '{"n": 2}'),
+    ]
+    assert load_job(job.job_id).status == "fetched"
+    assert await fetch_batch(job.job_id) == results  # from the saved file
+    assert not gateway_env.ledger.exists()
+
+    class Count(BaseModel):
+        n: int
+
+    assert parse_results(results, Count) == {"k1": Count(n=1), "k2": Count(n=2)}
+
+
+# ---------------------------------------------------------------- a fake API
+
+
+def _message(text: str) -> Message:
+    return Message.model_validate(
+        {
+            "id": "msg_invented",
+            "type": "message",
+            "role": "assistant",
+            "model": "model-h",
+            "content": [{"type": "text", "text": text}],
+            "stop_reason": "end_turn",
+            "stop_sequence": None,
+            "usage": {"input_tokens": 1000, "output_tokens": 200},
+        }
+    )
+
+
+class _Batches:
+    def __init__(self) -> None:
+        self.created: list[Any] = []
+        self.status = "in_progress"
+
+    async def create(self, requests: Any) -> Any:
+        self.created.append(requests)
+        return SimpleNamespace(id="msgbatch_invented1")
+
+    async def retrieve(self, job_id: str) -> Any:
+        counts = MessageBatchRequestCounts(
+            canceled=0, errored=1, expired=0, processing=0, succeeded=1
+        )
+        return SimpleNamespace(processing_status=self.status, request_counts=counts)
+
+    async def results(self, job_id: str) -> Any:
+        async def entries() -> Any:
+            yield SimpleNamespace(
+                custom_id="k1", result=SimpleNamespace(type="succeeded", message=_message("ok"))
+            )
+            error = SimpleNamespace(error=SimpleNamespace(type="invalid_request_error"))
+            yield SimpleNamespace(
+                custom_id="k2", result=SimpleNamespace(type="errored", error=error)
+            )
+
+        return entries()
+
+
+class _Client:
+    def __init__(self, batches: _Batches) -> None:
+        self.messages = SimpleNamespace(batches=batches)
+
+    async def close(self) -> None:
+        return None
+
+
+def _go_live(monkeypatch: pytest.MonkeyPatch) -> _Batches:
+    batches = _Batches()
+    monkeypatch.setenv("VEDIC_LLM_MODE", "live")
+    monkeypatch.setattr(claude_module, "make_client", lambda settings, timeout_s: _Client(batches))
+    return batches
+
+
+async def test_a_live_batch_is_submitted_polled_and_fetched_once(
+    jobs: Path, gateway_env: GatewayEnv, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    batches = _go_live(monkeypatch)
+    job = await submit_batch("sets", PROMPT, ITEMS)
+    assert job.job_id == "msgbatch_invented1"
+    [requests] = batches.created
+    assert [r["custom_id"] for r in requests] == ["k1", "k2"]
+    assert requests[0]["params"]["max_tokens"] == model_book().role("sets").max_tokens
+
+    assert (await poll_batch(job.job_id)).status == "submitted"
+    with pytest.raises(GatewayError, match="not ended"):
+        await fetch_batch(job.job_id)
+    batches.status = "ended"
+    assert (await poll_batch(job.job_id)).status == "ended"
+
+    results = await fetch_batch(job.job_id)
+    assert [(r.key, r.status) for r in results] == [("k1", "succeeded"), ("k2", "errored")]
+    assert results[1].error == "invalid_request_error"
+    haiku = model_book().claude["haiku"]
+    half = (1000 * haiku.usd_in + 200 * haiku.usd_out) * 0.5 / 1_000_000
+    lines = ledger.read(gateway_env.ledger)[0]
+    assert [line.stop_reason for line in lines] == ["batch_submitted", "batch_fetched"]
+    assert lines[1].cost_usd == pytest.approx(half)
+    assert lines[1].items == 2
+
+    await fetch_batch(job.job_id)  # a second fetch reads the file and logs nothing
+    assert len(ledger.read(gateway_env.ledger)[0]) == 2
+    assert load_job(job.job_id).cost_usd == pytest.approx(half)
+
+
+async def test_the_cap_is_checked_against_the_whole_batch_before_it_is_sent(
+    jobs: Path, gateway_env: GatewayEnv, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    batches = _go_live(monkeypatch)
+    many = [BatchItem(key=f"k{n}", user="An invented passage.") for n in range(20_000)]
+    with pytest.raises(SpendCapReached):  # 20,000 x 8,000 output tokens is far above the cap
+        await submit_batch("sets", PROMPT, many)
+    assert batches.created == []
+    assert ledger.read(gateway_env.ledger)[0][-1].status == "cap_refused"

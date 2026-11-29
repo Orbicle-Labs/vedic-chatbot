@@ -79,11 +79,12 @@ def register_reply(
     stop_reason: str = "end_turn",
     input_tokens: int = 0,
     output_tokens: int = 0,
+    for_batch: bool = False,
 ) -> str:
-    """Save the reply that replay mode returns for this exact call, for `complete` and for
-    `stream` alike. Give `text`, or for a cited reply the `documents` and the `segments`.
-    Returns the recording key."""
-    call = claude_call(role, prompt, user, schema, documents)
+    """Save the reply that replay mode returns for this exact call, for `complete`, `stream`
+    and a batch item alike. Give `text`, or for a cited reply the `documents` and the
+    `segments`. Set `for_batch` for a batch role. Returns the recording key."""
+    call = claude_call(role, prompt, user, schema, documents, for_batch=for_batch)
     raw = _raw_segments(segments, documents) if segments is not None else []
     if segments is None and text:
         raw = [RawSegment(text=text)]
