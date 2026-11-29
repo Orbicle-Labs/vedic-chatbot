@@ -33,8 +33,8 @@ EXPECTED_MANTRAS = 20_380  # docs/DATA_SCOPE.md
 def load_mantras() -> tuple[list[MantraText], Counter[str]]:
     """The mantra rows, and the rows left out by reason.
 
-    Some Atharvaveda references carry a paryaya of 0, as in 1/16/0/3. Which mantra_id they get
-    is session A's decision, so they are left out here and counted.
+    Some Atharvaveda references carry a paryaya of 0, as in 1/16/0/3. `vedic.core.ids` keeps
+    the 0 in their mantra_id (session A, aa288b4), so they come in like every other row.
     """
     settings = get_settings()
     tables = load_tables()
@@ -47,9 +47,6 @@ def load_mantras() -> tuple[list[MantraText], Counter[str]]:
             parts = parse_ref(row.cells.get(REF_COLUMN, ""))
             if parts is None:
                 left_out["no_reference"] += 1
-                continue
-            if 0 in parts:
-                left_out["a_part_is_zero"] += 1
                 continue
             text = clean_cell(row.cells.get(columns.text, "")) or clean_cell(
                 row.cells.get(columns.text_accented, "")
@@ -106,7 +103,8 @@ def test_exact_lookup_recall_on_questions_that_quote_sanskrit() -> None:
     loaded = time.perf_counter()
     index = MantraTextIndex(rows)
     built = time.perf_counter()
-    assert len(index) + sum(left_out.values()) == EXPECTED_MANTRAS
+    assert len(index) == EXPECTED_MANTRAS
+    assert not left_out
 
     lines = QUESTIONS.read_text(encoding="utf-8").splitlines()
     questions = [json.loads(line) for line in lines if line.strip()]

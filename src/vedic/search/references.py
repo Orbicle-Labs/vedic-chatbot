@@ -305,7 +305,12 @@ def _valid(veda: Veda, parts: tuple[int, ...]) -> bool:
         return False
     if not 1 <= parts[0] <= _FIRST_MAX[veda]:
         return False
-    return all(1 <= part <= _OTHER_MAX for part in parts[1:])
+    for index, part in enumerate(parts[1:], 1):
+        # A four-part Atharvaveda reference may keep a paryaya of 0, as in vedic.core.ids.
+        lowest = 0 if veda == "atharva" and len(parts) == 4 and index == 2 else 1
+        if not lowest <= part <= _OTHER_MAX:
+            return False
+    return True
 
 
 def _more(scan: str, pos: int, veda: Veda, all_parts: list[tuple[int, ...]]) -> int:

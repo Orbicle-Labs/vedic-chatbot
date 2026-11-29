@@ -167,6 +167,13 @@ class MantraTextIndex:
         key = "/".join([reference.veda, *(str(part) for part in reference.parts)])
         if reference.full and key in self._order:
             return [key]
+        if reference.veda == "atharva" and len(reference.parts) == 3:
+            # The export keeps a paryaya of 0 in some suktas (vedic.core.ids): a typed
+            # 1.16.3 is the mantra atharva/1/16/0/3 when that is the one that exists.
+            kanda, sukta, mantra = reference.parts
+            with_zero = f"atharva/{kanda}/{sukta}/0/{mantra}"
+            if with_zero in self._order:
+                return [with_zero]
         found = self._by_prefix.get(key, [])
         if reference.full and not (reference.veda == "atharva" and len(reference.parts) == 3):
             return []  # a full reference to a mantra that does not exist

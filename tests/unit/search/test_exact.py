@@ -67,6 +67,12 @@ def test_a_hymn_larger_than_the_limit_resolves_to_nothing() -> None:
     assert resolved(small, "Rigveda 10.129") == []
 
 
+def test_three_atharvaveda_numbers_reach_a_mantra_kept_with_paryaya_zero() -> None:
+    with_zero = MantraTextIndex([*MANTRAS, MantraText("atharva/1/16/0/3", "अजगरू तनमी")])
+    assert resolved(with_zero, "AV 1.16.3") == ["atharva/1/16/0/3"]
+    assert resolved(with_zero, "AV 1.16.0.3") == ["atharva/1/16/0/3"]
+
+
 def test_three_atharvaveda_numbers_reach_the_mantras_of_a_paryaya(index: MantraTextIndex) -> None:
     assert resolved(index, "Atharvaveda 8.10.4") == ["atharva/8/10/4/1", "atharva/8/10/4/2"]
 
