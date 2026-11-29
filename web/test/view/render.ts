@@ -5,6 +5,10 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
+import { AdminApp } from '../../src/admin/AdminApp.tsx';
+import { NumbersBody } from '../../src/admin/NumbersScreen.tsx';
+import { ItemBody } from '../../src/admin/ReviewScreen.tsx';
+import type { ItemDetail, Numbers } from '../../src/admin/types.ts';
 import { App } from '../../src/App.tsx';
 import { AnswerCard } from '../../src/components/AnswerCard.tsx';
 import { LangContext } from '../../src/i18n.tsx';
@@ -31,4 +35,16 @@ export function renderCard(view: AnswerView, options: CardOptions = {}): string 
 
 export function renderApp(): string {
   return renderToStaticMarkup(createElement(App));
+}
+
+export function renderAdmin(): string {
+  return renderToStaticMarkup(createElement(AdminApp));
+}
+
+export function renderItem(item: ItemDetail, saved: string | null = null): string {
+  return renderToStaticMarkup(createElement(ItemBody, { item, saved, onApprove: async () => {}, onRetire: async () => {} }));
+}
+
+export function renderNumbers(numbers: Numbers): string {
+  return renderToStaticMarkup(createElement(NumbersBody, { numbers }));
 }

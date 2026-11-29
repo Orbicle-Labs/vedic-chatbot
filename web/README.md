@@ -14,6 +14,8 @@ npm run fake         the fake API on http://127.0.0.1:5180
 npm run dev          the page on http://127.0.0.1:5173, talking to the fake API
 ```
 
+The admin page, with the review screen and the page of numbers, is `http://127.0.0.1:5173/admin.html`. The fake API's admin token is `fake-admin-token`. The real tokens live only in the keys file outside the repo (#101). The admin page is its own build entry, so none of its code ships with the chat page.
+
 To talk to session D's real API instead, start it (`uv run poe api`) and run the page with `VEDIC_WEB_API=http://127.0.0.1:8000 npm run dev`.
 
 The fake API replays the recorded streams in `../tests/fixtures`, which session D writes with `uv run python -m vedic.api.demo`. To see one ending, put its name as a word in the question, for example `show deep`, `clarify`, `list`, `declined_related`, `passages`, `error_after_sentences`. A question with no name replays the full answer. The word `busy` gives the API's 429, and `paused` its 503.
@@ -40,6 +42,7 @@ npm run build        type check, then the static files in web/dist
 | `src/stream/answer.ts` | Folds the events into what the page shows: progress lines, sentences with their markers, parts, references, related mantras, lists, passages, the fixed text |
 | `src/strings.ts` | The one translations file: every text of the interface in English and Hindi, by key. Stage lines, error and limit messages, labels |
 | `src/i18n.tsx` | The interface language for the components: a context and the `useT` hook |
-| `src/components` | The question box and the answer card (`docs/ANSWER_LAYOUT.md`) |
-| `fake` | The fake API |
+| `src/components` | The question box, the answer card (`docs/ANSWER_LAYOUT.md`) and the report form |
+| `src/admin` | The admin page: the review screen (X2.1) and the page of numbers (X4.1), on the API agreed with D on #101 |
+| `fake` | The fake API: the recorded streams, `/v1/report`, and the review and numbers endpoints with invented items |
 | `test` | `*.test.ts`, run by Node. `test/view` renders the components through Vite |

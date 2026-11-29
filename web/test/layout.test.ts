@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 const CSS = readFileSync(new URL('../src/app.css', import.meta.url), 'utf-8');
+const ADMIN_CSS = readFileSync(new URL('../src/admin/admin.css', import.meta.url), 'utf-8');
 const ROOT_PX = 16;
 const NARROW_PX = 360 - 2 * 16;
 
@@ -42,15 +43,25 @@ function pixels(value: string): number | null {
 }
 
 test('on a narrow screen no rule sets a fixed width wider than the space between the gutters', () => {
-  const rules = narrowRules(CSS);
-  const found = [...rules.matchAll(/(?<![-\w])(width|min-width|flex-basis)\s*:\s*([^;]+);/g)];
-  assert.ok(found.length > 0);
-  for (const [, property, value] of found) {
-    const px = pixels(value ?? '');
-    if (px !== null) {
-      assert.ok(px <= NARROW_PX, `${property}: ${value} is wider than ${NARROW_PX}px`);
+  for (const [name, css] of [
+    ['app.css', CSS],
+    ['admin.css', ADMIN_CSS],
+  ] as const) {
+    const rules = narrowRules(css);
+    const found = [...rules.matchAll(/(?<![-\w])(width|min-width|flex-basis)\s*:\s*([^;]+);/g)];
+    assert.ok(found.length > 0, name);
+    for (const [, property, value] of found) {
+      const px = pixels(value ?? '');
+      if (px !== null) {
+        assert.ok(px <= NARROW_PX, `${name} ${property}: ${value} is wider than ${NARROW_PX}px`);
+      }
     }
   }
+});
+
+test('the admin tables and the chart scroll inside their own box on a narrow screen', () => {
+  assert.match(ADMIN_CSS, /\.table-wrap\s*\{[^}]*overflow-x:\s*auto/);
+  assert.match(ADMIN_CSS, /\.chart\s*\{[^}]*overflow-x:\s*auto/);
 });
 
 test('the page keeps a 16px gutter and lets long words break', () => {

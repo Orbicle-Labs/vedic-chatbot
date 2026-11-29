@@ -11,10 +11,13 @@ import { createServer } from 'node:http';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { setTimeout as sleep } from 'node:timers/promises';
 
+import { createAdminStore, handleAdmin } from './admin.ts';
+import type { AdminStore } from './admin.ts';
+import { jsonObject, readBody, sendJson } from './http.ts';
+
 export const FIXTURES = new URL('../../tests/fixtures/', import.meta.url);
 export const DEFAULT_STREAM = 'answer';
 export const MAX_QUESTION_CHARS = 1000; // ARCHITECTURE 11, as the API checks it
-const MAX_BODY_BYTES = 16_384;
 const SESSION_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 export interface RecordedEvent {
@@ -70,48 +73,10 @@ export interface FakeOptions {
   delayScale?: number; // 0 in the tests
 }
 
-function sendJson(
-  res: ServerResponse,
-  status: number,
-  body: unknown,
-  headers: Record<string, string> = {},
-): void {
-  res.writeHead(status, { 'Content-Type': 'application/json', ...headers });
-  res.end(JSON.stringify(body));
-}
-
-async function readBody(req: IncomingMessage): Promise<string | null> {
-  const chunks: Buffer[] = [];
-  let size = 0;
-  for await (const chunk of req) {
-    const buffer = chunk as Buffer;
-    size += buffer.length;
-    if (size > MAX_BODY_BYTES) {
-      return null;
-    }
-    chunks.push(buffer);
-  }
-  return Buffer.concat(chunks).toString('utf-8');
-}
-
 interface Question {
   question: string;
   sessionId: string | null;
   detailed: boolean;
-}
-
-function jsonObject(text: string | null): Record<string, unknown> | null {
-  if (text === null) {
-    return null;
-  }
-  try {
-    const body: unknown = JSON.parse(text);
-    return typeof body === 'object' && body !== null && !Array.isArray(body)
-      ? (body as Record<string, unknown>)
-      : null;
-  } catch {
-    return null;
-  }
 }
 
 function sessionOf(value: unknown): string | null | undefined {
@@ -252,10 +217,12 @@ async function handleReport(req: IncomingMessage, res: ServerResponse, reports: 
 
 export interface FakeServer extends Server {
   reports: StoredReport[]; // what POST /v1/report stored, for the tests
+  admin: AdminStore; // the review items, changed by approve and retire
 }
 
 export function createFakeServer(options: FakeOptions): FakeServer {
   const reports: StoredReport[] = [];
+  const admin = createAdminStore(options.streams);
   const server = createServer((req, res) => {
     const path = (req.url ?? '/').split('?')[0];
     if (req.method === 'GET' && path === '/healthz') {
@@ -280,7 +247,17 @@ export function createFakeServer(options: FakeOptions): FakeServer {
       });
       return;
     }
-    sendJson(res, 404, { detail: 'Not found.' });
+    handleAdmin(req, res, admin)
+      .then((handled) => {
+        if (!handled) {
+          sendJson(res, 404, { detail: 'Not found.' });
+        }
+      })
+      .catch(() => {
+        if (!res.headersSent) {
+          sendJson(res, 500, { detail: 'The fake server failed.' });
+        }
+      });
   });
-  return Object.assign(server, { reports });
+  return Object.assign(server, { reports, admin });
 }
