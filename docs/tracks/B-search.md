@@ -127,6 +127,8 @@ named A.
 - **B1.5 wired** (61d0cca): `vedic.search.store.DbPassageStore` over A's `vedic.db.lib_read` (3e87af8), `vedic.search.build.build_search(scope)` (exact always, keyword when built, dense only on request and off while #12 holds), and `vedic index keyword|load`. Told C on #33.
 - **Landing #35** opened for A's NEED (C's read functions, #30) and B1.5. The check passed (878). B cross-checked A up to 469807c. Its merge waits for A's cross-check, CI, and the lead's approval of the prompt (#36).
 
+- **Phase 1 ends on this laptop** (#31). A sent `PHASE-DONE 1`: A1.1 to A1.5 ticked, A1.6 parked on #34, A1.7 parked on #38. B's own tasks: B1.3 and B1.4 ticked; B1.1, B1.2 and B1.6 parked on #12; B1.5 done in code, waiting for the mini library (#34), C's review (#33) and C's call. The last landing is #35, with A's last commits (5e4df88, bc14c0f, 840a078) pushed into it. B cross-checked them: model calls only through the gateway, `vedic gen sets` follows the `--max-usd` contract, `terms.py` holds stop-word lists and generic vocabulary, not library text. No phase 2 work starts until the lead says so.
+
 #### Needs the lead
 
 - #36: approve pull request #35, because it carries the Data laptop's prompt `prompts/select/v1.md` (`.claude/rules/prompts.md`). Session C's review is asked on #33.
