@@ -74,10 +74,21 @@ async def live_pipeline(
         services = dataclasses.replace(services, attribution=cast(Attribution, attribution))
 
     async def pipeline(
-        question: str, request_id: str, earlier: Sequence[Turn] = (), mode: Mode = "normal"
+        question: str,
+        request_id: str,
+        earlier: Sequence[Turn] = (),
+        mode: Mode = "normal",
+        may_pay: bool = True,
+        detailed: bool = False,
     ) -> AsyncIterator[Any]:
         async for event in answer_question(
-            question, request_id=request_id, services=services, earlier=earlier, mode=mode
+            question,
+            request_id=request_id,
+            services=services,
+            earlier=earlier,
+            mode=mode,
+            may_pay=may_pay,
+            detailed=detailed,
         ):
             yield event
 

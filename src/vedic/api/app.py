@@ -52,7 +52,14 @@ class Pipeline(Protocol):
     """(question, request ID, earlier turns of the session, operating mode) -> the events."""
 
     def __call__(
-        self, question: str, request_id: str, earlier: Sequence[Turn] = (), *, mode: Mode = ...
+        self,
+        question: str,
+        request_id: str,
+        earlier: Sequence[Turn] = (),
+        *,
+        mode: Mode = ...,
+        may_pay: bool = ...,
+        detailed: bool = ...,
     ) -> AsyncIterator[Any]: ...
 
 
@@ -84,6 +91,7 @@ class AskRequest(BaseModel):
 
     question: str = Field(min_length=1, max_length=MAX_QUESTION_CHARS)
     session_id: str | None = Field(default=None, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
+    detailed: bool = False  # the page's "Detailed answer" button: the deep path for this question
 
 
 class ReportRequest(BaseModel):
@@ -116,7 +124,9 @@ async def ask(request: Request, body: AskRequest | None = None) -> JSONResponse 
     if body is None or not body.question.strip():
         return JSONResponse(status_code=422, content={"detail": "A question is needed."})
 
-    mode = request.app.state.mode()
+    reader = request.app.state.mode
+    mode = reader()
+    may_pay = not getattr(reader, "capped", False)  # False only when the daily cap is reached
     if mode == "off":  # the service is switched off: no question goes on
         return JSONResponse(
             status_code=503,
@@ -141,13 +151,16 @@ async def ask(request: Request, body: AskRequest | None = None) -> JSONResponse 
             headers={"Retry-After": str(refusal.retry_after_s)},
         )
     question = body.question
+    detailed = body.detailed
     turns: SessionTurns = request.app.state.turns
     earlier = turns.earlier(session_id)
 
     async def events() -> AsyncIterator[str]:
         shown: list[str] = []
         try:
-            async for event in pipeline(question, request_id, earlier, mode=mode):
+            async for event in pipeline(
+                question, request_id, earlier, mode=mode, may_pay=may_pay, detailed=detailed
+            ):
                 kind = getattr(event, "kind", None)
                 if kind in ("done", "error"):
                     record = getattr(event, "record", None)
