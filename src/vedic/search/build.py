@@ -61,8 +61,14 @@ class SearchService:
 
 
 async def build_search(
-    scope: Scope, *, qdrant: AsyncQdrantClient | None = None, dense: bool = False
+    scope: Scope,
+    *,
+    qdrant: AsyncQdrantClient | None = None,
+    dense: bool = False,
+    settings: RetrieverSettings | None = None,
 ) -> SearchService:
+    """The wired search of a scope. `settings` replaces config/pipeline.yaml's for a measured
+    run; `service.retriever.with_settings` makes such a copy without building again."""
     arms: list[SearchArm] = [ExactMantraArm(await asyncio.to_thread(exact_index, scope))]
     keyword = load_indexes(indexes_root(scope))
     if keyword:
@@ -72,7 +78,7 @@ async def build_search(
     alias = dense_alias(scope)
     if dense and qdrant is not None and await qdrant.collection_exists(alias):
         arms.append(DensePassageArm(qdrant, GeminiEmbedder(pipeline_dim()), alias))
-    settings = RetrieverSettings.from_pipeline()
+    settings = settings or RetrieverSettings.from_pipeline()
     retriever = PipelineRetriever(arms, DbPassageStore(scope), settings)
     used = tuple(arm.name for arm in arms if arm.name in settings.weights)
     return SearchService(retriever, HaikuSelector(), used)

@@ -46,9 +46,15 @@ def store_dir(experiment: str | None = None) -> Path:
     return root / "sets-experiments" / experiment
 
 
-def searched_ids(conn: Connection) -> list[str]:
-    p = lib.passages
-    return list(conn.execute(select(p.c.passage_id).where(p.c.searched)).scalars())
+def searched_ids(conn: Connection, scope: str = "full") -> list[str]:
+    """Every searched passage, or with scope `mini` those of the mini library's mantras."""
+    p, m = lib.passages, lib.mantras
+    stmt = select(p.c.passage_id).where(p.c.searched)
+    if scope == "mini":
+        stmt = stmt.join(m, m.c.mantra_id == p.c.mantra_id).where(m.c.in_mini)
+    elif scope != "full":
+        raise ValueError(f"scope must be 'mini' or 'full', not {scope!r}")
+    return list(conn.execute(stmt).scalars())
 
 
 def load_passages(conn: Connection, passage_ids: Sequence[str]) -> list[PassageForSets]:

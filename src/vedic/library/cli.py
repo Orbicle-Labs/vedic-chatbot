@@ -13,6 +13,7 @@ import typer
 
 from vedic.core.config import get_settings
 from vedic.core.database import get_engine
+from vedic.knowledge.meanings_run import run_meanings, write_samples
 from vedic.library.build import fingerprint as fingerprint_of
 from vedic.library.build import run_passages
 from vedic.library.ingest import Scope, run_ingest
@@ -60,6 +61,22 @@ def words() -> None:
     )
 
 
+@app.command()
+def meanings() -> None:
+    """Build the word-meaning dictionary, `kb.word_meanings`, with the parser profiles of
+    `vedic.knowledge.dictionary` (task A2.2). Rules only. Prints counts only."""
+    for counts in run_meanings(get_engine()):
+        typer.echo(counts.line())
+
+
+@app.command("meanings-sample")
+def meanings_sample() -> None:
+    """Write one sheet per profile, 300 entries in a fixed random order, for the person who
+    checks the dictionary. The sheets quote the commentaries, so they stay in vedic-local."""
+    for path in write_samples(get_engine()):
+        typer.echo(f"wrote {path}")
+
+
 def _library(scope: str) -> Literal["full", "mini"]:
     if scope not in ("full", "mini"):
         raise typer.BadParameter("scope is full or mini")
@@ -70,8 +87,9 @@ def _library(scope: str) -> Literal["full", "mini"]:
 def build(
     scope: Annotated[str, typer.Option(help="full: the whole export. mini: the C2 test corpus.")],
 ) -> None:
-    """Build the library from the Excel export: ingest, then passages, then the fingerprint.
-    Mini stores only the mini-library mantras' Hindi, Sanskrit and English records."""
+    """Build the library from the Excel export: ingest, then passages, then the pada word
+    index, then the fingerprint. Mini stores only the mini-library mantras' Hindi, Sanskrit
+    and English records; the word index always holds every mantra."""
     library = _library(scope)
     search_scope = Scope.from_config()
     summary = run_ingest(
@@ -80,6 +98,7 @@ def build(
     for line in summary.lines():
         typer.echo(line)
     passages()
+    words()
     typer.echo(fingerprint_of(get_engine(), library))
 
 

@@ -6,12 +6,16 @@ ARCHITECTURE 7.3 and 7.4. The steps:
    An arm that fails is logged and left out; the others still count.
 2. `fuse_mantras` ranks the mantras: per arm the best rank of any hit on a mantra, summed as
    weight / (k + rank). The top mantras go forward (12).
-3. The pool, up to 80 passages:
-   - the passages hit directly, mantra by mantra in fused order, best rank first;
-   - then the other commentaries of the same mantras, the user's language first, taken one
-     mantra at a time in turn, so the first mantra cannot fill the pool alone.
-   The twin work and the same-text mantra (steps 2 and 4 of 7.4) are switched off in pipeline
-   version 0 (`pool.add_twins`, `pool.add_group_mantras`) and come with task B2.3.
+3. The pool, up to 80 passages, in the order of ARCHITECTURE 7.4:
+   1. the passages hit directly, mantra by mantra in fused order, best rank first;
+   2. with `pool.add_twins`: each hit passage's twin, the same author's Sanskrit or Hindi work
+      on the same mantra (B2.3);
+   3. the other commentaries of the same mantras, the user's language first, taken one mantra
+      at a time in turn, so the first mantra cannot fill the pool alone;
+   4. with `pool.add_group_mantras`: the commentaries of each top mantra's same-text mantras in
+      another Veda, the same way, with the fused score of the mantra that brought them in.
+      Their reason is `same_mantra`, for the text is the same (B2.3).
+   Both switches stay off until test E4 decides.
 
 Passages come from a `PassageStore`, which reads session A's tables.
 """
@@ -42,6 +46,14 @@ class PassageStore(Protocol):
         """The searched passages of each mantra, in work and record order."""
         ...
 
+    async def twins(self, passage_ids: Sequence[str]) -> dict[str, list[Passage]]:
+        """For each passage, the searched passages of its twin work on the same mantra."""
+        ...
+
+    async def same_text_mantras(self, mantra_ids: Sequence[str]) -> dict[str, list[str]]:
+        """For each mantra, the other mantras with the same text, in any Veda."""
+        ...
+
 
 @dataclass(frozen=True)
 class RetrieverSettings:
@@ -50,17 +62,22 @@ class RetrieverSettings:
     rrf_k: int = RRF_K
     top_mantras: int = 12
     max_passages: int = 80
+    add_twins: bool = False
+    add_group_mantras: bool = False
 
     @classmethod
     def from_pipeline(cls, pipeline: Mapping[str, Any] | None = None) -> RetrieverSettings:
         config = dict(pipeline) if pipeline is not None else load_config("pipeline")
         arms = {name: spec for name, spec in config["arms"].items() if spec.get("enabled")}
+        pool = config["pool"]
         return cls(
             weights={name: float(spec["weight"]) for name, spec in arms.items()},
             k={name: int(spec["k"]) for name, spec in arms.items()},
             rrf_k=int(config["fusion"]["k"]),
             top_mantras=int(config["fusion"]["top_mantras"]),
-            max_passages=int(config["pool"]["max_passages"]),
+            max_passages=int(pool["max_passages"]),
+            add_twins=bool(pool.get("add_twins", False)),
+            add_group_mantras=bool(pool.get("add_group_mantras", False)),
         )
 
 
@@ -72,6 +89,7 @@ class _PoolEntry:
     passage: Passage
     reason: Reason
     arms: set[str] = field(default_factory=set)
+    score: float = 0.0  # the fused score of the mantra that brought the passage in
 
 
 class PipelineRetriever:
@@ -80,9 +98,19 @@ class PipelineRetriever:
     def __init__(
         self, arms: Sequence[SearchArm], store: PassageStore, settings: RetrieverSettings
     ) -> None:
+        self._wired = list(arms)  # every arm given, so a copy can enable one that is off here
         self._arms = [arm for arm in arms if arm.name in settings.weights]
         self._store = store
         self._settings = settings
+
+    @property
+    def settings(self) -> RetrieverSettings:
+        return self._settings
+
+    def with_settings(self, settings: RetrieverSettings) -> PipelineRetriever:
+        """A copy over the same arms and store with other settings, for a measured run such
+        as a smaller pool (#102) or the pool switches (E4). This retriever is unchanged."""
+        return PipelineRetriever(self._wired, self._store, settings)
 
     async def retrieve(self, understanding: Understanding) -> list[Candidate]:
         hits = await self._search(understanding)
@@ -131,36 +159,79 @@ class PipelineRetriever:
         found = await self._store.passages(hit_ids)
         for passage_id in hit_ids:
             if passage_id in found:
-                pool[passage_id] = _PoolEntry(found[passage_id], "hit", arms_of[passage_id])
+                passage = found[passage_id]
+                pool[passage_id] = _PoolEntry(
+                    passage, "hit", arms_of[passage_id], score[passage.mantra_id]
+                )
+
+        # 2. The twin work's passage on the same mantra, for each hit passage in pool order.
+        if self._settings.add_twins and pool and len(pool) < limit:
+            twins = await self._store.twins(list(pool))
+            for passage_id in list(pool):
+                for twin in twins.get(passage_id, []):
+                    if len(pool) < limit and twin.passage_id not in pool:
+                        entry = pool[passage_id]
+                        pool[twin.passage_id] = _PoolEntry(
+                            twin, "twin", set(entry.arms), entry.score
+                        )
 
         # 3. Other commentaries of the same mantras, one mantra at a time in turn.
         if len(pool) < limit:
-            by_mantra = await self._store.passages_of_mantras([m.mantra_id for m in mantras])
-            queues = [
-                [
-                    p
-                    for p in _language_first(by_mantra.get(m.mantra_id, []), user_language)
-                    if p.passage_id not in pool
-                ]
-                for m in mantras
-            ]
-            while len(pool) < limit and any(queues):
-                for queue in queues:
-                    if queue and len(pool) < limit:
-                        passage = queue.pop(0)
-                        if passage.passage_id not in pool:
-                            arms = mantra_arms.get(passage.mantra_id, set())
-                            pool[passage.passage_id] = _PoolEntry(passage, "same_mantra", arms)
+            top = [m.mantra_id for m in mantras]
+            by_mantra = await self._store.passages_of_mantras(top)
+            sources = [(m, by_mantra.get(m, [])) for m in top]
+            _take_in_turn(pool, limit, sources, user_language, score, mantra_arms)
+
+        # 4. Commentaries of the same-text mantras in another Veda, the same way.
+        if self._settings.add_group_mantras and len(pool) < limit:
+            top = [m.mantra_id for m in mantras]
+            groups = await self._store.same_text_mantras(top)
+            seen = set(top)
+            others: list[tuple[str, str]] = []  # (the other mantra, the top mantra it is for)
+            for mantra_id in top:
+                for other in groups.get(mantra_id, []):
+                    if other not in seen:
+                        seen.add(other)
+                        others.append((other, mantra_id))
+            if others:
+                by_other = await self._store.passages_of_mantras([o for o, _ in others])
+                sources = [(origin, by_other.get(o, [])) for o, origin in others]
+                _take_in_turn(pool, limit, sources, user_language, score, mantra_arms)
 
         return [
             Candidate(
                 passage=entry.passage,
-                fused_score=score.get(entry.passage.mantra_id, 0.0),
+                fused_score=entry.score,
                 arms=sorted(entry.arms),
                 reason=entry.reason,
             )
             for entry in pool.values()
         ]
+
+
+def _take_in_turn(
+    pool: dict[str, _PoolEntry],
+    limit: int,
+    sources: Sequence[tuple[str, Sequence[Passage]]],
+    user_language: str,
+    score: Mapping[str, float],
+    mantra_arms: Mapping[str, set[str]],
+) -> None:
+    """Add passages to the pool one source at a time in turn, the user's language first in
+    each, until the pool is full. A source is (the top mantra it counts for, its passages)."""
+    queues = [
+        (origin, [p for p in _language_first(passages, user_language) if p.passage_id not in pool])
+        for origin, passages in sources
+    ]
+    while len(pool) < limit and any(queue for _, queue in queues):
+        for origin, queue in queues:
+            if queue and len(pool) < limit:
+                passage = queue.pop(0)
+                if passage.passage_id not in pool:
+                    arms = set(mantra_arms.get(origin, set()))
+                    pool[passage.passage_id] = _PoolEntry(
+                        passage, "same_mantra", arms, score.get(origin, 0.0)
+                    )
 
 
 def _language_first(passages: Sequence[Passage], language: str) -> list[Passage]:

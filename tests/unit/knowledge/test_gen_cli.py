@@ -35,7 +35,9 @@ class _Engine:
 @pytest.fixture(autouse=True)
 def _no_database(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(cli, "get_engine", lambda: _Engine())
-    monkeypatch.setattr(sets_run, "searched_ids", lambda conn: [p.passage_id for p in PASSAGES])
+    monkeypatch.setattr(
+        sets_run, "searched_ids", lambda conn, scope="full": [p.passage_id for p in PASSAGES]
+    )
     monkeypatch.setattr(
         sets_run,
         "load_passages",
@@ -125,3 +127,16 @@ def test_an_experiment_name_must_be_plain() -> None:
     result = _run("--max-usd", "0", "--experiment", "../sets")
     assert result.exit_code == 2
     assert "small letters, digits and hyphens" in result.output
+
+
+def test_the_mini_scope_reaches_the_passage_read(monkeypatch: pytest.MonkeyPatch) -> None:
+    scopes: list[str] = []
+
+    def searched(conn: object, scope: str = "full") -> list[str]:
+        scopes.append(scope)
+        return [p.passage_id for p in PASSAGES[:1]]
+
+    monkeypatch.setattr(sets_run, "searched_ids", searched)
+    result = _run("--max-usd", "0", "--pilot", "0", "--scope", "mini")
+    assert result.exit_code == 0, result.output
+    assert scopes == ["mini"] and "Items: 1" in result.output
