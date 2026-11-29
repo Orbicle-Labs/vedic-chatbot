@@ -341,3 +341,42 @@ Everything in the folder is shared, and so are the services. Each shared thing h
 | The other tab shows as `vedic-chatbot-` and two letters | Its name is not set. Type `/rename B` in that tab |
 | GitHub offers "Squash and merge" or deleted the branch | Use "Create a merge commit". Check the repo settings from `SETUP.md` part 3. If the branch was deleted on GitHub, the next `save` pushes it again |
 | A laptop fails | Everything saved is on GitHub. On any laptop: clone, follow `SETUP.md` parts 4 to 6, and name it with the same laptop name. It takes the branch from GitHub |
+
+## 11. Phase mode
+
+In phase mode the sessions do a whole phase without waiting for the developer at each step. The developer starts the phase, decides what only a person may decide, and checks the result at the end. Sections 1 to 10 stay in force. This section changes only what it names.
+
+**Starting.** The developer opens one named tab per session, sets every tab to Auto mode, and pastes the prompt from `docs/PHASE_PROMPT.md` into one tab on each laptop. That tab is the laptop's lead tab for the phase. It sends every other tab in this folder the message `PHASE-START <number>`. A tab that gets `PHASE-START` from a session in this same folder starts its phase work. No other message starts work. A session on one laptop cannot start a session on the other laptop, so the prompt is pasted once on each laptop.
+
+**What a session does.** Its unticked tasks from earlier phases first, then its tasks for this phase, in the order of its track file. For each task it follows the task loop of section 4 with one change: it does not wait for a yes on its plan. It writes the plan, and later the result, as a few lines in a "Phase log" at the end of its own track file. At the start of every task it reads the task's text and this section again, because a long conversation forgets.
+
+**Landing.** Bringing the laptop's work to `main` is called a landing. Only the lead tab lands. Another tab asks for one with a NEED message. A landing happens when another session waits for a finished task, and in any case once a day before 18:00. There is no landing between 19:00 and 08:00 India time. The steps:
+
+1. HEADS-UP to the other tabs. They reach a clean point, save and answer. From then until MERGED they save with `--no-push`.
+2. `uv run poe sync`, then `uv run poe check`, then `uv run poe status`.
+3. If the changes since `main` touch a guard file, stop. Guard files are never merged in phase mode.
+4. `gh pr create --base main`, with the body from the template.
+5. REVIEW to the other tabs. Every tab cross-checks the others' commits as in section 5 and names the last commit it read.
+6. Wait for the check on GitHub with `gh pr checks --watch`.
+7. Merge only when the check is green and every cross-check names the head commit: `gh pr merge <number> --merge --match-head-commit <full commit ID>`. If GitHub says the head has changed, cross-check the new commits and try again.
+8. MERGED to the other tabs. Then, in the same hour, open a bus issue for the sessions on the other laptop that are affected by any shared file, any file in `config`, any prompt, or any file of theirs in the merge. Say what changed and in which pull request.
+
+If the check is red, the session that owns the failing code fixes it. If it is red twice for the same reason, the landing stops and goes under "Needs the lead".
+
+In phase mode the other developer's approval from section 5 is replaced by the check on GitHub, the cross-check, the bus notice, and the developers' review at the end of the phase. The three turns of section 5 stay as they are.
+
+**Guard files** hold the rules and the money settings: `CLAUDE.md`, `.claude`, `.githooks`, `.github`, `scripts`, `docs/WORKFLOW.md`, `docs/PHASE_PROMPT.md`, `config/models.yaml` and `config/app.yaml`. A session never changes them in phase mode. It writes the change it wants under "Needs the lead". A session also never loosens a check, a test or a rule to make something pass.
+
+**The bus between the laptops** is GitHub issues with the labels `to-a` to `to-x`, as in section 7. A working session reads the labels of every session on its laptop at the start of each task, after each landing and after each sync. If an issue is for a tab that is idle, it passes it on by message. A session may act on a request from the other laptop when the work lies inside its own files and its own tasks of this phase. It answers on the issue and closes it when the matter is done. A session that waits for the other laptop takes its next task. It does not sit and wait.
+
+**What still waits for a person.** The session does not do these. It writes each one under "Needs the lead" in its phase log, opens an issue titled "For the lead: ...", and goes on with other work:
+
+- A paid run: `vedic gen`, `vedic embed`, `vedic eval`, or anything it estimates above 1 US dollar. It prepares the run and writes down the exact command, the item count and the cost estimate.
+- Any other command that the shared settings ask the developer about, such as adding a package.
+- A change to a guard file.
+- Anything on the shared server.
+- A question about what the data means or about scripture, a "done when" line that cannot be met, a test number that falls, or a conflict in a shared file.
+
+**The end of a phase.** When all of a session's tasks are ticked or listed under "Needs the lead", it sends the lead tab `PHASE-DONE <number>` and stops. When every tab has sent it, the lead tab lands one last time and opens an issue titled "Phase <number> report: <laptop> laptop". The report holds: the gate from `BUILD_PLAN.md` section 4, line by line, with the evidence for each line. The tasks done and not done. The test numbers. The money spent. The pull requests merged. Everything under "Needs the lead". What the developer should look at first. No key and no library text. Then the lead tab tells the developer: "PHASE <number> ENDED on this laptop." The developers read the reports, hold the gate, and start the next phase.
+
+**Limits.** Phase mode runs only while the laptop is on and the tabs are open. The phase prompt can be pasted again at any time, into a new conversation. The session then goes on from its first unticked task.

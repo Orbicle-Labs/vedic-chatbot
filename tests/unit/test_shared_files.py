@@ -81,18 +81,17 @@ def test_shared_claude_code_settings_keep_their_guards() -> None:
             assert f"{shell}({sweeping})" in deny
         for destructive in ("git stash*", "git clean*", "git rebase*", "git reset --hard*"):
             assert f"{shell}({destructive})" in deny
-        for needs_a_yes in (
-            "gh pr create *",
-            "gh pr merge *",
-            "uv run vedic gen *",
-            "uv run poe sync",
-            "uv run poe fmt",
-            "uv sync",
-            "git switch *",
-        ):
+        for needs_a_yes in ("uv run vedic gen *", "uv run poe fmt", "uv sync", "git switch *"):
             assert f"{shell}({needs_a_yes})" in ask
         for routine in ("uv run poe save *", "uv run poe mine *", "uv run poe status"):
             assert f"{shell}({routine})" in allow
+        # phase mode: the lead tab lands the laptop's work, in one exact form only
+        for landing in ("uv run poe sync", "gh pr create *"):
+            assert f"{shell}({landing})" in allow
+        assert f"{shell}(gh pr merge * --merge --match-head-commit *)" in allow
+        assert f"{shell}(gh pr merge *)" not in allow
+        for never in ("gh pr merge * --squash*", "gh pr merge * --delete-branch*"):
+            assert f"{shell}({never})" in deny
     assert not (deny & allow) and not (ask & allow) and not (deny & ask)
     assert settings["isolatePeerMachines"] is True
     assert rules["additionalDirectories"] == ["../vedic-local"]

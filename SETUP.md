@@ -225,8 +225,8 @@ What the shared settings in `.claude/settings.json` do:
 
 | Rule | Effect |
 |---|---|
-| Allow | Checks, tests, `doctor`, `status`, `mine`, `save`, `review`, reading Git, adding and committing files by name, pushing the laptop's branch, and reading or commenting on pull requests and issues run without asking |
-| Ask | A sync, opening or merging a pull request, the paid command groups (`vedic gen`, `vedic embed`, `vedic eval`), migrations, starting or stopping the services, dependency changes, switching branches, and Git commands that change files in the folder always ask you first |
+| Allow | Checks, tests, `doctor`, `status`, `mine`, `save`, `review`, a sync, a local migration, reading Git, adding and committing files by name, pushing the laptop's branch, opening a pull request, merging one in the exact form that phase mode uses, and reading or commenting on pull requests and issues run without asking |
+| Ask | The paid command groups (`vedic gen`, `vedic embed`, `vedic eval`), `alembic` commands, starting or stopping the services, dependency changes, switching branches, and Git commands that change files in the folder always ask you first |
 | Deny | Reading any `.env` file or anything in `vedic-secrets`, any command that names `vedic-secrets`, editing the Excel files, pushing to `main`, forced pushes, skipping the hooks, creating a worktree, and every command that would sweep up or throw away the other tab's work: `git add -A`, `git add .`, `git commit -a`, `git commit --amend`, `git stash`, `git reset --hard`, `git clean`, `git rebase`, and a formatter on the whole repo |
 
 The rules are written for both shells Claude Code can use on Windows, Bash and PowerShell. A message can never leave the laptop without your approval.
