@@ -32,7 +32,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 
 - [ ] PARKED #12 **B1.1 Gemini embedder.** Single and batch calls through the gateway, run with the command `vedic embed`. Every vector is requested at 3,072 dimensions and archived in `../vedic-local/work/vectors`, keyed by text hash, model and format. *Done when:* embedding the mini library twice costs money once, and our own shortened vector matches the API's vector at that size on 20 texts.
 - [ ] **B1.2 Qdrant.** Collections with aliases, cosine distance, 8-bit quantization with rescoring, payload indexes on mantra, work, language and Veda. *Done when:* `vedic index load --collection passages --scope mini` works from the archive with no paid call.
-- [ ] **B1.3 Keyword indexes.** One for Devanagari text, one for English, routed by the script of each question form. *Done when:* a Devanagari form never searches the English index.
+- [x] **B1.3 Keyword indexes.** One for Devanagari text, one for English, routed by the script of each question form. *Done when:* a Devanagari form never searches the English index.
 - [x] **B1.4 Exact lookup.** A reference parser for all four Vedas in Hindi, English and Roman forms, with Devanagari digits. Then pasted mantra text: exact key match, then near match over mantra and pada text. *Done when:* 200 invented reference strings parse correctly, and mantra recall is reported for the questions that quote Sanskrit words.
 - [ ] **B1.5 Retriever and selector.** Arms run in parallel on the three forms. Fusion at mantra level. The pool. The Haiku selector with a fixed output shape. *Done when:* it is on `main`, and session C calls `retrieve` and `select` on the Answer laptop's mini library.
 - [ ] **B1.6 Baseline numbers.** Run the regression set on the mini library, then on the full library. *Done when:* the numbers are in `docs/experiments/baseline.md` next to the C2 figures for bge-m3 (mantra recall at 10 of 0.74 on the test corpus, and 0.50 to 0.52 on the full library).
@@ -116,6 +116,7 @@ named A.
   - Builds under `../vedic-local/work/indexes/<scope>/kw_<script>/<build>/` with a manifest (tokenizer version, parameters, count, fingerprint of the passage IDs), switched by writing `current.json` atomically, loaded with mmap.
   - `KeywordPassageArm` named `kw_passage`: one ranked list per form and script.
   - `vedic index keyword --scope` waits for A's passage query (A1.4). HEADS-UP to A before the first real build.
+- **B1.3 result.** `vedic.search.keyword` with 15 tests on invented passages in Hindi, Sanskrit, English and Gujarati. The done-when test runs three Devanagari forms through the arm with a spy on each index: the English index is never asked. A Latin question reaches both indexes through C's Devanagari and English forms. Words in another script, such as Gujarati, search nothing. Builds save, load and switch. Ticked: the done-when line is true. Building the real indexes is one call of `build_indexes` on A's searched passages, wired into `vedic index` with B1.2 when A1.4 is on this laptop. `bm25s` ships no types, so its import carries `# type: ignore[import-untyped]`, as C's `indic_transliteration` does. No setting changed.
 
 #### Decided without the lead
 

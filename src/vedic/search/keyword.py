@@ -1,0 +1,221 @@
+"""Keyword search: two BM25 indexes, routed by the script of each word. Arm `kw_passage`.
+
+- The `deva` index holds the Hindi and Sanskrit passages, the `en` index the English ones.
+  Passages in other languages are not searched in the prototype. A passage never covers two
+  languages (session A, A0.3), so its language decides its index.
+- Each question form is split by script (`split_by_script`): Devanagari words search `deva`,
+  Latin words search `en`, and digit-only tokens join every side that has words. So a
+  Devanagari form never searches the English index. Mixing them lowered scores in C2.
+- BM25 is bm25s with Lucene's k1 = 1.5 and b = 0.75, as measured in C2, over the passage text
+  only, tokenized by `vedic.search.tokens`. bm25s returns zero-score documents for words it
+  does not know, so only hits above 0 count. Ties keep passage order.
+
+A build is a folder with the bm25s files, the passage and mantra IDs in index order, and a
+manifest. `current.json` names the build in use and is replaced in one step.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Literal
+
+import bm25s  # type: ignore[import-untyped]  # ships no types
+import numpy as np
+
+from vedic.contracts.models import Hit, Understanding
+from vedic.search.tokens import tokens
+
+Script = Literal["deva", "latn"]
+SCRIPTS: tuple[Script, ...] = ("deva", "latn")
+INDEX_LANGS: dict[Script, tuple[str, ...]] = {"deva": ("hi", "sa"), "latn": ("en",)}
+TOKENIZER = "tokens-v1"
+BM25_PARAMS = {"k1": 1.5, "b": 0.75, "method": "lucene"}
+_EMPTY = "\x00empty"  # stands in for a passage with no tokens; the tokenizer never makes it
+
+
+def script_of(token: str) -> Script | None:
+    """`deva` for a token with a Devanagari letter, `latn` for one with a Latin letter."""
+    if any("ऀ" <= char <= "ॿ" for char in token):
+        return "deva"
+    if any((char.isalpha() and char.isascii()) or "À" <= char <= "ɏ" for char in token):
+        return "latn"
+    if any("Ḁ" <= char <= "ỿ" for char in token):
+        return "latn"  # Latin with diacritics, as in IAST
+    return None
+
+
+def split_by_script(text: str) -> dict[Script, list[str]]:
+    """The keyword tokens of a text, by the index they search. Sides with no words are left out."""
+    words: dict[Script, list[str]] = {"deva": [], "latn": []}
+    neutral: list[str] = []
+    for token in tokens(text):
+        script = script_of(token)
+        if script is not None:
+            words[script].append(token)
+        elif not any(char.isalpha() for char in token):
+            neutral.append(token)  # digits: they belong to whichever side has words
+        # A word in another script, such as Gujarati, has no index here and is left out.
+    return {script: found + neutral for script, found in words.items() if found}
+
+
+@dataclass(frozen=True)
+class PassageRow:
+    """What a keyword index needs from one passage."""
+
+    passage_id: str
+    mantra_id: str
+    lang: str
+    text: str
+
+
+@dataclass(frozen=True)
+class KeywordHit:
+    passage_id: str
+    mantra_id: str
+    score: float
+
+
+def fingerprint(passage_ids: Iterable[str]) -> str:
+    """One short hash of a set of passages, to tell builds apart."""
+    joined = "\n".join(sorted(passage_ids))
+    return hashlib.sha256(joined.encode("utf-8")).hexdigest()[:16]
+
+
+class KeywordIndex:
+    def __init__(
+        self,
+        retriever: bm25s.BM25,
+        passage_ids: Sequence[str],
+        mantra_ids: Sequence[str],
+        manifest: Mapping[str, object],
+    ) -> None:
+        self._retriever = retriever
+        self.passage_ids = list(passage_ids)
+        self.mantra_ids = list(mantra_ids)
+        self.manifest = dict(manifest)
+
+    def __len__(self) -> int:
+        return len(self.passage_ids)
+
+    @classmethod
+    def build(cls, rows: Iterable[PassageRow], script: Script) -> KeywordIndex:
+        """Index the passages whose language belongs to this script's index."""
+        kept = sorted(
+            (row for row in rows if row.lang in INDEX_LANGS[script]), key=lambda r: r.passage_id
+        )
+        if not kept:
+            raise ValueError(f"no passages for the {script} index")
+        retriever = bm25s.BM25(**BM25_PARAMS)
+        corpus = [tokens(row.text) or [_EMPTY] for row in kept]
+        retriever.index(corpus, show_progress=False)
+        ids = [row.passage_id for row in kept]
+        manifest = {
+            "script": script,
+            "langs": list(INDEX_LANGS[script]),
+            "tokenizer": TOKENIZER,
+            "bm25": BM25_PARAMS,
+            "documents": len(kept),
+            "fingerprint": fingerprint(ids),
+            "built": datetime.now(UTC).isoformat(timespec="seconds"),
+        }
+        return cls(retriever, ids, [row.mantra_id for row in kept], manifest)
+
+    def search(self, query_tokens: Sequence[str], k: int) -> list[KeywordHit]:
+        """The best passages for the tokens, best first. Only scores above 0 count."""
+        if not query_tokens or k < 1:
+            return []
+        documents, scores = self._retriever.retrieve(
+            [list(query_tokens)], k=min(k, len(self)), show_progress=False, n_threads=1
+        )
+        found = [
+            (int(doc), float(score))
+            for doc, score in zip(np.asarray(documents)[0], np.asarray(scores)[0], strict=True)
+            if score > 0
+        ]
+        found.sort(key=lambda pair: (-pair[1], pair[0]))
+        return [KeywordHit(self.passage_ids[d], self.mantra_ids[d], s) for d, s in found]
+
+    def save(self, folder: Path) -> None:
+        folder.mkdir(parents=True, exist_ok=True)
+        self._retriever.save(str(folder), show_progress=False)
+        ids = {"passage_ids": self.passage_ids, "mantra_ids": self.mantra_ids}
+        (folder / "ids.json").write_text(json.dumps(ids), encoding="utf-8")
+        (folder / "manifest.json").write_text(json.dumps(self.manifest), encoding="utf-8")
+
+    @classmethod
+    def load(cls, folder: Path) -> KeywordIndex:
+        retriever = bm25s.BM25.load(str(folder), mmap=True, show_progress=False)
+        ids = json.loads((folder / "ids.json").read_text(encoding="utf-8"))
+        manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+        return cls(retriever, ids["passage_ids"], ids["mantra_ids"], manifest)
+
+
+def build_indexes(rows: Sequence[PassageRow], root: Path) -> dict[Script, str]:
+    """Build both indexes under `root/kw_<script>/<build>/` and make them current.
+
+    Returns the build name of each index. A script with no passages keeps its old build.
+    """
+    built: dict[Script, str] = {}
+    for script in SCRIPTS:
+        if not any(row.lang in INDEX_LANGS[script] for row in rows):
+            continue
+        index = KeywordIndex.build(rows, script)
+        stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S")
+        name = f"{stamp}-{index.manifest['fingerprint']}"
+        home = root / f"kw_{script}"
+        index.save(home / name)
+        temporary = home / "current.json.part"
+        temporary.write_text(json.dumps({"build": name}), encoding="utf-8")
+        os.replace(temporary, home / "current.json")
+        built[script] = name
+    return built
+
+
+def load_indexes(root: Path) -> dict[Script, KeywordIndex]:
+    """The current build of each index that exists under `root`."""
+    loaded: dict[Script, KeywordIndex] = {}
+    for script in SCRIPTS:
+        pointer = root / f"kw_{script}" / "current.json"
+        if pointer.exists():
+            name = json.loads(pointer.read_text(encoding="utf-8"))["build"]
+            loaded[script] = KeywordIndex.load(root / f"kw_{script}" / name)
+    return loaded
+
+
+class KeywordPassageArm:
+    """The `kw_passage` arm: each form searched in the index of each script it holds."""
+
+    name = "kw_passage"
+
+    def __init__(self, indexes: Mapping[Script, KeywordIndex]) -> None:
+        self._indexes = dict(indexes)
+
+    async def search(self, understanding: Understanding, k: int) -> list[Hit]:
+        hits: list[Hit] = []
+        done: set[tuple[Script, tuple[str, ...]]] = set()
+        for form in understanding.forms.all():
+            for script, words in split_by_script(form).items():
+                query = (script, tuple(words))
+                if query in done or script not in self._indexes:
+                    continue
+                done.add(query)
+                found = self._indexes[script].search(words, k)
+                hits.extend(
+                    Hit(
+                        arm=self.name,
+                        unit="passage",
+                        unit_id=hit.passage_id,
+                        mantra_id=hit.mantra_id,
+                        passage_id=hit.passage_id,
+                        rank=rank,
+                        score=hit.score,
+                    )
+                    for rank, hit in enumerate(found, 1)
+                )
+        return hits
