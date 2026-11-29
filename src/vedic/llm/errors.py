@@ -31,11 +31,21 @@ class ProviderError(GatewayError):
         self.detail = detail
 
 
-class Refused(GatewayError):
+class CallEnded(GatewayError):
+    """A call that came back and was paid for, but gave no answer. It carries the call's ID
+    and cost, so the caller's own record can count them as the call log does."""
+
+    def __init__(self, message: str, *, call_id: str | None = None, cost_usd: float = 0.0) -> None:
+        super().__init__(message)
+        self.call_id = call_id
+        self.cost_usd = cost_usd
+
+
+class Refused(CallEnded):
     """The model declined to answer (stop reason `refusal`). Never retried."""
 
 
-class Truncated(GatewayError):
+class Truncated(CallEnded):
     """The reply hit max_tokens or the context window. A cut-off reply is never an answer."""
 
 

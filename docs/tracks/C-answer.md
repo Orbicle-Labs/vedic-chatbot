@@ -37,7 +37,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 - [x] **C1.2 Writer with citations.** Sonnet reads the passages as documents. We split each passage into sentences ourselves, on the danda, and pass each sentence as a block. Parse the stream into `Sentence` objects. *Done when:* on 20 Hindi, 10 Sanskrit and 10 English passages the citations come back and each cited text equals our blocks. If this fails, stop and tell the lead. The fallback is quotes returned by tool call and checked by code.
 - [x] **C1.3 Checks and decision.** Source check, exact-quote check, has-a-source check, the decision table of ARCHITECTURE 8.4, and the fixed replies.
 - [x] **C1.4 References and layout.** References built from IDs with names from the `works` table.
-- [ ] **C1.5 The pipeline.** One function that takes a question and yields events. Build it on a fake retriever. Switch to session B's retriever when it reaches `main`, planned for Saturday 28. Session D builds the mini library on this laptop in task D1.8, so the retriever has data. *Done when:* gate G1's question runs end to end.
+- [x] **C1.5 The pipeline.** One function that takes a question and yields events. Build it on a fake retriever. Switch to session B's retriever when it reaches `main`, planned for Saturday 28. Session D builds the mini library on this laptop in task D1.8, so the retriever has data. *Done when:* gate G1's question runs end to end.
 
 ## Phase 2. The complete normal path (1 to 5 Dec)
 
@@ -197,6 +197,22 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - Waiting for session A: C2.5 (#30, the library reads and the dictionary).
   - Still open from Phase 1: C0.3 (X on #16), C1.1 (#20), C1.5 (B's retriever and D1.8).
   - 148 unit tests in session C's folders.
+
+- **C1.5 and C2.5 wired** to session A's `vedic.db.lib_read` and session B's `build_search`: `vedic.answer.services.build_services(scope)` (749b91a). D1.8 wires it into the API and the eval runner.
+- **C1.5 done: G1's question end to end on this laptop's full library** (D loaded it, with the fingerprint matching the Data laptop's), live.
+  - The question: "What do the commentators say about Rigveda 1.1.1?" Route `reference`, 80 candidates from the library, 6 selected.
+  - 9 sentences written, 5 shown, every shown one exact and supported. 3 references built from IDs with the works table's names. Decision `partial`. No error.
+  - About $0.016 in all. Services built in 9.2 s, the first sentence after 9.2 s, 10.6 s in all.
+  - **Found:** the writer was cut off at 700 tokens with no thinking, which alone made it partial. I asked D to raise `write_normal` to 1,200 tokens.
+  - **Found:** a cut-off call's cost is missing from the ask-log record. I asked D whether the exception could carry `call_id` and cost.
+  - The first sentence after 9 s is above the 6 s target. That is for later tuning.
+  - The API side of G1 is D1.8's wiring.
+
+- **C1.5 rerun after D's 53f2d4e** (`write_normal` at 1,200 tokens, and cut-off calls carry their ID and cost). Same question, live:
+  - 7 selected, 8 written, 8 shown, all exact and `supported`, 4 references.
+  - Decision `answered`, no cut-off. C's calls cost $0.0113, now counted in the record.
+  - First sentence after 8.8 s, 11.7 s in all.
+  - Also fixed: a cut-off writer now gives the whole sentences it already received, and a cut-off or refused call counts in the ask-log record.
 
 #### Decided without the lead
 

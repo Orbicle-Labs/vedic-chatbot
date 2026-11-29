@@ -12,22 +12,27 @@ The occurrence in the new record_id is 1. A work that holds the same mantra twic
 2, and only session A's tables can tell, so `occurrence_checked` stays false until a data test
 checks it against the mini library (task D1.8). The C2 IDs are kept for tracing.
 
-    uv run python -m vedic.evals.regression     writes evals/sets/regression360.jsonl
+    uv run python -m vedic.evals.regression         writes evals/sets/regression360.jsonl
+    uv run python -m vedic.evals.regression smoke   writes evals/sets/smoke.jsonl, 30 of them
 """
 
 from __future__ import annotations
 
 import json
+import sys
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, field_validator
 
 from vedic.core.config import REPO_ROOT
-from vedic.core.ids import parse_mantra_id, record_id
+from vedic.core.ids import content_hash, parse_mantra_id, record_id
 
 C2_FILE = REPO_ROOT / "evals" / "sets" / "regression360.c2.jsonl"
 MAPPED_FILE = REPO_ROOT / "evals" / "sets" / "regression360.jsonl"
+SMOKE_FILE = REPO_ROOT / "evals" / "sets" / "smoke.jsonl"
+SMOKE_SIZE = 30
 GENERATED_GROUPS = ("hi", "en", "hi_roman", "sa_quote")
 
 
@@ -97,14 +102,73 @@ def load_questions(path: Path = MAPPED_FILE) -> list[RegressionQuestion]:
     return [RegressionQuestion.model_validate(row) for row in read_jsonl(path)]
 
 
-def map_file(source: Path = C2_FILE, target: Path = MAPPED_FILE) -> int:
-    questions = [map_row(row) for row in read_jsonl(source)]
-    if len({q.qid for q in questions}) != len(questions):
-        raise ValueError("question IDs repeat")
+def write_questions(questions: Sequence[RegressionQuestion], target: Path) -> int:
     lines = [q.model_dump_json() for q in questions]
     target.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return len(lines)
 
 
+def map_file(source: Path = C2_FILE, target: Path = MAPPED_FILE) -> int:
+    questions = [map_row(row) for row in read_jsonl(source)]
+    if len({q.qid for q in questions}) != len(questions):
+        raise ValueError("question IDs repeat")
+    return write_questions(questions, target)
+
+
+def pick_smoke(
+    questions: Sequence[RegressionQuestion], size: int = SMOKE_SIZE
+) -> list[RegressionQuestion]:
+    """The smoke set: the same share from each generated group, the first groups taking the
+    remainder. Within a group the Vedas take turns, and within a Veda the question styles do.
+    Each group starts at another Veda and each Veda at another style, so the remainders spread.
+
+    Inside each Veda and style the order is a hash of the question ID, so the pick does not
+    depend on the order of the file and stays the same while the set does. All 360 mantras of
+    regression360 are in the mini library, so every smoke question can be answered there.
+    """
+    groups = [g for g in GENERATED_GROUPS if any(q.group == g for q in questions)]
+    if not groups:
+        raise ValueError("no question of a generated group")
+    quota = {g: size // len(groups) + (i < size % len(groups)) for i, g in enumerate(groups)}
+    picked: list[RegressionQuestion] = []
+    for g, group in enumerate(groups):
+        members = [q for q in questions if q.group == group]
+        vedas = _rotated(sorted({q.collection for q in members}), g)
+        by_veda: list[list[RegressionQuestion]] = []
+        for v, veda in enumerate(vedas):
+            styles = _rotated(sorted({q.style for q in members if q.collection == veda}), g + v)
+            queues = [
+                sorted(
+                    (q for q in members if q.collection == veda and q.style == style),
+                    key=lambda q: content_hash(q.qid),
+                )
+                for style in styles
+            ]
+            by_veda.append(_take_turns(queues))
+        taken = _take_turns(by_veda)[: quota[group]]
+        if len(taken) < quota[group]:
+            raise ValueError(f"group {group} has fewer than {quota[group]} questions")
+        picked.extend(taken)
+    return picked
+
+
+def _rotated(items: list[str], shift: int) -> list[str]:
+    cut = shift % len(items) if items else 0
+    return items[cut:] + items[:cut]
+
+
+def _take_turns(queues: Sequence[Sequence[RegressionQuestion]]) -> list[RegressionQuestion]:
+    """One from each queue in turn, until all are empty."""
+    longest = max((len(queue) for queue in queues), default=0)
+    return [queue[i] for i in range(longest) for queue in queues if i < len(queue)]
+
+
+def write_smoke(source: Path = MAPPED_FILE, target: Path = SMOKE_FILE) -> int:
+    return write_questions(pick_smoke(load_questions(source)), target)
+
+
 if __name__ == "__main__":
-    print(f"wrote {map_file()} questions to {MAPPED_FILE.relative_to(REPO_ROOT)}")
+    if sys.argv[1:] == ["smoke"]:
+        print(f"wrote {write_smoke()} questions to {SMOKE_FILE.relative_to(REPO_ROOT)}")
+    else:
+        print(f"wrote {map_file()} questions to {MAPPED_FILE.relative_to(REPO_ROOT)}")

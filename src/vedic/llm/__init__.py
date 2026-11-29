@@ -12,6 +12,7 @@ Tests run it in replay mode (see vedic.llm.recording and vedic.llm.testing) and 
 from vedic.llm.citations import Citation, Document, Segment
 from vedic.llm.errors import (
     BadOutput,
+    CallEnded,
     GatewayError,
     ProviderError,
     RecordingMissing,
@@ -35,6 +36,7 @@ from vedic.llm.prompts import PromptRef
 
 __all__ = [
     "BadOutput",
+    "CallEnded",
     "Citation",
     "Document",
     "Embeddings",
