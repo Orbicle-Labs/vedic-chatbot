@@ -2,8 +2,8 @@
 question, the measures of EVALUATION.md, and one summary row in evals/history.csv.
 
 The runner takes an answer function, (question, request_id) -> the pipeline's events, so tests
-hand in a fake. The live services behind session C's pipeline come with the mini library
-(task D1.8). A run's files go to ../vedic-local/reports/d/runs/<run_id>: run.json,
+hand in a fake. `live_answer` gives session C's pipeline on live services for a scope (task
+D1.8, vedic.api.wiring). A run's files go to ../vedic-local/reports/d/runs/<run_id>: run.json,
 traces.jsonl and summary.json hold numbers and IDs only; answers.jsonl holds what each
 question showed, with its text, for the judge (task D1.5).
 
@@ -121,6 +121,7 @@ class RunInfo(BaseModel):
     question_set: str
     set_path: str
     pipeline: str
+    scope: str = "mini"
     invented: bool
     mode: str
     started: str
@@ -138,13 +139,30 @@ def runs_dir() -> Path:
     return get_settings().local_dir / "reports" / "d" / "runs"
 
 
-def live_answer(pipeline: Path) -> AnswerFn:
-    """Session C's pipeline on live services: session B's retriever and selector on the mini
-    library, and session A's works table. They are wired in task D1.8."""
-    raise NotReady(
-        f"the live services for {pipeline.name} are wired in task D1.8, when the mini library "
-        "is built on this laptop"
-    )
+PIPELINE_SETTINGS = REPO_ROOT / "config" / "pipeline.yaml"
+
+
+def live_answer(pipeline: Path, scope: str = "mini") -> AnswerFn:
+    """Session C's pipeline on live services (vedic.api.wiring), built once, at the first
+    question. Session B's search reads its settings from config/pipeline.yaml only, so another
+    settings file is refused until B's build takes one."""
+    if pipeline.resolve() != PIPELINE_SETTINGS.resolve():
+        raise NotReady(
+            f"session B's search reads config/pipeline.yaml only, not {pipeline}; test another "
+            "setting by changing that file on a branch of its own"
+        )
+    from vedic.api import wiring  # builds session B's search: only when a live run starts
+
+    chosen = wiring.scope_from(scope)
+    built: list[wiring.LivePipeline] = []
+
+    async def answer(question: str, request_id: str) -> AsyncIterator[Any]:
+        if not built:
+            built.append(await wiring.live_pipeline(chosen))
+        async for event in built[0](question, request_id, ()):
+            yield event
+
+    return answer
 
 
 class Answered(BaseModel):
@@ -176,6 +194,7 @@ async def run_question(question: RegressionQuestion, answer: AnswerFn, run_id: s
     sentences: list[Sentence] = []
     record: Any = None
     fixed_text: str | None = None
+    ended: str | None = None  # the decision on the last event, if the record has none
     async for event in answer(question.question, request_id):
         if event.kind == "sentence" and event.sentence is not None:
             first = first if first is not None else time.perf_counter() - started
@@ -188,12 +207,13 @@ async def run_question(question: RegressionQuestion, answer: AnswerFn, run_id: s
         elif event.kind in ("done", "error"):
             record = event.record
             fixed_text = event.fixed_text
+            ended = str(event.decision) if event.decision is not None else None
     data = record.model_dump(mode="json") if record is not None else {}
     trace = Trace(
         qid=question.qid,
         group=question.group,
         request_id=request_id,
-        decision=data.get("decision"),
+        decision=data.get("decision") or ended,
         route=data.get("route"),
         language=data.get("language"),
         candidate_ids=tuple(data.get("candidate_ids", ())),
@@ -227,8 +247,8 @@ async def run_set(
     should_stop: Callable[[], bool] | None = None,
 ) -> list[Trace]:
     """One question at a time, in order. Each trace (numbers and IDs) and each answer (with
-    its text, for the judge) is written as soon as it is done. `should_stop` is asked after
-    each question, so a run can stop at its spend ceiling."""
+    its text, for the judge) is written as soon as it is done. `should_stop` is asked before
+    each question, so a run stops before the question that could take it past its ceiling."""
     folder.mkdir(parents=True, exist_ok=True)
     traces: list[Trace] = []
     with (
@@ -236,14 +256,14 @@ async def run_set(
         (folder / "answers.jsonl").open("w", encoding="utf-8") as answer_file,
     ):
         for question in questions:
+            if should_stop is not None and should_stop():
+                break
             outcome = await run_question(question, answer, run_id)
             trace_file.write(outcome.trace.model_dump_json() + "\n")
             answer_file.write(outcome.answered.model_dump_json() + "\n")
             trace_file.flush()
             answer_file.flush()
             traces.append(outcome.trace)
-            if should_stop is not None and should_stop():
-                break
     return traces
 
 

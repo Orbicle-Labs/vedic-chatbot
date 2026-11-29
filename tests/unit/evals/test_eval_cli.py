@@ -1,6 +1,7 @@
-"""`vedic eval run` and `vedic eval compare` (task D1.4): the --max-usd contract of CLAUDE.md
-rule 4, the ceiling during a run, and the files a run leaves. Invented questions and the
-invented pipeline only: no model is called and no library is read."""
+"""`vedic eval run`, `compare`, `judge`, `sheet` and `agree` (tasks D1.4 and D1.5): the
+--max-usd contract of CLAUDE.md rule 4, the ceiling during a run, and the files a run leaves.
+Invented questions, passages and the invented pipeline only: the judge runs in replay mode, no
+model is called and no library is read."""
 
 from __future__ import annotations
 
@@ -14,10 +15,25 @@ from typer.testing import CliRunner
 
 from vedic.api.demo import invented_pipeline
 from vedic.evals import cli, runner
+from vedic.evals import judge as judging
 from vedic.evals.regression import RegressionQuestion
 from vedic.evals.score import Ranked
+from vedic.llm import ledger
+from vedic.llm.testing import register_reply, temp_gateway
 
 app_runner = CliRunner()
+
+
+@pytest.fixture(autouse=True)
+def no_live_services(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No test here may build the live services: they read this laptop's library and, in live
+    mode, would pay. A test that needs a live pipeline hands in a fake with `fake_live`."""
+    from vedic.api import wiring
+
+    async def refuse(scope: str) -> None:
+        raise AssertionError("a unit test reached the live services")
+
+    monkeypatch.setattr(wiring, "live_pipeline", refuse)
 
 
 def question(qid: str) -> RegressionQuestion:
@@ -97,13 +113,18 @@ def test_a_paid_run_above_its_ceiling_is_refused(
     assert not (tmp_path / "runs").exists()
 
 
-def test_a_live_run_within_its_ceiling_waits_for_the_mini_library(
-    set_file: Path, monkeypatch: pytest.MonkeyPatch
+def test_a_live_run_with_other_settings_or_scope_is_refused(
+    set_file: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("VEDIC_LLM_MODE", "live")
-    code, out = invoke("run", "--set", str(set_file), "--max-usd", "1")
+    other = tmp_path / "pipeline.yaml"
+    code, out = invoke("run", "--set", str(set_file), "--pipeline", str(other), "--max-usd", "1")
     assert code == 2
-    assert "D1.8" in out
+    assert "config/pipeline.yaml" in out
+    code, out = invoke("run", "--set", str(set_file), "--scope", "all", "--max-usd", "1")
+    assert code == 2
+    assert "mini, full" in out
+    assert not (tmp_path / "runs").exists()
 
 
 def test_without_max_usd_and_nobody_to_type_it_is_refused(set_file: Path) -> None:
@@ -142,7 +163,7 @@ def fake_live(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     """Stands in for the live pipeline and the library: invented events, invented passages."""
     asked: list[str] = []
 
-    def answer(pipeline: Path) -> runner.AnswerFn:
+    def answer(pipeline: Path, scope: str = "mini") -> runner.AnswerFn:
         async def run(text: str, request_id: str) -> AsyncIterator[object]:
             asked.append(text)
             async for event in invented_pipeline(text, request_id):
@@ -174,16 +195,33 @@ def test_a_replay_run_cannot_spend_and_session_d_adds_its_row(
     assert rows[0]["judge"] == "none"
 
 
-def test_a_paid_run_stops_after_the_question_that_passes_its_ceiling(
+def test_a_paid_run_stops_before_a_question_that_could_pass_its_ceiling(
     set_file: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("VEDIC_LLM_MODE", "live")
     asked = fake_live(monkeypatch)
-    monkeypatch.setattr(cli, "spent_since", lambda start: 0.6)
+    # The call log's spend before each question. With one question's estimate ($0.03) on top,
+    # the second question would reach $0.51, above the ceiling of $0.50: it is never started.
+    spend = iter([0.0, 0.48, 0.48])
+    monkeypatch.setattr(cli, "spent_since", lambda start: next(spend))
     code, out = invoke("run", "--set", str(set_file), "--max-usd", "0.5", "--run-id", "r1")
     assert code == 0, out
     assert len(asked) == 1
-    assert "Stopped" in out
+    assert "Stopped: one more question could pass the ceiling $0.50" in out
+    assert cli.USD_PER_QUESTION == 0.03
+
+
+def test_a_paid_run_that_fits_its_ceiling_runs_every_question(
+    set_file: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("VEDIC_LLM_MODE", "live")
+    asked = fake_live(monkeypatch)
+    spend = iter([0.0, 0.03, 0.06])
+    monkeypatch.setattr(cli, "spent_since", lambda start: next(spend))
+    code, out = invoke("run", "--set", str(set_file), "--max-usd", "0.10", "--run-id", "r1")
+    assert code == 0, out
+    assert len(asked) == 3
+    assert "Stopped" not in out
 
 
 def test_compare_two_runs_of_the_same_set(set_file: Path) -> None:
@@ -197,3 +235,116 @@ def test_compare_two_runs_of_the_same_set(set_file: Path) -> None:
     for measure in (*runner.SEARCH_MEASURES, *runner.ANSWER_MEASURES):
         assert measure in out
     assert "noise" in out
+
+
+# ---------------------------------------------------------------- the judge (D1.5)
+
+INVENTED_SOURCES = {
+    "p-invented-lamp": judging.Source(
+        passage_id="p-invented-lamp",
+        title="InventedWorkEnglish, rig/1/2/3",
+        text="The lamp is lit at dawn.",
+    ),
+    "p-invented-river": judging.Source(
+        passage_id="p-invented-river",
+        title="AnotherInventedWorkHindi, rig/1/2/3",
+        text="It burns until the river wakes.",
+    ),
+}
+
+
+def judged_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, set_file: Path
+) -> list[judging.Case]:
+    """A replay run of the three questions, and the judge's canned marks for its answers."""
+    fake_live(monkeypatch)
+    code, out = invoke("run", "--set", str(set_file), "--max-usd", "0", "--run-id", "r1")
+    assert code == 0, out
+    monkeypatch.setattr(judging, "library_sources", lambda ids: INVENTED_SOURCES)
+    env = temp_gateway(tmp_path / "gateway", monkeypatch.setenv)
+    monkeypatch.setenv(ledger.JOBS_ENV, str(tmp_path / "jobs"))
+    cases = cli._cases("r1")
+    verdicts = ["fully", "fully", "no"]
+    for case, answers in zip(cases, verdicts, strict=True):
+        marks = judging.Marks(
+            reason="Invented reason.",
+            faithful="yes",
+            answers=answers,
+            unsupported="none",
+            clear="yes",
+        )
+        register_reply(
+            env.recordings,
+            role=judging.ROLE,
+            prompt=judging.PROMPT,
+            user=judging.user_message(case, INVENTED_SOURCES),
+            text=marks.model_dump_json(),
+            schema=judging.Marks,
+            for_batch=True,
+        )
+    return cases
+
+
+def test_the_judge_labels_a_run_and_session_d_adds_the_judged_row(
+    set_file: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    judged_run(tmp_path, monkeypatch, set_file)
+    code, out = invoke("judge", "--run", "r1", "--max-usd", "0", "--history")
+    assert code == 0, out
+    assert "Items: 3 answers to mark" in out
+    folder = tmp_path / "runs" / "r1"
+    labels = [
+        json.loads(line)["label"]
+        for line in (folder / judging.MARKS_FILE).read_text("utf-8").splitlines()
+    ]
+    assert sorted(labels) == ["fully_right", "fully_right", "wrong"]
+    summary = json.loads((folder / "summary.json").read_text(encoding="utf-8"))
+    assert summary["summary"]["fully_right"] == round(2 / 3, 4)
+    with (tmp_path / "history.csv").open(encoding="utf-8", newline="") as handle:
+        (row,) = list(csv.DictReader(handle))
+    assert (row["fully_right"], row["wrong"], row["judge"]) == (
+        "0.6667",
+        "0.3333",
+        "judge/v1 indicative",
+    )
+
+    code, out = invoke("judge", "--run", "r1", "--max-usd", "0")  # again: the same batch, resumed
+    assert code == 0, out
+    assert "resumes the batch" in out
+
+
+def test_an_invented_run_is_not_judged(set_file: Path) -> None:
+    code, _ = invoke(
+        "run", "--set", str(set_file), "--invented", "--max-usd", "0", "--run-id", "inv"
+    )
+    assert code == 0
+    code, out = invoke("judge", "--run", "inv", "--max-usd", "0")
+    assert code == 2
+    assert "nothing to judge" in out
+
+
+def test_a_marking_sheet_is_written_once_and_agreement_is_counted(
+    set_file: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    judged_run(tmp_path, monkeypatch, set_file)
+    assert invoke("judge", "--run", "r1", "--max-usd", "0")[0] == 0
+    code, out = invoke("sheet", "--run", "r1", "--max-usd", "0", "--n", "2")
+    assert code == 0, out
+    sheet = tmp_path / "runs" / "r1" / "sheet_2.csv"
+    assert sheet.is_file()
+    assert invoke("sheet", "--run", "r1", "--max-usd", "0", "--n", "2")[0] == 2  # never overwritten
+
+    with sheet.open(encoding="utf-8-sig", newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    for row in rows:
+        row["label"] = "fully_right"
+        row["marked_by"] = "dev1"
+    with sheet.open("w", encoding="utf-8-sig", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=judging.SHEET_COLUMNS)
+        writer.writeheader()
+        writer.writerows(rows)
+    code, out = invoke("agree", "--run", "r1", "--sheet", str(sheet), "--max-usd", "0")
+    assert code == 0, out
+    assert "of 2 answers" in out
+    assert "judge/v1 indicative" in out  # 2 answers are far fewer than 100
+    assert (tmp_path / "runs" / "r1" / "agreement.json").is_file()
