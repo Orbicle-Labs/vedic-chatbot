@@ -96,7 +96,22 @@ named D.
 Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini call until the key is in, no `vedic gen`, `vedic embed` or `vedic eval` run while no budget is open, single paid test calls within the $5 daily limit above.
 
 - **C0.2 plan.** The model returns `UnderstandOut` (route, language, stand-alone question, two rewrites, Sanskrit terms, commentator names, the word asked, a clarifying question). Code fills what must be exact: the script, `mantra_ids` from session B's reference parser (#8), `work_ids` from the works table, and the routes `reference` and `unsafe`. `to_understanding()` builds the contract's `Understanding` from both. No contract change. Agree it with B on an issue with the label `to-b`.
+- **C0.2 result.** Saved in c08025b. #14 asks B for its written OK. The box is ticked when B answers. I answered B's offer of a reference parser on #8 (yes, the shape fits) and A's schema draft on #9 (no objection, plus what C needs).
+- **C0.3 result.** `docs/ANSWER_LAYOUT.md`, saved in 339b98e after D's and Brain's OK for the shared file. #16 asks X, who owns the page, for its written OK. The box is ticked when X answers.
+- **C1.1 plan.**
+  - Rules in `src/vedic/answer/script.py`: the script by letter count, and Roman Sanskrit (IAST, HK, ITRANS) turned into Devanagari, but only for words with a sure mark. Uses `indic-transliteration`, already a dependency.
+  - Prompt `understand/v2`: routes and fields, keeping every rewrite line of v1, which C2 measured.
+  - `understand()`: rules first. A question that is only a reference makes no model call. Then one Haiku call through `complete_structured`, returning the call for the audit row.
+  - Tests in replay mode. Then a small live pilot on invented questions and the regression set's questions.
+  - The "done when" line needs 100 questions labelled by the developers. None exist, so that part is parked.
 
 #### Decided without the lead
+
+- **C0.2: output models carry comments, not docstrings.** Pydantic sends a class docstring to the model as the schema's description. A test holds it.
+- **C0.2: a rewrite that only repeats the question is left out of the forms**, so no form is searched twice. Words are compared with punctuation ignored.
+- **C0.2: a clarify route with no question falls back to `specific`**, so search runs instead of asking nothing.
+- **C1.1: when a mantra is named, the model's routes `specific`, `theme`, `mantra_quote` and `clarify` become `reference`.** `compare`, `coverage`, `word_meaning` and `out_of_scope` keep the model's route.
+- **C1.1: a Vedic `ḷ` (and `ḷh`) in IAST before a vowel is the consonant ळ (ळ्ह).** Elsewhere it is the vowel ऌ. Vedic accents (an acute or grave on a vowel) are dropped before conversion.
+- **C1.1: a question that is only a reference gets its reply language from its script**, such as `hi` for Devanagari and `en` for Roman letters. Roman Hindi typed as a bare reference therefore gets English.
 
 #### Needs the lead

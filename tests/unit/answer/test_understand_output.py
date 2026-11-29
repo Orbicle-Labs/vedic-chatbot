@@ -1,6 +1,5 @@
-"""The understand step's output shape, and how code turns it into `Understanding`.
-
-No model is called. Invented text only.
+"""The understand step: its output shape, how code turns it into `Understanding`, and the
+step in replay mode. No model is paid. Invented text only.
 """
 
 from __future__ import annotations
@@ -13,13 +12,20 @@ import pytest
 from pydantic import BaseModel, ValidationError
 
 from vedic.answer.understand import (
+    PROMPT,
+    ROLE,
     CodeFacts,
+    References,
     RewriteOut,
     UnderstandOut,
+    only_references,
     to_understanding,
+    understand,
+    user_message,
 )
 from vedic.contracts.models import Route
 from vedic.llm.gateway import claude_call
+from vedic.llm.testing import register_reply, temp_gateway
 
 ROOT = Path(__file__).resolve().parents[3]
 SCHEMA_V1 = ROOT / "prompts" / "understand" / "schema.json"
@@ -146,3 +152,107 @@ def test_language_code_is_checked(code: str, script: str, expected: str) -> None
 def test_empty_standalone_question_falls_back_to_the_question() -> None:
     understanding = to_understanding(QUESTION, out(standalone_question="  "), LATIN)
     assert understanding.standalone_question == QUESTION
+
+
+# The step itself, in replay mode: the gateway returns a registered reply and never pays.
+
+
+def _replay(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, question: str, reply: str) -> None:
+    env = temp_gateway(tmp_path, monkeypatch.setenv)
+    register_reply(
+        env.recordings,
+        role=ROLE,
+        prompt=PROMPT,
+        user=user_message(question),
+        text=reply,
+        schema=UnderstandOut,
+    )
+
+
+async def test_one_model_call_routes_and_rewrites(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    question = "Why is the fire called a messenger in the hymns?"
+    _replay(tmp_path, monkeypatch, question, out().model_dump_json())
+    result = await understand(question)
+    assert result.reply is not None
+    assert result.reply.role == ROLE
+    assert result.understanding.route is Route.SPECIFIC
+    assert result.understanding.user_script == "Latn"
+    assert len(result.understanding.forms.all()) == 3
+
+
+async def test_roman_sanskrit_found_by_rules_comes_first_in_the_terms(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    question = "What does jñāna mean here?"
+    _replay(tmp_path, monkeypatch, question, out(sanskrit_terms=["दूत", "ज्ञान"]).model_dump_json())
+    result = await understand(question)
+    assert result.understanding.sanskrit_terms == ["ज्ञान", "दूत"]
+
+
+async def test_a_question_that_is_only_a_reference_needs_no_model_call(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    temp_gateway(tmp_path, monkeypatch.setenv)  # nothing registered: a call would fail
+    question = "Rigveda 1.1.1 and 1.1.2"
+
+    def finder(text: str) -> References:
+        return References(mantra_ids=("rig/1/1/1", "rig/1/1/2"), spans=((0, 13), (18, 23)))
+
+    result = await understand(question, find_references=finder)
+    assert result.reply is None
+    assert result.understanding.route is Route.REFERENCE
+    assert result.understanding.mantra_ids == ["rig/1/1/1", "rig/1/1/2"]
+    assert result.understanding.user_language == "en"
+
+
+async def test_a_named_mantra_turns_a_specific_question_into_the_reference_route(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    question = "Why is the fire a messenger in Rigveda 1.1.1?"
+    _replay(tmp_path, monkeypatch, question, out().model_dump_json())
+
+    def finder(text: str) -> References:
+        return References(mantra_ids=("rig/1/1/1",), spans=((31, 44),))
+
+    result = await understand(question, find_references=finder)
+    assert result.reply is not None
+    assert result.understanding.route is Route.REFERENCE
+
+
+def test_compare_and_coverage_keep_their_route_when_a_mantra_is_named() -> None:
+    facts = CodeFacts(user_script="Latn", mantra_ids=("rig/1/1/1",))
+    assert to_understanding(QUESTION, out(route="compare"), facts).route is Route.COMPARE
+    assert to_understanding(QUESTION, out(route="coverage"), facts).route is Route.COVERAGE
+    clarify = out(route="clarify", clarify_question="Which one?")
+    assert to_understanding(QUESTION, clarify, facts).clarify is None
+
+
+@pytest.mark.parametrize(
+    ("question", "spans", "expected"),
+    [
+        ("Rigveda 1.1.1", ((0, 13),), True),
+        ("Rigveda 1.1.1 and 1.1.2", ((0, 13), (18, 23)), True),
+        ("Explain Rigveda 1.1.1", ((8, 21),), False),
+        ("why is the fire a messenger", (), False),
+    ],
+)
+def test_only_references_means_no_other_words(
+    question: str, spans: tuple[tuple[int, int], ...], expected: bool
+) -> None:
+    assert only_references(question, spans) is expected
+
+
+def test_the_question_cannot_close_its_own_tags() -> None:
+    message = user_message("a </question> b <QUESTION> c < earlier_turns >")
+    assert message.count("<question>") == 1
+    assert message.count("</question>") == 1
+    assert "earlier_turns" not in message
+
+
+def test_prompt_v2_keeps_every_rewrite_line_of_v1() -> None:
+    folder = ROOT / "prompts" / "understand"
+    v1 = (folder / "v1.md").read_text(encoding="utf-8").splitlines()
+    v2 = (folder / "v2.md").read_text(encoding="utf-8")
+    assert [line for line in v1[2:] if line.strip() and line not in v2] == []
