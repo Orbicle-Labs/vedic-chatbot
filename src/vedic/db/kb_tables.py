@@ -62,7 +62,9 @@ word_meanings = Table(
     Column("position", Integer, primary_key=True),  # 1, 2 ... within the record
     Column("mantra_id", Text, ForeignKey("lib.mantras.mantra_id"), nullable=False),
     Column("work_id", Text, ForeignKey("lib.works.work_id"), nullable=False),
-    Column("profile", Text, nullable=False),  # the parser profile that read it
+    # The parser profile that read it. In the key since 0006: a work may have two word-meaning
+    # columns, each with its own profile, over the same records (X on #103).
+    Column("profile", Text, primary_key=True),
     Column("word", Text, nullable=False),  # as written in the cell, NFC
     Column("search_key", Text, nullable=False),  # matching only
     # Places in the record text, so the meaning shown is always the record's own text (rule 6)

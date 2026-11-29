@@ -87,6 +87,12 @@ def test_every_key_constraint_and_index_has_the_name_of_the_module(inspector: In
         assert _names_in_database(inspector, table.name) == _names_in_module(table), table.name
 
 
+def test_every_primary_key_has_the_columns_of_the_module(inspector: Inspector) -> None:
+    for table in kb.TABLES:
+        found = inspector.get_pk_constraint(table.name, schema=S)["constrained_columns"]
+        assert found == [c.name for c in table.primary_key], table.name
+
+
 def test_the_kb_rows_go_with_their_lib_rows(inspector: Inspector) -> None:
     cascades = {
         (table, fk["referred_table"])
