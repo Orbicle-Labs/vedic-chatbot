@@ -171,7 +171,7 @@ async def test_the_live_pipeline_is_built_once_for_a_whole_run(
     built: list[str] = []
     plan = {q: ((), {"decision": Decision.DECLINED}) for q in ("first?", "second?")}
 
-    async def fake_pipeline(scope: str) -> Any:
+    async def fake_pipeline(scope: str, *, support_check: bool = True) -> Any:
         built.append(scope)
         fake = fake_answer(plan)
 

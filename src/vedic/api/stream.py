@@ -3,7 +3,7 @@
     event: sentence
     data: {"sentence": {...}}
 
-The page sees six kinds, and only what this module lets through:
+The page sees seven kinds, and only what this module lets through:
 
     stage       the contracts' StageEvent: stage name, start or done, a message key
     clarify     a question and its choices
@@ -11,7 +11,10 @@ The page sees six kinds, and only what this module lets through:
     (an answer that ends in `error` after sentences: the page clears what it showed)
     references  the references code built, the related mantras, and the number of each
                 cited passage, so the page puts the marker [n] after a sentence
-    done        request_id, decision, language, approved_answer_id and fixed_text (the fixed
+    list        a list answered by code (D-54, D-58): its kind, the total, each stored name
+                with its count and its first mantras as references, and whether the list is
+                complete (D-59). The `done` that follows carries the reply text
+    done       request_id, decision, language, approved_answer_id and fixed_text (the fixed
                 reply code chose for not found, out of scope, blocked or partial). Nothing else
     error       request_id and the safe text code chose, or else a safe message key. Never
                 the error's text
@@ -26,7 +29,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
 
-Kind = Literal["stage", "clarify", "sentence", "references", "done", "error"]
+Kind = Literal["stage", "clarify", "sentence", "references", "list", "done", "error"]
 SAFE_ERROR_KEY = "error.generic"
 
 
@@ -60,6 +63,9 @@ def client_event(event: Any, request_id: str) -> ClientEvent:
             "related": [_dump(reference) for reference in event.related],
             "reference_numbers": dict(event.reference_numbers),
         }
+    elif kind == "list":
+        # session C's ShownList: kind, total, rows of {name, count, references}, complete
+        data = _dump(event.listed)
     elif kind == "done":
         answer = event.answer
         decision = event.decision or (answer.decision if answer is not None else None)

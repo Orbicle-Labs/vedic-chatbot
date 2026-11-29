@@ -157,23 +157,70 @@ def test_lists_leave_out_the_atharvaveda_kandas_whose_name_cells_are_shifted() -
     assert "घङच" not in {i.name for i in items if i.kind == "seer"}
 
 
-def test_a_list_is_right_when_every_expected_mantra_comes_in_order() -> None:
-    item = ExactItem(
-        iid="l1",
-        kind="deity",
-        style="stored_name",
-        language="hi",
-        text="?",
-        expected=("rig/1/1/1", "sama/2"),
-        name="कलप",
+def test_every_list_is_asked_in_hindi_english_and_roman_hindi() -> None:
+    items = exact.list_items(facts())
+    asked = {(i.kind, i.language) for i in items}
+    for kind in ("deity", "seer", "metre"):
+        assert {lang for k, lang in asked if k == kind} == {"hi", "en", "hi_roman"}
+    assert {lang for k, lang in asked if k == "word"} == {"hi", "en"}
+    english = next(i for i in items if i.kind == "deity" and i.language == "en" and i.name == "कलप")
+    assert english.text == "Which mantras have Kalapa as their deity?"
+    assert exact.roman_name("खगम") == "khagama"
+
+
+def test_a_main_metre_expects_its_family_and_a_variant_itself_only() -> None:
+    families = exact.metre_families(["कखग", "चछकखग", "कखगजझ", "टठड", "कख"])
+    assert families == {"कख": ["कख", "कखग", "कखगजझ", "चछकखग"], "टठड": ["टठड"]}
+    rows = [
+        MantraFacts(mantra_id="rig/1/1/1", metre="कख"),
+        MantraFacts(mantra_id="rig/1/1/2", metre="चछकख"),
+        MantraFacts(mantra_id="rig/1/1/3", metre="चछकख"),
+        MantraFacts(mantra_id="sama/4", metre="कख"),
+        MantraFacts(mantra_id="atharva/14/2/3", metre="कख"),  # shifted: left out (D-59)
+    ]
+    items = [i for i in exact.list_items(rows) if i.kind == "metre"]
+    main = {i.expected for i in items if i.style == "main_family"}
+    assert main == {("rig/1/1/1", "rig/1/1/2", "rig/1/1/3", "sama/4")}
+    variant = {(i.name, i.expected) for i in items if i.style == "variant"}
+    assert variant == {("चछकख", ("rig/1/1/2", "rig/1/1/3"))}
+
+
+def item_of(style: str = "stored_name", kind: str = "deity") -> ExactItem:
+    return ExactItem.model_validate(
+        {
+            "iid": "l1",
+            "kind": kind,
+            "style": style,
+            "language": "hi",
+            "text": "?",
+            "expected": ("rig/1/1/1", "sama/2"),
+            "name": "कलप",
+        }
     )
+
+
+def test_a_list_is_right_when_every_expected_mantra_comes_in_order() -> None:
+    item = item_of()
     assert exact.check_list(item, None).right is None
-    more = exact.check_list(item, lambda kind, name: ["rig/1/1/1", "rig/1/1/2", "sama/2"])
+    more = exact.check_list(item, lambda i: ["rig/1/1/1", "rig/1/1/2", "sama/2"])
     assert more.right and more.extra == 1
-    turned = exact.check_list(item, lambda kind, name: ["sama/2", "rig/1/1/1"])
+    turned = exact.check_list(item, lambda i: ["sama/2", "rig/1/1/1"])
     assert not turned.right
-    short = exact.check_list(item, lambda kind, name: ["rig/1/1/1"])
+    short = exact.check_list(item, lambda i: ["rig/1/1/1"])
     assert not short.right and short.missing == 1
+    not_a_list = exact.check_list(item, lambda i: None)
+    assert not_a_list.right is False
+
+
+def test_a_family_may_come_row_by_row_but_never_with_a_shifted_mantra() -> None:
+    family = exact.check_list(item_of("main_family", "metre"), lambda i: ["sama/2", "rig/1/1/1"])
+    assert family.right
+    shifted = exact.check_list(item_of(), lambda i: ["rig/1/1/1", "sama/2", "atharva/15/1/1"])
+    assert not shifted.right and shifted.left_in == 1
+    word = exact.check_list(
+        item_of(kind="word"), lambda i: ["rig/1/1/1", "sama/2", "atharva/15/1/1"]
+    )
+    assert word.right and word.left_in == 0  # D-59 does not touch the pada words
 
 
 def test_the_report_gives_each_kind_against_its_target_and_the_failed_ids() -> None:
@@ -204,7 +251,28 @@ def built(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[MantraFacts]:
     import vedic.search.build as search_build
 
     monkeypatch.setattr(search_build, "exact_index", lambda scope: index_of(rows))
+    monkeypatch.setattr(cli, "_list_reader", lambda scope: None)  # C's route not yet wired
     return rows
+
+
+def test_with_c_s_list_route_the_list_items_are_checked_too(
+    built: list[MantraFacts], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def reader(item: ExactItem) -> list[str] | None:
+        return list(item.expected) if item.language == "hi" else None  # Hindi only, invented
+
+    monkeypatch.setattr(cli, "_list_reader", lambda scope: reader)
+    app_runner.invoke(cli.app, ["exact-build", "--max-usd", "0"], env=GITHUB_LIKE)
+    result = app_runner.invoke(cli.app, ["exact", "--max-usd", "0"], env=GITHUB_LIKE)
+    assert result.exit_code == 0, result.output
+    [path] = (tmp_path / "reports" / "exact").glob("*.json")
+    deity = json.loads(path.read_text(encoding="utf-8"))["kinds"]["deity"]
+    assert deity["checked"] == deity["n"] == 6
+    assert deity["languages"] == {
+        "en": {"n": 2, "share": 0.0},
+        "hi": {"n": 2, "share": 1.0},
+        "hi_roman": {"n": 2, "share": 0.0},
+    }
 
 
 def test_exact_build_and_run_need_no_model_and_write_a_report_of_ids_only(
@@ -216,7 +284,7 @@ def test_exact_build_and_run_need_no_model_and_write_a_report_of_ids_only(
     result = app_runner.invoke(cli.app, ["exact", "--max-usd", "0"], env=GITHUB_LIKE)
     assert result.exit_code == 0, result.output
     assert "pasted" in result.output and "target 0.95" in result.output
-    assert "waits for session A's list readers (#55)" in result.output
+    assert "waits for C's list route on main" in result.output
     [path] = (tmp_path / "reports" / "exact").glob("*.json")
     body = json.loads(path.read_text(encoding="utf-8"))
     assert body["kinds"]["pasted"]["share"] == 1.0

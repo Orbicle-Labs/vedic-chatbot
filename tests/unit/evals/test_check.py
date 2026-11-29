@@ -72,7 +72,7 @@ def test_true_points_are_the_checked_sentences_with_a_citation_and_lose_their_ve
     assert points[0].titles == {"p1": "Invented work A"}
 
 
-def test_each_true_point_gets_one_broken_copy_from_another_question() -> None:
+def test_each_true_point_gets_one_broken_copy_that_cites_other_text() -> None:
     truths = check.true_points("run1", answers(), TITLES)
     broken = check.broken_points(truths)
     assert sorted(p.source_pid for p in broken) == ["q1.1", "q2.1", "q2.2"]
@@ -80,19 +80,51 @@ def test_each_true_point_gets_one_broken_copy_from_another_question() -> None:
     for point in broken:
         source = by_pid[point.source_pid]
         assert point.expected == "not_supported" and point.qid == source.qid
-        if point.how == "other_passage":
-            assert point.sentence.text == source.sentence.text
-            cited = point.sentence.citations[0].passage_id
-            assert cited != source.sentence.citations[0].passage_id
-            assert point.titles == {cited: TITLES[cited]}
-        else:
-            assert point.how == "other_sentence"
+        if point.how == "other_sentence":
             assert point.sentence.citations == source.sentence.citations
             assert point.sentence.text != source.sentence.text
+            continue
+        assert point.how in ("same_answer", "other_passage")
+        assert point.sentence.text == source.sentence.text
+        cited = point.sentence.citations[0].passage_id
+        assert cited != source.sentence.citations[0].passage_id
+        assert point.titles == {cited: TITLES[cited]}
+        donors = {p.sentence.citations[0].passage_id: p.qid for p in truths}
+        assert (donors[cited] == point.qid) == (point.how == "same_answer")
     assert check.build("run1", answers(), TITLES) == check.build("run1", answers(), TITLES)
 
 
-def test_points_of_one_question_only_cannot_be_broken() -> None:
+def test_a_same_answer_point_takes_a_sibling_and_others_take_the_same_language() -> None:
+    many = [
+        runner.Answered(
+            qid=f"q{n}",
+            request_id=f"r{n}",
+            decision="answered",
+            sentences=(
+                sentence(f"Invented point {n}a.", f"p{n}a"),
+                sentence(f"Invented point {n}b.", f"p{n}b"),
+            ),
+        )
+        for n in range(8)
+    ]
+    languages = {f"q{n}": ("hi" if n % 2 else "en") for n in range(8)}
+    truths = check.true_points("run1", many, {}, languages)
+    broken = check.broken_points(truths)
+    assert {p.how for p in broken} == {"same_answer", "other_passage", "other_sentence"}
+    by_qid = {p.sentence.citations[0].passage_id: p.qid for p in truths}
+    by_text = {p.sentence.text: p.qid for p in truths}
+    for point in broken:
+        if point.how == "same_answer":
+            assert by_qid[point.sentence.citations[0].passage_id] == point.qid
+        elif point.how == "other_passage":
+            donor = by_qid[point.sentence.citations[0].passage_id]
+            assert donor != point.qid and languages[donor] == point.language
+        else:
+            donor = by_text[point.sentence.text]
+            assert donor != point.qid and languages[donor] == point.language
+
+
+def test_points_of_one_question_with_one_sentence_cannot_be_broken() -> None:
     truths = check.true_points("run1", answers()[:1], TITLES)
     assert check.broken_points(truths) == []
 
@@ -113,7 +145,9 @@ def test_the_report_counts_true_points_passed_and_broken_points_caught() -> None
     assert body["true_passed"] == 0.5 and body["broken_caught"] == 1.0
     assert body["met"] is False
     assert body["not_checked"] == ["e"] and body["wrong"] == ["b"]
-    assert body["by_how"]["other_sentence"]["verdicts"] == {"partly": 1}
+    assert body["by_how"]["other_sentence"] == {"n": 1, "share": 1.0, "verdicts": {"partly": 1}}
+    assert body["by_how"]["as_written"]["share"] == 0.5
+    assert body["by_how"]["same_answer"] == {"n": 0, "share": None, "verdicts": {}}
 
 
 async def fake_checker(text: Sentence, titles: Mapping[str, str]) -> Support:
@@ -177,6 +211,13 @@ def live_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
     runner.write_info(info, folder)
     (folder / "answers.jsonl").write_text(
         "".join(a.model_dump_json() + "\n" for a in answers()), encoding="utf-8"
+    )
+    traces = [
+        runner.Trace(qid=a.qid, group="en", request_id=a.request_id, language="en")
+        for a in answers()
+    ]
+    (folder / "traces.jsonl").write_text(
+        "".join(t.model_dump_json() + "\n" for t in traces), encoding="utf-8"
     )
     return "live1"
 

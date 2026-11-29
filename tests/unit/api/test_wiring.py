@@ -4,6 +4,7 @@ VEDIC_API_SCOPE names a scope. C's and B's builders are stubbed: no database, no
 
 from __future__ import annotations
 
+import dataclasses
 from collections.abc import AsyncIterator, Sequence
 from typing import Any
 
@@ -40,6 +41,34 @@ async def test_the_pipeline_uses_the_services_it_built_for_every_question(
         ("q1?", "r1", "services-mini", ()),
         ("q2?", "r2", "services-mini", ("turn",)),
     ]
+
+
+@dataclasses.dataclass(frozen=True)
+class InventedServices:
+    support_check: bool = True
+
+
+async def test_a_measuring_run_turns_the_support_check_off_on_its_own_services(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seen: list[bool] = []
+
+    async def build(scope: str) -> InventedServices:
+        return InventedServices()
+
+    async def answer(
+        question: str, *, request_id: str, services: Any, earlier: Sequence[Any]
+    ) -> AsyncIterator[str]:
+        seen.append(services.support_check)
+        yield "done"
+
+    monkeypatch.setattr(wiring, "build_services", build)
+    monkeypatch.setattr(wiring, "answer_question", answer)
+    off = await wiring.live_pipeline("mini", support_check=False)
+    on = await wiring.live_pipeline("mini")
+    assert [e async for e in off("q?", "r1", ())] == ["done"]
+    assert [e async for e in on("q?", "r2", ())] == ["done"]
+    assert seen == [False, True]
 
 
 def test_a_scope_must_be_mini_or_full() -> None:

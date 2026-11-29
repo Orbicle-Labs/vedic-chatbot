@@ -9,12 +9,17 @@ Each item is a question and the mantras code must reach. Six kinds:
                words around it. Right when the first mantra found is it, or the same text
                elsewhere, or for a pada text a mantra with the same pada text. Target: 95%.
     deity, seer, metre
-               a list of mantras by a name. Expected: every mantra whose stored field, split
-               at its commas, holds exactly that name. A reader that returns more is not marked
-               wrong for it: whether a variant spelling belongs is a question for a person.
-               The Atharvaveda kandas 14 to 19 are left out: their name cells are shifted in
-               the export (#62), and a reader's mantras from there count as extra.
+               a list of mantras by a name, asked in Hindi, English and Roman Hindi. Expected:
+               every mantra whose stored field, split at its commas, holds exactly that name.
+               For a metre (D-58), a main metre expects its whole family, every stored name
+               that holds it, and a variant expects itself only. A list that returns more is
+               not marked wrong for it: another spelling of a name may belong. The Atharvaveda
+               kandas 14 to 19 are left out (D-59): their name cells are shifted in the export
+               (#62), and a list that holds one of their mantras is wrong.
     word       where a word occurs. Expected: every mantra whose pada text holds that exact form.
+
+A list item goes through session C's list route (`ListReader`), so the question's wording is
+tested as well as session A's reader.
 
 The reference items hold IDs and references only, so they are in Git:
 `evals/sets/exact_v0_references.jsonl`. The other kinds hold library text and stay in
@@ -249,11 +254,19 @@ def _numbered(items: Sequence[ExactItem], prefix: str) -> list[ExactItem]:
 # ---------------------------------------------------------------- pasted text and lists
 
 _ASK_AROUND = "इस मंत्र का अर्थ बताइए"
+# (kind, language) -> the question. {name}: as stored; {roman} and {Roman}: in Roman letters.
 _LIST_QUESTIONS = {
-    "deity": "{name} देवता के मंत्र कौन से हैं?",
-    "seer": "{name} ऋषि के मंत्र कौन से हैं?",
-    "metre": "{name} छन्द के मंत्र कौन से हैं?",
-    "word": "'{name}' शब्द किन मंत्रों में आता है?",
+    ("deity", "hi"): "{name} देवता के मंत्र कौन से हैं?",
+    ("deity", "en"): "Which mantras have {Roman} as their deity?",
+    ("deity", "hi_roman"): "{roman} devta ke mantra kaun se hain?",
+    ("seer", "hi"): "{name} ऋषि के मंत्र कौन से हैं?",
+    ("seer", "en"): "Which mantras have {Roman} as their seer?",
+    ("seer", "hi_roman"): "{roman} rishi ke mantra kaun se hain?",
+    ("metre", "hi"): "{name} छन्द के मंत्र कौन से हैं?",
+    ("metre", "en"): "Which mantras are in the {Roman} metre?",
+    ("metre", "hi_roman"): "{roman} chhand ke mantra kaun se hain?",
+    ("word", "hi"): "'{name}' शब्द किन मंत्रों में आता है?",
+    ("word", "en"): "Which mantras contain the word {name}?",
 }
 _SPLIT_NAMES = re.compile(r"\s*[,;|]\s*")
 _NOT_WORD = re.compile(r"[\s।॥|.,;:!?()\[\]\"'0-9०-९]+")
@@ -316,32 +329,89 @@ def shifted_fields(mantra_id: str) -> bool:
     return veda == "atharva" and SHIFTED_KANDAS[0] <= parts[0] <= SHIFTED_KANDAS[1]
 
 
+def roman_name(name: str) -> str:
+    """A stored Devanagari name as people type it in Roman letters: IAST without its marks,
+    such as "vasistha" for वसिष्ठ."""
+    from indic_transliteration import sanscript  # type: ignore[import-untyped]  # no types
+
+    iast = str(sanscript.transliterate(name, sanscript.DEVANAGARI, sanscript.IAST))
+    return "".join(c for c in unicodedata.normalize("NFD", iast) if not unicodedata.combining(c))
+
+
+def _questions(kind: str, name: str) -> list[tuple[str, str]]:
+    """The question for a list in each language: (language, text). A word is asked for in its
+    Devanagari form, which is how session A matches words."""
+    roman = roman_name(name)
+    return [
+        (language, template.format(name=name, roman=roman, Roman=roman[:1].upper() + roman[1:]))
+        for (k, language), template in _LIST_QUESTIONS.items()
+        if k == kind
+    ]
+
+
+def name_index(facts: Sequence[MantraFacts], kind: str) -> dict[str, list[str]]:
+    """Each stored name of a field -> its mantras, in the order of `facts`. The shifted
+    Atharvaveda kandas are left out (D-59)."""
+    index: dict[str, list[str]] = defaultdict(list)
+    for fact in facts:
+        if shifted_fields(fact.mantra_id):
+            continue
+        for name in dict.fromkeys(names_of(getattr(fact, kind))):
+            index[name].append(fact.mantra_id)
+    return index
+
+
+def metre_families(names: Iterable[str]) -> dict[str, list[str]]:
+    """D-58: each main metre -> its family, the main name first. A stored name is a main metre
+    when no other stored metre name is a part of it; its family is every stored name that
+    holds it. The lead's rule on #57, applied to the stored names as they are."""
+    every = sorted(set(names))
+    mains = [n for n in every if not any(o != n and o in n for o in every)]
+    return {main: [main, *(n for n in every if n != main and main in n)] for main in mains}
+
+
+def _ids(index: Mapping[str, Sequence[str]], names: Iterable[str]) -> tuple[str, ...]:
+    found = {m for name in names for m in index[name]}
+    return tuple(sorted(found, key=mantra_order))
+
+
 def list_items(facts: Sequence[MantraFacts]) -> list[ExactItem]:
-    """Lists by a stored name: each name is its own list, so a metre's variants are other
-    lists until the lead decides otherwise."""
+    """Lists by a stored name, each asked in Hindi, English and Roman Hindi. Deity and seer
+    names are exact. A metre (D-58): a main metre's question expects its whole family, and a
+    variant's question expects that variant only."""
     items: list[ExactItem] = []
-    for kind in ("deity", "seer", "metre"):
-        index: dict[str, list[str]] = defaultdict(list)
-        for fact in facts:
-            if shifted_fields(fact.mantra_id):
-                continue
-            for name in dict.fromkeys(names_of(getattr(fact, kind))):
-                index[name].append(fact.mantra_id)
+
+    def add(kind: Kind, style: str, name: str, expected: tuple[str, ...]) -> None:
+        for language, text in _questions(kind, name):
+            items.append(_item(kind, style, language, text, expected, name))
+
+    for kind in ("deity", "seer"):
+        index = name_index(facts, kind)
         frequent = sorted(index, key=lambda n: (-len(index[n]), n))[: NAMES_PER_FIELD // 2]
         others = [n for n in _ranked(index, kind) if len(index[n]) >= 2 and n not in frequent]
         for name in [*frequent, *others[: NAMES_PER_FIELD - len(frequent)]]:
-            expected = tuple(sorted(index[name], key=mantra_order))
-            text = _LIST_QUESTIONS[kind].format(name=name)
-            items.append(_item(kind, "stored_name", "hi", text, expected, name))
+            add(kind, "stored_name", name, _ids(index, [name]))
+
+    index = name_index(facts, "metre")
+    families = metre_families(index)
+    half = NAMES_PER_FIELD // 2
+    by_size = sorted(families, key=lambda m: (-len(_ids(index, families[m])), m))
+    grown = [m for m in _ranked(families, "family") if len(families[m]) >= 2]
+    mains = list(dict.fromkeys([*by_size[: half // 2], *grown]))[:half]
+    for main in mains:
+        add("metre", "main_family", main, _ids(index, families[main]))
+    variants = {n for family in families.values() for n in family[1:]}
+    chosen = [n for n in _ranked(variants, "variant") if len(index[n]) >= 2][:half]
+    for name in chosen:
+        add("metre", "variant", name, _ids(index, [name]))
+
     words: dict[str, list[str]] = defaultdict(list)
     for fact in facts:
         for word in pada_words(fact.pada):
             words[word].append(fact.mantra_id)
     usable = [w for w in _ranked(words, "word") if 2 <= len(words[w]) <= WORD_MAX_MANTRAS]
     for word in usable[:WORDS]:
-        expected = tuple(sorted(words[word], key=mantra_order))
-        text = _LIST_QUESTIONS["word"].format(name=word)
-        items.append(_item("word", "pada_form", "hi", text, expected, word))
+        add("word", "pada_form", word, tuple(sorted(words[word], key=mantra_order)))
     return _numbered(items, "l")
 
 
@@ -385,8 +455,9 @@ def build(facts: Sequence[MantraFacts], folder: Path | None = None) -> dict[str,
 
 # ---------------------------------------------------------------- the run
 
-# (kind, name) -> the mantra IDs code answers with, in order. Session A's read functions.
-ListReader = Callable[[str, str], Sequence[str]]
+# A list item -> the mantra IDs the list route answers with, in the order shown, or None
+# when the question does not reach the list route. Session C's `listed_ids` over A's readers.
+ListReader = Callable[[ExactItem], Sequence[str] | None]
 
 
 class Result(BaseModel):
@@ -397,10 +468,12 @@ class Result(BaseModel):
     iid: str
     kind: str
     style: str
+    language: str = ""
     right: bool | None  # None: the code path for this kind is not built yet
     got: int = 0
     missing: int = 0
     extra: int = 0
+    left_in: int = 0  # mantras of the shifted kandas in a deity, seer or metre list (D-59)
     first: str | None = None
 
 
@@ -432,20 +505,29 @@ def check_pasted(item: ExactItem, index: Any) -> Result:
 
 
 def check_list(item: ExactItem, reader: ListReader | None) -> Result:
+    """Right when every expected mantra is listed, in Veda and reference order, and no mantra
+    of the shifted kandas is in a deity, seer or metre list. A metre family comes row by row,
+    so only its members are checked, not their order across rows. A question that does not
+    reach the list route is wrong."""
     if reader is None:
         return Result(iid=item.iid, kind=item.kind, style=item.style, right=None)
-    got = list(reader(item.kind, item.name))
+    answered = reader(item)
+    if answered is None:
+        return Result(iid=item.iid, kind=item.kind, style=item.style, right=False)
+    got = list(answered)
     wanted = set(item.expected)
     missing = len(wanted - set(got))
-    in_order = [m for m in got if m in wanted] == list(item.expected)
+    ordered = item.style == "main_family" or [m for m in got if m in wanted] == list(item.expected)
+    left_in = sum(shifted_fields(m) for m in got) if item.kind != "word" else 0
     return Result(
         iid=item.iid,
         kind=item.kind,
         style=item.style,
-        right=missing == 0 and in_order,
+        right=missing == 0 and ordered and left_in == 0,
         got=len(got),
         missing=missing,
         extra=len(set(got) - wanted),
+        left_in=left_in,
     )
 
 
@@ -455,11 +537,12 @@ def run_items(
     results: list[Result] = []
     for item in items:
         if item.kind == "reference":
-            results.append(check_reference(item, index))
+            result = check_reference(item, index)
         elif item.kind == "pasted":
-            results.append(check_pasted(item, index))
+            result = check_pasted(item, index)
         else:
-            results.append(check_list(item, reader))
+            result = check_list(item, reader)
+        results.append(result.model_copy(update={"language": item.language}))
     return results
 
 
@@ -473,23 +556,29 @@ def report(results: Sequence[Result]) -> dict[str, Any]:
         marked = [r for r in mine if r.right is not None]
         share = round(sum(bool(r.right) for r in marked) / len(marked), 4) if marked else None
         target = TARGETS.get(kind)
-        styles: dict[str, Any] = {}
-        for style in sorted({r.style for r in marked}):
-            part = [r for r in marked if r.style == style]
-            styles[style] = {
-                "n": len(part),
-                "share": round(sum(bool(r.right) for r in part) / len(part), 4),
-            }
         kinds[kind] = {
             "n": len(mine),
             "checked": len(marked),
             "share": share,
             "target": target,
             "met": None if share is None or target is None else share >= target,
-            "styles": styles,
+            "styles": _split(marked, "style"),
+            "languages": _split(marked, "language"),
             "failed": [r.iid for r in marked if not r.right],
         }
     return kinds
+
+
+def _split(results: Sequence[Result], field: str) -> dict[str, Any]:
+    """The share right for each value of a field, such as each style or each language."""
+    split: dict[str, Any] = {}
+    for value in sorted({getattr(r, field) for r in results}):
+        part = [r for r in results if getattr(r, field) == value]
+        split[value] = {
+            "n": len(part),
+            "share": round(sum(bool(r.right) for r in part) / len(part), 4),
+        }
+    return split
 
 
 def write_report(body: Mapping[str, Any], path: Path) -> None:
