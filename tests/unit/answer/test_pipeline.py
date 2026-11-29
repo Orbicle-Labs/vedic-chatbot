@@ -268,3 +268,28 @@ async def test_a_failure_ends_the_stream_with_a_safe_reply_and_the_record(
     assert last.record is not None
     assert last.record.error == "RuntimeError"
     assert "index down" not in last.model_dump_json()  # the error's text never travels
+
+
+async def test_a_sentence_the_support_check_rejects_is_never_shown(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from vedic.answer import pipeline
+    from vedic.answer.support import Supported
+    from vedic.contracts.models import Support
+
+    async def judge(sentence: Any, titles: Any) -> Supported:
+        verdict = Support.NOT_SUPPORTED if "sign" in sentence.text else Support.SUPPORTED
+        checks = sentence.checks.model_copy(update={"support": verdict})
+        return Supported(sentence=sentence.model_copy(update={"checks": checks}))
+
+    monkeypatch.setattr(pipeline, "check_support", judge)
+    replay(tmp_path, monkeypatch, segments=GOOD)
+    events = await run(QUESTION, services())
+    shown = [e.sentence for e in events if e.sentence is not None]
+    assert [s.text for s in shown] == ["One commentator says the lamp always burns."]
+    assert shown[0].checks.support is Support.SUPPORTED
+    done = events[-1]
+    assert done.decision is Decision.ANSWERED  # 1 of 2 dropped is not more than half
+    assert done.record is not None and done.record.sentences_written == 2
+    references = next(e for e in events if e.kind == "references")
+    assert [r.mantra_id for r in references.references] == ["rig/1/1/1"]

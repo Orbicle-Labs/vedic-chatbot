@@ -13,9 +13,10 @@ from pydantic import BaseModel, ConfigDict
 from vedic.contracts.models import Decision, Passage, Sentence, SentenceChecks, Support
 from vedic.llm import Document
 
-# A sentence the support check found unsupported is dropped (C2.1). "Not checked" passes,
-# because the support check runs beside the writing and may not have finished.
-_DROPPED_SUPPORT = frozenset({Support.NOT_SUPPORTED})
+# A sentence the support check found unsupported, or only partly supported, is dropped
+# (C2.1). "Not checked" passes: the check has a time limit, and the sentence has passed the
+# source and exact-quote checks.
+_DROPPED_SUPPORT = frozenset({Support.NOT_SUPPORTED, Support.PARTLY})
 
 
 def check_sentence(

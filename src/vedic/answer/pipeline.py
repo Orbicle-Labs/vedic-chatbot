@@ -8,7 +8,9 @@ sentence is shown, the decision, the fixed replies and the references.
 
 from __future__ import annotations
 
+import asyncio
 import time
+from collections import deque
 from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Literal
@@ -24,6 +26,7 @@ from vedic.answer.references import (
     mantra_references,
 )
 from vedic.answer.replies import FixedKind, fixed_reply
+from vedic.answer.support import Supported, check_support
 from vedic.answer.understand import ReferenceFinder, no_references, understand
 from vedic.answer.writer import documents_for, write
 from vedic.contracts.interfaces import Retriever, Selector
@@ -189,6 +192,13 @@ class _Run:
         )
 
 
+async def _support(sentence: Sentence, titles: Mapping[str, str]) -> Supported:
+    """The support check, only for a sentence that passed the code checks."""
+    if not passes(sentence):
+        return Supported(sentence=sentence)
+    return await check_support(sentence, titles)
+
+
 async def answer_question(
     question: str, *, request_id: str, services: Services
 ) -> AsyncIterator[Event]:
@@ -253,28 +263,49 @@ async def _answer(run: _Run, services: Services) -> AsyncIterator[Event]:
     by_id = {passage.passage_id: passage for passage in selected}
     documents = {doc.passage_id: doc for doc in documents_for(selected, titles)}
     gap = False
+    # Each sentence gets its code checks at once and its support check in the background,
+    # beside the writing. Sentences are released in order, each when all its checks are done.
+    pending: deque[asyncio.Task[Supported]] = deque()
+
+    async def released(*, wait: bool) -> list[Sentence]:
+        out: list[Sentence] = []
+        while pending and (wait or pending[0].done()):
+            supported = await pending.popleft()
+            if supported.reply is not None:
+                run.calls.append(supported.reply)
+            run.written.append(supported.sentence)
+            if passes(supported.sentence):
+                out.append(supported.sentence)
+        return out
+
     yield run.stage("write", "start")
     try:
-        async for written in write(
-            u.standalone_question,
-            selected,
-            language=u.user_language,
-            script=u.user_script,
-            titles=titles,
-        ):
-            if written.sentence is not None:
-                checked = check_sentence(written.sentence, by_id, documents)
-                run.written.append(checked)
-                if passes(checked):  # released as soon as its checks pass
-                    yield Event(kind="sentence", sentence=checked)
-            else:
-                gap = written.gap_reported
-                if written.reply is not None:
-                    run.calls.append(written.reply)
-    except Truncated:
-        # The sentences already shown passed their checks. The unfinished rest is thrown
-        # away, and the answer is marked partial.
-        gap = True
+        try:
+            async for written in write(
+                u.standalone_question,
+                selected,
+                language=u.user_language,
+                script=u.user_script,
+                titles=titles,
+            ):
+                if written.sentence is not None:
+                    checked = check_sentence(written.sentence, by_id, documents)
+                    pending.append(asyncio.create_task(_support(checked, titles)))
+                else:
+                    gap = written.gap_reported
+                    if written.reply is not None:
+                        run.calls.append(written.reply)
+                for sentence in await released(wait=False):
+                    yield Event(kind="sentence", sentence=sentence)
+        except Truncated:
+            # The sentences written so far keep their checks. The unfinished rest is thrown
+            # away, and the answer is marked partial.
+            gap = True
+        for sentence in await released(wait=True):
+            yield Event(kind="sentence", sentence=sentence)
+    finally:
+        for task in pending:  # only after a failure: nothing is left running
+            task.cancel()
     yield run.stage("write", "done")
 
     outcome = decide(can_answer=True, sentences=run.written, gap_reported=gap)

@@ -139,6 +139,18 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - Tested end to end on a fake retriever and selector, with replayed model calls: answered, partial, not found (writer, selector, a mantra that does not exist), out of scope, clarify, and a failure that ends in the safe reply.
   - **"Done when" waits for the hand-off:** gate G1's question needs B's retriever on `main` and D's mini library (D1.8). Nothing for a person to do.
 
+- **PHASE-DONE 1 sent.** C1.1 is parked (#20). C0.3 waits for X (#16). C1.5's "done when" waits for B's retriever and D1.8.
+
+### Phase 2 (started 29 Nov, straight after PHASE-DONE 1, as section 11 says)
+
+- **C2.1 plan.**
+  - Prompt `support_check/v1` (Haiku), with its `schema.json`.
+  - `vedic.answer.support.check_support` asks whether the cited text, with its title, supports the sentence, and returns `supported`, `partly` or `not_supported`. Code drops `partly` and `not_supported`.
+  - Time limit 4 s. A check that times out or fails leaves `not_checked`, and the sentence is shown, because it passed the code checks.
+  - The pipeline runs each support check beside the writing, and releases sentences in order when their checks are done.
+  - `SupportVerifier` is the contracts' `Verifier`.
+  - Live pilot: the cited sentences from C1.2's report, plus negative controls whose citation is swapped to another passage.
+
 #### Decided without the lead
 
 - **C0.2: output models carry comments, not docstrings.** Pydantic sends a class docstring to the model as the schema's description. A test holds it.
