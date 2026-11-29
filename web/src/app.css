@@ -62,9 +62,44 @@ button {
   padding: 0 16px;
 }
 
+.top-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-top: 1rem;
+}
+
 .top h1 {
-  margin: 1rem 0 0;
+  margin: 0;
   font-size: 1.35rem;
+}
+
+.languages {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.languages button {
+  padding: 0.2rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.languages button[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.privacy {
+  margin: 0.4rem 0 0;
+  color: var(--muted);
+  font-size: 0.8rem;
 }
 
 .subtitle {

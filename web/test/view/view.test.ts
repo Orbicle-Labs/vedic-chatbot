@@ -31,7 +31,7 @@ after(async () => {
   await vite.close();
 });
 
-function card(view: AnswerView, options: { plain?: boolean; detailedTurn?: boolean } = {}): string {
+function card(view: AnswerView, options: Render.CardOptions = {}): string {
   return render.renderCard(view, options);
 }
 
@@ -49,6 +49,22 @@ test('the page opens with a question box and an Ask button', () => {
   assert.match(html, /<textarea[^>]*id="question"/);
   assert.match(html, /maxLength="1000"|maxlength="1000"/);
   assert.match(html, /<button type="submit"[^>]*>Ask<\/button>/);
+});
+
+test('the page carries the privacy line and a choice of English and Hindi', () => {
+  const html = render.renderApp();
+  assert.match(html, /class="privacy">Questions are stored to improve the service, so please do not enter personal details\.</);
+  assert.match(html, /<button type="button" lang="en" aria-pressed="true">English<\/button>/);
+  assert.match(html, /<button type="button" lang="hi" aria-pressed="false">हिन्दी<\/button>/);
+});
+
+test('in Hindi, the page own texts are Hindi while the answer stays as the API sent it', () => {
+  const html = card(foldEvents(recordedStream('answer')), { lang: 'hi' });
+  assert.match(html, /<h2>संदर्भ<\/h2>/);
+  assert.match(html, />विस्तृत उत्तर<\/button>/);
+  assert.match(html, />इस उत्तर की शिकायत करें<\/button>/);
+  assert.match(html, /lamp is lit at dawn/, 'the sentence is the API text, untouched');
+  assert.match(card(foldEvents(recordedStream('deep').slice(0, 4)), { lang: 'hi' }), /120 अंश मिले/);
 });
 
 test('while it works, the page shows the progress lines and nothing else', () => {

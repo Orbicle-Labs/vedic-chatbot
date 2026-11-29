@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { FormEvent, KeyboardEvent } from 'react';
 
-import { t } from '../strings.ts';
+import { useT } from '../i18n.tsx';
 
 export const MAX_QUESTION_CHARS = 1000; // ARCHITECTURE 11: the API refuses longer questions
 
@@ -11,6 +11,7 @@ interface Props {
 }
 
 export function QuestionBox({ busy, onAsk }: Props) {
+  const t = useT();
   const [text, setText] = useState('');
   const left = MAX_QUESTION_CHARS - text.length;
   const ready = !busy && text.trim() !== '';

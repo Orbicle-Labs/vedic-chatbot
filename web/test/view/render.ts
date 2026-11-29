@@ -7,17 +7,26 @@ import { renderToStaticMarkup } from 'react-dom/server';
 
 import { App } from '../../src/App.tsx';
 import { AnswerCard } from '../../src/components/AnswerCard.tsx';
+import { LangContext } from '../../src/i18n.tsx';
+import type { Lang } from '../../src/strings.ts';
 import type { AnswerView } from '../../src/stream/answer.ts';
 
+export interface CardOptions {
+  plain?: boolean; // without the detailed-answer and report actions
+  detailedTurn?: boolean;
+  lang?: Lang;
+}
+
 /** The card as App draws it: with the detailed-answer and report actions, unless `plain`. */
-export function renderCard(view: AnswerView, options: { plain?: boolean; detailedTurn?: boolean } = {}): string {
+export function renderCard(view: AnswerView, options: CardOptions = {}): string {
   const actions = options.plain
     ? {}
     : {
         onDetailed: options.detailedTurn ? undefined : () => {},
         onReport: async () => null,
       };
-  return renderToStaticMarkup(createElement(AnswerCard, { view, onAsk: () => {}, onRetry: () => {}, ...actions }));
+  const card = createElement(AnswerCard, { view, onAsk: () => {}, onRetry: () => {}, ...actions });
+  return renderToStaticMarkup(createElement(LangContext.Provider, { value: options.lang ?? 'en' }, card));
 }
 
 export function renderApp(): string {

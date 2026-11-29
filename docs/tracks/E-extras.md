@@ -29,7 +29,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 - [x] **X1.1 Skeleton and a fake stream.** TypeScript, React and Vite in `web`. A small fake server that replays the recorded stream as server-sent events. Ask session D, on an issue, for a CI step that builds the page. *Done when:* `npm run dev` shows a question box, and the replayed answer arrives sentence by sentence.
 - [x] **X1.2 The answer view.** Progress lines while waiting. Each checked sentence as it arrives. The references panel. The approved mark. The not-found reply. *Done when:* every event in ARCHITECTURE 6.5 is handled and tested against the recorded stream.
 - [x] **X1.3 Questions and reports.** The clarifying question with its choices. Follow-up questions in one conversation. The "detailed answer" button. The "report this answer" button.
-- [ ] **X1.4 Languages and phones.** Hindi and English interface from one translations file. A layout that works on a screen 360 pixels wide. The privacy line: questions are stored to improve the service, so do not enter personal details.
+- [x] **X1.4 Languages and phones.** Hindi and English interface from one translations file. A layout that works on a screen 360 pixels wide. The privacy line: questions are stored to improve the service, so do not enter personal details.
 - [ ] **X1.5 Live on the server.** With session D: the built page is served on the server and talks to the real API. *Done when:* a question typed on a phone gets a streamed answer with references.
 
 ### The review screen and the numbers (8 to 10 December)
@@ -110,6 +110,13 @@ C and D, beside the lead's tab named Brain.
   - **"Report this answer"** is on every reply that has ended with a request ID, an error too. It opens a small form: the kind (wrong, unclear, offensive, other) and an optional note of up to 500 characters, with a reminder to write no personal details. It sends to `POST /v1/report`, which D built on X's proposal. The page has texts for 429 and for `report.failed`.
   - **"Detailed answer"** appears only under a finished answered or partial reply with sentences and no parts, never under a deep, approved, list, passages-only or fixed reply (agreed with C). It asks the same question again with `"detailed": true`, and the new turn is tagged "detailed answer". C adds `answer_question(..., detailed=False)` after D's three runs, and D then passes it through `/v1/ask`. Until then the real API refuses the field, while the fake API already replays the deep answer for it.
   - **Tests.** 58 Node tests, including the fake's `/v1/report`, the `detailed` flag and the button rules on all eleven recorded streams. 19 view tests. Type check and build are clean.
+- 30 Nov, X1.4 result.
+  - **One translations file.** `web/src/strings.ts` holds every text of the interface in English and in Hindi, by key: labels, stage lines with their counts, error and limit messages, and the report form. Components take the language from one React context.
+  - **The language switch.** The header has a switch, English or हिन्दी. The page starts in Hindi when the browser prefers Hindi, and in English otherwise. A choice is kept in the browser, inside try and catch, so the page works where storage is blocked. The page's `lang` attribute and title follow the choice. The answer itself stays in the language of the question, as the API sends it.
+  - **The privacy line** sits under the question box: questions are stored to improve the service, so please do not enter personal details.
+  - **360 pixels wide.** The page keeps a 16 px gutter. Long words break. Buttons wrap. The references panel moves beside the answer only from 60rem up. A test holds the stylesheet to these rules: outside the wide-screen query, no fixed width is wider than 328 px. No browser is available to this tab, so it was not seen on a phone.
+  - **Tests.** 66 Node tests: both languages have the same keys and placeholders, the Hindi is Devanagari, the start language, and the layout rules. 21 view tests, including the Hindi interface over an English answer and the privacy line. Type check and build are clean.
+  - **No person has checked the Hindi interface texts.** They are a draft, like C's fixed texts, which the society checks.
 
 #### Decided without the lead
 
@@ -123,6 +130,8 @@ C and D, beside the lead's tab named Brain.
 - **In `passages_only` mode the references list is not drawn,** because each passage already shows its own reference above it.
 - **No Vitest.** On #93 the first `npm install` (by Brain, with the lead's click) crashed inside npm 10.8.2. The crash came while npm worked out vitest 5.0.5's optional browser peers: `@vitest/browser-playwright@5.1.2` asks for vitest 5.1.2. Nothing was written. Vitest was taken out rather than a pin moved. The view is tested by `npm run test:view` instead: Vite, which is already a package, loads the `.tsx` components inside a `node --test` file.
 
+- **The interface starts in the browser's language** (Hindi or English) and keeps the visitor's choice in the browser. It is a convenience: nothing depends on it.
+- **The repo guard allows 3,000 Indic characters per file**, and `strings.ts` holds 1,060. When the review screen and the numbers page add their texts, they get a translations file of their own.
 - **X1.3 is ticked before `detailed` is live on the real API.** The page's side is done and tested against the fake. The rest is C's flag and D's pass-through, both agreed by message. If the name changes, it is a one-line change in `ask.ts`.
 - **sanskrit100's rule** (agreed with D): one record of a searched Sanskrit work on a mini-library mantra per question. Records whose text repeats another record of the same work are left out, because a test that expects one of them cannot be met.
 - **Drafting agents for X6.1:** four agents in parallel, because B waits for the set. After Brain's warning that all tabs share one plan, any later drafting runs one agent at a time.

@@ -38,7 +38,8 @@ npm run build        type check, then the static files in web/dist
 | `src/stream/sse.ts` | Reads a server-sent event stream. `fetch` reads it, because an `EventSource` cannot send a POST |
 | `src/stream/ask.ts` | Sends one question and hands each event on. A refusal (429, 503), a lost connection or a cut stream becomes one error event |
 | `src/stream/answer.ts` | Folds the events into what the page shows: progress lines, sentences with their markers, parts, references, related mantras, lists, passages, the fixed text |
-| `src/strings.ts` | The page's own texts by key: stage lines, error and limit messages, labels |
+| `src/strings.ts` | The one translations file: every text of the interface in English and Hindi, by key. Stage lines, error and limit messages, labels |
+| `src/i18n.tsx` | The interface language for the components: a context and the `useT` hook |
 | `src/components` | The question box and the answer card (`docs/ANSWER_LAYOUT.md`) |
 | `fake` | The fake API |
 | `test` | `*.test.ts`, run by Node. `test/view` renders the components through Vite |

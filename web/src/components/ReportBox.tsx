@@ -4,7 +4,7 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 
-import { t } from '../strings.ts';
+import { useT } from '../i18n.tsx';
 import { MAX_NOTE_CHARS, REPORT_KINDS } from '../stream/report.ts';
 import type { ReportKind } from '../stream/report.ts';
 
@@ -16,6 +16,7 @@ interface Props {
 type State = 'closed' | 'open' | 'sending' | 'sent';
 
 export function ReportBox({ onSend }: Props) {
+  const t = useT();
   const [state, setState] = useState<State>('closed');
   const [kind, setKind] = useState<ReportKind>('wrong');
   const [note, setNote] = useState('');

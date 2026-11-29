@@ -3,7 +3,7 @@
 
 import { useState } from 'react';
 
-import { stageText, t } from '../strings.ts';
+import { useStageText, useT } from '../i18n.tsx';
 import { canAskDetailed, canReport, commentatorBlocks, markers, stillWorking } from '../stream/answer.ts';
 import type { AnswerView, ShownSentence, StageLine } from '../stream/answer.ts';
 import type { ListData, Reference, ShownPassage } from '../stream/events.ts';
@@ -20,6 +20,7 @@ interface Props {
 }
 
 function Actions({ view, onDetailed, onReport }: Pick<Props, 'view' | 'onDetailed' | 'onReport'>) {
+  const t = useT();
   const detailed = onDetailed !== undefined && canAskDetailed(view);
   const reportable = onReport !== undefined && canReport(view);
   if (!detailed && !reportable) {
@@ -38,6 +39,7 @@ function Actions({ view, onDetailed, onReport }: Pick<Props, 'view' | 'onDetaile
 }
 
 export function AnswerCard({ view, onAsk, onRetry, onDetailed, onReport }: Props) {
+  const t = useT();
   if (view.phase === 'error') {
     return (
       <div className="answer error" role="alert">
@@ -92,6 +94,7 @@ export function AnswerCard({ view, onAsk, onRetry, onDetailed, onReport }: Props
 }
 
 function Progress({ stages }: { stages: StageLine[] }) {
+  const stageText = useStageText();
   return (
     <ul className="progress">
       {stages.map((line) => (
@@ -127,6 +130,7 @@ function Body({ view }: { view: AnswerView }) {
 }
 
 function SentenceLine({ sentence, numbers }: { sentence: ShownSentence; numbers: Record<string, number> }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const shown = markers(sentence, numbers);
   // A quote is shown only when code found it word for word in the stored passage (rule 6).
@@ -159,6 +163,7 @@ function SentenceLine({ sentence, numbers }: { sentence: ShownSentence; numbers:
 }
 
 function ListAnswer({ list, onAsk }: { list: ListData; onAsk: (question: string) => void }) {
+  const t = useT();
   return (
     <div className="list">
       <p className="list-total">{t('ui.list_total', { count: list.total })}</p>
@@ -192,6 +197,7 @@ function Passages({ passages }: { passages: ShownPassage[] }) {
 
 function Related({ references, onAsk }: { references: Reference[]; onAsk: (question: string) => void }) {
   // Related mantras are never sources: no number and no marker. A tap asks about the mantra.
+  const t = useT();
   return (
     <section className="related">
       <h2>{t('ui.related')}</h2>
