@@ -29,7 +29,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 - [x] **C0.0 Session ready.** In the tab named `C`, on the branch `answer`: `uv run poe doctor` passes, session D has answered your HELLO, and you tick this box and save it with `uv run poe save "C0.0 session ready"`. *Done when:* the box is ticked on `main`, after the laptop's first pull request.
 - [x] **C0.1 Port the rewrite prompt** into `prompts/understand/v1.md`.
 - [x] **C0.2 Draft the understand output** from `Understanding` in the contracts. Agree it with session B through an issue with the label `to-b`, and at the architecture review.
-- [ ] **C0.3 One-page answer layout.** How a normal answer, a deep answer, an approved answer and a not-found reply look. Bring it to the review.
+- [x] **C0.3 One-page answer layout.** How a normal answer, a deep answer, an approved answer and a not-found reply look. Bring it to the review.
 
 ## Phase 1. First end-to-end answer (26 to 30 Nov)
 
@@ -408,4 +408,11 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - The support check is a guarantee.
   - **The levers are B's:** select without thinking (#81) for the tail, and a measure of the pool at 40 against 80 for the median.
   - **About 7 s is the floor** of four model calls in a row. Meeting 6 s needs a faster selector or the lead's word.
+- **C0.3 ticked:** session X's OK on #16. X now runs on this laptop (D-61) and closed #70 too: all event shapes suit the page.
+- **C4.2, the 20 wrong answers of D's judged run** (`docs/experiments/attribution.md`, written before any change).
+  - **19 of 20 are one cause:** a sentence opens with a pointing word ("वे", "वहाँ", "यह भाष्य", "in the same context") but cites another (work, mantra) than the sentence before, so read in order its view goes to the wrong commentator. The support check judges one sentence alone, so it cannot see it. The twentieth, q1007, is a misreading.
+  - **How common:** 125 of the run's 402 shown sentences open with a pointing word, mostly harmless continuations.
+  - **A code rule would catch all 19** (25 sentences), and would cost 7 sentences in 5 of the 36 fully right answers.
+  - **A second fault:** 9 shown "sentences" are only "पं." or "डॉ.", because the sentence cutter takes an abbreviation's full stop for a sentence end.
+  - The lead chooses between the two ways for the attribution fault; until then both are built behind a setting, off by default.
 
