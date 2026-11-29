@@ -48,6 +48,8 @@ async def test_one_haiku_call_runs_and_its_cost_is_logged(monkeypatch: pytest.Mo
 async def test_two_texts_in_one_embed_call_give_two_different_vectors(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    if not model_book().gemini_paid_tier:
+        pytest.skip("live Gemini calls wait for providers.gemini_paid_tier (issue #12)")
     monkeypatch.setenv("VEDIC_LLM_MODE", "live")
     texts = [
         "An invented sentence about a lamp left burning by a river at dawn.",

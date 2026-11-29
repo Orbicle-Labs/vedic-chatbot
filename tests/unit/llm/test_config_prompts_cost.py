@@ -41,6 +41,22 @@ def test_a_role_that_names_an_unknown_model_fails_loudly() -> None:
         parse_book(models, {"spend": {"daily_cap_usd": 1}})
 
 
+_MODELS = {
+    "anthropic": {"haiku": {"id": "m", "usd_in": 1, "usd_out": 1}},
+    "google": {"embedding": {"id": "e", "usd_in": 1, "max_input_tokens": 10, "full_dim": 8}},
+    "roles": {"write": {"model": "haiku"}},
+}
+
+
+def test_gemini_paid_tier_is_off_unless_app_yaml_says_true() -> None:
+    assert parse_book(_MODELS, {"spend": {"daily_cap_usd": 1}}).gemini_paid_tier is False
+    on = {"spend": {"daily_cap_usd": 1}, "providers": {"gemini_paid_tier": True}}
+    assert parse_book(_MODELS, on).gemini_paid_tier is True
+    loose = {"spend": {"daily_cap_usd": 1}, "providers": {"gemini_paid_tier": "yes"}}
+    with pytest.raises(GatewayError, match="true or false"):
+        parse_book(_MODELS, loose)
+
+
 def test_a_prompt_loads_from_its_versioned_file_as_nfc(tmp_path: Path) -> None:
     (tmp_path / "greet").mkdir()
     (tmp_path / "greet" / "v2.md").write_text("café prompt", encoding="utf-8")

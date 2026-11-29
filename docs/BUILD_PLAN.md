@@ -113,6 +113,8 @@ The four tracks meet at the types and interfaces in `src/vedic/contracts`. They 
 
 The plan counts every day. If the developers rest on some days, the gates stay where they are and the float inside each phase shrinks.
 
+**Since 29 November the phases follow the work and not the calendar** (decision D-51). The dates above are a plan. A phase ends when its tasks are done, and the next one starts at once on that laptop. No session waits for a date or stops because one has passed. Only the demo on 16 December is fixed.
+
 ### Phase 0. Setup (24 to 25 November)
 
 | Who | Tasks |

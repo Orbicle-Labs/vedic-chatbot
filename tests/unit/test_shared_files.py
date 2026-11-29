@@ -174,6 +174,7 @@ GUARD_TASKS: dict[str, object] = {
     "review": "python scripts/laptop.py review",
     "sync": "python scripts/laptop.py sync",
     "budget": "python scripts/budget.py",
+    "bus": "python scripts/bus.py",
     "up": (
         "docker compose --env-file ../vedic-secrets/.env -f infra/docker-compose.yml up -d --wait"
     ),
