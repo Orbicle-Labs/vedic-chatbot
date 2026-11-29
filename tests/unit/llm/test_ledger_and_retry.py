@@ -160,6 +160,32 @@ async def test_an_unknown_exception_is_logged_and_raised_as_it_is() -> None:
     assert logged == [(1, "error")]
 
 
+async def test_a_cancelled_attempt_is_logged_and_the_cancel_goes_on() -> None:
+    import asyncio
+
+    async def slow() -> str:
+        await asyncio.sleep(10)
+        return "never"
+
+    logged: list[tuple[int, str, str]] = []
+    task = asyncio.ensure_future(
+        with_retries(
+            slow,
+            classify=_classify,
+            before_attempt=lambda attempt: None,
+            log_failure=lambda attempt, failure, took: logged.append(
+                (attempt, failure.status, failure.detail)
+            ),
+            sleep=_no_wait,
+        )
+    )
+    await asyncio.sleep(0)
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert logged == [(1, "error", "Cancelled")]
+
+
 def test_back_off_follows_retry_after_and_grows_without_it() -> None:
     assert backoff_s(1, Failure("rate_limit", "429", retry_after_s=7)) == 7
     assert backoff_s(1, Failure("rate_limit", "429", retry_after_s=999)) == 30

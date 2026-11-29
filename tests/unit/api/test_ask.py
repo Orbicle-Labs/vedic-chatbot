@@ -64,6 +64,8 @@ def test_an_answer_streams_as_server_sent_events(client: TestClient, ask_log: Pa
     kinds = [kind for kind, _ in events]
     assert kinds[:2] == ["stage", "stage"] and kinds[-2:] == ["references", "done"]
     assert kinds.count("sentence") == 2
+    works = [data["works"] for kind, data in events if kind == "sentence"]
+    assert works == [["InventedWorkEnglish"], ["AnotherInventedWorkHindi"]]
     done = events[-1][1]
     assert set(done) == {"request_id", "decision", "language", "approved_answer_id", "fixed_text"}
     assert (done["request_id"], done["decision"]) == (request_id, "answered")

@@ -101,8 +101,8 @@ def invented_events(request_id: str = REQUEST_ID) -> list[Event]:
         _stage(request_id, "select", "start"),
         _stage(request_id, "select", "done", 900),
         _stage(request_id, "write", "start"),
-        Event(kind="sentence", sentence=first),
-        Event(kind="sentence", sentence=second),
+        Event(kind="sentence", sentence=first, works=("InventedWorkEnglish",)),
+        Event(kind="sentence", sentence=second, works=("AnotherInventedWorkHindi",)),
         _stage(request_id, "write", "done", 1300),
         Event(
             kind="references",

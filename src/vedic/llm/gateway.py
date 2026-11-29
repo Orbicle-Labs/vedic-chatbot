@@ -242,7 +242,16 @@ def _cap_check(base: dict[str, Any], worst_usd: float) -> Callable[[int], None]:
 
 def _failure_logger(base: dict[str, Any]) -> Callable[[int, Failure, int], None]:
     def log_failure(attempt: int, failure: Failure, took_ms: int) -> None:
-        _write(base, attempt, failure.status, duration_ms=took_ms, error=failure.detail)
+        # A request that timed out or was cancelled may still be billed: its cost is unknown.
+        unknown = failure.status == "timeout" or failure.detail == "Cancelled"
+        _write(
+            base,
+            attempt,
+            failure.status,
+            duration_ms=took_ms,
+            error=failure.detail,
+            cost_complete=not unknown,
+        )
 
     return log_failure
 
@@ -420,8 +429,10 @@ async def stream(
     in order, then one `done` event with the finished Reply.
 
     The request is retried only before the first event. If the reply turns out refused or
-    cut off, the stream raises Refused or Truncated after the text it already gave, and the
-    caller must throw that text away. Replay mode gives the same events from a recording.
+    cut off, the stream raises Refused or Truncated after the text it already gave. Text the
+    caller has not shown yet must be thrown away. Text it already showed, such as checked
+    sentences, is the caller's to handle: the page clears an answer that ends in an error.
+    Replay mode gives the same events from a recording.
     """
     call = claude_call(role, prompt, user, None, documents)
     mode = recording.current_mode()

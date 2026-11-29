@@ -7,7 +7,8 @@ The page sees six kinds, and only what this module lets through:
 
     stage       the contracts' StageEvent: stage name, start or done, a message key
     clarify     a question and its choices
-    sentence    one checked sentence with its citations
+    sentence    one checked sentence with its citations, and the works it cites
+    (an answer that ends in `error` after sentences: the page clears what it showed)
     references  the references code built, the related mantras, and the number of each
                 cited passage, so the page puts the marker [n] after a sentence
     done        request_id, decision, language, approved_answer_id and fixed_text (the fixed
@@ -50,7 +51,9 @@ def client_event(event: Any, request_id: str) -> ClientEvent:
     elif kind == "clarify":
         data = _dump(event.clarify)
     elif kind == "sentence":
-        data = {"sentence": _dump(event.sentence)}
+        # works: the works the sentence cites, in order. The page starts a new commentator
+        # block when they change.
+        data = {"sentence": _dump(event.sentence), "works": list(getattr(event, "works", ()))}
     elif kind == "references":
         data = {
             "references": [_dump(reference) for reference in event.references],
