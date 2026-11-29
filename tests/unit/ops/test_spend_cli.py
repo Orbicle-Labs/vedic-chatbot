@@ -42,3 +42,23 @@ def test_spend_shows_one_days_total_by_provider(
     assert "$0.000200" in result.output
     assert "Total $0.001200" in result.output
     assert "Skipped 1 broken line" in result.output
+
+
+def test_a_failed_attempt_with_no_usage_is_named_apart_from_a_missing_price(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "llm_calls.jsonl"
+    monkeypatch.setenv("VEDIC_LLM_LEDGER", str(path))
+    failed = _record("2026-11-29", "anthropic", 0.0).model_copy(
+        update={"status": "error", "cost_complete": False, "call_id": "failed"}
+    )
+    ledger.append(failed, path)
+    result = CliRunner().invoke(cli, ["ops", "spend", "--day", "2026-11-29"])
+    assert "Cost unknown for 1 failed attempt(s)" in result.output
+    assert "price is missing" not in result.output
+    unpriced = _record("2026-11-29", "anthropic", 0.0).model_copy(
+        update={"cost_complete": False, "call_id": "unpriced", "model": "a-new-model"}
+    )
+    ledger.append(unpriced, path)
+    result = CliRunner().invoke(cli, ["ops", "spend", "--day", "2026-11-29"])
+    assert "a price is missing in config/models.yaml for a-new-model" in result.output

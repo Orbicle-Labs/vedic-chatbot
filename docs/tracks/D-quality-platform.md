@@ -313,6 +313,11 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - The API reads the mode at most every 10 s. It refuses every question in `off` with HTTP 503 before any call, and passes the mode to C's `answer_question`.
   - `vedic.api.stream` lets C's `passages` event through. `vedic ops mode --set ...` shows and sets the mode.
   - A test found that YAML read the bare word `off` in `config/app.yaml`'s `modes` as the boolean false. It is now in quotes.
+- 30 Nov, on Brain's NEED about "a price is missing" in `vedic ops spend`: no price was missing.
+  - Of 1,337 call-log lines, one was incomplete: a `support_check` call on 29 Nov that ended in an error before the provider reported usage. It counts as $0.
+  - The message is now two. Failed attempts with no usage are named as such. A missing price names the model.
+  - Totals are unchanged, because there was nothing to price.
+- 30 Nov, #86: every writer of mine whose file can be in Git now writes `\n` on every system (e008fa4). A test reads the bytes back.
 - 30 Nov, C's characters per token for the library (Hindi 1.34, Sanskrit 1.20, English 2.77; `docs/experiments/token-ratio.md`): the judge's estimate counts one token per character, so it stays above the real cost. No change.
 
 ### Decided without the lead

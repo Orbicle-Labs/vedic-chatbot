@@ -29,8 +29,19 @@ def spend(
     for provider in sorted(by_provider):
         typer.echo(f"  {provider:<10} ${by_provider[provider]:.6f}")
     typer.echo(f"Total ${total:.6f} of the daily cap ${model_book().daily_cap_usd:.2f}")
-    if any(not record.cost_complete for record in todays):
-        typer.echo("Some costs are incomplete: a price is missing in config/models.yaml.")
+    incomplete = [record for record in todays if not record.cost_complete]
+    unknown = [r for r in incomplete if r.status != "ok"]  # failed before any usage came back
+    unpriced = [r for r in incomplete if r.status == "ok"]
+    if unknown:
+        typer.echo(
+            f"Cost unknown for {len(unknown)} failed attempt(s): the provider reported no usage, "
+            "so they count as $0 here and in the cap."
+        )
+    if unpriced:
+        typer.echo(
+            f"Some costs are incomplete for {len(unpriced)} call(s): a price is missing in "
+            "config/models.yaml for " + ", ".join(sorted({r.model for r in unpriced})) + "."
+        )
     if broken:
         typer.echo(f"Skipped {broken} broken line(s) in the call log.")
 
