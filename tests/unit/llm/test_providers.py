@@ -1,0 +1,239 @@
+"""The two provider modules, with fakes. No test here opens a network connection."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+
+import anthropic
+import httpx
+import httpx2
+import pytest
+from google.genai import errors as genai_errors
+from google.genai import types as genai_types
+from pydantic import BaseModel, SecretStr
+
+from vedic.core.config import Settings
+from vedic.llm import claude, gemini, ledger, prompts, recording
+from vedic.llm.errors import GatewayError
+
+LLM_SOURCE = Path(claude.__file__).resolve().parent
+_REQUEST = httpx2.Request("POST", "https://api.anthropic.com/v1/messages")
+
+
+def _settings(**keys: str) -> Settings:
+    values = {name: SecretStr(value) for name, value in keys.items()}
+    return Settings(_env_file=None, **values)  # type: ignore[call-arg]
+
+
+# ---------------------------------------------------------------- keys
+
+
+async def test_the_claude_client_uses_the_vedic_key_and_never_the_shell_key(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "shell-key-that-must-not-be-used")
+    monkeypatch.setenv("ANTHROPIC_BASE_URL", "https://wrong.example.invalid")
+    client = claude.make_client(_settings(anthropic_api_key="vedic-test-key"), timeout_s=5)
+    try:
+        assert client.api_key == "vedic-test-key"
+        assert str(client.base_url).startswith("https://api.anthropic.com")
+        assert client.max_retries == 0
+    finally:
+        await client.close()
+
+
+async def test_the_gemini_client_uses_the_vedic_key_and_never_the_shell_key(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("GOOGLE_API_KEY", "shell-key-that-must-not-be-used")
+    monkeypatch.setenv("GEMINI_API_KEY", "shell-key-that-must-not-be-used")
+    monkeypatch.setenv("GOOGLE_GENAI_USE_VERTEXAI", "true")
+    client = gemini.make_client(_settings(gemini_api_key="vedic-gemini-test"), timeout_s=5)
+    try:
+        assert client._api_client.api_key == "vedic-gemini-test"
+        assert client._api_client.vertexai is False
+    finally:
+        await gemini.close(client)
+
+
+@pytest.mark.parametrize("maker", [claude.make_client, gemini.make_client])
+def test_an_empty_key_is_refused_before_any_call(maker: Any) -> None:
+    with pytest.raises(GatewayError, match="empty"):
+        maker(_settings(), timeout_s=5)
+
+
+def test_the_gateway_reads_only_vedic_environment_variables() -> None:
+    names = {prompts.PROMPTS_ENV, ledger.LEDGER_ENV, recording.MODE_ENV, recording.RECORDINGS_ENV}
+    assert all(name.startswith("VEDIC_") for name in names)
+    access = re.compile(r"(?:environ(?:\.get)?|getenv)\s*[\[(]\s*([^,\])]+)")
+    for path in LLM_SOURCE.glob("*.py"):
+        for argument in access.findall(path.read_text(encoding="utf-8")):
+            assert argument.strip() in {
+                "PROMPTS_ENV",
+                "LEDGER_ENV",
+                "MODE_ENV",
+                "RECORDINGS_ENV",
+            }, f"{path.name} reads the environment variable {argument.strip()}"
+
+
+# ---------------------------------------------------------------- Claude
+
+
+class _Out(BaseModel):
+    route: str
+
+
+def test_a_claude_request_carries_effort_and_schema_only_when_asked() -> None:
+    plain = claude.build_request(
+        model_id="m", max_tokens=10, effort=None, system="s", user="u", schema=None
+    )
+    assert "output_config" not in plain
+    full = claude.build_request(
+        model_id="m", max_tokens=10, effort="low", system="s", user="u", schema=_Out
+    )
+    assert full["output_config"]["effort"] == "low"
+    assert full["output_config"]["format"]["type"] == "json_schema"
+    assert full["system"] == "s"
+    assert full["messages"] == [{"role": "user", "content": "u"}]
+
+
+def _status_error(cls: type[anthropic.APIStatusError], code: int, **headers: str) -> Exception:
+    response = httpx2.Response(code, request=_REQUEST, headers=headers)
+    return cls("invented error", response=response, body=None)
+
+
+@pytest.mark.parametrize(
+    ("error", "status", "retry_after"),
+    [
+        (anthropic.APITimeoutError(request=_REQUEST), "timeout", None),
+        (_status_error(anthropic.RateLimitError, 429, **{"retry-after": "7"}), "rate_limit", 7.0),
+        (_status_error(anthropic.OverloadedError, 529), "overloaded", None),
+        (_status_error(anthropic.BadRequestError, 400), "error", None),
+        (_status_error(anthropic.InternalServerError, 500), "error", None),
+    ],
+)
+def test_claude_errors_are_sorted(error: Exception, status: str, retry_after: float | None) -> None:
+    failure = claude.classify(error)
+    assert failure is not None
+    assert failure.status == status
+    assert failure.retry_after_s == retry_after
+
+
+def test_an_error_that_is_not_from_the_sdk_is_left_alone() -> None:
+    assert claude.classify(ValueError("bug")) is None
+
+
+class _FakeMessages:
+    def __init__(self, message: anthropic.types.Message) -> None:
+        self.message = message
+        self.kwargs: dict[str, Any] = {}
+
+    async def create(self, **kwargs: Any) -> anthropic.types.Message:
+        self.kwargs = kwargs
+        return self.message
+
+
+async def test_send_reads_the_text_usage_and_thinking_tokens() -> None:
+    message = anthropic.types.Message.model_validate(
+        {
+            "id": "msg_invented",
+            "type": "message",
+            "role": "assistant",
+            "model": "model-h",
+            "content": [
+                {"type": "thinking", "thinking": "", "signature": "sig"},
+                {"type": "text", "text": "ready"},
+            ],
+            "stop_reason": "end_turn",
+            "stop_sequence": None,
+            "usage": {
+                "input_tokens": 12,
+                "output_tokens": 30,
+                "output_tokens_details": {"thinking_tokens": 20},
+                "cache_read_input_tokens": 0,
+                "cache_creation_input_tokens": 0,
+            },
+        }
+    )
+    fake = _FakeMessages(message)
+    request = claude.build_request(
+        model_id="model-h", max_tokens=50, effort="low", system="s", user="u", schema=None
+    )
+    result = await claude.send(SimpleNamespace(messages=fake), request)  # type: ignore[arg-type]
+    assert result.text == "ready"
+    assert (result.input_tokens, result.output_tokens, result.thinking_tokens) == (12, 30, 20)
+    assert result.stop_reason == "end_turn"
+    assert fake.kwargs["output_config"] == {"effort": "low"}
+
+
+# ---------------------------------------------------------------- Gemini
+
+
+def test_each_text_is_wrapped_in_its_own_content() -> None:
+    contents = gemini.build_contents(["first invented text", "second invented text"])
+    assert len(contents) == 2
+    assert [content.parts[0].text for content in contents if content.parts] == [
+        "first invented text",
+        "second invented text",
+    ]
+
+
+class _FakeModels:
+    def __init__(self, response: genai_types.EmbedContentResponse) -> None:
+        self.response = response
+        self.kwargs: dict[str, Any] = {}
+
+    async def embed_content(self, **kwargs: Any) -> genai_types.EmbedContentResponse:
+        self.kwargs = kwargs
+        return self.response
+
+
+async def test_send_returns_one_vector_per_text_and_the_token_count() -> None:
+    response = genai_types.EmbedContentResponse(
+        embeddings=[
+            genai_types.ContentEmbedding(
+                values=[0.1, 0.2], statistics=genai_types.ContentEmbeddingStatistics(token_count=4)
+            ),
+            genai_types.ContentEmbedding(
+                values=[0.3, 0.4], statistics=genai_types.ContentEmbeddingStatistics(token_count=6)
+            ),
+        ]
+    )
+    fake = _FakeModels(response)
+    client = SimpleNamespace(aio=SimpleNamespace(models=fake))
+    result = await gemini.send(client, "model-e", ["a", "b"], 2)  # type: ignore[arg-type]
+    assert result.vectors == [[0.1, 0.2], [0.3, 0.4]]
+    assert result.input_tokens == 10
+    assert fake.kwargs["config"].output_dimensionality == 2
+    assert len(fake.kwargs["contents"]) == 2
+
+
+def _google_error(cls: type[genai_errors.APIError], code: int, status: str) -> Exception:
+    return cls(code, {"error": {"code": code, "status": status, "message": "invented"}})
+
+
+@pytest.mark.parametrize(
+    ("error", "status"),
+    [
+        (_google_error(genai_errors.ClientError, 429, "RESOURCE_EXHAUSTED"), "rate_limit"),
+        (_google_error(genai_errors.ServerError, 503, "UNAVAILABLE"), "overloaded"),
+        (_google_error(genai_errors.ClientError, 400, "FAILED_PRECONDITION"), "error"),
+        (_google_error(genai_errors.ServerError, 500, "INTERNAL"), "error"),
+        (httpx.ReadTimeout("invented"), "timeout"),
+        (httpx2.ConnectTimeout("invented"), "timeout"),
+        (httpx.ConnectError("invented"), "error"),
+    ],
+)
+def test_gemini_errors_are_sorted(error: Exception, status: str) -> None:
+    failure = gemini.classify(error)
+    assert failure is not None
+    assert failure.status == status
+
+
+def test_a_google_error_detail_holds_the_code_and_status_but_no_message() -> None:
+    failure = gemini.classify(_google_error(genai_errors.ClientError, 400, "FAILED_PRECONDITION"))
+    assert failure is not None
+    assert failure.detail == "ClientError 400 FAILED_PRECONDITION"

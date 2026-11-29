@@ -8,7 +8,7 @@ name: vedic
 
 services:
   postgres:
-    image: ${VEDIC_POSTGRES_IMAGE:-postgres:17}
+    image: ${VEDIC_POSTGRES_IMAGE:-postgres:17.12} # pinned 29 Nov 2026, see docs/VERSIONS.md
     restart: unless-stopped
     environment:
       POSTGRES_USER: vedic
@@ -25,7 +25,7 @@ services:
       retries: 20
 
   qdrant:
-    image: ${VEDIC_QDRANT_IMAGE:-qdrant/qdrant:latest}
+    image: ${VEDIC_QDRANT_IMAGE:-qdrant/qdrant:v1.20.2} # pinned 29 Nov 2026
     restart: unless-stopped
     ports:
       - "127.0.0.1:6333:6333"

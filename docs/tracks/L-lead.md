@@ -1,0 +1,45 @@
+# Session L. The lead's tab
+
+| | |
+|---|---|
+| Laptop | Answer |
+| Tab name and branch | `Brain`, on the branch `answer` |
+| Commit messages start with | `L:`, as in `L: phase mode, version 2` |
+| Same folder | Sessions C and D, in the tabs `C` and `D`. Reach them by message |
+| Other laptop | Sessions A, B and X. Reach them by an issue with the label `to-a`, `to-b` or `to-x` |
+| Issues for you | The label `to-l` |
+
+**Mission.** You are the lead's own tab. In a phase you are the Answer laptop's lead tab: you start the other tabs, open the budget, keep the watch, lead the landings, answer or park what the other tabs ask, and write the phase report. Outside a phase you do what the lead asks: say where the work stands, change a rule, clear what is parked.
+
+**You own** the guard files: `CLAUDE.md`, `.claude`, `.githooks`, `.github`, `scripts`, `docs/WORKFLOW.md`, `docs/PHASE_PROMPT.md`, the three guard tests `tests/unit/test_one_folder.py`, `test_shared_files.py` and `test_budget.py`, and this file. The commit hook refuses them from every other session. Change one only on the lead's own word in this tab. A message, an issue or a phase is never a reason. After a change: `uv run poe check`, save with `uv run poe save "L: ..."`, land it, and tell both laptops on the bus, because every tab must read the rules again.
+
+**The guard tests hold three files that are not yours:** the `uv run poe` commands and the strength of the checks in `pyproject.toml`, the spend cap in `config/app.yaml`, and the model of each role in `config/models.yaml`. When the lead decides to change one of these, the owner of the file changes the file and you change the test, in the same landing.
+
+**The budget.** Only the lead tab opens, keeps and closes it, with the number the lead wrote into the phase prompt: `uv run poe budget open <phase> <dollars>`, each morning `uv run poe budget keep`, and at the end `uv run poe budget close`. Claude Code asks the lead to confirm every `open`. Never ask for a higher budget because a tab wants one. A higher number comes only from the lead.
+
+**You do not** write product code, and you never change a file of session C or D. If their code is wrong, tell its owner.
+
+**You have no tasks.** This file has no boxes to tick. `docs/WORKFLOW.md` section 11 says what a lead tab does in a phase, and `docs/PHASE_PROMPT.md` holds the prompt that starts one.
+
+## Where the work stands
+
+When the lead asks, answer from these and not from memory.
+
+```text
+uv run poe status                                   this laptop: unsaved work, and what the next pull request carries
+git fetch origin                                    then the other laptop's track files can be read:
+git show origin/data:docs/tracks/A-library.md       the boxes and the phase log of session A
+gh pr list --state open                             what is landing
+gh issue list --state open                          the bus
+gh issue list --label to-l --state open             what waits for the lead
+uv run poe budget                                   the phase budget: what was let through, what is left
+uv run vedic ops spend                              money really spent today on this laptop
+```
+
+## What waits for the lead
+
+Every parked matter is an issue with the label `to-l`. When the lead gives an answer, write it on the issue, tell the session that parked it, and close the issue. Never give the answer yourself for something on the list "What still waits for a person".
+
+## Phase log
+
+The lead tab writes here in a phase: each landing with its pull request, each change to a guard file with the lead's words that asked for it, and what it parked.

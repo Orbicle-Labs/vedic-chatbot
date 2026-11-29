@@ -27,7 +27,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 ## Phase 0. Setup (24 to 25 Nov)
 
 - [x] **C0.0 Session ready.** In the tab named `C`, on the branch `answer`: `uv run poe doctor` passes, session D has answered your HELLO, and you tick this box and save it with `uv run poe save "C0.0 session ready"`. *Done when:* the box is ticked on `main`, after the laptop's first pull request.
-- [ ] **C0.1 Port the rewrite prompt** into `prompts/understand/v1.md`.
+- [x] **C0.1 Port the rewrite prompt** into `prompts/understand/v1.md`.
 - [ ] **C0.2 Draft the understand output** from `Understanding` in the contracts. Agree it with session B through an issue with the label `to-b`, and at the architecture review.
 - [ ] **C0.3 One-page answer layout.** How a normal answer, a deep answer, an approved answer and a not-found reply look. Bring it to the review.
 

@@ -13,5 +13,5 @@ paths:
 - Every table goes in a schema: `lib`, `kb`, `qa` or `ops`. Nothing goes in `public`.
 - Never drop or rename a column that another session reads without that session's agreement, by message or on an issue.
 - Never edit a migration that is already on `main`. Add a new one.
-- Check the SQL without a database: `uv run alembic upgrade head --sql`.
+- Check the SQL without a database: `uv run poe sql`. Every `alembic` command typed by hand asks a person first.
 - The tabs on a laptop share one database. Send the other tab a HEADS-UP before you apply a migration. To try a risky one first, set `VEDIC_PG_DB=vedic_scratch` for that command.

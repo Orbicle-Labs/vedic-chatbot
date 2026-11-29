@@ -1,6 +1,6 @@
 # Decisions and Tech Stack
 
-Version 4, 24 November 2026. It records what was decided after the C2 benchmark and the lead's review, and why. Version 3 added the two-laptop working model, decisions D-30 to D-38. Version 4 puts each laptop's sessions in one folder as tabs, decisions D-39 to D-46, on the lead's instruction. Nothing in the product design changed.
+Version 6, 29 November 2026. It records what was decided after the C2 benchmark and the lead's review, and why. Version 3 added the two-laptop working model, decisions D-30 to D-38. Version 4 puts each laptop's sessions in one folder as tabs, decisions D-39 to D-46, on the lead's instruction. Version 5 adds phase mode, decision D-47, on the lead's instruction. Version 6 makes phase mode the normal way of working, decisions D-48 to D-50, on the lead's instruction. Nothing in the product design changed.
 
 Add a row whenever a decision is made or changed. Never rewrite an old row. Mark it "replaced by" and add a new one.
 
@@ -30,15 +30,17 @@ Add a row whenever a decision is made or changed. Never rewrite an old row. Mark
 | Part | Choice |
 |---|---|
 | People | Two developers |
-| Sessions | Four core Claude Code sessions, two per laptop, and session X for the extra packages |
+| Sessions | Four core Claude Code sessions, two per laptop, session X for the extra packages, and session L, the lead's own tab |
+| Way of working | Phase mode: one prompt per laptop starts a phase, and the sessions report at the end. Manual mode for a single task |
 | Pairing | Data laptop: A Library and knowledge, B Search. Answer laptop: C Answer, D Quality and platform |
 | Folders | One folder per laptop. The sessions are tabs in one VS Code window on that folder, named `A`, `B`, `C`, `D` and `X` |
 | Branches | One permanent branch per laptop, named after the laptop: `data` and `answer` |
 | Keeping tabs apart | Every path has one owner. A commit holds one session's files and names the session |
-| Into `main` | Only by a pull request from a laptop's branch, merged with a merge commit, after CI, the cross-check and the developer's yes |
+| Into `main` | Only by a pull request from a laptop's branch, merged with a merge commit, after CI, the cross-check and the developer's yes. In phase mode the laptop's lead tab merges, by the steps in `WORKFLOW.md` section 11 |
 | Talk on one laptop | Claude Code cross-session messages, in six kinds |
 | Talk between laptops | `main`, issues with a `to-` label, pull request comments, the 10:00 call |
-| Guards | Our Git hooks on both laptops, CI, shared Claude Code settings |
+| Guards | Our Git hooks on both laptops, CI, shared Claude Code settings. The guard files themselves belong to session L |
+| Money | A budget per phase and laptop, written by the lead into the phase prompt. The gateway's daily cap is the hard stop |
 
 `WORKFLOW.md` describes all of it.
 
@@ -88,10 +90,14 @@ Add a row whenever a decision is made or changed. Never rewrite an old row. Mark
 | D-40 | 24 Nov | One permanent branch per laptop, named after the laptop: `data` and `answer`, and `extra` for a third laptop. Every tab on a laptop commits on it | A folder holds one branch at a time | Decided |
 | D-41 | 24 Nov | Every path has one owner. A commit holds one session's files and its message starts with the session letter. Our own Git hooks refuse a commit that holds another session's files, a commit off the laptop's branch, a commit on `main` and a push to `main`. `uv run poe save` picks a session's files | Tabs in one folder share every file, so ownership by path is what keeps their work apart. Claude Code's documentation gives the same advice for its agent teams, which also share one checkout: each teammate owns a different set of files | Decided |
 | D-42 | 24 Nov | `main` changes only by a pull request from a laptop's branch, merged with a merge commit. The branch is never squashed, rebased or deleted | The branch lives until the demo. A squash would leave the branch's commits outside `main`, so each later merge would meet the same changes again and could conflict on them | Decided |
-| D-43 | 24 Nov | Before a laptop's pull request merges, each tab cross-checks the other tab's commits. The developer at that laptop merges. The other developer approves shared files, `config`, prompts from the Data laptop, and files in the other laptop's folders | Two people cannot read everything. The other tab did not write the code, and it uses the result | Decided |
+| D-43 | 24 Nov | Before a laptop's pull request merges, each tab cross-checks the other tab's commits. The developer at that laptop merges. The other developer approves shared files, `config`, prompts from the Data laptop, and files in the other laptop's folders | Two people cannot read everything. The other tab did not write the code, and it uses the result | Decided. In phase mode see D-47 |
 | D-44 | 24 Nov | The turn for a migration, a dependency change or a contract change is held by an open issue with the label | A laptop no longer has one pull request per change, so an issue marks the turn | Decided |
 | D-45 | 24 Nov | Nothing may sweep or rewrite the shared folder: no `git add -A`, `commit -a`, `--amend`, `stash`, `reset --hard`, `clean`, `rebase`, and no formatter on the whole repo. `main` is brought in by `uv run poe sync`, only when every tab has saved. The shared Claude Code settings block or ask for each of these | Any of them would catch or destroy the other tab's unsaved work | Decided |
 | D-46 | 24 Nov | The extra packages go to session X, a third tab on the Data laptop from 1 December. A third developer takes X on a laptop named `extra` if gate G1 slips by more than a day | Nothing is cut (D-25), and the four tracks have no slack. It replaces D-37 | Decided |
+| D-47 | 29 Nov | **Phase mode.** The developer starts a phase with one prompt per laptop. The sessions then do their tasks, land the laptop's work on `main` and report at the end of the phase. Paid runs, guard files, the shared server and open questions still wait for a person. `WORKFLOW.md` section 11 has the rules | The lead's decision. The developers' attention was the limit on four sessions | Decided. Changed by D-48, D-49 and D-50 |
+| D-48 | 29 Nov | **Session L, the lead's own tab, owns the guard files:** `CLAUDE.md`, `.claude`, `.githooks`, `.github`, `scripts`, `WORKFLOW.md`, `PHASE_PROMPT.md` and the three tests that guard them. The commit hook refuses them from every other session on both laptops, also inside a merge. A guard file in a pull request no longer stops a landing. `pyproject.toml` stays shared and `config/models.yaml` and `config/app.yaml` stay session D's, but a guard test holds the `uv run poe` commands, the strength of the checks, the spend cap and the model of each role. The hook reads the session letter from the commit message, so it stops a mistake and not a tab that writes another letter | Under D-47 one guard file stopped the landing of every tab, and the pull request that brought phase mode could not land by its own rule. A rule kept by the hook needs no person at each landing | Decided |
+| D-49 | 29 Nov | **A budget per phase, kept by code.** The lead writes `BUDGET` into the phase prompt. The lead tab opens it, and Claude Code asks the lead to confirm that: one click for the money of a phase. A Claude Code hook asks the budget gate, `scripts/budget.py`, before every command that names `vedic`. A paid command has one form, alone on its line, with `--max-usd` once. Inside the budget it passes and is counted. With no budget open, for one run above 20 US dollars, and beyond the pilots of sets and cards, Claude Code asks a person. Above the budget the run is refused. The three groups left the "ask" list of the shared settings | The lead's decision. A 2 dollar embedding run blocked five later tasks, so no phase could finish without a person. It changes rule 4 of `CLAUDE.md`. The cross-checks of sessions C and D asked for a count that code keeps | Decided |
+| D-50 | 29 Nov | **Phase mode is the normal way of working.** One prompt, pasted into the lead tab of each laptop: `Brain` on the Answer laptop and `B` on the Data laptop. The lead tab keeps a watch on the bus about every 30 minutes, lands at least every four hours and at any hour, and answers or parks what the other tabs ask. A session that is unsure asks the owner, uses the written default, or parks the matter with the label `to-l`. It does not stop | The lead's decision. After five days 8 of 41 planned tasks were done, and every tab waited for a yes | Decided. It changes D-43 and D-47 |
 
 ## 4. Not building
 

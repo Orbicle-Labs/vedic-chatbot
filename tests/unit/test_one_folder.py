@@ -201,6 +201,102 @@ def test_guest_work_in_another_sessions_folder_must_say_so(repo: Path) -> None:
     )
 
 
+def test_guard_files_belong_to_the_leads_tab() -> None:
+    guard_files = (
+        "CLAUDE.md",
+        ".claude/settings.json",
+        ".githooks/pre-commit",
+        ".github/workflows/ci.yml",
+        "scripts/laptop.py",
+        "docs/WORKFLOW.md",
+        "docs/PHASE_PROMPT.md",
+        # the tests that guard the hooks, the settings, the checks and the spend cap
+        "tests/unit/test_one_folder.py",
+        "tests/unit/test_shared_files.py",
+        "tests/unit/test_budget.py",
+        # Claude Code reads its rules from these names in any folder
+        "src/vedic/answer/CLAUDE.md",
+        "CLAUDE.local.md",
+        "web/.claude/settings.json",
+        # Windows treats these as the same files
+        "Scripts/laptop.py",
+        "claude.md",
+        "docs\\workflow.md",
+    )
+    for guard in guard_files:
+        assert owners.owner_of(guard) == owners.LEAD
+        assert owners.is_guard(guard)
+        assert not owners.needs_approval(guard)  # the lead decides, and tells the other laptop
+    not_guard = (SHARED_FILE, "docs/DECISIONS.md", "config/app.yaml", "SETUP.md", C_FILE)
+    for other in (*not_guard, "tests/unit/test_core.py", "docs/CLAUDE.md.notes/x.md"):
+        assert not owners.is_guard(other)
+    assert owners.LEAD in owners.LAPTOPS["answer"]  # the lead sits at the Answer laptop
+    assert owners.LEAD not in owners.LAPTOPS["data"]
+
+
+def test_only_the_leads_tab_saves_a_guard_file(repo: Path) -> None:
+    laptop.init(repo, "answer")
+    assert laptop.message_problems(repo, "L: phase rules", ["CLAUDE.md", SHARED_FILE]) == []
+    refused = laptop.message_problems(repo, "D0.2 hooks", ["scripts/laptop.py"])
+    assert any("guard files" in line for line in refused)
+    assert any("scripts/laptop.py" in line for line in refused)
+    assert laptop.message_problems(repo, "D: for L: hooks", ["scripts/laptop.py"])  # no guest work
+    assert laptop.message_problems(repo, "Landing notes", ["CLAUDE.md"])  # a sentence
+    both = laptop.message_problems(repo, "C1.1 understand", ["docs/WORKFLOW.md", "infra/x.yml"])
+    assert any("guard files" in line for line in both)
+    assert any("session D" in line for line in both)  # and the other session's file is named too
+    assert laptop.message_problems(repo, "L: tidy", [C_FILE])  # session L leaves C's files alone
+
+
+def test_the_data_laptop_cannot_save_a_guard_file(repo: Path) -> None:
+    laptop.init(repo, "data")
+    refused = laptop.message_problems(repo, "A1.1 schema", [A_FILE, ".claude/settings.json"])
+    assert any("guard files" in line for line in refused)
+    wrong_laptop = laptop.message_problems(repo, "L: rules", ["CLAUDE.md"])
+    assert wrong_laptop and "does not run on the data laptop" in wrong_laptop[0]
+
+
+def test_git_refuses_a_guard_file_from_a_working_session(repo: Path) -> None:
+    laptop.init(repo, "answer")
+    _write(repo, "CLAUDE.md", "invented rules\n")
+    _write(repo, "docs/WORKFLOW.md", "invented workflow\n")
+    _write(repo, C_FILE)
+    _git(repo, "add", "CLAUDE.md")
+    refused = _git(repo, "commit", "-m", "C1.1 understand", "--", "CLAUDE.md", ok=False)
+    assert refused.returncode != 0
+    assert "guard files" in refused.stdout + refused.stderr
+
+    assert laptop.save(repo, "L: rules for the phase", [], push=False) == 0  # picks L's files
+    assert _last_commit(repo) == ("L: rules for the phase", ["CLAUDE.md", "docs/WORKFLOW.md"])
+    assert C_FILE in _not_saved(repo)  # session C's work is untouched
+
+
+def test_a_merge_carries_a_guard_file_only_as_main_brought_it(repo: Path, tmp_path: Path) -> None:
+    laptop.init(repo, "answer")
+    _write(repo, "README.md", "the answer laptop's line\n")
+    laptop.save(repo, "C: readme", ["README.md"], push=False)
+    other = _other_laptop(tmp_path)  # main moves on, and brings a guard file
+    _write(other, "README.md", "the other laptop's line\n")
+    _write(other, "CLAUDE.md", "the rules on main\n")
+    _git(other, "add", "CLAUDE.md")
+    _git(other, "commit", "-q", "-m", "L: readme and rules", "--", "README.md", "CLAUDE.md")
+    _git(other, "push", "-q", "origin", "main")
+
+    assert laptop.sync(repo) == 1  # README.md is in conflict
+    _write(repo, "README.md", "both lines, agreed by the two developers\n")
+    _write(repo, "CLAUDE.md", "rules that a tab changed in the middle of the merge\n")
+    _git(repo, "add", "README.md", "CLAUDE.md")
+    refused = _git(repo, "commit", "--no-edit", ok=False)  # a merge commit names no session
+    assert refused.returncode != 0
+    assert "guard files" in refused.stdout + refused.stderr
+
+    _write(repo, "CLAUDE.md", "the rules on main\n")
+    _git(repo, "add", "CLAUDE.md")
+    _git(repo, "commit", "--no-edit")  # unchanged from main, so the merge is accepted
+    assert (repo / "CLAUDE.md").read_text(encoding="utf-8") == "the rules on main\n"
+    assert laptop.sync(repo) == 0
+
+
 def test_git_refuses_a_mixed_commit_and_accepts_a_commit_by_name(repo: Path) -> None:
     laptop.init(repo, "data")
     _write(repo, A_FILE)
@@ -448,11 +544,16 @@ def test_sync_stops_on_a_conflict_and_can_be_undone(
     _git(other, "commit", "-q", "-m", "C: readme", "--", "README.md")
     _git(other, "push", "-q", "origin", "main")
 
+    assert laptop.undo_sync(repo) == 0  # nothing to take back yet
     capsys.readouterr()
     assert laptop.sync(repo) == 1
     assert "stopped on a conflict" in capsys.readouterr().out
-    _git(repo, "merge", "--abort")
+    _write(repo, A_FILE)  # a new file that a tab made in the meantime
+    assert laptop.undo_sync(repo) == 0
+    assert "taken back" in capsys.readouterr().out
     assert (repo / "README.md").read_text(encoding="utf-8") == "the data laptop's line\n"
+    assert (repo / A_FILE).exists()
+    assert laptop.save(repo, "A1.2 ingest", [], push=False) == 0  # and the work goes on
 
 
 def test_a_resolved_conflict_is_committed_through_the_hooks(repo: Path, tmp_path: Path) -> None:
@@ -492,6 +593,8 @@ def test_each_session_checks_only_its_own_folders(
     assert laptop.mine(repo, "X", fix=False) == 0  # no Python folders for the web page
     assert laptop.mine(repo, "Q", fix=False) == 2
     assert "npm" in capsys.readouterr().out
+    assert laptop.mine(repo, "L", fix=False) == 0  # the lead's tab runs the full check
+    assert "uv run poe check" in capsys.readouterr().out
 
 
 def test_local_and_secrets_folders_are_found_beside_the_checkout(

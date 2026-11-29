@@ -10,11 +10,13 @@ area, so these rules are enforced here and not left to memory:
     uv run poe save "A1.2 ..."      commit session A's changed files, and only those, then push
     uv run poe review b             session B's commits since main, for the cross-check
     uv run poe sync                 bring main into this laptop's branch. Every tab must have saved
+    uv run poe sync --abort         take back a sync that stopped on a conflict
 
 The hooks in .githooks call `laptop.py hook ...`:
 
     pre-commit    right branch, and format, lint and repo guard on the files in this commit only
-    commit-msg    the message names a session, and every file in the commit is that session's
+    commit-msg    the message names a session, and every file in the commit is that session's.
+                  A guard file is session L's, so no working session can save one
     pre-push      nothing is pushed to main
 """
 
@@ -30,7 +32,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 import guard_repo
-from owners import LAPTOPS, SESSIONS, SHARED, clean, needs_approval, owned_paths, owner_of
+from owners import LAPTOPS, LEAD, SESSIONS, SHARED, clean, needs_approval, owned_paths, owner_of
 
 MAIN = "main"
 HOOKS_DIR = ".githooks"
@@ -40,13 +42,22 @@ TIMED_OUT = 124
 PYTEST_FOUND_NO_TESTS = 5
 
 # "A1.2 ingest: ..." or "A: ...". Guest work in another session's folder: "X5.1 for A: ...".
-MESSAGE = re.compile(r"^([ABCDXabcdx])(?:\d+\.\d+[: ]|:)\s*(?:for ([ABCDX]):\s*)?\S")
+# The lead's tab writes "L: ...". Nobody does guest work in its files, the guard files.
+LETTERS = "".join(SESSIONS)
+HOSTS = LETTERS.replace(LEAD, "")
+MESSAGE = re.compile(
+    rf"^([{LETTERS}{LETTERS.lower()}])(?:\d+\.\d+[: ]|:)\s*(?:for ([{HOSTS}]):\s*)?\S"
+)
 REVERT = re.compile(r'^Revert "(.+)"')
 MESSAGE_HELP = (
     "Start the message with your session letter and task, for example:",
     '  uv run poe save "A1.2 ingest: load all 155 files"',
     'For work outside a numbered task, use the letter and a colon: "D: fix a typo".',
     'For files you add to another session\'s folder at its request: "X5.1 for A: ...".',
+)
+GUARD_HELP = (
+    'Leave them out of the commit. Write the change you want under "Needs the lead" in your',
+    "phase log, and open an issue with the label to-l.",
 )
 
 
@@ -184,7 +195,8 @@ def merge_in_progress(root: Path) -> bool:
     print("A merge is in progress in this folder, from a sync that stopped on a conflict.")
     print("Every tab waits until it is finished. Resolve the files that Git names, then:")
     print("  git add <those files>   and   git commit --no-edit")
-    print("Or go back to where you were with: git merge --abort")
+    print("Or go back to where you were with: uv run poe sync --abort")
+    print("Do not git add your own work until the merge is finished: going back would lose it.")
     return True
 
 
@@ -232,10 +244,29 @@ def file_problems(root: Path, names: list[str]) -> list[str]:
     return problems
 
 
+def merge_problems(root: Path, names: list[str]) -> list[str]:
+    """A merge commit names no session. So it may carry a guard file only as main brought it."""
+    changed = [
+        name
+        for name in names
+        if owner_of(name) == LEAD
+        and git(root, "rev-parse", "-q", "--verify", f":{name}")
+        != git(root, "rev-parse", "-q", "--verify", f"MERGE_HEAD:{name}")
+    ]
+    if not changed:
+        return []
+    return [
+        "This merge holds guard files that are not as the incoming branch has them:",
+        *[f"  {name}" for name in changed],
+        "A merge may bring a guard file in only unchanged. Take your own change out of it,",
+        "or go back with: uv run poe sync --abort",
+    ]
+
+
 def message_problems(root: Path, message: str, names: list[str]) -> list[str]:
     first = next((line for line in message.splitlines() if line and not line.startswith("#")), "")
     if first.startswith("Merge ") and has(root, "MERGE_HEAD"):
-        return []
+        return merge_problems(root, names)
     undone = REVERT.match(first)
     parsed = parse_message(undone.group(1) if undone else first)
     if parsed is None:
@@ -249,7 +280,16 @@ def message_problems(root: Path, message: str, names: list[str]) -> list[str]:
     foreign = {owner: paths for owner, paths in by_owner(names).items() if owner not in allowed}
     if not foreign:
         return []
-    problems = [f"This commit says it is session {letter}'s, but it holds other sessions' files:"]
+    problems: list[str] = []
+    guard = foreign.pop(LEAD, [])
+    if guard:
+        problems.append("This commit holds guard files. Only the lead's tab, session L, saves one:")
+        problems += [f"  {path}" for path in guard]
+        problems += GUARD_HELP
+    if not foreign:
+        return problems
+    whose = f"session {letter}'s"
+    problems.append(f"This commit says it is {whose}, but it holds other sessions' files:")
     for owner, paths in sorted(foreign.items()):
         problems += [f"  session {owner}: {path}" for path in paths]
     asked = sorted(foreign)[0]
@@ -335,7 +375,8 @@ def init(root: Path, name: str) -> int:
     print(f"Sessions here: {sessions}.")
     print("The Git hooks are on.")
     print("\nNext: open this folder in VS Code, open one Claude Code tab per session,")
-    print("name each tab with its session letter, and paste the session's kickoff prompt.")
+    print("name each tab with its session letter, and paste the phase prompt from")
+    print("docs/PHASE_PROMPT.md into the laptop's lead tab.")
     return 0
 
 
@@ -536,7 +577,8 @@ def sync(root: Path) -> int:
             print("Resolve the files Git names. The session that owns a file resolves it.")
             print("For a shared file, the two developers decide what it should say.")
             print("Then: git add <those files> and git commit --no-edit")
-            print("Or go back to where you were with: git merge --abort")
+            print("Or go back to where you were with: uv run poe sync --abort")
+            print("Do not git add your own work until then: going back would lose it.")
         else:
             print(f"\nGit did not start the merge of {source}. Fix what it names, then sync again.")
         return 1
@@ -566,6 +608,21 @@ def sync(root: Path) -> int:
     return 0
 
 
+def undo_sync(root: Path) -> int:
+    """Take back a sync that stopped on a conflict. The folder returns to where it was."""
+    if not has(root, "MERGE_HEAD"):
+        print("No merge is in progress, so there is nothing to take back.")
+        return 0
+    done = git_write(root, "merge", "--abort")
+    if done.returncode != 0:
+        print((done.stdout + done.stderr).strip())
+        print("\nThe merge is still in progress. Tell the developer.")
+        return 1
+    print("The merge was taken back. The folder is where it was before the sync.")
+    print("main is not in yet. The conflict waits for the owner of the file, or for the lead.")
+    return 0
+
+
 def mine(root: Path, letter: str, fix: bool) -> int:
     letter = letter.upper()
     if letter not in SESSIONS:
@@ -574,7 +631,10 @@ def mine(root: Path, letter: str, fix: bool) -> int:
     sources = owned_paths(letter, root, "src/")
     tests = owned_paths(letter, root, "tests/")
     if not sources and not tests:
-        print(f"Session {letter} has no Python folders yet. For the web page, use npm in web/.")
+        hint = "For the web page, use npm in web/."
+        if letter == LEAD:
+            hint = "Its guard files are checked by: uv run poe check"
+        print(f"Session {letter} has no Python folders yet. {hint}")
         return 0
 
     steps: list[tuple[str, list[str]]] = []
@@ -623,7 +683,10 @@ def main(argv: list[str]) -> int:
     init_parser = commands.add_parser("init", help="name this laptop: data, answer or extra")
     init_parser.add_argument("name")
     commands.add_parser("status", help="whose changes are waiting")
-    commands.add_parser("sync", help="bring main into this laptop's branch")
+    sync_parser = commands.add_parser("sync", help="bring main into this laptop's branch")
+    sync_parser.add_argument(
+        "--abort", action="store_true", help="take back a sync that stopped on a conflict"
+    )
     mine_parser = commands.add_parser("mine", help="check one session's own files")
     mine_parser.add_argument("letter")
     mine_parser.add_argument("--fix", action="store_true", help="format and fix lint first")
@@ -644,7 +707,7 @@ def main(argv: list[str]) -> int:
     if args.command == "status":
         return status(root)
     if args.command == "sync":
-        return sync(root)
+        return undo_sync(root) if args.abort else sync(root)
     if args.command == "mine":
         return mine(root, args.letter, args.fix)
     if args.command == "save":
