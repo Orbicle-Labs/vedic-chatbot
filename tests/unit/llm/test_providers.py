@@ -96,7 +96,9 @@ def test_a_claude_request_carries_effort_and_schema_only_when_asked() -> None:
     )
     assert full["output_config"]["effort"] == "low"
     assert full["output_config"]["format"]["type"] == "json_schema"
-    assert full["system"] == "s"
+    # the cache breakpoint sits on the fixed prompt, never on the changing question
+    assert full["system"] == [{"type": "text", "text": "s", "cache_control": {"type": "ephemeral"}}]
+    assert "cache_control" not in full and "cache_control" not in str(full["messages"])
     assert full["messages"] == [{"role": "user", "content": "u"}]
 
 

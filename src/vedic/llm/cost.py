@@ -1,7 +1,9 @@
 """Dollar cost of a call, from token counts and the prices in config/models.yaml.
 
-A cost is `complete` only when every billed token type has a price in config. Cache writes
-have no price yet (task D1.1), so a call that wrote to the cache is logged as incomplete.
+A cost is `complete` only when every billed token type has a price in config. A long prompt
+pays the model's long prices (Haiku above 100,000 tokens). The batch discount applies to
+input and output tokens; the pricing page gives no batch price for cache tokens, so they
+are charged in full, which can only overstate.
 """
 
 from __future__ import annotations
@@ -18,24 +20,32 @@ def claude_cost(
     output_tokens: int,
     cache_read_tokens: int = 0,
     cache_write_tokens: int = 0,
+    discount: float = 0.0,
 ) -> tuple[float, bool]:
-    """Return (dollars, complete). Thinking tokens are part of output_tokens and billed as such."""
-    cost = input_tokens * model.usd_in + output_tokens * model.usd_out
+    """Return (dollars, complete). Thinking tokens are part of output_tokens and billed as such.
+    `discount` is the batch discount, 0.5 for half price."""
+    prices = model.prices_for(input_tokens + cache_read_tokens + cache_write_tokens)
+    cost = (input_tokens * prices.usd_in + output_tokens * prices.usd_out) * (1 - discount)
     complete = True
-    if cache_read_tokens:
-        if model.usd_cache_read is None:
-            complete = False
-        else:
-            cost += cache_read_tokens * model.usd_cache_read
-    if cache_write_tokens:
-        complete = False
+    for tokens, price in (
+        (cache_read_tokens, prices.usd_cache_read),
+        (cache_write_tokens, prices.usd_cache_write),
+    ):
+        if tokens:
+            if price is None:
+                complete = False
+            else:
+                cost += tokens * price
     return cost / PER_MILLION, complete
 
 
 def claude_worst_case(model: ClaudeModel, *, prompt_chars: int, max_tokens: int) -> float:
     """An upper bound for the spend cap check, before the call. One token per character is
-    more than any of our scripts uses, and the reply is assumed to use all of max_tokens."""
-    return (prompt_chars * model.usd_in + max_tokens * model.usd_out) / PER_MILLION
+    more than any of our scripts uses, every prompt token may be a cache write, and the reply
+    is assumed to use all of max_tokens."""
+    prices = model.prices_for(prompt_chars)
+    per_prompt_token = max(prices.usd_in, prices.usd_cache_write or 0.0)
+    return (prompt_chars * per_prompt_token + max_tokens * prices.usd_out) / PER_MILLION
 
 
 def embedding_cost(model: EmbeddingModel, *, input_tokens: int) -> float:

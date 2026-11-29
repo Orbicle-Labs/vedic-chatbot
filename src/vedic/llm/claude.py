@@ -96,10 +96,13 @@ def build_request(
             "type": "json_schema",
             "schema": anthropic.transform_schema(schema),
         }
+    # The prompt file is the fixed part, so the cache breakpoint sits right after it. A prompt
+    # under the model's minimum (512 tokens for the 5.5 models) is simply not cached, at no
+    # cost. Top-level automatic caching would cache the changing question as well.
     request: dict[str, Any] = {
         "model": model_id,
         "max_tokens": max_tokens,
-        "system": system,
+        "system": [{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
         "messages": [{"role": "user", "content": content}],
     }
     if output_config:
