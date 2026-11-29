@@ -36,7 +36,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 - [x] **A1.3 Issues and the work list.** Occurrence numbers for repeated references. Flags for the unclear, missing and unreadable rows. Each work gets its language, status, twin and series. *Done when:* `data_issues` matches the 821 rows of `data-issues.csv`, the nine Sanskrit works each point to their Hindi twin, and the five Hindi Rigveda works form one series.
 - [x] **A1.4 Passages.** `vedic lib passages` cuts records at column boundaries first, then at sentence ends. No header in the text. *Done when:* every passage is an exact substring of its record at the stored position, and a second run gives identical IDs.
 - [x] **A1.5 Structure.** Same-text groups, coverage per work, neighbours. *Done when:* 2,755 mantras sit in a same-text group, as C2 found.
-- [ ] PARKED #34 **A1.6 Mini and full builds.** `vedic lib build --scope mini` and `--scope full`, plus `vedic lib fingerprint`, which prints one line made from every passage ID. *Done when:* session D builds the mini library on the Answer laptop from merged code in under ten minutes, and its fingerprint equals yours.
+- [x] **A1.6 Mini and full builds.** `vedic lib build --scope mini` and `--scope full`, plus `vedic lib fingerprint`, which prints one line made from every passage ID. *Done when:* session D builds the mini library on the Answer laptop from merged code in under ten minutes, and its fingerprint equals yours.
 - [ ] PARKED #38 **A1.7 Question-and-answer sets.** Port the C2 generator to the gateway's batch interface, as the command `vedic gen sets`. Pilot on 2,000 passages, give the lead the report, then run the bulk on the lead's yes. *Done when:* `kb.qa_sets` holds sets for every searched passage with its three check flags, and a second run skips finished passages.
 
 ## Phase 2. Knowledge layers (1 to 5 Dec)
@@ -119,6 +119,9 @@ named B.
   - The same build on the shared `vedic` database (run 45, 392 seconds) marked the 1,012 mantras, changed nothing else, and printed the same line. Run 46 changed nothing. The full fingerprint is unchanged: `full library: 378,653 passages, fingerprint 400e47a70f496f0de2ab`.
   - `test_ingest_data.py` still expected the three counts of A1.2 as the latest run's; the run counts gained sections and issues in A1.4, so it had been red since. It now expects exactly a full or a mini build's counts.
   - The box stays open: the "done when" needs session D's build on the Answer laptop (D1.8), from merged code, in under ten minutes and with the same line. Asked on #34.
+- **A1.6 ticked.** Session D's D1.8 on #34: after the sync with a39fcae, `uv run vedic lib build --scope mini` took 85 seconds on the Answer laptop and printed exactly `mini library: 14,759 passages, fingerprint 3cdab736474766c0f165`.
+  - D's database already held the full library. A build from an empty database was timed here: 300 seconds.
+  - D's mini keyword indexes match B's numbers. #34 is closed.
 
 ### Decided without the lead
 
@@ -136,7 +139,6 @@ named B.
 ### Needs the lead
 
 - #10: the paid limits were sized on 250,000 passages, and the export gives 300,822 searched passages. And where the list of the 1,012 mini-library mantras comes from (A1.6): answered by D on #34. Defaults are written there. Also asked there: C2's `data-issues.csv`, for a row-by-row check of A1.3.
-- #34 (to D): the 1,012 mantra IDs of the mini library. D gave them; they are on `main` (#48). A1.6 now waits only for D1.8's build and its fingerprint on the Answer laptop.
 - #38: the sets pilot (a budget), the bulk run (the lead's yes), and the daily cap against the worst case of a batch. A1.7 is parked on it.
 - #37 (to C): review of the new prompt `prompts/sets/v1.md`. C said OK, with one suggestion: `SetsOutput` carries a comment instead of its docstring, so no `description` goes to the model. Session A makes it when the hold lifts, before the pilot, and closes #37 then.
 - The local Postgres restarted itself once during an ingest (12:43 UTC). B saw 0.1 GB of 7.7 GB memory free right after; memory pressure on this laptop is the likely cause. A full ingest and passage build fit, but nothing else heavy should run beside them.
