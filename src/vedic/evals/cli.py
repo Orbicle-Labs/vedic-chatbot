@@ -148,6 +148,7 @@ def run(
     ],
     max_usd: MaxUsd = None,
     pipeline: Annotated[Path, typer.Option(help="The pipeline settings.")] = PIPELINE_CONFIG,
+    scope: Annotated[str, typer.Option(help="The library: mini or full.")] = "mini",
     invented: Annotated[
         bool, typer.Option(help="The invented pipeline: no model call, no library.")
     ] = False,
@@ -178,8 +179,8 @@ def run(
         answer: runner.AnswerFn = invented_pipeline
     else:
         try:
-            answer = runner.live_answer(pipeline)
-        except runner.NotReady as error:
+            answer = runner.live_answer(pipeline, scope)
+        except (runner.NotReady, ValueError) as error:
             typer.echo(f"Not started: {error}.")
             raise typer.Exit(2) from error
 
@@ -192,6 +193,7 @@ def run(
         question_set=set_name,
         set_path=str(path.resolve()),
         pipeline="invented" if invented else str(pipeline),
+        scope="none" if invented else scope,
         invented=invented,
         mode=mode,
         started=started.isoformat(),

@@ -156,9 +156,37 @@ async def test_a_run_writes_each_trace_and_stops_when_asked(tmp_path: Path) -> N
     assert [a.qid for a in runner.load_answers("run1", tmp_path)] == ["q0", "q1"]
 
 
-def test_the_live_pipeline_waits_for_the_mini_library() -> None:
-    with pytest.raises(runner.NotReady, match=r"D1\.8"):
-        runner.live_answer(Path("pipeline.yaml"))
+def test_the_live_pipeline_takes_only_the_settings_session_b_reads(tmp_path: Path) -> None:
+    with pytest.raises(runner.NotReady, match=r"config/pipeline\.yaml"):
+        runner.live_answer(tmp_path / "pipeline.yaml")
+    with pytest.raises(ValueError, match="mini, full"):
+        runner.live_answer(runner.PIPELINE_SETTINGS, "everything")
+
+
+async def test_the_live_pipeline_is_built_once_for_a_whole_run(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from vedic.api import wiring
+
+    built: list[str] = []
+    plan = {q: ((), {"decision": Decision.DECLINED}) for q in ("first?", "second?")}
+
+    async def fake_pipeline(scope: str) -> Any:
+        built.append(scope)
+        fake = fake_answer(plan)
+
+        async def pipeline(question: str, request_id: str, earlier: Any = ()) -> Any:
+            async for event in fake(question, request_id):
+                yield event
+
+        return pipeline
+
+    monkeypatch.setattr(wiring, "live_pipeline", fake_pipeline)
+    answer = runner.live_answer(runner.PIPELINE_SETTINGS, "full")
+    for text in ("first?", "second?"):
+        events = [event async for event in answer(text, "r1")]
+        assert events[-1].kind == "done"
+    assert built == ["full"]
 
 
 def test_resolve_asks_the_lookup_once_for_every_passage() -> None:

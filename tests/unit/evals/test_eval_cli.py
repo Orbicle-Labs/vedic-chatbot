@@ -24,6 +24,18 @@ from vedic.llm.testing import register_reply, temp_gateway
 app_runner = CliRunner()
 
 
+@pytest.fixture(autouse=True)
+def no_live_services(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No test here may build the live services: they read this laptop's library and, in live
+    mode, would pay. A test that needs a live pipeline hands in a fake with `fake_live`."""
+    from vedic.api import wiring
+
+    async def refuse(scope: str) -> None:
+        raise AssertionError("a unit test reached the live services")
+
+    monkeypatch.setattr(wiring, "live_pipeline", refuse)
+
+
 def question(qid: str) -> RegressionQuestion:
     return RegressionQuestion(
         qid=qid,
@@ -101,13 +113,18 @@ def test_a_paid_run_above_its_ceiling_is_refused(
     assert not (tmp_path / "runs").exists()
 
 
-def test_a_live_run_within_its_ceiling_waits_for_the_mini_library(
-    set_file: Path, monkeypatch: pytest.MonkeyPatch
+def test_a_live_run_with_other_settings_or_scope_is_refused(
+    set_file: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("VEDIC_LLM_MODE", "live")
-    code, out = invoke("run", "--set", str(set_file), "--max-usd", "1")
+    other = tmp_path / "pipeline.yaml"
+    code, out = invoke("run", "--set", str(set_file), "--pipeline", str(other), "--max-usd", "1")
     assert code == 2
-    assert "D1.8" in out
+    assert "config/pipeline.yaml" in out
+    code, out = invoke("run", "--set", str(set_file), "--scope", "all", "--max-usd", "1")
+    assert code == 2
+    assert "mini, full" in out
+    assert not (tmp_path / "runs").exists()
 
 
 def test_without_max_usd_and_nobody_to_type_it_is_refused(set_file: Path) -> None:
@@ -146,7 +163,7 @@ def fake_live(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     """Stands in for the live pipeline and the library: invented events, invented passages."""
     asked: list[str] = []
 
-    def answer(pipeline: Path) -> runner.AnswerFn:
+    def answer(pipeline: Path, scope: str = "mini") -> runner.AnswerFn:
         async def run(text: str, request_id: str) -> AsyncIterator[object]:
             asked.append(text)
             async for event in invented_pipeline(text, request_id):
