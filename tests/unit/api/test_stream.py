@@ -1,0 +1,46 @@
+"""What `vedic.api.stream` lets through to the page, event by event. Invented values only."""
+
+from __future__ import annotations
+
+from types import SimpleNamespace
+
+import pytest
+
+from vedic.answer.lists import ShownList, ShownRow
+from vedic.api.stream import client_event, sse
+from vedic.contracts.models import Reference
+
+
+def test_a_list_answer_reaches_the_page_with_its_rows_counts_and_references() -> None:
+    listed = ShownList(
+        kind="metre",
+        total=3,
+        rows=(
+            ShownRow(
+                name="invented main metre",
+                count=2,
+                references=(
+                    Reference(mantra_id="rig/1/1/1", display="Rigveda 1.1.1"),
+                    Reference(mantra_id="sama/2", display="Samaveda 2"),
+                ),
+            ),
+            ShownRow(
+                name="invented variant",
+                count=1,
+                references=(Reference(mantra_id="yajur/1/1", display="Yajurveda 1.1"),),
+            ),
+        ),
+        complete=False,
+    )
+    event = client_event(SimpleNamespace(kind="list", listed=listed), "req-1")
+    assert event.event == "list"
+    assert event.data["kind"] == "metre" and event.data["total"] == 3
+    assert event.data["complete"] is False
+    assert [row["count"] for row in event.data["rows"]] == [2, 1]
+    assert event.data["rows"][0]["references"][1]["mantra_id"] == "sama/2"
+    assert sse(event).startswith("event: list\ndata: {")
+
+
+def test_an_unknown_event_kind_never_reaches_the_page() -> None:
+    with pytest.raises(ValueError, match="unknown pipeline event kind"):
+        client_event(SimpleNamespace(kind="audit"), "req-1")

@@ -9,6 +9,9 @@ from __future__ import annotations
 
 import json
 import os
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
@@ -50,8 +53,9 @@ class CallRecord(BaseModel):
     cost_usd: float = 0.0
     cost_complete: bool = True
     duration_ms: int = 0
-    request_id: str | None = None
+    request_id: str | None = None  # the provider's ID of the request
     error: str | None = None  # an error class and status code, never the message text
+    tag: str | None = None  # the caller's label, such as a test run's request ID (`tagged`)
 
 
 def now_utc() -> datetime:
@@ -73,8 +77,37 @@ def _ends_mid_line(path: Path) -> bool:
         return handle.read(1) != b"\n"
 
 
+_TAG: ContextVar[str | None] = ContextVar("vedic_llm_tag", default=None)
+_SPENT_BY_TAG: dict[str, float] = {}
+
+
+@contextmanager
+def tagged(tag: str) -> Iterator[None]:
+    """Label every call made inside, in this task and in the tasks it starts, with `tag`.
+
+    The test runner wraps each question in it, so the call log says which calls one question
+    made, the selector's and the support checks' included, and `take_spent` gives their cost
+    even while other tabs make calls of their own."""
+    token = _TAG.set(tag)
+    try:
+        yield
+    finally:
+        _TAG.reset(token)
+
+
+def take_spent(tag: str) -> float:
+    """The cost of the calls this process made under `tag`, once: the sum is then forgotten."""
+    return _SPENT_BY_TAG.pop(tag, 0.0)
+
+
 def append(record: CallRecord, path: Path | None = None) -> None:
-    """Write one record as one line, in one write call."""
+    """Write one record as one line, in one write call. Inside `tagged`, the record carries
+    the tag and its cost is added to the tag's sum."""
+    tag = _TAG.get()
+    if tag is not None and record.tag is None:
+        record = record.model_copy(update={"tag": tag})
+    if record.tag is not None:
+        _SPENT_BY_TAG[record.tag] = _SPENT_BY_TAG.get(record.tag, 0.0) + record.cost_usd
     target = path or ledger_path()
     target.parent.mkdir(parents=True, exist_ok=True)
     data = (record.model_dump_json() + "\n").encode("utf-8")

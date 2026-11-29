@@ -42,6 +42,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict
 
 from vedic.core.config import REPO_ROOT, get_settings
+from vedic.core.ids import record_id
 from vedic.search.references import parse_references
 
 SET_NAME = "human-v0"
@@ -94,6 +95,14 @@ class HumanQuestion(BaseModel):
     part: Part
     writer: str = ""
     note: str = ""
+    # The works whose commentary answers it, from an optional `works` column, as for
+    # `sanskrit100`. With them, the record measures apply.
+    work_ids: tuple[str, ...] = ()
+
+    def expected_records(self) -> set[str]:
+        """The records that answer it: each named work on each mantra the writer named."""
+        mantras = [k for k in self.mantra_keys if not k.endswith("/*")]
+        return {record_id(work, mantra) for work in self.work_ids for mantra in mantras}
 
 
 class SheetError(ValueError):
@@ -179,9 +188,16 @@ def _row_problems(number: int, row: Mapping[str, str]) -> list[str]:
     return problems
 
 
-def read_sheet(paths: Sequence[Path]) -> list[HumanQuestion]:
+def _works(cell: str) -> tuple[str, ...]:
+    return tuple(dict.fromkeys(w.strip() for w in cell.split(";") if w.strip()))
+
+
+def read_sheet(paths: Sequence[Path], *, held_out: bool = True) -> list[HumanQuestion]:
     """Every filled row of one or more sheets. A row with no question is skipped. Raises
-    `SheetError` with every problem at once, so the writers can fix them in one go."""
+    `SheetError` with every problem at once, so the writers can fix them in one go.
+
+    `held_out=False` for a set that keeps no held-out part, such as `sanskrit100`: every
+    question is then open. A sheet may add a `works` column: work IDs separated by ";"."""
     problems: list[str] = []
     questions: list[HumanQuestion] = []
     seen_qids: set[str] = set()
@@ -218,9 +234,10 @@ def read_sheet(paths: Sequence[Path]) -> list[HumanQuestion]:
                         answerable=ANSWERABLE[cells["answerable"].strip().lower()],
                         references=cells["mantras"].strip(),
                         mantra_keys=parse_mantras(cells["mantras"].strip()) or (),
-                        part=part_of(qid),
+                        part=part_of(qid) if held_out else "open",
                         writer=cells["writer"].strip(),
                         note=cells["note"].strip(),
+                        work_ids=_works(cells.get("works", "")),
                     )
                 )
     if problems:

@@ -4,6 +4,8 @@ Version 1.1, 24 November 2026. Written for review by the two developers. Changes
 
 The design is the same as in version 1. Version 1.1 only names the sessions that build each part, for the two-laptop working model in `WORKFLOW.md`.
 
+Version 1.2, 30 November 2026, by session C (task C3.12): sections 6, 7.4 and 8 follow the lead's decisions D-54, D-56, D-58 and D-59 and what the normal path does as built. That covers the list route by code, the writer reading each selected passage's record, the check that a sentence cites the mantra it names, related mantras with a decline, and the language and support checks as they run.
+
 Related documents: `BUILD_PLAN.md` (which session builds what, and when), `WORKFLOW.md` (how the sessions work together), `DATA_SCOPE.md` (how much data), `EVALUATION.md` (how we measure), `DECISIONS.md` (what was decided and why).
 
 ## 1. What we are building
@@ -220,7 +222,9 @@ flowchart TD
   Q["Question"] --> G["1 Guard"]
   G --> F{"2 Names or quotes a mantra?"}
   F -- yes --> LK["Exact lookup"]
-  F -- no --> UN["3 Understand: route and rewrite"]
+  F -- no --> LI{"A list by a name?"}
+  LI -- yes --> LS["List from the tables, by code"]
+  LI -- no --> UN["3 Understand: route and rewrite"]
   UN --> AP{"4 Approved answer exists?"}
   AP -- yes --> SV["Serve the approved answer"]
   AP -- no --> RT{"5 Route"}
@@ -235,6 +239,7 @@ flowchart TD
   DP --> WC
   WC --> OUT["Answer with references, or not found"]
   SV --> OUT
+  LS --> OUT
   OUT --> LG["Audit row"]
 ```
 
@@ -243,7 +248,7 @@ flowchart TD
 | Stage | What happens | Done by |
 |---|---|---|
 | 1 Guard | Length cap of 1,000 characters, rate limits, injection filter, NFC, operating mode | Code and a small local model |
-| 2 Fast path | A reference such as "Rigveda 1.1.1" in any script, or pasted mantra text, goes straight to exact lookup | Rules |
+| 2 Fast path | A reference such as "Rigveda 1.1.1" in any script, or pasted mantra text, goes straight to exact lookup. A question that names no mantra and asks for the mantras of a deity, a seer or a metre, or where a word occurs, goes to the list route (D-54) | Rules |
 | 3 Understand | One call returns the route, the question rewritten to stand alone, a Devanagari Hindi form, an English form, Sanskrit terms in Devanagari, any mantra or commentator named, and a clarifying question if needed | Haiku |
 | 4 Approved answer | The question is matched against approved answers by vector, then one strict check confirms it is the same question | Gemini and Haiku |
 | 5 Route | Chooses one path from the table below | Code |
@@ -257,6 +262,7 @@ flowchart TD
 | Theme | "What do the Vedas say about truth" | Deep path |
 | Compare | "How do the commentators differ on this mantra" | All commentaries on the mantra, then write |
 | Coverage | "Did this author comment on this mantra" | Answer from the coverage tables, no model |
+| List | "Which mantras have Indra as their deity", "Where does this word occur" | Answer from the library's tables by code, no model: the count and the mantras, by stored name (D-54, D-58, D-59) |
 | Clarify | "Tell me about Agni" | One short question with choices |
 | Out of scope | Politics, medicine, law, chit-chat | Fixed reply |
 
@@ -272,7 +278,8 @@ flowchart LR
   A3 --> FU
   FU --> PL["Pool: commentaries of the top mantras, plus twins"]
   PL --> SE["Haiku keeps up to 8"]
-  SE --> WR["Sonnet writes with citations"]
+  SE --> RD["Code adds each one's record"]
+  RD --> WR["Sonnet writes with citations"]
   WR --> CK["Checks"]
   CK --> DE["Decide and render"]
 ```
@@ -283,7 +290,8 @@ flowchart LR
 | Fuse | Each hit is mapped to its mantra. Mantras are ranked by reciprocal rank fusion with k = 60 | Code | Under 0.1 s |
 | Pool | For the top 12 mantras: the passages that were hit, then the twin work, then other commentaries, up to 80 passages | Code | Under 0.1 s |
 | Select | Reads the question and the pool. Returns up to 8 passages and says whether they can answer | Haiku, low effort | About 1.5 s |
-| Write | Writes from the selected passages only, with citations | Sonnet | First sentence in 1 to 2 s |
+| Read | Father and children (D-56): code adds the other passages of each selected passage's record, nearest first, ring by ring across the selected passages, within 16,000 characters. A passage is never cut. `family.scope` (`record`, or `mantra` for every commentator on the mantra) and `family.max_chars` are in `config/pipeline.yaml` | Code | Milliseconds |
+| Write | Writes from the passages read only, with citations | Sonnet | First sentence in 1 to 2 s |
 | Check | See 8.3 | Code and Haiku | Runs beside the writing |
 | Decide and render | Answer, partial answer or not found. References built from IDs | Code | Milliseconds |
 
@@ -315,7 +323,8 @@ A deep answer is shown after its check has finished. Before that the page shows 
 - **The answer:** the mantra with its reference, then what each commentator says, each with a named reference. When commentators differ, they are shown separately and not blended.
 - **Quotes:** in the source language, followed by the explanation in the user's language.
 - **An approved answer:** marked as approved by the committee.
-- **Not found:** one fixed, polite reply in the user's language.
+- **Not found:** one fixed, polite reply in the user's language. When search found mantras near the question, up to five of them follow as related mantras, never as sources (D-54).
+- **A list:** the count, then each stored name with its own count and its first mantras. A metre's family shows each stored name apart and never calls a variant the same metre (D-58). Lists by deity, seer and metre say that some Atharvaveda mantras are left out until their source is checked (D-59).
 - **A report button** on every answer.
 
 ### 6.5 The stream
@@ -327,8 +336,9 @@ A deep answer is shown after its check has finished. Before that the page shows 
 | `stage` | Stage name, start or done, a message key the page translates |
 | `clarify` | A question and choices |
 | `sentence` | One checked sentence with its citations |
-| `references` | References built by code |
-| `done` | The decision and the request ID |
+| `list` | A list answer: the total, then each stored name with its count and first mantras |
+| `references` | References built by code, and the related mantras |
+| `done` | The decision, the request ID and the fixed text chosen by code |
 | `error` | A safe message |
 
 ## 7. Search in detail
@@ -367,7 +377,7 @@ For the top mantras the pool takes, in order:
 3. Other commentaries on the same mantra, the user's language first.
 4. Commentaries on the same-text mantra in another Veda.
 
-The pool stops at 80 passages. A short record is passed whole.
+The pool stops at 80 passages. After the selector, the writer reads each selected passage's whole record within a limit (6.2, D-56).
 
 ### 7.5 The selector
 
@@ -393,7 +403,7 @@ Haiku reads the question and the pool and returns up to 8 passage IDs, a label f
 ### 8.1 What the writer receives
 
 - A fixed system prompt, cached: the rules, the answer layout, a short glossary.
-- The selected passages as documents with citations switched on. We split each passage into sentences ourselves, using the danda, and pass each sentence as one block. A citation therefore always points to whole sentences that we defined.
+- The selected passages and their records' other passages (D-56), as documents with citations switched on, each record's passages in their order. We split each passage into sentences ourselves, using the danda, and pass each sentence as one block. A citation therefore always points to whole sentences that we defined.
 - The question, the user's language and the route.
 
 Citations and a fixed JSON output cannot be used in the same call, so the writer returns text with citations and code turns it into sentences.
@@ -411,21 +421,23 @@ It may not give its own opinion, add outside knowledge, or write a reference.
 
 | Check | Rule | Done by | On failure |
 |---|---|---|---|
-| Source | Every cited passage was in the selected set | Code | Sentence dropped |
+| Source | Every cited passage was among the passages the writer read | Code | Sentence dropped |
 | Exact quote | Every cited text is found word for word in its stored passage | Code | Sentence dropped |
 | Has a source | A sentence that makes a claim carries a citation | Code | Sentence dropped |
-| Support | The cited text supports the sentence | Haiku on the normal path, Opus on the deep path | Sentence dropped |
-| Language | The answer is in the user's language | Code | One rewrite |
+| Names what it cites | A mantra the sentence names is the mantra of a cited passage, or is named in a cited text; a hymn counts when one of its mantras is cited (D-54) | Code | Sentence dropped |
+| Language | At least half the letters outside quotes are in the reply's script, or the sentence is a word-for-word quote of its cited text | Code | Sentence dropped. Sentences are shown as they pass, so there is no rewrite (C2.6) |
+| Support | The cited text supports the sentence. `partly` is dropped too | Haiku on the normal path, Opus on the deep path | Sentence dropped. On the normal path a check that takes over 4 seconds leaves the sentence shown as not checked (D-57) |
 
-On the normal path a sentence is released to the page when its checks pass, so checking runs beside the writing.
+On the normal path a sentence is released to the page when its checks pass, so checking runs beside the writing. The code checks run first, and a sentence that code drops is not sent to the support check. A measuring run can switch the support check off with `normal.support_check` in `config/pipeline.yaml`. The ask log counts the dropped sentences by check.
 
 ### 8.4 The decision
 
 | Situation | Result |
 |---|---|
-| The selector says the pool cannot answer | Not found |
-| No sentence survives the checks | Not found |
+| The selector says the pool cannot answer | Not found, with up to five related mantras from the pool |
+| No sentence survives the checks | Not found, with the selected passages' mantras as related |
 | More than half the sentences were dropped | Partial answer, marked as partial |
+| The writer says it cannot answer a part, and something survived | Partial answer, marked as partial |
 | Otherwise | Answer |
 
 The model does not make this decision alone. These are rules in code.

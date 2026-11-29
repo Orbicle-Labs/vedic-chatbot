@@ -49,6 +49,7 @@ from vedic.core.database import get_engine
 from vedic.evals.human import HumanQuestion, expected_hit, full_keys
 from vedic.evals.regression import GENERATED_GROUPS, RegressionQuestion
 from vedic.evals.score import Ranked, first_rank, twin_map
+from vedic.llm import ledger
 from vedic.ops.audit import versions
 
 HISTORY = REPO_ROOT / "evals" / "history.csv"
@@ -132,6 +133,7 @@ class RunInfo(BaseModel):
     pipeline: str
     scope: str = "mini"
     invented: bool
+    support_check: bool = True  # False for a measuring run that gives check-v0 its points
     mode: str
     started: str
     git: str
@@ -151,10 +153,11 @@ def runs_dir() -> Path:
 PIPELINE_SETTINGS = REPO_ROOT / "config" / "pipeline.yaml"
 
 
-def live_answer(pipeline: Path, scope: str = "mini") -> AnswerFn:
+def live_answer(pipeline: Path, scope: str = "mini", *, support_check: bool = True) -> AnswerFn:
     """Session C's pipeline on live services (vedic.api.wiring), built once, at the first
     question. Session B's search reads its settings from config/pipeline.yaml only, so another
-    settings file is refused until B's build takes one."""
+    settings file is refused until B's build takes one. `support_check=False` gives check-v0's
+    points: every sentence that passed the code checks, none support-checked."""
     if pipeline.resolve() != PIPELINE_SETTINGS.resolve():
         raise NotReady(
             f"session B's search reads config/pipeline.yaml only, not {pipeline}; test another "
@@ -167,7 +170,7 @@ def live_answer(pipeline: Path, scope: str = "mini") -> AnswerFn:
 
     async def answer(question: str, request_id: str) -> AsyncIterator[Any]:
         if not built:
-            built.append(await wiring.live_pipeline(chosen))
+            built.append(await wiring.live_pipeline(chosen, support_check=support_check))
         async for event in built[0](question, request_id, ()):
             yield event
 
@@ -204,19 +207,23 @@ async def run_question(question: SetQuestion, answer: AnswerFn, run_id: str) -> 
     record: Any = None
     fixed_text: str | None = None
     ended: str | None = None  # the decision on the last event, if the record has none
-    async for event in answer(question.question, request_id):
-        if event.kind == "sentence" and event.sentence is not None:
-            first = first if first is not None else time.perf_counter() - started
-            checks = event.sentence.checks
-            sentences.append(event.sentence)
-            shown += 1
-            wrong += not checks.id_ok
-            inexact += not checks.span_ok
-            supported += str(checks.support) == "supported"
-        elif event.kind in ("done", "error"):
-            record = event.record
-            fixed_text = event.fixed_text
-            ended = str(event.decision) if event.decision is not None else None
+    # Every model call of this question carries its request ID in the call log, the
+    # selector's and the support checks' included, so its cost is whole (ledger.tagged).
+    with ledger.tagged(request_id):
+        async for event in answer(question.question, request_id):
+            if event.kind == "sentence" and event.sentence is not None:
+                first = first if first is not None else time.perf_counter() - started
+                checks = event.sentence.checks
+                sentences.append(event.sentence)
+                shown += 1
+                wrong += not checks.id_ok
+                inexact += not checks.span_ok
+                supported += str(checks.support) == "supported"
+            elif event.kind in ("done", "error"):
+                record = event.record
+                fixed_text = event.fixed_text
+                ended = str(event.decision) if event.decision is not None else None
+    logged = ledger.take_spent(request_id)
     data = record.model_dump(mode="json") if record is not None else {}
     trace = Trace(
         qid=question.qid,
@@ -234,7 +241,8 @@ async def run_question(question: SetQuestion, answer: AnswerFn, run_id: str) -> 
         first_sentence_s=first,
         total_s=time.perf_counter() - started,
         stage_ms=data.get("stage_ms", {}),
-        cost_usd=float(data.get("cost_usd", 0.0)),
+        # The call log's sum covers every call; the record's covers session C's calls only.
+        cost_usd=max(logged, float(data.get("cost_usd", 0.0))),
         error=data.get("error") if record is not None else "no_record",
     )
     answered = Answered(
@@ -375,10 +383,17 @@ def question_hits(
             if counts_for_search(question)
             else None
         )
+        records = question.expected_records()  # empty unless the set names the works
+        in_pool = in_selected = None
+        if records and counts_for_search(question):
+            in_pool = any(found[p].record_id in records for p in trace.candidate_ids if p in found)
+            in_selected = any(
+                found[p].record_id in records for p in trace.selected_ids if p in found
+            )
         return {
             "mantra_recall_10": recall,
-            "record_in_pool": None,
-            "record_in_selected": None,
+            "record_in_pool": in_pool,
+            "record_in_selected": in_selected,
             **answer,
         }
     if not counts_for_search(question):

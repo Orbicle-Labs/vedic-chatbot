@@ -188,8 +188,13 @@ async def write(
     language: str,
     script: str,
     titles: Mapping[str, str] | None = None,
+    role: str = ROLE,
+    prompt: tuple[str, int] = PROMPT,
+    user: str | None = None,
 ) -> AsyncIterator[WriterEvent]:
     """Write the answer from these passages only, one sentence at a time, then `done`.
+
+    The deep writer uses the same machinery with its own role, prompt and message.
 
     If the gateway raises Refused or Truncated at the end, the sentences already given must
     be thrown away by the caller, as the gateway's `stream` says.
@@ -209,9 +214,8 @@ async def write(
 
     documents = documents_for(passages, titles)
     try:
-        async for event in stream(
-            ROLE, PROMPT, user_message(question, language, script), documents=documents
-        ):
+        message = user if user is not None else user_message(question, language, script)
+        async for event in stream(role, prompt, message, documents=documents):
             if event.kind == "done":
                 last = max([fed, *texts, *cited]) + 1
                 ready = feed_until(last) + assembler.finish()

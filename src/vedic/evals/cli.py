@@ -57,7 +57,8 @@ from vedic.ops.audit import versions
 
 app = typer.Typer(no_args_is_help=True)
 
-SETS = {"smoke": SMOKE_FILE, "regression360": MAPPED_FILE}
+SANSKRIT_FILE = MAPPED_FILE.parent / "sanskrit100.jsonl"  # questions only, no library text
+SETS = {"smoke": SMOKE_FILE, "regression360": MAPPED_FILE, "sanskrit100": SANSKRIT_FILE}
 PIPELINE_CONFIG = CONFIG_DIR / "pipeline.yaml"
 # Ceilings per question until the first smoke run on the mini library measures them (D1.8).
 # CLAUDE.md puts one question through the pipeline at about two cents.
@@ -222,10 +223,16 @@ def run(
     ] = False,
     library: Annotated[str, typer.Option(help="The library fingerprint, for the row.")] = "unknown",
     notes: Annotated[str, typer.Option(help="A note for the row. Numbers and IDs only.")] = "",
+    support_check: Annotated[
+        bool,
+        typer.Option(help="Off only for a run that gives check-v0 its points. Never in history."),
+    ] = True,
 ) -> None:
     """Run a question set through the pipeline: a trace per question and the measures."""
     if history and invented:
         refuse("an invented run never goes into evals/history.csv")
+    if history and not support_check:
+        refuse("a run without the support check never goes into evals/history.csv")
     path = set_path(set_name)
     questions, part = _pick_part(path, set_name, held_out)
     if limit:
@@ -242,7 +249,7 @@ def run(
         answer: runner.AnswerFn = invented_pipeline
     else:
         try:
-            answer = runner.live_answer(pipeline, scope)
+            answer = runner.live_answer(pipeline, scope, support_check=support_check)
         except (runner.NotReady, ValueError) as error:
             typer.echo(f"Not started: {error}.")
             raise typer.Exit(2) from error
@@ -277,6 +284,7 @@ def run(
         pipeline="invented" if invented else str(pipeline),
         scope="none" if invented else scope,
         invented=invented,
+        support_check=support_check,
         mode=mode,
         started=started.isoformat(),
         git=version["git"],
@@ -502,13 +510,21 @@ def human_load(
         list[Path] | None,
         typer.Option("--sheet", help="A filled sheet. Repeat for several. The pack's by default."),
     ] = None,
+    out: Annotated[
+        Path | None,
+        typer.Option(help="Where the set goes. human-v0's place in ../vedic-local by default."),
+    ] = None,
+    held_out: Annotated[
+        bool, typer.Option(help="Hold one question in five out, as human-v0 does.")
+    ] = True,
 ) -> None:
-    """Check the filled human-v0 sheets and write the set. Prints counts only. Costs nothing."""
+    """Check filled sheets in human-v0's format and write the set. Prints counts only. Costs
+    nothing. For sanskrit100: --out evals/sets/sanskrit100.jsonl --no-held-out."""
     paths = sheets or [human.set_dir() / human.SHEET_FILE]
     _estimate(len(paths), 0, 0.0, "reads sheets and writes the set, no model call", "sheets")
     approve(0.0, max_usd, cannot_spend=True)
     try:
-        questions = human.read_sheet(paths)
+        questions = human.read_sheet(paths, held_out=held_out)
     except human.SheetError as error:
         typer.echo(f"Not loaded: {len(error.problems)} problems.")
         for problem in error.problems:
@@ -517,7 +533,7 @@ def human_load(
     if not questions:
         typer.echo("Not loaded: no row has a question.")
         raise typer.Exit(2)
-    target = human.write_set(questions)
+    target = human.write_set(questions, out)
     typer.echo(f"Loaded {len(questions)} questions into {target}")
     for name, tally in human.counts(questions).items():
         typer.echo(f"  {name:<12} " + "  ".join(f"{k} {v}" for k, v in tally.items()))
@@ -538,6 +554,19 @@ def exact_build(max_usd: MaxUsd = None) -> None:
     typer.echo(f"  reference {written['reference']:>5}  {exact.REFERENCES_FILE}")
     typer.echo(f"  pasted    {written['pasted']:>5}  {exact.local_dir() / exact.PASTED_FILE}")
     typer.echo(f"  lists     {written['lists']:>5}  {exact.local_dir() / exact.LISTS_FILE}")
+
+
+def _list_reader(scope: str) -> exact.ListReader | None:
+    """Session C's list route over session A's reader, as the pipeline wires it. None while
+    C's services still hold `no_lists`, that is until A's reader is on main."""
+    from vedic.answer.lists import listed_ids, no_lists
+    from vedic.answer.services import build_services
+
+    services = asyncio.run(build_services("full" if scope == "full" else "mini"))
+    if services.find_list is no_lists:
+        return None
+    find = services.find_list
+    return lambda item: listed_ids(item.text, find)
 
 
 def _exact_items() -> list[exact.ExactItem]:
@@ -566,7 +595,7 @@ def exact_run(
     from vedic.search.build import exact_index  # session B's index of session A's table
 
     index = exact_index("full" if scope == "full" else "mini")
-    results = exact.run_items(items, index, reader=None)
+    results = exact.run_items(items, index, reader=_list_reader(scope))
     kinds = exact.report(results)
     body: dict[str, Any] = {
         "set": exact.SET_NAME,
@@ -582,7 +611,7 @@ def exact_run(
         share = "-" if values["share"] is None else f"{values['share']:.4f}"
         target = "" if values["target"] is None else f"  target {values['target']:.2f}"
         met = {True: "  met", False: "  NOT MET", None: ""}[values["met"]]
-        waits = "" if values["checked"] else "  waits for session A's list readers (#55)"
+        waits = "" if values["checked"] else "  waits for C's list route on main"
         typer.echo(
             f"  {kind:<10} {values['checked']:>5} of {values['n']:<5} {share}{target}{met}{waits}"
         )
@@ -616,7 +645,8 @@ def check_build(
         raise typer.Exit(2)
     ids = sorted({c.passage_id for a in answers for s in a.sentences for c in s.citations})
     titles = {p: source.title for p, source in judging.library_sources(ids).items()} if ids else {}
-    points = check.build(run, answers, titles)
+    languages = {t.qid: t.language or "" for t in runner.load_traces(run)}
+    points = check.build(run, answers, titles, languages)
     if not points:
         typer.echo(f"Not written: run {run} showed no checked sentence with a citation.")
         raise typer.Exit(2)

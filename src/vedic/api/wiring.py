@@ -11,6 +11,7 @@ library. They are reused for every question. The API wires the pipeline in at st
 
 from __future__ import annotations
 
+import dataclasses
 from collections.abc import AsyncIterator, Callable, Sequence
 from typing import Any, get_args
 
@@ -31,8 +32,13 @@ def scope_from(value: str) -> Scope:
     return "mini" if value == "mini" else "full"
 
 
-async def live_pipeline(scope: Scope) -> LivePipeline:
+async def live_pipeline(scope: Scope, *, support_check: bool = True) -> LivePipeline:
+    """`support_check=False` only for a measuring run, such as the one that gives check-v0 its
+    points: session C's pipeline then makes no support call and shows every sentence that
+    passed the code checks as not checked. The API always keeps the check."""
     services = await build_services(scope)
+    if not support_check:
+        services = dataclasses.replace(services, support_check=False)
 
     async def pipeline(
         question: str, request_id: str, earlier: Sequence[Turn] = ()

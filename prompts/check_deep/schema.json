@@ -1,0 +1,37 @@
+{
+  "$defs": {
+    "VerdictOut": {
+      "type": "object",
+      "properties": {
+        "n": {
+          "type": "integer"
+        },
+        "verdict": {
+          "enum": [
+            "supported",
+            "partly",
+            "not_supported"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "n",
+        "verdict"
+      ]
+    }
+  },
+  "type": "object",
+  "properties": {
+    "verdicts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/VerdictOut"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "verdicts"
+  ]
+}

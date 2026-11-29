@@ -26,7 +26,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 
 - [x] **D0.0 Session ready.** In the tab named `D`, on the branch `answer`: `uv run poe doctor` passes, session C has answered your HELLO, and you tick this box and save it with `uv run poe save "D0.0 session ready"`. *Done when:* the box is ticked on `main`, after the laptop's first pull request.
 - [x] **D0.1 Model gateway version 0.** This is the most urgent task in the project. One call for Claude by role, one for Gemini embeddings. Model from `config/models.yaml`, prompt from `prompts/`, time limit, retries, cost logged, daily spend cap, and a recorded mode so unit tests never pay. *Done when:* one Haiku call and one embedding call run from a laptop, their cost is logged, and the code is on `main` by Wednesday evening.
-- [ ] PARKED #19 **D0.2 CI and hooks.** The kit ships CI and three Git hooks. Prove them on both laptops. *Done when:* a pull request with a failing check cannot be merged, and on both laptops a commit that holds another session's files, a commit on `main` and a push to `main` are refused.
+- [x] **D0.2 CI and hooks.** Ticked on 30 Nov with a known limit: GitHub's free plan cannot block a merge on a red check, so the written landing rule holds until the demo (the lead's choice 2 on #19). The kit ships CI and three Git hooks. Prove them on both laptops. *Done when:* a pull request with a failing check cannot be merged, and on both laptops a commit that holds another session's files, a commit on `main` and a push to `main` are refused.
 - [x] **D0.3 Port the scorer and map the 360 questions** to record and mantra IDs. They already carry `record_id`, `verse_id` and character positions.
 
 ## Phase 1. Platform and first measurements (26 to 30 Nov)
@@ -47,8 +47,8 @@ Added at PHASE-START 2 from the lead's decisions D-55 and D-56, and done first:
 - [x] **D2.8 `human-v0`.** The format and the loader for questions that people write without reading the passages first: language, question group, whether the library can answer it, and the expected mantras when the writer knows them. A held-out part that `vedic eval run` refuses unless a flag names it, with each use logged. A sheet and one page of instructions for the writers, outside Git. *Done when:* an invented sheet loads, the held-out part is refused without the flag, and the issue for the people's part is open with the label `to-l`.
 - [ ] **D2.9 `exact-v0`.** A set for the answers by code: references in the common styles, pasted mantra text, lists by deity, seer and metre, and where a word occurs. A command runs it with no model and no cost. Targets: a reference is parsed right 99% of the time, and pasted text finds its mantra first 95% of the time. What holds mantra text stays outside Git. *Done when:* the command runs the set on the full library and prints each kind's share against its target; the list kinds run when sessions A and C have built them.
 - [x] **D2.10 `check-v0`.** Real answer points with their cited passages, some broken on purpose, and a command that reports how often C's support check passes the true ones and catches the broken ones (the mark is 90%). Outside Git. *Done when:* the builder and the command work on invented points; the paid part waits for a budget.
-- [ ] **D2.11 `EVALUATION.md` for D-55.** The three sets in section 2, the gate rule in section 5 (every gate on the full library, people read 40 answers), and the noise limit by set size. A shared file: HEADS-UP first, saved by name.
-- [ ] **D2.12 Measure D-56.** `smoke` before and after the setting "family: record", with the judge. Waits for a budget and for C's change on `main`.
+- [x] **D2.11 `EVALUATION.md` for D-55.** The three sets in section 2, the gate rule in section 5 (every gate on the full library, people read 40 answers), and the noise limit by set size. A shared file: HEADS-UP first, saved by name.
+- [ ] PARKED #67 **D2.12 Measure D-56.** `smoke` before and after the setting "family: record", with the judge. Waits for a budget and for C's change on `main`.
 
 - [ ] **D2.1 Scholars' set and real questions loaded.** Judge compared with the scholars on at least 100 answers.
 - [ ] **D2.2 The theme, Sanskrit and unanswerable sets.** Session B needs `sanskrit100` by Wednesday 2 December for its test E4. Session X can draft it as task X6.1 if you ask.
@@ -194,7 +194,40 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - `vedic.evals.check` takes the true points from a live run: every shown sentence that passed the source and exact-quote checks, with its citations and titles.
   - Code makes one broken copy of each true point, from a point of another question. Either the sentence keeps the other question's citations (`other_passage`), or the citations keep the other question's sentence (`other_sentence`).
   - `vedic eval check-build --run` writes the points and a sheet for people to confirm. `vedic eval check` runs C's `check_support` on each point, with a 30-second limit, and reports true points passed and broken points caught against the 90% mark. `--sheet` keeps only the points people confirmed.
-  - Tested with invented points and a fake check. Each point is one Haiku call, estimated at $0.0005 or less. A live run needs real answers first, so the whole paid part waits for a budget.
+  - Tested with invented points and a fake check. Each point is one Haiku call, estimated at $0.0005 or less. A live run needs real answers first, so the whole paid part waits for a budget. The paid runs are parked for the lead as #67.
+- 30 Nov, cross-check of #68 (C's and L's commits): OK, with three notes for C.
+  - The ask-log record could also give the characters read.
+  - The related mantras offered with a decline are not in the record.
+  - Keep the list hash over every row.
+
+  On #68 I also fixed a red check on GitHub, my own (2bb9019). Typer's usage box coloured and wrapped a refusal, so the test could not read it there. My eval commands now refuse with a plain line. My four eval CLI test files run with colour forced and 60 columns, as on GitHub.
+- 30 Nov, D2.10 made fair, from C's cross-check of #68:
+  - **The fault:** the true points were shown sentences, which had already passed C's support check, so "true passed" came out near 100% by construction. The broken copies always took a donor from another question, often in another language, so they were easy to catch.
+  - **True points:** they now come from a run with `vedic eval run --no-support-check`. That uses C's `Services.support_check`, which my wiring turns off on a copy of the services for that run only. The run shows every sentence that passed the source, quote, language and uncited-mantra checks, none of them support-checked. People then confirm on the sheet which points are true, and `vedic eval check --sheet` scores only the confirmed ones. So the support check is measured on points it has not seen and that people judged. Such a run never goes into `evals/history.csv`.
+  - **Broken copies:** there is a third kind, `same_answer`: the citations of another sentence of the same answer that cites other text. It is the near miss. A donor from another question is taken in the same reply language when one exists. The report gives the share passed or caught for each kind.
+- 30 Nov, D2.9 lists, per the lead's D-58 and D-59 and C's notes:
+  - Every list is asked in Hindi, English and Roman Hindi; a word list in Hindi and English. Names in Roman letters are IAST without its marks.
+  - For a metre, a main name expects its whole family: every stored name that holds it, as on #57. A variant expects itself only.
+  - A list that holds a mantra of the Atharvaveda kandas 14 to 19 is wrong (D-59).
+  - The list items now go through C's list route, `vedic.answer.lists.listed_ids` over `Services.find_list`. The run waits while C's services hold `no_lists`, which is until A's reader is on `main`.
+  - 300 list items. On 30 Nov, full library, the same as before for the rest: references 0.9840, pasted text 0.9525. B's fixes on #65 come with the Data laptop's next landing.
+- 30 Nov, on C's NEED: `vedic.api.stream` lets the new `list` event through to the page: C's `ShownList` with its kind, its total, each name's count and references, and `complete`.
+- 30 Nov, D2.11 ticked: `docs/EVALUATION.md`, saved by name after a HEADS-UP and C's answer (8133ae6).
+  - Section 2: the three new sets, each with who writes it, what it measures and where it lives, and the held-out part of `human-v0`. `regression360` stays as the guard for search, and `gold` stays the final measure.
+  - Section 5: every gate runs on the full library. People read 40 answers on the judge's sheet, so those also count toward the judge's 100.
+  - Section 6: the noise limit is about 0.04 on 200 questions and 0.06 on 100, and the sign test decides at any size.
+  - Section 8: the new files.
+- 30 Nov, the open item from Phase 1 is closed: dollars per question now count every call, the selector's included.
+  - The gateway's call log takes a tag (`ledger.tagged`), a context variable that the tasks a question starts inherit. `run_question` tags each question with its request ID.
+  - A trace's cost is the call log's sum for that tag. It is never below C's record. Another tab's calls in the same minutes are not counted.
+  - `ops.llm_calls` has no `tag` column yet, so `load_calls` keeps only the table's columns. The tag stays in the log until a migration adds the column, which needs the migration turn.
+  - The audit data tests pass on the local database.
+- 30 Nov, D2.2 first step, for B's E4 (`sanskrit100` by Wednesday 2 Dec):
+  - A sheet in `human-v0`'s format may add a `works` column: the works whose commentary answers the question.
+  - `vedic eval human-load --out <path> --no-held-out` writes such a set with every question open. With works named, the two record measures apply: the named work's record on the named mantra is in the pool, and among the selected.
+  - `vedic eval run --set sanskrit100` reads `evals/sets/sanskrit100.jsonl`. Like `regression360`, it holds questions and IDs only, never library text.
+- 30 Nov, the lead's answers (through Brain): D0.2 ticked with the known limit (#19). A $500 budget for Phase 2 is open on this laptop, and #67 is closed. #45 is approved: the lead and Kedar each mark the same 50 answers on a sheet of their own.
+- 30 Nov, C's characters per token for the library (Hindi 1.34, Sanskrit 1.20, English 2.77; `docs/experiments/token-ratio.md`): the judge's estimate counts one token per character, so it stays above the real cost. No change.
 
 ### Decided without the lead
 
@@ -224,6 +257,7 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
 - #46: D1.7's server needs a machine, access, logins and a backup place.
 - D1.6: the scholar pack is in `vedic-local/reports/d/scholar_pack`, for the lead to send to the society. Whether the society wants the page in Hindi too is the lead's call.
 - #61: who writes `human-v0` (100, then 200), who confirms the `check-v0` points, and who reads the 40 answers at a gate.
+- #67: session D's paid runs of Phase 2, about $8 in all: `smoke`, the judge, `check-v0` and the D-56 measure. It asks for a budget of $10.
 
 ## Kickoff prompt
 
