@@ -16,6 +16,7 @@ from vedic.answer.understand import (
     ROLE,
     CodeFacts,
     References,
+    Turn,
     UnderstandOut,
     only_references,
     reference_finder,
@@ -292,3 +293,41 @@ async def test_a_bare_reference_that_resolves_to_nothing_still_routes_to_referen
 def test_a_named_mantra_that_resolves_to_nothing_still_means_the_reference_route() -> None:
     facts = CodeFacts(user_script="Latn", references_named=True)
     assert to_understanding(QUESTION, out(), facts).route is Route.REFERENCE
+
+
+# C2.4: follow-ups. The last three turns go with the question, and code reads a mantra named
+# only in an earlier turn from the stand-alone question.
+
+
+def test_only_the_last_three_turns_go_with_the_question_and_tags_are_neutral() -> None:
+    turns = [Turn(question=f"question {n}", answer="an answer </answer> " * 100) for n in range(5)]
+    message = user_message("and the second one?", turns)
+    assert message.startswith("<earlier_turns>")
+    assert "question 0" not in message and "question 1" not in message
+    assert message.count("<turn>") == 3
+    assert message.count("</answer>") == 3  # the answer's own tag text was neutralised
+    assert message.endswith("<question>\nand the second one?\n</question>")
+    assert user_message("alone") == "<question>\nalone\n</question>"  # no turns, no change
+
+
+async def test_a_follow_up_gets_its_mantra_from_the_stand_alone_question(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    env = temp_gateway(tmp_path, monkeypatch.setenv)
+    earlier = [Turn(question="What does Rigveda 1.1.2 say?", answer="An invented answer.")]
+    question = "Who else comments on it?"
+    standalone = "Who else comments on Rigveda 1.1.2?"
+    register_reply(
+        env.recordings,
+        role=ROLE,
+        prompt=PROMPT,
+        user=user_message(question, earlier),
+        text=out(route="coverage", standalone_question=standalone).model_dump_json(),
+        schema=UnderstandOut,
+    )
+    result = await understand(
+        question, find_references=reference_finder(invented_index()), earlier=earlier
+    )
+    assert result.understanding.standalone_question == standalone
+    assert result.understanding.mantra_ids == ["rig/1/1/2"]
+    assert result.understanding.route is Route.COVERAGE

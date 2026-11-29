@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, field_validator
@@ -59,7 +59,9 @@ _SCRIPT_LANGUAGE = {
 # Words that may stand between references in a question that is nothing but references.
 _CONNECTORS = frozenset({"and", "or", "to", "aur", "se", "tatha", "और", "से", "तथा", "व"})
 _LETTERS = re.compile(r"[\wऀ-ॿ]+")
-_TAGS = re.compile(r"<\s*/?\s*(question|earlier_turns)\s*>", re.IGNORECASE)
+_TAGS = re.compile(r"<\s*/?\s*(question|earlier_turns|turn|answer)\s*>", re.IGNORECASE)
+MAX_TURNS = 3  # the last three turns make a follow-up stand alone (ARCHITECTURE 15.5)
+MAX_ANSWER_CHARS = 600  # of each earlier answer, enough to say what it was about
 # Devanagari, Devanagari Extended and Vedic Extensions: the letters and marks of a Sanskrit term.
 _DEVANAGARI = re.compile(r"[ऀ-ॿ꣠-ꣿ᳐-᳿]")
 # What may sit between the letters of a term: spaces, joiners and hyphens.
@@ -231,9 +233,29 @@ def only_references(question: str, spans: tuple[tuple[int, int], ...]) -> bool:
     return all(search_key(word) in _CONNECTORS for word in words)
 
 
-def user_message(question: str) -> str:
-    """The changing part of the call. The question cannot close or open the tags itself."""
-    return f"<question>\n{_TAGS.sub(' ', question)}\n</question>"
+class Turn(BaseModel):
+    """One earlier turn of the conversation: the question, and the answer as shown."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    question: str
+    answer: str = ""
+
+
+def user_message(question: str, earlier: Sequence[Turn] = ()) -> str:
+    """The changing part of the call: the last three turns, if any, then the question. No
+    text can close or open the tags itself."""
+    parts: list[str] = []
+    turns = list(earlier)[-MAX_TURNS:]
+    if turns:
+        shown = "\n".join(
+            f"<turn>\n<question>{_TAGS.sub(' ', turn.question)}</question>\n"
+            f"<answer>{_TAGS.sub(' ', turn.answer[:MAX_ANSWER_CHARS])}</answer>\n</turn>"
+            for turn in turns
+        )
+        parts.append(f"<earlier_turns>\n{shown}\n</earlier_turns>")
+    parts.append(f"<question>\n{_TAGS.sub(' ', question)}\n</question>")
+    return "\n".join(parts)
 
 
 class Understood(BaseModel):
@@ -246,7 +268,10 @@ class Understood(BaseModel):
 
 
 async def understand(
-    question: str, *, find_references: ReferenceFinder = no_references
+    question: str,
+    *,
+    find_references: ReferenceFinder = no_references,
+    earlier: Sequence[Turn] = (),
 ) -> Understood:
     """Route and rewrite one question: rules first, then one model call with a fixed shape."""
     question = clean_text(question)
@@ -271,6 +296,15 @@ async def understand(
             mantra_ids=list(found.mantra_ids),
         )
         return Understood(understanding=bare, reply=None)
-    structured = await complete_structured(ROLE, PROMPT, user_message(question), UnderstandOut)
+    structured = await complete_structured(
+        ROLE, PROMPT, user_message(question, earlier), UnderstandOut
+    )
+    if earlier and not found.spans:
+        # A follow-up may name its mantra only in an earlier turn. The stand-alone question
+        # carries it, so code reads the references from there.
+        again = find_references(structured.value.standalone_question)
+        facts = facts.model_copy(
+            update={"mantra_ids": again.mantra_ids, "references_named": bool(again.spans)}
+        )
     understanding = to_understanding(question, structured.value, facts)
     return Understood(understanding=understanding, reply=structured.reply)

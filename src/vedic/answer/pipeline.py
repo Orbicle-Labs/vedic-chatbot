@@ -18,7 +18,10 @@ from typing import Literal
 import structlog
 from pydantic import BaseModel, ConfigDict, Field
 
+from vedic.answer.approved import ApprovedStore, find_approved
 from vedic.answer.checks import check_sentence, decide, passes
+from vedic.answer.language import language_ok, small_talk, talk_language
+from vedic.answer.paths import FROM_NAMED_MANTRAS, Library, coverage_text, named_pool
 from vedic.answer.references import (
     WorkNames,
     build_references,
@@ -27,7 +30,7 @@ from vedic.answer.references import (
 )
 from vedic.answer.replies import FixedKind, fixed_reply
 from vedic.answer.support import Supported, check_support, support_counts
-from vedic.answer.understand import ReferenceFinder, no_references, understand
+from vedic.answer.understand import ReferenceFinder, Turn, no_references, understand
 from vedic.answer.writer import documents_for, write
 from vedic.contracts.interfaces import Retriever, Selector
 from vedic.contracts.models import (
@@ -35,6 +38,7 @@ from vedic.contracts.models import (
     Clarify,
     Decision,
     Passage,
+    QuestionForms,
     Reference,
     Route,
     Sentence,
@@ -57,6 +61,8 @@ class Services:
     selector: Selector
     works: WorksLookup
     find_references: ReferenceFinder = no_references
+    library: Library | None = None  # for the special paths (C2.5); None: search only
+    approved: ApprovedStore | None = None  # approved answers (C2.3); None: none served
 
 
 class AskRecord(BaseModel):
@@ -177,6 +183,8 @@ class _Run:
         references: Sequence[Reference] = (),
         related: Sequence[Reference] = (),
         clarify: Clarify | None = None,
+        text: str | None = None,
+        approved_answer_id: str | None = None,
     ) -> Event:
         answer = Answer(
             request_id=self.request_id,
@@ -185,12 +193,13 @@ class _Run:
             sentences=list(shown),
             references=list(references),
             related_mantra_ids=[ref.mantra_id for ref in related],
+            approved_answer_id=approved_answer_id,
             clarify=clarify,
         )
         return Event(
             kind="done",
             decision=decision,
-            fixed_text=fixed_reply(fixed, self.language, self.script) if fixed else None,
+            fixed_text=text or (fixed_reply(fixed, self.language, self.script) if fixed else None),
             answer=answer,
             record=self.record(decision, shown, references),
         )
@@ -211,7 +220,11 @@ async def _support(sentence: Sentence, titles: Mapping[str, str]) -> Supported:
 
 
 async def answer_question(
-    question: str, *, request_id: str, services: Services
+    question: str,
+    *,
+    request_id: str,
+    services: Services,
+    earlier: Sequence[Turn] = (),
 ) -> AsyncIterator[Event]:
     """Answer one question as a stream of events, ending with `done` or `error`.
 
@@ -219,7 +232,7 @@ async def answer_question(
     and the ask-log row. The error's type is logged, never its text."""
     run = _Run(request_id=request_id, question=question)
     try:
-        async for event in _answer(run, services):
+        async for event in _answer(run, services, earlier):
             yield event
     except Exception as error:  # the API returns the safe reply and logs the error
         log.error("answer_failed", request_id=request_id, error=type(error).__name__)
@@ -230,9 +243,23 @@ async def answer_question(
         )
 
 
-async def _answer(run: _Run, services: Services) -> AsyncIterator[Event]:
+async def _answer(run: _Run, services: Services, earlier: Sequence[Turn]) -> AsyncIterator[Event]:
+    talk = small_talk(run.question)
+    if talk is not None:  # a greeting or a thank-you alone: a fixed reply, no model call
+        language, script = talk_language(run.question)
+        run.understanding = Understanding(
+            route=Route.OUT_OF_SCOPE,
+            user_language=language,
+            user_script=script,
+            standalone_question=run.question,
+            forms=QuestionForms(original=run.question),
+        )
+        yield run.done(Decision.DECLINED, "greeting" if talk == "greeting" else "thanks")
+        return
     yield run.stage("understand", "start")
-    understood = await understand(run.question, find_references=services.find_references)
+    understood = await understand(
+        run.question, find_references=services.find_references, earlier=earlier
+    )
     u = run.understanding = understood.understanding
     if understood.reply is not None:
         run.calls.append(understood.reply)
@@ -252,9 +279,45 @@ async def _answer(run: _Run, services: Services) -> AsyncIterator[Event]:
         yield run.done(Decision.DECLINED, "not_found")  # the named mantra does not exist
         return
 
-    # Every other route takes the normal path until its own path exists (C2.5, Phase 3).
+    if services.approved is not None:
+        # An answer the committee approved for the same question is served as it was approved.
+        yield run.stage("approved", "start")
+        matched, replies = await find_approved(
+            u.standalone_question, services.approved, language=u.user_language
+        )
+        run.calls.extend(replies)
+        yield run.stage("approved", "done")
+        if matched is not None:
+            approved = matched.answer
+            for sentence in approved.sentences:
+                yield Event(kind="sentence", sentence=sentence)
+            yield Event(kind="references", references=approved.references, related=approved.related)
+            yield run.done(
+                Decision.APPROVED,
+                shown=approved.sentences,
+                references=approved.references,
+                related=approved.related,
+                approved_answer_id=approved.approved_answer_id,
+            )
+            return
+
+    library = services.library
+    if u.route is Route.COVERAGE and u.mantra_ids and library is not None:
+        # Which works comment on the mantra: code answers from the library, no model.
+        mantra_id = u.mantra_ids[0]
+        named = mantra_references([mantra_id], script=u.user_script)
+        text = coverage_text(library, mantra_id, language=u.user_language, script=u.user_script)
+        yield Event(kind="references", references=tuple(named))
+        yield run.done(Decision.ANSWERED, references=named, text=text)
+        return
+
+    # Reference and compare read the named mantras' commentaries. Every other route searches,
+    # theme too until the deep path exists (Phase 3).
     yield run.stage("search", "start")
-    candidates = await services.retriever.retrieve(u)
+    if u.route in FROM_NAMED_MANTRAS and u.mantra_ids and library is not None:
+        candidates = named_pool(library, u.mantra_ids)
+    else:
+        candidates = await services.retriever.retrieve(u)
     yield run.stage("search", "done")
     yield run.stage("select", "start")
     selection = await services.selector.select(u, candidates)
@@ -285,7 +348,7 @@ async def _answer(run: _Run, services: Services) -> AsyncIterator[Event]:
             if supported.reply is not None:
                 run.calls.append(supported.reply)
             run.written.append(supported.sentence)
-            if passes(supported.sentence):
+            if passes(supported.sentence) and language_ok(supported.sentence, u.user_script):
                 out.append(supported.sentence)
         return out
 
@@ -319,7 +382,12 @@ async def _answer(run: _Run, services: Services) -> AsyncIterator[Event]:
             task.cancel()
     yield run.stage("write", "done")
 
-    outcome = decide(can_answer=True, sentences=run.written, gap_reported=gap)
+    outcome = decide(
+        can_answer=True,
+        sentences=run.written,
+        gap_reported=gap,
+        also=lambda sentence: language_ok(sentence, u.user_script),
+    )
     if outcome.decision is Decision.DECLINED:
         yield run.done(Decision.DECLINED, "not_found")
         return

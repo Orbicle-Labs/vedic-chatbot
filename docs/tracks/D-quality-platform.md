@@ -33,7 +33,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 
 - [x] **D1.1 Gateway complete.** Anthropic Batch API with submit, poll and fetch through the job table. Gemini batch. Prompt caching. Fixed output shapes. Citations passed through. The effort setting. First slice, for session C's task C1.2: passages sent as documents with citations, and a streamed reply.
 - [x] **D1.2 API.** `POST /v1/ask` streams events from session C's pipeline. Sessions, request IDs, safe errors. Record one event stream made from invented passages into `tests/fixtures/stream_invented.jsonl`. Session X builds the web page against it.
-- [ ] **D1.3 Audit tables.** `ask_log`, `llm_calls`, `jobs`, `spend_daily`, `feedback`. Take the migration turn first. *Done when:* every question writes one row that is enough to replay it.
+- [x] **D1.3 Audit tables.** `ask_log`, `llm_calls`, `jobs`, `spend_daily`, `feedback`. Take the migration turn first. *Done when:* every question writes one row that is enough to replay it.
 - [ ] **D1.4 Test runner.** `vedic eval run` and `vedic eval compare`. A trace per question, the measures of `EVALUATION.md`, one summary row in `evals/history.csv`.
 - [ ] **D1.5 Judge version 1.** The rubric, and 50 answers marked by the two developers as a stand-in until the scholars' marks arrive.
 - [ ] **D1.6 Scholar pack.** Sheets and one page of instructions for: the question set, the theme questions, the set review and the answer review. *Done when:* the lead has it by Friday 27.
@@ -103,6 +103,12 @@ Holds from the lead: no live Gemini call until the key is in (issue #12). No pha
   - The pipeline is wired in as `app.state.pipeline`. Wiring C's pipeline with live services (B's retriever, the works table) comes with the mini library in D1.8. Until then `/v1/ask` answers 501.
 - 29 Nov, `support_check` has no thinking, on C's NEED for C2.1: 3 of 85 pilot checks spent all 150 tokens thinking and were cut off; the call log confirms it. Live check of Haiku's `{type: disabled}`: 0 thinking tokens, 4 out, 728 ms.
 - 29 Nov, D1.3 waits: session A holds the migration turn (#21, A1.1 lib schema). D1.3 takes the turn when #21 closes. Meanwhile D1.4.
+- 29 Nov, D1.3 ticked: turn #32 taken after #21 closed.
+  - Migration 0003 (b39122a, saved by name) creates `ops.ask_log`, `llm_calls`, `jobs`, `spend_daily` and `feedback`, applied on this laptop.
+  - `vedic.ops.audit` writes a row per question to `ops.ask_log`: the question, the session's earlier turns, C's record with the IDs of its model calls, and the versions (app, Git commit, config hash). If the database cannot take it, the row goes to the JSONL file and the error's class name is logged.
+  - `load_calls` brings the gateway's call log into `llm_calls` and recounts `spend_daily`, idempotently. `load_jobs` brings in the job files. `add_feedback` stores a report.
+  - Data tests on the local database, invented rows removed afterwards, including one question through the API to its row.
+  - `approved_match` has no thinking now, on C's NEED for C2.3.
 
 ### Decided without the lead
 

@@ -76,6 +76,11 @@ async def with_retries[T](
         started = time.perf_counter()
         try:
             value = await send()
+        except asyncio.CancelledError:
+            # A caller's own time limit (asyncio.wait_for) cancels the request mid-flight. It
+            # may already be billed, so the attempt is logged before the cancel goes on.
+            log_failure(attempt, Failure("error", "Cancelled"), elapsed_ms(started))
+            raise
         except Exception as error:
             failure = classify(error)
             took = elapsed_ms(started)

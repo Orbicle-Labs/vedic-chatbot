@@ -206,6 +206,24 @@ async def test_a_timeout_is_retried_and_every_attempt_is_logged(
     ]
 
 
+async def test_a_call_cut_by_the_callers_time_limit_is_logged_with_an_unknown_cost(
+    gateway_env: GatewayEnv, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+
+    async def slow_send(client: Any, request: dict[str, Any]) -> ClaudeResult:
+        await asyncio.sleep(10)
+        return _ok()
+
+    monkeypatch.setenv("VEDIC_LLM_MODE", "live")
+    monkeypatch.setattr(claude_module, "make_client", lambda settings, timeout_s: _FakeClient())
+    monkeypatch.setattr(claude_module, "send", slow_send)
+    with pytest.raises(TimeoutError):
+        await asyncio.wait_for(complete("understand", PROMPT, USER), timeout=0.05)
+    [line] = _lines(gateway_env)
+    assert (line.status, line.error, line.cost_complete) == ("error", "Cancelled", False)
+
+
 async def test_a_bad_request_is_logged_and_not_retried(
     gateway_env: GatewayEnv, monkeypatch: pytest.MonkeyPatch
 ) -> None:
