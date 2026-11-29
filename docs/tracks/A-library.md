@@ -25,7 +25,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 ## Phase 0. Setup (24 to 25 Nov)
 
 - [x] **A0.0 Session ready.** In the tab named `A`, on the branch `data`: `uv run poe doctor` passes, session B has answered your HELLO, and you tick this box and save it with `uv run poe save "A0.0 session ready"`. *Done when:* the box is ticked on `main`, after the laptop's first pull request.
-- [ ] **A0.1 Port the loader and text rules.** Excel reading, filler cells, cleaning. Move the per-work column map into `config/tables.yaml`. *Done when:* the cleaning rules have unit tests on invented rows.
+- [x] **A0.1 Port the loader and text rules.** Excel reading, filler cells, cleaning. Move the per-work column map into `config/tables.yaml`. *Done when:* the cleaning rules have unit tests on invented rows.
 - [ ] **A0.2 Port the chunker and the mantra key.** Change the size target from tokens to characters, about 500. *Done when:* the same input always gives the same passages and IDs.
 - [ ] **A0.3 Draft the `lib` schema** from ARCHITECTURE 4.2. Agree it with B by message, and bring it to the architecture review for C and D.
 
