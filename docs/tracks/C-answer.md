@@ -61,10 +61,10 @@ Added by `PHASE-START 3` from the tab `Brain`, after the lead's decision on the 
 - [x] **C3.1 Planner.** One Sonnet call: up to five sub-questions, and topics chosen from a shortlist.
 - [x] **C3.2 Collect and read.** Search per sub-question, add tagged mantras, load whole commentaries up to the token cap.
 - [x] **C3.3 Deep writer.**
-- [ ] **C3.4 Second-model check.** Opus checks every sentence. One gap round at most.
+- [x] **C3.4 Second-model check.** Opus checks every sentence. One gap round at most.
 - [ ] **C3.5 Progress events** the page can show. Tell session X through an issue with the label `to-x` when a new event appears.
-- [ ] **C3.6 The full list of related mantras** with references.
-- [ ] **C3.7 Approved theme answers** served first.
+- [x] **C3.6 The full list of related mantras** with references.
+- [ ] PARKED #12 **C3.7 Approved theme answers** served first.
 
 *Phase 3 is done when:* the 50 theme questions run inside 40 seconds each, and coverage of the scholars' essential mantras is measured. Session A needs the deep path runnable on the server by Monday 7 December for the theme drafts of task A3.1.
 
@@ -334,6 +334,11 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - **Rerun:** 3 parts and 19 sentences written. 12 were shown, all exact and `supported`. Opus marked 2 `partly`, and 5 had no citation. The answer was partial.
   - **Numbers:** 11 mantras and 164 passages read. `write_deep` $0.131 in 11.3 s, `check_deep` (Opus) $0.038 in 12.6 s. $0.173 in all, 29.5 s in all, inside the 40 s limit.
 - **Found and fixed by D:** this laptop had no keyword index for the full library, so a normal question on full found nothing. D built it (300,822 passages).
+
+- **C3.4 and C3.6 ticked.** The Opus check runs live. The gap round is built and tested but did not run live, because every part had sentences. The full list of related mantras is every mantra read and not cited.
+- **C3.7 PARKED #12.** The approved step already runs before the deep path, so an approved theme answer is served first once a store exists. The store waits for the Gemini key and D's `qa.approved_answers`, as C2.3 does.
+- **C3.5:** contracts turn #80 for `StageEvent.count`, the number in a progress line such as "Reading 42 commentaries". OK asked of B and D.
+- **#78, C's part:** the English word items use IAST without its marks, which no exact pada form can be read from. The name misses are for A and B.
 
 #### Decided without the lead (Phase 3)
 
