@@ -50,9 +50,10 @@ class SetItem(BaseModel):
     question_en: str
 
 
+# What the model returns for one passage. Also written as prompts/sets/schema.json. A comment and
+# not a docstring: Pydantic would send a docstring to the model as the schema's description
+# (C's review of the prompt, #37).
 class SetsOutput(BaseModel):
-    """What the model returns for one passage. Also written as prompts/sets/schema.json."""
-
     model_config = ConfigDict(extra="forbid")
 
     points: list[str]
