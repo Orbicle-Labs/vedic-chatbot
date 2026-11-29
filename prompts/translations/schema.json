@@ -1,0 +1,16 @@
+{
+  "type": "object",
+  "properties": {
+    "english": {
+      "type": "string"
+    },
+    "hindi": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "english",
+    "hindi"
+  ]
+}
