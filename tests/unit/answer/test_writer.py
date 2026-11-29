@@ -187,3 +187,24 @@ async def test_the_gap_reaches_the_done_event(
     )
     assert [event.kind for event in events] == ["sentence", "done"]
     assert events[-1].gap_reported
+
+
+# C4.2: a full stop that closes a short title does not end a sentence.
+
+
+def test_an_abbreviation_stays_with_its_sentence_when_the_answer_is_cut() -> None:
+    assembler = SentenceAssembler()
+    text = "पं. कल्पित शर्मा कहते हैं कि दीपक जलता है। Dr. Invent agrees. It shows the way."
+    out = assembler.add(text, []) + assembler.finish()
+    assert [s.text for s in out] == [
+        "पं. कल्पित शर्मा कहते हैं कि दीपक जलता है।",
+        "Dr. Invent agrees.",
+        "It shows the way.",
+    ]
+
+
+def test_a_passages_blocks_never_hold_a_title_alone_and_still_join_back() -> None:
+    text = "डॉ. कल्पित कहते हैं। Pt. Invent writes so. Then it ends."
+    blocks = split_sentences(text)
+    assert blocks == ("डॉ. कल्पित कहते हैं। ", "Pt. Invent writes so. ", "Then it ends.")
+    assert "".join(blocks) == text

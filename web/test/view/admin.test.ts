@@ -1,0 +1,97 @@
+// The review screen (X2.1) and the page of numbers (X4.1), rendered to HTML through Vite, on
+// the fake API's invented items and numbers.
+
+import assert from 'node:assert/strict';
+import { after, before, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+import { createServer } from 'vite';
+import type { ViteDevServer } from 'vite';
+
+import { createAdminStore, fakeNumbers } from '../../fake/admin.ts';
+import type { ItemDetail } from '../../src/admin/types.ts';
+import { STREAMS } from '../recorded.ts';
+import type * as Render from './render.ts';
+
+const root = fileURLToPath(new URL('../..', import.meta.url));
+let vite: ViteDevServer;
+let render: typeof Render;
+const store = createAdminStore(STREAMS);
+
+function item(id: string): ItemDetail {
+  const stored = store.get(id);
+  assert.ok(stored, id);
+  return stored.detail;
+}
+
+before(async () => {
+  vite = await createServer({
+    root,
+    appType: 'custom',
+    logLevel: 'error',
+    server: { middlewareMode: true, hmr: false, ws: false },
+  });
+  render = (await vite.ssrLoadModule('/test/view/render.ts')) as typeof Render;
+});
+
+after(async () => {
+  await vite.close();
+});
+
+test('without a token the admin page asks for one, in a password field', () => {
+  const html = render.renderAdmin();
+  assert.match(html, /<input id="token" type="password"/);
+  assert.match(html, /stays in this browser tab only/);
+  assert.doesNotMatch(html, /Drafts/);
+});
+
+test('a draft: its answer with markers, then every cited passage under its numbered reference', () => {
+  const html = render.renderItem(item('draft-invented-deep'));
+  assert.equal((html.match(/class="part"/g) ?? []).length, 2);
+  assert.match(html, /class="marker"[^>]*>\[1\]</);
+  assert.match(html, /<figcaption>\[1\] Invented Veda 1\.2\.3 · Invented title, Invented author<\/figcaption><blockquote>Invented stored passage/);
+  assert.match(html, /<figcaption>\[2\] /);
+  assert.match(html, />Approve<\/button>/);
+  assert.match(html, />Retire<\/button>/);
+  assert.doesNotMatch(html, /Report this answer|Detailed answer/, 'no chat-page actions on the admin screen');
+});
+
+test('a reported answer shows its reports with their notes', () => {
+  const html = render.renderItem(item('reqinventedreported1'));
+  assert.match(html, /<h3>Reports<\/h3>/);
+  assert.match(html, /<strong>wrong<\/strong>[^<]*An invented note: the second point is missing\./);
+  assert.match(html, /<strong>unclear<\/strong>[^<]*no note/);
+});
+
+test('an answer from before answers were kept cannot be approved, only retired', () => {
+  const html = render.renderItem(item('reqinventedreportedold'));
+  assert.match(html, /given before answers were kept/);
+  assert.doesNotMatch(html, />Approve<\/button>/);
+  assert.match(html, />Retire<\/button>/);
+});
+
+test('an approved answer can only be retired, a retired one not at all, with its history shown', () => {
+  const approved = render.renderItem(item('approved-invented-1'));
+  assert.doesNotMatch(approved, />Approve<\/button>/);
+  assert.match(approved, />Retire<\/button>/);
+  const retired = render.renderItem(item('approved-invented-old'));
+  assert.doesNotMatch(retired, />(Approve|Retire)<\/button>/);
+  assert.match(retired, /<h3>History<\/h3>[\s\S]*Invented reviewer · An invented reason\./);
+});
+
+test('the numbers: three tiles, one column per day, the highest one labelled, and the tables', () => {
+  const numbers = fakeNumbers(14);
+  const html = render.renderNumbers(numbers);
+  assert.equal((html.match(/class="tile"/g) ?? []).length, 3);
+  assert.equal((html.match(/class="bar"/g) ?? []).length, 14);
+  assert.equal((html.match(/class="value"/g) ?? []).length, 1, 'one direct label, on the highest day');
+  assert.equal((html.match(/class="hit" [^>]*tabindex="0"/gi) ?? []).length, 14, 'every column can be focused');
+  assert.match(html, /<h3>Per day<\/h3>[\s\S]*<td>2026-11-30<\/td>/);
+  assert.match(html, /Only questions asked at least 3 times are shown\./);
+});
+
+test('without top questions, the page shows no question text at all', () => {
+  const { top_questions: _dropped, ...numbers } = fakeNumbers(7);
+  const html = render.renderNumbers(numbers);
+  assert.doesNotMatch(html, /Most asked questions|invented lamp/);
+});

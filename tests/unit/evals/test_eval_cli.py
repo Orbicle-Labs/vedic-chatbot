@@ -174,6 +174,7 @@ def fake_live(monkeypatch: pytest.MonkeyPatch) -> list[str]:
         *,
         support_check: bool = True,
         family: str | None = None,
+        attribution: str | None = None,
     ) -> runner.AnswerFn:
         async def run(text: str, request_id: str) -> AsyncIterator[object]:
             asked.append(text)
@@ -213,6 +214,7 @@ def test_a_run_without_the_support_check_is_marked_and_never_goes_into_the_histo
     invented_live = runner.live_answer
     switches: list[bool] = []
     families: list[str | None] = []
+    attributions: list[str | None] = []
 
     def answer(
         pipeline: Path,
@@ -220,9 +222,11 @@ def test_a_run_without_the_support_check_is_marked_and_never_goes_into_the_histo
         *,
         support_check: bool = True,
         family: str | None = None,
+        attribution: str | None = None,
     ) -> runner.AnswerFn:
         switches.append(support_check)
         families.append(family)
+        attributions.append(attribution)
         return invented_live(pipeline, scope, support_check=support_check, family=family)
 
     monkeypatch.setattr(runner, "live_answer", answer)
@@ -244,6 +248,14 @@ def test_a_run_without_the_support_check_is_marked_and_never_goes_into_the_histo
     assert code == 0, out
     assert families == [None, "off"]
     assert runner.load_info("r3", tmp_path / "runs").family == "off"
+    code, out = invoke("run", "--set", str(set_file), "--attribution", "loud", "--max-usd", "0")
+    assert code == 2 and "--attribution must be one of off, check, name_and_check" in out
+    code, out = invoke(
+        "run", "--set", str(set_file), "--attribution", "check", "--max-usd", "0", "--run-id", "r4"
+    )
+    assert code == 0, out
+    assert attributions == [None, None, "check"]
+    assert runner.load_info("r4", tmp_path / "runs").attribution == "check"
 
 
 def test_a_paid_run_stops_before_a_question_that_could_pass_its_ceiling(

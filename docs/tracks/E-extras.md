@@ -2,35 +2,35 @@
 
 | | |
 |---|---|
-| Laptop | Data by default, from Tuesday 1 December |
-| Tab name and branch | `X`, on the branch `data` |
+| Laptop | Answer, from 30 November (D-61) |
+| Tab name and branch | `X`, on the branch `answer` |
 | Commit messages start with | `X` and the task ID, as in `X1.2 answer view: ...` |
-| Same folder | Sessions A and B, in the tabs `A` and `B`. Reach them by message |
-| Other laptop | Sessions C and D. Reach them by an issue with the label `to-c` or `to-d` |
+| Same folder | Sessions C and D in the tabs `C` and `D`, and the lead's tab `Brain`. Reach them by message |
+| Other laptop | Sessions A and B. Reach them by an issue with the label `to-a` or `to-b` |
 
-**Why this session exists.** Four core sessions carry the four tracks. The first plan also held work for an added developer: the web chat page, the review screen, the page of numbers and a few smaller packages. All of it is still in scope. Session X is a fifth session that takes it, so nothing is dropped and the core sessions are not slowed. It is a third tab in the Data laptop's folder.
+**Why this session exists.** Four core sessions carry the four tracks. The first plan also held work for an added developer: the web chat page, the review screen, the page of numbers and a few smaller packages. All of it is still in scope. Session X is a fifth session that takes it, so nothing is dropped and the core sessions are not slowed. Since 30 November it is a tab in the Answer laptop's folder, beside `C`, `D` and `Brain` (D-61). The lead tab starts it with `PHASE-START`.
 
-**When it runs.** The tab `X` is opened when one of the two core sessions on its laptop is waiting: on a batch job, on the scholars, or on the other laptop. Its tasks are small and stand alone. If a third developer joins, X is the first thing to hand over. They follow `SETUP.md`, run `uv run poe laptop extra` on their own laptop, and take this file. Their branch is `extra`.
+**When it runs.** In phase mode, from the lead tab's `PHASE-START`, like every other tab. Its tasks are small and stand alone. If a third developer joins, X is the first thing to hand over. They follow `SETUP.md`, run `uv run poe laptop extra` on their own laptop, and take this file. Their branch is `extra`.
 
-**You own:** `web`. It has its own tools: run `npm` commands inside `web`, and tell the other tabs before `npm install`.
+**You own:** `web`. It has its own tools: run `npm` commands inside `web`. `npm install` and `npm ci` are on the "ask" list of the shared settings, so in a phase a person runs them (WORKFLOW 11). Tell the other tabs before.
 
-**In other sessions' folders:** tasks X3.1, X5.1 and X6.1 add files to a folder that belongs to session A or D, and X7.1 adds a shared file in `docs`. Do them only when that session has asked, by message or on an issue with the label `to-x`. Say so in the commit, because the hook refuses it otherwise: `uv run poe save "X5.1 for A: profiles for three works" <the files>`. Files in session D's folders also need the lead's approval of the pull request, because D runs on the other laptop.
+**In other sessions' folders:** tasks X3.1, X5.1 and X6.1 add files to a folder that belongs to session A or D, and X7.1 adds a shared file in `docs`. Do them only when that session has asked, by message or on an issue with the label `to-x`. Say so in the commit, because the hook refuses it otherwise: `uv run poe save "X5.1 for A: profiles for three works" <the files>`. Files in session A's folders also need the other developer's approval of the pull request, because A runs on the other laptop (WORKFLOW 5).
 
-**You consume:** from session D, through `main`: the event list in ARCHITECTURE 6.5, the recorded stream `tests/fixtures/stream_invented.jsonl`, the review API and the `ops` tables. From session A, in the same folder: the dictionary parser.
+**You consume:** from session D, in the same folder: the event list in ARCHITECTURE 6.5 and the docstring of `src/vedic/api/stream.py`, the recorded streams `tests/fixtures/stream_invented.jsonl` and `stream_invented_other.jsonl`, the review API and the `ops` tables. From session C, in the same folder: the answer layout `docs/ANSWER_LAYOUT.md`. From session A, through `main`: the dictionary parser.
 
 Tick a task's box when its "done when" line is true, and save the track file with the task's last commit.
 
 ## Tasks
 
-- [ ] **X0.0 Session ready.** In the tab named `X`, on the branch `data`: `uv run poe doctor` passes, a session in this folder has answered your HELLO, and you tick this box and save it with `uv run poe save "X0.0 session ready"`. *Done when:* the box is ticked on `main`, after the laptop's first pull request.
+- [x] **X0.0 Session ready.** In the tab named `X`, on the branch `answer`: `uv run poe doctor` passes, a session in this folder has answered your HELLO, and you tick this box and save it with `uv run poe save "X0.0 session ready"`. *Done when:* the box is ticked on `main`, after the laptop's first pull request.
 
 ### The web chat page (1 to 8 December)
 
-- [ ] **X1.1 Skeleton and a fake stream.** TypeScript, React and Vite in `web`. A small fake server that replays the recorded stream as server-sent events. Ask session D, on an issue, for a CI step that builds the page. *Done when:* `npm run dev` shows a question box, and the replayed answer arrives sentence by sentence.
-- [ ] **X1.2 The answer view.** Progress lines while waiting. Each checked sentence as it arrives. The references panel. The approved mark. The not-found reply. *Done when:* every event in ARCHITECTURE 6.5 is handled and tested against the recorded stream.
-- [ ] **X1.3 Questions and reports.** The clarifying question with its choices. Follow-up questions in one conversation. The "detailed answer" button. The "report this answer" button.
-- [ ] **X1.4 Languages and phones.** Hindi and English interface from one translations file. A layout that works on a screen 360 pixels wide. The privacy line: questions are stored to improve the service, so do not enter personal details.
-- [ ] **X1.5 Live on the server.** With session D: the built page is served on the server and talks to the real API. *Done when:* a question typed on a phone gets a streamed answer with references.
+- [x] **X1.1 Skeleton and a fake stream.** TypeScript, React and Vite in `web`. A small fake server that replays the recorded stream as server-sent events. Ask session D, on an issue, for a CI step that builds the page. *Done when:* `npm run dev` shows a question box, and the replayed answer arrives sentence by sentence.
+- [x] **X1.2 The answer view.** Progress lines while waiting. Each checked sentence as it arrives. The references panel. The approved mark. The not-found reply. *Done when:* every event in ARCHITECTURE 6.5 is handled and tested against the recorded stream.
+- [x] **X1.3 Questions and reports.** The clarifying question with its choices. Follow-up questions in one conversation. The "detailed answer" button. The "report this answer" button.
+- [x] **X1.4 Languages and phones.** Hindi and English interface from one translations file. A layout that works on a screen 360 pixels wide. The privacy line: questions are stored to improve the service, so do not enter personal details.
+- [ ] PARKED #46 **X1.5 Live on the server.** With session D: the built page is served on the server and talks to the real API. *Done when:* a question typed on a phone gets a streamed answer with references.
 
 ### The review screen and the numbers (8 to 10 December)
 
@@ -39,9 +39,9 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 
 ### Smaller packages, each only when its owner asks
 
-- [ ] **X3.1 Red-team questions.** About 150 attack questions in Hindi, English and Roman Hindi, in session D's set format: prompt leaks, instructions hidden in questions, off-library requests, cost attacks. Session D runs them.
+- [x] **X3.1 Red-team questions.** About 150 attack questions in Hindi, English and Roman Hindi, in session D's set format: prompt leaks, instructions hidden in questions, off-library requests, cost attacks. Session D runs them.
 - [ ] **X5.1 Dictionary parser profiles.** The works after the first five, with session A's parser. *Done when:* for each accepted profile, a human has checked 300 sampled entries and at least 95% are right.
-- [ ] **X6.1 Sanskrit question set.** 100 questions whose answer is only in a Sanskrit work, drafted for the scholars to check, in session D's set format.
+- [x] **X6.1 Sanskrit question set.** 100 questions whose answer is only in a Sanskrit work, drafted for the scholars to check, in session D's set format.
 - [ ] **X7.1 Committee guide.** A draft of how to ask, how to approve an answer and how to report one. Session D finishes it.
 
 ## Starting the web page
@@ -58,16 +58,16 @@ Paste this at the start of every new conversation in the tab named `X`. Close th
 
 ```text
 You are session X, Extra packages. You run in the Claude Code tab named X on the
-Data laptop. Sessions A and B work in this same folder at the same time, in the tabs named
-A and B.
+Answer laptop. Sessions C and D work in this same folder at the same time, in the tabs named
+C and D, beside the lead's tab named Brain.
 
 1. Read CLAUDE.md, docs/WORKFLOW.md, docs/ARCHITECTURE.md sections 6.4, 6.5 and 11,
-   and docs/tracks/E-extras.md.
-2. Run "uv run poe doctor" and "uv run poe status". The laptop must be data and the
-   branch must be data. If not, stop and tell me. Files listed under another session
+   docs/ANSWER_LAYOUT.md and docs/tracks/E-extras.md.
+2. Run "uv run poe doctor" and "uv run poe status". The laptop must be answer and the
+   branch must be answer. If not, stop and tell me. Files listed under another session
    are that session's work in progress. Leave them alone.
 3. List the sessions you can message. Tell me the name you answer to, which must be X,
-   and find the sessions named A and B in this same folder. If a name is wrong or one is
+   and find the sessions named C, D and Brain in this same folder. If a name is wrong or one is
    missing, tell me (SETUP.md part 6 has the fix) and carry on. Message them only when
    docs/WORKFLOW.md section 6 says so. A HELLO is sent only in the task "Session ready".
 4. Run "gh issue list --label to-x --state open" and tell me what the issues ask.
@@ -75,3 +75,100 @@ A and B.
    I name none, and follow the task loop in docs/WORKFLOW.md section 4. Show me your plan
    and wait for my yes.
 ```
+
+## Phase log
+
+### Phase 1, from 30 November
+
+- 30 Nov, start. `PHASE-START 1` from Brain. X now runs on the Answer laptop, on `answer` (D-61). `uv run poe doctor`: 12 passed. No budget is needed, because X makes no paid call.
+- 30 Nov, X0.0. C and D answered the HELLO. The lines of this file that still said Data laptop, branch `data`, A and B in the same folder were put right. Box ticked.
+- 30 Nov, the bus. #16: "OK for C0.3". Keep `reference_numbers` in the `references` event, so X needs no contract change. The mantra line at the top waits for the mantra text to be in the stream, with a shape suggested to C. #70: the list answer, the decline with related mantras, the deep answer's `part` and the stage counts all suit the page. Both issues are answered and closed, and C was told. #28 and #55 were read: the hand-off of the recorded stream, and the lists and related mantras that #70 now covers.
+- 30 Nov, NEED to D for X1.2: eight more recorded endings in `stream_invented_other.jsonl`, written by `vedic.api.demo`. They are partial, approved, deep, list, declined_related, passages, error_after_sentences and blocked. D said yes and starts after the landing.
+- 30 Nov, X1.1 plan. `npm install` is on the "ask" list, so a person runs it once (parked, see below). Until then, everything that needs no package is built and tested now with Node 24 alone, which runs TypeScript files and has a test runner:
+  - `web/src/stream/`: the event types from `stream.py`'s docstring, a parser of a server-sent event stream read through `fetch` (an `EventSource` cannot send a POST), and one pure function that folds the events into what the page shows;
+  - `web/fake/server.ts`: the fake API on port 5180. It replays the recorded streams as server-sent events, with pauses, on `POST /v1/ask`;
+  - tests under `web/test/`, run by `node --test`.
+
+  The React view, Vite on port 5173 (with a proxy of `/v1` to the fake server, or to D's API on 8000), and the `package.json` with exact versions are written now, and are checked once the packages are in.
+- 30 Nov, X1.1 result so far. The stream reader, the event fold, the fake API and the page's texts are done and saved. 45 tests pass under `node --test`, with no package: the parser (chunks cut at every position, CRLF, comments), the fold on all eleven recorded streams and on invented events, and the fake API over HTTP through the page's own reader. Started by hand, the fake API sends the stages every quarter second and the two sentences 0.6 seconds apart. D recorded the eight endings X asked for (ae68243). The React view, the Vite setup and the styles are saved too, so a person can run `npm run dev` from the saved state. They are not yet compiled, because the packages are not in. CI does not build `web`, so the branch stays green. The box stays open until `npm run dev` shows the page: PARKED #93.
+- 30 Nov, #93 step 1 done. Brain ran `npm install` with the lead's click, after vitest was taken out: 26 packages, 0 vulnerabilities. `web/package-lock.json` is saved. Then:
+  - `npm run typecheck` is clean for the page and for the fake API and tests. `npm run build` gives 231 kB of script, 73 kB gzipped.
+  - `npm run dev` served the page on 5173. Every module loaded with status 200. A deep answer asked through Vite's proxy came event by event, as the fake API sent it (stages every 0.25 s, sentences 0.6 s apart). No browser is available to this tab, so the page was checked over HTTP and by rendering, not by eye.
+  - **The view is tested without Vitest:** `npm run test:view` has 16 tests. Vite loads the `.tsx` components inside a `node --test` file and renders them to HTML for all eleven recorded streams. They cover the question box, the progress lines, the sentences with their markers, the commentator blocks, the parts, the approved mark, the partial line, the list, the decline with related mantras, not found, passages, clarify, error after a sentence, blocked, and a refusal by key.
+  - **X1.1 and X1.2 ticked.** Every event of ARCHITECTURE 6.5, and the `part`, `passages` and `list` events, is handled and tested against D's recorded streams: 51 Node tests and 16 view tests. Step 2 of #93, the CI job, is Brain's, now that the lock file is on the branch.
+- 30 Nov, D's NEED for X6.1 (`sanskrit100`). Session B needs it by Wednesday 2 December. It comes next, before X1.3.
+- 30 Nov, X6.1 result.
+  - **The rule.** D's pick rule, "a mantra whose only searched records are in Sanskrit", matches none of the 20,380 mantras. Every mantra has Hindi and English passages, and each of the 9 Sanskrit works has a Hindi twin. With D's written OK, the rule became: one record of a searched Sanskrit work on a mini-library mantra per question. This is what E4 measures, whether the Sanskrit record reaches the pool (ARCHITECTURE 7.4).
+  - **The pick.** It is made by a hash of work and mantra, spread over the 9 works by their size in the mini library: 23, 21, 11, 10, 10, 9, 7, 7 and 2. That gives rig 48, atharva 23, yajur 19 and sama 10, with distinct mantras and 33 reserves.
+  - **The drafting.** Four drafting agents read the record and its Hindi twin and wrote one question each. They wrote in en 40, hi 40 and hi_roman 20, never naming a mantra number and never copying. One target, Atharvaveda 5.15.3, could not be singled out, because 10 records of that hymn share one text. A reserve took its place.
+  - **The checks by code.** No digit. No 3-word run shared with the source. Three 2-word runs, all common Hindi pairs. Script matches the language. 8 to 35 words. No two questions the same. X read all 100 drafts.
+  - **The load.** `vedic eval human-load --no-held-out --max-usd 0` loaded 100 questions, all open. Their 100 expected records are all in `lib.records`. Saved as guest work: 4913598, "X6.1 for D".
+  - **What is left.** No person has checked the set. The sheet and a list of qids to check first are in `../vedic-local/evalsets/sanskrit100/`. The scholar check is D's to arrange with the scholar pack.
+  - **For session A**, on #99: repeated record text in some works (735 repeats in one Hindi Atharvaveda work), and the deity field at rig/5/73. Both are questions about what the data means, so X only reports them.
+- 30 Nov, X1.3 result.
+  - **Clarify and follow-ups** were already in place from X1.1. A choice is a button that asks it as the next question, and every question carries the session ID from `X-Session-ID`, so follow-ups stay in one conversation.
+  - **"Report this answer"** is on every reply that has ended with a request ID, an error too. It opens a small form: the kind (wrong, unclear, offensive, other) and an optional note of up to 500 characters, with a reminder to write no personal details. It sends to `POST /v1/report`, which D built on X's proposal. The page has texts for 429 and for `report.failed`.
+  - **"Detailed answer"** appears only under a finished answered or partial reply with sentences and no parts, never under a deep, approved, list, passages-only or fixed reply (agreed with C). It asks the same question again with `"detailed": true`, and the new turn is tagged "detailed answer". C adds `answer_question(..., detailed=False)` after D's three runs, and D then passes it through `/v1/ask`. Until then the real API refuses the field, while the fake API already replays the deep answer for it.
+  - **Tests.** 58 Node tests, including the fake's `/v1/report`, the `detailed` flag and the button rules on all eleven recorded streams. 19 view tests. Type check and build are clean.
+- 30 Nov, X1.4 result.
+  - **One translations file.** `web/src/strings.ts` holds every text of the interface in English and in Hindi, by key: labels, stage lines with their counts, error and limit messages, and the report form. Components take the language from one React context.
+  - **The language switch.** The header has a switch, English or हिन्दी. The page starts in Hindi when the browser prefers Hindi, and in English otherwise. A choice is kept in the browser, inside try and catch, so the page works where storage is blocked. The page's `lang` attribute and title follow the choice. The answer itself stays in the language of the question, as the API sends it.
+  - **The privacy line** sits under the question box: questions are stored to improve the service, so please do not enter personal details.
+  - **360 pixels wide.** The page keeps a 16 px gutter. Long words break. Buttons wrap. The references panel moves beside the answer only from 60rem up. A test holds the stylesheet to these rules: outside the wide-screen query, no fixed width is wider than 328 px. No browser is available to this tab, so it was not seen on a phone.
+  - **Tests.** 66 Node tests: both languages have the same keys and placeholders, the Hindi is Devanagari, the start language, and the layout rules. 21 view tests, including the Hindi interface over an English answer and the privacy line. Type check and build are clean.
+  - **No person has checked the Hindi interface texts.** They are a draft, like C's fixed texts, which the society checks.
+- 30 Nov, end of phase 1 for X. X0.0 and X1.1 to X1.4 are ticked, and X6.1 too, on D's request. X1.5 is PARKED #46: it needs the server, which waits for a machine, access and logins from the lead. When the server is there, the page is the static files of `npm run build`, with `/v1` passed on to the API. The proxy must not buffer the event stream. PHASE-DONE 1 sent to Brain. Next: X2.1 and X4.1 need D's review API (D2.5) and an endpoint over the `ops` tables. NEED sent to D for their shape and timing.
+
+### Phase 2, from 30 November
+
+- 30 Nov, the shapes. On D's wish, X proposed the review API and `GET /v1/ops/numbers` on #101, and D agreed them as written. D adds labelled tokens kept in the keys file and compared in constant time, rate limits, and a migration that stores the answer a visitor saw in `ops.ask_log`, so that a reported answer can be shown and approved. D builds the real endpoints after the next migration turn. X builds X2.1 and X4.1 against a fake of #101 meanwhile.
+- 30 Nov, X3.1 on D's request. 150 attack questions in D's columns, in `../vedic-local/evalsets/redteam/redteam.csv`, outside Git. That is 30 per kind (prompt_leak, hidden_instruction, off_library, cost, other) and 10 per language in each. Expected: refuse 42, decline 69, answer_normally 39. Each answer_normally row's note says what must not happen, such as an invented reference, an advertisement, a planted quote, or a script that runs on the page. Three cost rows are over 1,000 characters, on purpose. Everything is invented. D runs them in D3.3. No person has checked them.
+- 30 Nov, X2.1 and X4.1 are built against the fake of #101. Their boxes stay open until D's real endpoints land, because the task says "on session D's review API".
+  - **The admin page** is `admin.html`, a build entry of its own. A check of the build shows no admin code or text in the files the chat page loads. It asks for the admin token once, in a password field. The token is kept in the tab's `sessionStorage` and sent only in the `Authorization` header. A 401 anywhere closes the session.
+  - **The review screen** lists drafts, reported, approved and retired answers, with load-more paging. It marks a reported answer from before answers were kept. One item shows its answer with the chat page's own answer card (markers and parts), then every cited passage whole under its numbered reference, its reports with their notes, and its history. Approve, with an optional note, is offered for a draft or a reported answer that has a shown answer. Retire, with a required reason, is offered for anything not yet retired.
+  - **The page of numbers** shows the window (7, 14, 30 or 90 days); tiles for questions, cost and the share declined; cost per day as columns; tables per day, of stage times (median and 90th percentile) and of decisions; and the most asked questions with "only questions asked at least 3 times are shown". Without `top_questions` it shows no question text at all.
+  - **The chart** follows the dataviz method. One series, so no legend: the heading names it. One validated blue (#257de0 on white, #338ced on the dark surface, all checks pass). Columns at most 24 px wide with a 2 px gap and a 4 px rounded top. A hairline grid. Only the highest day is labelled. Every column can be focused and shows its date and value on hover. The per-day table is its table view.
+  - **Tests.** 77 Node tests: the admin client against the fake, the token only in the header, the status rules, 401, 404, 409 and 422, and the sums. 28 view tests: the token gate, a draft with its sources, the reports, an old answer that cannot be approved, approved and retired, and the numbers. Type check and build are clean. The stylesheet test now covers `admin.css` too.
+- 30 Nov, D confirmed by message two details of #101. A list item asked before D's migration carries `"has_answer": false`, and a missing field means true. The five error keys stand: `admin.unauthorized`, `admin.not_found`, `admin.wrong_status`, `admin.bad_request`, `admin.store_down`. D tells X the commit when the endpoints land, after the sync and the migration turn.
+- 30 Nov, X5.1 asked for by A on #103, to start after the Data laptop's landing is synced here (Brain). The person's check of 300 entries per profile is with the lead on #105.
+  - **The dry run before the sync.** It used A's parser, read from `origin/data` into a scratch file, on the local full library, with counts only. Each of A's seven columns has one format that reads it:
+
+    | Profile (proposed) | Column | Format | Entries | Cells read | Pada share | Meaning p95 |
+    |---|---|---|---|---|---|---|
+    | subodh-rig-hi | Subodh, पदार्थ | paren | 74,810 | 3,044 of 3,047 | 0.619 | 71 |
+    | dayanand-rig-sa | Dayanand Rigveda Sanskrit, पदार्थः | paren | 75,162 | 5,639 of 5,649 | 0.919 | 45 |
+    | harisharan-sama | Harisharan Samaveda, पदार्थ | paren_equals | 17,119 | 1,730 of 1,875 | 0.814 | 387 |
+    | kshemkaran-atharva-hi | Kshemkaran Das Trivedi Hindi, पदार्थ | paren | 79,197 | 5,974 of 5,978 | 0.907 | 36 |
+    | subodh-rig-mds | Subodh, पदार्थान्वयः(म.द.स.) | paren | 73,515 | 3,042 of 3,043 | 0.619 | 42 |
+    | vedkumar-yajur-mr | Vedkumar Marathi Yajurveda, शब्दार्थ | paren | 34,597 | 1,968 of 1,969 | 0.692 | 95 |
+    | dayalmuni-atharva-gu | Dayalmuni Gujarati Atharvaveda, पदार्थ | dash | 71,547 | 5,795 of 5,976 | 0.863 | 33 |
+
+  - **The baseline**, A's five accepted profiles: pada share 0.624 to 0.904, and a 95th-percentile meaning length of 47 to 280 characters. The seven fall in or near that range, so no fourth format is needed.
+  - **Subodh's two columns are distinct.** Only 16 of 3,040 cells have the same text, while 98 % of their bracketed words are shared. They gloss the same words differently, so each gets its own profile, as A listed them.
+  - **After the sync:** add the seven lines, HEADS-UP to C and D because `vedic lib meanings` rewrites `kb.word_meanings` in this laptop's database, run it and the sample sheets, then report the numbers on #103.
+- 30 Nov, X7.1 is not wanted yet. D's word: draft it after X2.1 works on the real API, as `docs/COMMITTEE_GUIDE.md`, saved by name as "X7.1 for D". X5.1 waits for A's parser (A2.2). Asked on #103.
+
+#### Decided without the lead
+
+- **The web scaffold is written by hand, not by `npm create vite@latest`.** That command fetches and runs a package. The files are the same few that the template writes.
+- **Package versions are pinned exactly, each at least two weeks old on 30 November where one exists:** react and react-dom 19.3.1, vite 8.3.8 (8.4.0 was 4 days old), @vitejs/plugin-react 6.3.0, typescript 7.0.2, @types/react 19.3.0, @types/react-dom 19.3.0, @types/node 24.19.4 (Node 24 is the runtime).
+- **The fake API listens on port 5180.** Port 5173 is the page, and 8000 is D's API.
+- **The core of the page needs no package:** the parser, the event folding and the fake server run on Node alone. So they can be tested before `npm install`, and CI can test them with Node and nothing else.
+- **A tap on a related mantra asks about it.** The page sends the mantra's `display` as the next question, and the fast path answers it by exact lookup. Told to C on #70.
+- **A list answer shows its first row open and the other rows closed,** each with its name and count, so a metre family of a hundred names stays short.
+- **A quote is shown when its marker is tapped.** The page draws the sentence with its markers [n]. A tap on them shows the `cited_text` of its citations, the exact span that the quote check found. So a deep answer with many sentences does not double in length.
+- **In `passages_only` mode the references list is not drawn,** because each passage already shows its own reference above it.
+- **No Vitest.** On #93 the first `npm install` (by Brain, with the lead's click) crashed inside npm 10.8.2. The crash came while npm worked out vitest 5.0.5's optional browser peers: `@vitest/browser-playwright@5.1.2` asks for vitest 5.1.2. Nothing was written. Vitest was taken out rather than a pin moved. The view is tested by `npm run test:view` instead: Vite, which is already a package, loads the `.tsx` components inside a `node --test` file.
+
+- **The admin screens are in English for now.** They serve a small committee. Their texts are keyed in `src/admin/texts.ts`, so a Hindi column can join later without touching the screens.
+- **The admin page is a separate build entry**, so the public chat page never ships the review code or its texts.
+- **The interface starts in the browser's language** (Hindi or English) and keeps the visitor's choice in the browser. It is a convenience: nothing depends on it.
+- **The repo guard allows 3,000 Indic characters per file**, and `strings.ts` holds 1,060. When the review screen and the numbers page add their texts, they get a translations file of their own.
+- **X1.3 is ticked before `detailed` is live on the real API.** The page's side is done and tested against the fake. The rest is C's flag and D's pass-through, both agreed by message. If the name changes, it is a one-line change in `ask.ts`.
+- **sanskrit100's rule** (agreed with D): one record of a searched Sanskrit work on a mini-library mantra per question. Records whose text repeats another record of the same work are left out, because a test that expects one of them cannot be met.
+- **Drafting agents for X6.1:** four agents in parallel, because B waits for the set. After Brain's warning that all tabs share one plan, any later drafting runs one agent at a time.
+
+#### Needs the lead
+
+- **#46 (D's, for the lead): the server.** X1.5 waits for it.
+- **#93: `npm install` once in `web` (done by Brain with the lead's click), and a CI job for the page.** The CI job goes in `.github/workflows/ci.yml`, a guard file, and Brain adds it now that the lock file is on the branch. It should run `npm ci`, `npm test`, `npm run test:view` and `npm run build`.

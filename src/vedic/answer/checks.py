@@ -6,6 +6,7 @@ is an answer or "not found".
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 
@@ -78,6 +79,40 @@ def cites_what_it_names(
     return all(cited.intersection(group) for group in groups if group)
 
 
+# Words at the start of a sentence that point back to a source instead of naming it: he, they,
+# there, this commentary, in the same context (C4.2, docs/experiments/attribution.md). A
+# word must end there, so "वेद" is not "वे".
+_POINTERS = re.compile(
+    r"^\W*(?:"
+    r"वे|वह|यह|ये|यही|वही|वहीं|उन्होंने|उनके|उनका|उनकी|उनमें|उन्हीं|इन्होंने|वहाँ|वहां|यहाँ|यहां|इसी|उसी|"
+    r"इसमें|(?:इस|यह)\s+(?:भाष्य|टीका|अनुवाद)|"
+    r"he|she|they|there|here|the\s+same|in\s+the\s+same|according\s+to\s+(?:him|her|them)|"
+    r"this\s+(?:commentary|translation|work|bhashya)|"
+    r"ve|unke|unka|unki|unhone|vahan|vahaan|yahan|isi|usi"
+    r")(?![\wऀ-ॿ])",
+    re.IGNORECASE,
+)
+
+
+def sources(sentence: Sentence, passages: Mapping[str, Passage]) -> frozenset[tuple[str, str]]:
+    """The (work, mantra) pairs a sentence cites: one source each, as a reference counts it."""
+    return frozenset(
+        (passages[c.passage_id].work_id, passages[c.passage_id].mantra_id)
+        for c in sentence.citations
+        if c.passage_id in passages
+    )
+
+
+def points_elsewhere(
+    sentence: Sentence, previous: Sentence, passages: Mapping[str, Passage]
+) -> bool:
+    """C4.2: the sentence opens with a pointing word, but cites a source the sentence before it
+    did not. Read in order, it would give its view to the wrong commentator or mantra."""
+    if not _POINTERS.match(sentence.text):
+        return False
+    return not sources(sentence, passages) <= sources(previous, passages)
+
+
 @dataclass(frozen=True)
 class SentenceRules:
     """The code checks of a written sentence, in the order they drop it, and what they need
@@ -87,8 +122,9 @@ class SentenceRules:
     passages: Mapping[str, Passage]  # what the writer read
     find: ReferenceFinder
 
-    def dropped_by(self, sentence: Sentence) -> str | None:
-        """The first check the sentence fails, or None when it may be shown."""
+    def dropped_by(self, sentence: Sentence, previous: Sentence | None = None) -> str | None:
+        """The first check the sentence fails, or None when it may be shown. `previous` is the
+        sentence shown just before it, for the attribution check; None skips that check."""
         checks = sentence.checks
         if not checks.id_ok:
             return "source"
@@ -98,6 +134,8 @@ class SentenceRules:
             return "language"
         if not cites_what_it_names(sentence, self.passages, self.find):
             return "uncited_mantra"
+        if previous is not None and points_elsewhere(sentence, previous, self.passages):
+            return "attribution"
         if checks.support in DROPPED_SUPPORT:
             return "support"
         return None

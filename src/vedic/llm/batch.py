@@ -211,6 +211,53 @@ async def poll_batch(job_id: str, *, timeout_s: float = gateway.CLAUDE_TIMEOUT_S
     return job
 
 
+class ItemUsage(BaseModel):
+    """One reply's tokens, as the provider reports them. Numbers only."""
+
+    model_config = ConfigDict(frozen=True)
+
+    key: str
+    status: str
+    input_tokens: int = 0
+    output_tokens: int = 0  # thinking included: max_tokens counts both
+    stop_reason: str | None = None
+
+
+async def batch_usage(
+    batch_id: str, *, timeout_s: float = gateway.CLAUDE_TIMEOUT_S
+) -> list[ItemUsage]:
+    """Each reply's token usage of a batch that has ended, read again from the provider.
+
+    Reading a batch's results again is free, for as long as the provider keeps them, so this
+    writes nothing to the call log: the batch's cost was logged once, where it was fetched.
+    It needs no job file, so it also reads a batch sent from the other laptop with the same
+    organisation's key."""
+    if not _KEY.match(batch_id.replace(".", "_")):
+        raise GatewayError(f"not a batch ID: {batch_id!r}")
+    client = claude.make_client(get_settings(), timeout_s)
+    usage: list[ItemUsage] = []
+    try:
+        decoder = await client.messages.batches.results(batch_id)
+        async for entry in decoder:
+            outcome: Any = entry.result
+            if outcome.type == "succeeded":
+                result = claude.result_from_message(outcome.message)
+                usage.append(
+                    ItemUsage(
+                        key=entry.custom_id,
+                        status="succeeded",
+                        input_tokens=result.input_tokens,
+                        output_tokens=result.output_tokens,
+                        stop_reason=result.stop_reason,
+                    )
+                )
+            else:
+                usage.append(ItemUsage(key=entry.custom_id, status=outcome.type))
+    finally:
+        await client.close()
+    return usage
+
+
 def _read_results(job_id: str) -> list[BatchResult]:
     with _results_path(job_id).open(encoding="utf-8") as handle:
         return [BatchResult.model_validate_json(line) for line in handle if line.strip()]

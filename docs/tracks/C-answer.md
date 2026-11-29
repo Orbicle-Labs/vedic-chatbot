@@ -29,7 +29,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 - [x] **C0.0 Session ready.** In the tab named `C`, on the branch `answer`: `uv run poe doctor` passes, session D has answered your HELLO, and you tick this box and save it with `uv run poe save "C0.0 session ready"`. *Done when:* the box is ticked on `main`, after the laptop's first pull request.
 - [x] **C0.1 Port the rewrite prompt** into `prompts/understand/v1.md`.
 - [x] **C0.2 Draft the understand output** from `Understanding` in the contracts. Agree it with session B through an issue with the label `to-b`, and at the architecture review.
-- [ ] **C0.3 One-page answer layout.** How a normal answer, a deep answer, an approved answer and a not-found reply look. Bring it to the review.
+- [x] **C0.3 One-page answer layout.** How a normal answer, a deep answer, an approved answer and a not-found reply look. Bring it to the review.
 
 ## Phase 1. First end-to-end answer (26 to 30 Nov)
 
@@ -408,4 +408,29 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - The support check is a guarantee.
   - **The levers are B's:** select without thinking (#81) for the tail, and a measure of the pool at 40 against 80 for the median.
   - **About 7 s is the floor** of four model calls in a row. Meeting 6 s needs a faster selector or the lead's word.
+- **C0.3 ticked:** session X's OK on #16. X now runs on this laptop (D-61) and closed #70 too: all event shapes suit the page.
+- **C4.2, the 20 wrong answers of D's judged run** (`docs/experiments/attribution.md`, written before any change).
+  - **19 of 20 are one cause:** a sentence opens with a pointing word ("वे", "वहाँ", "यह भाष्य", "in the same context") but cites another (work, mantra) than the sentence before, so read in order its view goes to the wrong commentator. The support check judges one sentence alone, so it cannot see it. The twentieth, q1007, is a misreading.
+  - **How common:** 125 of the run's 402 shown sentences open with a pointing word, mostly harmless continuations.
+  - **A code rule would catch all 19** (25 sentences), and would cost 7 sentences in 5 of the 36 fully right answers.
+  - **A second fault:** 9 shown "sentences" are only "पं." or "डॉ.", because the sentence cutter takes an abbreviation's full stop for a sentence end.
+  - The lead chooses between the two ways for the attribution fault; until then both are built behind a setting, off by default.
+- **C4.2, the abbreviation fault fixed:** a plain bug.
+  - The writer's sentence cutter no longer ends a sentence at a full stop after a Devanagari letter, or after a known short title (Dr, Pt, Shri and a few more).
+  - The writer's passage blocks join a title's span to the next one, so no block or citation is a title alone, and the blocks still join back exactly. 2 tests.
+  - **A's passage cutter shares the rule:** `sentence_spans`, C2's, ends a sentence at "पं.", "डॉ." and "Dr.". Told on #91; A's file is not touched.
+- **C4.2, the attribution fault, built both ways behind `Services.attribution`, off by default, until the lead chooses:**
+  - `check`: drop a sentence that opens with a pointing word but cites a (work, mantra) the sentence shown before it did not. It is checked in reading order: at release on the normal path, part by part on the deep path. The ask log counts it as `attribution`.
+  - `name_and_check`: the same check, and the writers use `write_normal` v3 and `write_deep` v2. Each is its last version plus one rule: a sentence that turns to another commentator, work or document names it, and pointing words only go on with the same document. `write_normal` v3 had been an unused draft; it now holds this rule only, so the measure compares one change.
+  - 11 tests. D measures the two ways and off on the same 80 questions, with its judge. No default is changed.
+- **D measures the attribution setting** (`vedic eval run --attribution`, D's 0a47f2e): off, check and name_and_check, 80 `regression360` questions on mini each, judged, about $4 a run. Session C changes nothing in `src/vedic/answer` or `prompts` until the table is in, so the three runs use the same code.
+- **X's notes on #16 (closed):** the page needs no contract change. The mantra line at the top waits for the mantra text in the stream, after #9; X suggests `head: {mantra_id, display, text}` beside the list in the `references` event. Not urgent.
+- **D-62 (the lead): approved answers past the daily cap, by exact match only. Agreed with D, built after the freeze.**
+  - **What exact means:** `approved.exact_key(question)` is `vedic.core.text.search_key`: NFC, no hidden characters or joiners, lower case, spaces collapsed. Punctuation is not folded, so "Why?" and "Why" differ. Nothing looser.
+  - **D's part:** the store (D2.5) keeps `exact_key` of each approved question and offers `exact(key, language)` with no call. The API passes `may_pay=False` only when the cap brought `approved_only`.
+  - **C's part:** every mode tries the exact match first, with no call. A hit is served. Only with `may_pay=True` does the usual match follow (vector, then the strict check).
+- **X1.3, the "detailed answer" button (ARCHITECTURE 15.3), agreed with X:** `answer_question(..., detailed: bool = False)`. With it set, a question routed to `specific` takes the deep path; every other route keeps its own path. Without a deep path it changes nothing. Built after the freeze, with D-62's `may_pay`.
+- **A's list reader for D-58** (rows for a metre's family) is on `main` in #94. C's wiring already takes a list of rows. It is checked live after Brain's sync.
+- **#108, A's prompt `topic_list` v1 reviewed:** OK. One point before the run: the role `topic_list` has no `max_tokens`, and its reply will be about 25,000 to 30,000 output tokens before thinking. D is told. Two suggestions, not conditions: keep the subject lines' Sanskrit terms in `label_hi`, and report the records left under no topic.
+- **#107:** A's dictionary, built by rules, is on `main` (migration 0005). C2.5's word meaning can use it once a person has checked its sample sheets (#105).
 

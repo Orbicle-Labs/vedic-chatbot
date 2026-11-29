@@ -64,3 +64,31 @@ def mode(
     stored = modes.stored_mode()
     reader = modes.ModeReader()
     typer.echo(f"Stored mode: {stored}    Mode a question gets now: {reader()}")
+
+
+@app.command("batch-usage")
+def batch_usage(
+    batch: str = typer.Option(..., "--batch", help="An ended batch's ID, such as msgbatch_..."),
+) -> None:
+    """Each reply's output tokens of an ended batch, read again from the provider: the largest,
+    the 95th percentile and the median. Free, and nothing goes to the call log."""
+    import asyncio
+    import statistics
+
+    from vedic.llm.batch import batch_usage as read_usage
+
+    usage = asyncio.run(read_usage(batch))
+    done = [u for u in usage if u.status == "succeeded"]
+    typer.echo(f"Batch {batch}: {len(usage)} items, {len(done)} succeeded")
+    if not done:
+        return
+    outs = sorted(u.output_tokens for u in done)
+    p95 = statistics.quantiles(outs, n=100, method="inclusive")[94] if len(outs) > 1 else outs[0]
+    stops: dict[str, int] = defaultdict(int)
+    for u in done:
+        stops[u.stop_reason or "none"] += 1
+    typer.echo(
+        f"Output tokens per reply: largest {outs[-1]}, 95th percentile {p95:.0f}, "
+        f"median {statistics.median(outs):.0f}, all {sum(outs)}"
+    )
+    typer.echo("Stop reasons: " + ", ".join(f"{k} {v}" for k, v in sorted(stops.items())))
