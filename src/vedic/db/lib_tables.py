@@ -14,6 +14,12 @@ IDs (vedic.core.ids):
 
 A record's text is its commentary cells, cleaned, in sheet order, joined by a blank line. It is
 the same text the C2 benchmark built, so C2's positions in a record stay valid here.
+
+A passage never covers two languages: a change of language always starts a new passage.
+
+Mini and full use the same tables. `mantras.in_mini` marks the 1,012 mantras of the mini library.
+A laptop that builds only the mini library holds only those rows. The query functions in vedic.db
+take the scope, so no caller filters on its own.
 """
 
 from __future__ import annotations
@@ -32,6 +38,7 @@ from sqlalchemy import (
     Table,
     Text,
     UniqueConstraint,
+    false,
     func,
     text,
 )
@@ -133,7 +140,15 @@ mantras = Table(
     Column("metre", Text),
     Column("swara", Text),  # Rigveda and Atharvaveda tables only
     Column("text_key", Text, nullable=False),  # vedic.library.mantras.mantra_key, matching only
-    Column("group_id", Text, ForeignKey("mantras.mantra_id")),  # first mantra with the same key
+    # The first mantra, in Veda and reference order, with the same text_key. Its own ID when no
+    # other mantra shares its text. Deferred, so a whole Veda can be loaded in one transaction.
+    Column(
+        "group_id",
+        Text,
+        ForeignKey("mantras.mantra_id", deferrable=True, initially="DEFERRED"),
+        nullable=False,
+    ),
+    Column("in_mini", Boolean, nullable=False, server_default=false()),  # app.yaml mini_library
     _run(),
     CheckConstraint(_in("veda", VEDAS), name="veda"),
     UniqueConstraint("veda", "seq"),

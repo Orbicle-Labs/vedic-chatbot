@@ -75,6 +75,16 @@ def test_a_record_may_lack_a_mantra_but_a_passage_may_not() -> None:
     assert not lib.passages.c.mantra_id.nullable
 
 
+def test_every_mantra_has_a_group_and_the_link_is_checked_at_commit() -> None:
+    assert not lib.mantras.c.group_id.nullable
+    assert "DEFERRABLE INITIALLY DEFERRED" in _ddl(lib.mantras)
+
+
+def test_mini_library_mantras_are_marked_in_the_same_table() -> None:
+    assert not lib.mantras.c.in_mini.nullable
+    assert "in_mini BOOLEAN DEFAULT false NOT NULL" in _ddl(lib.mantras)
+
+
 def test_one_excel_row_is_one_record_of_its_work() -> None:
     ddl = _ddl(lib.records)
     assert "UNIQUE (work_id, excel_row)" in ddl
