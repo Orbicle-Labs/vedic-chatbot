@@ -70,8 +70,9 @@ def _library(scope: str) -> Literal["full", "mini"]:
 def build(
     scope: Annotated[str, typer.Option(help="full: the whole export. mini: the C2 test corpus.")],
 ) -> None:
-    """Build the library from the Excel export: ingest, then passages, then the fingerprint.
-    Mini stores only the mini-library mantras' Hindi, Sanskrit and English records."""
+    """Build the library from the Excel export: ingest, then passages, then the pada word
+    index, then the fingerprint. Mini stores only the mini-library mantras' Hindi, Sanskrit
+    and English records; the word index always holds every mantra."""
     library = _library(scope)
     search_scope = Scope.from_config()
     summary = run_ingest(
@@ -80,6 +81,7 @@ def build(
     for line in summary.lines():
         typer.echo(line)
     passages()
+    words()
     typer.echo(fingerprint_of(get_engine(), library))
 
 
