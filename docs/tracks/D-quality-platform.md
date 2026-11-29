@@ -26,7 +26,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 
 - [x] **D0.0 Session ready.** In the tab named `D`, on the branch `answer`: `uv run poe doctor` passes, session C has answered your HELLO, and you tick this box and save it with `uv run poe save "D0.0 session ready"`. *Done when:* the box is ticked on `main`, after the laptop's first pull request.
 - [x] **D0.1 Model gateway version 0.** This is the most urgent task in the project. One call for Claude by role, one for Gemini embeddings. Model from `config/models.yaml`, prompt from `prompts/`, time limit, retries, cost logged, daily spend cap, and a recorded mode so unit tests never pay. *Done when:* one Haiku call and one embedding call run from a laptop, their cost is logged, and the code is on `main` by Wednesday evening.
-- [ ] PARKED #19 **D0.2 CI and hooks.** The kit ships CI and three Git hooks. Prove them on both laptops. *Done when:* a pull request with a failing check cannot be merged, and on both laptops a commit that holds another session's files, a commit on `main` and a push to `main` are refused.
+- [x] **D0.2 CI and hooks.** Ticked on 30 Nov with a known limit: GitHub's free plan cannot block a merge on a red check, so the written landing rule holds until the demo (the lead's choice 2 on #19). The kit ships CI and three Git hooks. Prove them on both laptops. *Done when:* a pull request with a failing check cannot be merged, and on both laptops a commit that holds another session's files, a commit on `main` and a push to `main` are refused.
 - [x] **D0.3 Port the scorer and map the 360 questions** to record and mantra IDs. They already carry `record_id`, `verse_id` and character positions.
 
 ## Phase 1. Platform and first measurements (26 to 30 Nov)
@@ -222,6 +222,11 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - A trace's cost is the call log's sum for that tag. It is never below C's record. Another tab's calls in the same minutes are not counted.
   - `ops.llm_calls` has no `tag` column yet, so `load_calls` keeps only the table's columns. The tag stays in the log until a migration adds the column, which needs the migration turn.
   - The audit data tests pass on the local database.
+- 30 Nov, D2.2 first step, for B's E4 (`sanskrit100` by Wednesday 2 Dec):
+  - A sheet in `human-v0`'s format may add a `works` column: the works whose commentary answers the question.
+  - `vedic eval human-load --out <path> --no-held-out` writes such a set with every question open. With works named, the two record measures apply: the named work's record on the named mantra is in the pool, and among the selected.
+  - `vedic eval run --set sanskrit100` reads `evals/sets/sanskrit100.jsonl`. Like `regression360`, it holds questions and IDs only, never library text.
+- 30 Nov, the lead's answers (through Brain): D0.2 ticked with the known limit (#19). A $500 budget for Phase 2 is open on this laptop, and #67 is closed. #45 is approved: the lead and Kedar each mark the same 50 answers on a sheet of their own.
 - 30 Nov, C's characters per token for the library (Hindi 1.34, Sanskrit 1.20, English 2.77; `docs/experiments/token-ratio.md`): the judge's estimate counts one token per character, so it stays above the real cost. No change.
 
 ### Decided without the lead

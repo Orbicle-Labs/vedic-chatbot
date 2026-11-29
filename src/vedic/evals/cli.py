@@ -57,7 +57,8 @@ from vedic.ops.audit import versions
 
 app = typer.Typer(no_args_is_help=True)
 
-SETS = {"smoke": SMOKE_FILE, "regression360": MAPPED_FILE}
+SANSKRIT_FILE = MAPPED_FILE.parent / "sanskrit100.jsonl"  # questions only, no library text
+SETS = {"smoke": SMOKE_FILE, "regression360": MAPPED_FILE, "sanskrit100": SANSKRIT_FILE}
 PIPELINE_CONFIG = CONFIG_DIR / "pipeline.yaml"
 # Ceilings per question until the first smoke run on the mini library measures them (D1.8).
 # CLAUDE.md puts one question through the pipeline at about two cents.
@@ -509,13 +510,21 @@ def human_load(
         list[Path] | None,
         typer.Option("--sheet", help="A filled sheet. Repeat for several. The pack's by default."),
     ] = None,
+    out: Annotated[
+        Path | None,
+        typer.Option(help="Where the set goes. human-v0's place in ../vedic-local by default."),
+    ] = None,
+    held_out: Annotated[
+        bool, typer.Option(help="Hold one question in five out, as human-v0 does.")
+    ] = True,
 ) -> None:
-    """Check the filled human-v0 sheets and write the set. Prints counts only. Costs nothing."""
+    """Check filled sheets in human-v0's format and write the set. Prints counts only. Costs
+    nothing. For sanskrit100: --out evals/sets/sanskrit100.jsonl --no-held-out."""
     paths = sheets or [human.set_dir() / human.SHEET_FILE]
     _estimate(len(paths), 0, 0.0, "reads sheets and writes the set, no model call", "sheets")
     approve(0.0, max_usd, cannot_spend=True)
     try:
-        questions = human.read_sheet(paths)
+        questions = human.read_sheet(paths, held_out=held_out)
     except human.SheetError as error:
         typer.echo(f"Not loaded: {len(error.problems)} problems.")
         for problem in error.problems:
@@ -524,7 +533,7 @@ def human_load(
     if not questions:
         typer.echo("Not loaded: no row has a question.")
         raise typer.Exit(2)
-    target = human.write_set(questions)
+    target = human.write_set(questions, out)
     typer.echo(f"Loaded {len(questions)} questions into {target}")
     for name, tally in human.counts(questions).items():
         typer.echo(f"  {name:<12} " + "  ".join(f"{k} {v}" for k, v in tally.items()))

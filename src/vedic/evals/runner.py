@@ -383,10 +383,17 @@ def question_hits(
             if counts_for_search(question)
             else None
         )
+        records = question.expected_records()  # empty unless the set names the works
+        in_pool = in_selected = None
+        if records and counts_for_search(question):
+            in_pool = any(found[p].record_id in records for p in trace.candidate_ids if p in found)
+            in_selected = any(
+                found[p].record_id in records for p in trace.selected_ids if p in found
+            )
         return {
             "mantra_recall_10": recall,
-            "record_in_pool": None,
-            "record_in_selected": None,
+            "record_in_pool": in_pool,
+            "record_in_selected": in_selected,
             **answer,
         }
     if not counts_for_search(question):

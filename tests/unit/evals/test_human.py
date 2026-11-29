@@ -190,6 +190,49 @@ def test_every_problem_in_a_sheet_is_named_by_row_and_column_without_its_text(
     assert "invented question" not in joined.lower()
 
 
+def test_a_set_like_sanskrit100_names_its_works_and_keeps_no_held_out_part(
+    folders: Path, tmp_path: Path
+) -> None:
+    path = tmp_path / "sanskrit.csv"
+    with path.open("w", encoding="utf-8-sig", newline="") as handle:
+        writer = csv.writer(handle)
+        writer.writerow([*human.SHEET_COLUMNS, "works"])
+        for n in range(1, 11):
+            writer.writerow(
+                [
+                    f"s{n:03d}",
+                    "x",
+                    f"Invented Sanskrit question {n}?",
+                    "en",
+                    "specific",
+                    "yes",
+                    f"RV 1.{n}.1",
+                    "",
+                    "InventedSkWork; OtherSk",
+                ]
+            )
+    out = tmp_path / "sanskrit100.jsonl"
+    code, text = invoke(
+        "human-load", "--sheet", str(path), "--out", str(out), "--no-held-out", "--max-usd", "0"
+    )
+    assert code == 0, text
+    loaded = human.load_set(out, part=None)
+    assert len(loaded) == 10 and all(q.part == "open" for q in loaded)
+    assert loaded[0].work_ids == ("InventedSkWork", "OtherSk")
+    assert loaded[0].expected_records() == {
+        "InventedSkWork|rig/1/1/1|1",
+        "OtherSk|rig/1/1/1|1",
+    }
+
+
+def test_the_record_measures_apply_when_a_set_names_its_works() -> None:
+    q = asked("s1", "open", work_ids=("W",), mantra_keys=("rig/9/9/9",))
+    hits = runner.question_hits(q, trace("s1", "p1"), FOUND, {}, None)
+    assert hits["record_in_pool"] is True and hits["record_in_selected"] is False
+    without = runner.question_hits(asked("h1", "open"), trace("h1", "p1"), FOUND, {}, None)
+    assert without["record_in_pool"] is None
+
+
 def test_a_sheet_without_its_columns_is_refused(tmp_path: Path) -> None:
     path = tmp_path / "sheet.csv"
     path.write_text("qid,question\nh001,An invented question?\n", encoding="utf-8")
