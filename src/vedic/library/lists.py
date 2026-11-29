@@ -26,7 +26,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections import Counter, defaultdict
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Literal
@@ -154,6 +154,24 @@ def name_key(phrase: str, plural: bool = False) -> str:
     return (_PLURAL_ENDING if plural else _ENDING).sub("", key)
 
 
+_QUALIFIER = re.compile(r"^(nicr|vira|svara|bhur)[dgtk]")
+_SANDHI_VOICED = re.compile(r"[dgb](?=[^aeiou])")
+_UNVOICED = {"d": "t", "g": "k", "b": "p"}
+
+
+def metre_fold(key: str) -> str:
+    """One metre name in its sandhi spellings falls together (#118): a qualifier written apart
+    or joined (निचृत् गायत्री and निचृद्गायत्री), and a voiced stop before a consonant read as
+    the voiceless one. Applied to metre keys only, on both sides of a match."""
+    key = _QUALIFIER.sub(lambda m: m.group(1) + ("k" if m.group(1) == "bhur" else "t"), key)
+    key = _SANDHI_VOICED.sub(lambda m: _UNVOICED[m.group(0)], key)
+    return key.replace("jj", "tj")
+
+
+def _same(key: str) -> str:
+    return key
+
+
 def _nasal_for_anusvara(text: str) -> str:
     chars = list(text)
     for i, char in enumerate(chars[:-1]):
@@ -270,9 +288,10 @@ class _NameIndex:
     entries: dict[str, _Entry] = field(default_factory=lambda: defaultdict(_Entry))
     exact: dict[str, str] = field(default_factory=dict)  # a name's exact form: its key
     max_words: int = 1
+    fold: Callable[[str], str] = _same  # metre names fold their sandhi spellings (#118)
 
     def add(self, name: str, mantra_id: str, alias_of: str | None = None) -> None:
-        key = name_key(name)
+        key = self.fold(name_key(name))
         if not key or (alias_of is not None and len(key) < MIN_LOOSE_KEY):
             return
         entry = self.entries[key]
@@ -290,7 +309,7 @@ class _NameIndex:
         if exact is not None:
             return exact, True
         for plural in (False, True):
-            key = name_key(phrase, plural)
+            key = self.fold(name_key(phrase, plural))
             if len(key) >= MIN_LOOSE_KEY and key in self.entries:
                 return key, False
         return None
@@ -327,7 +346,9 @@ class ListIndex:
         self, mantras: Iterable[MantraNames], left_out: frozenset[str] = frozenset()
     ) -> None:
         self._order: dict[str, int] = {}
-        self._names: dict[ListKind, _NameIndex] = {kind: _NameIndex() for kind in NAME_KINDS}
+        self._names: dict[ListKind, _NameIndex] = {
+            kind: _NameIndex(fold=metre_fold if kind == "metre" else _same) for kind in NAME_KINDS
+        }
         self._words: dict[str, _Entry] = defaultdict(_Entry)
         for mantra in mantras:
             self._order.setdefault(mantra.mantra_id, len(self._order))
