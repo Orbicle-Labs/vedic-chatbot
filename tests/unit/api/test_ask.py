@@ -13,6 +13,8 @@ from fastapi.testclient import TestClient
 from vedic.api import demo
 from vedic.api.app import app
 from vedic.api.stream import ClientEvent
+from vedic.ops import asklog
+from vedic.ops.audit import record_question
 
 
 @pytest.fixture
@@ -30,8 +32,13 @@ def wire() -> Iterator[Any]:
         app.state.pipeline = pipeline
         return TestClient(app)
 
+    # Unit tests write the audit row to the file (VEDIC_ASK_LOG), never to the database.
+    app.state.audit = lambda request_id, session_id, earlier, record: asklog.append(
+        request_id, session_id, record, earlier=earlier
+    )
     yield set_pipeline
     app.state.pipeline = None
+    app.state.audit = record_question
 
 
 @pytest.fixture
@@ -64,6 +71,8 @@ def test_an_answer_streams_as_server_sent_events(client: TestClient, ask_log: Pa
     kinds = [kind for kind, _ in events]
     assert kinds[:2] == ["stage", "stage"] and kinds[-2:] == ["references", "done"]
     assert kinds.count("sentence") == 2
+    works = [data["works"] for kind, data in events if kind == "sentence"]
+    assert works == [["InventedWorkEnglish"], ["AnotherInventedWorkHindi"]]
     done = events[-1][1]
     assert set(done) == {"request_id", "decision", "language", "approved_answer_id", "fixed_text"}
     assert (done["request_id"], done["decision"]) == (request_id, "answered")
@@ -98,7 +107,7 @@ def test_an_error_inside_the_pipeline_becomes_a_safe_event(
 ) -> None:
     secret = "an invented internal detail that must not leak"
 
-    async def failing(question: str, request_id: str) -> AsyncIterator[Any]:
+    async def failing(question: str, request_id: str, earlier: Any = ()) -> AsyncIterator[Any]:
         for event in demo.invented_events(request_id)[:2]:
             yield event
         raise RuntimeError(secret)
@@ -120,7 +129,7 @@ def test_the_pipelines_own_error_event_carries_its_fixed_text_and_is_audited(
 ) -> None:
     ending = demo.other_endings()["error"]
 
-    async def erring(question: str, request_id: str) -> AsyncIterator[Any]:
+    async def erring(question: str, request_id: str, earlier: Any = ()) -> AsyncIterator[Any]:
         for event in ending:
             yield event
 
@@ -142,3 +151,21 @@ def test_the_fixtures_are_exactly_what_the_api_sends(tmp_path: Path) -> None:
         for line in demo.FIXTURE_OTHER.read_text(encoding="utf-8").splitlines()
     }
     assert streams == {"clarify", "not_found", "error"}
+
+
+def test_a_follow_up_gets_the_earlier_turns_of_its_session(wire: Any, ask_log: Path) -> None:
+    seen: list[tuple[Any, ...]] = []
+
+    async def remembering(question: str, request_id: str, earlier: Any = ()) -> AsyncIterator[Any]:
+        seen.append(tuple(earlier))
+        async for event in demo.invented_pipeline(question, request_id):
+            yield event
+
+    client = wire(remembering)
+    client.post("/v1/ask", json={"question": "first invented question", "session_id": "s1"})
+    client.post("/v1/ask", json={"question": "and then?", "session_id": "s1"})
+    client.post("/v1/ask", json={"question": "alone", "session_id": "s2"})
+    assert seen[0] == () and seen[2] == ()
+    [turn] = seen[1]
+    assert turn.question == "first invented question"
+    assert turn.answer.startswith("An invented commentator says")

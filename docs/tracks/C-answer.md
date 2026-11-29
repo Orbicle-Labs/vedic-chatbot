@@ -42,12 +42,12 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 ## Phase 2. The complete normal path (1 to 5 Dec)
 
 - [x] **C2.1 Support check.** Haiku judges each sentence against its cited text. A sentence is released when its checks pass, with a time limit.
-- [ ] **C2.2 Commentators shown separately** when they differ.
-- [ ] **C2.3 Approved answers.** Match by vector, confirm with one strict check, serve with the approved mark.
-- [ ] **C2.4 Clarifying question and follow-ups.** One short question with choices. The last three turns make a follow-up stand alone.
+- [x] **C2.2 Commentators shown separately** when they differ.
+- [ ] PARKED #12 **C2.3 Approved answers.** Match by vector, confirm with one strict check, serve with the approved mark.
+- [x] **C2.4 Clarifying question and follow-ups.** One short question with choices. The last three turns make a follow-up stand alone.
 - [ ] **C2.5 The special paths.** Reference, mantra quote, word meaning, coverage and compare.
-- [ ] **C2.6 Reply language.** Quote in the source language, explain in the user's.
-- [ ] **C2.7 Out-of-scope replies.**
+- [x] **C2.6 Reply language.** Quote in the source language, explain in the user's.
+- [x] **C2.7 Out-of-scope replies.**
 
 ## Phase 3. The deep path (6 to 10 Dec)
 
@@ -158,6 +158,46 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - The 3 `not_checked` were cut off at 150 tokens by thinking. I asked D for `no_thinking` on `support_check`.
   - Report: `../vedic-local/reports/c2.1-support-pilot.jsonl`.
 
+- **C2.2 result.** Each `sentence` event now carries `works`, the work IDs it cites, so the page starts a new commentator block when they change (dd9215f).
+  - Live check: write_normal v2 against a drafted v3, 6 Rigveda mantras, each with passages from two works, 12 Sonnet calls, $0.074.
+  - **v2:** 33 cited sentences, 0 cite both works, 0 switch back to a work already left.
+  - **v3:** 32, 0 and 0.
+  - v3 adds nothing measurable, so the writer stays on v2. v3 stays unused, with these numbers.
+  - About a quarter of the sentences carry no citation, mostly lines that only name a commentator. The has-a-source check drops them. Watch it in C1.5's runs.
+  - Report: `../vedic-local/reports/c2.2-commentators-v2-v3.jsonl`.
+- **C2.4 result.**
+  - The clarifying question with choices came with C1.1 (route `clarify`, a `clarify` event).
+  - Follow-ups: `answer_question(..., earlier=[Turn(question, answer)])` sends the last three turns in `<earlier_turns>`, as prompt v2 expects, with each earlier answer cut at 600 characters. No text can open or close a tag.
+  - When a follow-up names its mantra only in an earlier turn, code reads the references from the model's stand-alone question.
+  - D's API keeps a session's turns and passes them (told D).
+
+- **From the lead, 17:55:** finish Phase 2, save and push, send PHASE-DONE 2, then stop until PHASE-START. Do not touch the branch `rebuild`, and do not change the design because of it.
+- **C2.5 state.** `src/vedic/answer/paths.py`, tested on a fake library.
+  - **Reference and compare** read the named mantras' own commentaries: up to 3 mantras and 80 passages, then the selector and the writer. No search.
+  - **Coverage** is answered by code from the library, with no model: "These works in the library comment on Rigveda 1.1.1: ...", in English, Hindi and Roman Hindi.
+  - **Mantra quote** takes search, whose exact arm reads quoted mantra text. **Word meaning** takes search until a dictionary exists.
+  - **Waits for session A** (#30): the library read functions behind `Library`, and the dictionary. Not for a person.
+- **C2.6 result.** A sentence must have at least half its letters, outside quotation marks, in the reply's script. A sentence that only quotes its cited text word for word is allowed. A sentence that fails is not shown, and the decision counts it as dropped.
+- **C2.7 result.**
+  - A greeting or a thank-you alone ("Namaste", "धन्यवाद", "Thank you") gets a friendly fixed reply by rule, in English, Hindi or Roman Hindi, with no model call.
+  - Everything else out of scope gets the fixed out-of-scope reply (C1.3).
+
+- **C2.3 state.** `src/vedic/answer/approved.py` and prompt `approved_match/v1` with its `schema.json`.
+  - The question is embedded (1,536 dimensions) and the store's 3 nearest approved questions are checked.
+  - A match below 0.85, or in another language, is not checked at all. Haiku's strict check must say `same`.
+  - The stored sentences and references are then served, with `Decision.APPROVED` and `approved_answer_id`. No search and no writing.
+  - Without a key, a Gemini tier or a store, the normal path runs.
+  - Tested in replay mode (148 tests).
+  - **PARKED #12:** the live step needs the Gemini key (a person). It also needs D's `qa.approved_answers` behind `ApprovedStore` (D1.3).
+  - Asked D for `no_thinking` on `approved_match`, which has only 100 tokens.
+
+- **PHASE-DONE 2 sent, and C stops here, as the lead asked at 17:55.**
+  - Ticked: C2.1, C2.2, C2.4, C2.6, C2.7.
+  - Parked: C2.3 (#12, the Gemini key).
+  - Waiting for session A: C2.5 (#30, the library reads and the dictionary).
+  - Still open from Phase 1: C0.3 (X on #16), C1.1 (#20), C1.5 (B's retriever and D1.8).
+  - 148 unit tests in session C's folders.
+
 #### Decided without the lead
 
 - **C0.2: output models carry comments, not docstrings.** Pydantic sends a class docstring to the model as the schema's description. A test holds it.
@@ -178,6 +218,11 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
 - **C2.1: `partly` is dropped like `not_supported`.** A sentence that says more than its cited text is not shown. This is strict on purpose. Revisit with D's judge numbers if too many good sentences go.
 - **C2.1: a support check that times out (4 s) or fails leaves the sentence `not_checked`, and it is shown**, because it passed the source and exact-quote checks. The ask log counts the support verdicts.
 
+- **C2.6: a sentence in the wrong script is dropped, with no rewrite of the answer.** ARCHITECTURE 8.3 says one rewrite. Sentences are shown as they pass, so a rewrite would replace text already shown. Dropping keeps the rule in code, and many drops make the answer partial.
+- **C2.7: small talk is found by a short list of whole phrases**, not by the model, so a greeting costs nothing. A question with more words goes to the understand step as usual.
+
 #### Needs the lead
 
 - **#20, C1.1:** 100 questions with route labels, written by the developers. Session C runs the measure (about $0.03) when they exist.
+
+- **#12, C2.3:** the live match of approved answers waits for the Gemini key on a paid tier. Session C then runs a small pilot.

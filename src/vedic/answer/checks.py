@@ -6,7 +6,7 @@ is an answer or "not found".
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 
 from pydantic import BaseModel, ConfigDict
 
@@ -71,7 +71,11 @@ class Outcome(BaseModel):
 
 
 def decide(
-    *, can_answer: bool, sentences: Sequence[Sentence], gap_reported: bool = False
+    *,
+    can_answer: bool,
+    sentences: Sequence[Sentence],
+    gap_reported: bool = False,
+    also: Callable[[Sentence], bool] = lambda sentence: True,
 ) -> Outcome:
     """The decision table of ARCHITECTURE 8.4, in code.
 
@@ -80,10 +84,12 @@ def decide(
     - More than half the sentences were dropped: partial.
     - The writer reported a part it could not answer, and something survived: partial.
     - Otherwise: answered.
+
+    `also` is a further code rule a kept sentence must pass, such as the language check.
     """
     if not can_answer:
         return Outcome(decision=Decision.DECLINED, kept=(), dropped=len(sentences))
-    kept = tuple(sentence for sentence in sentences if passes(sentence))
+    kept = tuple(sentence for sentence in sentences if passes(sentence) and also(sentence))
     dropped = len(sentences) - len(kept)
     if not kept:
         return Outcome(decision=Decision.DECLINED, kept=(), dropped=dropped)
