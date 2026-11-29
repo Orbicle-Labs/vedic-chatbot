@@ -2,31 +2,31 @@
 
 | | |
 |---|---|
-| Laptop | Data by default, from Tuesday 1 December |
-| Tab name and branch | `X`, on the branch `data` |
+| Laptop | Answer, from 30 November (D-61) |
+| Tab name and branch | `X`, on the branch `answer` |
 | Commit messages start with | `X` and the task ID, as in `X1.2 answer view: ...` |
-| Same folder | Sessions A and B, in the tabs `A` and `B`. Reach them by message |
-| Other laptop | Sessions C and D. Reach them by an issue with the label `to-c` or `to-d` |
+| Same folder | Sessions C and D in the tabs `C` and `D`, and the lead's tab `Brain`. Reach them by message |
+| Other laptop | Sessions A and B. Reach them by an issue with the label `to-a` or `to-b` |
 
-**Why this session exists.** Four core sessions carry the four tracks. The first plan also held work for an added developer: the web chat page, the review screen, the page of numbers and a few smaller packages. All of it is still in scope. Session X is a fifth session that takes it, so nothing is dropped and the core sessions are not slowed. It is a third tab in the Data laptop's folder.
+**Why this session exists.** Four core sessions carry the four tracks. The first plan also held work for an added developer: the web chat page, the review screen, the page of numbers and a few smaller packages. All of it is still in scope. Session X is a fifth session that takes it, so nothing is dropped and the core sessions are not slowed. Since 30 November it is a tab in the Answer laptop's folder, beside `C`, `D` and `Brain` (D-61). The lead tab starts it with `PHASE-START`.
 
-**When it runs.** The tab `X` is opened when one of the two core sessions on its laptop is waiting: on a batch job, on the scholars, or on the other laptop. Its tasks are small and stand alone. If a third developer joins, X is the first thing to hand over. They follow `SETUP.md`, run `uv run poe laptop extra` on their own laptop, and take this file. Their branch is `extra`.
+**When it runs.** In phase mode, from the lead tab's `PHASE-START`, like every other tab. Its tasks are small and stand alone. If a third developer joins, X is the first thing to hand over. They follow `SETUP.md`, run `uv run poe laptop extra` on their own laptop, and take this file. Their branch is `extra`.
 
-**You own:** `web`. It has its own tools: run `npm` commands inside `web`, and tell the other tabs before `npm install`.
+**You own:** `web`. It has its own tools: run `npm` commands inside `web`. `npm install` and `npm ci` are on the "ask" list of the shared settings, so in a phase a person runs them (WORKFLOW 11). Tell the other tabs before.
 
-**In other sessions' folders:** tasks X3.1, X5.1 and X6.1 add files to a folder that belongs to session A or D, and X7.1 adds a shared file in `docs`. Do them only when that session has asked, by message or on an issue with the label `to-x`. Say so in the commit, because the hook refuses it otherwise: `uv run poe save "X5.1 for A: profiles for three works" <the files>`. Files in session D's folders also need the lead's approval of the pull request, because D runs on the other laptop.
+**In other sessions' folders:** tasks X3.1, X5.1 and X6.1 add files to a folder that belongs to session A or D, and X7.1 adds a shared file in `docs`. Do them only when that session has asked, by message or on an issue with the label `to-x`. Say so in the commit, because the hook refuses it otherwise: `uv run poe save "X5.1 for A: profiles for three works" <the files>`. Files in session A's folders also need the other developer's approval of the pull request, because A runs on the other laptop (WORKFLOW 5).
 
-**You consume:** from session D, through `main`: the event list in ARCHITECTURE 6.5, the recorded stream `tests/fixtures/stream_invented.jsonl`, the review API and the `ops` tables. From session A, in the same folder: the dictionary parser.
+**You consume:** from session D, in the same folder: the event list in ARCHITECTURE 6.5 and the docstring of `src/vedic/api/stream.py`, the recorded streams `tests/fixtures/stream_invented.jsonl` and `stream_invented_other.jsonl`, the review API and the `ops` tables. From session C, in the same folder: the answer layout `docs/ANSWER_LAYOUT.md`. From session A, through `main`: the dictionary parser.
 
 Tick a task's box when its "done when" line is true, and save the track file with the task's last commit.
 
 ## Tasks
 
-- [ ] **X0.0 Session ready.** In the tab named `X`, on the branch `data`: `uv run poe doctor` passes, a session in this folder has answered your HELLO, and you tick this box and save it with `uv run poe save "X0.0 session ready"`. *Done when:* the box is ticked on `main`, after the laptop's first pull request.
+- [x] **X0.0 Session ready.** In the tab named `X`, on the branch `answer`: `uv run poe doctor` passes, a session in this folder has answered your HELLO, and you tick this box and save it with `uv run poe save "X0.0 session ready"`. *Done when:* the box is ticked on `main`, after the laptop's first pull request.
 
 ### The web chat page (1 to 8 December)
 
-- [ ] **X1.1 Skeleton and a fake stream.** TypeScript, React and Vite in `web`. A small fake server that replays the recorded stream as server-sent events. Ask session D, on an issue, for a CI step that builds the page. *Done when:* `npm run dev` shows a question box, and the replayed answer arrives sentence by sentence.
+- [ ] PARKED #93 **X1.1 Skeleton and a fake stream.** TypeScript, React and Vite in `web`. A small fake server that replays the recorded stream as server-sent events. Ask session D, on an issue, for a CI step that builds the page. *Done when:* `npm run dev` shows a question box, and the replayed answer arrives sentence by sentence.
 - [ ] **X1.2 The answer view.** Progress lines while waiting. Each checked sentence as it arrives. The references panel. The approved mark. The not-found reply. *Done when:* every event in ARCHITECTURE 6.5 is handled and tested against the recorded stream.
 - [ ] **X1.3 Questions and reports.** The clarifying question with its choices. Follow-up questions in one conversation. The "detailed answer" button. The "report this answer" button.
 - [ ] **X1.4 Languages and phones.** Hindi and English interface from one translations file. A layout that works on a screen 360 pixels wide. The privacy line: questions are stored to improve the service, so do not enter personal details.
@@ -58,16 +58,16 @@ Paste this at the start of every new conversation in the tab named `X`. Close th
 
 ```text
 You are session X, Extra packages. You run in the Claude Code tab named X on the
-Data laptop. Sessions A and B work in this same folder at the same time, in the tabs named
-A and B.
+Answer laptop. Sessions C and D work in this same folder at the same time, in the tabs named
+C and D, beside the lead's tab named Brain.
 
 1. Read CLAUDE.md, docs/WORKFLOW.md, docs/ARCHITECTURE.md sections 6.4, 6.5 and 11,
-   and docs/tracks/E-extras.md.
-2. Run "uv run poe doctor" and "uv run poe status". The laptop must be data and the
-   branch must be data. If not, stop and tell me. Files listed under another session
+   docs/ANSWER_LAYOUT.md and docs/tracks/E-extras.md.
+2. Run "uv run poe doctor" and "uv run poe status". The laptop must be answer and the
+   branch must be answer. If not, stop and tell me. Files listed under another session
    are that session's work in progress. Leave them alone.
 3. List the sessions you can message. Tell me the name you answer to, which must be X,
-   and find the sessions named A and B in this same folder. If a name is wrong or one is
+   and find the sessions named C, D and Brain in this same folder. If a name is wrong or one is
    missing, tell me (SETUP.md part 6 has the fix) and carry on. Message them only when
    docs/WORKFLOW.md section 6 says so. A HELLO is sent only in the task "Session ready".
 4. Run "gh issue list --label to-x --state open" and tell me what the issues ask.
@@ -75,3 +75,36 @@ A and B.
    I name none, and follow the task loop in docs/WORKFLOW.md section 4. Show me your plan
    and wait for my yes.
 ```
+
+## Phase log
+
+### Phase 1, from 30 November
+
+- 30 Nov, start. `PHASE-START 1` from Brain. X now runs on the Answer laptop, on `answer` (D-61). `uv run poe doctor`: 12 passed. No budget is needed, because X makes no paid call.
+- 30 Nov, X0.0. C and D answered the HELLO. The lines of this file that still said Data laptop, branch `data`, A and B in the same folder were put right. Box ticked.
+- 30 Nov, the bus. #16: "OK for C0.3". Keep `reference_numbers` in the `references` event, so X needs no contract change. The mantra line at the top waits for the mantra text to be in the stream, with a shape suggested to C. #70: the list answer, the decline with related mantras, the deep answer's `part` and the stage counts all suit the page. Both issues are answered and closed, and C was told. #28 and #55 were read: the hand-off of the recorded stream, and the lists and related mantras that #70 now covers.
+- 30 Nov, NEED to D for X1.2: eight more recorded endings in `stream_invented_other.jsonl`, written by `vedic.api.demo`. They are partial, approved, deep, list, declined_related, passages, error_after_sentences and blocked. D said yes and starts after the landing.
+- 30 Nov, X1.1 plan. `npm install` is on the "ask" list, so a person runs it once (parked, see below). Until then, everything that needs no package is built and tested now with Node 24 alone, which runs TypeScript files and has a test runner:
+  - `web/src/stream/`: the event types from `stream.py`'s docstring, a parser of a server-sent event stream read through `fetch` (an `EventSource` cannot send a POST), and one pure function that folds the events into what the page shows;
+  - `web/fake/server.ts`: the fake API on port 5180. It replays the recorded streams as server-sent events, with pauses, on `POST /v1/ask`;
+  - tests under `web/test/`, run by `node --test`.
+
+  The React view, Vite on port 5173 (with a proxy of `/v1` to the fake server, or to D's API on 8000), and the `package.json` with exact versions are written now, and are checked once the packages are in.
+- 30 Nov, X1.1 result so far. The stream reader, the event fold, the fake API and the page's texts are done and saved. 45 tests pass under `node --test`, with no package: the parser (chunks cut at every position, CRLF, comments), the fold on all eleven recorded streams and on invented events, and the fake API over HTTP through the page's own reader. Started by hand, the fake API sends the stages every quarter second and the two sentences 0.6 seconds apart. D recorded the eight endings X asked for (ae68243). The React view, the Vite setup and the styles are saved too, so a person can run `npm run dev` from the saved state. They are not yet compiled, because the packages are not in. CI does not build `web`, so the branch stays green. The box stays open until `npm run dev` shows the page: PARKED #93.
+- 30 Nov, D's NEED for X6.1 (`sanskrit100`). Session B needs it by Wednesday 2 December. It comes next, before X1.2's view tests and X1.3.
+
+#### Decided without the lead
+
+- **The web scaffold is written by hand, not by `npm create vite@latest`.** That command fetches and runs a package. The files are the same few that the template writes.
+- **Package versions are pinned exactly, each at least two weeks old on 30 November where one exists:** react and react-dom 19.3.1, vite 8.3.8 (8.4.0 was 4 days old), @vitejs/plugin-react 6.3.0, typescript 7.0.2, @types/react 19.3.0, @types/react-dom 19.3.0, @types/node 24.19.4 (Node 24 is the runtime).
+- **The fake API listens on port 5180.** Port 5173 is the page, and 8000 is D's API.
+- **The core of the page needs no package:** the parser, the event folding and the fake server run on Node alone. So they can be tested before `npm install`, and CI can test them with Node and nothing else.
+- **A tap on a related mantra asks about it.** The page sends the mantra's `display` as the next question, and the fast path answers it by exact lookup. Told to C on #70.
+- **A list answer shows its first row open and the other rows closed,** each with its name and count, so a metre family of a hundred names stays short.
+- **A quote is shown when its marker is tapped.** The page draws the sentence with its markers [n]. A tap on them shows the `cited_text` of its citations, the exact span that the quote check found. So a deep answer with many sentences does not double in length.
+- **In `passages_only` mode the references list is not drawn,** because each passage already shows its own reference above it.
+- **View tests use Vitest 5.0.5**, rendering the components to HTML. Node alone cannot load `.tsx`. The 5.1 releases were under two weeks old.
+
+#### Needs the lead
+
+- **#93: `npm install` once in `web`, and a CI job for the page.** `npm install` is on the "ask" list. The CI job goes in `.github/workflows/ci.yml`, a guard file. X1.1 is parked on it. The core of the page is tested without it.
