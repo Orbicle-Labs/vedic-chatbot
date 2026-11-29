@@ -1,0 +1,223 @@
+"""Qdrant for the dense arms. Arm `dense_passage`.
+
+- A collection is built under its own name, `<alias>__<time>`, and goes live by moving the
+  alias (`passages`) to it in one call. Search always goes through the alias, so a reload never
+  leaves the arm half empty. The build before the live one is kept, older ones are dropped.
+- Cosine distance. 8-bit scalar quantization kept in memory, and search rescores the best
+  candidates with the full vectors (oversampling 2).
+- Payload indexes on `mantra_id`, `work_id`, `lang` and `veda`, for filters without joins.
+- Vectors come from the archive only (`vedic.search.vectors`), shortened to the size in
+  `config/pipeline.yaml`. A load never makes a paid call: a passage whose vector is missing
+  stops the load and is reported.
+
+A point's ID is the passage ID padded into a UUID; the passage ID is also in the payload.
+"""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import Iterable, Iterator, Sequence
+from dataclasses import dataclass
+from datetime import UTC, datetime
+
+from qdrant_client import AsyncQdrantClient
+from qdrant_client import models as qm
+
+from vedic.contracts.interfaces import Embedder
+from vedic.contracts.models import Hit, Understanding
+from vedic.core.config import load_config
+from vedic.search.embed import archive_key, format_text, passage_title, shorten
+from vedic.search.vectors import VectorArchive
+
+PAYLOAD_INDEXES = ("mantra_id", "work_id", "lang", "veda")
+QUANTILE = 0.99
+OVERSAMPLING = 2.0
+UPSERT_BATCH = 256
+
+
+def pipeline_dim() -> int:
+    """The vector size Qdrant holds, from config/pipeline.yaml."""
+    return int(load_config("pipeline")["embedding"]["dim"])
+
+
+def point_id(passage_id: str) -> str:
+    """The passage ID (20 hex characters) padded into a UUID, so Qdrant can take it."""
+    return str(uuid.UUID(hex=passage_id.ljust(32, "0")))
+
+
+@dataclass(frozen=True)
+class DensePassage:
+    """What a dense point needs from one passage."""
+
+    passage_id: str
+    mantra_id: str
+    work_id: str
+    lang: str
+    veda: str
+    text: str
+
+
+@dataclass(frozen=True)
+class DensePoint:
+    passage: DensePassage
+    vector: list[float]
+
+
+class MissingVectors(Exception):
+    """Passages with no vector in the archive. Embed them first; a load never pays."""
+
+    def __init__(self, passage_ids: Sequence[str]) -> None:
+        self.passage_ids = list(passage_ids)
+        shown = ", ".join(self.passage_ids[:5])
+        super().__init__(f"{len(self.passage_ids)} passages have no archived vector: {shown}")
+
+
+def passage_key(passage: DensePassage, model_id: str) -> str:
+    """The archive key of a passage: its text in `doc-v1` with its title (vedic.search.embed)."""
+    sent = format_text("doc-v1", passage.text, passage_title(passage.mantra_id, passage.work_id))
+    return archive_key(model_id, "doc-v1", sent)
+
+
+def points_from_archive(
+    passages: Sequence[DensePassage], archive: VectorArchive, *, model_id: str, dim: int
+) -> Iterator[DensePoint]:
+    """Each passage with its archived vector, shortened to `dim`. Raises before yielding
+    anything if one vector is missing."""
+    keys = [passage_key(passage, model_id) for passage in passages]
+    missing = [p.passage_id for p, key in zip(passages, keys, strict=True) if key not in archive]
+    if missing:
+        raise MissingVectors(missing)
+    for start in range(0, len(passages), UPSERT_BATCH):
+        chunk = passages[start : start + UPSERT_BATCH]
+        vectors = archive.get(keys[start : start + UPSERT_BATCH])
+        for passage, vector in zip(chunk, vectors, strict=True):
+            yield DensePoint(passage, shorten(vector.tolist(), dim))
+
+
+async def create_collection(client: AsyncQdrantClient, name: str, dim: int) -> None:
+    await client.create_collection(
+        name,
+        vectors_config=qm.VectorParams(size=dim, distance=qm.Distance.COSINE),
+        quantization_config=qm.ScalarQuantization(
+            scalar=qm.ScalarQuantizationConfig(
+                type=qm.ScalarType.INT8, quantile=QUANTILE, always_ram=True
+            )
+        ),
+    )
+    for field in PAYLOAD_INDEXES:
+        await client.create_payload_index(name, field, qm.PayloadSchemaType.KEYWORD)
+
+
+async def load_collection(
+    client: AsyncQdrantClient, alias: str, points: Iterable[DensePoint], dim: int
+) -> str:
+    """Build a new collection from the points, move the alias to it, and drop old builds.
+
+    Returns the name of the new collection.
+    """
+    name = f"{alias}__{datetime.now(UTC):%Y%m%dT%H%M%S%f}"
+    await create_collection(client, name, dim)
+    batch: list[qm.PointStruct] = []
+    for point in points:
+        batch.append(_point(point))
+        if len(batch) == UPSERT_BATCH:
+            await client.upsert(name, points=batch)
+            batch = []
+    if batch:
+        await client.upsert(name, points=batch)
+    await _move_alias(client, alias, name)
+    await _drop_old_builds(client, alias, keep=2)
+    return name
+
+
+def _point(point: DensePoint) -> qm.PointStruct:
+    passage = point.passage
+    payload = {
+        "passage_id": passage.passage_id,
+        "mantra_id": passage.mantra_id,
+        "work_id": passage.work_id,
+        "lang": passage.lang,
+        "veda": passage.veda,
+    }
+    return qm.PointStruct(id=point_id(passage.passage_id), vector=point.vector, payload=payload)
+
+
+async def _move_alias(client: AsyncQdrantClient, alias: str, name: str) -> None:
+    current = {a.alias_name for a in (await client.get_aliases()).aliases}
+    operations: list[qm.CreateAliasOperation | qm.DeleteAliasOperation] = []
+    if alias in current:
+        operations.append(qm.DeleteAliasOperation(delete_alias=qm.DeleteAlias(alias_name=alias)))
+    operations.append(
+        qm.CreateAliasOperation(create_alias=qm.CreateAlias(collection_name=name, alias_name=alias))
+    )
+    await client.update_collection_aliases(change_aliases_operations=operations)
+
+
+async def _drop_old_builds(client: AsyncQdrantClient, alias: str, keep: int) -> None:
+    builds = sorted(
+        c.name
+        for c in (await client.get_collections()).collections
+        if c.name.startswith(f"{alias}__")
+    )
+    for name in builds[:-keep]:
+        await client.delete_collection(name)
+
+
+@dataclass(frozen=True)
+class DenseHit:
+    passage_id: str
+    mantra_id: str
+    score: float
+
+
+async def search(
+    client: AsyncQdrantClient, alias: str, vector: Sequence[float], k: int
+) -> list[DenseHit]:
+    """The nearest passages, best first, with the quantized vectors rescored."""
+    found = await client.query_points(
+        alias,
+        query=list(vector),
+        limit=k,
+        with_payload=["passage_id", "mantra_id"],
+        search_params=qm.SearchParams(
+            quantization=qm.QuantizationSearchParams(rescore=True, oversampling=OVERSAMPLING)
+        ),
+    )
+    return [
+        DenseHit(str(p.payload["passage_id"]), str(p.payload["mantra_id"]), float(p.score))
+        for p in found.points
+        if p.payload is not None
+    ]
+
+
+class DensePassageArm:
+    """The `dense_passage` arm: every question form, embedded as a query, against `passages`."""
+
+    name = "dense_passage"
+
+    def __init__(
+        self, client: AsyncQdrantClient, embedder: Embedder, alias: str = "passages"
+    ) -> None:
+        self._client = client
+        self._embedder = embedder
+        self._alias = alias
+
+    async def search(self, understanding: Understanding, k: int) -> list[Hit]:
+        forms = understanding.forms.all()
+        vectors = await self._embedder.embed_queries(forms)
+        hits: list[Hit] = []
+        for vector in vectors:
+            found = await search(self._client, self._alias, vector, k)
+            hits.extend(
+                Hit(
+                    arm=self.name,
+                    unit="passage",
+                    unit_id=hit.passage_id,
+                    mantra_id=hit.mantra_id,
+                    passage_id=hit.passage_id,
+                    rank=rank,
+                    score=hit.score,
+                )
+                for rank, hit in enumerate(found, 1)
+            )
+        return hits
