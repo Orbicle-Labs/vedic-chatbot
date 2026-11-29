@@ -1,6 +1,6 @@
 # Who is asked to approve what. There are two developers:
-#   @Tejash16        the lead: sessions C and D on the Answer laptop, on the branch answer
-#   @WISEMEN-Games   the second developer: sessions A, B and X on the Data laptop, branch data
+#   @Tejash16        the lead: sessions C, D and X on the Answer laptop, on the branch answer
+#   @WISEMEN-Games   the second developer: sessions A and B on the Data laptop, branch data
 #
 # The last matching line wins, so the specific lines come after the general ones.
 #
@@ -39,7 +39,7 @@
 /tests/unit/test_shared_files.py @Tejash16 @WISEMEN-Games
 /tests/unit/test_budget.py       @Tejash16 @WISEMEN-Games
 
-# Sessions A, B and X: the Data laptop
+# Sessions A and B: the Data laptop
 /src/vedic/library/            @WISEMEN-Games
 /src/vedic/knowledge/          @WISEMEN-Games
 /src/vedic/db/                 @WISEMEN-Games
@@ -48,7 +48,7 @@
 /tests/unit/knowledge/         @WISEMEN-Games
 /tests/unit/db/                @WISEMEN-Games
 /tests/unit/search/            @WISEMEN-Games
-/web/                          @WISEMEN-Games
+/web/                          @Tejash16
 /docs/tracks/A-library.md      @WISEMEN-Games
 /docs/tracks/B-search.md       @WISEMEN-Games
 /docs/tracks/E-extras.md       @WISEMEN-Games

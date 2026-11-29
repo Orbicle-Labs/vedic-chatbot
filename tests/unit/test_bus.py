@@ -33,8 +33,8 @@ def _issue(
 
 
 def test_each_laptop_watches_the_labels_of_its_own_sessions() -> None:
-    assert bus.labels_for("answer") == {"to-c": "C", "to-d": "D", "to-l": "L"}
-    assert bus.labels_for("data") == {"to-a": "A", "to-b": "B", "to-x": "X"}
+    assert bus.labels_for("answer") == {"to-c": "C", "to-d": "D", "to-x": "X", "to-l": "L"}
+    assert bus.labels_for("data") == {"to-a": "A", "to-b": "B"}
     assert bus.labels_for(None) == {}
 
 
@@ -59,7 +59,7 @@ def test_news_is_what_the_other_laptop_wrote_for_a_session_here() -> None:
 def test_an_answer_travels_back_to_the_tab_that_asked() -> None:
     """The issue carries only the label of the session that was asked, on the other laptop."""
     asked = _issue(1, ["to-a"], ME, "t1", title="NEED from D for D1.8: an invented need")
-    parked = _issue(2, ["to-x"], ME, "t1", title="From session C: an invented question")
+    parked = _issue(2, ["to-b"], ME, "t1", title="From session C: an invented question")
     notice = _issue(3, ["to-a", "to-b"], ME, "t1", title="MERGED #9: read it from a list")
     lines, seen = bus.news([asked, parked, notice], {}, ME, LABELS)
     assert lines == []  # nobody has answered yet
@@ -118,7 +118,7 @@ def test_the_listing_shows_the_open_issues_and_the_answered_questions() -> None:
         "#2 for D, who asked: NEED from D: an invented need",
     ]
     assert bus.listing(issues[2:], ME, LABELS) == [
-        "No open issue for the sessions of this laptop (to-c, to-d, to-l)."
+        "No open issue for the sessions of this laptop (to-c, to-d, to-x, to-l)."
     ]
 
 
