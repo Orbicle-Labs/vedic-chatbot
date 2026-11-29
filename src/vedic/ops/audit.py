@@ -216,8 +216,11 @@ def load_calls(path: Path | None = None, *, engine: sa.Engine | None = None) -> 
     records, _ = ledger.read(path)
     if not records:
         return 0
+    # The table has a column for every field the log had at migration 0003. A newer field,
+    # such as `tag`, stays in the log until a migration adds its column.
+    columns = set(llm_calls.c.keys())
     rows = [
-        record.model_dump()
+        {k: v for k, v in record.model_dump().items() if k in columns}
         | {"ts": datetime.fromisoformat(record.ts), "day": date.fromisoformat(record.day)}
         for record in records
     ]

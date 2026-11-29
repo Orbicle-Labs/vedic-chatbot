@@ -64,6 +64,21 @@ _HK_WORD = re.compile(r"^[a-zAIURTDS][a-zAIURLMHGJTDNS]*[AIURLMHGJTDNS][a-zAIURL
 _WORD = re.compile(r"[\ẁ-ͯ~^.']+")
 
 
+# The language to assume from the script, when nothing better is known.
+SCRIPT_LANGUAGE = {
+    "Deva": "hi",
+    "Gujr": "gu",
+    "Beng": "bn",
+    "Guru": "pa",
+    "Orya": "or",
+    "Taml": "ta",
+    "Telu": "te",
+    "Knda": "kn",
+    "Mlym": "ml",
+    "Arab": "ur",
+}
+
+
 class RomanTerm(BaseModel):
     """Sanskrit typed in Roman letters, as found in the question and in Devanagari."""
 

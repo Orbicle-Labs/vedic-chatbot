@@ -17,7 +17,10 @@ Measures, as the columns of evals/history.csv name them:
     supported_sentences   the share of shown sentences the support check found supported
     p50 / p95 first sentence, in seconds, and dollars per question
 
-The three search measures count only the generated groups, as in C2. The answer columns (fully
+The three search measures count only the generated groups, as in C2. In a set that people wrote
+(`human-v0`, vedic.evals.human), mantra recall counts the questions whose writer named the
+mantras, and the two record measures do not apply: such a question came from no passage. The
+answer columns (fully
 right, partly right, wrong, declined right or wrong) need the judge (task D1.5) and stay empty
 until then: `judge` says "none". The same measures are split by question group, by route and by
 the answer's language; the split by passage language comes with the library lookup's language.
@@ -43,8 +46,10 @@ from pydantic import BaseModel, ConfigDict, Field
 from vedic.contracts.models import Sentence
 from vedic.core.config import REPO_ROOT, get_settings
 from vedic.core.database import get_engine
+from vedic.evals.human import HumanQuestion, expected_hit, full_keys
 from vedic.evals.regression import GENERATED_GROUPS, RegressionQuestion
 from vedic.evals.score import Ranked, first_rank, twin_map
+from vedic.llm import ledger
 from vedic.ops.audit import versions
 
 HISTORY = REPO_ROOT / "evals" / "history.csv"
@@ -82,6 +87,10 @@ REAL_P = 0.05  # a sign test below this counts a gap as real
 AnswerFn = Callable[[str, str], AsyncIterator[Any]]
 # passage_id -> the mantra and record it belongs to, from session A's tables
 PassageLookup = Callable[[Sequence[str]], Mapping[str, Ranked]]
+# A question of any set: the 360 written by AI from a passage, or one that people wrote.
+SetQuestion = RegressionQuestion | HumanQuestion
+# A mantra -> the other mantras with the same text, for the human sets' expected mantras.
+SameText = Mapping[str, Sequence[str]]
 
 
 class NotReady(RuntimeError):
@@ -120,9 +129,11 @@ class RunInfo(BaseModel):
     run_id: str
     question_set: str
     set_path: str
+    part: str = "all"  # open or held_out for a set with a held-out part
     pipeline: str
     scope: str = "mini"
     invented: bool
+    support_check: bool = True  # False for a measuring run that gives check-v0 its points
     mode: str
     started: str
     git: str
@@ -142,10 +153,11 @@ def runs_dir() -> Path:
 PIPELINE_SETTINGS = REPO_ROOT / "config" / "pipeline.yaml"
 
 
-def live_answer(pipeline: Path, scope: str = "mini") -> AnswerFn:
+def live_answer(pipeline: Path, scope: str = "mini", *, support_check: bool = True) -> AnswerFn:
     """Session C's pipeline on live services (vedic.api.wiring), built once, at the first
     question. Session B's search reads its settings from config/pipeline.yaml only, so another
-    settings file is refused until B's build takes one."""
+    settings file is refused until B's build takes one. `support_check=False` gives check-v0's
+    points: every sentence that passed the code checks, none support-checked."""
     if pipeline.resolve() != PIPELINE_SETTINGS.resolve():
         raise NotReady(
             f"session B's search reads config/pipeline.yaml only, not {pipeline}; test another "
@@ -158,7 +170,7 @@ def live_answer(pipeline: Path, scope: str = "mini") -> AnswerFn:
 
     async def answer(question: str, request_id: str) -> AsyncIterator[Any]:
         if not built:
-            built.append(await wiring.live_pipeline(chosen))
+            built.append(await wiring.live_pipeline(chosen, support_check=support_check))
         async for event in built[0](question, request_id, ()):
             yield event
 
@@ -186,7 +198,7 @@ class Outcome(BaseModel):
     answered: Answered
 
 
-async def run_question(question: RegressionQuestion, answer: AnswerFn, run_id: str) -> Outcome:
+async def run_question(question: SetQuestion, answer: AnswerFn, run_id: str) -> Outcome:
     request_id = f"{run_id}-{question.qid}"
     started = time.perf_counter()
     first: float | None = None
@@ -195,19 +207,23 @@ async def run_question(question: RegressionQuestion, answer: AnswerFn, run_id: s
     record: Any = None
     fixed_text: str | None = None
     ended: str | None = None  # the decision on the last event, if the record has none
-    async for event in answer(question.question, request_id):
-        if event.kind == "sentence" and event.sentence is not None:
-            first = first if first is not None else time.perf_counter() - started
-            checks = event.sentence.checks
-            sentences.append(event.sentence)
-            shown += 1
-            wrong += not checks.id_ok
-            inexact += not checks.span_ok
-            supported += str(checks.support) == "supported"
-        elif event.kind in ("done", "error"):
-            record = event.record
-            fixed_text = event.fixed_text
-            ended = str(event.decision) if event.decision is not None else None
+    # Every model call of this question carries its request ID in the call log, the
+    # selector's and the support checks' included, so its cost is whole (ledger.tagged).
+    with ledger.tagged(request_id):
+        async for event in answer(question.question, request_id):
+            if event.kind == "sentence" and event.sentence is not None:
+                first = first if first is not None else time.perf_counter() - started
+                checks = event.sentence.checks
+                sentences.append(event.sentence)
+                shown += 1
+                wrong += not checks.id_ok
+                inexact += not checks.span_ok
+                supported += str(checks.support) == "supported"
+            elif event.kind in ("done", "error"):
+                record = event.record
+                fixed_text = event.fixed_text
+                ended = str(event.decision) if event.decision is not None else None
+    logged = ledger.take_spent(request_id)
     data = record.model_dump(mode="json") if record is not None else {}
     trace = Trace(
         qid=question.qid,
@@ -225,7 +241,8 @@ async def run_question(question: RegressionQuestion, answer: AnswerFn, run_id: s
         first_sentence_s=first,
         total_s=time.perf_counter() - started,
         stage_ms=data.get("stage_ms", {}),
-        cost_usd=float(data.get("cost_usd", 0.0)),
+        # The call log's sum covers every call; the record's covers session C's calls only.
+        cost_usd=max(logged, float(data.get("cost_usd", 0.0))),
         error=data.get("error") if record is not None else "no_record",
     )
     answered = Answered(
@@ -239,7 +256,7 @@ async def run_question(question: RegressionQuestion, answer: AnswerFn, run_id: s
 
 
 async def run_set(
-    questions: Sequence[RegressionQuestion],
+    questions: Sequence[SetQuestion],
     answer: AnswerFn,
     *,
     run_id: str,
@@ -308,6 +325,17 @@ def library_lookup(ids: Sequence[str], *, engine: sa.Engine | None = None) -> di
     return found
 
 
+def same_text_for(questions: Sequence[SetQuestion]) -> dict[str, list[str]]:
+    """For the mantras that people expected, the other mantras with the same text, from
+    session A's table. Empty for a set with no such mantras."""
+    keys = full_keys([q for q in questions if isinstance(q, HumanQuestion)])
+    if not keys:
+        return {}
+    from vedic.db.lib_read import same_text_mantras  # session A's read function
+
+    return same_text_mantras(keys)
+
+
 def resolve(traces: Sequence[Trace], lookup: PassageLookup) -> Mapping[str, Ranked]:
     """One lookup for every passage the run found or chose."""
     ids = {p for t in traces for p in (*t.candidate_ids, *t.selected_ids)}
@@ -326,28 +354,70 @@ def _mantra_pool(ids: Sequence[str], found: Mapping[str, Ranked]) -> list[Ranked
     return ranked
 
 
+def counts_for_search(question: SetQuestion) -> bool:
+    """The 360 count in the search measures only in their generated groups, as in C2. A
+    question people wrote counts when the library can answer it and the writer named mantras."""
+    if isinstance(question, RegressionQuestion):
+        return question.group in GENERATED_GROUPS
+    return question.answerable is True and bool(question.mantra_keys)
+
+
 def question_hits(
-    question: RegressionQuestion,
+    question: SetQuestion,
     trace: Trace,
     found: Mapping[str, Ranked],
     twins: Mapping[str, str],
-) -> dict[str, bool]:
-    """Whether one question counts as a success on each measure that is marked per question."""
+    same_text: SameText | None = None,
+) -> dict[str, bool | None]:
+    """Whether one question counts as a success on each measure that is marked per question.
+    None: the measure does not apply to this question, such as the record of a question that
+    people wrote, which came from no passage."""
+    mantras = _mantra_pool(trace.candidate_ids, found)
+    answer: dict[str, bool | None] = {
+        "answered": trace.decision in ANSWERED,
+        "clean_citations": trace.wrong_references == 0 and trace.inexact_quotes == 0,
+    }
+    if isinstance(question, HumanQuestion):
+        recall = (
+            any(expected_hit(question, m.mantra_id, same_text) for m in mantras[:10])
+            if counts_for_search(question)
+            else None
+        )
+        records = question.expected_records()  # empty unless the set names the works
+        in_pool = in_selected = None
+        if records and counts_for_search(question):
+            in_pool = any(found[p].record_id in records for p in trace.candidate_ids if p in found)
+            in_selected = any(
+                found[p].record_id in records for p in trace.selected_ids if p in found
+            )
+        return {
+            "mantra_recall_10": recall,
+            "record_in_pool": in_pool,
+            "record_in_selected": in_selected,
+            **answer,
+        }
+    if not counts_for_search(question):
+        search: dict[str, bool | None] = dict.fromkeys(SEARCH_MEASURES)
+        return {**search, **answer}
     pool = [found[p] for p in trace.candidate_ids if p in found]
     chosen = [found[p] for p in trace.selected_ids if p in found]
-    mantras = _mantra_pool(trace.candidate_ids, found)
     return {
         "mantra_recall_10": first_rank(question, mantras, "mantra", twins, depth=10) is not None,
         "record_in_pool": first_rank(question, pool, "record", twins, len(pool)) is not None,
         "record_in_selected": first_rank(question, chosen, "record", twins, len(chosen))
         is not None,
-        "answered": trace.decision in ANSWERED,
-        "clean_citations": trace.wrong_references == 0 and trace.inexact_quotes == 0,
+        **answer,
     }
 
 
-def _share(hits: Sequence[bool]) -> float | None:
-    return round(sum(hits) / len(hits), 4) if hits else None
+def _twins(questions: Sequence[SetQuestion]) -> dict[str, str]:
+    return twin_map([q for q in questions if isinstance(q, RegressionQuestion)])
+
+
+def _share(hits: Sequence[bool | None]) -> float | None:
+    """The share of questions that succeeded, among those the measure applies to."""
+    marked = [hit for hit in hits if hit is not None]
+    return round(sum(marked) / len(marked), 4) if marked else None
 
 
 def _percentile(values: Sequence[float], q: int) -> float | None:
@@ -359,15 +429,17 @@ def _percentile(values: Sequence[float], q: int) -> float | None:
 
 
 def measures(
-    questions: Sequence[RegressionQuestion],
+    questions: Sequence[SetQuestion],
     traces: Sequence[Trace],
     found: Mapping[str, Ranked],
+    same_text: SameText | None = None,
 ) -> dict[str, Any]:
     """The measure columns for these traces. `questions` is the whole set, for the twins."""
-    twins = twin_map(questions)
+    twins = _twins(questions)
     by_qid = {q.qid: q for q in questions}
-    scored = [t for t in traces if t.group in GENERATED_GROUPS and t.qid in by_qid]
-    hits = [question_hits(by_qid[t.qid], t, found, twins) for t in scored]
+    hits = [
+        question_hits(by_qid[t.qid], t, found, twins, same_text) for t in traces if t.qid in by_qid
+    ]
     shown = sum(t.shown for t in traces)
     firsts = [t.first_sentence_s for t in traces if t.first_sentence_s is not None]
     return {
@@ -388,7 +460,7 @@ def measures(
 
 
 def summarize(
-    questions: Sequence[RegressionQuestion],
+    questions: Sequence[SetQuestion],
     traces: Sequence[Trace],
     found: Mapping[str, Ranked],
     *,
@@ -396,9 +468,10 @@ def summarize(
     set_name: str,
     library: str = "unknown",
     notes: str = "",
+    same_text: SameText | None = None,
 ) -> dict[str, Any]:
     """One row for evals/history.csv, plus `errors`, which the file has no column for."""
-    values = measures(questions, traces, found)
+    values = measures(questions, traces, found, same_text)
     version = versions()
     errors = f"errors={values['errors']}" if values["errors"] else ""
     return {
@@ -415,9 +488,10 @@ def summarize(
 
 
 def breakdown(
-    questions: Sequence[RegressionQuestion],
+    questions: Sequence[SetQuestion],
     traces: Sequence[Trace],
     found: Mapping[str, Ranked],
+    same_text: SameText | None = None,
 ) -> dict[str, dict[str, dict[str, Any]]]:
     """The measures split by question group, by route and by the answer's language."""
     splits: dict[str, Callable[[Trace], str]] = {
@@ -430,7 +504,9 @@ def breakdown(
         parts: dict[str, list[Trace]] = {}
         for trace in traces:
             parts.setdefault(key(trace), []).append(trace)
-        result[name] = {part: measures(questions, parts[part], found) for part in sorted(parts)}
+        result[name] = {
+            part: measures(questions, parts[part], found, same_text) for part in sorted(parts)
+        }
     return result
 
 
@@ -506,30 +582,28 @@ def compare(base: Mapping[str, bool], new: Mapping[str, bool], measure: str) -> 
 
 
 def compare_runs(
-    questions: Sequence[RegressionQuestion],
+    questions: Sequence[SetQuestion],
     base: Sequence[Trace],
     new: Sequence[Trace],
     found: Mapping[str, Ranked],
+    same_text: SameText | None = None,
 ) -> list[Comparison]:
-    """Every measure marked per question. Search measures count the generated groups only."""
-    twins = twin_map(questions)
+    """Every measure marked per question, on the questions it applies to."""
+    twins = _twins(questions)
     by_qid = {q.qid: q for q in questions}
 
-    def hits(traces: Sequence[Trace]) -> dict[str, dict[str, bool]]:
+    def hits(traces: Sequence[Trace]) -> dict[str, dict[str, bool | None]]:
         return {
-            t.qid: question_hits(by_qid[t.qid], t, found, twins) for t in traces if t.qid in by_qid
+            t.qid: question_hits(by_qid[t.qid], t, found, twins, same_text)
+            for t in traces
+            if t.qid in by_qid
         }
 
+    def marked(per_question: Mapping[str, Mapping[str, bool | None]], name: str) -> dict[str, bool]:
+        return {q: hit for q, h in per_question.items() if (hit := h[name]) is not None}
+
     old, now = hits(base), hits(new)
-    generated = {q.qid for q in questions if q.group in GENERATED_GROUPS}
-    result: list[Comparison] = []
-    for measure in (*SEARCH_MEASURES, *ANSWER_MEASURES):
-        keep = generated if measure in SEARCH_MEASURES else set(by_qid)
-        result.append(
-            compare(
-                {q: h[measure] for q, h in old.items() if q in keep},
-                {q: h[measure] for q, h in now.items() if q in keep},
-                measure,
-            )
-        )
-    return result
+    return [
+        compare(marked(old, measure), marked(now, measure), measure)
+        for measure in (*SEARCH_MEASURES, *ANSWER_MEASURES)
+    ]

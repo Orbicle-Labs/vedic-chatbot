@@ -9,12 +9,23 @@ from __future__ import annotations
 from typing import Literal
 
 FixedKind = Literal[
-    "not_found", "partial", "out_of_scope", "blocked", "error", "greeting", "thanks"
+    "not_found",
+    "not_found_related",  # not found, with related mantras listed below it (D-54)
+    "partial",
+    "out_of_scope",
+    "blocked",
+    "error",
+    "greeting",
+    "thanks",
 ]
 
 _TEXTS: dict[str, dict[FixedKind, str]] = {
     "en": {
         "not_found": "The commentaries in the library do not answer this question.",
+        "not_found_related": (
+            "The commentaries in the library do not answer this question. "
+            "These mantras may be related to it."
+        ),
         "partial": "Part of your question is not answered by the commentaries in the library.",
         "out_of_scope": (
             "This chatbot answers only from the Vedic mantras and their commentaries "
@@ -27,6 +38,9 @@ _TEXTS: dict[str, dict[FixedKind, str]] = {
     },
     "hi-Deva": {
         "not_found": "पुस्तकालय की टीकाओं में इस प्रश्न का उत्तर नहीं मिला।",
+        "not_found_related": (
+            "पुस्तकालय की टीकाओं में इस प्रश्न का उत्तर नहीं मिला। ये मन्त्र इससे सम्बन्धित हो सकते हैं।"
+        ),
         "partial": "आपके प्रश्न के कुछ भाग का उत्तर पुस्तकालय की टीकाओं में नहीं है।",
         "out_of_scope": ("यहाँ केवल पुस्तकालय के वैदिक मन्त्रों और उनकी टीकाओं से उत्तर दिए जाते हैं।"),
         "blocked": "इस प्रश्न का उत्तर यहाँ नहीं दिया जा सकता।",
@@ -36,6 +50,10 @@ _TEXTS: dict[str, dict[FixedKind, str]] = {
     },
     "hi-Latn": {
         "not_found": "Pustakalaya ki tikaon mein is prashn ka uttar nahin mila.",
+        "not_found_related": (
+            "Pustakalaya ki tikaon mein is prashn ka uttar nahin mila. "
+            "Ye mantra isse sambandhit ho sakte hain."
+        ),
         "partial": "Aapke prashn ke kuchh bhaag ka uttar pustakalaya ki tikaon mein nahin hai.",
         "out_of_scope": (
             "Yahan keval pustakalaya ke vaidik mantron aur unki tikaon se uttar diye jaate hain."

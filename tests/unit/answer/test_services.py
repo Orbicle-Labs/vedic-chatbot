@@ -76,3 +76,10 @@ async def test_g1_a_question_on_the_library_ends_in_a_checked_answer_or_not_foun
     assert last.decision is not None
     shown = [event.sentence for event in events if event.sentence is not None]
     assert all(s.checks.id_ok and s.checks.span_ok for s in shown)
+
+
+def test_the_support_check_switch_is_read_and_must_be_true_or_false() -> None:
+    assert services.support_check_on() is True  # config/pipeline.yaml as it is
+    assert services.support_check_on({"normal": {"support_check": False}}) is False
+    with pytest.raises(ValueError, match="support_check"):
+        services.support_check_on({"normal": {"support_check": "no"}})

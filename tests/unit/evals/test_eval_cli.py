@@ -68,8 +68,13 @@ def set_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return path
 
 
+# As on GitHub's runner: colour on and a narrow screen, where Typer's usage box would colour
+# and wrap an error. Every message a test reads must come through as plain text.
+GITHUB_LIKE = {"FORCE_COLOR": "1", "COLUMNS": "60", "TERM": "xterm-256color"}
+
+
 def invoke(*args: str, stdin: str | None = None) -> tuple[int, str]:
-    result = app_runner.invoke(cli.app, list(args), input=stdin)
+    result = app_runner.invoke(cli.app, list(args), input=stdin, env=GITHUB_LIKE)
     return result.exit_code, result.output
 
 
@@ -163,7 +168,9 @@ def fake_live(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     """Stands in for the live pipeline and the library: invented events, invented passages."""
     asked: list[str] = []
 
-    def answer(pipeline: Path, scope: str = "mini") -> runner.AnswerFn:
+    def answer(
+        pipeline: Path, scope: str = "mini", *, support_check: bool = True
+    ) -> runner.AnswerFn:
         async def run(text: str, request_id: str) -> AsyncIterator[object]:
             asked.append(text)
             async for event in invented_pipeline(text, request_id):
@@ -193,6 +200,32 @@ def test_a_replay_run_cannot_spend_and_session_d_adds_its_row(
     assert [row["run_id"] for row in rows] == ["r1"]
     assert rows[0]["n_questions"] == "3"
     assert rows[0]["judge"] == "none"
+
+
+def test_a_run_without_the_support_check_is_marked_and_never_goes_into_the_history(
+    set_file: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake_live(monkeypatch)
+    invented_live = runner.live_answer
+    switches: list[bool] = []
+
+    def answer(
+        pipeline: Path, scope: str = "mini", *, support_check: bool = True
+    ) -> runner.AnswerFn:
+        switches.append(support_check)
+        return invented_live(pipeline, scope, support_check=support_check)
+
+    monkeypatch.setattr(runner, "live_answer", answer)
+    code, out = invoke(
+        "run", "--set", str(set_file), "--no-support-check", "--history", "--max-usd", "0"
+    )
+    assert code == 2 and "never goes into evals/history.csv" in out
+    code, out = invoke(
+        "run", "--set", str(set_file), "--no-support-check", "--max-usd", "0", "--run-id", "r2"
+    )
+    assert code == 0, out
+    assert switches == [False]
+    assert runner.load_info("r2", tmp_path / "runs").support_check is False
 
 
 def test_a_paid_run_stops_before_a_question_that_could_pass_its_ceiling(

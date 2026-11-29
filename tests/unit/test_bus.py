@@ -79,9 +79,20 @@ def test_an_answer_travels_back_to_the_tab_that_asked() -> None:
     thanks = [*answer, {"author": {"login": ME}, "body": "our thanks"}]
     asked = {**asked, "updatedAt": "t3", "comments": thanks}
     assert bus.news([asked], seen, ME, LABELS)[0] == []  # this laptop wrote the last word
+    # Closed after this laptop's own last word: it closed its own question. Not news.
     closed = {**asked, "updatedAt": "t4", "state": "CLOSED"}
+    assert bus.news([closed], seen, ME, LABELS)[0] == []
+    # Closed after the other laptop's last word, which a tab was already told: news.
+    closed = {**asked, "updatedAt": "t4", "state": "CLOSED", "comments": answer}
     assert bus.news([closed], seen, ME, LABELS)[0] == [
         "#1 for D, who asked: NEED from D for D1.8: an invented need | closed"
+    ]
+    # An issue with a label of this laptop is told when it closes, whoever wrote last:
+    # the lead answers and closes from the same GitHub user as the tabs.
+    parked = _issue(9, ["to-l"], ME, "t1", title="For the lead: an invented matter")
+    _, told = bus.news([parked], {}, ME, LABELS)
+    assert bus.news([{**parked, "updatedAt": "t2", "state": "CLOSED"}], told, ME, LABELS)[0] == [
+        "#9 for L: For the lead: an invented matter | closed"
     ]
 
 

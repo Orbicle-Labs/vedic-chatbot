@@ -3,6 +3,7 @@ calls, invented passages and works. No model is paid."""
 
 from __future__ import annotations
 
+import dataclasses
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
@@ -199,14 +200,19 @@ async def test_a_sentence_without_a_source_is_never_shown_and_too_many_make_it_p
     assert done.fixed_text == fixed_reply("partial", "en", "Latn")
 
 
-async def test_nothing_the_passages_support_means_not_found(
+async def test_nothing_the_passages_support_means_not_found_with_the_selected_mantras_related(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     replay(tmp_path, monkeypatch, segments=[("NOT_IN_PASSAGES", [])])
     events = await run(QUESTION, services())
-    assert [e.kind for e in events if e.kind != "stage"] == ["done"]
-    assert events[-1].decision is Decision.DECLINED
-    assert events[-1].fixed_text == fixed_reply("not_found", "en", "Latn")
+    assert [e.kind for e in events if e.kind != "stage"] == ["references", "done"]
+    assert [r.display for r in events[-2].related] == ["Rigveda 1.1.1", "Rigveda 1.1.2"]
+    assert events[-2].references == ()
+    done = events[-1]
+    assert done.decision is Decision.DECLINED
+    assert done.fixed_text == fixed_reply("not_found_related", "en", "Latn")
+    assert done.answer is not None
+    assert done.answer.related_mantra_ids == ["rig/1/1/1", "rig/1/1/2"]
 
 
 async def test_out_of_scope_gets_the_fixed_reply_without_a_search(
@@ -240,6 +246,9 @@ async def test_when_the_selector_says_the_pool_cannot_answer_nothing_is_written(
     events = await run(QUESTION, services(can_answer=False))
     assert events[-1].kind == "done"
     assert events[-1].decision is Decision.DECLINED
+    # D-54: the mantras search found are offered as related, best first.
+    related = [r.mantra_id for r in events[-2].related]
+    assert related == ["rig/1/1/1", "rig/1/1/2", "rig/1/1/3"]
 
 
 async def test_a_named_mantra_that_does_not_exist_is_not_found_without_any_call(
@@ -492,3 +501,113 @@ async def test_a_cut_off_writer_keeps_its_checked_sentences_and_its_cost_is_coun
     assert done.record is not None
     assert len(done.record.call_ids) == 2  # understand, and the cut-off writer
     assert done.record.cost_usd > 0
+
+
+# D-54: a sentence that names a mantra it does not cite is dropped, and the record says why.
+
+
+async def test_a_sentence_naming_a_mantra_it_does_not_cite_is_dropped_and_counted(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def find(text: str) -> References:
+        if "Rigveda 1.1.3" in text:
+            return References(mantra_ids=("rig/1/1/3",), spans=((0, 13),), groups=(("rig/1/1/3",),))
+        return References()
+
+    segments: list[CannedSegment] = [
+        ("The lamp always burns.", [("p1", 0, 1)]),
+        (" Rigveda 1.1.3 says the lamp is a sign of care.", [("p2", 0, 1)]),
+        (" It is a sign of care.", [("p2", 0, 1)]),
+    ]
+    replay(tmp_path, monkeypatch, segments=segments)
+    events = await run(QUESTION, services(find=find))
+    shown = [e.sentence.text for e in events if e.sentence is not None]
+    assert shown == ["The lamp always burns.", "It is a sign of care."]
+    record = events[-1].record
+    assert record is not None
+    assert record.dropped == {"uncited_mantra": 1}
+    assert record.sentences_written == 3
+
+
+async def test_a_decline_offers_at_most_five_related_mantras_and_never_the_named_ones(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    question = "Why is the lamp kept burning in Rigveda 1.1.4?"
+    pool = [
+        Passage(
+            passage_id=f"q{n}",
+            record_id=f"rq{n}",
+            mantra_id=f"rig/1/1/{n}",
+            work_id="work_a",
+            lang="en",
+            text="An invented passage.",
+        )
+        for n in (4, 4, 5, 6, 7, 8, 9, 10)
+    ]
+
+    class PoolRetriever:
+        async def retrieve(self, understanding: Understanding) -> list[Candidate]:
+            return [Candidate(passage=p, fused_score=1.0) for p in pool]
+
+    env = temp_gateway(tmp_path, monkeypatch.setenv)
+    register_reply(
+        env.recordings,
+        role=understand_step.ROLE,
+        prompt=understand_step.PROMPT,
+        user=understand_step.user_message(question),
+        text=model_out(standalone_question=question, route="compare"),
+        schema=UnderstandOut,
+    )
+    svc = Services(
+        retriever=PoolRetriever(),
+        selector=FakeSelector(Selection(passage_ids=[], can_answer=False)),
+        works=works,
+        find_references=names_mantras("rig/1/1/4"),
+    )
+    events = await run(question, svc)
+    done = events[-1]
+    assert done.answer is not None
+    assert done.answer.related_mantra_ids == [
+        "rig/1/1/5",
+        "rig/1/1/6",
+        "rig/1/1/7",
+        "rig/1/1/8",
+        "rig/1/1/9",
+    ]
+
+
+async def test_a_decline_with_nothing_related_keeps_the_plain_not_found_text(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class EmptyRetriever:
+        async def retrieve(self, understanding: Understanding) -> list[Candidate]:
+            return []
+
+    replay(tmp_path, monkeypatch)
+    svc = Services(
+        retriever=EmptyRetriever(),
+        selector=FakeSelector(Selection(passage_ids=[], can_answer=False)),
+        works=works,
+    )
+    events = await run(QUESTION, svc)
+    assert [e.kind for e in events if e.kind != "stage"] == ["done"]
+    assert events[-1].fixed_text == fixed_reply("not_found", "en", "Latn")
+
+
+async def test_with_the_support_check_off_every_sentence_passing_the_code_checks_is_shown(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # check-v0 builds its true points from such a run, so no point was filtered by the check.
+    replay(tmp_path, monkeypatch, segments=GOOD)
+    calls: list[str] = []
+
+    async def no_call(*args: Any, **kwargs: Any) -> Any:
+        calls.append("support")
+        raise AssertionError("the support check must not be called")
+
+    monkeypatch.setattr("vedic.answer.pipeline.check_support", no_call)
+    events = await run(QUESTION, dataclasses.replace(services(), support_check=False))
+    shown = [e.sentence for e in events if e.sentence is not None]
+    assert len(shown) == 2
+    assert {s.checks.support.value for s in shown} == {"not_checked"}
+    assert calls == []

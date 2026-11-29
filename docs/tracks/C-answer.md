@@ -33,7 +33,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 
 ## Phase 1. First end-to-end answer (26 to 30 Nov)
 
-- [ ] PARKED #20 **C1.1 Understand step.** Rules first: script detection and conversion of IAST, ITRANS and Harvard-Kyoto. Then one Haiku call with a fixed output shape. *Done when:* on 100 questions labelled by the two developers, the route is right for at least 90, and both rewritten forms are present.
+- [ ] PARKED #61 **C1.1 Understand step.** Rules first: script detection and conversion of IAST, ITRANS and Harvard-Kyoto. Then one Haiku call with a fixed output shape. *Done when:* on 100 questions labelled by the two developers, the route is right for at least 90, and both rewritten forms are present.
 - [x] **C1.2 Writer with citations.** Sonnet reads the passages as documents. We split each passage into sentences ourselves, on the danda, and pass each sentence as a block. Parse the stream into `Sentence` objects. *Done when:* on 20 Hindi, 10 Sanskrit and 10 English passages the citations come back and each cited text equals our blocks. If this fails, stop and tell the lead. The fallback is quotes returned by tool call and checked by code.
 - [x] **C1.3 Checks and decision.** Source check, exact-quote check, has-a-source check, the decision table of ARCHITECTURE 8.4, and the fixed replies.
 - [x] **C1.4 References and layout.** References built from IDs with names from the `works` table.
@@ -51,8 +51,15 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 
 ## Phase 3. The deep path (6 to 10 Dec)
 
-- [ ] **C3.1 Planner.** One Sonnet call: up to five sub-questions, and topics chosen from a shortlist.
-- [ ] **C3.2 Collect and read.** Search per sub-question, add tagged mantras, load whole commentaries up to the token cap.
+Added by `PHASE-START 3` from the tab `Brain`, after the lead's decision on the branch `rebuild` (D-54, D-56). They change the normal path, so they come before the deep path.
+
+- [x] **C3.8 Father and children (D-56).** After the selector's pick, code adds the other passages of each selected passage's record, in order, within a limit, before the writer reads. The family is `record` by default; a second value `mantra` takes every commentator on the mantra. The two settings go in B's `config/pipeline.yaml`, names agreed with B; C's defaults hold until then. Every shown sentence still passes the exact-quote and support checks. *Done when:* a test shows that a selected middle passage brings its brothers in order and stops at the limit, and one live question that hits a long record answers with every shown sentence exact.
+- [x] **C3.9 A sentence that names a mantra it does not cite is dropped (D-54).** A code check. *Done when:* a test holds it.
+- [x] **C3.10 A decline carries the related mantras (D-54).** *Done when:* a test holds it.
+- [ ] **C3.11 The list route (D-54).** Mantras by deity, by seer, by metre, and where a word occurs, answered from session A's read functions with no model call: a count, references built from IDs, fixed texts. Built on a fake until A's functions are on `main`. Who notices such a question is agreed with B. Session X is told the events. *Done when:* tests hold it, and D's `exact-v0` can run the list route.
+- [x] **C3.12 ARCHITECTURE in line** with C3.8 to C3.11: the read step and the list route. A shared file: HEADS-UP first, saved by name.
+- [x] **C3.1 Planner.** One Sonnet call: up to five sub-questions, and topics chosen from a shortlist.
+- [x] **C3.2 Collect and read.** Search per sub-question, add tagged mantras, load whole commentaries up to the token cap.
 - [ ] **C3.3 Deep writer.**
 - [ ] **C3.4 Second-model check.** Opus checks every sentence. One gap round at most.
 - [ ] **C3.5 Progress events** the page can show. Tell session X through an issue with the label `to-x` when a new event appears.
@@ -239,6 +246,88 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
 
 #### Needs the lead
 
-- **#20, C1.1:** 100 questions with route labels, written by the developers. Session C runs the measure (about $0.03) when they exist.
+- **#61 (was #20), C1.1:** with the lead's yes, the first 100 questions of `human-v0` carry a question-type column with the route labels (agreed with D). Session C runs the measure (about $0.03) when they exist.
 
 - **#12, C2.3:** the live match of approved answers waits for the Gemini key on a paid tier. Session C then runs a small pilot.
+
+### Phase 3 (started 29 Nov, from `PHASE-START 3` by the tab `Brain`, after the hold #31 closed)
+
+- **Plan.** C3.8 to C3.12 first (numbered so for the commit hook, which takes digits only; #58 calls C3.11 "C3.N4"), because they change the normal path, then C3.1 onwards.
+  - **C3.8:** a new module `answer/family.py`. After the selector, code reads the selected passages' mantras through `Library.passages_of`, which session A returns in work, record and passage order. It adds each selected passage's brothers, nearest first, ring by ring across all selected passages, until the reading limit. The writer reads each record's passages in their order. The ask-log record gets the IDs the writer read. Settings proposed to B: `read.family` and `read.max_chars` in `config/pipeline.yaml`.
+  - **C3.9:** a code check after the existing ones. The reference finder runs on the sentence. A mantra it names must be the mantra of a cited passage or be named in a cited text, or the sentence is dropped.
+  - **C3.10:** a decline after search carries the first five mantras of the pool, or of the selected passages when the checks dropped everything, as `related`, with a fixed text that says so.
+  - **C3.11:** `Route.LIST` in the contracts (the `contracts` turn). Code notices a list question before any model call, as proposed to B: a list cue, a kind cue, and a name that session A's read function finds in the question. Built on a fake `ListLookup` until A's function is on `main`.
+  - Money: no budget is open. Single test questions only.
+  - Agreed with B on #59 and #60, which crossed C's #56: B's names `family.scope` and `family.max_chars` (16,000 characters), and B's lookup `parse_list_request` notices a list question. D said OK on the contracts turn #58.
+
+- **C3.8 done** (`answer/family.py`). After the selector, code reads the selected passages' mantras from the library and adds each one's brothers, nearest first, ring by ring, within 16,000 characters. A passage is never cut. Each family reaches the writer in record order. The ask-log record carries `read_ids`. 11 tests.
+  - **Live, on the mini library:** "What do the commentators say about Rigveda 1.34.2?" Route `reference`, 52 candidates, 6 selected, 15 read.
+    - 2 selected passages of one long record brought 6 of their brothers.
+    - 13 written, 13 shown, all exact and `supported`.
+    - 8 of the 17 citations in the shown sentences point to brothers the selector had not picked.
+    - C's calls cost $0.023, the writer $0.022 of it. The first sentence came after 6.9 s, 13.9 s in all, and the family read took 5 ms.
+
+
+- **C3.9 done.** `checks.cites_what_it_names`: the reference finder runs on each written sentence. A mantra it names must be the mantra of a cited passage, or be named in a cited text, or the sentence is dropped. The code checks now run in one place (`source`, `quote`, `language`, `uncited_mantra`, `support`). A sentence that code drops is not sent to the support check, so it is not paid for. The ask-log record counts the drops by check in `dropped`. 8 tests.
+
+- **C3.10 done.** A "not found" after search now carries up to 5 related mantras:
+  - a `references` event with only `related`, then `done` with `related_mantra_ids`;
+  - the fixed text `not_found_related` ("... These mantras may be related to it."), in English and both scripts of Hindi.
+
+  With nothing related, the plain `not_found` stays. 3 tests changed or added.
+- **C3.11, the contracts turn #58:** `Route.LIST` is on `answer` (4c0e2f1), with OKs from B and D. `list` is a route that code decides, like `reference`.
+
+- **#68 cross-checked** (D's human-v0, exact-v0 and check-v0, and L's commits): OK. Two points on check-v0 count as a must before its first paid run (Brain):
+  - its true points had already passed C's support check;
+  - its broken copies are too easy.
+- **C3.8 follow-up:** the family settings now come from B's `vedic.search.family.family_settings()`, now on `main`. `normal.support_check` in `config/pipeline.yaml` is honoured as `Services.support_check`. D's check-v0 run turns it off with `dataclasses.replace`, so its true points are not filtered by the check.
+- **C3.11 built on a fake of A's reader:** `answer/lists.py`.
+  - The understand step calls B's `parse_list_request` and A's lookup (a fake until it lands) before any model call. A question that names a mantra, or that asks for a meaning, never goes to the list route.
+  - The pipeline gives a `list` event (the total, then each stored name with its count and its first mantras) and `done` with a fixed text and the references. The ask-log record gets `list_kind`, `list_name`, `list_count`, `list_rows` and `list_sha`.
+  - `listed_ids(question, find)` is there for D's exact-v0.
+  - 13 tests. Waiting for A's `mantras_listed` on `main` to wire it into `build_services`.
+
+- **C3.12 done** (e09ad79): `ARCHITECTURE.md` version 1.2, sections 6, 7.4 and 8. Saved by name after a HEADS-UP to D, who was clear of the file.
+  - The list route and its stream event.
+  - The read step (D-56).
+  - The checks as they run: the uncited-mantra check; language drops, with no rewrite; `partly` and the 4-second limit; the support switch.
+  - Related mantras with a decline, and the writer's gap row in the decision table.
+- **Told:** X the list and related events on #70. D to let the `list` event through in `api/stream.py`, which D is doing.
+
+- **C3.1 done** (`answer/planner.py`, `prompts/plan_deep/v1.md` and `schema.json`). One `plan_deep` call (Sonnet) gives up to five sub-questions, each in English and in Hindi, and topics from a shortlist.
+  - Code keeps at most five different sub-questions, and only topic IDs that were in the shortlist, at most five.
+  - Each sub-question becomes an `Understanding` of its own for B's search. With no usable sub-question, the question itself is searched.
+  - The shortlist is empty until A's topic list exists (A2.3), so no topic is chosen yet. 8 tests.
+  - **Live, prompt work:** two theme questions gave three sub-questions each, both forms present.
+    - "What do the Vedas say about truth?": $0.0054.
+    - The same kind of question in Hindi: $0.0028.
+    - The nested output shape (`$defs`) is accepted, and no call was cut off at 700 tokens with effort high.
+
+- **Measured: characters per token** (`docs/experiments/token-ratio.md`). Three Haiku calls, under one cent: Hindi 1.34, Sanskrit 1.20, English 2.77. Devanagari costs about twice the tokens of English. `family.max_chars: 16000` is about 12,000 to 13,000 tokens of Hindi.
+- **C3.2 done** (`answer/collect.py`).
+  - B's search runs once per sub-question, all at once.
+  - Tagged mantras join as one more ranking, through a hook that is empty until B's theme retrieval exists (B3.1).
+  - Code chooses up to `deep.max_mantras` mantras by RRF (k = 60), then by works agreeing, then by the order found.
+  - It reads whole records, mantra by mantra, until `deep.max_read_tokens` by a safe estimate. A record that does not fit is left out and never cut.
+  - 7 tests. It runs live with C3.3.
+
+- **C3.3 built** (`answer/deep_writer.py`, `prompts/write_deep/v1.md`). It runs on the normal writer's machinery, which now takes a role, a prompt and a message. The model opens each part with `[[PART n]]`; code reads the marker and drops it. 3 tests. A live run waits for the deep path in the pipeline.
+- **C3.4, the check** (`answer/deep_check.py`, `prompts/check_deep/v1.md` and `schema.json`). One Opus call gives a verdict for every sentence. A missing verdict stays not checked. A failed or cut-off call falls back to Haiku's support check per sentence, and is counted. 5 tests. The gap round and the deep path in the pipeline come next.
+- **C1.1's labels: agreed with D.** D's `human-v0` column `route` holds the ten route values; C reads it with `human.load_set()`, open part only, so about 80 of the first 100.
+
+#### Decided without the lead (Phase 3)
+
+- **C3.8: brothers are added nearest first, ring by ring across all selected passages.** B proposed brothers in record order (#59). Nearest first keeps the context next to the selected piece when a long record does not fit. A brother that does not fit closes its side, so a far piece is never read without the near one. Told to B on #59.
+- **C3.8: the reading limit counts characters (16,000), the selected passages first and never cut**, as B proposed: the token ratio of Devanagari is not measured yet.
+- **C3.9: a hymn reference counts as cited when one of its mantras is cited, and a reference that resolves to no mantra is left alone.** As `rebuild` does. A mantra named inside a cited text (the commentator's own cross-reference) also counts as cited. The finder now gives the mantras of each reference separately (`References.groups`).
+- **C3.10: where the related mantras come from.** When the selector says the pool cannot answer, they are the pool's first mantras, best first. When every written sentence was dropped, they are the selected passages' mantras. A mantra the question named is never offered, because the user knows it already. At most 5, as in `rebuild`.
+- **C3.10: the Hindi of `not_found_related` is a draft**, like the other fixed texts. The society checks it.
+- **C3.11: the list reply is built by code in three texts (en, hi-Deva, hi-Latn).** Its language comes from the script and, for Roman letters, from Hindi function words such as "kaun", "ke" and "hain". Words English also uses, such as "devata", "rishi" and "me", do not count.
+- **C3.11: shown per list, the first stored name's first 50 mantras and 10 for each other name of a metre family.** A family can hold 158 names (D-58), so showing all would be too long. The text gives the total and the number of names.
+- **C3.11: every list by deity, seer or metre carries the fixed line "Some Atharvaveda mantras are not in this list until their source is checked."** It follows D-59, which the lead left to C to word. A word list does not carry it.
+- **C3.11: a question with a meaning cue never goes to the list route** until B's parser tells a meaning question from a word list (#66).
+- **C3.11: a plain Roman word with no Sanskrit marks is not turned into Devanagari.** Only words in a scheme C can prove, such as IAST, Harvard-Kyoto or ITRANS, are. So "where does the word agni occur" in plain letters goes the normal way. A's loose key still finds deity, seer and metre names in plain Roman letters.
+- **C3.2: tokens are estimated from characters**, as Devanagari divided by 1.2 plus the rest divided by 2.7. These are the measured ratios, rounded to the safe side, so the estimate is never below the real count.
+- **C3.2: the deep path chooses its mantras by code alone** (RRF, then works agreeing, then order found). ARCHITECTURE says "code and Haiku". A Haiku pick can be added if `themes50` shows the code's choice misses mantras.
+- **C3.4: one Opus call checks the whole deep answer, not one call per sentence.** Opus reads each cited piece once, which keeps a theme question near its estimated cost. If the call fails, Haiku checks each sentence, so a deep answer is never shown with no check.
+
