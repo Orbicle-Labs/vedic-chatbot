@@ -124,6 +124,14 @@ named A.
 - **B1.5 result so far** (c5f5146). `vedic.search.retriever.PipelineRetriever`: the enabled arms of `config/pipeline.yaml` in parallel on every form (a failing arm is logged and left out), `fuse_mantras` (k 60, top 12), and the pool: direct hits first, mantra by mantra, then the other commentaries of the same mantras, the user's language first, one mantra at a time in turn, up to 80. `vedic.search.select.HaikuSelector` with `prompts/select/v1.md` and `schema.json`: numbered passages, numbers back, code maps them to IDs, at most 8. 18 tests, the selector in replay mode. Prompt review asked of C on #33. **Waits for session A**: the `PassageStore` over `vedic.db` (A1.4, A1.5), then `build_retriever(scope)` and the `vedic index` commands. Then **waits for the other laptop**: the done-when line is C's call on the Answer laptop's mini library (A1.6, D1.8).
 - **B1.6 parked on #12.** The baseline is also the first measurement of Gemini Embedding 2 (BUILD_PLAN section 4), so it needs the dense arm, and the dense arm needs the embedding run that #12 holds. A baseline of the keyword and exact arms alone can run once A's passages are in, and goes into the phase report.
 
+- **B1.5 wired** (61d0cca): `vedic.search.store.DbPassageStore` over A's `vedic.db.lib_read` (3e87af8), `vedic.search.build.build_search(scope)` (exact always, keyword when built, dense only on request and off while #12 holds), and `vedic index keyword|load`. Told C on #33.
+- **Landing #35** opened for A's NEED (C's read functions, #30) and B1.5. The check passed (878). B cross-checked A up to 469807c. Its merge waits for A's cross-check, CI, and the lead's approval of the prompt (#36).
+
+#### Needs the lead
+
+- #36: approve pull request #35, because it carries the Data laptop's prompt `prompts/select/v1.md` (`.claude/rules/prompts.md`). Session C's review is asked on #33.
+- #12: the Gemini key on a paid tier, and a budget, before B1.1's live steps, B1.2's load and B1.6.
+
 #### Decided without the lead
 
 - No full-library index build on this laptop. On 29 November, after A filled `lib.passages` (300,822 searched), the laptop had 0.1 GB of 7.7 GB free and 2.3 GB in Windows memory compression. D-28 already puts the full library on the server and gives laptops the mini library. So `vedic index keyword --scope mini` runs here when A1.6 marks the mini library (#34), and `--scope full` runs on the server. The builder now keeps one int32 array of token IDs per passage, built in one streamed pass, so the server's 300,000 passages need no passage text in memory.
