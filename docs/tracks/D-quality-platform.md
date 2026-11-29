@@ -46,7 +46,7 @@ Added at PHASE-START 2 from the lead's decisions D-55 and D-56, and done first:
 
 - [x] **D2.8 `human-v0`.** The format and the loader for questions that people write without reading the passages first: language, question group, whether the library can answer it, and the expected mantras when the writer knows them. A held-out part that `vedic eval run` refuses unless a flag names it, with each use logged. A sheet and one page of instructions for the writers, outside Git. *Done when:* an invented sheet loads, the held-out part is refused without the flag, and the issue for the people's part is open with the label `to-l`.
 - [ ] **D2.9 `exact-v0`.** A set for the answers by code: references in the common styles, pasted mantra text, lists by deity, seer and metre, and where a word occurs. A command runs it with no model and no cost. Targets: a reference is parsed right 99% of the time, and pasted text finds its mantra first 95% of the time. What holds mantra text stays outside Git. *Done when:* the command runs the set on the full library and prints each kind's share against its target; the list kinds run when sessions A and C have built them.
-- [ ] **D2.10 `check-v0`.** Real answer points with their cited passages, some broken on purpose, and a command that reports how often C's support check passes the true ones and catches the broken ones (the mark is 90%). Outside Git. *Done when:* the builder and the command work on invented points; the paid part waits for a budget.
+- [x] **D2.10 `check-v0`.** Real answer points with their cited passages, some broken on purpose, and a command that reports how often C's support check passes the true ones and catches the broken ones (the mark is 90%). Outside Git. *Done when:* the builder and the command work on invented points; the paid part waits for a budget.
 - [ ] **D2.11 `EVALUATION.md` for D-55.** The three sets in section 2, the gate rule in section 5 (every gate on the full library, people read 40 answers), and the noise limit by set size. A shared file: HEADS-UP first, saved by name.
 - [ ] **D2.12 Measure D-56.** `smoke` before and after the setting "family: record", with the judge. Waits for a budget and for C's change on `main`.
 
@@ -189,6 +189,12 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
     - references 0.9840, target 0.99, not met. "Sāmaveda" with ā is not read; every other style is at 100%.
     - pasted text 0.9525, target 0.95, met. Accented text scores 0.885.
   - The report is in `../vedic-local/reports/d/exact`. The mantra IDs went to A and B on #65.
+  - Per D-59, the lists leave out the Atharvaveda kandas 14 to 19, whose name cells are shifted in the export (#62).
+- 29 Nov, D2.10 ticked; its paid part waits for a budget.
+  - `vedic.evals.check` takes the true points from a live run: every shown sentence that passed the source and exact-quote checks, with its citations and titles.
+  - Code makes one broken copy of each true point, from a point of another question. Either the sentence keeps the other question's citations (`other_passage`), or the citations keep the other question's sentence (`other_sentence`).
+  - `vedic eval check-build --run` writes the points and a sheet for people to confirm. `vedic eval check` runs C's `check_support` on each point, with a 30-second limit, and reports true points passed and broken points caught against the 90% mark. `--sheet` keeps only the points people confirmed.
+  - Tested with invented points and a fake check. Each point is one Haiku call, estimated at $0.0005 or less. A live run needs real answers first, so the whole paid part waits for a budget.
 
 ### Decided without the lead
 

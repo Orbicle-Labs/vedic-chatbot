@@ -134,11 +134,24 @@ def test_a_list_holds_every_mantra_whose_field_names_it_exactly() -> None:
     items = exact.list_items(facts())
     deity = {i.name: i for i in items if i.kind == "deity"}
     assert set(deity) == {"कलप", "खगम"}
-    assert len(deity["कलप"].expected) == 13
+    assert len(deity["कलप"].expected) == 12  # all but atharva/15/1/1/1: kanda 15 is shifted
     assert deity["खगम"].expected[0] == "rig/1/1/2"
     seer = {i.name: i.expected for i in items if i.kind == "seer"}
     assert seer["तथद"] == ("rig/1/1/1", "rig/1/1/2", "rig/1/1/3", "rig/1/2/1")
     assert all(2 <= len(i.expected) <= exact.WORD_MAX_MANTRAS for i in items if i.kind == "word")
+
+
+def test_lists_leave_out_the_atharvaveda_kandas_whose_name_cells_are_shifted() -> None:
+    rows = [
+        *facts(),
+        MantraFacts(mantra_id="atharva/14/1/1", deity="कलप", seer="घङच", metre="मयर"),
+        MantraFacts(mantra_id="atharva/20/1/1", deity="कलप"),
+    ]
+    items = exact.list_items(rows)
+    deity = {i.name: i.expected for i in items if i.kind == "deity"}
+    assert "atharva/14/1/1" not in deity["कलप"]
+    assert "atharva/20/1/1" in deity["कलप"]
+    assert "घङच" not in {i.name for i in items if i.kind == "seer"}
 
 
 def test_a_list_is_right_when_every_expected_mantra_comes_in_order() -> None:

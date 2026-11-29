@@ -45,8 +45,9 @@ from typing import Annotated, Any
 import typer
 
 from vedic.api.demo import invented_pipeline
+from vedic.contracts.models import Sentence, Support
 from vedic.core.config import CONFIG_DIR
-from vedic.evals import exact, human, runner
+from vedic.evals import check, exact, human, runner
 from vedic.evals import judge as judging
 from vedic.evals.human import HumanQuestion
 from vedic.evals.regression import MAPPED_FILE, SMOKE_FILE, load_questions
@@ -584,3 +585,87 @@ def exact_run(
             for style, part in values["styles"].items():
                 if part["share"] < 1:
                     typer.echo(f"      {style:<18} {part['n']:>4}  {part['share']:.4f}")
+
+
+# ---------------------------------------------------------------- check-v0 (task D2.10)
+
+
+@app.command("check-build")
+def check_build(
+    run: Annotated[str, typer.Option(help="A live run whose answers give the points.")],
+    max_usd: MaxUsd = None,
+) -> None:
+    """Points for check-v0 from a run's shown sentences, each with a broken copy, and the sheet
+    for people to confirm them. Reads session A's titles. Costs nothing."""
+    info = runner.load_info(run)
+    if info.invented:
+        raise typer.BadParameter("an invented run cites no library passage: no points")
+    answers = runner.load_answers(run)
+    _estimate(
+        len(answers), 0, 0.0, "reads a run's answers and makes points, no model call", "answers"
+    )
+    approve(0.0, max_usd, cannot_spend=True)
+    path = check.set_dir() / check.POINTS_FILE
+    if path.exists():
+        typer.echo(f"Not written: {path} is already there, and people may have confirmed it.")
+        raise typer.Exit(2)
+    ids = sorted({c.passage_id for a in answers for s in a.sentences for c in s.citations})
+    titles = {p: source.title for p, source in judging.library_sources(ids).items()} if ids else {}
+    points = check.build(run, answers, titles)
+    if not points:
+        typer.echo(f"Not written: run {run} showed no checked sentence with a citation.")
+        raise typer.Exit(2)
+    check.write_points(points, path)
+    check.write_sheet(points, check.set_dir() / check.SHEET_FILE)
+    tally = {how: sum(p.how == how for p in points) for how in check.HOWS}
+    typer.echo(f"{len(points)} points from run {run} in {path}")
+    typer.echo("  " + "  ".join(f"{how} {n}" for how, n in tally.items()))
+    typer.echo(f"Sheet for people to confirm: {check.set_dir() / check.SHEET_FILE}")
+
+
+async def _support_verdict(sentence: Sentence, titles: Mapping[str, str]) -> Support:
+    """Session C's support check, with time enough to give its verdict."""
+    from vedic.answer.support import check_support
+
+    checked = await check_support(sentence, titles, time_limit_s=check.CHECK_TIME_S)
+    return checked.sentence.checks.support
+
+
+@app.command("check")
+def check_run(
+    max_usd: MaxUsd = None,
+    confirmed: Annotated[
+        Path | None,
+        typer.Option("--sheet", help="A sheet people marked: only points confirmed yes."),
+    ] = None,
+) -> None:
+    """Run session C's support check on every check-v0 point: how often the true points pass
+    and the broken ones are caught. One Haiku call per point."""
+    points = check.load_points(check.set_dir() / check.POINTS_FILE)
+    if confirmed is not None:
+        marks = check.read_confirmed(confirmed)
+        points = [p for p in points if marks.get(p.pid) is True]
+    mode = recording.current_mode()
+    cannot_spend = mode == "replay" or not points
+    usd = 0.0 if cannot_spend else len(points) * check.USD_PER_POINT
+    tokens = 0 if cannot_spend else len(points) * check.TOKENS_PER_POINT
+    _estimate(len(points), tokens, usd, f"session C's support check, mode {mode}", "points")
+    approve(usd, max_usd, cannot_spend=cannot_spend)
+    results = asyncio.run(check.check_points(points, _support_verdict))
+    body: dict[str, Any] = {
+        "set": check.SET_NAME,
+        "git": versions()["git"],
+        "mode": mode,
+        "confirmed_only": confirmed is not None,
+        **check.report(results),
+        "results": [r.model_dump() for r in results],
+    }
+    path = runner.runs_dir().parent / "check" / f"{runner.new_run_id(check.SET_NAME)}.json"
+    exact.write_report(body, path)
+    typer.echo(f"check-v0, {len(results)} points. Report: {path}")
+    for name in ("true_passed", "broken_caught"):
+        value = body[name]
+        typer.echo(
+            f"  {name:<14} {'-' if value is None else f'{value:.4f}'}  mark {check.MARK:.2f}"
+        )
+    typer.echo(f"  not checked    {len(body['not_checked'])}")

@@ -12,6 +12,8 @@ Each item is a question and the mantras code must reach. Six kinds:
                a list of mantras by a name. Expected: every mantra whose stored field, split
                at its commas, holds exactly that name. A reader that returns more is not marked
                wrong for it: whether a variant spelling belongs is a question for a person.
+               The Atharvaveda kandas 14 to 19 are left out: their name cells are shifted in
+               the export (#62), and a reader's mantras from there count as extra.
     word       where a word occurs. Expected: every mantra whose pada text holds that exact form.
 
 The reference items hold IDs and references only, so they are in Git:
@@ -56,6 +58,7 @@ WORDS = 60
 MAX_HYMN = 120  # session B's exact index returns no hymn longer than this
 WORD_MIN_LETTERS = 3
 WORD_MAX_MANTRAS = 100
+SHIFTED_KANDAS = (14, 19)  # Atharvaveda kandas with shifted name cells (#62)
 SEED = "exact-v0"
 
 Kind = Literal["reference", "pasted", "deity", "seer", "metre", "word"]
@@ -306,11 +309,22 @@ def pada_words(pada: str) -> set[str]:
     return {w for w in _NOT_WORD.split(clean) if len(w) >= WORD_MIN_LETTERS}
 
 
+def shifted_fields(mantra_id: str) -> bool:
+    """True for the Atharvaveda kandas 14 to 19, whose seer, deity and metre cells are shifted
+    in the export (#62, with the lead as #63). Their names stay out of the lists until then."""
+    veda, parts = parse_mantra_id(mantra_id)
+    return veda == "atharva" and SHIFTED_KANDAS[0] <= parts[0] <= SHIFTED_KANDAS[1]
+
+
 def list_items(facts: Sequence[MantraFacts]) -> list[ExactItem]:
+    """Lists by a stored name: each name is its own list, so a metre's variants are other
+    lists until the lead decides otherwise."""
     items: list[ExactItem] = []
     for kind in ("deity", "seer", "metre"):
         index: dict[str, list[str]] = defaultdict(list)
         for fact in facts:
+            if shifted_fields(fact.mantra_id):
+                continue
             for name in dict.fromkeys(names_of(getattr(fact, kind))):
                 index[name].append(fact.mantra_id)
         frequent = sorted(index, key=lambda n: (-len(index[n]), n))[: NAMES_PER_FIELD // 2]
