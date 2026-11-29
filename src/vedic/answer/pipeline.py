@@ -19,14 +19,9 @@ import structlog
 from pydantic import BaseModel, ConfigDict, Field
 
 from vedic.answer.approved import ApprovedStore, find_approved
-from vedic.answer.checks import (
-    DROPPED_SUPPORT,
-    check_sentence,
-    cites_what_it_names,
-    decide,
-)
+from vedic.answer.checks import SentenceRules, check_sentence, decide
 from vedic.answer.family import DEFAULT_SETTINGS, with_family
-from vedic.answer.language import language_ok, small_talk, talk_language
+from vedic.answer.language import small_talk, talk_language
 from vedic.answer.lists import ListFinder, Listing, ShownList, list_text, no_lists, shown_list
 from vedic.answer.paths import FROM_NAMED_MANTRAS, Library, coverage_text, named_pool
 from vedic.answer.references import (
@@ -278,32 +273,8 @@ def _works(sentence: Sentence, passages: Mapping[str, Passage]) -> tuple[str, ..
     return tuple(dict.fromkeys(found))
 
 
-@dataclass(frozen=True)
-class _Rules:
-    """What the code checks of a written sentence need beside the sentence."""
-
-    script: str
-    passages: Mapping[str, Passage]  # what the writer read
-    find: ReferenceFinder
-
-    def dropped_by(self, sentence: Sentence) -> str | None:
-        """The first check the sentence fails, or None when it may be shown."""
-        checks = sentence.checks
-        if not checks.id_ok:
-            return "source"
-        if not checks.span_ok:
-            return "quote"
-        if not language_ok(sentence, self.script):
-            return "language"
-        if not cites_what_it_names(sentence, self.passages, self.find):
-            return "uncited_mantra"
-        if checks.support in DROPPED_SUPPORT:
-            return "support"
-        return None
-
-
 async def _support(
-    sentence: Sentence, titles: Mapping[str, str], rules: _Rules, *, on: bool = True
+    sentence: Sentence, titles: Mapping[str, str], rules: SentenceRules, *, on: bool = True
 ) -> Supported:
     """The support check, only for a sentence that passed every code check: a sentence that
     code drops anyway is not paid for. With the check off, the sentence stays not checked."""
@@ -460,7 +431,7 @@ async def _answer(run: _Run, services: Services, earlier: Sequence[Turn]) -> Asy
     titles = document_titles(read, works)
     by_id = {passage.passage_id: passage for passage in read}
     documents = {doc.passage_id: doc for doc in documents_for(read, titles)}
-    rules = _Rules(script=u.user_script, passages=by_id, find=services.find_references)
+    rules = SentenceRules(script=u.user_script, passages=by_id, find=services.find_references)
     gap = False
     # Each sentence gets its code checks at once and its support check in the background,
     # beside the writing. Sentences are released in order, each when all its checks are done.

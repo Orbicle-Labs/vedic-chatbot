@@ -7,9 +7,11 @@ is an answer or "not found".
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
 
 from pydantic import BaseModel, ConfigDict
 
+from vedic.answer.language import language_ok
 from vedic.answer.understand import ReferenceFinder
 from vedic.contracts.models import Decision, Passage, Sentence, SentenceChecks, Support
 from vedic.llm import Document
@@ -74,6 +76,31 @@ def cites_what_it_names(
     for citation in sentence.citations:
         cited.update(find(citation.cited_text).mantra_ids)
     return all(cited.intersection(group) for group in groups if group)
+
+
+@dataclass(frozen=True)
+class SentenceRules:
+    """The code checks of a written sentence, in the order they drop it, and what they need
+    beside the sentence. The normal and the deep path share them."""
+
+    script: str
+    passages: Mapping[str, Passage]  # what the writer read
+    find: ReferenceFinder
+
+    def dropped_by(self, sentence: Sentence) -> str | None:
+        """The first check the sentence fails, or None when it may be shown."""
+        checks = sentence.checks
+        if not checks.id_ok:
+            return "source"
+        if not checks.span_ok:
+            return "quote"
+        if not language_ok(sentence, self.script):
+            return "language"
+        if not cites_what_it_names(sentence, self.passages, self.find):
+            return "uncited_mantra"
+        if checks.support in DROPPED_SUPPORT:
+            return "support"
+        return None
 
 
 def passes(sentence: Sentence) -> bool:

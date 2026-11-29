@@ -56,7 +56,7 @@ Added by `PHASE-START 3` from the tab `Brain`, after the lead's decision on the 
 - [x] **C3.8 Father and children (D-56).** After the selector's pick, code adds the other passages of each selected passage's record, in order, within a limit, before the writer reads. The family is `record` by default; a second value `mantra` takes every commentator on the mantra. The two settings go in B's `config/pipeline.yaml`, names agreed with B; C's defaults hold until then. Every shown sentence still passes the exact-quote and support checks. *Done when:* a test shows that a selected middle passage brings its brothers in order and stops at the limit, and one live question that hits a long record answers with every shown sentence exact.
 - [x] **C3.9 A sentence that names a mantra it does not cite is dropped (D-54).** A code check. *Done when:* a test holds it.
 - [x] **C3.10 A decline carries the related mantras (D-54).** *Done when:* a test holds it.
-- [ ] **C3.11 The list route (D-54).** Mantras by deity, by seer, by metre, and where a word occurs, answered from session A's read functions with no model call: a count, references built from IDs, fixed texts. Built on a fake until A's functions are on `main`. Who notices such a question is agreed with B. Session X is told the events. *Done when:* tests hold it, and D's `exact-v0` can run the list route.
+- [x] **C3.11 The list route (D-54).** Mantras by deity, by seer, by metre, and where a word occurs, answered from session A's read functions with no model call: a count, references built from IDs, fixed texts. Built on a fake until A's functions are on `main`. Who notices such a question is agreed with B. Session X is told the events. *Done when:* tests hold it, and D's `exact-v0` can run the list route.
 - [x] **C3.12 ARCHITECTURE in line** with C3.8 to C3.11: the read step and the list route. A shared file: HEADS-UP first, saved by name.
 - [x] **C3.1 Planner.** One Sonnet call: up to five sub-questions, and topics chosen from a shortlist.
 - [x] **C3.2 Collect and read.** Search per sub-question, add tagged mantras, load whole commentaries up to the token cap.
@@ -314,6 +314,14 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
 - **C3.3 built** (`answer/deep_writer.py`, `prompts/write_deep/v1.md`). It runs on the normal writer's machinery, which now takes a role, a prompt and a message. The model opens each part with `[[PART n]]`; code reads the marker and drops it. 3 tests. A live run waits for the deep path in the pipeline.
 - **C3.4, the check** (`answer/deep_check.py`, `prompts/check_deep/v1.md` and `schema.json`). One Opus call gives a verdict for every sentence. A missing verdict stays not checked. A failed or cut-off call falls back to Haiku's support check per sentence, and is counted. 5 tests. The gap round and the deep path in the pipeline come next.
 - **C1.1's labels: agreed with D.** D's `human-v0` column `route` holds the ten route values; C reads it with `human.load_set()`, open part only, so about 80 of the first 100.
+
+- **C3.11 done.** `build_services` wires B's `parse_list_request` and A's `mantras_listed` (now on `main`) as `find_list`. It takes A's one row today and A's rows for a metre family (D-58) when they land. So D's `exact-v0` runs the list route through `listed_ids`.
+  - **Live on the full library, no model, no cost:** deity, seer, metre, variant and word lists in English, Roman Hindi and Devanagari came back with the right kind, count and first mantra, in about 10 ms each after the index's first load (2.8 s).
+  - A meaning question ("what does the word X mean") stays on the normal path.
+- **#76 cross-checked:** OK. Two points on check-v0 are with D as musts before its first paid run:
+  - `check-build` should refuse a run whose support check was on;
+  - a true point that people mark "no" should count as a broken one.
+- The sentence rules moved from the pipeline to `checks.SentenceRules`, so the deep path shares them.
 
 #### Decided without the lead (Phase 3)
 
