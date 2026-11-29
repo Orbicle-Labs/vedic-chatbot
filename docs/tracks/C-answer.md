@@ -34,8 +34,8 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 ## Phase 1. First end-to-end answer (26 to 30 Nov)
 
 - [ ] PARKED #20 **C1.1 Understand step.** Rules first: script detection and conversion of IAST, ITRANS and Harvard-Kyoto. Then one Haiku call with a fixed output shape. *Done when:* on 100 questions labelled by the two developers, the route is right for at least 90, and both rewritten forms are present.
-- [ ] **C1.2 Writer with citations.** Sonnet reads the passages as documents. We split each passage into sentences ourselves, on the danda, and pass each sentence as a block. Parse the stream into `Sentence` objects. *Done when:* on 20 Hindi, 10 Sanskrit and 10 English passages the citations come back and each cited text equals our blocks. If this fails, stop and tell the lead. The fallback is quotes returned by tool call and checked by code.
-- [ ] **C1.3 Checks and decision.** Source check, exact-quote check, has-a-source check, the decision table of ARCHITECTURE 8.4, and the fixed replies.
+- [x] **C1.2 Writer with citations.** Sonnet reads the passages as documents. We split each passage into sentences ourselves, on the danda, and pass each sentence as a block. Parse the stream into `Sentence` objects. *Done when:* on 20 Hindi, 10 Sanskrit and 10 English passages the citations come back and each cited text equals our blocks. If this fails, stop and tell the lead. The fallback is quotes returned by tool call and checked by code.
+- [x] **C1.3 Checks and decision.** Source check, exact-quote check, has-a-source check, the decision table of ARCHITECTURE 8.4, and the fixed replies.
 - [ ] **C1.4 References and layout.** References built from IDs with names from the `works` table.
 - [ ] **C1.5 The pipeline.** One function that takes a question and yields events. Build it on a fake retriever. Switch to session B's retriever when it reaches `main`, planned for Saturday 28. Session D builds the mini library on this laptop in task D1.8, so the retriever has data. *Done when:* gate G1's question runs end to end.
 
@@ -112,6 +112,17 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - Report: `../vedic-local/reports/c1.1-understand-pilot-v2.jsonl`.
   - Parked as #20: the 100 questions labelled by the developers. The tasks after it go on with the unchecked step.
 
+- **C1.2 result.** Saved in 7286f2e and 14ffba9. Code splits each passage into sentence blocks, and the blocks join back into the passage exactly. Prompt `write_normal/v2`. The stream becomes `Sentence` objects with their citations.
+  - **Done when, met:** one passage per call, 20 Hindi, 10 Sanskrit and 10 English cells from the commentary files, live. 40 of 40 passages cited. 116 citations, and all 116 `cited_text` equal our blocks and are found word for word in the passage. Nothing cut off. $0.16, 2 to 4.6 s per call.
+  - Report: `../vedic-local/reports/c1.2-citations-one-passage-per-call.jsonl`.
+  - **Earlier runs**, 4 passages per call: every call hit `max_tokens` 700, because Sonnet thought by default (388 to 606 tokens). D set effort low (3c90ff7), then no thinking (63aec8c). Even then, a summary of 4 passages is longer than 700 tokens. D raises `max_tokens` if normal answers still hit it.
+  - 19 of 111 sentences had no citation. They are mostly "the document has no title" (the pilot sent no titles) or a summary sentence. The has-a-source check drops them.
+- **C1.3 result.** Saved in 14ffba9.
+  - The source, exact-quote and has-a-source checks are in code.
+  - The exact-quote check compares the cited text with our blocks and finds it word for word in the stored passage.
+  - The decision table of ARCHITECTURE 8.4 is in code.
+  - Fixed replies are in English, Hindi in Devanagari and Hindi in Roman letters. Other languages fall back to English until C2.6.
+
 #### Decided without the lead
 
 - **C0.2: output models carry comments, not docstrings.** Pydantic sends a class docstring to the model as the schema's description. A test holds it.
@@ -120,6 +131,10 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
 - **C1.1: when a mantra is named, the model's routes `specific`, `theme`, `mantra_quote` and `clarify` become `reference`.** `compare`, `coverage`, `word_meaning` and `out_of_scope` keep the model's route.
 - **C1.1: a Vedic `ḷ` (and `ḷh`) in IAST before a vowel is the consonant ळ (ळ्ह).** Elsewhere it is the vowel ऌ. Vedic accents (an acute or grave on a vowel) are dropped before conversion.
 - **C1.1: a question that is only a reference gets its reply language from its script**, such as `hi` for Devanagari and `en` for Roman letters. Roman Hindi typed as a bare reference therefore gets English.
+
+- **C1.3: the writer may report a gap with the word `PARTLY_IN_PASSAGES`.** Code then marks the answer partial, if anything survives the checks. This adds one row to the 8.4 table: the model's report is an input, and code still makes the decision. Without it, a gap the writer saw would be lost whenever all its sentences pass.
+- **C1.3: support `not_checked` passes**, so a sentence can be shown before the support check of C2.1 finishes. `not_supported` is dropped. Whether `partly` is dropped is decided in C2.1.
+- **C1.3: the Hindi fixed texts are drafts.** The society checks them, as `docs/ANSWER_LAYOUT.md` says.
 
 #### Needs the lead
 
