@@ -1,0 +1,212 @@
+"""Lists by code (D-54): the rules of `vedic.library.lists`, on invented names and pada texts."""
+
+from __future__ import annotations
+
+import pytest
+
+from vedic.library.lists import (
+    ListIndex,
+    MantraNames,
+    clean_name,
+    exact_form,
+    name_key,
+    pada_forms,
+    question_tokens,
+    split_names,
+    word_key,
+)
+
+
+def mantra(
+    mantra_id: str,
+    deity: str | None = None,
+    seer: str | None = None,
+    metre: str | None = None,
+    pada: str = "",
+) -> MantraNames:
+    return MantraNames(mantra_id=mantra_id, deity=deity, seer=seer, metre=metre, pada=pada)
+
+
+def found(index: ListIndex, kind: str, text: str) -> tuple[str, str, list[str]] | None:
+    match = index.find(kind, text)  # type: ignore[arg-type]
+    if match is None:
+        return None
+    assert match.typed in text  # always a slice of the question
+    return match.name, match.typed, match.mantra_ids
+
+
+def test_a_cell_names_split_at_commas_and_semicolons() -> None:
+    assert split_names("कलशः, वनी; सुरथौ") == ["कलशः", "वनी", "सुरथौ"]
+    assert split_names("कलशः,कलशः") == ["कलशः"]
+    assert split_names(None) == [] and split_names("") == []
+
+
+def test_a_name_is_cleaned_for_showing() -> None:
+    assert clean_name("कलश:") == "कलशः"  # a typed colon is the visarga
+    assert clean_name("कलशः 1") == "कलशः"  # a number left in the cell
+    assert clean_name("कलशो देवता ॥") == "कलशो"
+    assert clean_name("कलशिर्देवता") == "कलशि"  # "... the deity", joined
+    assert clean_name("देवता") == "देवता"  # the word alone stays
+
+
+def test_roman_iast_and_devanagari_give_one_key() -> None:
+    key = name_key("कलशः")
+    assert key == name_key("Kalasha") == name_key("Kalash") == name_key("kalaśaḥ")
+    assert key == name_key("कलश") == name_key("KALASHA")
+    assert name_key("कंदर") == name_key("कन्दरः") == name_key("Kandara")  # Hindi anusvara
+    assert name_key("वनपतिः सुधरः") == name_key("Vanapati-Sudhara") == name_key("vanapati sudhara")
+
+
+def test_a_plural_s_goes_only_when_asked() -> None:
+    assert name_key("Surathas") != name_key("सुरथौ")
+    assert name_key("Surathas", plural=True) == name_key("सुरथौ") == name_key("Suratha")
+
+
+def test_the_exact_form_takes_the_class_nasal_for_an_anusvara() -> None:
+    assert exact_form("कंदर") == exact_form("कन्दरः") == "कन्दर"
+    assert exact_form("भूः") == "भू"
+
+
+def test_question_tokens_keep_their_place() -> None:
+    text = "mantras of Vanapati-Sudhara, कलश: देवता?"
+    tokens = question_tokens(text)
+    assert [t.text for t in tokens] == ["mantras", "of", "Vanapati", "Sudhara", "कलशः", "देवता"]
+    assert all(text[t.start : t.end].replace(":", "ः") == t.text for t in tokens)
+
+
+NAMES = ListIndex(
+    [
+        mantra("rig/1/1/1", deity="कलशः", seer="सुकविः कौशलः", metre="वेणुका"),
+        mantra("rig/1/1/2", deity="कलशो, सुरथौ", seer="सुकविः", metre="निचृद्वेणुका"),
+        mantra("rig/1/1/3", deity="वनपतिः सुधरः", seer="धीरः", metre="वेणुका"),
+        mantra("sama/5", deity="सुधरः; भूः", seer="धीरः कौशलः"),
+        mantra("yajur/2/1", deity="सभा", seer="ऋभुः"),
+        mantra("atharva/1/1/0/1", deity="कलशः, वनी"),
+    ]
+)
+
+
+def test_a_deity_is_found_in_roman_iast_or_devanagari() -> None:
+    ids = ["rig/1/1/1", "rig/1/1/2", "atharva/1/1/0/1"]
+    assert found(NAMES, "deity", "Which mantras are addressed to Kalasha?") == (
+        "कलशः",
+        "Kalasha",
+        ids,
+    )
+    assert found(NAMES, "deity", "kalaśaḥ") == ("कलशः", "kalaśaḥ", ids)
+    assert found(NAMES, "deity", "कलश देवता के मंत्र") == ("कलशः", "कलश", ids)
+    assert found(NAMES, "deity", "Kalash ke mantra") == ("कलशः", "Kalash", ids)
+
+
+def test_spellings_of_one_name_fall_together_and_the_commonest_is_shown() -> None:
+    match = NAMES.find("deity", "कलशो")
+    assert match is not None and match.name == "कलशः"  # two mantras against one
+    assert len(match.mantra_ids) == 3
+
+
+def test_a_plural_finds_the_name() -> None:
+    assert found(NAMES, "deity", "mantras to the Surathas") == ("सुरथौ", "Surathas", ["rig/1/1/2"])
+
+
+def test_a_two_word_name_is_found_across_a_hyphen_or_a_space_and_the_longest_wins() -> None:
+    assert found(NAMES, "deity", "mantras of Vanapati-Sudhara") == (
+        "वनपतिः सुधरः",
+        "Vanapati-Sudhara",
+        ["rig/1/1/3"],
+    )
+    assert found(NAMES, "deity", "mantras of Sudhara") == ("सुधरः", "Sudhara", ["sama/5"])
+    assert found(NAMES, "deity", "Vanapati, Sudhara") == ("सुधरः", "Sudhara", ["sama/5"])
+
+
+def test_a_question_word_is_never_a_name() -> None:
+    assert found(NAMES, "deity", "सभी मंत्रों की सूची") is None  # सभी is not सभा
+    assert found(NAMES, "deity", "सभा देवता के मंत्र") == ("सभा", "सभा", ["yajur/2/1"])
+
+
+def test_a_short_name_matches_only_its_exact_form() -> None:
+    assert found(NAMES, "deity", "भू देवता के मंत्र") == ("भूः", "भू", ["sama/5"])
+    assert found(NAMES, "deity", "bhu") is None
+    assert found(NAMES, "deity", "भी") is None
+
+
+def test_an_exact_devanagari_name_beats_a_longer_loose_one() -> None:
+    match = NAMES.find("deity", "वनी या Kalasha")
+    assert match is not None and match.name == "वनी"
+
+
+def test_a_seer_is_found_by_his_own_name_without_the_family_name() -> None:
+    assert found(NAMES, "seer", "mantras seen by Sukavi") == (
+        "सुकविः",
+        "Sukavi",
+        ["rig/1/1/1", "rig/1/1/2"],
+    )
+    assert found(NAMES, "seer", "Sukavi Kaushala") == (
+        "सुकविः कौशलः",
+        "Sukavi Kaushala",
+        ["rig/1/1/1"],
+    )
+    assert found(NAMES, "seer", "Dhira") == ("धीरः", "Dhira", ["rig/1/1/3", "sama/5"])
+    assert found(NAMES, "seer", "Kaushala") is None  # the family name alone is no seer
+
+
+def test_a_metre_variant_is_its_own_name() -> None:
+    assert found(NAMES, "metre", "Venuka") == ("वेणुका", "Venuka", ["rig/1/1/1", "rig/1/1/3"])
+    assert found(NAMES, "metre", "निचृद्वेणुका") == ("निचृद्वेणुका", "निचृद्वेणुका", ["rig/1/1/2"])
+
+
+def test_each_kind_has_its_own_names() -> None:
+    assert found(NAMES, "seer", "Kalasha") is None
+    assert found(NAMES, "metre", "Kalasha") is None
+
+
+def test_nothing_named_gives_none() -> None:
+    assert found(NAMES, "deity", "Which mantras talk about rain?") is None
+    assert found(NAMES, "deity", "") is None
+
+
+def test_an_unknown_kind_is_refused() -> None:
+    with pytest.raises(ValueError, match="kind must be one of"):
+        NAMES.find("river", "Kalasha")  # type: ignore[arg-type]
+
+
+def test_pada_forms_are_split_at_dandas_numbers_and_full_stops() -> None:
+    pada = "कलम् । वनऽधरः । पुन: । उभे इति ॥ १.२॥ अपि.वृषा"
+    assert pada_forms(pada) == ["कलम्", "वनऽधरः", "पुनः", "उभे", "अपि", "वृषा"]
+
+
+def test_a_word_key_drops_accents_the_avagraha_and_font_glyphs() -> None:
+    assert word_key("व॒नऽध॑रः") == word_key("वनधरः") == "वनधरः"
+    assert word_key("वनधरः") == "वनधरः"
+    assert word_key("वनधर") != word_key("वनधरः")  # the visarga is part of the form
+
+
+WORDS = ListIndex(
+    [
+        mantra("rig/1/1/1", pada="कलम् । वनऽधरः । पुन: ॥"),
+        mantra("rig/1/1/2", pada="वनऽधरः । उभे इति ॥"),
+        mantra("sama/7", pada="वनधरः । वन । धरः ॥"),
+    ]
+)
+
+
+def test_a_word_is_found_by_its_pada_form_with_or_without_the_avagraha() -> None:
+    ids = ["rig/1/1/1", "rig/1/1/2", "sama/7"]
+    assert found(WORDS, "word", "where does the word वनधरः occur") == ("वनऽधरः", "वनधरः", ids)
+    assert found(WORDS, "word", "वनऽधरः शब्द किन मंत्रों में है") == ("वनऽधरः", "वनऽधरः", ids)
+    assert found(WORDS, "word", "पुनः") == ("पुनः", "पुनः", ["rig/1/1/1"])
+    assert found(WORDS, "word", "उभे") == ("उभे", "उभे", ["rig/1/1/2"])
+
+
+def test_a_word_must_be_exact_and_the_longest_wins() -> None:
+    assert found(WORDS, "word", "वनधर") is None
+    assert found(WORDS, "word", "vanadharah") is None  # Devanagari only
+    assert found(WORDS, "word", "वन or वनधरः") == (
+        "वनऽधरः",
+        "वनधरः",
+        ["rig/1/1/1", "rig/1/1/2", "sama/7"],
+    )
+
+
+def test_the_index_counts_its_keys() -> None:
+    assert WORDS.counts()["mantras"] == 3
+    assert NAMES.counts()["deity"] >= 6
