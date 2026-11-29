@@ -37,7 +37,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 - [x] **A1.4 Passages.** `vedic lib passages` cuts records at column boundaries first, then at sentence ends. No header in the text. *Done when:* every passage is an exact substring of its record at the stored position, and a second run gives identical IDs.
 - [x] **A1.5 Structure.** Same-text groups, coverage per work, neighbours. *Done when:* 2,755 mantras sit in a same-text group, as C2 found.
 - [ ] PARKED #34 **A1.6 Mini and full builds.** `vedic lib build --scope mini` and `--scope full`, plus `vedic lib fingerprint`, which prints one line made from every passage ID. *Done when:* session D builds the mini library on the Answer laptop from merged code in under ten minutes, and its fingerprint equals yours.
-- [ ] **A1.7 Question-and-answer sets.** Port the C2 generator to the gateway's batch interface, as the command `vedic gen sets`. Pilot on 2,000 passages, give the lead the report, then run the bulk on the lead's yes. *Done when:* `kb.qa_sets` holds sets for every searched passage with its three check flags, and a second run skips finished passages.
+- [ ] PARKED #38 **A1.7 Question-and-answer sets.** Port the C2 generator to the gateway's batch interface, as the command `vedic gen sets`. Pilot on 2,000 passages, give the lead the report, then run the bulk on the lead's yes. *Done when:* `kb.qa_sets` holds sets for every searched passage with its three check flags, and a second run skips finished passages.
 
 ## Phase 2. Knowledge layers (1 to 5 Dec)
 
@@ -110,6 +110,8 @@ named B.
 - **A1.5 result.** 2,755 mantras sit in a same-text group, as C2 found; 1,986 of them share their text with a mantra in another Veda. Every group is named by its first mantra in Veda order. 106 works comment on at least one mantra; the excluded test work comments on none. `tests/integration/library/test_structure_data.py` checks all of it.
 - **A1.6 plan.** `vedic lib build --scope full|mini` (ingest, passages, fingerprint) and `vedic lib fingerprint --scope full|mini`. The mini list is `mini_library` in `config/tables.yaml`; the ingest marks `mantras.in_mini` from it, and a mini build stores only the records of those mantras in searched works. A mini fingerprint is the searched passages of the mini mantras, so a mini build and a full build print the same line.
 - **A1.6 result, parked on #34.** The commands work: `vedic lib fingerprint --scope full` prints `full library: 378,653 passages, fingerprint 400e47a70f496f0de2ab`; a mini build refuses while the list is empty. The list of the 1,012 mantras is not on this laptop and C2's selection needs the bge-m3 tokenizer, which the project does not install, so it is asked of D on #34. The "done when" (D builds the mini library on the Answer laptop and its fingerprint equals ours) waits for that list.
+- **A1.7 plan.** Port C2's generator and its checks (`legacy/c2/D/gen.py`, `filters.py`, `terms.py`, `dutil.py`) to the gateway's batch interface as `vedic gen sets`, with the `--max-usd` contract of rule 4. Prompt `prompts/sets/v1.md` (C2's text) and its `schema.json`. Each set carries `quote_ok`, `terms_ok` and `search_ok`.
+- **A1.7 result, parked on #38.** The code is saved (bc14c0f) and tested in replay without a paid call. `--max-usd 0` on the real library: the 2,000-passage pilot is about 2.35 million tokens in and 0.85 million out, $0.33 at the batch price (worst case held by the gateway $8.52); every searched passage, 300,822, is $49.36 (worst case $1,280.90). Parked: the pilot (the budget is 0), the bulk run (the lead's yes after the pilot, and the daily-cap question in #38), the table `kb.qa_sets` (the migration turn is session D's, #32; sets are kept as JSON lines under `../vedic-local/work/knowledge/sets/` until then), and `search_ok` (#12). The prompt is up for session C's review on #37.
 - **For B1.5 (B's NEED):** `searched_passages_for_mantras`, `searched_passages` (batches) and `mantras_for_lookup`, with scope `mini` or `full`, in `vedic.db.lib_read` (3e87af8).
 
 ### Decided without the lead
@@ -119,9 +121,16 @@ named B.
 - A1.3, the 821 rows: C2's `data-issues.csv` is not on this laptop, so the issue rows match it kind by kind and not row by row (asked on #10).
 - A1.3, filler-only rows: 56 by our rule (no text after cleaning, and a commentary cell holds a filler word). `DATA_SCOPE.md` counts 116 from the audit; no rule tried here gives 116.
 - A1.3, reference form for readers (#30): the export's columns say what each part is. The form shown to readers is for the society, so C parks it.
+- A1.6, the mini list sits in `config/tables.yaml` as `mini_library` (session A's file), not in a new config file, so no new owner is needed.
+- A1.7, the pilot's 2,000 passages are the first in a seeded hash order over every searched passage, so they spread over all works and Vedas and the same 2,000 come back on any laptop.
+- A1.7, the output-token estimate is an assumption (1.6 times the passage's tokens plus 60) until the pilot measures it. Input tokens use C2's measured tokens per character.
+- A1.7, the command sends batches of 4,000 passages, so that each batch's worst case (about $17) stays under the $40 daily cap that the gateway holds it against.
+- A1.7, the term check builds its word lists from the library itself: names from the deity, seer and metre fields, Sanskrit words from the mantra and pada text, and common Hindi words from 20,000 Hindi passages in the pilot order, at C2's thresholds of 1 % and 0.1 %.
 
 ### Needs the lead
 
 - #10: the paid limits were sized on 250,000 passages, and the export gives 300,822 searched passages. And where the list of the 1,012 mini-library mantras comes from (A1.6). Defaults are written there. Also asked there: C2's `data-issues.csv`, for a row-by-row check of A1.3.
 - #34 (to D): the 1,012 mantra IDs of the mini library. A1.6 is parked on it.
+- #38: the sets pilot (a budget), the bulk run (the lead's yes), and the daily cap against the worst case of a batch. A1.7 is parked on it.
+- #37 (to C): review of the new prompt `prompts/sets/v1.md`.
 - The local Postgres restarted itself once during an ingest (12:43 UTC). B saw 0.1 GB of 7.7 GB memory free right after; memory pressure on this laptop is the likely cause. A full ingest and passage build fit, but nothing else heavy should run beside them.
