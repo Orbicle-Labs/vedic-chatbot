@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="hi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Vedic Library Assistant</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="top">
+      <h1>वेद पुस्तकालय सहायक <span>Vedic Library Assistant</span></h1>
+      <p class="lede">
+        Answers come only from the library's commentaries. Every point shows its commentator, the
+        exact words it rests on, and the mantra.
+      </p>
+    </header>
+
+    <main id="conversation" aria-live="polite"></main>
+
+    <form id="ask" class="ask" autocomplete="off">
+      <label for="question" class="visually-hidden">Your question</label>
+      <textarea
+        id="question"
+        rows="2"
+        maxlength="1000"
+        placeholder="अपना प्रश्न लिखें · Ask in Hindi, Roman Hindi or English"
+        required
+      ></textarea>
+      <button type="submit" id="send">पूछें · Ask</button>
+    </form>
+    <p class="privacy">
+      Questions are stored to improve the service. Please do not enter personal details.
+    </p>
+
+    <dialog id="mantra-dialog">
+      <form method="dialog"><button class="close" aria-label="Close">×</button></form>
+      <div id="mantra-body"></div>
+    </dialog>
+
+    <script src="app.js" type="module"></script>
+  </body>
+</html>

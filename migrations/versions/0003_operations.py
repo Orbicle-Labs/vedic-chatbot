@@ -68,6 +68,7 @@ def upgrade() -> None:
         """
     )
     op.execute("CREATE INDEX ask_log_created ON ops.ask_log (created_at)")
+    op.execute("CREATE INDEX ask_log_ip ON ops.ask_log (ip_hash, created_at)")
     op.execute(
         """
         CREATE TABLE ops.feedback (

@@ -1,1 +1,1 @@
-run_id,date,git_commit,pipeline_version,library,question_set,n_questions,mantra_recall_10,record_in_pool,record_in_selected,fully_right,partly_right,wrong,declined_right,declined_wrong,wrong_references,inexact_quotes,supported_sentences,theme_coverage,p50_first_sentence_s,p95_first_sentence_s,usd_per_question,judge,notes
+run_id,date,git_commit,kind,question_set,n,models,metrics,notes

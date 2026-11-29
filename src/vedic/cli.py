@@ -17,13 +17,20 @@ import psycopg
 import typer
 
 from vedic import __version__
+from vedic.answer.cli import ask
 from vedic.core.config import REPO_ROOT, Settings, env_file_path, get_settings
+from vedic.evals.cli import app as eval_app
 from vedic.library.cli import app as lib_app
 from vedic.llm.cli import app as llm_app
+from vedic.search.cli import embed_app, index_app
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
 app.add_typer(lib_app, name="lib", help="Build the library from the Excel export.")
+app.add_typer(index_app, name="index", help="Keyword indexes and lookups. No cost.")
+app.add_typer(embed_app, name="embed", help="Vectors for search. Paid; asks first.")
 app.add_typer(llm_app, name="llm", help="The model gateway: roles, models, a test call.")
+app.add_typer(eval_app, name="eval", help="Evaluation runs. Paid steps ask first.")
+app.command(name="ask")(ask)
 
 infra = typer.Typer(no_args_is_help=True, add_completion=False)
 app.add_typer(infra, name="infra", help="Local services (Postgres with pgvector).")
