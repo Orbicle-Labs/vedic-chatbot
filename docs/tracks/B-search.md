@@ -39,14 +39,17 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 
 ## Phase 2. Layers and experiments (1 to 5 Dec)
 
-- [ ] **B2.1 Questions index.** Embed the questions of the sets in batch and add the `dense_question` arm. It compares a question with a question, so try the symmetric format against the query format.
-- [ ] **B2.2 Cards index.** `dense_card` and `kw_card`.
+- [ ] **B2.0 Family settings (D-56, #55).** Two settings in `config/pipeline.yaml`: the family the writer reads around each selected passage (`record` by default, or `mantra`), and the limit on what the writer reads. The names are agreed with session C on an issue with the label `to-c`. The pool and the selector stay as they are. *Done when:* the settings are in `config/pipeline.yaml` with C's written OK, and a test reads them.
+- [ ] **B2.9 Who notices a list question (D-54, #55).** Agree with session C whether the understand step or a lookup of B's notices a question that asks for a list by a deity, seer or metre name, or by a word. *Done when:* C's written OK is on an issue, and B's side, if it is a lookup, is built and tested.
+- [ ] PARKED #12 **B2.1 Questions index.** Embed the questions of the sets in batch and add the `dense_question` arm. It compares a question with a question, so try the symmetric format against the query format.
+- [ ] PARKED #12 **B2.2 Cards index.** `dense_card` and `kw_card`.
 - [ ] **B2.3 The pool.** Add twin works and same-text mantras. Test E4 needs the `sanskrit100` set from session D by Wednesday 2 December.
 - [ ] **B2.4 Roman copy.** A simplified Roman form of every Devanagari passage, and the `kw_roman` arm.
 - [ ] **B2.5 Hindi stemming test.**
 - [ ] **B2.6 Translations test** on the mini library.
 - [ ] **B2.7 Experiments E1 to E9** from `BUILD_PLAN.md` section 5. *Done when:* each has a file in `docs/experiments` with its numbers and a keep or drop.
 - [ ] **B2.8 Freeze pipeline version 1.**
+- [ ] **B2.10 Search numbers on `human-v0` (D-55, #55).** When session D's `human-v0` exists, report B's search numbers on it too, by question group and on the full library, next to `regression360`.
 
 ## Phase 3. Themes and speed (6 to 10 Dec)
 
@@ -148,6 +151,12 @@ named A.
 - **The two follow-ups from the cross-checks, done.** They harden phase 1 work in B's own files:
   - The selector escapes `&`, `<`, `>` and `"` in the question, the headers and the passages, so typed text cannot open or close a tag (A on #35). `select` v1 has still not been used in a recorded run. Test: `test_a_typed_tag_cannot_step_out_of_the_question_or_a_passage`.
   - The unpaid baseline test asserts floors below its first numbers: `sa_quote` fused at least 0.95 and all 360 at least 0.45 (A on #53). It passes on the mini library.
+
+### Phase 2, from 29 November evening. B is the Data laptop's lead tab. Budget 0
+
+- **Start.** #31 closed and #55 lifted the hold: the lead's decision on `rebuild` (D-53 to D-57) keeps our design and adds three ideas. Synced #54 (1,015 passed). PHASE-START 2 sent to A. #12 still holds every live Gemini call, and no budget is open.
+- **New tasks from #55:** B2.0 (family settings, D-56) and B2.9 (who notices a list question, D-54) go first, because they block C. B2.10 (`human-v0` numbers, D-55) goes last. Asked of C: #59 (B2.0 names) and #60 (B2.9 choice, B proposes a lookup by code).
+- **Order while C answers:** B2.1 and B2.2 need embeddings (#12) and A's paid sets and cards (#38), so they are parked. B takes B2.3 (the pool with twins and same-text mantras), B2.4 (the Roman copy and `kw_roman`, aimed at the `hi_roman` group's 0.167) and B2.5 (Hindi stemming), which need no paid call.
 
 #### Needs the lead
 
