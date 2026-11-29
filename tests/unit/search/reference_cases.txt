@@ -193,6 +193,12 @@ Samaveda 0 => -
 Samaveda, 1245 => sama/1245
 Samaveda number 653 => sama/653
 Samaveda 12.5 => -
+What does Sāmaveda 1234 say? => sama/1234
+Sāma Veda 12 => sama/12
+SĀMAVEDA 7 => sama/7
+Atharvavēda 3.20.8 => atharva/3/20/8
+Yajurvēda 40.1 => yajur/40/1
+Ṛgvedā 1.1.1 => rig/1/1/1
 
 # ---------------------------------------------------------------- Not references
 1.1.1 => -

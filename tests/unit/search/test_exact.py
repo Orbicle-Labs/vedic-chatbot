@@ -85,6 +85,25 @@ def test_pasting_a_whole_mantra_with_accents_finds_it_exactly(index: MantraTextI
     assert found(index, pasted)[0] == ("rig/1/1/1", "exact")
 
 
+def test_one_letter_words_count_so_a_pasted_mantra_beats_its_near_twin() -> None:
+    # exact-v0 (#65): the near twin in an earlier Veda lacks the one-letter words.
+    corpus = MantraTextIndex(
+        [
+            MantraText("rig/2/1/1", "कखगा चछजा टठडा"),
+            MantraText("sama/9", "कखगा न चछजा च टठडा"),
+        ]
+    )
+    found = [(m.mantra_id, m.tier) for m in corpus.match_text("कखगा न चछजा च टठडा")]
+    assert found[:1] == [("sama/9", "exact")]
+    assert ("rig/2/1/1", "exact") not in found
+
+
+def test_a_quote_runs_across_a_one_letter_word() -> None:
+    corpus = MantraTextIndex([MantraText("rig/3/1/1", "पफबा यरलावा न शषसाका हकपा तथदा")])
+    found = corpus.match_text("यरलावा न शषसाका का अर्थ क्या है?")  # 5 + 1 + 6 key letters
+    assert found and found[0].tier == "quote"
+
+
 def test_a_same_text_mantra_in_another_veda_is_found_too(index: MantraTextIndex) -> None:
     assert found(index, "पफबा यरला शषसा हकपा।") == [("rig/1/1/2", "exact"), ("sama/5", "exact")]
     assert index.same_text("rig/1/1/2", "sama/5")
