@@ -181,6 +181,27 @@ export function commentatorBlocks(sentences: readonly ShownSentence[]): Commenta
   return blocks;
 }
 
+/**
+ * The "detailed answer" button: only under a finished normal answer, answered or partial, with
+ * sentences and no parts. Never under a deep, approved, list, passages-only or fixed reply (agreed
+ * with C). The pipeline itself sends only a specific question down the deep path.
+ */
+export function canAskDetailed(view: AnswerView): boolean {
+  return (
+    view.phase === 'done' &&
+    (view.decision === 'answered' || view.decision === 'partial') &&
+    view.sentences.length > 0 &&
+    view.parts.length === 0 &&
+    view.list === null &&
+    view.passages.length === 0
+  );
+}
+
+/** Every answer can be reported once it has ended and has a request ID, an error too. */
+export function canReport(view: AnswerView): boolean {
+  return view.phase !== 'waiting' && view.requestId !== null && view.requestId !== '';
+}
+
 /** True while the page should show progress lines: nothing of the answer has arrived yet. */
 export function stillWorking(view: AnswerView): boolean {
   return (

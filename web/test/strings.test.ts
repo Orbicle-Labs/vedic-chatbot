@@ -19,7 +19,14 @@ test('a stage the page does not know gets a neutral line, never its raw key', ()
 });
 
 test('every message key the API sends has a text', () => {
-  for (const key of ['error.generic', 'mode.off', 'limits.address_minute', 'limits.address_day', 'limits.session_minute']) {
+  for (const key of [
+    'error.generic',
+    'mode.off',
+    'limits.address_minute',
+    'limits.address_day',
+    'limits.session_minute',
+    'report.failed',
+  ]) {
     assert.notEqual(t(key), key, key);
   }
 });

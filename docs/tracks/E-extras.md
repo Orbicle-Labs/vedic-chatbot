@@ -28,7 +28,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 
 - [x] **X1.1 Skeleton and a fake stream.** TypeScript, React and Vite in `web`. A small fake server that replays the recorded stream as server-sent events. Ask session D, on an issue, for a CI step that builds the page. *Done when:* `npm run dev` shows a question box, and the replayed answer arrives sentence by sentence.
 - [x] **X1.2 The answer view.** Progress lines while waiting. Each checked sentence as it arrives. The references panel. The approved mark. The not-found reply. *Done when:* every event in ARCHITECTURE 6.5 is handled and tested against the recorded stream.
-- [ ] **X1.3 Questions and reports.** The clarifying question with its choices. Follow-up questions in one conversation. The "detailed answer" button. The "report this answer" button.
+- [x] **X1.3 Questions and reports.** The clarifying question with its choices. Follow-up questions in one conversation. The "detailed answer" button. The "report this answer" button.
 - [ ] **X1.4 Languages and phones.** Hindi and English interface from one translations file. A layout that works on a screen 360 pixels wide. The privacy line: questions are stored to improve the service, so do not enter personal details.
 - [ ] **X1.5 Live on the server.** With session D: the built page is served on the server and talks to the real API. *Done when:* a question typed on a phone gets a streamed answer with references.
 
@@ -105,6 +105,11 @@ C and D, beside the lead's tab named Brain.
   - **The load.** `vedic eval human-load --no-held-out --max-usd 0` loaded 100 questions, all open. Their 100 expected records are all in `lib.records`. Saved as guest work: 4913598, "X6.1 for D".
   - **What is left.** No person has checked the set. The sheet and a list of qids to check first are in `../vedic-local/evalsets/sanskrit100/`. The scholar check is D's to arrange with the scholar pack.
   - **For session A**, on #99: repeated record text in some works (735 repeats in one Hindi Atharvaveda work), and the deity field at rig/5/73. Both are questions about what the data means, so X only reports them.
+- 30 Nov, X1.3 result.
+  - **Clarify and follow-ups** were already in place from X1.1. A choice is a button that asks it as the next question, and every question carries the session ID from `X-Session-ID`, so follow-ups stay in one conversation.
+  - **"Report this answer"** is on every reply that has ended with a request ID, an error too. It opens a small form: the kind (wrong, unclear, offensive, other) and an optional note of up to 500 characters, with a reminder to write no personal details. It sends to `POST /v1/report`, which D built on X's proposal. The page has texts for 429 and for `report.failed`.
+  - **"Detailed answer"** appears only under a finished answered or partial reply with sentences and no parts, never under a deep, approved, list, passages-only or fixed reply (agreed with C). It asks the same question again with `"detailed": true`, and the new turn is tagged "detailed answer". C adds `answer_question(..., detailed=False)` after D's three runs, and D then passes it through `/v1/ask`. Until then the real API refuses the field, while the fake API already replays the deep answer for it.
+  - **Tests.** 58 Node tests, including the fake's `/v1/report`, the `detailed` flag and the button rules on all eleven recorded streams. 19 view tests. Type check and build are clean.
 
 #### Decided without the lead
 
@@ -118,6 +123,7 @@ C and D, beside the lead's tab named Brain.
 - **In `passages_only` mode the references list is not drawn,** because each passage already shows its own reference above it.
 - **No Vitest.** On #93 the first `npm install` (by Brain, with the lead's click) crashed inside npm 10.8.2. The crash came while npm worked out vitest 5.0.5's optional browser peers: `@vitest/browser-playwright@5.1.2` asks for vitest 5.1.2. Nothing was written. Vitest was taken out rather than a pin moved. The view is tested by `npm run test:view` instead: Vite, which is already a package, loads the `.tsx` components inside a `node --test` file.
 
+- **X1.3 is ticked before `detailed` is live on the real API.** The page's side is done and tested against the fake. The rest is C's flag and D's pass-through, both agreed by message. If the name changes, it is a one-line change in `ask.ts`.
 - **sanskrit100's rule** (agreed with D): one record of a searched Sanskrit work on a mini-library mantra per question. Records whose text repeats another record of the same work are left out, because a test that expects one of them cannot be met.
 - **Drafting agents for X6.1:** four agents in parallel, because B waits for the set. After Brain's warning that all tabs share one plan, any later drafting runs one agent at a time.
 

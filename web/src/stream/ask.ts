@@ -8,6 +8,7 @@ import { createSseParser } from './sse.ts';
 export interface AskInput {
   question: string;
   sessionId: string | null; // null for the first question; the API then makes one
+  detailed?: boolean; // the "detailed answer" button: ask for the deep path (proposed to C and D)
 }
 
 export interface AskOptions {
@@ -43,9 +44,12 @@ async function refusalKey(response: Response): Promise<string> {
  */
 export async function ask(input: AskInput, handlers: AskHandlers, options: AskOptions = {}): Promise<void> {
   const fetchFn = options.fetchFn ?? fetch;
-  const body: Record<string, string> = { question: input.question };
+  const body: Record<string, string | boolean> = { question: input.question };
   if (input.sessionId !== null) {
     body.session_id = input.sessionId;
+  }
+  if (input.detailed === true) {
+    body.detailed = true; // sent only when asked for, so a plain question stays as the API knows it
   }
   let response: Response;
   try {

@@ -21,6 +21,19 @@ const EN: Texts = {
   'ui.quote': 'Quoted text',
   'ui.list_total': '{count} mantras in all',
   'ui.chars_left': '{count} characters left',
+  'ui.detailed': 'Detailed answer',
+  'ui.detailed_tag': 'detailed answer',
+  'ui.report': 'Report this answer',
+  'ui.report_title': 'What is wrong with this answer?',
+  'ui.report_kind.wrong': 'It is wrong',
+  'ui.report_kind.unclear': 'It is unclear',
+  'ui.report_kind.offensive': 'It is offensive',
+  'ui.report_kind.other': 'Something else',
+  'ui.report_note': 'More words, if you wish. Please write no personal details.',
+  'ui.report_send': 'Send report',
+  'ui.report_sending': 'Sending',
+  'ui.cancel': 'Cancel',
+  'ui.report_thanks': 'Thank you. This answer is marked for review.',
 
   // stage lines: the start text, and the text with the count once the stage is done
   'stage.understand': 'Understanding the question',
@@ -45,6 +58,7 @@ const EN: Texts = {
   'limits.address_minute': 'Too many questions at once. Please wait a minute and try again.',
   'limits.session_minute': 'Too many questions at once. Please wait a minute and try again.',
   'limits.address_day': 'You have asked many questions today. Please come back tomorrow.',
+  'report.failed': 'The report could not be stored just now. Please try again later.',
 };
 
 /** The text for a key, with {name} filled from `values`. An unknown key shows the generic error. */

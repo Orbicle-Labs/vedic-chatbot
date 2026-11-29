@@ -254,6 +254,96 @@ button {
   white-space: pre-wrap;
 }
 
+.tag {
+  margin-left: 0.5rem;
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--accent);
+  font-size: 0.8rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.5rem 1rem;
+  margin-top: 1rem;
+}
+
+.actions .detailed {
+  padding: 0.35rem 0.9rem;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.link {
+  padding: 0.35rem 0;
+  border: none;
+  background: none;
+  color: var(--muted);
+  text-decoration: underline;
+  font-size: 0.9rem;
+}
+
+.report {
+  flex-basis: 100%;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+}
+
+.report fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0 0 0.5rem;
+  padding: 0;
+  border: none;
+}
+
+.report legend {
+  margin-bottom: 0.35rem;
+  font-weight: 600;
+}
+
+.report textarea {
+  width: 100%;
+  padding: 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+.report-row {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  margin-top: 0.5rem;
+}
+
+.report-row button[type='submit'] {
+  padding: 0.35rem 1rem;
+  border: none;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--surface);
+}
+
+.report-thanks {
+  margin: 0;
+  color: var(--ok);
+  font-size: 0.9rem;
+}
+
+.report-failure {
+  color: var(--error);
+}
+
 .bottom {
   position: sticky;
   bottom: 0;

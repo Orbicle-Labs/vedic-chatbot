@@ -2,7 +2,16 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import type { AnswerView } from '../src/stream/answer.ts';
-import { EMPTY_VIEW, commentatorBlocks, foldEvent, foldEvents, markers, stillWorking } from '../src/stream/answer.ts';
+import {
+  EMPTY_VIEW,
+  canAskDetailed,
+  canReport,
+  commentatorBlocks,
+  foldEvent,
+  foldEvents,
+  markers,
+  stillWorking,
+} from '../src/stream/answer.ts';
 import type { StreamEvent } from '../src/stream/events.ts';
 import { KEY_GENERIC, toStreamEvent } from '../src/stream/events.ts';
 import { STREAMS, recordedStream } from './recorded.ts';
@@ -376,6 +385,20 @@ test('passages-only mode shows the passages with their references', () => {
   ]);
   assert.equal(view.passages.length, 1);
   assert.equal(view.passages[0]?.reference.display, 'Invented Veda 1.2.3');
+});
+
+test('the detailed answer is offered only after a normal answered or partial reply', () => {
+  const offered = [...STREAMS.keys()].filter((name) => canAskDetailed(foldEvents(recordedStream(name))));
+  assert.deepEqual(offered.sort(), ['answer', 'partial']);
+  assert.equal(canAskDetailed(foldEvents(recordedStream('answer').slice(0, 9))), false, 'not before done');
+});
+
+test('a reply can be reported once it ended with a request ID, an error too', () => {
+  for (const name of STREAMS.keys()) {
+    assert.equal(canReport(foldEvents(recordedStream(name))), true, name);
+  }
+  assert.equal(canReport(foldEvents(recordedStream('answer').slice(0, 9))), false, 'not while it works');
+  assert.equal(canReport(foldEvents([{ event: 'error', data: { request_id: '', fixed_text: null } }])), false);
 });
 
 test('nothing after done or error changes the view', () => {

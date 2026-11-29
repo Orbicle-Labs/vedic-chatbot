@@ -4,18 +4,40 @@
 import { useState } from 'react';
 
 import { stageText, t } from '../strings.ts';
-import { commentatorBlocks, markers, stillWorking } from '../stream/answer.ts';
+import { canAskDetailed, canReport, commentatorBlocks, markers, stillWorking } from '../stream/answer.ts';
 import type { AnswerView, ShownSentence, StageLine } from '../stream/answer.ts';
 import type { ListData, Reference, ShownPassage } from '../stream/events.ts';
 import { KEY_GENERIC } from '../stream/events.ts';
+import type { ReportKind } from '../stream/report.ts';
+import { ReportBox } from './ReportBox.tsx';
 
 interface Props {
   view: AnswerView;
   onAsk: (question: string) => void;
   onRetry: () => void;
+  onDetailed?: () => void; // absent for an answer that is already detailed
+  onReport?: (kind: ReportKind, note: string) => Promise<string | null>;
 }
 
-export function AnswerCard({ view, onAsk, onRetry }: Props) {
+function Actions({ view, onDetailed, onReport }: Pick<Props, 'view' | 'onDetailed' | 'onReport'>) {
+  const detailed = onDetailed !== undefined && canAskDetailed(view);
+  const reportable = onReport !== undefined && canReport(view);
+  if (!detailed && !reportable) {
+    return null;
+  }
+  return (
+    <div className="actions">
+      {detailed && (
+        <button type="button" className="detailed" onClick={onDetailed}>
+          {t('ui.detailed')}
+        </button>
+      )}
+      {onReport !== undefined && reportable && <ReportBox key={view.requestId} onSend={onReport} />}
+    </div>
+  );
+}
+
+export function AnswerCard({ view, onAsk, onRetry, onDetailed, onReport }: Props) {
   if (view.phase === 'error') {
     return (
       <div className="answer error" role="alert">
@@ -23,6 +45,7 @@ export function AnswerCard({ view, onAsk, onRetry }: Props) {
         <button type="button" onClick={onRetry}>
           {t('ui.retry')}
         </button>
+        <Actions view={view} onReport={onReport} />
       </div>
     );
   }
@@ -63,6 +86,7 @@ export function AnswerCard({ view, onAsk, onRetry }: Props) {
         </section>
       )}
       {view.related.length > 0 && <Related references={view.related} onAsk={onAsk} />}
+      <Actions view={view} onDetailed={onDetailed} onReport={onReport} />
     </div>
   );
 }

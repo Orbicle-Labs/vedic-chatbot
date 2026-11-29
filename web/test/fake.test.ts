@@ -2,11 +2,12 @@ import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import { after, before, test } from 'node:test';
 
-import { DEFAULT_STREAM, chooseStream, createFakeServer, parseAsk } from '../fake/replay.ts';
+import { DEFAULT_STREAM, chooseStream, createFakeServer, parseAsk, parseReport } from '../fake/replay.ts';
 import { foldEvents } from '../src/stream/answer.ts';
 import { ask } from '../src/stream/ask.ts';
 import type { StreamEvent } from '../src/stream/events.ts';
-import { KEY_NETWORK } from '../src/stream/events.ts';
+import { KEY_GENERIC, KEY_NETWORK } from '../src/stream/events.ts';
+import { report } from '../src/stream/report.ts';
 import { STREAMS, recordedStream } from './recorded.ts';
 
 const server = createFakeServer({ streams: STREAMS, delayScale: 0 });
@@ -98,7 +99,10 @@ test('the fake reads a request as the API does', () => {
   assert.deepEqual(parseAsk('{"question":"An invented question"}'), {
     question: 'An invented question',
     sessionId: null,
+    detailed: false,
   });
+  assert.equal(parseAsk('{"question":"ok","detailed":true}')?.detailed, true);
+  assert.equal(parseAsk('{"question":"ok","detailed":"yes"}'), null);
   assert.equal(parseAsk('{"question":"   "}'), null);
   assert.equal(parseAsk(`{"question":"${'a'.repeat(1001)}"}`), null);
   assert.equal(parseAsk('{"question":"ok","extra":1}'), null);
@@ -111,6 +115,63 @@ test('a stream is chosen by a whole word, never by part of one', () => {
   assert.equal(chooseStream('show error_after_sentences', names), 'error_after_sentences');
   assert.equal(chooseStream('show error please', names), 'error');
   assert.equal(chooseStream('errors are invented', names), 'answer');
+});
+
+test('the detailed-answer button sends detailed, and a plain question then takes the deep path', async () => {
+  const sent: string[] = [];
+  const fetchFn: typeof fetch = async (url, init) => {
+    sent.push(String(init?.body));
+    return fetch(url, init);
+  };
+  const events: StreamEvent[] = [];
+  await ask({ question: 'an invented question', sessionId: null, detailed: true }, { onEvent: (e) => events.push(e) }, { base, fetchFn });
+  await ask({ question: 'an invented question', sessionId: null }, { onEvent: () => {} }, { base, fetchFn });
+  assert.equal(JSON.parse(sent[0] ?? '{}').detailed, true);
+  assert.equal('detailed' in JSON.parse(sent[1] ?? '{}'), false, 'a plain question sends no flag');
+  assert.deepEqual(withoutRequestId(events), withoutRequestId(recordedStream('deep')));
+});
+
+test('a report reaches the fake with its request ID, kind and note', async () => {
+  const before = server.reports.length;
+  const answer = await report(
+    { requestId: 'req0123abcd', kind: 'unclear', note: '  An invented note.  ', sessionId: 'session-made-1' },
+    { base },
+  );
+  assert.equal(answer, null);
+  assert.deepEqual(server.reports.at(-1), {
+    id: before + 1,
+    requestId: 'req0123abcd',
+    kind: 'unclear',
+    note: 'An invented note.',
+    sessionId: 'session-made-1',
+  });
+});
+
+test('an empty note is not sent, and a bad report is refused with the generic key', async () => {
+  await report({ requestId: 'req0123abcd', kind: 'other', note: '   ', sessionId: null }, { base });
+  assert.equal(server.reports.at(-1)?.note, null);
+  const refused = await report({ requestId: '', kind: 'wrong', note: '', sessionId: null }, { base });
+  assert.equal(refused, KEY_GENERIC);
+});
+
+test('a report refusal with a key, and a lost connection, come back as keys', async () => {
+  const busy: typeof fetch = async () =>
+    new Response('{"message_key":"limits.address_minute"}', { status: 429 });
+  assert.equal(
+    await report({ requestId: 'r1', kind: 'wrong', note: '', sessionId: null }, { fetchFn: busy }),
+    'limits.address_minute',
+  );
+  assert.equal(
+    await report({ requestId: 'r1', kind: 'wrong', note: '', sessionId: null }, { base: 'http://127.0.0.1:9' }),
+    KEY_NETWORK,
+  );
+});
+
+test('the fake reads a report as the API does', () => {
+  assert.ok(parseReport('{"request_id":"abc123","kind":"wrong"}'));
+  assert.equal(parseReport('{"request_id":"abc123","kind":"bad"}'), null);
+  assert.equal(parseReport(`{"request_id":"abc123","kind":"other","note":"${'n'.repeat(501)}"}`), null);
+  assert.equal(parseReport('{"request_id":"abc123","kind":"wrong","extra":1}'), null);
 });
 
 test('the fake answers 422 to an empty question, as the API does', async () => {

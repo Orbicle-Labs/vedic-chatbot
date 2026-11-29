@@ -97,37 +97,86 @@ async function readBody(req: IncomingMessage): Promise<string | null> {
 interface Question {
   question: string;
   sessionId: string | null;
+  detailed: boolean;
 }
 
-/** The request as the API's AskRequest reads it, or null where the API answers 422. */
-export function parseAsk(text: string | null): Question | null {
+function jsonObject(text: string | null): Record<string, unknown> | null {
   if (text === null) {
     return null;
   }
-  let body: unknown;
   try {
-    body = JSON.parse(text);
+    const body: unknown = JSON.parse(text);
+    return typeof body === 'object' && body !== null && !Array.isArray(body)
+      ? (body as Record<string, unknown>)
+      : null;
   } catch {
     return null;
   }
-  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+}
+
+function sessionOf(value: unknown): string | null | undefined {
+  if (value === undefined || value === null) {
     return null;
   }
-  const fields = body as Record<string, unknown>;
-  if (Object.keys(fields).some((key) => key !== 'question' && key !== 'session_id')) {
+  return typeof value === 'string' && SESSION_ID.test(value) ? value : undefined; // undefined: bad
+}
+
+/** The request as the API's AskRequest reads it, or null where the API answers 422.
+ *  `detailed` (agreed with C, asked of D) asks for the deep path. */
+export function parseAsk(text: string | null): Question | null {
+  const fields = jsonObject(text);
+  if (fields === null) {
+    return null;
+  }
+  if (Object.keys(fields).some((key) => !['question', 'session_id', 'detailed'].includes(key))) {
     return null; // the API forbids other fields
   }
-  const { question, session_id: sessionId } = fields;
+  const { question, detailed = false } = fields;
   if (typeof question !== 'string' || question.trim() === '' || question.length > MAX_QUESTION_CHARS) {
     return null;
   }
-  if (sessionId !== undefined && sessionId !== null) {
-    if (typeof sessionId !== 'string' || !SESSION_ID.test(sessionId)) {
-      return null;
-    }
-    return { question, sessionId };
+  const sessionId = sessionOf(fields.session_id);
+  if (sessionId === undefined || typeof detailed !== 'boolean') {
+    return null;
   }
-  return { question, sessionId: null };
+  return { question, sessionId, detailed };
+}
+
+export const REPORT_KINDS = ['wrong', 'unclear', 'offensive', 'other'];
+export const MAX_NOTE_CHARS = 500;
+
+export interface StoredReport {
+  id: number;
+  requestId: string;
+  kind: string;
+  note: string | null;
+  sessionId: string | null;
+}
+
+/** A report as the proposed POST /v1/report reads it, or null for 422. */
+export function parseReport(text: string | null): Omit<StoredReport, 'id'> | null {
+  const fields = jsonObject(text);
+  if (fields === null) {
+    return null;
+  }
+  if (Object.keys(fields).some((key) => !['request_id', 'kind', 'note', 'session_id'].includes(key))) {
+    return null;
+  }
+  const { request_id: requestId, kind, note = null } = fields;
+  if (typeof requestId !== 'string' || !SESSION_ID.test(requestId)) {
+    return null;
+  }
+  if (typeof kind !== 'string' || !REPORT_KINDS.includes(kind)) {
+    return null;
+  }
+  if (note !== null && (typeof note !== 'string' || note.length > MAX_NOTE_CHARS)) {
+    return null;
+  }
+  const sessionId = sessionOf(fields.session_id);
+  if (sessionId === undefined) {
+    return null;
+  }
+  return { requestId, kind, note, sessionId };
 }
 
 function newId(): string {
@@ -176,7 +225,10 @@ async function handleAsk(req: IncomingMessage, res: ServerResponse, options: Fak
     return;
   }
   const requestId = newId();
-  const name = chooseStream(asked.question, options.streams.keys());
+  let name = chooseStream(asked.question, options.streams.keys());
+  if (asked.detailed && name === DEFAULT_STREAM && options.streams.has('deep')) {
+    name = 'deep'; // as C's pipeline does: a specific question takes the deep path
+  }
   const events = options.streams.get(name) ?? [];
   res.writeHead(200, {
     'Content-Type': 'text/event-stream; charset=utf-8',
@@ -187,11 +239,35 @@ async function handleAsk(req: IncomingMessage, res: ServerResponse, options: Fak
   await replay(res, events, requestId, options.delayScale ?? 1);
 }
 
-export function createFakeServer(options: FakeOptions): Server {
-  return createServer((req, res) => {
+async function handleReport(req: IncomingMessage, res: ServerResponse, reports: StoredReport[]): Promise<void> {
+  const parsed = parseReport(await readBody(req));
+  if (parsed === null) {
+    sendJson(res, 422, { detail: 'A report needs a request ID and a known kind.' });
+    return;
+  }
+  const stored = { id: reports.length + 1, ...parsed };
+  reports.push(stored);
+  sendJson(res, 201, { id: stored.id });
+}
+
+export interface FakeServer extends Server {
+  reports: StoredReport[]; // what POST /v1/report stored, for the tests
+}
+
+export function createFakeServer(options: FakeOptions): FakeServer {
+  const reports: StoredReport[] = [];
+  const server = createServer((req, res) => {
     const path = (req.url ?? '/').split('?')[0];
     if (req.method === 'GET' && path === '/healthz') {
       sendJson(res, 200, { status: 'ok', version: 'fake' });
+      return;
+    }
+    if (req.method === 'POST' && path === '/v1/report') {
+      handleReport(req, res, reports).catch(() => {
+        if (!res.headersSent) {
+          sendJson(res, 500, { detail: 'The fake server failed.' });
+        }
+      });
       return;
     }
     if (req.method === 'POST' && path === '/v1/ask') {
@@ -206,4 +282,5 @@ export function createFakeServer(options: FakeOptions): Server {
     }
     sendJson(res, 404, { detail: 'Not found.' });
   });
+  return Object.assign(server, { reports });
 }

@@ -9,10 +9,13 @@ import { t } from './strings.ts';
 import { EMPTY_VIEW, foldEvent } from './stream/answer.ts';
 import type { AnswerView } from './stream/answer.ts';
 import { ask } from './stream/ask.ts';
+import { report } from './stream/report.ts';
+import type { ReportKind } from './stream/report.ts';
 
 export interface Turn {
   id: number;
   question: string;
+  detailed: boolean; // asked again with the "detailed answer" button
   view: AnswerView;
 }
 
@@ -25,20 +28,20 @@ export function App() {
   const busy = turns.some((turn) => turn.view.phase === 'waiting');
 
   const send = useCallback(
-    (question: string) => {
+    (question: string, detailed = false) => {
       const text = question.trim();
       if (text === '' || running.current !== null) {
         return;
       }
       const id = nextId.current;
       nextId.current += 1;
-      setTurns((all) => [...all, { id, question: text, view: EMPTY_VIEW }]);
+      setTurns((all) => [...all, { id, question: text, detailed, view: EMPTY_VIEW }]);
       const controller = new AbortController();
       running.current = controller;
       const update = (fold: (view: AnswerView) => AnswerView) =>
         setTurns((all) => all.map((turn) => (turn.id === id ? { ...turn, view: fold(turn.view) } : turn)));
       void ask(
-        { question: text, sessionId: session.current },
+        { question: text, sessionId: session.current, detailed },
         {
           onEvent: (event) => update((view) => foldEvent(view, event)),
           onSession: (sessionId) => {
@@ -52,6 +55,12 @@ export function App() {
         }
       });
     },
+    [],
+  );
+
+  const sendReport = useCallback(
+    (requestId: string | null, kind: ReportKind, note: string) =>
+      report({ requestId: requestId ?? '', kind, note, sessionId: session.current }),
     [],
   );
 
@@ -73,8 +82,15 @@ export function App() {
             <p className="question">
               <span className="visually-hidden">{t('ui.you')}: </span>
               {turn.question}
+              {turn.detailed && <span className="tag">{t('ui.detailed_tag')}</span>}
             </p>
-            <AnswerCard view={turn.view} onAsk={send} onRetry={() => send(turn.question)} />
+            <AnswerCard
+              view={turn.view}
+              onAsk={(question) => send(question)}
+              onRetry={() => send(turn.question, turn.detailed)}
+              onDetailed={turn.detailed ? undefined : () => send(turn.question, true)}
+              onReport={(kind, note) => sendReport(turn.view.requestId, kind, note)}
+            />
           </section>
         ))}
         <div ref={end} />

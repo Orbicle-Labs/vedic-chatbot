@@ -9,8 +9,15 @@ import { App } from '../../src/App.tsx';
 import { AnswerCard } from '../../src/components/AnswerCard.tsx';
 import type { AnswerView } from '../../src/stream/answer.ts';
 
-export function renderCard(view: AnswerView): string {
-  return renderToStaticMarkup(createElement(AnswerCard, { view, onAsk: () => {}, onRetry: () => {} }));
+/** The card as App draws it: with the detailed-answer and report actions, unless `plain`. */
+export function renderCard(view: AnswerView, options: { plain?: boolean; detailedTurn?: boolean } = {}): string {
+  const actions = options.plain
+    ? {}
+    : {
+        onDetailed: options.detailedTurn ? undefined : () => {},
+        onReport: async () => null,
+      };
+  return renderToStaticMarkup(createElement(AnswerCard, { view, onAsk: () => {}, onRetry: () => {}, ...actions }));
 }
 
 export function renderApp(): string {

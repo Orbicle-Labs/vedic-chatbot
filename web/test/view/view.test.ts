@@ -10,7 +10,7 @@ import type { ViteDevServer } from 'vite';
 
 import type { AnswerView } from '../../src/stream/answer.ts';
 import { foldEvents } from '../../src/stream/answer.ts';
-import { recordedStream } from '../recorded.ts';
+import { STREAMS, recordedStream } from '../recorded.ts';
 import type * as Render from './render.ts';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
@@ -31,8 +31,8 @@ after(async () => {
   await vite.close();
 });
 
-function card(view: AnswerView): string {
-  return render.renderCard(view);
+function card(view: AnswerView, options: { plain?: boolean; detailedTurn?: boolean } = {}): string {
+  return render.renderCard(view, options);
 }
 
 function shown(name: string, upTo?: number): string {
@@ -138,6 +138,29 @@ test('blocked: the fixed text only', () => {
   const html = shown('blocked');
   assert.match(html, /This invented reply stands in for the fixed blocked text\./);
   assert.doesNotMatch(html, /class="sentence"|References/);
+});
+
+const DETAILED = '>Detailed answer</button>';
+const REPORT = '>Report this answer</button>';
+
+test('the detailed-answer button shows under a normal answer and a partial one only', () => {
+  for (const name of ['answer', 'partial']) {
+    assert.ok(shown(name).includes(DETAILED), name);
+  }
+  for (const name of ['deep', 'approved', 'list', 'passages', 'declined_related', 'not_found', 'clarify', 'blocked', 'error_after_sentences']) {
+    assert.ok(!shown(name).includes(DETAILED), name);
+  }
+});
+
+test('an answer that is already detailed offers no second detailed answer', () => {
+  assert.ok(!card(foldEvents(recordedStream('answer')), { detailedTurn: true }).includes(DETAILED));
+});
+
+test('every ended answer has a report button, an error too, but not while it works', () => {
+  for (const name of STREAMS.keys()) {
+    assert.ok(shown(name).includes(REPORT), name);
+  }
+  assert.ok(!shown('answer', 8).includes(REPORT), 'not before done');
 });
 
 test('a refusal with a key shows the page own text for it', () => {
