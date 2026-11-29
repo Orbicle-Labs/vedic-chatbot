@@ -154,6 +154,9 @@ class AskRecord(BaseModel):
     decision: Decision | None = None
     sentences_written: int = 0
     sentences_shown: int = 0
+    # Why an answer is partial (C4.2): the writer said a part is not in its passages, or it
+    # was cut off. Partial without it means more than half the sentences were dropped.
+    gap_reported: bool = False
     dropped: dict[str, int] = Field(default_factory=dict)  # the check that dropped it -> sentences
     support: dict[str, int] = Field(default_factory=dict)  # support verdict -> sentences
     references: tuple[str, ...] = ()  # "mantra_id|work_id"
@@ -225,6 +228,7 @@ class _Run:
     selected_ids: tuple[str, ...] = ()
     read_ids: tuple[str, ...] = ()
     written: list[Sentence] = field(default_factory=list)
+    gap_reported: bool = False
     dropped: Counter[str] = field(default_factory=Counter)
     _started: dict[str, float] = field(default_factory=dict)
 
@@ -277,6 +281,7 @@ class _Run:
             decision=decision,
             sentences_written=len(self.written),
             sentences_shown=len(shown),
+            gap_reported=self.gap_reported,
             dropped=dict(self.dropped),
             support=support_counts(self.written),
             references=tuple(f"{ref.mantra_id}|{ref.work_id}" for ref in references),
@@ -584,6 +589,7 @@ async def _answer(
             task.cancel()
     yield run.stage("write", "done", len(run.written))
 
+    run.gap_reported = gap
     outcome = decide(
         can_answer=True,
         sentences=run.written,
@@ -725,6 +731,7 @@ async def _deep(
         reason = rules.dropped_by(item.sentence)
         if reason is not None:
             run.dropped[reason] += 1
+    run.gap_reported = gap
     outcome = decide(
         can_answer=not written.not_in_passages,
         sentences=[item.sentence for item in sentences],
