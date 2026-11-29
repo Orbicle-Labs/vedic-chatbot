@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import pytest
 
-from vedic.answer.checks import check_sentence, decide, passes
+from vedic.answer.checks import check_sentence, cites_what_it_names, decide, passes
 from vedic.answer.replies import fixed_reply
+from vedic.answer.understand import ReferenceFinder, References
 from vedic.answer.writer import documents_for
 from vedic.contracts.models import (
     Citation,
@@ -109,3 +110,60 @@ def test_fixed_replies_follow_language_and_script() -> None:
     assert fixed_reply("not_found", "hi", "Deva").endswith("।")
     assert fixed_reply("not_found", "hi", "Latn").isascii()
     assert fixed_reply("not_found", "gu", "Gujr") == fixed_reply("not_found", "en", "Latn")
+
+
+# D-54: a sentence that names a mantra it does not cite is dropped.
+
+
+def finder(table: dict[str, tuple[str, ...]]) -> ReferenceFinder:
+    """A fake finder: each key found in the text is one reference with those mantra IDs."""
+
+    def find(text: str) -> References:
+        groups = tuple(ids for name, ids in table.items() if name in text)
+        flat = tuple(dict.fromkeys(i for group in groups for i in group))
+        return References(mantra_ids=flat, spans=tuple((0, 1) for _ in groups), groups=groups)
+
+    return find
+
+
+FIND = finder(
+    {
+        "Rigveda 1.1.1": ("rig/1/1/1",),
+        "Rigveda 1.1.2": ("rig/1/1/2",),
+        "Rigveda 1.1": ("rig/1/1/1", "rig/1/1/2", "rig/1/1/3"),  # a hymn
+        "Rigveda 9.999.9": (),  # does not resolve
+        "ऋ० १.१.२": ("rig/1/1/2",),
+    }
+)
+
+
+def naming(text: str, cited_text: str = "वह मार्ग दिखाता है।") -> Sentence:
+    citation = Citation(passage_id="p1", cited_text=cited_text, start_block=1, end_block=2)
+    return Sentence(text=text, citations=[citation])
+
+
+@pytest.mark.parametrize(
+    ("text", "kept"),
+    [
+        ("Rigveda 1.1.1 says it shows the way.", True),  # the cited passage's own mantra
+        ("It shows the way.", True),  # names no mantra
+        ("Rigveda 1.1.2 says it shows the way.", False),  # names a mantra it does not cite
+        ("Hymn Rigveda 1.1 says it shows the way.", True),  # a hymn holding the cited mantra
+        ("Rigveda 9.999.9 says it shows the way.", True),  # resolves to no mantra
+    ],
+)
+def test_a_sentence_that_names_a_mantra_it_does_not_cite_is_dropped(text: str, kept: bool) -> None:
+    assert cites_what_it_names(naming(text), SELECTED, FIND) is kept
+
+
+def test_a_mantra_named_inside_the_cited_text_counts_as_cited() -> None:
+    sentence = naming("As in Rigveda 1.1.2, it shows the way.", cited_text="ऋ० १.१.२ वह")
+    assert cites_what_it_names(sentence, SELECTED, FIND)
+
+
+def test_a_finder_without_groups_counts_every_named_mantra_on_its_own() -> None:
+    def flat(text: str) -> References:
+        return References(mantra_ids=("rig/1/1/1", "rig/1/1/2") if "both" in text else ())
+
+    assert not cites_what_it_names(naming("Name both."), SELECTED, flat)
+    assert cites_what_it_names(naming("Name none."), SELECTED, flat)

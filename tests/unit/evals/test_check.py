@@ -1,0 +1,222 @@
+"""`check-v0` (task D2.10): true points from a run's sentences, broken copies made by code, the
+sheet for people, and the report. Invented sentences and passages; the support check is a fake."""
+
+from __future__ import annotations
+
+import csv
+import json
+from collections.abc import Mapping
+from pathlib import Path
+
+import pytest
+from typer.testing import CliRunner
+
+from vedic.contracts.models import Citation, Sentence, SentenceChecks, Support
+from vedic.evals import check, cli, runner
+from vedic.evals import judge as judging
+
+app_runner = CliRunner()
+# As on GitHub's runner: colour on and a narrow screen, where Typer's usage box would colour
+# and wrap an error. Every message a test reads must come through as plain text.
+GITHUB_LIKE = {"FORCE_COLOR": "1", "COLUMNS": "60", "TERM": "xterm-256color"}
+
+
+def sentence(text: str, passage: str, ok: bool = True) -> Sentence:
+    return Sentence(
+        text=text,
+        citations=[
+            Citation(
+                passage_id=passage,
+                cited_text=f"Invented text of {passage}.",
+                start_block=0,
+                end_block=1,
+            )
+        ],
+        checks=SentenceChecks(id_ok=ok, span_ok=ok, support=Support.SUPPORTED),
+    )
+
+
+def answers() -> list[runner.Answered]:
+    return [
+        runner.Answered(
+            qid="q1",
+            request_id="r1",
+            decision="answered",
+            sentences=(
+                sentence("The invented sage praises the river.", "p1"),
+                sentence("A sentence that failed its quote check.", "p2", ok=False),
+                Sentence(text="A sentence with no citation."),
+            ),
+        ),
+        runner.Answered(
+            qid="q2",
+            request_id="r2",
+            decision="answered",
+            sentences=(
+                sentence("The invented commentator explains the fire.", "p3"),
+                sentence("The invented hymn names three worlds.", "p4"),
+            ),
+        ),
+        runner.Answered(qid="q3", request_id="r3", decision="declined"),
+    ]
+
+
+TITLES = {"p1": "Invented work A", "p3": "Invented work B", "p4": "Invented work B"}
+
+
+def test_true_points_are_the_checked_sentences_with_a_citation_and_lose_their_verdict() -> None:
+    points = check.true_points("run1", answers(), TITLES)
+    assert [p.pid for p in points] == ["q1.1", "q2.1", "q2.2"]
+    assert all(p.how == "as_written" and p.expected == "supported" for p in points)
+    assert all(p.sentence.checks.support == Support.NOT_CHECKED for p in points)
+    assert points[0].titles == {"p1": "Invented work A"}
+
+
+def test_each_true_point_gets_one_broken_copy_from_another_question() -> None:
+    truths = check.true_points("run1", answers(), TITLES)
+    broken = check.broken_points(truths)
+    assert sorted(p.source_pid for p in broken) == ["q1.1", "q2.1", "q2.2"]
+    by_pid = {p.pid: p for p in truths}
+    for point in broken:
+        source = by_pid[point.source_pid]
+        assert point.expected == "not_supported" and point.qid == source.qid
+        if point.how == "other_passage":
+            assert point.sentence.text == source.sentence.text
+            cited = point.sentence.citations[0].passage_id
+            assert cited != source.sentence.citations[0].passage_id
+            assert point.titles == {cited: TITLES[cited]}
+        else:
+            assert point.how == "other_sentence"
+            assert point.sentence.citations == source.sentence.citations
+            assert point.sentence.text != source.sentence.text
+    assert check.build("run1", answers(), TITLES) == check.build("run1", answers(), TITLES)
+
+
+def test_points_of_one_question_only_cannot_be_broken() -> None:
+    truths = check.true_points("run1", answers()[:1], TITLES)
+    assert check.broken_points(truths) == []
+
+
+def test_the_report_counts_true_points_passed_and_broken_points_caught() -> None:
+    results = [
+        check.Checked(pid="a", how="as_written", expected="supported", verdict="supported"),
+        check.Checked(pid="b", how="as_written", expected="supported", verdict="partly"),
+        check.Checked(
+            pid="c", how="other_passage", expected="not_supported", verdict="not_supported"
+        ),
+        check.Checked(pid="d", how="other_sentence", expected="not_supported", verdict="partly"),
+        check.Checked(
+            pid="e", how="other_sentence", expected="not_supported", verdict="not_checked"
+        ),
+    ]
+    body = check.report(results)
+    assert body["true_passed"] == 0.5 and body["broken_caught"] == 1.0
+    assert body["met"] is False
+    assert body["not_checked"] == ["e"] and body["wrong"] == ["b"]
+    assert body["by_how"]["other_sentence"]["verdicts"] == {"partly": 1}
+
+
+async def fake_checker(text: Sentence, titles: Mapping[str, str]) -> Support:
+    """Supported when the sentence names the work it cites, as an invented rule."""
+    work = next(iter(titles.values()), "")
+    return Support.SUPPORTED if work[-1:] in text.text else Support.NOT_SUPPORTED
+
+
+async def test_every_point_is_checked_in_order() -> None:
+    points = check.build("run1", answers(), TITLES)
+    results = await check.check_points(points, fake_checker, at_once=2)
+    assert [r.pid for r in results] == [p.pid for p in points]
+
+
+def test_people_confirm_points_on_a_sheet(tmp_path: Path) -> None:
+    points = check.build("run1", answers(), TITLES)
+    path = tmp_path / "sheet.csv"
+    check.write_sheet(points, path)
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    assert [row["pid"] for row in rows] == [p.pid for p in points]
+    rows[0]["confirmed"] = "yes"
+    rows[1]["confirmed"] = "no"
+    rows[2]["confirmed"] = "perhaps"
+    with path.open("w", encoding="utf-8-sig", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=check.SHEET_COLUMNS)
+        writer.writeheader()
+        writer.writerows(rows)
+    assert check.read_confirmed(path) == {points[0].pid: True, points[1].pid: False}
+
+
+# ---------------------------------------------------------------- vedic eval
+
+
+@pytest.fixture
+def live_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
+    """A finished run that is not invented, with invented answers, all in tmp_path."""
+    monkeypatch.setattr(runner, "runs_dir", lambda: tmp_path / "runs")
+    monkeypatch.setattr(check, "set_dir", lambda: tmp_path / "check-v0")
+    monkeypatch.setattr(
+        judging,
+        "library_sources",
+        lambda ids: {
+            p: judging.Source(passage_id=p, title=TITLES.get(p, ""), text="") for p in ids
+        },
+    )
+    folder = tmp_path / "runs" / "live1"
+    info = runner.RunInfo(
+        run_id="live1",
+        question_set="smoke",
+        set_path="smoke.jsonl",
+        pipeline="p",
+        scope="mini",
+        invented=False,
+        mode="live",
+        started="2026-11-29T00:00:00+00:00",
+        git="g",
+        config_sha="c",
+        n_questions=3,
+    )
+    runner.write_info(info, folder)
+    (folder / "answers.jsonl").write_text(
+        "".join(a.model_dump_json() + "\n" for a in answers()), encoding="utf-8"
+    )
+    return "live1"
+
+
+def test_check_build_writes_the_points_and_the_sheet_once(live_run: str, tmp_path: Path) -> None:
+    result = app_runner.invoke(
+        cli.app, ["check-build", "--run", live_run, "--max-usd", "0"], env=GITHUB_LIKE
+    )
+    assert result.exit_code == 0, result.output
+    assert "6 points from run live1" in result.output
+    assert (tmp_path / "check-v0" / check.SHEET_FILE).is_file()
+    again = app_runner.invoke(
+        cli.app, ["check-build", "--run", live_run, "--max-usd", "0"], env=GITHUB_LIKE
+    )
+    assert again.exit_code == 2 and "already there" in again.output
+
+
+def test_check_at_max_usd_0_in_live_mode_prints_its_estimate_only(
+    live_run: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app_runner.invoke(
+        cli.app, ["check-build", "--run", live_run, "--max-usd", "0"], env=GITHUB_LIKE
+    )
+    monkeypatch.setenv("VEDIC_LLM_MODE", "live")
+    result = app_runner.invoke(cli.app, ["check", "--max-usd", "0"], env=GITHUB_LIKE)
+    assert result.exit_code == 0, result.output
+    assert "Items: 6 points" in result.output and "the estimate only" in result.output
+
+
+def test_check_in_replay_mode_writes_a_report_of_ids_only(
+    live_run: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app_runner.invoke(
+        cli.app, ["check-build", "--run", live_run, "--max-usd", "0"], env=GITHUB_LIKE
+    )
+    monkeypatch.setenv("VEDIC_LLM_MODE", "replay")
+    monkeypatch.setattr(cli, "_support_verdict", fake_checker)
+    result = app_runner.invoke(cli.app, ["check", "--max-usd", "0"], env=GITHUB_LIKE)
+    assert result.exit_code == 0, result.output
+    [path] = (tmp_path / "check").glob("*.json")  # beside the runs folder
+    body = json.loads(path.read_text(encoding="utf-8"))
+    assert body["n"] == 6 and body["mode"] == "replay"
+    assert "Invented" not in path.read_text(encoding="utf-8")

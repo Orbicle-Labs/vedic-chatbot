@@ -12,6 +12,7 @@ import pytest
 from pydantic import BaseModel, ValidationError
 
 from vedic.answer.understand import (
+    CODE_ROUTES,
     PROMPT,
     ROLE,
     CodeFacts,
@@ -81,7 +82,7 @@ def test_output_shape_is_closed_and_every_field_required() -> None:
 
 def test_model_cannot_choose_a_route_that_code_decides() -> None:
     routes = set(sent_schema(UnderstandOut)["properties"]["route"]["enum"])
-    assert routes == {route.value for route in Route} - {"reference", "unsafe"}
+    assert routes == {route.value for route in Route} - {route.value for route in CODE_ROUTES}
     with pytest.raises(ValidationError):
         out(route="reference")
 

@@ -6,6 +6,13 @@
     uv run vedic eval judge --run <run> --max-usd 1
     uv run vedic eval sheet --run <run> --max-usd 0
     uv run vedic eval agree --run <run> --sheet <marked sheet> --max-usd 0
+    uv run vedic eval human-pack --max-usd 0
+    uv run vedic eval human-load --max-usd 0
+    uv run vedic eval run --set human-v0 --held-out human-v0 --max-usd 1
+
+`human-pack` and `human-load` make the set that people write (task D2.8, vedic.evals.human).
+A run of `human-v0` leaves its held-out part out. Only `--held-out human-v0` runs that part, and
+each such run is logged beside the set.
 
 `judge` sends a run's answers to the judge as one batch and keeps its ID in the run folder:
 when the batch has not ended within --wait-min, run the same command again later; it resumes
@@ -33,15 +40,17 @@ import sys
 from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, NoReturn
 
 import typer
 
 from vedic.api.demo import invented_pipeline
+from vedic.contracts.models import Sentence, Support
 from vedic.core.config import CONFIG_DIR
+from vedic.evals import check, exact, human, runner
 from vedic.evals import judge as judging
-from vedic.evals import runner
-from vedic.evals.regression import MAPPED_FILE, SMOKE_FILE, RegressionQuestion, load_questions
+from vedic.evals.human import HumanQuestion
+from vedic.evals.regression import MAPPED_FILE, SMOKE_FILE, load_questions
 from vedic.evals.score import Ranked
 from vedic.llm import ledger, recording
 from vedic.ops.audit import versions
@@ -65,11 +74,57 @@ MaxUsd = Annotated[
 ]
 
 
+def refuse(message: str) -> NoReturn:
+    """End the command with exit code 2 and a plain line. Typer's usage box would wrap the
+    message and colour it, so a script or a test could not read it."""
+    typer.echo(f"Refused: {message}.")
+    raise typer.Exit(2)
+
+
 def set_path(name: str) -> Path:
-    path = SETS.get(name) or Path(name)
+    path = human.questions_path() if name == human.SET_NAME else SETS.get(name) or Path(name)
     if not path.is_file():
-        raise typer.BadParameter(f"no question set {name!r}: smoke, regression360 or a file")
+        refuse(f"no question set {name!r}: smoke, regression360, {human.SET_NAME} or a file")
     return path
+
+
+def load_set(path: Path, part: human.Part | None = None) -> list[runner.SetQuestion]:
+    """The questions of a set file. For a set with a held-out part, `part` picks one part;
+    None gives both, to look up the questions of a run that is already done."""
+    if human.is_human_set(path):
+        return list(human.load_set(path, part))
+    return list(load_questions(path))
+
+
+def _same_text(questions: Sequence[runner.SetQuestion], invented: bool) -> runner.SameText:
+    """The same-text mantras of what people expected. Without them a twin is a miss."""
+    if invented or not any(isinstance(q, HumanQuestion) for q in questions):
+        return {}
+    try:
+        return runner.same_text_for(questions)
+    except Exception as error:  # session A's table is not there: score without twins
+        typer.echo(f"Same-text lookup failed ({type(error).__name__}): twins count as misses.")
+        return {}
+
+
+def _pick_part(path: Path, set_name: str, held_out: str) -> tuple[list[runner.SetQuestion], str]:
+    """The questions a run may use, and the part. The held-out part runs only when --held-out
+    names the set; every other run of the set leaves it out."""
+    if not human.is_human_set(path):
+        if held_out:
+            refuse(f"{set_name} has no held-out part")
+        return load_set(path), "all"
+    if held_out:
+        if held_out != set_name:
+            refuse(f"--held-out must name the set itself: --held-out {set_name}")
+        return load_set(path, "held_out"), "held_out"
+    left_out = len(human.load_set(path, "held_out"))
+    if left_out:
+        typer.echo(
+            f"{left_out} held-out questions left out. They run once, before the freeze, "
+            f"with --held-out {set_name}."
+        )
+    return load_set(path, "open"), "open"
 
 
 def _can_type() -> bool:
@@ -144,9 +199,17 @@ def _show(row: Mapping[str, Any]) -> None:
 @app.command()
 def run(
     set_name: Annotated[
-        str, typer.Option("--set", help="smoke, regression360, or the path of a .jsonl set.")
+        str,
+        typer.Option("--set", help="smoke, regression360, human-v0, or the path of a .jsonl set."),
     ],
     max_usd: MaxUsd = None,
+    held_out: Annotated[
+        str,
+        typer.Option(
+            "--held-out",
+            help="Run the set's held-out part: name the set again. Once, before the freeze.",
+        ),
+    ] = "",
     pipeline: Annotated[Path, typer.Option(help="The pipeline settings.")] = PIPELINE_CONFIG,
     scope: Annotated[str, typer.Option(help="The library: mini or full.")] = "mini",
     invented: Annotated[
@@ -162,9 +225,9 @@ def run(
 ) -> None:
     """Run a question set through the pipeline: a trace per question and the measures."""
     if history and invented:
-        raise typer.BadParameter("an invented run never goes into evals/history.csv")
+        refuse("an invented run never goes into evals/history.csv")
     path = set_path(set_name)
-    questions: list[RegressionQuestion] = load_questions(path)
+    questions, part = _pick_part(path, set_name, held_out)
     if limit:
         questions = questions[:limit]
     mode = recording.current_mode()
@@ -188,10 +251,29 @@ def run(
     folder = runner.runs_dir() / name
     version = versions()
     started = ledger.now_utc()
+    if part == "held_out":
+        before = human.uses(path.parent)
+        if before:
+            typer.echo(f"The held-out part was used {len(before)} times before this run:")
+            for use in before:
+                typer.echo(f"  {use.get('logged')}  run {use.get('run_id')}")
+        logged = human.log_use(
+            path.parent,
+            {
+                "run_id": name,
+                "set": set_name,
+                "n_questions": len(questions),
+                "invented": invented,
+                "mode": mode,
+                "git": version["git"],
+            },
+        )
+        typer.echo(f"This use of the held-out part is logged in {logged}")
     info = runner.RunInfo(
         run_id=name,
         question_set=set_name,
         set_path=str(path.resolve()),
+        part=part,
         pipeline="invented" if invented else str(pipeline),
         scope="none" if invented else scope,
         invented=invented,
@@ -214,16 +296,18 @@ def run(
     stopped = len(traces) < len(questions)
     note = f"stopped at the ceiling after {len(traces)} of {len(questions)}" if stopped else ""
     found = _found(traces, invented, folder)
+    same_text = _same_text(questions, invented)
     row = runner.summarize(
         questions,
         traces,
         found,
         run_id=name,
-        set_name=set_name,
+        set_name=set_name if part != "held_out" else f"{set_name}:held_out",
         library=library,
-        notes="; ".join(part for part in (notes, note) if part),
+        notes="; ".join(piece for piece in (notes, note) if piece),
+        same_text=same_text,
     )
-    split = runner.breakdown(questions, traces, found)
+    split = runner.breakdown(questions, traces, found, same_text)
     runner.write_summary(row, split, folder)
     typer.echo(f"Run {name}: {len(traces)} traces in {folder}")
     if stopped:
@@ -243,14 +327,16 @@ def compare(
     """Compare two runs of the same set, question by question. Costs nothing."""
     old_info, new_info = runner.load_info(base), runner.load_info(new)
     if Path(old_info.set_path).name != Path(new_info.set_path).name:
-        raise typer.BadParameter("the two runs answered different question sets")
-    questions = load_questions(Path(new_info.set_path))
+        refuse("the two runs answered different question sets")
+    if old_info.part != new_info.part:
+        refuse("the two runs used different parts of the set")
+    questions = load_set(Path(new_info.set_path))
     _estimate(len(questions), 0, 0.0, "reads two runs' traces, no model call")
     approve(0.0, max_usd, cannot_spend=True)
     old, now = runner.load_traces(base), runner.load_traces(new)
     invented = old_info.invented or new_info.invented
     found = _found([*old, *now], invented, runner.runs_dir() / new)
-    rows = runner.compare_runs(questions, old, now, found)
+    rows = runner.compare_runs(questions, old, now, found, _same_text(questions, invented))
     typer.echo(f"Base {base}  ->  new {new}")
     typer.echo(f"  {'measure':<20} {'n':>4} {'base':>7} {'new':>7} {'wins':>5} {'loses':>5}  p")
     for c in rows:
@@ -268,15 +354,16 @@ def compare(
 
 def _cases(run_id: str) -> list[judging.Case]:
     """A run's answers with their questions. Every question of regression360 and smoke was
-    written from a passage, so it is answerable. The scholars' sets will carry their own flag."""
+    written from a passage, so it is answerable. A set that people wrote carries its own flag."""
     info = runner.load_info(run_id)
     if info.invented:
-        raise typer.BadParameter("an invented run cites no library passage: nothing to judge")
-    questions = {q.qid: q for q in load_questions(Path(info.set_path))}
+        refuse("an invented run cites no library passage: nothing to judge")
+    questions = {q.qid: q for q in load_set(Path(info.set_path))}
     return [
         judging.Case(
             qid=a.qid,
             question=questions[a.qid].question,
+            answerable=q.answerable if isinstance(q := questions[a.qid], HumanQuestion) else True,
             decision=a.decision,
             sentences=a.sentences,
         )
@@ -386,3 +473,204 @@ def agree(
     typer.echo(f"Judge: {judging.judge_name(result)}")
     for pair, count in result.differences.items():
         typer.echo(f"  {pair}: {count}")
+
+
+# ---------------------------------------------------------------- human-v0 (task D2.8)
+
+
+@app.command("human-pack")
+def human_pack(
+    max_usd: MaxUsd = None,
+    rows: Annotated[int, typer.Option(min=1, help="Rows on the blank sheet.")] = human.BLANK_ROWS,
+) -> None:
+    """The blank human-v0 sheet and the writers' instructions, in ../vedic-local. Costs nothing."""
+    _estimate(rows, 0, 0.0, "writes a blank sheet and a page, no model call", "rows")
+    approve(0.0, max_usd, cannot_spend=True)
+    try:
+        written = human.write_pack(rows=rows)
+    except FileExistsError as error:
+        typer.echo(f"Not written: {error} is already there, and people may have filled it.")
+        raise typer.Exit(2) from error
+    for path in written:
+        typer.echo(f"Written: {path}")
+
+
+@app.command("human-load")
+def human_load(
+    max_usd: MaxUsd = None,
+    sheets: Annotated[
+        list[Path] | None,
+        typer.Option("--sheet", help="A filled sheet. Repeat for several. The pack's by default."),
+    ] = None,
+) -> None:
+    """Check the filled human-v0 sheets and write the set. Prints counts only. Costs nothing."""
+    paths = sheets or [human.set_dir() / human.SHEET_FILE]
+    _estimate(len(paths), 0, 0.0, "reads sheets and writes the set, no model call", "sheets")
+    approve(0.0, max_usd, cannot_spend=True)
+    try:
+        questions = human.read_sheet(paths)
+    except human.SheetError as error:
+        typer.echo(f"Not loaded: {len(error.problems)} problems.")
+        for problem in error.problems:
+            typer.echo(f"  {problem}")
+        raise typer.Exit(2) from error
+    if not questions:
+        typer.echo("Not loaded: no row has a question.")
+        raise typer.Exit(2)
+    target = human.write_set(questions)
+    typer.echo(f"Loaded {len(questions)} questions into {target}")
+    for name, tally in human.counts(questions).items():
+        typer.echo(f"  {name:<12} " + "  ".join(f"{k} {v}" for k, v in tally.items()))
+
+
+# ---------------------------------------------------------------- exact-v0 (task D2.9)
+
+
+@app.command("exact-build")
+def exact_build(max_usd: MaxUsd = None) -> None:
+    """Draw exact-v0 from the full library: references into Git, text items into ../vedic-local.
+    Reads session A's mantra table. Costs nothing."""
+    _estimate(0, 0, 0.0, "reads the mantra table and writes three files, no model call", "items")
+    approve(0.0, max_usd, cannot_spend=True)
+    facts = exact.read_facts()
+    written = exact.build(facts)
+    typer.echo(f"From {len(facts)} mantras:")
+    typer.echo(f"  reference {written['reference']:>5}  {exact.REFERENCES_FILE}")
+    typer.echo(f"  pasted    {written['pasted']:>5}  {exact.local_dir() / exact.PASTED_FILE}")
+    typer.echo(f"  lists     {written['lists']:>5}  {exact.local_dir() / exact.LISTS_FILE}")
+
+
+def _exact_items() -> list[exact.ExactItem]:
+    items = exact.load_items(exact.REFERENCES_FILE)
+    for name in (exact.PASTED_FILE, exact.LISTS_FILE):
+        path = exact.local_dir() / name
+        if path.is_file():
+            items.extend(exact.load_items(path))
+        else:
+            typer.echo(f"No {path}: run exact-build on a laptop with the library.")
+    return items
+
+
+@app.command("exact")
+def exact_run(
+    max_usd: MaxUsd = None,
+    scope: Annotated[str, typer.Option(help="The library: full, as every gate uses.")] = "full",
+) -> None:
+    """Run exact-v0 through the code paths: session B's reference parser and exact index, and
+    session A's list readers when they exist. No model call, no cost."""
+    items = _exact_items()
+    _estimate(len(items), 0, 0.0, "code paths only, no model call", "items")
+    approve(0.0, max_usd, cannot_spend=True)
+    if scope not in ("mini", "full"):
+        refuse("scope must be mini or full")
+    from vedic.search.build import exact_index  # session B's index of session A's table
+
+    index = exact_index("full" if scope == "full" else "mini")
+    results = exact.run_items(items, index, reader=None)
+    kinds = exact.report(results)
+    body: dict[str, Any] = {
+        "set": exact.SET_NAME,
+        "scope": scope,
+        "git": versions()["git"],
+        "kinds": kinds,
+        "results": [r.model_dump() for r in results],
+    }
+    path = runner.runs_dir().parent / "exact" / f"{runner.new_run_id(exact.SET_NAME)}.json"
+    exact.write_report(body, path)
+    typer.echo(f"exact-v0 on the {scope} library, {len(items)} items. Report: {path}")
+    for kind, values in kinds.items():
+        share = "-" if values["share"] is None else f"{values['share']:.4f}"
+        target = "" if values["target"] is None else f"  target {values['target']:.2f}"
+        met = {True: "  met", False: "  NOT MET", None: ""}[values["met"]]
+        waits = "" if values["checked"] else "  waits for session A's list readers (#55)"
+        typer.echo(
+            f"  {kind:<10} {values['checked']:>5} of {values['n']:<5} {share}{target}{met}{waits}"
+        )
+        if kind in ("reference", "pasted"):
+            for style, part in values["styles"].items():
+                if part["share"] < 1:
+                    typer.echo(f"      {style:<18} {part['n']:>4}  {part['share']:.4f}")
+
+
+# ---------------------------------------------------------------- check-v0 (task D2.10)
+
+
+@app.command("check-build")
+def check_build(
+    run: Annotated[str, typer.Option(help="A live run whose answers give the points.")],
+    max_usd: MaxUsd = None,
+) -> None:
+    """Points for check-v0 from a run's shown sentences, each with a broken copy, and the sheet
+    for people to confirm them. Reads session A's titles. Costs nothing."""
+    info = runner.load_info(run)
+    if info.invented:
+        refuse("an invented run cites no library passage: no points")
+    answers = runner.load_answers(run)
+    _estimate(
+        len(answers), 0, 0.0, "reads a run's answers and makes points, no model call", "answers"
+    )
+    approve(0.0, max_usd, cannot_spend=True)
+    path = check.set_dir() / check.POINTS_FILE
+    if path.exists():
+        typer.echo(f"Not written: {path} is already there, and people may have confirmed it.")
+        raise typer.Exit(2)
+    ids = sorted({c.passage_id for a in answers for s in a.sentences for c in s.citations})
+    titles = {p: source.title for p, source in judging.library_sources(ids).items()} if ids else {}
+    points = check.build(run, answers, titles)
+    if not points:
+        typer.echo(f"Not written: run {run} showed no checked sentence with a citation.")
+        raise typer.Exit(2)
+    check.write_points(points, path)
+    check.write_sheet(points, check.set_dir() / check.SHEET_FILE)
+    tally = {how: sum(p.how == how for p in points) for how in check.HOWS}
+    typer.echo(f"{len(points)} points from run {run} in {path}")
+    typer.echo("  " + "  ".join(f"{how} {n}" for how, n in tally.items()))
+    typer.echo(f"Sheet for people to confirm: {check.set_dir() / check.SHEET_FILE}")
+
+
+async def _support_verdict(sentence: Sentence, titles: Mapping[str, str]) -> Support:
+    """Session C's support check, with time enough to give its verdict."""
+    from vedic.answer.support import check_support
+
+    checked = await check_support(sentence, titles, time_limit_s=check.CHECK_TIME_S)
+    return checked.sentence.checks.support
+
+
+@app.command("check")
+def check_run(
+    max_usd: MaxUsd = None,
+    confirmed: Annotated[
+        Path | None,
+        typer.Option("--sheet", help="A sheet people marked: only points confirmed yes."),
+    ] = None,
+) -> None:
+    """Run session C's support check on every check-v0 point: how often the true points pass
+    and the broken ones are caught. One Haiku call per point."""
+    points = check.load_points(check.set_dir() / check.POINTS_FILE)
+    if confirmed is not None:
+        marks = check.read_confirmed(confirmed)
+        points = [p for p in points if marks.get(p.pid) is True]
+    mode = recording.current_mode()
+    cannot_spend = mode == "replay" or not points
+    usd = 0.0 if cannot_spend else len(points) * check.USD_PER_POINT
+    tokens = 0 if cannot_spend else len(points) * check.TOKENS_PER_POINT
+    _estimate(len(points), tokens, usd, f"session C's support check, mode {mode}", "points")
+    approve(usd, max_usd, cannot_spend=cannot_spend)
+    results = asyncio.run(check.check_points(points, _support_verdict))
+    body: dict[str, Any] = {
+        "set": check.SET_NAME,
+        "git": versions()["git"],
+        "mode": mode,
+        "confirmed_only": confirmed is not None,
+        **check.report(results),
+        "results": [r.model_dump() for r in results],
+    }
+    path = runner.runs_dir().parent / "check" / f"{runner.new_run_id(check.SET_NAME)}.json"
+    exact.write_report(body, path)
+    typer.echo(f"check-v0, {len(results)} points. Report: {path}")
+    for name in ("true_passed", "broken_caught"):
+        value = body[name]
+        typer.echo(
+            f"  {name:<14} {'-' if value is None else f'{value:.4f}'}  mark {check.MARK:.2f}"
+        )
+    typer.echo(f"  not checked    {len(body['not_checked'])}")

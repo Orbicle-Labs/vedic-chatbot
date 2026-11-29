@@ -1,0 +1,223 @@
+"""`exact-v0` (task D2.9): drawing the items, checking them against session B's exact index, and
+the report. Invented mantras with invented Devanagari syllables; no library, no model."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+from typer.testing import CliRunner
+
+from vedic.evals import cli, exact, runner
+from vedic.evals.exact import ExactItem, MantraFacts
+from vedic.search.exact import MantraText, MantraTextIndex
+
+app_runner = CliRunner()
+# As on GitHub's runner: colour on and a narrow screen, where Typer's usage box would colour
+# and wrap an error. Every message a test reads must come through as plain text.
+GITHUB_LIKE = {"FORCE_COLOR": "1", "COLUMNS": "60", "TERM": "xterm-256color"}
+
+SYLLABLES = "कखगघचछजझटठडढतथदधनपफबभमयरलवशसह"
+
+
+def invented_text(seed: int, words: int = 6) -> str:
+    """Invented Devanagari words, different for every seed."""
+    out = []
+    for w in range(words):
+        letters = [SYLLABLES[(seed * 7 + w * 3 + i * 5) % len(SYLLABLES)] for i in range(4)]
+        out.append("".join(letters))
+    return " ".join(out) + " ।"
+
+
+def facts() -> list[MantraFacts]:
+    ids = [
+        *(f"rig/1/{s}/{m}" for s in (1, 2) for m in (1, 2, 3)),
+        "sama/1",
+        "sama/2",
+        "yajur/1/1",
+        "yajur/1/2",
+        "atharva/1/1/0/1",
+        "atharva/1/1/0/2",
+        "atharva/15/1/1/1",
+    ]
+    rows = []
+    for n, mantra_id in enumerate(ids):
+        text = invented_text(n)
+        rows.append(
+            MantraFacts(
+                mantra_id=mantra_id,
+                text=text,
+                text_accented=text,
+                pada=text.replace(" ", " । ", 1),
+                deity="कलप, खगम" if n % 2 else "कलप",
+                seer="तथद" if n < 4 else "पफब",
+                metre="मयर",
+            )
+        )
+    # sama/2 repeats rig/1/1/1's text: a same-text twin
+    rows[7] = rows[7].model_copy(
+        update={"text": rows[0].text, "text_accented": rows[0].text, "pada": rows[0].pada}
+    )
+    return rows
+
+
+def index_of(rows: list[MantraFacts]) -> MantraTextIndex:
+    return MantraTextIndex(MantraText(r.mantra_id, r.text, r.pada) for r in rows)
+
+
+# ---------------------------------------------------------------- references
+
+
+def test_a_typed_reference_leaves_out_an_atharvaveda_paryaya_of_zero() -> None:
+    assert exact.typed_numbers("atharva/1/1/0/2") == (1, 1, 2)
+    assert exact.typed_numbers("atharva/15/1/1/1") == (15, 1, 1, 1)
+    assert exact.typed_numbers("rig/10/129/1") == (10, 129, 1)
+
+
+def test_the_styles_write_a_reference_as_people_type_it() -> None:
+    styles = exact.reference_styles("rig", (1, 2, 3))
+    assert styles["abbr"] == ("en", "What does RV 1.2.3 say?")
+    assert styles["hindi_digits"] == ("hi", "ऋग्वेद १.२.३ का अर्थ क्या है?")
+    assert styles["hindi_ke_ka"] == ("hi", "ऋग्वेद के मंडल १ के सूक्त २ का मंत्र ३ क्या कहता है?")
+    assert styles["roman_hindi"] == ("hi_roman", "rigved mandal 1 sukt 2 mantra 3 ka arth kya hai?")
+    assert "hindi_ke_ka" not in exact.reference_styles("sama", (12,))
+
+
+def test_session_bs_index_reaches_the_mantra_of_the_main_styles() -> None:
+    rows = facts()
+    index = index_of(rows)
+    items = exact.reference_items([r.mantra_id for r in rows])
+    results = {(i.style, i.expected): exact.check_reference(i, index) for i in items}
+    for style in ("abbr", "name", "labels_en", "hindi_digits", "hindi_labels"):
+        assert results[(style, ("atharva/1/1/0/2",))].right, style
+        assert results[(style, ("rig/1/2/3",))].right, style
+
+
+def test_reference_items_hold_every_veda_and_whole_hymns_and_are_drawn_the_same_way_twice() -> None:
+    ids = [r.mantra_id for r in facts()]
+    items = exact.reference_items(ids)
+    assert items == exact.reference_items(list(reversed(ids)))
+    single = {i.expected[0].split("/")[0] for i in items if len(i.expected) == 1}
+    assert single == {"rig", "sama", "yajur", "atharva"}
+    hymn = [i for i in items if i.style == "hymn_abbr" and i.expected[0].startswith("rig/1/2/")]
+    assert hymn and hymn[0].expected == ("rig/1/2/1", "rig/1/2/2", "rig/1/2/3")
+    assert hymn[0].text == "What does RV 1.2 say?"
+    assert [i.iid for i in items[:2]] == ["r0001", "r0002"]
+
+
+# ---------------------------------------------------------------- pasted text and lists
+
+
+def test_pasted_text_finds_its_mantra_first_or_the_same_text_elsewhere() -> None:
+    rows = facts()
+    index = index_of(rows)
+    items = exact.pasted_items(rows)
+    assert {i.style for i in items} == {"plain", "accented", "pada", "with_question"}
+    results = exact.run_items(items, index)
+    assert all(r.right for r in results), [r for r in results if not r.right]
+    twin = next(r for r, i in zip(results, items, strict=True) if i.expected == ("sama/2",))
+    assert twin.first == "rig/1/1/1"  # the same text, found first in the Rigveda
+
+
+def test_a_pasted_pada_text_expects_every_mantra_with_the_same_pada_text() -> None:
+    rows = facts()
+    rows[9] = rows[9].model_copy(update={"pada": rows[8].pada})  # yajur/1/2 shares yajur/1/1's
+    index = index_of(rows)
+    items = [i for i in exact.pasted_items(rows) if i.style == "pada"]
+    shared = next(i for i in items if i.expected[0] == "yajur/1/2")
+    assert shared.expected == ("yajur/1/2", "yajur/1/1")
+    result = exact.check_pasted(shared, index)
+    assert result.right and result.first == "yajur/1/1"
+    own = next(i for i in items if i.expected[0] == "rig/1/2/1")
+    assert own.expected == ("rig/1/2/1",)
+
+
+def test_a_list_holds_every_mantra_whose_field_names_it_exactly() -> None:
+    items = exact.list_items(facts())
+    deity = {i.name: i for i in items if i.kind == "deity"}
+    assert set(deity) == {"कलप", "खगम"}
+    assert len(deity["कलप"].expected) == 12  # all but atharva/15/1/1/1: kanda 15 is shifted
+    assert deity["खगम"].expected[0] == "rig/1/1/2"
+    seer = {i.name: i.expected for i in items if i.kind == "seer"}
+    assert seer["तथद"] == ("rig/1/1/1", "rig/1/1/2", "rig/1/1/3", "rig/1/2/1")
+    assert all(2 <= len(i.expected) <= exact.WORD_MAX_MANTRAS for i in items if i.kind == "word")
+
+
+def test_lists_leave_out_the_atharvaveda_kandas_whose_name_cells_are_shifted() -> None:
+    rows = [
+        *facts(),
+        MantraFacts(mantra_id="atharva/14/1/1", deity="कलप", seer="घङच", metre="मयर"),
+        MantraFacts(mantra_id="atharva/20/1/1", deity="कलप"),
+    ]
+    items = exact.list_items(rows)
+    deity = {i.name: i.expected for i in items if i.kind == "deity"}
+    assert "atharva/14/1/1" not in deity["कलप"]
+    assert "atharva/20/1/1" in deity["कलप"]
+    assert "घङच" not in {i.name for i in items if i.kind == "seer"}
+
+
+def test_a_list_is_right_when_every_expected_mantra_comes_in_order() -> None:
+    item = ExactItem(
+        iid="l1",
+        kind="deity",
+        style="stored_name",
+        language="hi",
+        text="?",
+        expected=("rig/1/1/1", "sama/2"),
+        name="कलप",
+    )
+    assert exact.check_list(item, None).right is None
+    more = exact.check_list(item, lambda kind, name: ["rig/1/1/1", "rig/1/1/2", "sama/2"])
+    assert more.right and more.extra == 1
+    turned = exact.check_list(item, lambda kind, name: ["sama/2", "rig/1/1/1"])
+    assert not turned.right
+    short = exact.check_list(item, lambda kind, name: ["rig/1/1/1"])
+    assert not short.right and short.missing == 1
+
+
+def test_the_report_gives_each_kind_against_its_target_and_the_failed_ids() -> None:
+    results = [
+        exact.Result(iid="r1", kind="reference", style="abbr", right=True),
+        exact.Result(iid="r2", kind="reference", style="iast", right=False),
+        exact.Result(iid="p1", kind="pasted", style="plain", right=True),
+        exact.Result(iid="l1", kind="deity", style="stored_name", right=None),
+    ]
+    kinds = exact.report(results)
+    assert kinds["reference"]["share"] == 0.5 and kinds["reference"]["met"] is False
+    assert kinds["reference"]["failed"] == ["r2"]
+    assert kinds["reference"]["styles"]["iast"] == {"n": 1, "share": 0.0}
+    assert kinds["pasted"]["met"] is True
+    assert kinds["deity"]["checked"] == 0 and kinds["deity"]["share"] is None
+
+
+# ---------------------------------------------------------------- vedic eval exact
+
+
+@pytest.fixture
+def built(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[MantraFacts]:
+    rows = facts()
+    monkeypatch.setattr(exact, "REFERENCES_FILE", tmp_path / "exact_v0_references.jsonl")
+    monkeypatch.setattr(exact, "local_dir", lambda: tmp_path / "exact-v0")
+    monkeypatch.setattr(runner, "runs_dir", lambda: tmp_path / "reports" / "runs")
+    monkeypatch.setattr(exact, "read_facts", lambda engine=None: rows)
+    import vedic.search.build as search_build
+
+    monkeypatch.setattr(search_build, "exact_index", lambda scope: index_of(rows))
+    return rows
+
+
+def test_exact_build_and_run_need_no_model_and_write_a_report_of_ids_only(
+    built: list[MantraFacts], tmp_path: Path
+) -> None:
+    result = app_runner.invoke(cli.app, ["exact-build", "--max-usd", "0"], env=GITHUB_LIKE)
+    assert result.exit_code == 0, result.output
+    assert "From 13 mantras" in result.output
+    result = app_runner.invoke(cli.app, ["exact", "--max-usd", "0"], env=GITHUB_LIKE)
+    assert result.exit_code == 0, result.output
+    assert "pasted" in result.output and "target 0.95" in result.output
+    assert "waits for session A's list readers (#55)" in result.output
+    [path] = (tmp_path / "reports" / "exact").glob("*.json")
+    body = json.loads(path.read_text(encoding="utf-8"))
+    assert body["kinds"]["pasted"]["share"] == 1.0
+    assert not any(ch in path.read_text(encoding="utf-8") for ch in SYLLABLES)

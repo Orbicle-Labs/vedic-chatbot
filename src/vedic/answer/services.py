@@ -14,6 +14,7 @@ from collections.abc import Sequence
 
 from sqlalchemy import Engine
 
+from vedic.answer.family import ReadSettings
 from vedic.answer.pipeline import Services
 from vedic.answer.references import WorkNames
 from vedic.answer.understand import reference_finder
@@ -62,7 +63,8 @@ def db_works(work_ids: Sequence[str], engine: Engine | None = None) -> dict[str,
 
 async def build_services(scope: Scope) -> Services:
     """Session B's retriever and selector, the reference finder over the mantra table, the
-    works table and the library, for one scope ("mini" or "full")."""
+    works table, the library, and the read settings of config/pipeline.yaml, for one scope
+    ("mini" or "full")."""
     search = await build_search(scope)
     index = await asyncio.to_thread(exact_index, scope)
     return Services(
@@ -71,4 +73,5 @@ async def build_services(scope: Scope) -> Services:
         works=db_works,
         find_references=reference_finder(index),
         library=DbLibrary(scope),
+        read=ReadSettings.from_pipeline(),
     )

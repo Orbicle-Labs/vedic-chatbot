@@ -10,8 +10,8 @@ from __future__ import annotations
 
 import asyncio
 import time
-from collections import deque
-from collections.abc import AsyncIterator, Callable, Mapping, Sequence
+from collections import Counter, deque
+from collections.abc import AsyncIterator, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -19,7 +19,13 @@ import structlog
 from pydantic import BaseModel, ConfigDict, Field
 
 from vedic.answer.approved import ApprovedStore, find_approved
-from vedic.answer.checks import check_sentence, decide, passes
+from vedic.answer.checks import (
+    DROPPED_SUPPORT,
+    check_sentence,
+    cites_what_it_names,
+    decide,
+)
+from vedic.answer.family import ReadSettings, with_family
 from vedic.answer.language import language_ok, small_talk, talk_language
 from vedic.answer.paths import FROM_NAMED_MANTRAS, Library, coverage_text, named_pool
 from vedic.answer.references import (
@@ -61,8 +67,9 @@ class Services:
     selector: Selector
     works: WorksLookup
     find_references: ReferenceFinder = no_references
-    library: Library | None = None  # for the special paths (C2.5); None: search only
+    library: Library | None = None  # special paths (C2.5) and families (D-56); None: neither
     approved: ApprovedStore | None = None  # approved answers (C2.3); None: none served
+    read: ReadSettings = field(default_factory=ReadSettings)  # the family the writer reads
 
 
 class AskRecord(BaseModel):
@@ -79,9 +86,11 @@ class AskRecord(BaseModel):
     forms: tuple[str, ...] = ()
     candidate_ids: tuple[str, ...] = ()
     selected_ids: tuple[str, ...] = ()
+    read_ids: tuple[str, ...] = ()  # what the writer read: the selected passages and brothers
     decision: Decision | None = None
     sentences_written: int = 0
     sentences_shown: int = 0
+    dropped: dict[str, int] = Field(default_factory=dict)  # the check that dropped it -> sentences
     support: dict[str, int] = Field(default_factory=dict)  # support verdict -> sentences
     references: tuple[str, ...] = ()  # "mantra_id|work_id"
     call_ids: tuple[str, ...] = ()
@@ -121,7 +130,9 @@ class _Run:
     stage_ms: dict[str, int] = field(default_factory=dict)
     candidate_ids: tuple[str, ...] = ()
     selected_ids: tuple[str, ...] = ()
+    read_ids: tuple[str, ...] = ()
     written: list[Sentence] = field(default_factory=list)
+    dropped: Counter[str] = field(default_factory=Counter)
     _started: dict[str, float] = field(default_factory=dict)
 
     @property
@@ -164,9 +175,11 @@ class _Run:
             forms=tuple(u.forms.all()) if u else (),
             candidate_ids=self.candidate_ids,
             selected_ids=self.selected_ids,
+            read_ids=self.read_ids,
             decision=decision,
             sentences_written=len(self.written),
             sentences_shown=len(shown),
+            dropped=dict(self.dropped),
             support=support_counts(self.written),
             references=tuple(f"{ref.mantra_id}|{ref.work_id}" for ref in references),
             call_ids=tuple(reply.call_id for reply in self.calls)
@@ -207,6 +220,27 @@ class _Run:
             record=self.record(decision, shown, references),
         )
 
+    def declined(self, related_ids: Sequence[str]) -> list[Event]:
+        """Not found. With related mantras (D-54), the reply says so, and a `references` event
+        carries them before `done`, so the page lists them under the reply."""
+        if not related_ids:
+            return [self.done(Decision.DECLINED, "not_found")]
+        related = mantra_references(related_ids, script=self.script)
+        return [
+            Event(kind="references", related=tuple(related)),
+            self.done(Decision.DECLINED, "not_found_related", related=related),
+        ]
+
+
+RELATED_SHOWN = 5  # mantras offered with a decline
+
+
+def _related(mantra_ids: Iterable[str], u: Understanding) -> list[str]:
+    """The first mantras of what search found or the selector kept, each once, best first.
+    Mantras the question named are left out: the user knows them already."""
+    named = set(u.mantra_ids)
+    return [m for m in dict.fromkeys(mantra_ids) if m not in named][:RELATED_SHOWN]
+
 
 def _works(sentence: Sentence, passages: Mapping[str, Passage]) -> tuple[str, ...]:
     """The works a sentence cites, in order, each once. The page starts a new commentator
@@ -215,9 +249,34 @@ def _works(sentence: Sentence, passages: Mapping[str, Passage]) -> tuple[str, ..
     return tuple(dict.fromkeys(found))
 
 
-async def _support(sentence: Sentence, titles: Mapping[str, str]) -> Supported:
-    """The support check, only for a sentence that passed the code checks."""
-    if not passes(sentence):
+@dataclass(frozen=True)
+class _Rules:
+    """What the code checks of a written sentence need beside the sentence."""
+
+    script: str
+    passages: Mapping[str, Passage]  # what the writer read
+    find: ReferenceFinder
+
+    def dropped_by(self, sentence: Sentence) -> str | None:
+        """The first check the sentence fails, or None when it may be shown."""
+        checks = sentence.checks
+        if not checks.id_ok:
+            return "source"
+        if not checks.span_ok:
+            return "quote"
+        if not language_ok(sentence, self.script):
+            return "language"
+        if not cites_what_it_names(sentence, self.passages, self.find):
+            return "uncited_mantra"
+        if checks.support in DROPPED_SUPPORT:
+            return "support"
+        return None
+
+
+async def _support(sentence: Sentence, titles: Mapping[str, str], rules: _Rules) -> Supported:
+    """The support check, only for a sentence that passed every code check: a sentence that
+    code drops anyway is not paid for."""
+    if rules.dropped_by(sentence) is not None:
         return Supported(sentence=sentence)
     return await check_support(sentence, titles)
 
@@ -334,13 +393,28 @@ async def _answer(run: _Run, services: Services, earlier: Sequence[Turn]) -> Asy
     run.candidate_ids = tuple(pool)
     run.selected_ids = tuple(passage.passage_id for passage in selected)
     if not selection.can_answer or not selected:
-        yield run.done(Decision.DECLINED, "not_found")
+        # D-54: the mantras search found nearest are offered as related, best first.
+        for event in run.declined(_related((c.passage.mantra_id for c in candidates), u)):
+            yield event
         return
 
-    works = services.works(sorted({passage.work_id for passage in selected}))
-    titles = document_titles(selected, works)
-    by_id = {passage.passage_id: passage for passage in selected}
-    documents = {doc.passage_id: doc for doc in documents_for(selected, titles)}
+    # Father and children (D-56): the writer reads each selected passage's family too.
+    read = selected
+    if library is not None:
+        started = time.perf_counter()
+        mantra_ids = list(dict.fromkeys(passage.mantra_id for passage in selected))
+        family = await asyncio.to_thread(library.passages_of, mantra_ids)
+        read = with_family(
+            selected, family, family=services.read.family, max_chars=services.read.max_chars
+        )
+        run.stage_ms["read"] = int((time.perf_counter() - started) * 1000)
+    run.read_ids = tuple(passage.passage_id for passage in read)
+
+    works = services.works(sorted({passage.work_id for passage in read}))
+    titles = document_titles(read, works)
+    by_id = {passage.passage_id: passage for passage in read}
+    documents = {doc.passage_id: doc for doc in documents_for(read, titles)}
+    rules = _Rules(script=u.user_script, passages=by_id, find=services.find_references)
     gap = False
     # Each sentence gets its code checks at once and its support check in the background,
     # beside the writing. Sentences are released in order, each when all its checks are done.
@@ -353,8 +427,11 @@ async def _answer(run: _Run, services: Services, earlier: Sequence[Turn]) -> Asy
             if supported.reply is not None:
                 run.calls.append(supported.reply)
             run.written.append(supported.sentence)
-            if passes(supported.sentence) and language_ok(supported.sentence, u.user_script):
+            reason = rules.dropped_by(supported.sentence)
+            if reason is None:
                 out.append(supported.sentence)
+            else:
+                run.dropped[reason] += 1
         return out
 
     yield run.stage("write", "start")
@@ -362,14 +439,14 @@ async def _answer(run: _Run, services: Services, earlier: Sequence[Turn]) -> Asy
         try:
             async for written in write(
                 u.standalone_question,
-                selected,
+                read,
                 language=u.user_language,
                 script=u.user_script,
                 titles=titles,
             ):
                 if written.sentence is not None:
                     checked = check_sentence(written.sentence, by_id, documents)
-                    pending.append(asyncio.create_task(_support(checked, titles)))
+                    pending.append(asyncio.create_task(_support(checked, titles, rules)))
                 else:
                     gap = written.gap_reported
                     if written.reply is not None:
@@ -392,10 +469,11 @@ async def _answer(run: _Run, services: Services, earlier: Sequence[Turn]) -> Asy
         can_answer=True,
         sentences=run.written,
         gap_reported=gap,
-        also=lambda sentence: language_ok(sentence, u.user_script),
+        also=lambda sentence: rules.dropped_by(sentence) is None,
     )
     if outcome.decision is Decision.DECLINED:
-        yield run.done(Decision.DECLINED, "not_found")
+        for event in run.declined(_related((p.mantra_id for p in selected), u)):
+            yield event
         return
     built = build_references(outcome.kept, by_id, works, script=u.user_script)
     cited = {ref.mantra_id for ref in built.references}

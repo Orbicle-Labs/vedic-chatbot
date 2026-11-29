@@ -144,7 +144,10 @@ def news(
         writer = last_writer(issue)
         head = f"#{number} for {target}: {one_line(str(issue['title']), 90)}"
         if not is_open(issue):
-            if number in seen:  # it was open when a tab was last told about it
+            # A question of this laptop's own that it also wrote last: it closed that itself,
+            # or the other laptop closed it without a word. Nothing to read either way.
+            own_matter = not for_sessions(issue, labels) and writer == me
+            if number in seen and not own_matter:  # it was open when a tab was last told
                 lines.append(f"{head} | closed")
             continue
         if writer == me:

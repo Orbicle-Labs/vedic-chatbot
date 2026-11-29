@@ -24,8 +24,9 @@ from vedic.search.references import parse_references
 ROLE = "understand"
 PROMPT = ("understand", 2)
 
-# The routes a model may choose. Code decides `reference` from the parsed references, and the
-# guard decides `unsafe`, so the model never returns either.
+# The routes a model may choose. Code decides `reference` from the parsed references and
+# `list` from the list lookup (D-54), and the guard decides `unsafe`, so the model never
+# returns any of them.
 ModelRoute = Literal[
     "specific",
     "theme",
@@ -37,7 +38,7 @@ ModelRoute = Literal[
     "out_of_scope",
 ]
 
-CODE_ROUTES = frozenset({Route.REFERENCE, Route.UNSAFE})
+CODE_ROUTES = frozenset({Route.REFERENCE, Route.LIST, Route.UNSAFE})
 # When the question names a mantra, these routes mean "answer from that mantra": the reference
 # route. Compare, coverage, word meaning and out of scope keep the model's route.
 _NAMED_MANTRA_ROUTES = frozenset({Route.SPECIFIC, Route.THEME, Route.MANTRA_QUOTE, Route.CLARIFY})
@@ -196,6 +197,9 @@ class References(BaseModel):
 
     mantra_ids: tuple[str, ...] = ()
     spans: tuple[tuple[int, int], ...] = ()
+    # The mantra IDs of each reference on its own, in order: a hymn gives all its mantras,
+    # a reference that resolves to nothing gives (). Empty when the finder does not say.
+    groups: tuple[tuple[str, ...], ...] = ()
 
 
 ReferenceFinder = Callable[[str], References]
@@ -213,11 +217,10 @@ def reference_finder(index: MantraTextIndex) -> ReferenceFinder:
 
     def find(question: str) -> References:
         parsed = parse_references(question)
-        mantra_ids: dict[str, None] = {}
-        for reference in parsed:
-            mantra_ids.update(dict.fromkeys(index.resolve(reference)))
+        groups = tuple(tuple(index.resolve(reference)) for reference in parsed)
+        mantra_ids = dict.fromkeys(mantra_id for group in groups for mantra_id in group)
         spans = tuple(dict.fromkeys((reference.start, reference.end) for reference in parsed))
-        return References(mantra_ids=tuple(mantra_ids), spans=spans)
+        return References(mantra_ids=tuple(mantra_ids), spans=spans, groups=groups)
 
     return find
 

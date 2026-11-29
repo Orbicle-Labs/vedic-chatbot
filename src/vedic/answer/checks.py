@@ -10,13 +10,14 @@ from collections.abc import Callable, Mapping, Sequence
 
 from pydantic import BaseModel, ConfigDict
 
+from vedic.answer.understand import ReferenceFinder
 from vedic.contracts.models import Decision, Passage, Sentence, SentenceChecks, Support
 from vedic.llm import Document
 
 # A sentence the support check found unsupported, or only partly supported, is dropped
 # (C2.1). "Not checked" passes: the check has a time limit, and the sentence has passed the
 # source and exact-quote checks.
-_DROPPED_SUPPORT = frozenset({Support.NOT_SUPPORTED, Support.PARTLY})
+DROPPED_SUPPORT = frozenset({Support.NOT_SUPPORTED, Support.PARTLY})
 
 
 def check_sentence(
@@ -54,10 +55,31 @@ def _exact(
     return "".join(document.blocks[start:end]) == cited_text and cited_text in passage.text
 
 
+def cites_what_it_names(
+    sentence: Sentence, passages: Mapping[str, Passage], find: ReferenceFinder
+) -> bool:
+    """D-54: a sentence that names a mantra must cite it, or it is dropped.
+
+    A mantra counts as cited when a cited passage is a commentary on it, or when a cited text
+    itself names it (a commentator's own cross-reference, quoted). A reference to a hymn is
+    cited when one of its mantras is. A reference that resolves to no mantra is left alone:
+    it can claim nothing about a mantra of the library."""
+    named = find(sentence.text)
+    groups = named.groups or tuple((mantra_id,) for mantra_id in named.mantra_ids)
+    if not any(groups):
+        return True
+    cited = {
+        passages[c.passage_id].mantra_id for c in sentence.citations if c.passage_id in passages
+    }
+    for citation in sentence.citations:
+        cited.update(find(citation.cited_text).mantra_ids)
+    return all(cited.intersection(group) for group in groups if group)
+
+
 def passes(sentence: Sentence) -> bool:
     """A sentence is shown only when every check it has so far passed."""
     checks = sentence.checks
-    return checks.id_ok and checks.span_ok and checks.support not in _DROPPED_SUPPORT
+    return checks.id_ok and checks.span_ok and checks.support not in DROPPED_SUPPORT
 
 
 class Outcome(BaseModel):
