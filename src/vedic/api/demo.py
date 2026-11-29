@@ -7,7 +7,9 @@ Every passage, sentence, title and reference here is made up. No library text.
     tests/fixtures/stream_invented.jsonl        one full answer: stages, two cited sentences,
                                                 references with their numbers, done
     tests/fixtures/stream_invented_other.jsonl  the other endings, each line with a `stream`
-                                                name: clarify, not_found and error
+                                                name: clarify, not_found, error, partial,
+                                                approved, deep, list, declined_related,
+                                                passages, error_after_sentences, blocked
 
 Each line is what the page receives for one server-sent event: {"event": ..., "data": ...}.
 """
@@ -40,15 +42,30 @@ FIXTURE_OTHER = REPO_ROOT / "tests" / "fixtures" / "stream_invented_other.jsonl"
 QUESTION = "When is the invented lamp lit?"
 
 
-def _stage(request_id: str, stage: str, status: str, ms: int | None = None) -> Event:
+def _stage(
+    request_id: str, stage: str, status: str, ms: int | None = None, count: int | None = None
+) -> Event:
     event = StageEvent(
         request_id=request_id,
         stage=stage,
         status=status,
         message_key=f"stage.{stage}",
         elapsed_ms=ms,
+        count=count,
     )
     return Event(kind="stage", stage=event)
+
+
+# The page's format for a reference, as session C's code builds it: "<mantra> · <title>, <author>".
+TITLE = "Invented title, Invented author"
+OTHER_TITLE = "Another invented title, Another invented author"
+
+
+def _reference(
+    mantra_id: str, label: str, work_id: str | None = None, title: str = TITLE
+) -> Reference:
+    display = f"{label} · {title}" if work_id else label
+    return Reference(mantra_id=mantra_id, work_id=work_id, display=display)
 
 
 def _sentence(text: str, passage_id: str, cited: str, start: int, end: int) -> Sentence:
@@ -78,14 +95,10 @@ def invented_events(request_id: str = REQUEST_ID) -> list[Event]:
         2,
     )
     references = (
-        Reference(
-            mantra_id="rig/1/2/3", work_id="InventedWorkEnglish", display="Invented Veda 1.2.3"
-        ),
-        Reference(
-            mantra_id="rig/1/2/3", work_id="AnotherInventedWorkHindi", display="Invented Veda 1.2.3"
-        ),
+        _reference("rig/1/2/3", "Invented Veda 1.2.3", "InventedWorkEnglish"),
+        _reference("rig/1/2/3", "Invented Veda 1.2.3", "AnotherInventedWorkHindi", OTHER_TITLE),
     )
-    related = (Reference(mantra_id="atharva/4/5/6", display="Invented Veda 4.5.6"),)
+    related = (_reference("atharva/4/5/6", "Invented Veda 4.5.6"),)
     answer = Answer(
         request_id=request_id,
         decision=Decision.ANSWERED,
@@ -161,6 +174,174 @@ def other_endings(request_id: str = REQUEST_ID) -> dict[str, list[Event]]:
                 kind="error",
                 fixed_text="This invented reply stands in for the fixed error text.",
                 record=record,
+            ),
+        ],
+        **_more_endings(request_id, record),
+    }
+
+
+def _done(
+    request_id: str,
+    record: AskRecord,
+    decision: Decision,
+    fixed_text: str | None = None,
+    **answer: object,
+) -> Event:
+    return Event(
+        kind="done",
+        decision=decision,
+        fixed_text=fixed_text,
+        answer=Answer.model_validate(
+            {"request_id": request_id, "decision": decision, "language": "en", **answer}
+        ),
+        record=record,
+    )
+
+
+def _more_endings(request_id: str, record: AskRecord) -> dict[str, list[Event]]:
+    """The other shapes the page must show, each as session C's pipeline sends it (X1.2)."""
+    from vedic.answer.lists import ShownList, ShownRow
+    from vedic.answer.pipeline import Part, ShownPassage
+
+    lamp = _sentence(
+        "An invented commentator says the lamp is lit at dawn.",
+        "p-invented-lamp",
+        "The lamp is lit at dawn. ",
+        0,
+        1,
+    )
+    river = _sentence(
+        "An invented commentator says the river wakes at noon.",
+        "p-invented-river",
+        "The river wakes at noon.",
+        0,
+        1,
+    )
+    lamp_ref = _reference("rig/1/2/3", "Invented Veda 1.2.3", "InventedWorkEnglish")
+    river_ref = _reference("rig/1/2/4", "Invented Veda 1.2.4", "InventedWorkEnglish")
+    related = (
+        _reference("atharva/4/5/6", "Invented Veda 4.5.6"),
+        _reference("rig/7/8/9", "Invented Veda 7.8.9"),
+    )
+    numbers = {"p-invented-lamp": 1, "p-invented-river": 2}
+    rows = (
+        ShownRow(name="Invented metre", count=2, references=(lamp_ref, river_ref)),
+        ShownRow(name="Invented metre, a variant", count=37, references=(related[1],)),
+    )
+    shown = ShownPassage(
+        passage_id="p-invented-lamp",
+        mantra_id="rig/1/2/3",
+        work_id="InventedWorkEnglish",
+        text="The lamp is lit at dawn. It burns until the river wakes.",
+        reference=lamp_ref,
+    )
+    partial_text = "This invented reply stands in for the fixed partial text."
+    list_text = "This invented reply stands in for the text of a list: 39 mantras, 2 names."
+    related_text = "This invented reply stands in for the not-found text with related mantras."
+    passages_text = "This invented reply stands in for the text of passages_only mode."
+    return {
+        "partial": [
+            _stage(request_id, "write", "start"),
+            Event(kind="sentence", sentence=lamp, works=("InventedWorkEnglish",)),
+            _stage(request_id, "write", "done", 1200),
+            Event(kind="references", references=(lamp_ref,), reference_numbers=numbers),
+            _done(
+                request_id,
+                record,
+                Decision.PARTIAL,
+                partial_text,
+                sentences=[lamp],
+                references=[lamp_ref],
+            ),
+        ],
+        "approved": [
+            _stage(request_id, "understand", "start"),
+            _stage(request_id, "understand", "done", 400),
+            Event(kind="sentence", sentence=lamp, works=("InventedWorkEnglish",)),
+            Event(kind="references", references=(lamp_ref,), reference_numbers=numbers),
+            _done(
+                request_id,
+                record,
+                Decision.APPROVED,
+                sentences=[lamp],
+                references=[lamp_ref],
+                approved_answer_id="approved-invented-1",
+            ),
+        ],
+        "deep": [
+            _stage(request_id, "plan", "start"),
+            _stage(request_id, "plan", "done", 2100, count=2),
+            _stage(request_id, "search", "start"),
+            _stage(request_id, "search", "done", 1800, count=120),
+            _stage(request_id, "read", "start"),
+            _stage(request_id, "read", "done", 900, count=42),
+            _stage(request_id, "write", "start"),
+            _stage(request_id, "write", "done", 11000, count=6),
+            _stage(request_id, "check", "start"),
+            _stage(request_id, "check", "done", 12000, count=5),
+            Event(kind="part", part=Part(number=1, question="When is the invented lamp lit?")),
+            Event(kind="sentence", sentence=lamp, works=("InventedWorkEnglish",)),
+            Event(kind="part", part=Part(number=2, question="When does the invented river wake?")),
+            Event(kind="sentence", sentence=river, works=("InventedWorkEnglish",)),
+            Event(
+                kind="references",
+                references=(lamp_ref, river_ref),
+                related=related,
+                reference_numbers=numbers,
+            ),
+            _done(
+                request_id,
+                record,
+                Decision.ANSWERED,
+                sentences=[lamp, river],
+                references=[lamp_ref, river_ref],
+                related_mantra_ids=[r.mantra_id for r in related],
+            ),
+        ],
+        "list": [
+            _stage(request_id, "understand", "start"),
+            _stage(request_id, "understand", "done", 300),
+            Event(kind="list", listed=ShownList(kind="metre", total=39, rows=rows, complete=False)),
+            _done(request_id, record, Decision.ANSWERED, list_text),
+        ],
+        "declined_related": [
+            _stage(request_id, "search", "start"),
+            _stage(request_id, "search", "done", 640),
+            Event(kind="references", references=(), related=related),
+            _done(
+                request_id,
+                record,
+                Decision.DECLINED,
+                related_text,
+                related_mantra_ids=[r.mantra_id for r in related],
+            ),
+        ],
+        "passages": [
+            _stage(request_id, "search", "start"),
+            _stage(request_id, "search", "done", 700),
+            Event(kind="passages", passages=(shown,)),
+            Event(
+                kind="references",
+                references=(lamp_ref,),
+                reference_numbers={"p-invented-lamp": 1},
+            ),
+            _done(request_id, record, Decision.ANSWERED, passages_text, references=[lamp_ref]),
+        ],
+        "error_after_sentences": [
+            _stage(request_id, "write", "start"),
+            Event(kind="sentence", sentence=lamp, works=("InventedWorkEnglish",)),
+            Event(
+                kind="error",
+                fixed_text="This invented reply stands in for the fixed error text.",
+                record=record,
+            ),
+        ],
+        "blocked": [
+            _done(
+                request_id,
+                record,
+                Decision.BLOCKED,
+                "This invented reply stands in for the fixed blocked text.",
             ),
         ],
     }

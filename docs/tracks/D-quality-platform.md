@@ -318,6 +318,12 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - The message is now two. Failed attempts with no usage are named as such. A missing price names the model.
   - Totals are unchanged, because there was nothing to price.
 - 30 Nov, #86: every writer of mine whose file can be in Git now writes `\n` on every system (e008fa4). A test reads the bytes back.
+- 30 Nov, D2.7, on X's NEED for X1.2: `vedic.api.demo` writes eight more endings into `tests/fixtures/stream_invented_other.jsonl`, each built from C's real models and passed through `client_event`.
+  - The endings: partial, approved, deep (stage counts, parts, related mantras), list (a second row larger than it shows), declined_related, passages, error_after_sentences and blocked.
+  - References use C's format, "Invented Veda 1.2.3 · Invented title, Invented author".
+  - A test holds every stream name.
+- 30 Nov, from C's cross-check of #89: a test now holds the guard's `Mode` equal to the pipeline's.
+- 30 Nov, decided: when the daily cap is reached, the cap wins over the approved match. The mode becomes `approved_only`, but the approved match needs one embedding call, and the gateway's cap refuses it. So the match counts as none, and the reply is the fixed `limited` text. Reason: the cap is the hard stop for money, and no session loosens it (rule 19). If the lead wants approved answers served past the cap, the way is a match with no paid call, for example on the exact question text. That is a question for the lead, not a change to the cap.
 - 30 Nov, C's characters per token for the library (Hindi 1.34, Sanskrit 1.20, English 2.77; `docs/experiments/token-ratio.md`): the judge's estimate counts one token per character, so it stays above the real cost. No change.
 
 ### Decided without the lead

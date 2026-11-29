@@ -72,3 +72,11 @@ def test_vedic_ops_mode_sets_and_shows_the_mode(
     assert "Stored mode: off" in result.output
     refused = CliRunner().invoke(app, ["mode", "--set", "turbo"])
     assert refused.exit_code == 2 and "Refused" in refused.output
+
+
+def test_the_guard_s_modes_equal_the_pipeline_s() -> None:
+    from typing import get_args
+
+    from vedic.answer import pipeline
+
+    assert get_args(modes.Mode) == get_args(pipeline.Mode)
