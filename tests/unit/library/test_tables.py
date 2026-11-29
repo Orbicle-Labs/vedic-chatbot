@@ -126,6 +126,54 @@ def test_a_broken_column_map_is_refused(change: str) -> None:
         parse_tables(_broken(change))
 
 
+def _with_sanskrit_twin(twin: str) -> dict[str, Any]:
+    raw = copy.deepcopy(_raw())
+    raw["works"]["RiverNotesSanskrit"] = {
+        "files": ["bhashyas/rigved/RiverNotesSanskrit.xlsx"],
+        "veda": "rig",
+        "lang": "sa",
+        "rows": 1,
+        "commentary": ["Meaning"],
+        "excluded": {REF_COLUMN: "verse reference or number"},
+        "twin": twin,
+    }
+    return raw
+
+
+def test_a_sanskrit_work_points_to_its_hindi_twin_which_loads_first() -> None:
+    tables = parse_tables(_with_sanskrit_twin("RiverNotesHindi"))
+    assert tables.works["RiverNotesSanskrit"].twin == "RiverNotesHindi"
+    order = [work.work_id for work in tables.works_in_load_order()]
+    assert order.index("RiverNotesHindi") < order.index("RiverNotesSanskrit")
+
+
+@pytest.mark.parametrize("twin", ["NoSuchWorkHindi", "SpareBookEnglish", "RiverNotesSanskrit"])
+def test_a_twin_must_be_another_hindi_work(twin: str) -> None:
+    with pytest.raises((ValidationError, ValueError)):
+        parse_tables(_with_sanskrit_twin(twin))
+
+
+def test_a_series_counts_its_places_once_each() -> None:
+    raw = copy.deepcopy(_raw())
+    raw["works"]["RiverNotesHindi"].update(series="river", series_order=1)
+    raw["works"]["SpareBookEnglish"].update(series="river", series_order=2)
+    assert parse_tables(raw).works["SpareBookEnglish"].series_order == 2
+    raw["works"]["SpareBookEnglish"]["series_order"] = 3
+    with pytest.raises((ValidationError, ValueError)):
+        parse_tables(raw)
+    del raw["works"]["SpareBookEnglish"]["series_order"]
+    with pytest.raises((ValidationError, ValueError)):
+        parse_tables(raw)
+
+
+def test_the_real_column_map_has_nine_twins_and_one_series_of_five() -> None:
+    works = load_tables().works.values()
+    twins = [work for work in works if work.twin]
+    assert len(twins) == 9 and all(work.lang == "sa" for work in twins)
+    series = sorted((w.series_order, w.lang, w.veda) for w in works if w.series)
+    assert series == [(n, "hi", "rig") for n in range(1, 6)]
+
+
 def test_the_veda_names_agree_with_the_ids_module() -> None:
     assert set(get_args(Veda)) == set(VEDAS)
 

@@ -136,6 +136,9 @@ def work_row(work: Work, sheet: Sheet, sha256: str, scope: Scope) -> Row:
         "status": "excluded" if excluded else "pending",
         "exclude_reason": work.exclude_reason,
         "searched": not excluded and work.lang in scope.searched_languages,
+        "twin_work_id": work.twin,
+        "series_id": work.series,
+        "series_order": work.series_order,
     }
 
 
@@ -192,6 +195,137 @@ def record_rows(work: Work, sheet: Sheet, mantra_ids: set[str]) -> list[Row]:
     return rows
 
 
+CELL_LIMIT = 32_767  # Excel's longest cell. A cell this long was probably cut
+YAJUR_EXTRA_ROWS = ("25/47", "25/48")
+YAJUR_EXTRA_DETAIL = (
+    "1,976 rows against the usual 1,975: the mantra text of 25/47 already holds the first words "
+    "of 25/48, and the pada text numbers them 47 and 48. One mantra is probably split into two "
+    "rows. To confirm with the society."
+)
+
+
+def _issue(work_id: str | None, kind: str, excel_row: int, ref_cell: str, **more: Any) -> Row:
+    return {
+        "kind": kind,
+        "work_id": work_id,
+        "mantra_table": more.get("mantra_table"),
+        "excel_row": excel_row,
+        "ref_cell": ref_cell,
+        "column_name": more.get("column_name", REF_COLUMN),
+        "record_id": more.get("record_id"),
+        "detail": more.get("detail", ""),
+    }
+
+
+def issue_rows(work: Work, sheet: Sheet, records: Sequence[Row], mantra_ids: set[str]) -> list[Row]:
+    """The data issues of one work. Ported from issues() in legacy/c2/C/data_issues.py, plus
+    the rows that hold only filler, which C2 counted in its audit and not in that file."""
+    record_of = {record["excel_row"]: record["record_id"] for record in records}
+    rows: list[Row] = []
+    by_ref: dict[str, list[int]] = {}
+    for sheet_row in sheet.rows:
+        excel_row, ref_cell = sheet_row.excel_row, sheet_row.cells[REF_COLUMN]
+        found = {"record_id": record_of.get(excel_row)}
+        parts = parse_ref(ref_cell)
+        if parts is None:
+            detail = "the reference cell is not of the form n/n/n"
+            rows.append(
+                _issue(
+                    work.work_id,
+                    "unreadable_reference",
+                    excel_row,
+                    ref_cell,
+                    detail=detail,
+                    **found,
+                )
+            )
+        else:
+            ref = ref_text(parts)
+            by_ref.setdefault(ref, []).append(excel_row)
+            vedas: Sequence[str] = vedas_for(parts) if work.veda == "multi" else (work.veda,)
+            hits = [veda for veda in vedas if f"{veda}/{ref}" in mantra_ids]
+            if len(hits) > 1:
+                detail = "anthology row; the reference exists in both " + " and ".join(hits)
+                rows.append(
+                    _issue(
+                        work.work_id, "unclear_veda", excel_row, ref_cell, detail=detail, **found
+                    )
+                )
+            elif not hits:
+                detail = f"no mantra with this reference in the {'/'.join(vedas)} mantra table"
+                rows.append(
+                    _issue(
+                        work.work_id, "verse_missing", excel_row, ref_cell, detail=detail, **found
+                    )
+                )
+        for column, value in sheet_row.cells.items():
+            if len(value) >= CELL_LIMIT:
+                detail = "the cell holds exactly 32,767 characters, Excel's limit: probably cut"
+                rows.append(
+                    _issue(
+                        work.work_id,
+                        "cell_cut_at_32767",
+                        excel_row,
+                        ref_cell,
+                        column_name=column,
+                        detail=detail,
+                        **found,
+                    )
+                )
+    for excel_rows in by_ref.values():
+        if len(excel_rows) > 1:
+            detail = "the same reference on Excel rows " + ", ".join(map(str, excel_rows))
+            for excel_row in excel_rows:
+                ref_cell = next(r.cells[REF_COLUMN] for r in sheet.rows if r.excel_row == excel_row)
+                rows.append(
+                    _issue(
+                        work.work_id,
+                        "duplicate_reference_in_work",
+                        excel_row,
+                        ref_cell,
+                        detail=detail,
+                        record_id=record_of.get(excel_row),
+                    )
+                )
+    for record in records:
+        if "filler_only" in record["flags"]:
+            detail = "every commentary cell is empty or holds filler such as 'missing'"
+            rows.append(
+                _issue(
+                    work.work_id,
+                    "filler_only",
+                    record["excel_row"],
+                    record["ref_cell"],
+                    column_name=None,
+                    detail=detail,
+                    record_id=record["record_id"],
+                )
+            )
+    return rows
+
+
+def mantra_table_issues(veda: Veda, sheet: Sheet, tables: Tables) -> list[Row]:
+    """Issues in a mantra table. C2 found one: Yajurveda 25/47 and 25/48."""
+    if veda != "yajur":
+        return []
+    rows: list[Row] = []
+    for sheet_row in sheet.rows:
+        parts = parse_ref(sheet_row.cells[REF_COLUMN])
+        if parts is not None and ref_text(parts) in YAJUR_EXTRA_ROWS:
+            rows.append(
+                _issue(
+                    None,
+                    "yajurveda_extra_row",
+                    sheet_row.excel_row,
+                    sheet_row.cells[REF_COLUMN],
+                    mantra_table="yajur",
+                    column_name=tables.mantra_columns.text,
+                    detail=YAJUR_EXTRA_DETAIL,
+                )
+            )
+    return rows
+
+
 def check_files(files: Sequence[ExcelFile], tables: Tables) -> None:
     """The export must hold exactly the files the column map names."""
     mantra = {f.name for f in files if f.kind == "mantra"}
@@ -214,19 +348,24 @@ class Summary:
     built: Counter[str] = field(default_factory=Counter)
     changed: Counter[str] = field(default_factory=Counter)
     flags: Counter[str] = field(default_factory=Counter)
+    issues: Counter[str] = field(default_factory=Counter)
 
     def lines(self) -> list[str]:
         out = [f"ingest run {self.run_id}"]
-        for table in ("mantras", "works", "records"):
+        for table in ("mantras", "works", "records", "data_issues"):
             built, changed = self.built[table], self.changed[table]
             out.append(f"  {table}: {built:,} in the export, {changed:,} new or changed")
-        out.append(
-            "  record flags: " + ", ".join(f"{k} {v:,}" for k, v in sorted(self.flags.items()))
-        )
+        for name, counter in (("record flags", self.flags), ("issue kinds", self.issues)):
+            out.append(f"  {name}: " + ", ".join(f"{k} {v:,}" for k, v in sorted(counter.items())))
         return out
 
     def counts(self) -> dict[str, Any]:
-        return {"built": dict(self.built), "changed": dict(self.changed), "flags": dict(self.flags)}
+        return {
+            "built": dict(self.built),
+            "changed": dict(self.changed),
+            "flags": dict(self.flags),
+            "issues": dict(self.issues),
+        }
 
 
 def _code_commit() -> str | None:
@@ -257,20 +396,22 @@ def run_ingest(data_dir: Path, tables: Tables, engine: Engine, scope: Scope) -> 
     try:
         with engine.begin() as conn:
             mantras: list[Row] = []
+            issues: list[Row] = []
             for found in files:
                 if found.kind == "mantra":
                     veda = cast(Veda, found.name)
-                    mantras += mantra_rows(veda, read_sheet(found.path), tables)
+                    sheet = read_sheet(found.path)
+                    mantras += mantra_rows(veda, sheet, tables)
+                    issues += mantra_table_issues(veda, sheet, tables)
             mantras = with_groups(mantras)
             summary.built["mantras"] = len(mantras)
             summary.changed["mantras"] = lib_write.upsert(conn, "mantras", mantras, summary.run_id)
             known = {row["mantra_id"] for row in mantras}
             del mantras
 
-            for found in files:
-                if found.kind != "work":
-                    continue
-                work = tables.works[found.name]
+            work_files = {found.name: found for found in files if found.kind == "work"}
+            for work in tables.works_in_load_order():  # a twin is stored before its partner
+                found = work_files[work.work_id]
                 sheet = read_sheet(found.path)
                 row = work_row(work, sheet, hashes[found.copies[0]], scope)
                 summary.built["works"] += 1
@@ -282,6 +423,11 @@ def run_ingest(data_dir: Path, tables: Tables, engine: Engine, scope: Scope) -> 
                 summary.changed["records"] += lib_write.upsert(
                     conn, "records", records, summary.run_id
                 )
+                issues += issue_rows(work, sheet, records, known)
+
+            summary.built["data_issues"] = len(issues)
+            summary.issues.update(issue["kind"] for issue in issues)
+            summary.changed["data_issues"] = lib_write.upsert_issues(conn, issues, summary.run_id)
     except Exception:
         with engine.begin() as conn:
             lib_write.finish_run(conn, summary.run_id, "failed", summary.counts())

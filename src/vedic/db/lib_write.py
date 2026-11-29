@@ -45,6 +45,34 @@ def upsert(
     return changed
 
 
+ISSUE_KEY = "uq_data_issues_kind_work_id_mantra_table_excel_row_column_name"
+ISSUE_FIELDS = ("ref_cell", "record_id", "detail")
+
+
+def upsert_issues(conn: Connection, rows: Sequence[Mapping[str, Any]], run_id: int) -> int:
+    """Insert new data issues and update changed ones. Returns how many were new or changed.
+
+    An issue is known by its kind, its work or mantra table, its Excel row and its column. Its
+    `status` and `found_in_run` are never touched here, so a fix marked by hand survives a run.
+    """
+    if not rows:
+        return 0
+    table = lib.data_issues
+    new = pg_insert(table)
+    stmt = new.on_conflict_do_update(
+        constraint=ISSUE_KEY,
+        set_={name: new.excluded[name] for name in ISSUE_FIELDS},
+        where=tuple_(*(table.c[name] for name in ISSUE_FIELDS)).is_distinct_from(
+            tuple_(*(new.excluded[name] for name in ISSUE_FIELDS))
+        ),
+    ).returning(table.c.issue_id)
+    changed = 0
+    for start in range(0, len(rows), BATCH):
+        batch = [{**row, "found_in_run": run_id} for row in rows[start : start + BATCH]]
+        changed += len(conn.execute(stmt, batch).all())
+    return changed
+
+
 def start_run(conn: Connection, file_hashes: dict[str, str], code_commit: str | None) -> int:
     """Record the start of an ingest run and return its ID."""
     stmt = insert(lib.ingest_runs).values(file_hashes=file_hashes, code_commit=code_commit)

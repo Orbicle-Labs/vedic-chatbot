@@ -1,0 +1,73 @@
+"""Reads from the lib tables, for sessions B and C. They call these and write no SQL of their own
+against lib (CLAUDE.md, ARCHITECTURE 4.1).
+
+Every function takes a list of IDs and returns a dict keyed by ID. An ID that is not stored is
+left out. The rows are frozen values. Pass `engine` only in tests; it defaults to the service's.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+
+from pydantic import BaseModel, ConfigDict
+from sqlalchemy import Engine, select
+
+from vedic.core.database import get_engine
+from vedic.db import lib_tables as lib
+
+
+class _Frozen(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+
+class WorkNamesRow(_Frozen):
+    """A work's names for a reference. Same fields as `vedic.answer.references.WorkNames`."""
+
+    work_id: str
+    title: str
+    author: str | None = None
+
+
+class MantraTextRow(_Frozen):
+    """A mantra's text and pada, as stored: NFC, cleaned."""
+
+    mantra_id: str
+    veda: str
+    text: str
+    text_accented: str
+    pada: str
+    pada_accented: str
+
+
+def works_by_ids(work_ids: Sequence[str], engine: Engine | None = None) -> dict[str, WorkNamesRow]:
+    """Names of the given works: the display title, and the author when the society's list
+    has given one."""
+    if not work_ids:
+        return {}
+    w = lib.works
+    stmt = select(w.c.work_id, w.c.display_title, w.c.display_author).where(
+        w.c.work_id.in_(list(set(work_ids)))
+    )
+    with (engine or get_engine()).connect() as conn:
+        rows = conn.execute(stmt).all()
+    return {
+        row.work_id: WorkNamesRow(
+            work_id=row.work_id, title=row.display_title, author=row.display_author
+        )
+        for row in rows
+    }
+
+
+def mantras_by_ids(
+    mantra_ids: Sequence[str], engine: Engine | None = None
+) -> dict[str, MantraTextRow]:
+    """Text and pada of the given mantras, with and without accents."""
+    if not mantra_ids:
+        return {}
+    m = lib.mantras
+    stmt = select(
+        m.c.mantra_id, m.c.veda, m.c.text, m.c.text_accented, m.c.pada, m.c.pada_accented
+    ).where(m.c.mantra_id.in_(list(set(mantra_ids))))
+    with (engine or get_engine()).connect() as conn:
+        rows = conn.execute(stmt).all()
+    return {row.mantra_id: MantraTextRow(**row._asdict()) for row in rows}
