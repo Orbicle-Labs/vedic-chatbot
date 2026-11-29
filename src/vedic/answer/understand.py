@@ -266,11 +266,16 @@ async def understand(
     find_references: ReferenceFinder = no_references,
     find_list: ListFinder = no_lists,
     earlier: Sequence[Turn] = (),
+    use_model: bool = True,
 ) -> Understood:
     """Route and rewrite one question: rules first, then one model call with a fixed shape.
 
     A question that names no mantra and asks for a list by a stored name goes to the route
-    `list` by code, with no model call (D-54)."""
+    `list` by code, with no model call (D-54).
+
+    With `use_model` False (the operating modes that make no Claude call), code routes alone:
+    a named mantra is the route `reference`, any other question `specific`, in the language
+    its script and words show."""
     question = clean_text(question)
     script = detect_script(question)
     found = find_references(question)
@@ -304,6 +309,18 @@ async def understand(
             forms=QuestionForms(original=question),
         )
         return Understood(understanding=listed, reply=None, listed=listing)
+    if not use_model:
+        language, reply_script = reply_language(question)
+        by_code = Understanding(
+            route=Route.REFERENCE if found.mantra_ids else Route.SPECIFIC,
+            user_language=language,
+            user_script=reply_script,
+            standalone_question=question,
+            forms=QuestionForms(original=question),
+            sanskrit_terms=_devanagari_terms(list(facts.sanskrit_terms)),
+            mantra_ids=list(found.mantra_ids),
+        )
+        return Understood(understanding=by_code, reply=None)
     structured = await complete_structured(
         ROLE, PROMPT, user_message(question, earlier), UnderstandOut
     )

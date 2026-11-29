@@ -17,6 +17,9 @@ FixedKind = Literal[
     "error",
     "greeting",
     "thanks",
+    "limited",  # approved_only mode: only approved answers can be given now
+    "busy",  # off mode, or the model service is unreachable
+    "passages_only",  # passages_only mode: the matching passages, with no written answer
 ]
 
 _TEXTS: dict[str, dict[FixedKind, str]] = {
@@ -35,6 +38,14 @@ _TEXTS: dict[str, dict[FixedKind, str]] = {
         "error": "Something went wrong. Please try again.",
         "greeting": "Namaste. Ask a question about the Vedic mantras and their commentaries.",
         "thanks": "You are welcome. Ask another question whenever you like.",
+        "limited": (
+            "Right now this service can give only answers that the committee has approved. "
+            "Please try again later."
+        ),
+        "busy": "The service is busy right now. Please try again later.",
+        "passages_only": (
+            "Writing is paused right now. These passages from the library match your question."
+        ),
     },
     "hi-Deva": {
         "not_found": "पुस्तकालय की टीकाओं में इस प्रश्न का उत्तर नहीं मिला।",
@@ -47,6 +58,9 @@ _TEXTS: dict[str, dict[FixedKind, str]] = {
         "error": "कुछ गड़बड़ हो गई। कृपया फिर से प्रयास करें।",
         "greeting": "नमस्ते। वैदिक मन्त्रों और उनकी टीकाओं के बारे में प्रश्न पूछिए।",
         "thanks": "धन्यवाद। जब चाहें, दूसरा प्रश्न पूछिए।",
+        "limited": ("अभी यह सेवा केवल समिति द्वारा स्वीकृत उत्तर दे सकती है। कृपया बाद में फिर से प्रयास करें।"),
+        "busy": "सेवा अभी व्यस्त है। कृपया बाद में फिर से प्रयास करें।",
+        "passages_only": "अभी उत्तर लिखना रुका हुआ है। पुस्तकालय के ये अंश आपके प्रश्न से मेल खाते हैं।",
     },
     "hi-Latn": {
         "not_found": "Pustakalaya ki tikaon mein is prashn ka uttar nahin mila.",
@@ -62,6 +76,15 @@ _TEXTS: dict[str, dict[FixedKind, str]] = {
         "error": "Kuchh gadbad ho gayi. Kripya phir se prayaas karein.",
         "greeting": "Namaste. Vaidik mantron aur unki tikaon ke baare mein prashn poochhiye.",
         "thanks": "Dhanyavaad. Jab chahein, doosra prashn poochhiye.",
+        "limited": (
+            "Abhi yeh seva keval samiti dwara svikrit uttar de sakti hai. "
+            "Kripya baad mein phir se prayaas karein."
+        ),
+        "busy": "Seva abhi vyast hai. Kripya baad mein phir se prayaas karein.",
+        "passages_only": (
+            "Abhi uttar likhna ruka hua hai. "
+            "Pustakalaya ke ye ansh aapke prashn se mel khaate hain."
+        ),
     },
 }
 
