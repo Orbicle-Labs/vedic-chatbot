@@ -291,5 +291,6 @@ async def test_a_sentence_the_support_check_rejects_is_never_shown(
     done = events[-1]
     assert done.decision is Decision.ANSWERED  # 1 of 2 dropped is not more than half
     assert done.record is not None and done.record.sentences_written == 2
+    assert done.record.support == {"supported": 1, "not_supported": 1}
     references = next(e for e in events if e.kind == "references")
     assert [r.mantra_id for r in references.references] == ["rig/1/1/1"]

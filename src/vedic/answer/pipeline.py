@@ -26,7 +26,7 @@ from vedic.answer.references import (
     mantra_references,
 )
 from vedic.answer.replies import FixedKind, fixed_reply
-from vedic.answer.support import Supported, check_support
+from vedic.answer.support import Supported, check_support, support_counts
 from vedic.answer.understand import ReferenceFinder, no_references, understand
 from vedic.answer.writer import documents_for, write
 from vedic.contracts.interfaces import Retriever, Selector
@@ -34,6 +34,7 @@ from vedic.contracts.models import (
     Answer,
     Clarify,
     Decision,
+    Passage,
     Reference,
     Route,
     Sentence,
@@ -75,6 +76,7 @@ class AskRecord(BaseModel):
     decision: Decision | None = None
     sentences_written: int = 0
     sentences_shown: int = 0
+    support: dict[str, int] = Field(default_factory=dict)  # support verdict -> sentences
     references: tuple[str, ...] = ()  # "mantra_id|work_id"
     call_ids: tuple[str, ...] = ()
     cost_usd: float = 0.0  # session C's calls; the selector's are in the call log
@@ -91,6 +93,7 @@ class Event(BaseModel):
     stage: StageEvent | None = None
     clarify: Clarify | None = None
     sentence: Sentence | None = None
+    works: tuple[str, ...] = ()  # on `sentence`: the works it cites, so the page can group
     references: tuple[Reference, ...] = ()
     related: tuple[Reference, ...] = ()
     reference_numbers: dict[str, int] = Field(default_factory=dict)  # passage_id -> number
@@ -157,6 +160,7 @@ class _Run:
             decision=decision,
             sentences_written=len(self.written),
             sentences_shown=len(shown),
+            support=support_counts(self.written),
             references=tuple(f"{ref.mantra_id}|{ref.work_id}" for ref in references),
             call_ids=tuple(reply.call_id for reply in self.calls),
             cost_usd=sum(reply.cost_usd for reply in self.calls),
@@ -190,6 +194,13 @@ class _Run:
             answer=answer,
             record=self.record(decision, shown, references),
         )
+
+
+def _works(sentence: Sentence, passages: Mapping[str, Passage]) -> tuple[str, ...]:
+    """The works a sentence cites, in order, each once. The page starts a new commentator
+    block when they change, so differing commentators are shown apart (C2.2)."""
+    found = (passages[c.passage_id].work_id for c in sentence.citations if c.passage_id in passages)
+    return tuple(dict.fromkeys(found))
 
 
 async def _support(sentence: Sentence, titles: Mapping[str, str]) -> Supported:
@@ -296,13 +307,13 @@ async def _answer(run: _Run, services: Services) -> AsyncIterator[Event]:
                     if written.reply is not None:
                         run.calls.append(written.reply)
                 for sentence in await released(wait=False):
-                    yield Event(kind="sentence", sentence=sentence)
+                    yield Event(kind="sentence", sentence=sentence, works=_works(sentence, by_id))
         except Truncated:
             # The sentences written so far keep their checks. The unfinished rest is thrown
             # away, and the answer is marked partial.
             gap = True
         for sentence in await released(wait=True):
-            yield Event(kind="sentence", sentence=sentence)
+            yield Event(kind="sentence", sentence=sentence, works=_works(sentence, by_id))
     finally:
         for task in pending:  # only after a failure: nothing is left running
             task.cancel()
