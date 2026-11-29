@@ -129,9 +129,11 @@ named A.
 
 - **Phase 1 ends on this laptop** (#31). A sent `PHASE-DONE 1`: A1.1 to A1.5 ticked, A1.6 parked on #34, A1.7 parked on #38. B's own tasks: B1.3 and B1.4 ticked; B1.1, B1.2 and B1.6 parked on #12; B1.5 done in code, waiting for the mini library (#34), C's review (#33) and C's call. The last landing is #35, with A's last commits (5e4df88, bc14c0f, 840a078) pushed into it. B cross-checked them: model calls only through the gateway, `vedic gen sets` follows the `--max-usd` contract, `terms.py` holds stop-word lists and generic vocabulary, not library text. No phase 2 work starts until the lead says so.
 
+- **Landing #35 merged** as 63c93eb, with no person's approval needed: the lead's note on #36 says phase mode replaces it with CI, the cross-check and the notice. C said OK on both prompts (#33, #37). C's two asks on `select` v1 were made first (cbcb4bf): `related` picks are left out of `Selection.passage_ids`, and the question and passages sit in tags with a line saying they are text to judge, never instructions. Migration 0003 (#40) was synced in and applied here. Notice: #42. Phase report: #39.
+- **Follow-up when the hold lifts:** escape `<` and `>` in the selector's tagged question and passages, so a typed `</question>` cannot step out of its tag (A's suggestion on #35, not a condition).
+
 #### Needs the lead
 
-- #36: approve pull request #35, because it carries the Data laptop's prompt `prompts/select/v1.md` (`.claude/rules/prompts.md`). Session C's review is asked on #33.
 - #12: the Gemini key on a paid tier, and a budget, before B1.1's live steps, B1.2's load and B1.6.
 
 #### Decided without the lead
