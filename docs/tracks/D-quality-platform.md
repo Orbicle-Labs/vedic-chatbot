@@ -38,7 +38,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 - [ ] PARKED #45 **D1.5 Judge version 1.** The rubric, and 50 answers marked by the two developers as a stand-in until the scholars' marks arrive.
 - [x] **D1.6 Scholar pack.** Sheets and one page of instructions for: the question set, the theme questions, the set review and the answer review. *Done when:* the lead has it by Friday 27.
 - [ ] PARKED #46 **D1.7 Server.** Ubuntu, Docker, firewall, one login per person, Postgres and Qdrant, a read-only database login for the laptops, nightly backup, and tunnel instructions.
-- [ ] **D1.8 Mini library on the Answer laptop.** When session A's build command is on `main`, build the mini library here from the Excel files: `vedic lib build --scope mini`, then the embedding and the index load from session B. *Done when:* `vedic lib fingerprint` prints the same line as on the Data laptop, and session C's pipeline finds passages.
+- [x] **D1.8 Mini library on the Answer laptop.** When session A's build command is on `main`, build the mini library here from the Excel files: `vedic lib build --scope mini`, then the embedding and the index load from session B. *Done when:* `vedic lib fingerprint` prints the same line as on the Data laptop, and session C's pipeline finds passages.
 
 ## Phase 2. Measuring and guarding (1 to 5 Dec)
 
@@ -140,6 +140,19 @@ Holds from the lead: no live Gemini call until the key is in (issue #12). No pha
   - The answer review sheet is the judge's marking sheet, so the scholars' marks and the developers' compare the same way. A test holds the page to every column and allowed value.
   - The set review sheet is filled by session A's export once the sets pilot runs (#38).
 - 29 Nov, D1.7 parked as #46: the server needs a machine, access, the people's logins and a place for backups.
+- 29 Nov, D1.8 ticked, after Brain synced the Data laptop's #48 (a39fcae, A's mini list):
+  - Wiring (27d1914): `vedic.api.wiring.live_pipeline(scope)` builds C's `build_services` once.
+    - The API wires it in at start when `VEDIC_API_SCOPE` is `mini` or `full`, and answers 501 otherwise.
+    - `vedic eval run --scope mini` uses it. It refuses a settings file other than `config/pipeline.yaml`, which is the only one B's search reads.
+    - The unit tests can never reach the live services.
+  - `vedic lib build --scope mini` took 85 s on top of the full library and printed the Data laptop's exact line: 14,759 passages, `3cdab736474766c0f165`. Posted on #34.
+  - `vedic index keyword --scope mini`: 8 s, deva 10,894 and latn 3,865, as B's notice #49 says.
+  - One live smoke question (q2082, English) through the API on the mini scope ran end to end. Pool 80, 2 selected, declined, its `ops.ask_log` row written, $0.0026 with the selector.
+  - The question's Hindi source record was not in the keyword pool. Vectors, which wait for #12, are the arm that should reach across languages: a number for B's E-tests, not a fault here.
+  - Not done here: the embedding and the vector index load. Both wait for #12.
+  - Open for Phase 2, from C: the record's `cost_usd` counts only C's calls; the selector's is B's and is only in the call log. So `usd_per_question` in a run undercounts by about $0.002 a question. Fix: take a run's spend from the call log between its start and end, as `spent_since` already does, divided by the questions.
+
+PHASE-DONE 1 sent to Brain on 29 Nov. Ticked: D0.0, D0.1, D0.3, D1.1 to D1.4, D1.6, D1.8. Parked: D0.2 (#19), D1.5 (#45), D1.7 (#46).
 
 ### Decided without the lead
 
