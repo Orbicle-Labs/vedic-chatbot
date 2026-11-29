@@ -8,8 +8,11 @@ import pytest
 from typer.testing import CliRunner
 
 import vedic.search.embed_cli as cli
+from vedic.db import lib_read
+from vedic.db.lib_read import IndexPassageRow
 from vedic.llm.testing import register_vectors, temp_gateway
 from vedic.search.embed import format_text, shorten
+from vedic.search.qdrant import DensePassage, passage_key
 from vedic.search.vectors import FULL_DIM
 
 runner = CliRunner()
@@ -93,3 +96,89 @@ def test_the_check_fails_when_one_vector_differs(
 
 def test_the_sample_texts_are_twenty() -> None:
     assert len(cli.SAMPLE_TEXTS) == 20 == len(set(cli.SAMPLE_TEXTS))
+
+
+# ---------------------------------------------------------------- vedic embed passages (B1.1)
+
+PASSAGES = [
+    IndexPassageRow(
+        passage_id=f"p0{n}",
+        record_id=f"WorkA|rig/1/1/{n}|1",
+        mantra_id=f"rig/1/1/{n}",
+        work_id="WorkA",
+        lang=lang,
+        sections=["Purport"],
+        text=text,
+        veda="rig",
+    )
+    for n, lang, text in [
+        (1, "hi", "नदी पुरानी चक्की के पास से बहती है।"),
+        (2, "en", "A small lamp burns in the window."),
+        (3, "hi", "सुबह की धूप आँगन में पड़ती है।"),
+    ]
+]
+
+
+@pytest.fixture
+def library(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    def searched_passages(scope: str = "full", batch_size: int = 2000):  # type: ignore[no-untyped-def]
+        yield PASSAGES[:2]
+        yield PASSAGES[2:]
+
+    monkeypatch.setattr(lib_read, "searched_passages", searched_passages)
+    monkeypatch.setattr(cli, "vectors_root", lambda model_id: tmp_path / "vectors" / model_id)
+    return tmp_path
+
+
+def record_passages(recordings: Path, rows: list[IndexPassageRow]) -> None:
+    texts = [cli.passage_item(row).sent for row in rows]
+    vectors = [full_vector(n) for n in range(len(texts))]
+    register_vectors(recordings, texts=texts, dim=FULL_DIM, vectors=vectors, input_tokens=120)
+
+
+def test_passages_at_max_usd_zero_count_them_and_send_nothing(
+    library: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    temp_gateway(library, monkeypatch.setenv)  # no recordings: a call would fail
+    result = runner.invoke(cli.app, ["passages", "--scope", "mini", "--max-usd", "0"])
+    assert result.exit_code == 0, result.output
+    assert "Items: 3 passages of scope mini; 0 archived already, 3 to embed" in result.output
+    assert "Nothing was sent" in result.output
+
+
+def test_embedding_the_passages_twice_pays_once(
+    library: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    env = temp_gateway(library, monkeypatch.setenv)
+    record_passages(env.recordings, PASSAGES)
+    first = runner.invoke(cli.app, ["passages", "--scope", "mini", "--max-usd", "0.05"])
+    assert first.exit_code == 0, first.output
+    assert "Embedded 3 in 1 calls" in first.output
+    second = runner.invoke(cli.app, ["passages", "--scope", "mini", "--max-usd", "0.05"])
+    assert second.exit_code == 0, second.output
+    assert "3 archived already, 0 to embed" in second.output
+    assert "Nothing was sent" in second.output
+
+
+def test_the_pilot_takes_the_first_passages_of_one_language(
+    library: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    env = temp_gateway(library, monkeypatch.setenv)
+    hindi = [row for row in PASSAGES if row.lang == "hi"]
+    record_passages(env.recordings, hindi[:1])
+    args = ["passages", "--scope", "mini", "--lang", "hi", "--limit", "1", "--max-usd", "0.05"]
+    result = runner.invoke(cli.app, args)
+    assert result.exit_code == 0, result.output
+    assert "Items: 1 passages of scope mini, language hi" in result.output
+    assert "Embedded 1 in 1 calls" in result.output
+
+
+def test_a_passage_is_keyed_as_the_vector_index_load_reads_it() -> None:
+    row = PASSAGES[0]
+    dense = DensePassage(row.passage_id, row.mantra_id, row.work_id, row.lang, row.veda, row.text)
+    assert cli.passage_item(row).key("model-x") == passage_key(dense, "model-x")
+
+
+def test_an_unknown_scope_is_refused_before_anything_is_read(library: Path) -> None:
+    result = runner.invoke(cli.app, ["passages", "--scope", "everything", "--max-usd", "0"])
+    assert result.exit_code == 2 and "--scope must be one of" in result.output
