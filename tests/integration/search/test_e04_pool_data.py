@@ -74,7 +74,7 @@ def sanskrit_cases(path: Path) -> list[dict[str, str]]:
     for r in rows:
         mantra, work = r["mantra_keys"][0], r["work_ids"][0]
         cases.append(
-            {"text": r["question"], "language": r["language"], "group": r["group"],
+            {"text": r["question"], "language": r["language"], "group": r["language"],
              "record": f"{work}|{mantra}|1", "mantra": mantra}
         )  # fmt: skip
     return cases

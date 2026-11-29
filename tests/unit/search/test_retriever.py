@@ -239,9 +239,9 @@ def pool_with(arms: Sequence[object], settings: RetrieverSettings) -> tuple[list
     return asyncio.run(retriever.retrieve(QUESTION)), store
 
 
-def test_the_switches_are_read_from_the_pipeline_and_both_start_off() -> None:
+def test_the_switches_are_read_from_the_pipeline_twins_on_by_e4() -> None:
     settings = RetrieverSettings.from_pipeline()
-    assert (settings.add_twins, settings.add_group_mantras) == (False, False)
+    assert (settings.add_twins, settings.add_group_mantras) == (True, False)
 
 
 def test_a_hit_passage_brings_its_twin_right_after_the_hits() -> None:
