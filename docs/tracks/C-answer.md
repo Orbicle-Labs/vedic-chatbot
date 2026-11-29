@@ -51,6 +51,13 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 
 ## Phase 3. The deep path (6 to 10 Dec)
 
+Added by `PHASE-START 3` from the tab `Brain`, after the lead's decision on the branch `rebuild` (D-54, D-56). They change the normal path, so they come before the deep path.
+
+- [x] **C3.8 Father and children (D-56).** After the selector's pick, code adds the other passages of each selected passage's record, in order, within a limit, before the writer reads. The family is `record` by default; a second value `mantra` takes every commentator on the mantra. The two settings go in B's `config/pipeline.yaml`, names agreed with B; C's defaults hold until then. Every shown sentence still passes the exact-quote and support checks. *Done when:* a test shows that a selected middle passage brings its brothers in order and stops at the limit, and one live question that hits a long record answers with every shown sentence exact.
+- [ ] **C3.9 A sentence that names a mantra it does not cite is dropped (D-54).** A code check. *Done when:* a test holds it.
+- [ ] **C3.10 A decline carries the related mantras (D-54).** *Done when:* a test holds it.
+- [ ] **C3.11 The list route (D-54).** Mantras by deity, by seer, by metre, and where a word occurs, answered from session A's read functions with no model call: a count, references built from IDs, fixed texts. Built on a fake until A's functions are on `main`. Who notices such a question is agreed with B. Session X is told the events. *Done when:* tests hold it, and D's `exact-v0` can run the list route.
+- [ ] **C3.12 ARCHITECTURE in line** with C3.8 to C3.11: the read step and the list route. A shared file: HEADS-UP first, saved by name.
 - [ ] **C3.1 Planner.** One Sonnet call: up to five sub-questions, and topics chosen from a shortlist.
 - [ ] **C3.2 Collect and read.** Search per sub-question, add tagged mantras, load whole commentaries up to the token cap.
 - [ ] **C3.3 Deep writer.**
@@ -242,3 +249,26 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
 - **#20, C1.1:** 100 questions with route labels, written by the developers. Session C runs the measure (about $0.03) when they exist.
 
 - **#12, C2.3:** the live match of approved answers waits for the Gemini key on a paid tier. Session C then runs a small pilot.
+
+### Phase 3 (started 29 Nov, from `PHASE-START 3` by the tab `Brain`, after the hold #31 closed)
+
+- **Plan.** C3.8 to C3.12 first (numbered so for the commit hook, which takes digits only; #58 calls C3.11 "C3.N4"), because they change the normal path, then C3.1 onwards.
+  - **C3.8:** a new module `answer/family.py`. After the selector, code reads the selected passages' mantras through `Library.passages_of`, which session A returns in work, record and passage order. It adds each selected passage's brothers, nearest first, ring by ring across all selected passages, until the reading limit. The writer reads each record's passages in their order. The ask-log record gets the IDs the writer read. Settings proposed to B: `read.family` and `read.max_chars` in `config/pipeline.yaml`.
+  - **C3.9:** a code check after the existing ones. The reference finder runs on the sentence. A mantra it names must be the mantra of a cited passage or be named in a cited text, or the sentence is dropped.
+  - **C3.10:** a decline after search carries the first five mantras of the pool, or of the selected passages when the checks dropped everything, as `related`, with a fixed text that says so.
+  - **C3.11:** `Route.LIST` in the contracts (the `contracts` turn). Code notices a list question before any model call, as proposed to B: a list cue, a kind cue, and a name that session A's read function finds in the question. Built on a fake `ListLookup` until A's function is on `main`.
+  - Money: no budget is open. Single test questions only.
+  - Agreed with B on #59 and #60, which crossed C's #56: B's names `family.scope` and `family.max_chars` (16,000 characters), and B's lookup `parse_list_request` notices a list question. D said OK on the contracts turn #58.
+
+- **C3.8 done** (`answer/family.py`). After the selector, code reads the selected passages' mantras from the library and adds each one's brothers, nearest first, ring by ring, within 16,000 characters. A passage is never cut. Each family reaches the writer in record order. The ask-log record carries `read_ids`. 11 tests.
+  - **Live, on the mini library:** "What do the commentators say about Rigveda 1.34.2?" Route `reference`, 52 candidates, 6 selected, 15 read.
+    - 2 selected passages of one long record brought 6 of their brothers.
+    - 13 written, 13 shown, all exact and `supported`.
+    - 8 of the 17 citations in the shown sentences point to brothers the selector had not picked.
+    - C's calls cost $0.023, the writer $0.022 of it. The first sentence came after 6.9 s, 13.9 s in all, and the family read took 5 ms.
+
+
+#### Decided without the lead (Phase 3)
+
+- **C3.8: brothers are added nearest first, ring by ring across all selected passages.** B proposed brothers in record order (#59). Nearest first keeps the context next to the selected piece when a long record does not fit. A brother that does not fit closes its side, so a far piece is never read without the near one. Told to B on #59.
+- **C3.8: the reading limit counts characters (16,000), the selected passages first and never cut**, as B proposed: the token ratio of Devanagari is not measured yet.

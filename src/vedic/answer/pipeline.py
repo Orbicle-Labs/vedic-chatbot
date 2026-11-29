@@ -20,6 +20,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from vedic.answer.approved import ApprovedStore, find_approved
 from vedic.answer.checks import check_sentence, decide, passes
+from vedic.answer.family import ReadSettings, with_family
 from vedic.answer.language import language_ok, small_talk, talk_language
 from vedic.answer.paths import FROM_NAMED_MANTRAS, Library, coverage_text, named_pool
 from vedic.answer.references import (
@@ -61,8 +62,9 @@ class Services:
     selector: Selector
     works: WorksLookup
     find_references: ReferenceFinder = no_references
-    library: Library | None = None  # for the special paths (C2.5); None: search only
+    library: Library | None = None  # special paths (C2.5) and families (D-56); None: neither
     approved: ApprovedStore | None = None  # approved answers (C2.3); None: none served
+    read: ReadSettings = field(default_factory=ReadSettings)  # the family the writer reads
 
 
 class AskRecord(BaseModel):
@@ -79,6 +81,7 @@ class AskRecord(BaseModel):
     forms: tuple[str, ...] = ()
     candidate_ids: tuple[str, ...] = ()
     selected_ids: tuple[str, ...] = ()
+    read_ids: tuple[str, ...] = ()  # what the writer read: the selected passages and brothers
     decision: Decision | None = None
     sentences_written: int = 0
     sentences_shown: int = 0
@@ -121,6 +124,7 @@ class _Run:
     stage_ms: dict[str, int] = field(default_factory=dict)
     candidate_ids: tuple[str, ...] = ()
     selected_ids: tuple[str, ...] = ()
+    read_ids: tuple[str, ...] = ()
     written: list[Sentence] = field(default_factory=list)
     _started: dict[str, float] = field(default_factory=dict)
 
@@ -164,6 +168,7 @@ class _Run:
             forms=tuple(u.forms.all()) if u else (),
             candidate_ids=self.candidate_ids,
             selected_ids=self.selected_ids,
+            read_ids=self.read_ids,
             decision=decision,
             sentences_written=len(self.written),
             sentences_shown=len(shown),
@@ -337,10 +342,22 @@ async def _answer(run: _Run, services: Services, earlier: Sequence[Turn]) -> Asy
         yield run.done(Decision.DECLINED, "not_found")
         return
 
-    works = services.works(sorted({passage.work_id for passage in selected}))
-    titles = document_titles(selected, works)
-    by_id = {passage.passage_id: passage for passage in selected}
-    documents = {doc.passage_id: doc for doc in documents_for(selected, titles)}
+    # Father and children (D-56): the writer reads each selected passage's family too.
+    read = selected
+    if library is not None:
+        started = time.perf_counter()
+        mantra_ids = list(dict.fromkeys(passage.mantra_id for passage in selected))
+        family = await asyncio.to_thread(library.passages_of, mantra_ids)
+        read = with_family(
+            selected, family, family=services.read.family, max_chars=services.read.max_chars
+        )
+        run.stage_ms["read"] = int((time.perf_counter() - started) * 1000)
+    run.read_ids = tuple(passage.passage_id for passage in read)
+
+    works = services.works(sorted({passage.work_id for passage in read}))
+    titles = document_titles(read, works)
+    by_id = {passage.passage_id: passage for passage in read}
+    documents = {doc.passage_id: doc for doc in documents_for(read, titles)}
     gap = False
     # Each sentence gets its code checks at once and its support check in the background,
     # beside the writing. Sentences are released in order, each when all its checks are done.
@@ -362,7 +379,7 @@ async def _answer(run: _Run, services: Services, earlier: Sequence[Turn]) -> Asy
         try:
             async for written in write(
                 u.standalone_question,
-                selected,
+                read,
                 language=u.user_language,
                 script=u.user_script,
                 titles=titles,
