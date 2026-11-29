@@ -50,13 +50,22 @@ class SelectOut(BaseModel):
     missing: str | None
 
 
+def escape(text: str) -> str:
+    """`&`, `<`, `>` and `"` as entities, so no typed text can open or close a tag (A on #35)."""
+    return (
+        text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
+    )
+
+
 def user_message(question: str, passages: Sequence[Passage]) -> str:
     """The changing part of the request: the question and the numbered passages, each in its
-    own tag, so the model reads them as text to judge and never as instructions (C on #33)."""
-    parts = [f"<question>\n{question}\n</question>", "<passages>"]
+    own tag, so the model reads them as text to judge and never as instructions (C on #33).
+    The text inside the tags is escaped."""
+    parts = [f"<question>\n{escape(question)}\n</question>", "<passages>"]
     for number, passage in enumerate(passages, 1):
-        header = f"{passage_title(passage.mantra_id, passage.work_id)} ({passage.lang})"
-        parts.append(f'<passage n="{number}" header="{header}">\n{passage.text}\n</passage>')
+        header = escape(f"{passage_title(passage.mantra_id, passage.work_id)} ({passage.lang})")
+        text = escape(passage.text)
+        parts.append(f'<passage n="{number}" header="{header}">\n{text}\n</passage>')
     parts.append("</passages>")
     return "\n\n".join(parts)
 
