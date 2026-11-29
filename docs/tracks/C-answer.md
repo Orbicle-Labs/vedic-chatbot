@@ -41,7 +41,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 
 ## Phase 2. The complete normal path (1 to 5 Dec)
 
-- [ ] **C2.1 Support check.** Haiku judges each sentence against its cited text. A sentence is released when its checks pass, with a time limit.
+- [x] **C2.1 Support check.** Haiku judges each sentence against its cited text. A sentence is released when its checks pass, with a time limit.
 - [ ] **C2.2 Commentators shown separately** when they differ.
 - [ ] **C2.3 Approved answers.** Match by vector, confirm with one strict check, serve with the approved mark.
 - [ ] **C2.4 Clarifying question and follow-ups.** One short question with choices. The last three turns make a follow-up stand alone.
@@ -151,6 +151,13 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - `SupportVerifier` is the contracts' `Verifier`.
   - Live pilot: the cited sentences from C1.2's report, plus negative controls whose citation is swapped to another passage.
 
+- **C2.1 result.** Saved in b5ca573. Live pilot: 85 Haiku calls, $0.0034, median 1.3 s, at most 3.0 s, so inside the 4 s limit.
+  - Negative controls (a sentence whose citation is swapped to another passage): 25 of 25 `not_supported`.
+  - Real cited sentences from C1.2's report: 48 `supported`, 7 `partly`, 2 `not_supported`, 3 `not_checked`.
+  - The `partly` ones include sentences about the pilot's missing titles, a claim the cited text cannot hold.
+  - The 3 `not_checked` were cut off at 150 tokens by thinking. I asked D for `no_thinking` on `support_check`.
+  - Report: `../vedic-local/reports/c2.1-support-pilot.jsonl`.
+
 #### Decided without the lead
 
 - **C0.2: output models carry comments, not docstrings.** Pydantic sends a class docstring to the model as the schema's description. A test holds it.
@@ -167,6 +174,9 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
 - **C1.4: a mantra reference reads "Veda parts.joined.by.dots", and an Atharvaveda paryaya of 0 is not shown.** "atharva/1/16/0/3" reads "Atharvaveda 1.16.3", the form B's parser reads back to that ID. How readers expect other forms is asked of A on #9. It is one function, easy to change.
 - **C1.5: when the writer is cut off (`Truncated`), the sentences already shown stay, because each passed its checks.** The unfinished rest is thrown away, and the answer is marked partial.
 - **C1.5: routes without their own path yet take the normal path:** theme, compare, coverage, word meaning and mantra quote. Their own paths come in C2.5 and Phase 3.
+
+- **C2.1: `partly` is dropped like `not_supported`.** A sentence that says more than its cited text is not shown. This is strict on purpose. Revisit with D's judge numbers if too many good sentences go.
+- **C2.1: a support check that times out (4 s) or fails leaves the sentence `not_checked`, and it is shown**, because it passed the source and exact-quote checks. The ask log counts the support verdicts.
 
 #### Needs the lead
 
