@@ -24,6 +24,8 @@ from vedic.llm import Reply
 
 ROLE = "write_deep"
 PROMPT = ("write_deep", 1)
+# v1 plus one rule: a sentence that changes source names it (C4.2, setting `attribution`).
+PROMPT_NAMING = ("write_deep", 2)
 _MARKER = re.compile(r"\[\[\s*PART\s+(\d+)\s*\]\]", re.IGNORECASE)
 _TAGS = re.compile(r"<\s*/?\s*(question|parts|part)\b[^>]*>", re.IGNORECASE)
 
@@ -87,6 +89,7 @@ async def write_deep(
     language: str,
     script: str,
     titles: Mapping[str, str] | None = None,
+    prompt: tuple[str, int] = PROMPT,
 ) -> AsyncIterator[DeepEvent]:
     """Write the deep answer from these passages only, sentence by sentence, then `done`.
 
@@ -100,7 +103,7 @@ async def write_deep(
         script=script,
         titles=titles,
         role=ROLE,
-        prompt=PROMPT,
+        prompt=prompt,
         user=user_message(question, parts, language, script),
     ):
         if event.sentence is None:

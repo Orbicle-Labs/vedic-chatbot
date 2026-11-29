@@ -117,6 +117,8 @@ class Trace(BaseModel):
     first_sentence_s: float | None = None
     total_s: float = 0.0
     stage_ms: dict[str, int] = Field(default_factory=dict)
+    dropped: dict[str, int] = Field(default_factory=dict)  # session C's record: check -> sentences
+    gap_reported: bool | None = None  # session C's record: the writer named a gap, or was cut off
     cost_usd: float = 0.0
     error: str | None = None
 
@@ -135,6 +137,7 @@ class RunInfo(BaseModel):
     invented: bool
     support_check: bool = True  # False for a measuring run that gives check-v0 its points
     family: str | None = None  # off, record or mantra for the D-56 measure; None: as configured
+    attribution: str | None = None  # off, check or name_and_check; None: session C's default
     mode: str
     started: str
     git: str
@@ -155,7 +158,12 @@ PIPELINE_SETTINGS = REPO_ROOT / "config" / "pipeline.yaml"
 
 
 def live_answer(
-    pipeline: Path, scope: str = "mini", *, support_check: bool = True, family: str | None = None
+    pipeline: Path,
+    scope: str = "mini",
+    *,
+    support_check: bool = True,
+    family: str | None = None,
+    attribution: str | None = None,
 ) -> AnswerFn:
     """Session C's pipeline on live services (vedic.api.wiring), built once, at the first
     question. Session B's search reads its settings from config/pipeline.yaml only, so another
@@ -174,7 +182,9 @@ def live_answer(
     async def answer(question: str, request_id: str) -> AsyncIterator[Any]:
         if not built:
             built.append(
-                await wiring.live_pipeline(chosen, support_check=support_check, family=family)
+                await wiring.live_pipeline(
+                    chosen, support_check=support_check, family=family, attribution=attribution
+                )
             )
         async for event in built[0](question, request_id, ()):
             yield event
@@ -246,6 +256,8 @@ async def run_question(question: SetQuestion, answer: AnswerFn, run_id: str) -> 
         first_sentence_s=first,
         total_s=time.perf_counter() - started,
         stage_ms=data.get("stage_ms", {}),
+        dropped=data.get("dropped", {}),
+        gap_reported=data.get("gap_reported"),
         # The call log's sum covers every call; the record's covers session C's calls only.
         cost_usd=max(logged, float(data.get("cost_usd", 0.0))),
         error=data.get("error") if record is not None else "no_record",

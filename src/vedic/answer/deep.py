@@ -20,6 +20,7 @@ from pydantic import BaseModel, ConfigDict
 from vedic.answer.checks import SentenceRules, check_sentence
 from vedic.answer.collect import Collected
 from vedic.answer.deep_check import check_deep
+from vedic.answer.deep_writer import PROMPT as DEEP_PROMPT
 from vedic.answer.deep_writer import write_deep
 from vedic.answer.writer import documents_for
 from vedic.contracts.models import Passage, Sentence
@@ -58,6 +59,7 @@ async def write_parts(
     script: str,
     titles: Mapping[str, str],
     documents: Mapping[str, Document] | None = None,
+    prompt: tuple[str, int] = DEEP_PROMPT,
 ) -> Written:
     """Write the parts from these passages and set each sentence's source and exact-quote
     checks. A cut-off writer keeps the whole sentences it gave and reports a gap."""
@@ -69,7 +71,13 @@ async def write_parts(
     gap = not_in = False
     try:
         async for event in write_deep(
-            question, parts, passages, language=language, script=script, titles=titles
+            question,
+            parts,
+            passages,
+            language=language,
+            script=script,
+            titles=titles,
+            prompt=prompt,
         ):
             if event.sentence is not None:
                 checked = check_sentence(event.sentence, by_id, docs)
@@ -104,7 +112,8 @@ async def check_parts(
 
 
 def gap_parts(written: Sequence[PartSentence], count: int, rules: SentenceRules) -> list[int]:
-    """The parts with no sentence left to show."""
+    """The parts with no sentence left to show (before the attribution check, which needs
+    the reading order)."""
     shown = {w.part for w in written if rules.dropped_by(w.sentence) is None}
     return [part for part in range(1, count + 1) if part not in shown]
 

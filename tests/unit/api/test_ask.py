@@ -163,7 +163,8 @@ def test_the_fixtures_are_exactly_what_the_api_sends(tmp_path: Path) -> None:
         json.loads(line)["stream"]
         for line in demo.FIXTURE_OTHER.read_text(encoding="utf-8").splitlines()
     }
-    assert streams == {"clarify", "not_found", "error"}
+    assert streams >= {"clarify", "not_found", "error", "partial", "approved", "deep", "list"}
+    assert {"declined_related", "passages", "error_after_sentences", "blocked"} <= streams
 
 
 def test_a_follow_up_gets_the_earlier_turns_of_its_session(wire: Any, ask_log: Path) -> None:

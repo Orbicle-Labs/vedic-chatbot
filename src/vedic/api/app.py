@@ -27,7 +27,7 @@ import os
 import uuid
 from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
-from typing import Any, Protocol
+from typing import Any, Literal, Protocol
 
 import structlog
 from fastapi import FastAPI, Request
@@ -41,7 +41,7 @@ from vedic.api.sessions import SessionTurns
 from vedic.api.stream import client_event, safe_error, sse
 from vedic.guard.limits import Limits, RateLimiter
 from vedic.guard.modes import Mode, ModeReader
-from vedic.ops.audit import record_question
+from vedic.ops.audit import add_feedback, record_question
 
 log = structlog.get_logger("vedic.api")
 
@@ -71,6 +71,10 @@ app.state.pipeline = None
 app.state.turns = SessionTurns()
 app.state.limits = RateLimiter(Limits.from_config())  # config/app.yaml rate_limits
 app.state.mode = ModeReader()  # the operating mode, read on every request (vedic.guard.modes)
+# Reports have limiters of their own, so a report never uses up a question.
+app.state.report_limits = RateLimiter(Limits.from_config())
+# (request_id, kind, session_id, note) -> the report's ID: ops.feedback
+app.state.feedback = add_feedback
 # (request_id, session_id, earlier turns, record): ops.ask_log, with the file as fallback
 app.state.audit = record_question
 
@@ -79,6 +83,17 @@ class AskRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     question: str = Field(min_length=1, max_length=MAX_QUESTION_CHARS)
+    session_id: str | None = Field(default=None, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
+
+
+class ReportRequest(BaseModel):
+    """The page's "Report this answer" button: the answer's request ID, a kind, a short note."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    request_id: str = Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
+    kind: Literal["wrong", "unclear", "offensive", "other"]
+    note: str | None = Field(default=None, max_length=500)
     session_id: str | None = Field(default=None, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
 
 
@@ -156,3 +171,33 @@ async def ask(request: Request, body: AskRequest | None = None) -> JSONResponse 
         "Cache-Control": "no-cache",
     }
     return StreamingResponse(events(), media_type="text/event-stream", headers=headers)
+
+
+@app.post("/v1/report", response_model=None)
+async def report(request: Request, body: ReportRequest) -> JSONResponse:
+    """Store a visitor's report on an answer in ops.feedback, for the review screen. The note
+    is the visitor's own text: it is stored, never logged."""
+    limiter: RateLimiter = request.app.state.report_limits
+    address = request.client.host if request.client is not None else "unknown"
+    refusal = limiter.check(address, body.session_id or f"report-{body.request_id}")
+    if refusal is not None:
+        return JSONResponse(
+            status_code=429,
+            content={
+                "detail": "Too many reports. Please wait.",
+                "message_key": refusal.message_key,
+            },
+            headers={"Retry-After": str(refusal.retry_after_s)},
+        )
+    try:
+        new_id = request.app.state.feedback(
+            body.request_id, body.kind, session_id=body.session_id, note=body.note
+        )
+    except Exception as error:  # the store is down: say so, and log only the class
+        log.error("report_failed", request_id=body.request_id, error=type(error).__name__)
+        return JSONResponse(
+            status_code=503,
+            content={"detail": "The report could not be stored.", "message_key": "report.failed"},
+        )
+    log.info("report_stored", request_id=body.request_id, kind=body.kind, report_id=new_id)
+    return JSONResponse(status_code=201, content={"id": new_id})

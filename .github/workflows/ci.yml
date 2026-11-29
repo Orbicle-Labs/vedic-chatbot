@@ -29,3 +29,26 @@ jobs:
         run: uv sync --frozen
       - name: Format, lint, types, tests and repo guard
         run: uv run poe check
+
+  # The chat page, session X. It needs web/package-lock.json on the branch.
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install
+        run: npm ci
+      - name: Stream, fold and fake API
+        run: npm test
+      - name: View
+        run: npm run test:view
+      - name: Type check and build
+        run: npm run build

@@ -1,0 +1,163 @@
+// The events of POST /v1/ask, as src/vedic/api/stream.py lets them through (ARCHITECTURE 6.5).
+// Each server-sent event is `event: <kind>` and one line of JSON `data`.
+// This file needs no package, so Node runs it in the tests as it is.
+
+export type StageStatus = 'start' | 'done' | 'error';
+
+export interface StageData {
+  request_id: string;
+  stage: string;
+  status: StageStatus;
+  message_key: string | null; // the page turns it into text in the user's language
+  elapsed_ms: number | null;
+  count: number | null; // set on a stage's done event, such as the passages found
+}
+
+export interface ClarifyData {
+  question: string;
+  options: string[];
+}
+
+export interface Citation {
+  passage_id: string;
+  cited_text: string;
+  start_block: number;
+  end_block: number;
+}
+
+export type Support = 'supported' | 'partly' | 'not_supported' | 'not_checked';
+
+export interface Sentence {
+  text: string;
+  citations: Citation[];
+  checks: { id_ok: boolean; span_ok: boolean; support: Support };
+}
+
+export interface SentenceData {
+  sentence: Sentence;
+  works: string[]; // the works it cites, in order; a new commentator block starts when they change
+}
+
+// Built by code from IDs (rule 5). The page shows `display` as it is and never builds one.
+export interface Reference {
+  mantra_id: string;
+  work_id: string | null;
+  display: string;
+}
+
+export interface ReferencesData {
+  references: Reference[]; // numbered from 1 in this order
+  related: Reference[]; // related mantras: never sources, never numbered
+  reference_numbers: Record<string, number>; // passage_id -> n, for the marker [n]
+}
+
+export interface PartData {
+  number: number;
+  question: string; // the part's sub-question, a heading above its sentences
+}
+
+export interface ShownPassage {
+  passage_id: string;
+  mantra_id: string;
+  work_id: string;
+  text: string;
+  reference: Reference;
+}
+
+export interface PassagesData {
+  passages: ShownPassage[];
+}
+
+export type ListKind = 'deity' | 'seer' | 'metre' | 'word';
+
+export interface ListRow {
+  name: string; // as the library stores it (D-58)
+  count: number;
+  references: Reference[]; // the first mantras of the name; count may be larger
+}
+
+export interface ListData {
+  kind: ListKind;
+  total: number;
+  rows: ListRow[];
+  complete: boolean; // false where D-59 leaves mantras out; the reply text says so
+}
+
+export type Decision = 'answered' | 'partial' | 'declined' | 'approved' | 'clarify' | 'blocked';
+
+export interface DoneData {
+  request_id: string;
+  decision: Decision | null;
+  language: string | null;
+  approved_answer_id: string | null;
+  fixed_text: string | null; // the fixed reply chosen by code, shown as given
+}
+
+export interface ErrorData {
+  request_id: string;
+  fixed_text: string | null;
+  message_key?: string; // present when there is no fixed text
+}
+
+export type StreamEvent =
+  | { event: 'stage'; data: StageData }
+  | { event: 'clarify'; data: ClarifyData }
+  | { event: 'sentence'; data: SentenceData }
+  | { event: 'part'; data: PartData }
+  | { event: 'references'; data: ReferencesData }
+  | { event: 'passages'; data: PassagesData }
+  | { event: 'list'; data: ListData }
+  | { event: 'done'; data: DoneData }
+  | { event: 'error'; data: ErrorData };
+
+export type EventKind = StreamEvent['event'];
+
+export const EVENT_KINDS: readonly EventKind[] = [
+  'stage',
+  'clarify',
+  'sentence',
+  'part',
+  'references',
+  'passages',
+  'list',
+  'done',
+  'error',
+];
+
+// The page's own message keys, beside the API's (error.generic, mode.off, limits.*).
+export const KEY_GENERIC = 'error.generic';
+export const KEY_NETWORK = 'error.network';
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isKind(kind: string): kind is EventKind {
+  return (EVENT_KINDS as readonly string[]).includes(kind);
+}
+
+/** One event from its kind and its JSON text, or null for a kind the page does not know. */
+export function toStreamEvent(kind: string, json: string): StreamEvent | null {
+  if (!isKind(kind)) {
+    return null; // a newer server may send more kinds: skip them
+  }
+  let data: unknown;
+  try {
+    data = JSON.parse(json);
+  } catch {
+    return null;
+  }
+  if (!isObject(data)) {
+    return null;
+  }
+  // The fields of `data` are trusted as the API's stream module writes them (stream.py).
+  return { event: kind, data } as unknown as StreamEvent;
+}
+
+/** The error event the page makes itself, for a failure outside the stream. */
+export function pageError(messageKey: string, requestId = ''): StreamEvent {
+  return {
+    event: 'error',
+    data: { request_id: requestId, fixed_text: null, message_key: messageKey },
+  };
+}

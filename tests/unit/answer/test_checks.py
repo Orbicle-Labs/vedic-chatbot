@@ -4,7 +4,14 @@ from __future__ import annotations
 
 import pytest
 
-from vedic.answer.checks import check_sentence, cites_what_it_names, decide, passes
+from vedic.answer.checks import (
+    SentenceRules,
+    check_sentence,
+    cites_what_it_names,
+    decide,
+    passes,
+    points_elsewhere,
+)
 from vedic.answer.replies import fixed_reply
 from vedic.answer.understand import ReferenceFinder, References
 from vedic.answer.writer import documents_for
@@ -167,3 +174,48 @@ def test_a_finder_without_groups_counts_every_named_mantra_on_its_own() -> None:
 
     assert not cites_what_it_names(naming("Name both."), SELECTED, flat)
     assert cites_what_it_names(naming("Name none."), SELECTED, flat)
+
+
+# C4.2: a sentence that points back (he, there, this commentary) but cites a new source.
+
+
+def from_passage(text: str, passage: Passage) -> Sentence:
+    citation = Citation(passage_id=passage.passage_id, cited_text="x", start_block=0, end_block=1)
+    return Sentence(text=text, citations=[citation])
+
+
+OTHER_WORK = Passage(
+    passage_id="p2", record_id="r2", mantra_id="rig/1/1/1", work_id="w2", lang="hi", text="x"
+)
+OTHER_MANTRA = Passage(
+    passage_id="p3", record_id="r3", mantra_id="rig/1/1/2", work_id="w", lang="hi", text="x"
+)
+BOOK = {"p1": PASSAGE, "p2": OTHER_WORK, "p3": OTHER_MANTRA}
+
+
+@pytest.mark.parametrize(
+    ("text", "passage", "flagged"),
+    [
+        ("वे आगे कहते हैं कि दीपक जलता है।", OTHER_WORK, True),  # points back, another work
+        ("उसी प्रसंग में दीपक जलता है।", OTHER_MANTRA, True),  # same work, another mantra
+        ("There it says the lamp burns.", OTHER_WORK, True),
+        ("वे आगे कहते हैं कि दीपक जलता है।", PASSAGE, False),  # goes on with the same source
+        ("कल्पित भाष्य कहता है कि दीपक जलता है।", OTHER_WORK, False),  # names its source
+        ("वेदों में दीपक का वर्णन है।", OTHER_WORK, False),  # "वेद" is not "वे"
+        ("Therefore the lamp burns.", OTHER_WORK, False),  # "Therefore" is not "There"
+    ],
+)
+def test_a_sentence_pointing_back_to_another_source_is_caught(
+    text: str, passage: Passage, flagged: bool
+) -> None:
+    previous = from_passage("The invented work says the lamp burns.", PASSAGE)
+    assert points_elsewhere(from_passage(text, passage), previous, BOOK) is flagged
+
+
+def test_the_attribution_check_runs_only_with_a_previous_sentence() -> None:
+    rules = SentenceRules(script="Deva", passages=BOOK, find=lambda text: References())
+    sentence = from_passage("वे आगे कहते हैं कि दीपक जलता है।", OTHER_WORK)
+    sentence = sentence.model_copy(update={"checks": SentenceChecks(id_ok=True, span_ok=True)})
+    previous = from_passage("कल्पित भाष्य कहता है कि दीपक जलता है।", PASSAGE)
+    assert rules.dropped_by(sentence) is None
+    assert rules.dropped_by(sentence, previous) == "attribution"

@@ -70,3 +70,27 @@ def test_passages_reach_the_page_whole_with_their_references() -> None:
 def test_an_unknown_event_kind_never_reaches_the_page() -> None:
     with pytest.raises(ValueError, match="unknown pipeline event kind"):
         client_event(SimpleNamespace(kind="audit"), "req-1")
+
+
+def test_the_recorded_endings_hold_every_shape_the_page_shows() -> None:
+    import json
+
+    from vedic.api import demo
+
+    lines = demo.FIXTURE_OTHER.read_text(encoding="utf-8").splitlines()
+    streams = {json.loads(line)["stream"] for line in lines}
+    assert streams == {
+        "clarify",
+        "not_found",
+        "error",
+        "partial",
+        "approved",
+        "deep",
+        "list",
+        "declined_related",
+        "passages",
+        "error_after_sentences",
+        "blocked",
+    }
+    kinds = {json.loads(line)["event"] for line in lines}
+    assert {"part", "passages", "list", "references", "sentence", "error", "done"} <= kinds

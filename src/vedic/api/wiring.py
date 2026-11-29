@@ -15,7 +15,7 @@ import dataclasses
 from collections.abc import AsyncIterator, Callable, Sequence
 from typing import Any, cast, get_args
 
-from vedic.answer.pipeline import Mode, answer_question
+from vedic.answer.pipeline import Attribution, Mode, answer_question
 from vedic.answer.services import build_services
 from vedic.answer.understand import Turn
 from vedic.db.lib_read import Scope
@@ -47,18 +47,31 @@ def family_for(choice: str, current: FamilySettings) -> FamilySettings:
     return FamilySettings(scope=cast(FamilyScope, choice), max_chars=current.max_chars)
 
 
+ATTRIBUTIONS = ("off", "check", "name_and_check")
+
+
 async def live_pipeline(
-    scope: Scope, *, support_check: bool = True, family: str | None = None
+    scope: Scope,
+    *,
+    support_check: bool = True,
+    family: str | None = None,
+    attribution: str | None = None,
 ) -> LivePipeline:
     """For measuring runs only; the API always takes the defaults. `support_check=False`, such
     as the run that gives check-v0 its points: session C's pipeline then makes no support call
     and shows every sentence that passed the code checks as not checked. `family`: off, record
-    or mantra in place of config/pipeline.yaml's, for the D-56 measure."""
+    or mantra in place of config/pipeline.yaml's, for the D-56 measure. `attribution`: off,
+    check or name_and_check, session C's ways against a sentence that points to the wrong
+    source (docs/experiments/attribution.md), for the lead's choice."""
     services = await build_services(scope)
     if not support_check:
         services = dataclasses.replace(services, support_check=False)
     if family is not None:
         services = dataclasses.replace(services, family=family_for(family, services.family))
+    if attribution is not None:
+        if attribution not in ATTRIBUTIONS:
+            raise ValueError(f"attribution must be one of {', '.join(ATTRIBUTIONS)}")
+        services = dataclasses.replace(services, attribution=cast(Attribution, attribution))
 
     async def pipeline(
         question: str, request_id: str, earlier: Sequence[Turn] = (), mode: Mode = "normal"

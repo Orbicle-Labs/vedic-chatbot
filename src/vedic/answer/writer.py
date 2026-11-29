@@ -22,6 +22,8 @@ from vedic.llm import Document, Reply, Truncated, stream
 
 ROLE = "write_normal"
 PROMPT = ("write_normal", 2)
+# v2 plus one rule: a sentence that changes source names it (C4.2, setting `attribution`).
+PROMPT_NAMING = ("write_normal", 3)
 # The prompt's words for "the passages do not answer" and "they answer only part of it".
 NOT_IN_PASSAGES = "NOT_IN_PASSAGES"
 PARTLY_IN_PASSAGES = "PARTLY_IN_PASSAGES"
@@ -46,6 +48,28 @@ _END = re.compile(
 )
 
 
+# A full stop that ends a short title, not a sentence: "पं. जयदेव", "डॉ. कृष्णकान्त", "Dr. Sharma".
+# Hindi in Devanagari ends its sentences with the danda, so a full stop after a Devanagari
+# letter is taken as an abbreviation too (C4.2: nine shown "sentences" were only "पं." or "डॉ.").
+_ABBREVIATIONS = frozenset(
+    {"dr", "pt", "pandit", "mr", "mrs", "ms", "prof", "st", "sh", "shri", "smt", "sri", "no", "vol"}
+)
+_LAST_WORD = re.compile(r"(\S+)$")
+
+
+def _ends_abbreviation(text: str, dot: int) -> bool:
+    """True when the full stop at `dot` closes an abbreviation rather than a sentence."""
+    if dot == 0 or text[dot] != ".":
+        return False
+    before = text[dot - 1]
+    if "ऀ" <= before <= "ॿ":  # the Devanagari block
+        return True
+    word = _LAST_WORD.search(text[:dot])
+    if word is None:
+        return False
+    return word.group(1).lower().strip("(\"'“‘") in _ABBREVIATIONS
+
+
 def split_sentences(text: str) -> tuple[str, ...]:
     """The sentences of a passage, as blocks for the model. `"".join(blocks) == text`.
 
@@ -55,6 +79,15 @@ def split_sentences(text: str) -> tuple[str, ...]:
     spans = sentence_spans(text)
     if not spans:
         return (text,)
+    # Session A's rule also ends a sentence at "पं." or "Dr.": such a span joins the next one,
+    # so no block, and no citation, is a title alone (C4.2).
+    merged: list[tuple[int, int]] = []
+    for start, end in spans:
+        if merged and _ends_abbreviation(text, merged[-1][1] - 1):
+            merged[-1] = (merged[-1][0], end)
+        else:
+            merged.append((start, end))
+    spans = merged
     starts = [0, *(start for start, _ in spans[1:])]
     ends = [*starts[1:], len(text)]
     return tuple(text[start:end] for start, end in zip(starts, ends, strict=True))
@@ -136,7 +169,11 @@ class SentenceAssembler:
 
     def _cut(self, *, final: bool) -> list[Sentence]:
         joined = "".join(text for text, _ in self._pieces)
-        cuts = [match.end() for match in _END.finditer(joined)]
+        cuts = [
+            match.end()
+            for match in _END.finditer(joined)
+            if not _ends_abbreviation(joined, match.start())
+        ]
         if final:
             cuts.append(len(joined))
         sentences: list[Sentence] = []
