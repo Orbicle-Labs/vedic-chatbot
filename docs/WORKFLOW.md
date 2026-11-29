@@ -20,7 +20,7 @@ How the work is split, where every change goes, and how the sessions talk to eac
 | B | Search | Data | `B` | `data` | `src/vedic/search` |
 | C | Answer | Answer | `C` | `answer` | `src/vedic/answer`, `prompts` |
 | D | Quality and platform | Answer | `D` | `answer` | `src/vedic/llm`, `api`, `guard`, `ops`, `evals`, `evals/`, `infra` |
-| X | Extra packages | Data, from 1 December | `X` | `data` | `web` |
+| X | Extra packages | Answer, from 30 November | `X` | `answer` | `web` |
 | L | The lead's tab | Answer | `Brain` | `answer` | The guard files |
 
 The full map of who owns which path is in `CLAUDE.md`. The hooks read the same map from `scripts/owners.py`. A test belongs to the session that owns the code it tests: `tests/unit/search/` is session B's.
@@ -163,7 +163,7 @@ If Git reports a conflict, every tab stops. The session that owns a conflicted f
 
 It writes the result as a comment on the pull request that starts with "Cross-check by session B of session A's commits, up to 1a2b3c4:" and messages back OK or the findings. It never edits the other session's files. The other tab is the right reviewer because it did not write the code, and it is the session that uses what the author builds.
 
-With three tabs, A and B check each other and X is checked by whichever is free. The commits of the lead's tab are checked by one working tab. If only one tab is open, the developer opens a second one for the check.
+With three working tabs, as on the Answer laptop, C and D check each other and X is checked by whichever is free. The commits of the lead's tab are checked by one working tab. If only one tab is open, the developer opens a second one for the check.
 
 **Shared files.** No session owns these: `src/vedic/contracts`, `src/vedic/core`, `src/vedic/cli.py`, `migrations`, `pyproject.toml`, `uv.lock`, `SETUP.md`, `README.md`, `legacy`, and `docs` except the two guard files in it. The rule for changing one:
 
@@ -372,6 +372,8 @@ A parked task keeps its box unticked. Write `PARKED #<issue number>` right after
 Where a task says "agree with", "at the review" or "bring it to the review": do the work, get the other session's written OK by message or on an issue, tick the box, and list it under "Decided without the lead". A change to the contracts works the same way: take the `contracts` turn, get the written OK of every session it affects, and park it only if one of them objects. Where a "done when" line needs a person's eyes or marks, such as labels, a sample to check or the scholars' sheets: do everything a session can do, say in the result that no person has checked it, and park the part that needs the person. Tasks that build on it go on with the unchecked version.
 
 **Money.** The line `BUDGET` in the phase prompt is the lead's yes for the paid runs of this phase on this laptop, up to that many US dollars in total. With no such line the budget is 0. The lead tab opens it with `uv run poe budget open <phase> <dollars>` and names it in `PHASE-START`. Claude Code asks the lead to confirm that one command. It is the one click of a phase, and no tab can open or raise a budget without it. Each morning the lead tab keeps the open budget with `uv run poe budget keep`. A budget that nobody kept for 36 hours counts as closed. `BUDGET: 0` closes it.
+
+**Money is spent once, on the Answer laptop** (D-60). Every run that makes something to keep happens there, pilot and bulk alike: embeddings, sets, cards, theme drafts and recorded test runs. The Data laptop keeps a small budget, 50 US dollars by the lead's word of 30 November, for single test questions and small test runs of its own code. It makes nothing to keep. A session of the Data laptop that needs any other paid run opens an issue with the label `to-d`. It names the task, the exact command, the estimate that the command printed with `--max-usd 0`, and what to look at in the result. Session D runs it on the Answer laptop inside the budget there and answers on the issue with numbers and IDs only. What a paid run makes, such as vectors, sets and recordings, lies under `../vedic-local` on the Answer laptop. The Data laptop gets a copy of those files when it needs them, and never makes them a second time.
 
 Code keeps the count from then on. Before every shell command that names `vedic`, in every tab, Claude Code asks the budget gate in `scripts/budget.py`. For a command under `vedic gen`, `vedic embed` or `vedic eval` the gate answers like this:
 

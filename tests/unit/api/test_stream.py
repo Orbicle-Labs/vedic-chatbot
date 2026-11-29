@@ -41,6 +41,32 @@ def test_a_list_answer_reaches_the_page_with_its_rows_counts_and_references() ->
     assert sse(event).startswith("event: list\ndata: {")
 
 
+def test_a_deep_answer_s_part_reaches_the_page_with_its_number_and_question() -> None:
+    from vedic.answer.pipeline import Part
+
+    part = Part(number=2, question="An invented sub-question?")
+    event = client_event(SimpleNamespace(kind="part", part=part), "req-1")
+    assert event.event == "part"
+    assert event.data == {"number": 2, "question": "An invented sub-question?"}
+
+
+def test_passages_reach_the_page_whole_with_their_references() -> None:
+    from vedic.answer.pipeline import ShownPassage
+
+    shown = ShownPassage(
+        passage_id="p1",
+        mantra_id="rig/1/1/1",
+        work_id="InventedWork",
+        text="An invented passage, shown whole.",
+        reference=Reference(mantra_id="rig/1/1/1", work_id="InventedWork", display="Rigveda 1.1.1"),
+    )
+    event = client_event(SimpleNamespace(kind="passages", passages=(shown,)), "req-1")
+    assert event.event == "passages"
+    [passage] = event.data["passages"]
+    assert passage["text"] == "An invented passage, shown whole."
+    assert passage["reference"]["display"] == "Rigveda 1.1.1"
+
+
 def test_an_unknown_event_kind_never_reaches_the_page() -> None:
     with pytest.raises(ValueError, match="unknown pipeline event kind"):
         client_event(SimpleNamespace(kind="audit"), "req-1")

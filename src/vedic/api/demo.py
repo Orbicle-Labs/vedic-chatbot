@@ -167,7 +167,7 @@ def other_endings(request_id: str = REQUEST_ID) -> dict[str, list[Event]]:
 
 
 async def invented_pipeline(
-    question: str, request_id: str, earlier: Sequence[Turn] = ()
+    question: str, request_id: str, earlier: Sequence[Turn] = (), mode: str = "normal"
 ) -> AsyncIterator[Event]:
     """A stand-in for session C's pipeline, with the same events and invented text."""
     for event in invented_events(request_id):
@@ -176,13 +176,13 @@ async def invented_pipeline(
 
 def write_fixtures(main: Path = FIXTURE, other: Path = FIXTURE_OTHER) -> tuple[int, int]:
     lines = [client_event(e, REQUEST_ID).model_dump_json() for e in invented_events()]
-    main.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    main.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")  # in Git: "\n"
     rest: list[str] = []
     for name, events in other_endings().items():
         for event in events:
             dumped = client_event(event, REQUEST_ID).model_dump(mode="json")
             rest.append(json.dumps({"stream": name, **dumped}, ensure_ascii=False))
-    other.write_text("\n".join(rest) + "\n", encoding="utf-8")
+    other.write_text("\n".join(rest) + "\n", encoding="utf-8", newline="\n")
     return len(lines), len(rest)
 
 

@@ -64,5 +64,5 @@ def save(key: str, response: Mapping[str, Any], directory: Path | None = None) -
     target.mkdir(parents=True, exist_ok=True)
     path = target / f"{key}.json"
     text = json.dumps(dict(response), ensure_ascii=False, indent=2, sort_keys=True)
-    path.write_text(text + "\n", encoding="utf-8")
+    path.write_text(text + "\n", encoding="utf-8", newline="\n")  # may become a fixture in Git
     return path

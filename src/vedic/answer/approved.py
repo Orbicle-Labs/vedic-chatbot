@@ -18,12 +18,16 @@ from pydantic import BaseModel, ConfigDict
 
 from vedic.contracts.models import Reference, Sentence
 from vedic.llm import GatewayError, Reply, complete_structured, embed
+from vedic.search.embed import format_text
 
 log = structlog.get_logger("vedic.answer")
 
 ROLE = "approved_match"
 PROMPT = ("approved_match", 1)
 EMBED_DIM = 1536  # the default vector size (ARCHITECTURE 15.1)
+# A question is matched with a question, so both sides use session B's symmetric format.
+# Session D's store embeds each approved question with `question_text` too.
+EMBED_FORMAT = "sym-v1"
 NEAREST = 3  # approved questions checked, closest first
 MIN_SCORE = 0.85  # a vector match below this is not checked at all
 
@@ -56,6 +60,11 @@ class MatchOut(BaseModel):
     verdict: Literal["same", "different"]
 
 
+def question_text(question: str) -> str:
+    """The text embedded for a question, new or approved, so the two vectors compare."""
+    return format_text(EMBED_FORMAT, question)
+
+
 def user_message(question: str, approved_question: str) -> str:
     return (
         f"<new_question>{escape(question)}</new_question>\n"
@@ -80,7 +89,7 @@ async def find_approved(
     Only an approved answer in the user's language is served."""
     replies: list[Reply] = []
     try:
-        vectors = await embed([question], dim=EMBED_DIM)
+        vectors = await embed([question_text(question)], dim=EMBED_DIM)
         found = await store.nearest(vectors.vectors[0], NEAREST)
         for approved, score in found:
             if score < MIN_SCORE or approved.language != language:

@@ -13,12 +13,13 @@ from __future__ import annotations
 
 import dataclasses
 from collections.abc import AsyncIterator, Callable, Sequence
-from typing import Any, get_args
+from typing import Any, cast, get_args
 
-from vedic.answer.pipeline import answer_question
+from vedic.answer.pipeline import Mode, answer_question
 from vedic.answer.services import build_services
 from vedic.answer.understand import Turn
 from vedic.db.lib_read import Scope
+from vedic.search.family import FamilyScope, FamilySettings
 
 SCOPE_ENV = "VEDIC_API_SCOPE"
 SCOPES: tuple[str, ...] = get_args(Scope)
@@ -32,19 +33,38 @@ def scope_from(value: str) -> Scope:
     return "mini" if value == "mini" else "full"
 
 
-async def live_pipeline(scope: Scope, *, support_check: bool = True) -> LivePipeline:
-    """`support_check=False` only for a measuring run, such as the one that gives check-v0 its
-    points: session C's pipeline then makes no support call and shows every sentence that
-    passed the code checks as not checked. The API always keeps the check."""
+FAMILIES = ("off", "record", "mantra")
+
+
+def family_for(choice: str, current: FamilySettings) -> FamilySettings:
+    """D-56's family for a measuring run. `off`: the writer reads the selected passages only,
+    because a limit of one character leaves no room for a brother. `record` and `mantra` keep
+    config/pipeline.yaml's limit."""
+    if choice not in FAMILIES:
+        raise ValueError(f"family must be one of {', '.join(FAMILIES)}, not {choice!r}")
+    if choice == "off":
+        return FamilySettings(scope="record", max_chars=1)
+    return FamilySettings(scope=cast(FamilyScope, choice), max_chars=current.max_chars)
+
+
+async def live_pipeline(
+    scope: Scope, *, support_check: bool = True, family: str | None = None
+) -> LivePipeline:
+    """For measuring runs only; the API always takes the defaults. `support_check=False`, such
+    as the run that gives check-v0 its points: session C's pipeline then makes no support call
+    and shows every sentence that passed the code checks as not checked. `family`: off, record
+    or mantra in place of config/pipeline.yaml's, for the D-56 measure."""
     services = await build_services(scope)
     if not support_check:
         services = dataclasses.replace(services, support_check=False)
+    if family is not None:
+        services = dataclasses.replace(services, family=family_for(family, services.family))
 
     async def pipeline(
-        question: str, request_id: str, earlier: Sequence[Turn] = ()
+        question: str, request_id: str, earlier: Sequence[Turn] = (), mode: Mode = "normal"
     ) -> AsyncIterator[Any]:
         async for event in answer_question(
-            question, request_id=request_id, services=services, earlier=earlier
+            question, request_id=request_id, services=services, earlier=earlier, mode=mode
         ):
             yield event
 

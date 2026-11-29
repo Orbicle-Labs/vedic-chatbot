@@ -26,7 +26,12 @@ async def test_the_pipeline_uses_the_services_it_built_for_every_question(
         return f"services-{scope}"
 
     async def answer(
-        question: str, *, request_id: str, services: Any, earlier: Sequence[Any]
+        question: str,
+        *,
+        request_id: str,
+        services: Any,
+        earlier: Sequence[Any],
+        mode: str = "normal",
     ) -> AsyncIterator[str]:
         seen.append((question, request_id, services, earlier))
         yield "done"
@@ -57,7 +62,12 @@ async def test_a_measuring_run_turns_the_support_check_off_on_its_own_services(
         return InventedServices()
 
     async def answer(
-        question: str, *, request_id: str, services: Any, earlier: Sequence[Any]
+        question: str,
+        *,
+        request_id: str,
+        services: Any,
+        earlier: Sequence[Any],
+        mode: str = "normal",
     ) -> AsyncIterator[str]:
         seen.append(services.support_check)
         yield "done"
@@ -69,6 +79,19 @@ async def test_a_measuring_run_turns_the_support_check_off_on_its_own_services(
     assert [e async for e in off("q?", "r1", ())] == ["done"]
     assert [e async for e in on("q?", "r2", ())] == ["done"]
     assert seen == [False, True]
+
+
+def test_a_measuring_run_may_read_without_the_family_or_with_a_wider_one() -> None:
+    from vedic.search.family import FamilySettings
+
+    configured = FamilySettings(scope="record", max_chars=16000)
+    off = wiring.family_for("off", configured)
+    assert off.max_chars == 1  # no brother fits: the selected passages only
+    assert wiring.family_for("mantra", configured) == FamilySettings(
+        scope="mantra", max_chars=16000
+    )
+    with pytest.raises(ValueError, match="off, record, mantra"):
+        wiring.family_for("everyone", configured)
 
 
 def test_a_scope_must_be_mini_or_full() -> None:

@@ -215,8 +215,13 @@ def test_a_list_is_right_when_every_expected_mantra_comes_in_order() -> None:
 def test_a_family_may_come_row_by_row_but_never_with_a_shifted_mantra() -> None:
     family = exact.check_list(item_of("main_family", "metre"), lambda i: ["sama/2", "rig/1/1/1"])
     assert family.right
-    shifted = exact.check_list(item_of(), lambda i: ["rig/1/1/1", "sama/2", "atharva/15/1/1"])
+    held = ["rig/1/1/1", "sama/2", "atharva/15/1/1"]
+    left_out = {"atharva/15/1/1"}  # session A's set of the 663 (D-59)
+    shifted = exact.check_list(item_of(), lambda i: held, left_out)
     assert not shifted.right and shifted.left_in == 1
+    # Without A's set, the kanda range only counts: it is wider than the 663.
+    counted = exact.check_list(item_of(), lambda i: held)
+    assert counted.right and counted.left_in == 1
     word = exact.check_list(
         item_of(kind="word"), lambda i: ["rig/1/1/1", "sama/2", "atharva/15/1/1"]
     )
@@ -236,6 +241,17 @@ def test_the_report_gives_each_kind_against_its_target_and_the_failed_ids() -> N
     assert kinds["reference"]["styles"]["iast"] == {"n": 1, "share": 0.0}
     assert kinds["pasted"]["met"] is True
     assert kinds["deity"]["checked"] == 0 and kinds["deity"]["share"] is None
+
+
+def test_accented_pastes_are_reported_but_kept_outside_the_target() -> None:
+    results = [
+        exact.Result(iid="p1", kind="pasted", style="plain", right=True),
+        exact.Result(iid="p2", kind="pasted", style="accented", right=False),
+    ]
+    pasted = exact.report(results)["pasted"]
+    assert pasted["share"] == 1.0 and pasted["met"] is True
+    assert pasted["share_all"] == 0.5 and pasted["failed"] == ["p2"]
+    assert "#65" in pasted["outside_target"]["accented"]
 
 
 # ---------------------------------------------------------------- vedic eval exact

@@ -7,7 +7,7 @@ Two developers. Session D filled this in on 29 November 2026 (SETUP part 7). The
 | Role | Name | GitHub user | Laptop | Branch | Sessions |
 |---|---|---|---|---|---|
 | Lead | Tejash Chauhan | `Tejash16` | Answer | `answer` | C and D, and the lead's own tab L |
-| Second developer | Kedar | `WISEMEN-Games` | Data | `data` | A and B, and X from 1 December |
+| Second developer | Kedar | `WISEMEN-Games` | Data | `data` | A and B |
 
 ## The sessions
 
@@ -19,7 +19,7 @@ Each session is a Claude Code tab in the laptop's one folder, named with its let
 | B | Search | Data | `B` | `B1.3 ...` | `to-b` | 25 Nov, #2 |
 | C | Answer | Answer | `C` | `C1.2 ...` | `to-c` | 25 Nov, #1 |
 | D | Quality and platform | Answer | `D` | `D0.1 ...` | `to-d` | 25 Nov, #1 |
-| X | Extra packages | Data | `X` | `X1.1 ...` | `to-x` | |
+| X | Extra packages | Answer | `X` | `X1.1 ...` | `to-x` | |
 | L | The lead's tab | Answer | `Brain` | `L: ...` | `to-l` | 29 Nov |
 
 A session is ready when its "Session ready" task is ticked on `main`. Session L has no such task. It writes no product code: it owns the guard files, and in a phase it leads the Answer laptop.

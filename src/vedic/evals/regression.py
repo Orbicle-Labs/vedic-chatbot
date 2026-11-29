@@ -104,7 +104,7 @@ def load_questions(path: Path = MAPPED_FILE) -> list[RegressionQuestion]:
 
 def write_questions(questions: Sequence[RegressionQuestion], target: Path) -> int:
     lines = [q.model_dump_json() for q in questions]
-    target.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    target.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")  # in Git: "\n"
     return len(lines)
 
 

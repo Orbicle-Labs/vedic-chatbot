@@ -51,14 +51,21 @@ google:
 # selected) wrote 700 tokens with no thinking and was cut off, so the answer was marked partial.
 roles:
   understand: { model: haiku, effort: low, max_tokens: 600 }
-  select: { model: haiku, effort: low, max_tokens: 500 }
+  # select has no thinking, with B's OK on #81: in the first live smoke run (30 Nov) 3 of 31
+  # calls thought for 326 to 430 tokens and one was cut off at 500; the others used none.
+  select: { model: haiku, effort: low, no_thinking: true, max_tokens: 500 }
   write_normal: { model: sonnet, effort: low, no_thinking: true, max_tokens: 1200 }
   # support_check has no thinking: in C2.1's pilot 3 of 85 checks spent all 150 tokens thinking
   # and were cut off, so their sentences stayed unchecked. The other 82 used at most 15 tokens.
   support_check: { model: haiku, effort: low, no_thinking: true, max_tokens: 150 }
   plan_deep: { model: sonnet, effort: high, max_tokens: 700 }
-  write_deep: { model: sonnet, effort: high, max_tokens: 1800 }
-  check_deep: { model: opus, effort: medium, max_tokens: 900 }
+  # write_deep has no thinking, as write_normal: C's first live theme question (30 Nov, mini)
+  # spent all 1,800 tokens thinking and wrote no sentence, at $0.22. Three to five parts with
+  # Devanagari quotes need about 1,500 to 2,500 tokens of text.
+  write_deep: { model: sonnet, effort: high, no_thinking: true, max_tokens: 3000 }
+  # check_deep: Opus cannot turn thinking off, so its limit leaves room for medium thinking
+  # beside about 20 tokens per verdict. A cut-off check falls back to Haiku's.
+  check_deep: { model: opus, effort: medium, max_tokens: 3000 }
   # approved_match has no thinking, as support_check: the same short verdict, the same risk
   approved_match: { model: haiku, effort: low, no_thinking: true, max_tokens: 100 }
   # sets and cards as C2 measured them (legacy/c2/D/gen.py): effort low, max_tokens 8000

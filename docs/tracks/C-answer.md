@@ -43,7 +43,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 
 - [x] **C2.1 Support check.** Haiku judges each sentence against its cited text. A sentence is released when its checks pass, with a time limit.
 - [x] **C2.2 Commentators shown separately** when they differ.
-- [ ] PARKED #12 **C2.3 Approved answers.** Match by vector, confirm with one strict check, serve with the approved mark.
+- [x] **C2.3 Approved answers.** Match by vector, confirm with one strict check, serve with the approved mark.
 - [x] **C2.4 Clarifying question and follow-ups.** One short question with choices. The last three turns make a follow-up stand alone.
 - [ ] **C2.5 The special paths.** Reference, mantra quote, word meaning, coverage and compare.
 - [x] **C2.6 Reply language.** Quote in the source language, explain in the user's.
@@ -56,17 +56,25 @@ Added by `PHASE-START 3` from the tab `Brain`, after the lead's decision on the 
 - [x] **C3.8 Father and children (D-56).** After the selector's pick, code adds the other passages of each selected passage's record, in order, within a limit, before the writer reads. The family is `record` by default; a second value `mantra` takes every commentator on the mantra. The two settings go in B's `config/pipeline.yaml`, names agreed with B; C's defaults hold until then. Every shown sentence still passes the exact-quote and support checks. *Done when:* a test shows that a selected middle passage brings its brothers in order and stops at the limit, and one live question that hits a long record answers with every shown sentence exact.
 - [x] **C3.9 A sentence that names a mantra it does not cite is dropped (D-54).** A code check. *Done when:* a test holds it.
 - [x] **C3.10 A decline carries the related mantras (D-54).** *Done when:* a test holds it.
-- [ ] **C3.11 The list route (D-54).** Mantras by deity, by seer, by metre, and where a word occurs, answered from session A's read functions with no model call: a count, references built from IDs, fixed texts. Built on a fake until A's functions are on `main`. Who notices such a question is agreed with B. Session X is told the events. *Done when:* tests hold it, and D's `exact-v0` can run the list route.
+- [x] **C3.11 The list route (D-54).** Mantras by deity, by seer, by metre, and where a word occurs, answered from session A's read functions with no model call: a count, references built from IDs, fixed texts. Built on a fake until A's functions are on `main`. Who notices such a question is agreed with B. Session X is told the events. *Done when:* tests hold it, and D's `exact-v0` can run the list route.
 - [x] **C3.12 ARCHITECTURE in line** with C3.8 to C3.11: the read step and the list route. A shared file: HEADS-UP first, saved by name.
 - [x] **C3.1 Planner.** One Sonnet call: up to five sub-questions, and topics chosen from a shortlist.
 - [x] **C3.2 Collect and read.** Search per sub-question, add tagged mantras, load whole commentaries up to the token cap.
-- [ ] **C3.3 Deep writer.**
-- [ ] **C3.4 Second-model check.** Opus checks every sentence. One gap round at most.
-- [ ] **C3.5 Progress events** the page can show. Tell session X through an issue with the label `to-x` when a new event appears.
-- [ ] **C3.6 The full list of related mantras** with references.
-- [ ] **C3.7 Approved theme answers** served first.
+- [x] **C3.3 Deep writer.**
+- [x] **C3.4 Second-model check.** Opus checks every sentence. One gap round at most.
+- [x] **C3.5 Progress events** the page can show. Tell session X through an issue with the label `to-x` when a new event appears.
+- [x] **C3.6 The full list of related mantras** with references.
+- [x] **C3.7 Approved theme answers** served first.
 
 *Phase 3 is done when:* the 50 theme questions run inside 40 seconds each, and coverage of the scholars' essential mantras is measured. Session A needs the deep path runnable on the server by Monday 7 December for the theme drafts of task A3.1.
+
+## Phase 4. Fix, freeze, demo (11 to 15 Dec)
+
+Added by the tab `Brain` after PHASE-DONE 3, inside session C's own files, until the lead decides on more.
+
+- [x] **C4.1 Time to the first sentence on the normal path.** The target is 6 seconds; the live runs gave 8.8 s on the full library and 6.9 s on mini. Measure each stage on about ten single questions, write the numbers in one file in `docs/experiments`, and make the changes the numbers support, each with before and after. Every shown sentence still passes its checks.
+- [ ] **C4.2 Fixes from D's judged runs.** The misses that D labels as faults of the answer path, in ranked order, each fix with a test.
+- [ ] **C4.3 The deep path's done line** (theme questions inside 40 seconds) on the theme questions D can run before the scholars' set arrives: a small run, asked of D.
 
 ## Paid runs
 
@@ -248,7 +256,7 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
 
 - **#61 (was #20), C1.1:** with the lead's yes, the first 100 questions of `human-v0` carry a question-type column with the route labels (agreed with D). Session C runs the measure (about $0.03) when they exist.
 
-- **#12, C2.3:** the live match of approved answers waits for the Gemini key on a paid tier. Session C then runs a small pilot.
+- **#12, C2.3: settled.** The paid Gemini tier is on (bb069ca), and the pilot ran (Phase 3 log).
 
 ### Phase 3 (started 29 Nov, from `PHASE-START 3` by the tab `Brain`, after the hold #31 closed)
 
@@ -315,6 +323,55 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
 - **C3.4, the check** (`answer/deep_check.py`, `prompts/check_deep/v1.md` and `schema.json`). One Opus call gives a verdict for every sentence. A missing verdict stays not checked. A failed or cut-off call falls back to Haiku's support check per sentence, and is counted. 5 tests. The gap round and the deep path in the pipeline come next.
 - **C1.1's labels: agreed with D.** D's `human-v0` column `route` holds the ten route values; C reads it with `human.load_set()`, open part only, so about 80 of the first 100.
 
+- **C3.11 done.** `build_services` wires B's `parse_list_request` and A's `mantras_listed` (now on `main`) as `find_list`. It takes A's one row today and A's rows for a metre family (D-58) when they land. So D's `exact-v0` runs the list route through `listed_ids`.
+  - **Live on the full library, no model, no cost:** deity, seer, metre, variant and word lists in English, Roman Hindi and Devanagari came back with the right kind, count and first mantra, in about 10 ms each after the index's first load (2.8 s).
+  - A meaning question ("what does the word X mean") stays on the normal path.
+- **#76 cross-checked:** OK. Two points on check-v0 are with D as musts before its first paid run:
+  - `check-build` should refuse a run whose support check was on;
+  - a true point that people mark "no" should count as a broken one.
+- The sentence rules moved from the pipeline to `checks.SentenceRules`, so the deep path shares them.
+
+- **The deep path in the pipeline** (500ac29, `answer/deep.py`).
+  - Steps: plan, search for each part, choose and read, write part by part, one Opus check, at most one gap round while half the 40 s is left.
+  - The answer is shown part by part after its check, with a `part` event before each part's sentences; D lets it through (a08cf68).
+  - C3.6: every mantra it read and did not cite is offered as related. 5 tests.
+- **The first live theme question**, "What do the Vedas say about truth?" on mini:
+  - **First run:** `write_deep` was cut off by thinking alone (effort high, 1,800 tokens) after 17 s, at $0.22, with no sentence, so the answer was "not found".
+  - **Turned off, then on:** C turned the deep path off in the live service (3f512f0) so D's paid runs would not pay for it. D gave `write_deep` no_thinking and 3,000 tokens and `check_deep` 3,000 (3da77ed). C turned it back on.
+  - **The input was about 101,000 tokens where the text estimate said 60,000:** each passage costs about 150 tokens as a cited document. The deep read now counts that.
+  - **Rerun:** 3 parts and 19 sentences written. 12 were shown, all exact and `supported`. Opus marked 2 `partly`, and 5 had no citation. The answer was partial.
+  - **Numbers:** 11 mantras and 164 passages read. `write_deep` $0.131 in 11.3 s, `check_deep` (Opus) $0.038 in 12.6 s. $0.173 in all, 29.5 s in all, inside the 40 s limit.
+- **Found and fixed by D:** this laptop had no keyword index for the full library, so a normal question on full found nothing. D built it (300,822 passages).
+
+- **C3.4 and C3.6 ticked.** The Opus check runs live. The gap round is built and tested but did not run live, because every part had sentences. The full list of related mantras is every mantra read and not cited.
+- **C3.7 PARKED #12.** The approved step already runs before the deep path, so an approved theme answer is served first once a store exists. The store waits for the Gemini key and D's `qa.approved_answers`, as C2.3 does.
+- **C3.5:** contracts turn #80 for `StageEvent.count`, the number in a progress line such as "Reading 42 commentaries". OK asked of B and D.
+- **#78, C's part:** the English word items use IAST without its marks, which no exact pada form can be read from. The name misses are for A and B.
+
+- **C3.5 done.** Contracts turn #80 (OKs from B and D). `StageEvent.count` (c9b3aad) is saved with D's two stream fixtures, regenerated in the same commit so the branch stays green.
+  - Each stage's done event now counts what it produced: parts planned, passages found, passages kept or read, sentences written, and after the deep check the sentences that passed.
+  - X is told the deep answer's events and the counts on #70. 2 tests extended.
+
+- **C3.13 operating modes** (agreed with D): `answer_question(..., mode=...)`, with `Mode` in `vedic.answer.pipeline`. Only `normal` makes Claude calls.
+  - `approved_only`: code routing, the approved match, else the fixed reply `limited`.
+  - `passages_only`: code routing and search, then the top 8 passages as stored, with code-built references, in a new `passages` event, and the fixed reply `passages_only`.
+  - `off`: the fixed reply `busy`, with no call.
+  - The ask-log record carries `mode`. 5 tests. D wires the API and the stream.
+- **#84 cross-checked:** OK. Both of C's musts for check-v0 are in a08cf68, so check-v0 is now a fair test of the support check. L's d61273f is read too.
+- **C2.3 and C3.7 done: the approved match, piloted live** now that the paid Gemini tier is on (bb069ca, #12).
+  - Both sides of the match now embed in B's symmetric format `sym-v1`; D's store embeds approved questions with `approved.question_text`.
+  - **Pilot:** 4 invented approved questions and 9 new ones, 9 of 9 right. The 4 rephrasings scored 0.96 to 0.99 and were confirmed. The 5 different ones were not served: three scored 0.90 to 0.94, so the strict Haiku check did the work. The cost was a fraction of a cent.
+  - Serving needs D's store, `qa.approved_answers` (D2.5), wired as `Services.approved`. The approved step runs before the deep path, so C3.7 is the same code.
+
+- **PHASE-DONE 3.** Every Phase 3 task of C's is ticked: C3.1 to C3.13.
+  - **Phase 3's own done line** waits for others:
+    - the 50 theme questions inside 40 s each: D's run on `themes50`, asked by NEED;
+    - coverage of the scholars' essential mantras: the scholars' set.
+  - **Still open from earlier phases:**
+    - C0.3: X's OK on #16, X starts 1 Dec;
+    - C1.1: PARKED #61;
+    - C2.5's word meaning: A's dictionary, A2.2.
+
 #### Decided without the lead (Phase 3)
 
 - **C3.8: brothers are added nearest first, ring by ring across all selected passages.** B proposed brothers in record order (#59). Nearest first keeps the context next to the selected piece when a long record does not fit. A brother that does not fit closes its side, so a far piece is never read without the near one. Told to B on #59.
@@ -330,4 +387,25 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
 - **C3.2: tokens are estimated from characters**, as Devanagari divided by 1.2 plus the rest divided by 2.7. These are the measured ratios, rounded to the safe side, so the estimate is never below the real count.
 - **C3.2: the deep path chooses its mantras by code alone** (RRF, then works agreeing, then order found). ARCHITECTURE says "code and Haiku". A Haiku pick can be added if `themes50` shows the code's choice misses mantras.
 - **C3.4: one Opus call checks the whole deep answer, not one call per sentence.** Opus reads each cited piece once, which keeps a theme question near its estimated cost. If the call fails, Haiku checks each sentence, so a deep answer is never shown with no check.
+- **C3.5: the count rides on a stage's done event only, and means what that stage produced.** The start of a stage has no number yet. The page shows its line at start and fills the number at done.
+- **C2.3: `MIN_SCORE` stays 0.85.** Different but near questions scored up to 0.94, so the vector score alone cannot tell them apart, and the strict check is what decides. A higher floor would save a Haiku call now and then but could miss a rephrasing.
+- **C3.13: in `passages_only` the stored passages are shown whole, with no check.** They are the source itself, quoted exactly, so rule 6 holds. Nothing written by a model is shown in that mode.
+
+### Phase 4 (from 30 Nov, after PHASE-DONE 3, with tasks from the tab `Brain`)
+
+- **Deep sentences with no citation, looked at again:** a second live theme question ($0.17) wrote 17 sentences, none without a citation; 4 were dropped by Opus's check, and the answer was partial. The 5 of the first run are no pattern, so there is nothing to fix.
+- **C4.3, an early reading from D**, before the scholars' `themes50` exists (it waits for the scholar pack, D2.2). In D's `regression360` run on mini (20261129-190838-regression360), the understand step routed 21 questions to `theme`, and the deep path answered them.
+  - **Time:** all 21 finished within 40 s; the median was 22.5 s and the slowest 30.8 s.
+  - **Decisions:** 13 partial, 6 answered, 2 declined.
+  - **Cost:** $0.157 each, every call included.
+  - The partial share is high. It is the first thing to look at under C4.2, once D's judge has marked those answers.
+- **C4.1 done** (`docs/experiments/first-sentence-time.md`). Ten live questions on the full library put the first sentence at 6.96 s at the median. D's run on mini says 7.97 s.
+  - **Medians by stage:** understand 1.73 s, search 0.07 s, select 1.76 s (up to 3.31), the writer's first sentence 1.81 s, the support check until shown 1.49 s.
+  - **No change in C's steps is supported.**
+    - The understand step does not think.
+    - A prompt v3 that left out repeated forms saved 0.15 s but once lost a form search needs, so it is rejected and never saved.
+    - The writer's start does not depend on how much it reads.
+    - The support check is a guarantee.
+  - **The levers are B's:** select without thinking (#81) for the tail, and a measure of the pool at 40 against 80 for the median.
+  - **About 7 s is the floor** of four model calls in a row. Meeting 6 s needs a faster selector or the lead's word.
 

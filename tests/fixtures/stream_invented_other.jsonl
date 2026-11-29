@@ -1,9 +1,9 @@
-{"stream": "clarify", "event": "stage", "data": {"request_id": "req-invented-0001", "stage": "understand", "status": "start", "message_key": "stage.understand", "elapsed_ms": null}}
-{"stream": "clarify", "event": "stage", "data": {"request_id": "req-invented-0001", "stage": "understand", "status": "done", "message_key": "stage.understand", "elapsed_ms": 380}}
+{"stream": "clarify", "event": "stage", "data": {"request_id": "req-invented-0001", "stage": "understand", "status": "start", "message_key": "stage.understand", "elapsed_ms": null, "count": null}}
+{"stream": "clarify", "event": "stage", "data": {"request_id": "req-invented-0001", "stage": "understand", "status": "done", "message_key": "stage.understand", "elapsed_ms": 380, "count": null}}
 {"stream": "clarify", "event": "clarify", "data": {"question": "Which invented lamp do you mean?", "options": ["The first", "The second"]}}
 {"stream": "clarify", "event": "done", "data": {"request_id": "req-invented-0001", "decision": "clarify", "language": "en", "approved_answer_id": null, "fixed_text": null}}
-{"stream": "not_found", "event": "stage", "data": {"request_id": "req-invented-0001", "stage": "search", "status": "start", "message_key": "stage.search", "elapsed_ms": null}}
-{"stream": "not_found", "event": "stage", "data": {"request_id": "req-invented-0001", "stage": "search", "status": "done", "message_key": "stage.search", "elapsed_ms": 640}}
+{"stream": "not_found", "event": "stage", "data": {"request_id": "req-invented-0001", "stage": "search", "status": "start", "message_key": "stage.search", "elapsed_ms": null, "count": null}}
+{"stream": "not_found", "event": "stage", "data": {"request_id": "req-invented-0001", "stage": "search", "status": "done", "message_key": "stage.search", "elapsed_ms": 640, "count": null}}
 {"stream": "not_found", "event": "done", "data": {"request_id": "req-invented-0001", "decision": "declined", "language": "en", "approved_answer_id": null, "fixed_text": "This invented reply stands in for the fixed not-found text."}}
-{"stream": "error", "event": "stage", "data": {"request_id": "req-invented-0001", "stage": "understand", "status": "start", "message_key": "stage.understand", "elapsed_ms": null}}
+{"stream": "error", "event": "stage", "data": {"request_id": "req-invented-0001", "stage": "understand", "status": "start", "message_key": "stage.understand", "elapsed_ms": null, "count": null}}
 {"stream": "error", "event": "error", "data": {"request_id": "req-invented-0001", "fixed_text": "This invented reply stands in for the fixed error text."}}

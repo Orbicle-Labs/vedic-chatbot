@@ -12,15 +12,22 @@ Every request gets a request ID, returned in the header X-Request-ID and in the 
 error events. The session ID comes from the request, or a new one is made, and goes back in
 X-Session-ID. An error inside the pipeline becomes a safe error event: the page never sees the
 error's text, and the log holds only its class name and the request ID.
+
+The operating mode is read on every request (vedic.guard.modes) and passed to the pipeline.
+In `off` every question gets HTTP 503 with a message key, before any model call.
+
+Questions over the rate limits of config/app.yaml get HTTP 429 with a message key and a
+Retry-After header, before any model call (vedic.guard.limits). The log holds a salted hash of
+the address, never the address.
 """
 
 from __future__ import annotations
 
 import os
 import uuid
-from collections.abc import AsyncIterator, Callable, Sequence
+from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
-from typing import Any
+from typing import Any, Protocol
 
 import structlog
 from fastapi import FastAPI, Request
@@ -32,14 +39,21 @@ from vedic.answer.understand import Turn
 from vedic.api import wiring
 from vedic.api.sessions import SessionTurns
 from vedic.api.stream import client_event, safe_error, sse
+from vedic.guard.limits import Limits, RateLimiter
+from vedic.guard.modes import Mode, ModeReader
 from vedic.ops.audit import record_question
 
 log = structlog.get_logger("vedic.api")
 
 MAX_QUESTION_CHARS = 1000  # ARCHITECTURE 11
 
-# (question, request_id, earlier turns of the session) -> the pipeline's events
-Pipeline = Callable[[str, str, Sequence[Turn]], AsyncIterator[Any]]
+
+class Pipeline(Protocol):
+    """(question, request ID, earlier turns of the session, operating mode) -> the events."""
+
+    def __call__(
+        self, question: str, request_id: str, earlier: Sequence[Turn] = (), *, mode: Mode = ...
+    ) -> AsyncIterator[Any]: ...
 
 
 @asynccontextmanager
@@ -55,6 +69,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(title="Vedic chatbot", version=__version__, lifespan=lifespan)
 app.state.pipeline = None
 app.state.turns = SessionTurns()
+app.state.limits = RateLimiter(Limits.from_config())  # config/app.yaml rate_limits
+app.state.mode = ModeReader()  # the operating mode, read on every request (vedic.guard.modes)
 # (request_id, session_id, earlier turns, record): ops.ask_log, with the file as fallback
 app.state.audit = record_question
 
@@ -85,8 +101,30 @@ async def ask(request: Request, body: AskRequest | None = None) -> JSONResponse 
     if body is None or not body.question.strip():
         return JSONResponse(status_code=422, content={"detail": "A question is needed."})
 
+    mode = request.app.state.mode()
+    if mode == "off":  # the service is switched off: no question goes on
+        return JSONResponse(
+            status_code=503,
+            content={
+                "detail": "The service is paused. Please try later.",
+                "message_key": "mode.off",
+            },
+        )
     request_id = _new_id()
     session_id = body.session_id or _new_id()
+    limiter: RateLimiter = request.app.state.limits
+    address = request.client.host if request.client is not None else "unknown"
+    refusal = limiter.check(address, session_id)
+    if refusal is not None:  # costs nothing: the question never reaches the pipeline
+        log.info("rate_limited", address=limiter.address_key(address), rule=refusal.message_key)
+        return JSONResponse(
+            status_code=429,
+            content={
+                "detail": "Too many questions. Please wait.",
+                "message_key": refusal.message_key,
+            },
+            headers={"Retry-After": str(refusal.retry_after_s)},
+        )
     question = body.question
     turns: SessionTurns = request.app.state.turns
     earlier = turns.earlier(session_id)
@@ -94,7 +132,7 @@ async def ask(request: Request, body: AskRequest | None = None) -> JSONResponse 
     async def events() -> AsyncIterator[str]:
         shown: list[str] = []
         try:
-            async for event in pipeline(question, request_id, earlier):
+            async for event in pipeline(question, request_id, earlier, mode=mode):
                 kind = getattr(event, "kind", None)
                 if kind in ("done", "error"):
                     record = getattr(event, "record", None)

@@ -60,10 +60,12 @@ app = typer.Typer(no_args_is_help=True)
 SANSKRIT_FILE = MAPPED_FILE.parent / "sanskrit100.jsonl"  # questions only, no library text
 SETS = {"smoke": SMOKE_FILE, "regression360": MAPPED_FILE, "sanskrit100": SANSKRIT_FILE}
 PIPELINE_CONFIG = CONFIG_DIR / "pipeline.yaml"
-# Ceilings per question until the first smoke run on the mini library measures them (D1.8).
-# CLAUDE.md puts one question through the pipeline at about two cents.
-USD_PER_QUESTION = 0.03
-TOKENS_PER_QUESTION = 30_000
+# Ceilings per question, from the first live smoke run on the mini library (30 Nov): a
+# normal question cost $0.012 with every call, a theme question on the deep path about
+# $0.17, and about one question in four was a theme. A run also stops itself before the
+# question that could pass its --max-usd.
+USD_PER_QUESTION = 0.05
+TOKENS_PER_QUESTION = 40_000
 
 MaxUsd = Annotated[
     float | None,
@@ -80,6 +82,12 @@ def refuse(message: str) -> NoReturn:
     message and colour it, so a script or a test could not read it."""
     typer.echo(f"Refused: {message}.")
     raise typer.Exit(2)
+
+
+def wiring_families() -> tuple[str, ...]:
+    from vedic.api.wiring import FAMILIES  # builds nothing: only the names
+
+    return FAMILIES
 
 
 def set_path(name: str) -> Path:
@@ -227,12 +235,18 @@ def run(
         bool,
         typer.Option(help="Off only for a run that gives check-v0 its points. Never in history."),
     ] = True,
+    family: Annotated[
+        str,
+        typer.Option(help="D-56's measure: off, record or mantra. Empty: config/pipeline.yaml."),
+    ] = "",
 ) -> None:
     """Run a question set through the pipeline: a trace per question and the measures."""
     if history and invented:
         refuse("an invented run never goes into evals/history.csv")
     if history and not support_check:
         refuse("a run without the support check never goes into evals/history.csv")
+    if family and family not in wiring_families():
+        refuse(f"--family must be one of {', '.join(wiring_families())}")
     path = set_path(set_name)
     questions, part = _pick_part(path, set_name, held_out)
     if limit:
@@ -249,7 +263,9 @@ def run(
         answer: runner.AnswerFn = invented_pipeline
     else:
         try:
-            answer = runner.live_answer(pipeline, scope, support_check=support_check)
+            answer = runner.live_answer(
+                pipeline, scope, support_check=support_check, family=family or None
+            )
         except (runner.NotReady, ValueError) as error:
             typer.echo(f"Not started: {error}.")
             raise typer.Exit(2) from error
@@ -285,6 +301,7 @@ def run(
         scope="none" if invented else scope,
         invented=invented,
         support_check=support_check,
+        family=family or None,
         mode=mode,
         started=started.isoformat(),
         git=version["git"],
@@ -617,8 +634,10 @@ def exact_run(
         )
         if kind in ("reference", "pasted"):
             for style, part in values["styles"].items():
-                if part["share"] < 1:
-                    typer.echo(f"      {style:<18} {part['n']:>4}  {part['share']:.4f}")
+                outside = values["outside_target"].get(style)
+                if part["share"] < 1 or outside:
+                    note = "  outside the target: " + outside if outside else ""
+                    typer.echo(f"      {style:<18} {part['n']:>4}  {part['share']:.4f}{note}")
 
 
 # ---------------------------------------------------------------- check-v0 (task D2.10)
@@ -634,6 +653,11 @@ def check_build(
     info = runner.load_info(run)
     if info.invented:
         refuse("an invented run cites no library passage: no points")
+    if info.support_check:
+        refuse(
+            "points come only from a run with --no-support-check: a normal run shows only the "
+            "sentences the support check already passed"
+        )
     answers = runner.load_answers(run)
     _estimate(
         len(answers), 0, 0.0, "reads a run's answers and makes points, no model call", "answers"
@@ -671,7 +695,7 @@ def check_run(
     max_usd: MaxUsd = None,
     confirmed: Annotated[
         Path | None,
-        typer.Option("--sheet", help="A sheet people marked: only points confirmed yes."),
+        typer.Option("--sheet", help="A sheet people marked: its marked points, as marked."),
     ] = None,
 ) -> None:
     """Run session C's support check on every check-v0 point: how often the true points pass
@@ -679,7 +703,7 @@ def check_run(
     points = check.load_points(check.set_dir() / check.POINTS_FILE)
     if confirmed is not None:
         marks = check.read_confirmed(confirmed)
-        points = [p for p in points if marks.get(p.pid) is True]
+        points = check.apply_marks(points, marks)
     mode = recording.current_mode()
     cannot_spend = mode == "replay" or not points
     usd = 0.0 if cannot_spend else len(points) * check.USD_PER_POINT
