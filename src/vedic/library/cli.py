@@ -17,6 +17,7 @@ from vedic.library.build import fingerprint as fingerprint_of
 from vedic.library.build import run_passages
 from vedic.library.ingest import Scope, run_ingest
 from vedic.library.tables import load_tables
+from vedic.library.words import run_words
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
 
@@ -44,6 +45,18 @@ def passages() -> None:
         f"passages {counts['passages']:,} from {counts['records']:,} records, "
         f"{counts['searched']:,} searched; {counts['records_changed']:,} records changed, "
         f"{counts['passages_removed']:,} passages removed"
+    )
+
+
+@app.command()
+def words() -> None:
+    """Build the pada word index, `kb.pada_words`, from the mantras' pada text. A second run
+    changes nothing. Prints counts only."""
+    counts = run_words(get_engine())
+    typer.echo(
+        f"pada words {counts['words']:,} of {counts['mantras']:,} mantras"
+        f" ({counts['no_words']:,} without pada text); {counts['mantras_changed']:,} mantras"
+        " changed"
     )
 
 

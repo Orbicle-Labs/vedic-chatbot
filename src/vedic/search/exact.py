@@ -59,6 +59,7 @@ class MantraText:
     mantra_id: str
     text: str  # the cleaned mantra text, with or without accents
     pada: str = ""  # the cleaned pada text
+    accented: str = ""  # the accented text, which may be spelled otherwise than the text (#65)
 
 
 @dataclass(frozen=True)
@@ -121,17 +122,19 @@ class MantraTextIndex:
         self._max_expand = max_expand
         rows = sorted(mantras, key=lambda row: _order_key(row.mantra_id))
         self._order = {row.mantra_id: index for index, row in enumerate(rows)}
-        self._text_key: dict[str, str] = {}
-        self._pada_key: dict[str, str] = {}
+        self._text_key: dict[str, str] = {}  # same-text mantras are compared on this one only
+        self._other_keys: dict[str, tuple[str, ...]] = {}  # pada and accented, for matching
         self._by_key: dict[str, list[str]] = defaultdict(list)
         self._by_prefix: dict[str, list[str]] = defaultdict(list)
         postings: dict[str, set[str]] = defaultdict(set)
         for row in rows:
-            text_key, pada_key = mantra_key(row.text), mantra_key(row.pada)
+            text_key = mantra_key(row.text)
+            others = tuple(dict.fromkeys(mantra_key(t) for t in (row.pada, row.accented) if t))
             self._text_key[row.mantra_id] = text_key
-            self._pada_key[row.mantra_id] = pada_key
-            for key in {text_key, pada_key} - {""}:
-                self._by_key[key].append(row.mantra_id)
+            self._other_keys[row.mantra_id] = others
+            for key in dict.fromkeys((text_key, *others)):
+                if key:
+                    self._by_key[key].append(row.mantra_id)
             pieces = row.mantra_id.split("/")
             for size in range(2, len(pieces)):
                 self._by_prefix["/".join(pieces[:size])].append(row.mantra_id)
@@ -158,7 +161,7 @@ class MantraTextIndex:
 
     @staticmethod
     def _words_of(row: MantraText) -> set[str]:
-        words = set(word_keys(row.text))
+        words = set(word_keys(row.text)) | set(word_keys(row.accented))
         for word in word_keys(row.pada):
             words.add(word)
             if _AVAGRAHA in word:
@@ -247,9 +250,9 @@ class MantraTextIndex:
         return [(choice, score / 100) for choice, score, _ in found]
 
     def _longest_quote(self, words: Sequence[str], mantra_id: str) -> tuple[int, int]:
-        """The longest run of consecutive question words found, joined, in the mantra text or
-        the pada text. Returns its number of words and its number of key letters."""
-        haystacks = [self._text_key[mantra_id], self._pada_key[mantra_id]]
+        """The longest run of consecutive question words found, joined, in the mantra text, the
+        pada text or the accented text. Returns its number of words and of key letters."""
+        haystacks = [self._text_key[mantra_id], *self._other_keys[mantra_id]]
         best = (0, 0)
         for start in range(len(words)):
             joined = ""

@@ -11,7 +11,7 @@ import pytest
 from typer.testing import CliRunner
 
 from vedic.knowledge import cli, sets_run
-from vedic.knowledge.sets import PassageForSets
+from vedic.knowledge.sets import PassageForSets, item_key
 
 PASSAGES = [
     PassageForSets(
@@ -41,8 +41,8 @@ def _no_database(monkeypatch: pytest.MonkeyPatch) -> None:
         "load_passages",
         lambda conn, ids: [p for p in PASSAGES if p.passage_id in set(ids)],
     )
-    monkeypatch.setattr(sets_run, "done_keys", lambda: set())
-    monkeypatch.setattr(sets_run, "pending_job_keys", lambda: {})
+    monkeypatch.setattr(sets_run, "done_keys", lambda root=None: set())
+    monkeypatch.setattr(sets_run, "pending_job_keys", lambda root=None: {})
 
     def no_paid_call(*args: Any, **kwargs: Any) -> None:
         raise AssertionError("a paid call was made")
@@ -77,3 +77,51 @@ def test_without_max_usd_and_nobody_to_type_a_yes_it_refuses() -> None:
 
 def test_a_negative_ceiling_is_refused() -> None:
     assert _run("--max-usd", "-1").exit_code == 2
+
+
+class _Everything(set[str]):
+    def __contains__(self, item: object) -> bool:
+        return True
+
+
+def test_with_nothing_to_send_max_usd_zero_still_fetches_and_sends_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Rule 4: a run that cannot spend goes to its end at --max-usd 0 (D-60, #83).
+    polled: list[str] = []
+
+    class _Job:
+        status = "submitted"
+
+    async def poll(job_id: str, **kwargs: Any) -> _Job:
+        polled.append(job_id)
+        return _Job()
+
+    monkeypatch.setattr(sets_run, "done_keys", lambda root=None: _Everything())
+    monkeypatch.setattr(sets_run, "pending_job_keys", lambda root=None: {"msgbatch_waiting": {}})
+    monkeypatch.setattr(sets_run, "save_job_keys", lambda jobs, root=None: None)
+    monkeypatch.setattr(cli, "poll_batch", poll)
+    result = _run("--max-usd", "0", "--pilot", "3")
+    assert result.exit_code == 0, result.output
+    assert "3 done or waiting, 0 to send" in result.output
+    assert "Nothing to send" in result.output
+    assert polled == ["msgbatch_waiting"]  # fetched; submit_batch would have raised
+
+
+def test_an_experiment_keeps_its_own_store_and_keys(monkeypatch: pytest.MonkeyPatch) -> None:
+    # #38: a comparison run with another setting is never taken for a product set.
+    roots: list[object] = []
+    monkeypatch.setattr(sets_run, "done_keys", lambda root=None: roots.append(root) or set())
+    result = _run("--max-usd", "0", "--pilot", "3", "--experiment", "no-thinking")
+    assert result.exit_code == 0, result.output
+    assert "Experiment no-thinking: kept apart" in result.output
+    assert str(roots[0]).replace("\\", "/").endswith("knowledge/sets-experiments/no-thinking")
+    product = item_key(PASSAGES[0], "sha", "model")
+    assert item_key(PASSAGES[0], "sha", "model", "no-thinking") != product
+    assert item_key(PASSAGES[0], "sha", "model", None) == product
+
+
+def test_an_experiment_name_must_be_plain() -> None:
+    result = _run("--max-usd", "0", "--experiment", "../sets")
+    assert result.exit_code == 2
+    assert "small letters, digits and hyphens" in result.output

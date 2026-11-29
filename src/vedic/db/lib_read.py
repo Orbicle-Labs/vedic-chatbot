@@ -17,6 +17,7 @@ from sqlalchemy import ColumnElement, Engine, case, func, select, text, true
 from vedic.core.database import get_engine
 from vedic.db import lib_tables as lib
 from vedic.library.lists import ListIndex, ListKind, MantraNames
+from vedic.library.shifted import DetailCells, shifted_mantras
 
 
 class _Frozen(BaseModel):
@@ -79,12 +80,15 @@ class IndexPassageRow(PassageRow):
 
 
 class LookupMantraRow(_Frozen):
-    """A mantra for the exact lookup: plain text and pada, and its same-text group."""
+    """A mantra for the exact lookup: plain text, accented text and pada, and its same-text
+    group. The accented text of most Yajurveda mantras is written in another spelling than
+    the plain text, and some in another reading (#65), so it is keyed on its own."""
 
     mantra_id: str
     text: str
     pada: str
     group_id: str
+    text_accented: str = ""  # always filled from the database; empty only in an older fake
 
 
 def _in_scope(scope: Scope) -> ColumnElement[bool]:
@@ -160,7 +164,7 @@ def mantras_for_lookup(
     """Every mantra of a scope, for the exact lookup index, ordered by Veda name and reference."""
     m = lib.mantras
     stmt = (
-        select(m.c.mantra_id, m.c.text, m.c.pada, m.c.group_id)
+        select(m.c.mantra_id, m.c.text, m.c.text_accented, m.c.pada, m.c.group_id)
         .where(_in_scope(scope))
         .order_by(m.c.veda, m.c.seq)
     )
@@ -294,6 +298,110 @@ def mantras_by_ids(
     return {row.mantra_id: MantraTextRow(**row._asdict()) for row in rows}
 
 
+class CommentaryRow(_Frozen):
+    """A record with text on a mantra: one work's commentary on it, as it is cited."""
+
+    record_id: str
+    work_id: str
+    lang: str
+    searched: bool
+    occurrence: int
+
+
+def commentaries_for(
+    mantra_ids: Sequence[str], scope: Scope = "full", engine: Engine | None = None
+) -> dict[str, list[CommentaryRow]]:
+    """Every commentary on each given mantra, in every language, ordered by work and
+    occurrence (by code point, not by the database's collation, so every laptop agrees). A
+    mantra that no work comments on gets an empty list; an unknown one is left out. With
+    scope `mini`, only the mini library's mantras."""
+    if not mantra_ids:
+        return {}
+    r, w, m = lib.records, lib.works, lib.mantras
+    known_stmt = select(m.c.mantra_id).where(
+        m.c.mantra_id.in_(list(set(mantra_ids))), _in_scope(scope)
+    )
+    stmt = (
+        select(r.c.mantra_id, r.c.record_id, r.c.work_id, w.c.lang, w.c.searched, r.c.occurrence)
+        .join(w, w.c.work_id == r.c.work_id)
+        .join(m, m.c.mantra_id == r.c.mantra_id)
+        .where(r.c.mantra_id.in_(list(set(mantra_ids))), r.c.text != "", _in_scope(scope))
+    )
+    with (engine or get_engine()).connect() as conn:
+        found: dict[str, list[CommentaryRow]] = {
+            mantra_id: [] for mantra_id in conn.execute(known_stmt).scalars()
+        }
+        for row in conn.execute(stmt).all():
+            found[row.mantra_id].append(
+                CommentaryRow(
+                    record_id=row.record_id,
+                    work_id=row.work_id,
+                    lang=row.lang,
+                    searched=row.searched,
+                    occurrence=row.occurrence,
+                )
+            )
+    return {
+        mantra_id: sorted(rows, key=lambda row: (row.work_id, row.occurrence))
+        for mantra_id, rows in found.items()
+    }
+
+
+def twin_passages(
+    passage_ids: Sequence[str], scope: Scope = "full", engine: Engine | None = None
+) -> dict[str, list[PassageRow]]:
+    """For each given passage, the searched passages of its twin work on the same mantra, in
+    record and passage order (ARCHITECTURE 4.6 and 7.4). A twin is the same author's Sanskrit
+    and Hindi work, either way round. A passage whose work has no twin, or whose twin does
+    not comment on that mantra, gets an empty list; an unknown passage is left out."""
+    if not passage_ids:
+        return {}
+    stmt = text(
+        "select p.passage_id as asked, t.passage_id, t.record_id, t.mantra_id, t.work_id,"
+        " t.lang, t.sections, t.text"
+        " from lib.passages p"
+        " join lib.works w on w.work_id = p.work_id"
+        " join lib.works tw on tw.work_id = w.twin_work_id or tw.twin_work_id = w.work_id"
+        " join lib.passages t on t.work_id = tw.work_id and t.mantra_id = p.mantra_id"
+        " join lib.mantras m on m.mantra_id = t.mantra_id"
+        " where p.passage_id = any(:ids) and t.searched and (:full or m.in_mini)"
+        " order by p.passage_id, t.record_id, t.ordinal"
+    )
+    known = select(lib.passages.c.passage_id).where(
+        lib.passages.c.passage_id.in_(list(set(passage_ids)))
+    )
+    with (engine or get_engine()).connect() as conn:
+        _in_scope(scope)  # refuses a wrong scope
+        found: dict[str, list[PassageRow]] = {pid: [] for pid in conn.execute(known).scalars()}
+        params = {"ids": list(set(passage_ids)), "full": scope == "full"}
+        for row in conn.execute(stmt, params).all():
+            fields = row._asdict()
+            found[fields.pop("asked")].append(PassageRow(**fields))
+    return found
+
+
+def series_for(work_ids: Sequence[str], engine: Engine | None = None) -> dict[str, list[str]]:
+    """For each given work, every work of its series in series order, itself included. A work
+    in no series gets a list of itself; an unknown work is left out."""
+    if not work_ids:
+        return {}
+    w = lib.works
+    with (engine or get_engine()).connect() as conn:
+        asked = conn.execute(
+            select(w.c.work_id, w.c.series_id).where(w.c.work_id.in_(list(set(work_ids))))
+        ).all()
+        series_ids = {row.series_id for row in asked if row.series_id}
+        members: dict[str, list[str]] = {}
+        if series_ids:
+            for row in conn.execute(
+                select(w.c.series_id, w.c.work_id)
+                .where(w.c.series_id.in_(series_ids))
+                .order_by(w.c.series_id, w.c.series_order, w.c.work_id)
+            ).all():
+                members.setdefault(row.series_id, []).append(row.work_id)
+    return {row.work_id: members.get(row.series_id, [row.work_id]) for row in asked}
+
+
 class MantraListRow(_Frozen):
     """A list by code (D-54): the stored name found in the question, the words of the question
     that matched, and every mantra of the scope with that name."""
@@ -307,29 +415,41 @@ class MantraListRow(_Frozen):
 @lru_cache(maxsize=4)
 def list_index(engine: Engine, scope: Scope) -> ListIndex:
     """The index of names and pada forms for a scope, read once per process. A running
-    service keeps it until it restarts, so restart it after a rebuild of the library."""
+    service keeps it until it restarts, so restart it after a rebuild of the library.
+
+    The shifted mantras of D-59 are found over the whole library, whatever the scope, and
+    their seer, deity and metre cells are left out."""
+    _in_scope(scope)  # refuses a wrong scope before any read
     m = lib.mantras
     veda_order = case({"rig": 0, "sama": 1, "yajur": 2, "atharva": 3}, value=m.c.veda, else_=4)
-    stmt = (
-        select(m.c.mantra_id, m.c.deity, m.c.seer, m.c.metre, m.c.pada)
-        .where(_in_scope(scope))
-        .order_by(veda_order, m.c.seq)
+    stmt = select(m.c.mantra_id, m.c.deity, m.c.seer, m.c.metre, m.c.pada, m.c.in_mini).order_by(
+        veda_order, m.c.seq
     )
     with engine.connect() as conn:
         rows = conn.execute(stmt).all()
-    return ListIndex(MantraNames(**row._asdict()) for row in rows)
+    shifted = shifted_mantras([DetailCells(r.mantra_id, r.seer, r.deity, r.metre) for r in rows])
+    return ListIndex(
+        (
+            MantraNames(r.mantra_id, r.deity, r.seer, r.metre, r.pada)
+            for r in rows
+            if scope == "full" or r.in_mini
+        ),
+        left_out=frozenset(shifted),
+    )
 
 
 def mantras_listed(
     kind: ListKind, text: str, scope: Scope = "full", engine: Engine | None = None
-) -> MantraListRow | None:
+) -> list[MantraListRow]:
     """The mantras of the deity, seer or metre named in `text`, or where the pada form in
     `text` occurs. `text` is the user's question: the stored name of that kind is found in
     it across spellings and scripts, the longest first. For "word", Devanagari only, with
-    accents and the avagraha mark ignored. None when no stored name or form is in the text."""
-    found = list_index(engine or get_engine(), scope).find(kind, text)
-    if found is None:
-        return None
-    return MantraListRow(
-        kind=found.kind, name=found.name, typed=found.typed, mantra_ids=found.mantra_ids
-    )
+    accents and the avagraha mark ignored. Empty when no stored name or form is in the text.
+
+    One row, except for a main metre (D-58): its own row first, then one row per stored
+    variant that holds it, the most mantras first. Every row carries the same `typed`. The
+    shifted Atharvaveda mantras of D-59 are in no deity, seer or metre row."""
+    return [
+        MantraListRow(kind=row.kind, name=row.name, typed=row.typed, mantra_ids=row.mantra_ids)
+        for row in list_index(engine or get_engine(), scope).find(kind, text)
+    ]

@@ -36,10 +36,18 @@ QUESTION = Understanding(
 USER = user_message(QUESTION.standalone_question, PASSAGES)
 
 
-def select(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, reply: str):  # type: ignore[no-untyped-def]
+def select(  # type: ignore[no-untyped-def]
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, reply: str, stop_reason: str = "end_turn"
+):
     env = temp_gateway(tmp_path, monkeypatch.setenv)
     register_reply(
-        env.recordings, role="select", prompt=PROMPT, user=USER, text=reply, schema=SelectOut
+        env.recordings,
+        role="select",
+        prompt=PROMPT,
+        user=USER,
+        text=reply,
+        schema=SelectOut,
+        stop_reason=stop_reason,
     )
     return asyncio.run(HaikuSelector().select(QUESTION, CANDIDATES))
 
@@ -130,6 +138,14 @@ def test_a_reply_that_does_not_fit_falls_back_to_the_first_eight(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     selection = select(tmp_path, monkeypatch, '{"best": [1, 2]}')
+    assert selection.passage_ids == [f"p{n:02d}" for n in range(1, 9)] and selection.can_answer
+
+
+def test_a_reply_cut_off_at_max_tokens_falls_back_to_the_first_eight(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # D's smoke run on #81: one select call spent its tokens thinking and was cut off
+    selection = select(tmp_path, monkeypatch, '{"picks": [{"n": 1', stop_reason="max_tokens")
     assert selection.passage_ids == [f"p{n:02d}" for n in range(1, 9)] and selection.can_answer
 
 

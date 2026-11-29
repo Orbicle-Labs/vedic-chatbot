@@ -11,6 +11,7 @@ from typer.testing import CliRunner
 
 import vedic.search.build as build
 import vedic.search.index_cli as cli
+from vedic.core.config import load_config
 from vedic.db import lib_read
 from vedic.db.lib_read import IndexPassageRow, LookupMantraRow, PassageRow
 from vedic.search.store import DbPassageStore
@@ -108,10 +109,11 @@ def test_the_store_turns_a_rows_into_passages_grouped_by_mantra(fake_library: Pa
     assert [p.passage_id for p in grouped["rig/1/1/1"]] == ["p01", "p02"]
 
 
-def test_vedic_index_keyword_builds_both_indexes(fake_library: Path) -> None:
+def test_vedic_index_keyword_builds_the_three_indexes(fake_library: Path) -> None:
     result = runner.invoke(cli.app, ["keyword", "--scope", "full"])
     assert result.exit_code == 0, result.output
     assert "deva: build" in result.output and "latn: build" in result.output
+    assert "roman: build" in result.output
     assert "3 searched passages read" in result.output
 
 
@@ -133,7 +135,7 @@ def test_the_wired_search_has_the_exact_and_keyword_arms_and_finds_a_quote(
     from vedic.contracts.models import QuestionForms, Route, Understanding
 
     service = asyncio.run(build.build_search("full"))
-    assert service.arms == ("exact_mantra", "kw_passage")
+    assert service.arms == ("exact_mantra", "kw_passage", "kw_roman")
     question = Understanding(
         route=Route.SPECIFIC,
         user_language="en",
@@ -151,3 +153,32 @@ def test_the_wired_search_has_the_exact_and_keyword_arms_and_finds_a_quote(
 def test_the_dense_arm_stays_off_unless_asked(fake_library: Path) -> None:
     service = asyncio.run(build.build_search("full"))
     assert "dense_passage" not in service.arms
+
+
+def test_a_question_typed_in_roman_letters_reaches_the_devanagari_passage(
+    fake_library: Path,
+) -> None:
+    runner.invoke(cli.app, ["keyword", "--scope", "full"])
+    from vedic.contracts.models import QuestionForms, Route, Understanding
+
+    service = asyncio.run(build.build_search("full"))
+    question = Understanding(
+        route=Route.SPECIFIC,
+        user_language="hi",
+        user_script="Latn",
+        standalone_question="nadee bahatee",
+        forms=QuestionForms(original="nadee bahatee"),
+    )
+    pool = asyncio.run(service.retriever.retrieve(question))
+    assert pool and pool[0].passage.passage_id == "p01"  # नदी बहती, typed in Roman letters
+
+
+def test_a_disabled_arm_is_wired_but_not_listed(
+    fake_library: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    runner.invoke(cli.app, ["keyword", "--scope", "full"])
+    config = load_config("pipeline")
+    config["arms"]["kw_roman"]["enabled"] = False
+    settings = build.RetrieverSettings.from_pipeline(config)
+    monkeypatch.setattr(build.RetrieverSettings, "from_pipeline", lambda: settings)
+    assert asyncio.run(build.build_search("full")).arms == ("exact_mantra", "kw_passage")

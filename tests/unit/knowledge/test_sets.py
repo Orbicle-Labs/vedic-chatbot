@@ -99,4 +99,10 @@ def test_the_pilot_order_is_fixed_and_keeps_every_passage() -> None:
 def test_the_schema_file_beside_the_prompt_matches_the_model() -> None:
     path: Path = REPO_ROOT / "prompts" / "sets" / "schema.json"
     assert json.loads(path.read_text(encoding="utf-8")) == SetsOutput.model_json_schema()
+    assert not path.read_bytes().startswith(b"\xef\xbb\xbf")  # no byte order mark
     assert (REPO_ROOT / "prompts" / "sets" / "v1.md").is_file()
+
+
+def test_the_schema_sent_to_the_model_has_no_description() -> None:
+    # A description would be text the model reads beside the prompt; the prompt says it all (#37).
+    assert '"description"' not in json.dumps(SetsOutput.model_json_schema())

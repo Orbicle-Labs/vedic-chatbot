@@ -135,6 +135,35 @@ named B.
   - Found while testing: Hindi question words share a key with rare names, so `QUESTION_WORDS` stops them, and a name typed exactly in Devanagari ranks first.
   - Brackets inside a cell, seer names of up to nine words, and stray punctuation in pada forms are handled.
   - Answered #62 for L: the shifted seer, deity and metre cells of 663 Atharvaveda mantras are in the export, not in the loader. Parked as #63.
+  - Reached `main` in #71 (6dd45f2).
+- **A2.0 second result: D-58 and D-59.** The lead answered #63 (D-59) and the metre question on #57 (D-58). C's changed shape was agreed on #57.
+  - `mantras_listed` returns `list[MantraListRow]`, empty when no name is found.
+  - A main metre gives its family, one row per stored name: the main metre first, then the most mantras. A main metre is a key that holds no other metre key, by the lead's rule. On the full library: 40 main metres. The most common metre's family has 103 stored names. The lead keeps the rule for the qualifier words that also stand alone (#57, 30 Nov).
+  - `vedic.library.shifted` finds the shifted mantras by code. A value belongs to the column it is most often in, if seen three times. A mantra is shifted when its deity cell holds a metre or its metre cell holds a seer. That gives exactly #62's 663 (kands 14 to 19: 88, 220, 42, 30, 282, 1).
+  - The ingest records them as `data_issues` of kind `shifted_details`. The list index leaves out their seer, deity and metre cells, computed from the cells, so no rebuild is needed for the lists. No shifted mantra is in any name list.
+  - #10 is closed: the paid limits stay, and A1.3's kind-by-kind match stands.
+- **#37 closed.** `SetsOutput` carries a comment instead of a docstring, so the schema sent to the model has no `description` (62864e7).
+- **#65 (D's exact-v0) answered.** The accented Yajurveda text is written in another spelling than the plain text in 1,819 of 1,976 mantras, and in another reading in 1,033. `mantra_key` stays, because the same-text groups rest on it. `LookupMantraRow` carries `text_accented` for B's exact index (87eb3e0).
+- **#74 point 6.** The list of questions for the society is section 8 of `docs/DATA_SCOPE.md`, with the 663 rows (89c82bf). The lead is told on #79.
+- **D-59 in the database.** The first ingest with 7ea4772's code failed and rolled back: the check on `data_issues.kind` did not allow the new kind. Migration 0004 (turn #82, 21ca034) adds it. It was tried on `vedic_scratch` and applied to the shared database after B's OK. Ingest run 60 then added exactly the 663 `shifted_details` rows and changed nothing else.
+- **#78 (exact-v0 lists through C's route).** All of A's misses now pass (294da63):
+  - a visarga typed as `h` inside a name of several words;
+  - a name joined to "devata" typed in Roman;
+  - a pada form asked without the visarga that the export writes as a colon;
+  - Hindi question words that are also pada forms now rank last.
+- **The sets pilot (A1.7).** The Data laptop's budget was open (#75), so A sent the pilot after the `--max-usd 0` estimate and a HEADS-UP to B: batch `msgbatch_01TnxwDCqSowtv7radSaDeRB`, 2,000 passages, $0.33 estimate, ceiling $1, 19:18 UTC.
+  - Minutes later the lead's D-60 (#83) stopped every paid run on this laptop. The gateway cannot cancel a batch, so this one runs to its end once. Reported on #83.
+  - A fetches it at `--max-usd 0`: a run with nothing to send now fetches and cannot spend.
+  - From now on A1.7's bulk run and A2.4's cards go to session D by `to-d` issues, after the code has landed.
+- **A1.7 pilot result (#38).** Fetched at `--max-usd 0`.
+  - Real cost $0.6934; the estimate was $0.3296.
+  - 2,000 of 2,000 replies ended normally; the longest was 4,021 characters.
+  - 10,399 sets: quote check 0.990, term check 0.965, both 0.956.
+  - The output assumption was 2.7 times too low and is corrected (b620a45).
+  - The bulk estimate is now $102.54 for 298,822 passages, above the $95 limit.
+  - Parked on #38 for the lead's yes and the `max_tokens` question. Then a `to-d` issue for session D, and a person copies the pilot's files to the Answer laptop so they are not paid for again.
+  - The landing is parked on #86. Session A's run of D's `exact-build` rewrote D's references file with CRLF endings, and only a person may restore it. Session A does not run D's commands that write into the repo again.
+- **A2.6 started.** `commentaries_for`, `twin_passages` and `series_for` in `vedic.db.lib_read`, for B's pool (B2.3) and C. `tests/integration/library/test_graph_data.py` checks them on the full library. `same_text_mantras` and `coverage_by_work` exist since A1.5. `mantras_for_topics` waits for the topics (A2.3 to A2.5).
 
 ### Decided without the lead
 
@@ -148,10 +177,14 @@ named B.
 - A1.7, the output-token estimate is an assumption (1.6 times the passage's tokens plus 60) until the pilot measures it. Input tokens use C2's measured tokens per character.
 - A1.7, the command sends batches of 4,000 passages, so that each batch's worst case (about $17) stays under the $40 daily cap that the gateway holds it against.
 - A1.7, the term check builds its word lists from the library itself: names from the deity, seer and metre fields, Sanskrit words from the mantra and pada text, and common Hindi words from 20,000 Hindi passages in the pilot order, at C2's thresholds of 1 % and 0.1 %.
+- A2.0, the matching rules, all in `vedic.library.lists` and changeable later:
+  - `QUESTION_WORDS`, a fixed list of English, Roman Hindi and Hindi words that are never a name alone. Hindi words such as "all" shared a key with rare names.
+  - A seer is also found by the first word of a two-word name (the seer without his family name).
+  - A variant that holds two main metres is in both families.
+  - A word is matched only in Devanagari.
 
 ### Needs the lead
 
-- #10: the paid limits were sized on 250,000 passages, and the export gives 300,822 searched passages. And where the list of the 1,012 mini-library mantras comes from (A1.6): answered by D on #34. Defaults are written there. Also asked there: C2's `data-issues.csv`, for a row-by-row check of A1.3.
-- #38: the sets pilot (a budget), the bulk run (the lead's yes), and the daily cap against the worst case of a batch. A1.7 is parked on it.
+- #38: the pilot ran and is reported. Two points wait: the bulk run's yes ($102.54, above the $95 limit) and `max_tokens` for the role `sets` (session D's `config/models.yaml`). A1.7 is parked on it. The bulk run goes to session D (D-60).
 - #37 (to C): review of the new prompt `prompts/sets/v1.md`. C said OK, with one suggestion: `SetsOutput` carries a comment instead of its docstring, so no `description` goes to the model. Session A makes it when the hold lifts, before the pilot, and closes #37 then.
 - The local Postgres restarted itself once during an ingest (12:43 UTC). B saw 0.1 GB of 7.7 GB memory free right after; memory pressure on this laptop is the likely cause. A full ingest and passage build fit, but nothing else heavy should run beside them.

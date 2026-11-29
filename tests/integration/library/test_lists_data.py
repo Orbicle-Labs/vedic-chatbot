@@ -1,5 +1,6 @@
-"""A2.0 on the real library: the lists of D-54 through `vedic.db.lib_read.mantras_listed`.
-Reads the local database.
+"""A2.0 on the real library: the lists of D-54 through `vedic.db.lib_read.mantras_listed`, with
+the metre families of D-58 and the shifted Atharvaveda mantras of D-59. Reads the local
+database.
 
     uv run pytest -m data tests/integration/library/test_lists_data.py -s
 
@@ -12,6 +13,7 @@ from __future__ import annotations
 import time
 from collections import Counter, defaultdict
 from collections.abc import Iterator
+from typing import NamedTuple
 
 import pytest
 from sqlalchemy import Engine, case, func, inspect, select
@@ -24,16 +26,19 @@ from vedic.library.lists import (
     NAME_KINDS,
     ListKind,
     is_question_word,
+    name_key,
     pada_forms,
     split_names,
     word_key,
 )
+from vedic.library.shifted import DetailCells, shifted_mantras
 
 pytestmark = pytest.mark.data
 
 MANTRAS = 20_380
 MINI = 1_012
-BUILD_SECONDS = 30  # the full index, read once per process; it took 4 s on the Data laptop
+SHIFTED = 663  # #62, all in Atharvaveda kands 14 to 19
+BUILD_SECONDS = 30  # the full index, read once per process; it took 4 to 8 s on the Data laptop
 
 # Questions that name no deity, seer or metre, in English, Roman Hindi and Hindi.
 NO_NAME = (
@@ -44,6 +49,16 @@ NO_NAME = (
     "सभी मंत्रों की सूची बताइए",
     "कितने मन्त्र हैं और कौन से हैं?",
 )
+
+
+class Row(NamedTuple):
+    mantra_id: str
+    ref_parts: list[int]
+    deity: str | None
+    seer: str | None
+    metre: str | None
+    pada: str
+    in_mini: bool
 
 
 @pytest.fixture(scope="module")
@@ -61,14 +76,21 @@ def engine() -> Iterator[Engine]:
 
 
 @pytest.fixture(scope="module")
-def ordered(engine: Engine) -> list[tuple[str, str | None, str | None, str | None, str, bool]]:
+def ordered(engine: Engine) -> list[Row]:
     m = lib.mantras
     veda = case({"rig": 0, "sama": 1, "yajur": 2, "atharva": 3}, value=m.c.veda)
-    stmt = select(m.c.mantra_id, m.c.deity, m.c.seer, m.c.metre, m.c.pada, m.c.in_mini).order_by(
-        veda, m.c.seq
-    )
+    stmt = select(
+        m.c.mantra_id, m.c.ref_parts, m.c.deity, m.c.seer, m.c.metre, m.c.pada, m.c.in_mini
+    ).order_by(veda, m.c.seq)
     with engine.connect() as conn:
-        return [tuple(row) for row in conn.execute(stmt)]  # type: ignore[misc]
+        return [Row(*row) for row in conn.execute(stmt)]
+
+
+@pytest.fixture(scope="module")
+def shifted(ordered: list[Row]) -> set[str]:
+    return set(
+        shifted_mantras([DetailCells(r.mantra_id, r.seer, r.deity, r.metre) for r in ordered])
+    )
 
 
 def test_the_index_reads_every_mantra_of_a_scope_once(engine: Engine) -> None:
@@ -82,77 +104,105 @@ def test_the_index_reads_every_mantra_of_a_scope_once(engine: Engine) -> None:
     assert list_index(engine, "mini").counts()["mantras"] == MINI
 
 
+def test_the_shifted_mantras_are_the_663_of_issue_62(ordered: list[Row], shifted: set[str]) -> None:
+    kands = Counter(r.ref_parts[0] for r in ordered if r.mantra_id in shifted)
+    print(f"\nshifted by kand: {dict(sorted(kands.items()))}")
+    assert len(shifted) == SHIFTED
+    assert all(mantra_id.startswith("atharva/") for mantra_id in shifted)
+    assert set(kands) == {14, 15, 16, 17, 18, 19}
+
+
 @pytest.mark.parametrize("kind", NAME_KINDS)
-def test_every_stored_name_finds_every_mantra_that_carries_it(
-    engine: Engine,
-    ordered: list[tuple[str, str | None, str | None, str | None, str, bool]],
-    kind: ListKind,
+def test_every_stored_name_finds_every_mantra_that_carries_it_and_no_shifted_one(
+    engine: Engine, ordered: list[Row], shifted: set[str], kind: ListKind
 ) -> None:
-    column = {"deity": 1, "seer": 2, "metre": 3}[kind]
     expected: dict[str, set[str]] = defaultdict(set)
     for row in ordered:
-        for name in split_names(row[column]):
-            expected[name].add(row[0])
-    missed, skipped = [], 0
+        if row.mantra_id not in shifted:
+            for name in split_names(getattr(row, kind)):
+                expected[name].add(row.mantra_id)
+    missed, skipped, leaked = [], 0, 0
     for name, mantra_ids in expected.items():
         if is_question_word(name):  # a name that is also a word of every question
             skipped += 1
             continue
-        found = mantras_listed(kind, name, engine=engine)
-        if found is None or not mantra_ids <= set(found.mantra_ids):
+        rows = mantras_listed(kind, name, engine=engine)
+        if not rows or not mantra_ids <= set(rows[0].mantra_ids):
             missed.append(len(mantra_ids))
+        leaked += sum(len(shifted.intersection(row.mantra_ids)) for row in rows)
     print(
         f"\n{kind}: {len(expected):,} names, {skipped} skipped as question words,"
-        f" {len(missed)} missed ({sum(missed)} mantras)"
+        f" {len(missed)} missed ({sum(missed)} mantras), {leaked} shifted mantras listed"
     )
     assert missed == []
     assert skipped <= 2
+    assert leaked == 0
+
+
+def test_a_main_metre_gives_its_family_and_a_variant_itself(
+    engine: Engine, ordered: list[Row], shifted: set[str]
+) -> None:
+    metres = Counter(
+        name for r in ordered if r.mantra_id not in shifted for name in split_names(r.metre)
+    )
+    main = metres.most_common(1)[0][0]  # the most common stored metre name is a main metre
+    rows = mantras_listed("metre", main, engine=engine)
+    family = [name_key(row.name) for row in rows]
+    print(f"\nthe most common metre: {len(rows)} names, {[len(r.mantra_ids) for r in rows[:5]]}")
+    assert len(rows) > 10
+    assert all(name_key(main) in key for key in family)
+    counts = [len(row.mantra_ids) for row in rows[1:]]
+    assert counts == sorted(counts, reverse=True)
+    variant = rows[1].name
+    assert [row.name for row in mantras_listed("metre", variant, engine=engine)] == [variant]
 
 
 def test_every_pada_form_finds_every_mantra_that_holds_it(
-    engine: Engine, ordered: list[tuple[str, str | None, str | None, str | None, str, bool]]
+    engine: Engine, ordered: list[Row]
 ) -> None:
     expected: dict[str, set[str]] = defaultdict(set)
     for row in ordered:
-        for form in pada_forms(row[4]):
-            expected[form].add(row[0])
+        for form in pada_forms(row.pada):
+            expected[form].add(row.mantra_id)
     missed = 0
     for form, mantra_ids in expected.items():
-        found = mantras_listed("word", form, engine=engine)
-        right = found is not None and word_key(found.name) == word_key(form)
-        if not right or not mantra_ids <= set(found.mantra_ids):  # type: ignore[union-attr]
+        rows = mantras_listed("word", form, engine=engine)
+        right = len(rows) == 1 and word_key(rows[0].name) == word_key(form)
+        if not right or not mantra_ids <= set(rows[0].mantra_ids):
             missed += 1
     print(f"\nword: {len(expected):,} forms, {missed} missed")
     assert missed == 0
 
 
-def test_a_list_is_in_veda_and_reference_order(
-    engine: Engine, ordered: list[tuple[str, str | None, str | None, str | None, str, bool]]
-) -> None:
-    position = {row[0]: i for i, row in enumerate(ordered)}
-    deities = Counter(name for row in ordered for name in split_names(row[1]))
-    biggest = deities.most_common(1)[0][0]
-    found = mantras_listed("deity", biggest, engine=engine)
-    assert found is not None and len(found.mantra_ids) > 100
-    places = [position[mantra_id] for mantra_id in found.mantra_ids]
+def test_a_list_is_in_veda_and_reference_order(engine: Engine, ordered: list[Row]) -> None:
+    position = {row.mantra_id: i for i, row in enumerate(ordered)}
+    deities = Counter(name for row in ordered for name in split_names(row.deity))
+    rows = mantras_listed("deity", deities.most_common(1)[0][0], engine=engine)
+    assert rows and len(rows[0].mantra_ids) > 100
+    places = [position[mantra_id] for mantra_id in rows[0].mantra_ids]
     assert places == sorted(places)
 
 
 def test_the_mini_scope_lists_only_mini_mantras(
-    engine: Engine, ordered: list[tuple[str, str | None, str | None, str | None, str, bool]]
+    engine: Engine, ordered: list[Row], shifted: set[str]
 ) -> None:
-    mini = {row[0] for row in ordered if row[5]}
-    names = {name for row in ordered if row[5] for name in split_names(row[1])}
-    for name in sorted(names)[:200]:
+    mini = {row.mantra_id for row in ordered if row.in_mini}
+    names = {
+        name
+        for row in ordered
+        if row.in_mini and row.mantra_id not in shifted
+        for name in split_names(row.deity)
+    }
+    for name in sorted(name for name in names if not is_question_word(name))[:200]:
         small = mantras_listed("deity", name, scope="mini", engine=engine)
         full = mantras_listed("deity", name, scope="full", engine=engine)
-        assert small is not None and full is not None
-        assert set(small.mantra_ids) <= mini
-        assert set(small.mantra_ids) <= set(full.mantra_ids)
+        assert small and full
+        assert set(small[0].mantra_ids) <= mini
+        assert set(small[0].mantra_ids) <= set(full[0].mantra_ids)
 
 
 @pytest.mark.parametrize("question", NO_NAME)
 def test_a_question_that_names_nobody_finds_no_name(engine: Engine, question: str) -> None:
     for kind in NAME_KINDS:
-        found = mantras_listed(kind, question, engine=engine)
-        assert found is None, f"{kind}: {found.typed!r} matched" if found else ""
+        rows = mantras_listed(kind, question, engine=engine)
+        assert rows == [], f"{kind}: {rows[0].typed!r} matched" if rows else ""

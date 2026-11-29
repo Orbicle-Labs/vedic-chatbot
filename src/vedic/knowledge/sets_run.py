@@ -12,6 +12,7 @@ lines under ../vedic-local/work/knowledge/sets/, outside Git: they quote library
 from __future__ import annotations
 
 import json
+import re
 from collections import Counter
 from collections.abc import Iterable, Sequence
 from pathlib import Path
@@ -30,8 +31,19 @@ VOCAB_SHARE = 0.001  # and in at least 0.1 % it is part of the wider vocabulary 
 LEXICON_SAMPLE = 20_000  # Hindi passages read for those shares
 
 
-def store_dir() -> Path:
-    return get_settings().work_dir / "knowledge" / "sets"
+EXPERIMENT_NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,40}$")
+
+
+def store_dir(experiment: str | None = None) -> Path:
+    """Where the sets are kept. An experiment (#38) keeps its own files apart, under
+    sets-experiments/<name>/, so a set made with another setting is never taken for a product
+    set, and never counts as done for a product run."""
+    root = get_settings().work_dir / "knowledge"
+    if experiment is None:
+        return root / "sets"
+    if not EXPERIMENT_NAME.match(experiment):
+        raise ValueError("an experiment name is small letters, digits and hyphens")
+    return root / "sets-experiments" / experiment
 
 
 def searched_ids(conn: Connection) -> list[str]:

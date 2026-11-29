@@ -44,7 +44,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 - [ ] PARKED #12 **B2.1 Questions index.** Embed the questions of the sets in batch and add the `dense_question` arm. It compares a question with a question, so try the symmetric format against the query format.
 - [ ] PARKED #12 **B2.2 Cards index.** `dense_card` and `kw_card`.
 - [ ] **B2.3 The pool.** Add twin works and same-text mantras. Test E4 needs the `sanskrit100` set from session D by Wednesday 2 December.
-- [ ] **B2.4 Roman copy.** A simplified Roman form of every Devanagari passage, and the `kw_roman` arm.
+- [x] **B2.4 Roman copy.** A simplified Roman form of every Devanagari passage, and the `kw_roman` arm.
 - [ ] **B2.5 Hindi stemming test.**
 - [ ] **B2.6 Translations test** on the mini library.
 - [ ] **B2.7 Experiments E1 to E9** from `BUILD_PLAN.md` section 5. *Done when:* each has a file in `docs/experiments` with its numbers and a keep or drop.
@@ -170,9 +170,27 @@ named A.
 - **B2.4 plan.** `vedic.search.roman`: C2's cross-script loose key (`legacy/c2/D/terms.py`, `deva_to_latin` and `loose`) ported, so a word in Devanagari and the same word typed in Roman letters share one key. A third keyword index, `kw_roman`, holds every Hindi and Sanskrit passage as loose keys. The `kw_roman` arm searches it with the Latin words of each form, turned into loose keys. Measured on the mini library like the unpaid baseline: `kw_roman` alone and fused with `exact_mantra` and `kw_passage`, by group, above all `hi_roman` (0.167 today). The arm stays off in `config/pipeline.yaml` until B2.7's experiment decides.
 - **Order while C answers:** B2.1 and B2.2 need embeddings (#12) and A's paid sets and cards (#38), so they are parked. B takes B2.3 (the pool with twins and same-text mantras), B2.4 (the Roman copy and `kw_roman`, aimed at the `hi_roman` group's 0.167) and B2.5 (Hindi stemming), which need no paid call.
 
+- **B2.4 ticked: E5 keeps the Roman copy.** On the mini library, 360 questions as typed, `exact_mantra` + `kw_passage` against the same with `kw_roman`:
+  - hi_roman rises from 0.167 to 0.533 (33 won, 0 lost).
+  - All 360 rise from 0.497 to 0.594 (37 won, 2 lost). No group falls.
+  - Weight 1.0 is the best of 0.5, 1.0, 1.5 and 2.0. Above 1.0, English falls to 0.156.
+  - `kw_roman` is on in `config/pipeline.yaml`, and `build_search` wires it when the build holds the Roman copy.
+  - Numbers: `docs/experiments/E05-roman-copy.md`.
+- **#81, a fault D's smoke run found in B's selector:** a reply cut off at max_tokens (`Truncated`) was not caught, so the question ended as an error. It now falls back to the first eight passages, as a bad or refused reply does, and has a test. OK given to D for `no_thinking` on `select`.
+- **#78, the lists:** B's parser reads both shapes that came back "not routed". The misses were A's Roman matching (fixed in A's 294da63) and D's word items written without diacritics (C on #78).
+- **The accented text, keyed as well (#65, A's 87eb3e0 `text_accented`).** `MantraTextIndex` matches a pasted text and a quote also against the accented text, which is often spelled otherwise than the plain text. Same-text mantras are still compared on the plain text only. exact-v0's 800 pasted items, full library, first match right:
+  - accented: 0.915 → **0.970** (183 → 194 of 200);
+  - plain 1.000, pada 1.000 and with a question 0.995, all unchanged.
+- **#88 (C4.1):** the selector is where the time to the first sentence can still come from. B measures the pool at 40, 60 and 80 unpaid first, then hands the paid selector comparison to D (D-60).
+- **The landing is parked on #86.** `poe sync` refuses because of D's CRLF-only copy of `evals/sets/exact_v0_references.jsonl`. A person runs one `git checkout` on it. Then B syncs #84 and lands.
+- **#80:** OK to C's contracts turn (`StageEvent.count`). B and A do not use `StageEvent`.
+- **The budget (#75):** opened at 500 on the lead's answer as L relayed it. L's request to wait crossed it by seconds. The lead will name a lower number, and B then resets it and Kedar confirms. Until then: pilots and small test runs only. A's sets pilot runs at a ceiling of 1.
+- **#12:** the paid Gemini key is on both laptops (L, on the lead's word). The hold closes with D's MERGED notice for `gemini_paid_tier`. Live Gemini calls start here after that sync. On #75 B told L how the vectors reach the Answer laptop: a person copies `../vedic-local/work/vectors/<model>/`, and `vedic index load` builds from it with no paid call.
+
 #### Needs the lead
 
-- #12: the Gemini key on a paid tier, and a budget, before B1.1's live steps, B1.2's load and B1.6.
+- #12 is closed (MERGED #85). Under D-60, B1.1, B1.2 and B1.6 run on the Answer laptop by `to-d` issues, after B lands the code.
+- #86: a person restores D's line-ending-only file, so B can sync #84 and land. Then a person confirms the Data laptop's 50-dollar budget for single test questions (D-60 as corrected on #85).
 
 #### Decided without the lead
 

@@ -67,6 +67,7 @@ ISSUE_KINDS = (
     "cell_cut_at_32767",  # a cell of exactly Excel's maximum length, probably cut
     "yajurveda_extra_row",  # Yajurveda 25/47 and 25/48, probably one mantra split in two
     "filler_only",  # every commentary cell holds filler such as "missing"
+    "shifted_details",  # seer, deity and metre cells hold another column's kind (D-59, 0004)
 )
 RECORD_FLAGS = (
     "no_single_mantra",  # unreadable_reference, unclear_veda or verse_missing: no mantra_id
