@@ -144,9 +144,9 @@ async def test_a_run_writes_each_trace_and_stops_when_asked(tmp_path: Path) -> N
     plan = {q.question: ((), {"decision": Decision.DECLINED}) for q in questions}
     asked: list[int] = []
 
-    def stop() -> bool:
+    def stop() -> bool:  # asked before each question: the third is never started
         asked.append(1)
-        return len(asked) == 2
+        return len(asked) == 3
 
     traces = await runner.run_set(
         questions, fake_answer(plan), run_id="run1", folder=tmp_path / "run1", should_stop=stop
