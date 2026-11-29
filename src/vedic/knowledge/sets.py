@@ -76,9 +76,16 @@ class PassageForSets:
     metre: str = ""
 
 
-def item_key(passage: PassageForSets, prompt_sha: str, model_id: str) -> str:
-    """The batch key of one passage: a hash of its text and ID, the prompt and the model."""
-    return content_hash(passage.text, passage.passage_id, prompt_sha, model_id)
+def item_key(
+    passage: PassageForSets, prompt_sha: str, model_id: str, experiment: str | None = None
+) -> str:
+    """The batch key of one passage: a hash of its text and ID, the prompt and the model. An
+    experiment's name joins the hash, so its sets never share a key with a product set."""
+    if experiment is None:
+        return content_hash(passage.text, passage.passage_id, prompt_sha, model_id)
+    return content_hash(
+        passage.text, passage.passage_id, prompt_sha, model_id, f"experiment:{experiment}"
+    )
 
 
 def _context_lines(passage: PassageForSets) -> list[str]:

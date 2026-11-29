@@ -17,6 +17,7 @@ from __future__ import annotations
 import asyncio
 import sys
 from collections import Counter
+from pathlib import Path
 from typing import Annotated, Any
 
 import typer
@@ -81,8 +82,9 @@ def may_spend(estimate_usd: float, max_usd: float | None) -> bool:
     return True
 
 
-def _fetch_ended(jobs: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Fetch every job that has ended, check its sets and store them. Returns the jobs left."""
+def _fetch_ended(jobs: list[dict[str, Any]], root: Path) -> list[dict[str, Any]]:
+    """Fetch every job that has ended, check its sets and store them under `root`. Returns the
+    jobs left."""
     left: list[dict[str, Any]] = []
     checker = None
     for job in jobs:
@@ -114,8 +116,8 @@ def _fetch_ended(jobs: list[dict[str, Any]]) -> list[dict[str, Any]]:
             done.append(
                 {"key": key, "passage_id": passage_id, "job_id": job["job_id"], "sets": len(found)}
             )
-        sets_run.append_lines("sets.jsonl", rows)
-        sets_run.append_lines("done.jsonl", done)
+        sets_run.append_lines("sets.jsonl", rows, root)
+        sets_run.append_lines("done.jsonl", done, root)
         kept = sum(1 for row in rows if row["quote_ok"] and row["terms_ok"])
         typer.echo(
             f"Job {job['job_id']}: {len(done):,} passages done, {stats['failed']:,} failed; "
@@ -138,9 +140,22 @@ def sets(
             "daily cap until it is fetched, so a batch must fit under the cap.",
         ),
     ] = 4000,
+    experiment: Annotated[
+        str | None,
+        typer.Option(
+            help="Keep this run apart, under sets-experiments/<name>/, with its own keys: a "
+            "comparison run with another setting (#38). Its sets are never product sets.",
+        ),
+    ] = None,
 ) -> None:
     """Question-and-answer sets for searched passages, through the batch interface. A passage
     that has its sets, or waits in a batch, is never sent again. Run it again to fetch."""
+    try:
+        root = sets_run.store_dir(experiment)
+    except ValueError as error:
+        raise typer.BadParameter(str(error)) from error
+    if experiment:
+        typer.echo(f"Experiment {experiment}: kept apart in {root}.")
     book = model_book()
     spec = book.role(ROLE)
     model = book.claude_model(spec)
@@ -150,13 +165,13 @@ def sets(
         chosen = ids[:pilot] if pilot else ids
         passages = sets_run.load_passages(conn, chosen)
     jobs: list[dict[str, Any]] = [
-        {"job_id": job_id, "keys": keys} for job_id, keys in sets_run.pending_job_keys().items()
+        {"job_id": job_id, "keys": keys} for job_id, keys in sets_run.pending_job_keys(root).items()
     ]
     waiting = {key for job in jobs for key in job["keys"]}
-    done = sets_run.done_keys()
+    done = sets_run.done_keys(root)
     todo = {}
     for passage in passages:
-        key = item_key(passage, prompt.sha, model.id)
+        key = item_key(passage, prompt.sha, model.id, experiment)
         if key not in done and key not in waiting:
             todo[key] = passage
     typer.echo(
@@ -179,13 +194,13 @@ def sets(
         return
     if not todo:  # nothing to send, so nothing can be spent: fetch even at --max-usd 0 (rule 4)
         typer.echo("Nothing to send. Fetching the batches that have ended; no model is called.")
-    jobs = _fetch_ended(jobs)
+    jobs = _fetch_ended(jobs, root)
     pending = list(todo.items())
     for start in range(0, len(pending), batch_items):
         part = pending[start : start + batch_items]
         items = [BatchItem(key=key, user=user_message(p)) for key, p in part]
         job = asyncio.run(submit_batch(ROLE, PROMPT, items, schema=SetsOutput))
         jobs.append({"job_id": job.job_id, "keys": {key: p.passage_id for key, p in part}})
-        sets_run.save_job_keys({job["job_id"]: job["keys"] for job in jobs})  # after every batch
+        sets_run.save_job_keys({job["job_id"]: job["keys"] for job in jobs}, root)  # each batch
         typer.echo(f"Sent batch {job.job_id} with {len(items):,} passages. Run again to fetch it.")
-    sets_run.save_job_keys({job["job_id"]: job["keys"] for job in jobs})
+    sets_run.save_job_keys({job["job_id"]: job["keys"] for job in jobs}, root)
