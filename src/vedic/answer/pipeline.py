@@ -27,7 +27,7 @@ from vedic.answer.references import (
 )
 from vedic.answer.replies import FixedKind, fixed_reply
 from vedic.answer.support import Supported, check_support, support_counts
-from vedic.answer.understand import ReferenceFinder, no_references, understand
+from vedic.answer.understand import ReferenceFinder, Turn, no_references, understand
 from vedic.answer.writer import documents_for, write
 from vedic.contracts.interfaces import Retriever, Selector
 from vedic.contracts.models import (
@@ -211,7 +211,11 @@ async def _support(sentence: Sentence, titles: Mapping[str, str]) -> Supported:
 
 
 async def answer_question(
-    question: str, *, request_id: str, services: Services
+    question: str,
+    *,
+    request_id: str,
+    services: Services,
+    earlier: Sequence[Turn] = (),
 ) -> AsyncIterator[Event]:
     """Answer one question as a stream of events, ending with `done` or `error`.
 
@@ -219,7 +223,7 @@ async def answer_question(
     and the ask-log row. The error's type is logged, never its text."""
     run = _Run(request_id=request_id, question=question)
     try:
-        async for event in _answer(run, services):
+        async for event in _answer(run, services, earlier):
             yield event
     except Exception as error:  # the API returns the safe reply and logs the error
         log.error("answer_failed", request_id=request_id, error=type(error).__name__)
@@ -230,9 +234,11 @@ async def answer_question(
         )
 
 
-async def _answer(run: _Run, services: Services) -> AsyncIterator[Event]:
+async def _answer(run: _Run, services: Services, earlier: Sequence[Turn]) -> AsyncIterator[Event]:
     yield run.stage("understand", "start")
-    understood = await understand(run.question, find_references=services.find_references)
+    understood = await understand(
+        run.question, find_references=services.find_references, earlier=earlier
+    )
     u = run.understanding = understood.understanding
     if understood.reply is not None:
         run.calls.append(understood.reply)

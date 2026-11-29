@@ -42,9 +42,9 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 ## Phase 2. The complete normal path (1 to 5 Dec)
 
 - [x] **C2.1 Support check.** Haiku judges each sentence against its cited text. A sentence is released when its checks pass, with a time limit.
-- [ ] **C2.2 Commentators shown separately** when they differ.
+- [x] **C2.2 Commentators shown separately** when they differ.
 - [ ] **C2.3 Approved answers.** Match by vector, confirm with one strict check, serve with the approved mark.
-- [ ] **C2.4 Clarifying question and follow-ups.** One short question with choices. The last three turns make a follow-up stand alone.
+- [x] **C2.4 Clarifying question and follow-ups.** One short question with choices. The last three turns make a follow-up stand alone.
 - [ ] **C2.5 The special paths.** Reference, mantra quote, word meaning, coverage and compare.
 - [ ] **C2.6 Reply language.** Quote in the source language, explain in the user's.
 - [ ] **C2.7 Out-of-scope replies.**
@@ -157,6 +157,19 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - The `partly` ones include sentences about the pilot's missing titles, a claim the cited text cannot hold.
   - The 3 `not_checked` were cut off at 150 tokens by thinking. I asked D for `no_thinking` on `support_check`.
   - Report: `../vedic-local/reports/c2.1-support-pilot.jsonl`.
+
+- **C2.2 result.** Each `sentence` event now carries `works`, the work IDs it cites, so the page starts a new commentator block when they change (dd9215f).
+  - Live check: write_normal v2 against a drafted v3, 6 Rigveda mantras, each with passages from two works, 12 Sonnet calls, $0.074.
+  - **v2:** 33 cited sentences, 0 cite both works, 0 switch back to a work already left.
+  - **v3:** 32, 0 and 0.
+  - v3 adds nothing measurable, so the writer stays on v2. v3 stays unused, with these numbers.
+  - About a quarter of the sentences carry no citation, mostly lines that only name a commentator. The has-a-source check drops them. Watch it in C1.5's runs.
+  - Report: `../vedic-local/reports/c2.2-commentators-v2-v3.jsonl`.
+- **C2.4 result.**
+  - The clarifying question with choices came with C1.1 (route `clarify`, a `clarify` event).
+  - Follow-ups: `answer_question(..., earlier=[Turn(question, answer)])` sends the last three turns in `<earlier_turns>`, as prompt v2 expects, with each earlier answer cut at 600 characters. No text can open or close a tag.
+  - When a follow-up names its mantra only in an earlier turn, code reads the references from the model's stand-alone question.
+  - D's API keeps a session's turns and passes them (told D).
 
 #### Decided without the lead
 
