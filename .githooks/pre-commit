@@ -1,8 +1,0 @@
-#!/bin/sh
-# Checks the branch, and the format, lint and repo guard of the files in this commit.
-# For people and for Claude Code alike. Turned on by: uv run poe laptop <name>
-if ! command -v uv >/dev/null 2>&1; then
-  echo "The Git hook cannot find uv. Open a new terminal, or install uv (SETUP.md part 2)." >&2
-  exit 1
-fi
-exec uv run --quiet --no-sync python scripts/laptop.py hook pre-commit "$@"

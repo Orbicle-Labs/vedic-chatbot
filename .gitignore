@@ -9,7 +9,7 @@ __pycache__/
 dist/
 build/
 
-# Secrets. Real keys live in ../vedic-secrets/.env, outside this repo.
+# Secrets. Real keys live in vedic-secrets/.env, outside this repo.
 .env
 .env.*
 !.env.example
@@ -19,7 +19,7 @@ CLAUDE.local.md
 .claude/settings.local.json
 .claude/worktrees/
 
-# Library data and anything derived from it. It lives in ../vedic-local.
+# Library data and anything derived from it. It lives in vedic-local, outside this repo.
 *.xlsx
 *.xls
 *.parquet

@@ -1,8 +1,8 @@
 # Integration tests
 
-Tests here need the local services and usually the mini library. Mark each one:
+Tests that need local services or the built library. Mark each one:
 
-- `@pytest.mark.data` if it reads the library from `../vedic-local` or the database
-- `@pytest.mark.paid` if it calls Claude or Gemini
+- `@pytest.mark.data` if it reads `vedic-local` or the database
+- `@pytest.mark.paid` if it calls a model
 
-Run them on your laptop with `uv run pytest -m data` or `uv run pytest -m "data or paid"`. CI skips both marks.
+Run them on your machine with `uv run pytest -m data` (and `-m paid` only after a yes on the cost). CI skips both.

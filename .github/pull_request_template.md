@@ -1,36 +1,18 @@
-## What this pull request carries
+## What this changes
 
-Laptop and branch (Data and `data`, or Answer and `answer`):
-
-| Session | Tasks finished | Tasks in progress |
-|---|---|---|
-| | | |
-
-Paste the "Since main" part of `uv run poe status` here:
+<!-- One or two sentences. Link the milestone in docs/PLAN.md. -->
 
 ## Checks
 
-- [ ] Every tab had saved, and `uv run poe sync` brought `main` in before this pull request
-- [ ] `uv run poe check` passes on everything
-- [ ] The box of every finished task is ticked in its track file
-- [ ] Every commit holds one session's files. Guest work says `for <letter>:` and names who asked
-- [ ] No library text, data file or key is in this pull request
+- [ ] `uv run poe check` passes
 - [ ] New code has tests that use invented text only
-- [ ] If this changes search, prompts or `config/pipeline.yaml`: test numbers before and after are below
+- [ ] No library text, data file or key in the diff, the commit messages or this description
+- [ ] If this changes search, a prompt or `config/pipeline.yaml`: evaluation numbers before and after are below
 - [ ] If this adds a paid job: it prints its cost estimate and waits for a yes
-- [ ] If `status` lists files that need the other developer's approval: the label `shared` is on, and they are asked to approve
-- [ ] If this holds a migration, a dependency change or a contract change: its turn issue is named here
+- [ ] If this adds a framework, a service or a pipeline layer: a row in `docs/DECISIONS.md` (and the trigger in `docs/PLAN.md` has fired)
 
-## For the other laptop
+## Evaluation numbers (search, prompt or pipeline changes only)
 
-What changes for anyone who uses this: new functions, changed tables, new settings, a migration to apply. Write "nothing" if nothing.
-
-## Cross-check
-
-Each tab adds a comment that starts with "Cross-check by session" and names the last commit it read.
-
-## Test numbers (only for search, prompt or pipeline changes)
-
-| Set | Before | After |
-|---|---|---|
-| | | |
+| Set | Measure | Before | After | Won | Lost |
+|---|---|---|---|---|---|
+| | | | | | |

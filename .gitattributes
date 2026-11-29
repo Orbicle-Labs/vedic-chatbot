@@ -1,4 +1,4 @@
-# One line-ending style on every laptop, so hashes and diffs match on Windows and Linux.
+# One line-ending style on every machine, so hashes and diffs match on Windows, macOS and Linux.
 * text=auto eol=lf
 *.png binary
 *.jpg binary

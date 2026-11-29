@@ -1,29 +1,26 @@
 [project]
 name = "vedic"
-version = "0.0.1"
+version = "0.1.0"
 description = "Question answering over the Vedic library, with references for every answer"
 requires-python = ">=3.13,<3.14"
 dependencies = [
     "alembic>=1.13",
-    "anthropic>=0.40",
+    "anthropic>=2.13",
     "bm25s>=0.2",
     "fastapi>=0.115",
-    "google-genai>=1.0",
+    "google-genai>=3.6",
     "httpx>=0.27",
     "indic-transliteration>=2.3",
     "numpy>=2.1",
-    "pandas>=2.2",
+    "pgvector>=0.4",
     "psycopg[binary]>=3.2",
-    "pyarrow>=17.0",
     "pydantic>=2.8",
     "pydantic-settings>=2.4",
     "python-calamine>=0.2",
     "pyyaml>=6.0",
-    "qdrant-client>=1.11",
     "rapidfuzz>=3.9",
-    "sqlalchemy>=2.0",
+    "sqlalchemy[asyncio]>=2.0",
     "structlog>=24.4",
-    "tenacity>=9.0",
     "typer>=0.12",
     "uvicorn[standard]>=0.30",
 ]
@@ -91,17 +88,8 @@ types = "mypy"
 test = "pytest"
 guard = "python scripts/guard_repo.py"
 check = ["lint", "types", "test", "guard"]
-up = "docker compose --env-file ../vedic-secrets/.env -f infra/docker-compose.yml up -d --wait"
-down = "docker compose --env-file ../vedic-secrets/.env -f infra/docker-compose.yml down"
-migrate = "alembic upgrade head"
 doctor = "vedic doctor"
-# One folder, several sessions. See docs/WORKFLOW.md.
-laptop = "python scripts/laptop.py init"
-status = "python scripts/laptop.py status"
-mine = "python scripts/laptop.py mine"
-save = "python scripts/laptop.py save"
-review = "python scripts/laptop.py review"
-sync = "python scripts/laptop.py sync"
-# On the server only: take the latest main and its packages.
-update = [{ cmd = "git pull --ff-only" }, { cmd = "uv sync" }]
+up = "vedic infra up"
+down = "vedic infra down"
+migrate = "alembic upgrade head"
 api = "uvicorn vedic.api.app:app --reload --port 8000"

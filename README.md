@@ -1,60 +1,51 @@
 # Vedic chatbot
 
-A question-answering chatbot for vedicscriptures.in. It answers only from the site's library of mantras and commentaries, gives a reference for every answer, and replies in the user's language.
+Question answering for [vedicscriptures.in](https://vedicscriptures.in), built only on the society's library of mantras and commentaries. Every point in an answer names its commentator, shows the exact words it rests on and links to the mantra. When the library does not support an answer, the bot says so and lists related mantras.
 
-Prototype, 24 November to 16 December 2026. Private repo. The library data is never in this repo.
+## How it works, in one paragraph
 
-Two developers build it. Each runs two Claude Code sessions at the same time, as tabs in one folder. Each laptop has one folder and one branch.
+A question is first checked by code for things it can answer exactly (a mantra reference, pasted mantra text, a deity or seer list, a word). Otherwise a small model plans the search (the question in Hindi and English, up to three queries), keyword and vector search find candidate mantras, a small model keeps the few that can answer, and Claude Sonnet writes short points that cite numbered sentences of those mantras' commentary. Code checks every citation, a second call checks that each point is supported, and only then does the point stream to the visitor with its quote, commentator and reference, all built by code. Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-## Start here
+## Documents
 
-| If you want to | Read |
+| Document | Read it for |
 |---|---|
-| Set up a laptop and its two tabs | `SETUP.md` |
-| Know how the sessions work together, and where every change goes | `docs/WORKFLOW.md` |
-| Understand the design | `docs/ARCHITECTURE.md` |
-| See which session builds what, and when | `docs/BUILD_PLAN.md` |
-| Find a session's tasks and its kickoff prompt | `docs/tracks/` |
-| Know the rules Claude Code follows | `CLAUDE.md` |
-| Know what was decided and why | `docs/DECISIONS.md` |
-| Know how much data is in the prototype | `docs/DATA_SCOPE.md` |
-| Know how we measure | `docs/EVALUATION.md` |
+| [docs/PLAN.md](docs/PLAN.md) | Milestones to the 16 December demo, gates, costs, risks |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | The pipeline, the data model, the event stream, how it scales |
+| [docs/DATA.md](docs/DATA.md) | What the export holds and how it is loaded |
+| [docs/EVALUATION.md](docs/EVALUATION.md) | How we measure search and answers |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | Why each main choice was made |
+| [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Setup, commands, coding standards, how to switch a model |
+| [CLAUDE.md](CLAUDE.md) | Rules for Claude Code sessions in this repo |
 
-## The folders on a laptop
+## Quick start
 
 ```text
-C:\vedic\
-  vedic-chatbot\     the one checkout. Every tab on this laptop works here
-  vedic-local\       data. Never in Git
-  vedic-secrets\     keys. Never in Git
+# 1. Workspace: this repo sits beside vedic-local (data) and vedic-secrets (keys).
+#    If they live elsewhere, set VEDIC_HOME to the folder that holds them.
+# 2. Keys: copy .env.example to vedic-secrets/.env and fill it in.
+
+uv sync                    # Python 3.13 and the packages
+uv run poe doctor          # checks keys (without printing them), data and database
+uv run poe up              # local Postgres with pgvector, in Docker
+uv run poe migrate         # create the tables
+uv run vedic lib build     # load the Excel export (no model cost)
+uv run vedic lib check     # print the library counts
+uv run poe check           # format, lint, types, unit tests, repo guard
 ```
 
-| Laptop | Tabs | Branch |
-|---|---|---|
-| Data | `A` Library and knowledge, `B` Search, later `X` Extra packages | `data` |
-| Answer | `C` Answer, `D` Quality and platform | `answer` |
-
-## Daily commands
+## Layout
 
 ```text
-uv run poe status              whose changes are waiting, and what the next pull request will carry
-uv run poe mine a              check session A's own files
-uv run poe save "A1.2 ..."     commit session A's files, and only those, then push
-uv run poe review b            session B's commits since main, for the cross-check
-uv run poe sync                bring main in. Every tab must have saved
-uv run poe check               format, lint, types, tests and the repo guard, on everything
-uv run poe doctor              check this machine and this folder
-
-uv run poe up                  start local Postgres and Qdrant
-uv run poe migrate             apply database migrations
-uv run poe laptop data         name the laptop, once: data or answer
+config/        models, pipeline, app and library settings (YAML, reviewed like code)
+docs/          plan, architecture, data, evaluation, decisions, development
+evals/sets/    question sets that hold no library text
+infra/         Docker Compose for local services
+migrations/    database migrations, written by hand
+prompts/       one folder per prompt, versioned
+scripts/       the repo guard (keeps data and keys out of Git)
+src/vedic/     the application (see docs/ARCHITECTURE.md for the packages)
+tests/         unit tests on invented text; data and paid tests are marked
+web/           the chat page
+legacy/c2/     benchmark code that parts of the loader and prompts were ported from
 ```
-
-## Six rules
-
-1. No library text and no key ever enters this repo.
-2. Every model call goes through `vedic.llm`.
-3. A reference is built by code, and a quote is shown only after an exact match.
-4. Each session edits and saves only its own files. The folder is shared.
-5. Each laptop works on one branch, and nothing sweeps or rewrites the folder.
-6. `main` changes only through a merged pull request.

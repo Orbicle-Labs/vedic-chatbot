@@ -1,21 +1,30 @@
-# Local services for one laptop: Postgres and Qdrant.
-#   uv run poe up      start
-#   uv run poe down    stop (data stays in the named volumes)
+# Local services: Postgres 17 with the pgvector extension.
+#   uv run poe up      start, and wait until healthy
+#   uv run poe down    stop (the data stays in the named volume)
 #
-# Both ports listen on this machine only. The password comes from ../vedic-secrets/.env.
+# The port listens on this machine only. The password comes from the env file in
+# vedic-secrets, which `vedic infra up` passes to Docker Compose.
 
 name: vedic
 
 services:
   postgres:
-    image: ${VEDIC_POSTGRES_IMAGE:-postgres:17}
+    image: ${VEDIC_POSTGRES_IMAGE:-pgvector/pgvector:0.8.1-pg17}
     restart: unless-stopped
     environment:
       POSTGRES_USER: vedic
       POSTGRES_DB: vedic
-      POSTGRES_PASSWORD: ${VEDIC_PG_PASSWORD:?Set VEDIC_PG_PASSWORD in ../vedic-secrets/.env}
+      POSTGRES_PASSWORD: ${VEDIC_PG_PASSWORD:?Set VEDIC_PG_PASSWORD in the vedic-secrets env file}
+    command:
+      - postgres
+      - -c
+      - shared_buffers=512MB
+      - -c
+      - maintenance_work_mem=1GB # building vector indexes
+      - -c
+      - max_connections=100
     ports:
-      - "127.0.0.1:5433:5432"
+      - "127.0.0.1:${VEDIC_PG_PORT:-5433}:5432"
     volumes:
       - vedic_pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -24,14 +33,5 @@ services:
       timeout: 3s
       retries: 20
 
-  qdrant:
-    image: ${VEDIC_QDRANT_IMAGE:-qdrant/qdrant:latest}
-    restart: unless-stopped
-    ports:
-      - "127.0.0.1:6333:6333"
-    volumes:
-      - vedic_qdrant:/qdrant/storage
-
 volumes:
   vedic_pgdata:
-  vedic_qdrant:

@@ -1,13 +1,12 @@
 # Config
 
-Everything here is safe to read and holds no secret. Every change here needs the other developer's approval, even in a file that a session owns. Save it in a commit of its own, and `uv run poe status` will flag the pull request.
+Everything here is safe to read and holds no secret. Each file has a typed model in the code, so a typo fails when the service starts, not halfway through a request.
 
-| File | Holds | Owned by |
+| File | Holds | Read by |
 |---|---|---|
-| `models.yaml` | Model IDs, prices and which model does which job. The only place a model ID may appear | Session D |
-| `pipeline.yaml` | Which search arms are on, their weights and sizes. A change needs test numbers | Session B |
-| `app.yaml` | Scope, limits, spend cap, logging | Session D |
-| `tables.yaml` | The commentary columns of every work. Created from `legacy/c2/c2_config.yaml` in task A0.1 | Session A |
-| `taxonomy/` | The topic list, one file per version. Added in task A2.3 | Session A |
+| `models.yaml` | Providers, models with prices, and which model does which role. The only place a model ID appears | `vedic.llm.config` |
+| `pipeline.yaml` | Search sizes, fusion, selection, read budget, the support check. A change needs evaluation numbers | `vedic.core.config.PipelineConfig` |
+| `app.yaml` | Searched languages, spend cap, stream mode, limits, logging, operating modes | `vedic.core.config.AppConfig` |
+| `library.yaml` | How the Excel export maps to tables: mantra columns, commentary column roles, exceptions, cell rules | `vedic.library.config` |
 
-A note on YAML: do not use `on`, `off`, `yes` or `no` as keys. YAML reads them as true and false. That is why arms use `enabled`.
+A note on YAML: `on`, `off`, `yes` and `no` are read as true and false. Quote them when you mean the word.

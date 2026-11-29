@@ -1,14 +1,10 @@
-# Evals
+# Evaluation sets and results
 
-Session D owns this folder. See `docs/EVALUATION.md` for how we measure.
+See `docs/EVALUATION.md` for how we measure.
 
-| Path | Holds | Notes |
-|---|---|---|
-| `sets/regression360.c2.jsonl` | The 360 questions from the C2 benchmark | Written by AI. Each row has `record_id`, `verse_id`, `verse_group` and character positions, so the answer can be scored by record and by mantra. Task D0.3 maps them to the new tables |
-| `sets/smoke.jsonl` | 30 questions for a quick check before a pull request | Session D picks them in Phase 1 |
-| `configs/` | Pipeline settings that were tested | One file per experiment |
-| `history.csv` | One row of numbers per test run | No text. Only session D appends to it, from the nightly and gate runs |
+| Path | Holds |
+|---|---|
+| `sets/regression360.c2.jsonl` | 360 AI-written questions from the C2 benchmark, 90 per group (Hindi, English, Roman Hindi, Sanskrit quote). Each row names its gold `verse_id` (the same form as our `mantra_id`, such as `rig/1/1/1`), its same-text group `verse_group`, and the work in `author_id`. Relative search numbers only |
+| `history.csv` | One row per evaluation run: numbers, the git commit and the role-to-model map. No text |
 
-Every other session puts its before and after numbers in the laptop's pull request, and its experiment results in `docs/experiments`.
-
-Question sets from scholars and visitors, traces and reports that contain text live in `../vedic-local`, never here.
+Question sets written by the team or sent by the society, and traces and reports that quote library text, live in `vedic-local/evals/` and `vedic-local/reports/`, never here.
