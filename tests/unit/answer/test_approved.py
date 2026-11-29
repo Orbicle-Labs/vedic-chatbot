@@ -1,0 +1,116 @@
+"""Approved answers: matched by vector, confirmed by one strict check, served with the mark.
+Replay mode only: no Gemini or Claude call is paid. Invented text only."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from vedic.answer.approved import (
+    EMBED_DIM,
+    PROMPT,
+    ROLE,
+    ApprovedAnswer,
+    MatchOut,
+    find_approved,
+    user_message,
+)
+from vedic.contracts.models import Citation, Reference, Sentence
+from vedic.llm.gateway import claude_call
+from vedic.llm.testing import register_reply, register_vectors, temp_gateway
+
+ROOT = Path(__file__).resolve().parents[3]
+QUESTION = "Why is the lamp kept burning?"
+APPROVED = ApprovedAnswer(
+    approved_answer_id="aa1",
+    question="Why is the lamp always kept lit?",
+    language="en",
+    sentences=(
+        Sentence(
+            text="The commentator says the lamp always burns.",
+            citations=[Citation(passage_id="p1", cited_text="x", start_block=0, end_block=1)],
+        ),
+    ),
+    references=(Reference(mantra_id="rig/1/1/1", work_id="work_a", display="Rigveda 1.1.1 · W"),),
+)
+
+
+class FakeStore:
+    def __init__(self, found: list[tuple[ApprovedAnswer, float]]) -> None:
+        self.found = found
+
+    async def nearest(self, vector: Sequence[float], k: int) -> list[tuple[ApprovedAnswer, float]]:
+        assert len(vector) == EMBED_DIM
+        return self.found[:k]
+
+
+def _drop_titles(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {k: _drop_titles(v) for k, v in value.items() if k != "title"}
+    if isinstance(value, list):
+        return [_drop_titles(v) for v in value]
+    return value
+
+
+def test_the_schema_file_beside_the_prompt_is_what_the_gateway_sends() -> None:
+    request = claude_call(ROLE, PROMPT, "an invented check", MatchOut).request
+    sent = _drop_titles(request["output_config"]["format"]["schema"])
+    expected = json.loads(
+        (ROOT / "prompts" / "approved_match" / "schema.json").read_text(encoding="utf-8")
+    )
+    assert sent == expected
+
+
+def replay(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, verdict: str | None) -> None:
+    env = temp_gateway(tmp_path, monkeypatch.setenv)
+    register_vectors(env.recordings, texts=[QUESTION], dim=EMBED_DIM, vectors=[[0.01] * EMBED_DIM])
+    if verdict is not None:
+        register_reply(
+            env.recordings,
+            role=ROLE,
+            prompt=PROMPT,
+            user=user_message(QUESTION, APPROVED.question),
+            text=json.dumps({"verdict": verdict}),
+            schema=MatchOut,
+        )
+
+
+async def test_a_close_question_confirmed_as_the_same_is_served(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    replay(tmp_path, monkeypatch, "same")
+    matched, replies = await find_approved(QUESTION, FakeStore([(APPROVED, 0.93)]), language="en")
+    assert matched is not None and matched.answer.approved_answer_id == "aa1"
+    assert len(replies) == 1
+
+
+async def test_the_strict_check_can_refuse_a_close_question(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    replay(tmp_path, monkeypatch, "different")
+    matched, replies = await find_approved(QUESTION, FakeStore([(APPROVED, 0.93)]), language="en")
+    assert matched is None
+    assert len(replies) == 1
+
+
+@pytest.mark.parametrize(("score", "language"), [(0.5, "en"), (0.95, "hi")])
+async def test_a_far_question_or_another_language_is_not_even_checked(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, score: float, language: str
+) -> None:
+    replay(tmp_path, monkeypatch, None)  # no check registered: a call would fail
+    matched, replies = await find_approved(
+        QUESTION, FakeStore([(APPROVED, score)]), language=language
+    )
+    assert matched is None and replies == ()
+
+
+async def test_without_an_embedding_the_normal_path_is_taken(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    temp_gateway(tmp_path, monkeypatch.setenv)  # no vectors registered
+    matched, replies = await find_approved(QUESTION, FakeStore([(APPROVED, 0.99)]), language="en")
+    assert matched is None and replies == ()

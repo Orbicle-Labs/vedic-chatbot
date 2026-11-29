@@ -18,6 +18,7 @@ from typing import Literal
 import structlog
 from pydantic import BaseModel, ConfigDict, Field
 
+from vedic.answer.approved import ApprovedStore, find_approved
 from vedic.answer.checks import check_sentence, decide, passes
 from vedic.answer.language import language_ok, small_talk, talk_language
 from vedic.answer.paths import FROM_NAMED_MANTRAS, Library, coverage_text, named_pool
@@ -61,6 +62,7 @@ class Services:
     works: WorksLookup
     find_references: ReferenceFinder = no_references
     library: Library | None = None  # for the special paths (C2.5); None: search only
+    approved: ApprovedStore | None = None  # approved answers (C2.3); None: none served
 
 
 class AskRecord(BaseModel):
@@ -182,6 +184,7 @@ class _Run:
         related: Sequence[Reference] = (),
         clarify: Clarify | None = None,
         text: str | None = None,
+        approved_answer_id: str | None = None,
     ) -> Event:
         answer = Answer(
             request_id=self.request_id,
@@ -190,6 +193,7 @@ class _Run:
             sentences=list(shown),
             references=list(references),
             related_mantra_ids=[ref.mantra_id for ref in related],
+            approved_answer_id=approved_answer_id,
             clarify=clarify,
         )
         return Event(
@@ -274,6 +278,28 @@ async def _answer(run: _Run, services: Services, earlier: Sequence[Turn]) -> Asy
     if u.route is Route.REFERENCE and not u.mantra_ids:
         yield run.done(Decision.DECLINED, "not_found")  # the named mantra does not exist
         return
+
+    if services.approved is not None:
+        # An answer the committee approved for the same question is served as it was approved.
+        yield run.stage("approved", "start")
+        matched, replies = await find_approved(
+            u.standalone_question, services.approved, language=u.user_language
+        )
+        run.calls.extend(replies)
+        yield run.stage("approved", "done")
+        if matched is not None:
+            approved = matched.answer
+            for sentence in approved.sentences:
+                yield Event(kind="sentence", sentence=sentence)
+            yield Event(kind="references", references=approved.references, related=approved.related)
+            yield run.done(
+                Decision.APPROVED,
+                shown=approved.sentences,
+                references=approved.references,
+                related=approved.related,
+                approved_answer_id=approved.approved_answer_id,
+            )
+            return
 
     library = services.library
     if u.route is Route.COVERAGE and u.mantra_ids and library is not None:

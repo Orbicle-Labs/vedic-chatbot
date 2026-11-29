@@ -43,7 +43,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 
 - [x] **C2.1 Support check.** Haiku judges each sentence against its cited text. A sentence is released when its checks pass, with a time limit.
 - [x] **C2.2 Commentators shown separately** when they differ.
-- [ ] **C2.3 Approved answers.** Match by vector, confirm with one strict check, serve with the approved mark.
+- [ ] PARKED #12 **C2.3 Approved answers.** Match by vector, confirm with one strict check, serve with the approved mark.
 - [x] **C2.4 Clarifying question and follow-ups.** One short question with choices. The last three turns make a follow-up stand alone.
 - [ ] **C2.5 The special paths.** Reference, mantra quote, word meaning, coverage and compare.
 - [x] **C2.6 Reply language.** Quote in the source language, explain in the user's.
@@ -182,6 +182,15 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - A greeting or a thank-you alone ("Namaste", "धन्यवाद", "Thank you") gets a friendly fixed reply by rule, in English, Hindi or Roman Hindi, with no model call.
   - Everything else out of scope gets the fixed out-of-scope reply (C1.3).
 
+- **C2.3 state.** `src/vedic/answer/approved.py` and prompt `approved_match/v1` with its `schema.json`.
+  - The question is embedded (1,536 dimensions) and the store's 3 nearest approved questions are checked.
+  - A match below 0.85, or in another language, is not checked at all. Haiku's strict check must say `same`.
+  - The stored sentences and references are then served, with `Decision.APPROVED` and `approved_answer_id`. No search and no writing.
+  - Without a key, a Gemini tier or a store, the normal path runs.
+  - Tested in replay mode (148 tests).
+  - **PARKED #12:** the live step needs the Gemini key (a person). It also needs D's `qa.approved_answers` behind `ApprovedStore` (D1.3).
+  - Asked D for `no_thinking` on `approved_match`, which has only 100 tokens.
+
 #### Decided without the lead
 
 - **C0.2: output models carry comments, not docstrings.** Pydantic sends a class docstring to the model as the schema's description. A test holds it.
@@ -208,3 +217,5 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
 #### Needs the lead
 
 - **#20, C1.1:** 100 questions with route labels, written by the developers. Session C runs the measure (about $0.03) when they exist.
+
+- **#12, C2.3:** the live match of approved answers waits for the Gemini key on a paid tier. Session C then runs a small pilot.

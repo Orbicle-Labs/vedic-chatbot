@@ -403,3 +403,60 @@ async def test_small_talk_gets_its_fixed_reply_with_no_model_call(
     assert events[-1].decision is Decision.DECLINED
     assert events[-1].fixed_text == fixed_reply("greeting", "hi", "Latn")
     assert events[-1].record is not None and events[-1].record.call_ids == ()
+
+
+async def test_an_approved_answer_is_served_with_its_mark_and_no_search(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import json
+
+    from vedic.answer import approved as approved_step
+    from vedic.contracts.models import Citation, Sentence
+    from vedic.llm.testing import register_vectors
+
+    stored = approved_step.ApprovedAnswer(
+        approved_answer_id="aa1",
+        question="Why is the lamp always kept lit?",
+        language="en",
+        sentences=(
+            Sentence(
+                text="The commentator says the lamp always burns.",
+                citations=[Citation(passage_id="p1", cited_text="x", start_block=0, end_block=1)],
+            ),
+        ),
+    )
+
+    class Store:
+        async def nearest(self, vector: Sequence[float], k: int) -> list[Any]:
+            return [(stored, 0.95)]
+
+    replay(tmp_path, monkeypatch)
+    recordings = tmp_path / "recordings"
+    register_vectors(
+        recordings,
+        texts=[QUESTION],
+        dim=approved_step.EMBED_DIM,
+        vectors=[[0.01] * approved_step.EMBED_DIM],
+    )
+    register_reply(
+        recordings,
+        role=approved_step.ROLE,
+        prompt=approved_step.PROMPT,
+        user=approved_step.user_message(QUESTION, stored.question),
+        text=json.dumps({"verdict": "same"}),
+        schema=approved_step.MatchOut,
+    )
+    retriever = FakeRetriever()
+    svc = Services(
+        retriever=retriever,
+        selector=FakeSelector(Selection(passage_ids=[], can_answer=False)),
+        works=works,
+        approved=Store(),
+    )
+    events = await run(QUESTION, svc)
+    assert retriever.calls == 0
+    done = events[-1]
+    assert done.decision is Decision.APPROVED
+    assert done.answer is not None and done.answer.approved_answer_id == "aa1"
+    assert [e.sentence.text for e in events if e.sentence is not None] == [stored.sentences[0].text]
+    assert done.record is not None and len(done.record.call_ids) == 2  # understand and the match
