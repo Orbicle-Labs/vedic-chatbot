@@ -227,6 +227,59 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - `vedic eval human-load --out <path> --no-held-out` writes such a set with every question open. With works named, the two record measures apply: the named work's record on the named mantra is in the pool, and among the selected.
   - `vedic eval run --set sanskrit100` reads `evals/sets/sanskrit100.jsonl`. Like `regression360`, it holds questions and IDs only, never library text.
 - 30 Nov, the lead's answers (through Brain): D0.2 ticked with the known limit (#19). A $500 budget for Phase 2 is open on this laptop, and #67 is closed. #45 is approved: the lead and Kedar each mark the same 50 answers on a sheet of their own.
+- 30 Nov, `exact-v0` on the full library, before and after the Data laptop's #71, which brought B's fixes on #65. Both runs cost $0.
+
+  | Run | References (target 0.99) | Pasted text (target 0.95) | Accented | Lists |
+  |---|---|---|---|---|
+  | before #71 | 0.9840, not met: "Sāmaveda" not read | 0.9525 | 0.885 | wait |
+  | after #71 | **1.0000**, met | **0.9775** | 0.915 | wait for C's `find_list` |
+
+  - Session A on #65: the accented misses come from the data. In 1,819 of the 1,976 Yajurveda mantras, the export's accented column is spelled differently from the plain one. So accented items are now reported on their own row, with that cause, and kept outside the pasted target until B decides how to match them.
+  - Without them, pasted text stands at **0.9983**, 599 of 600.
+  - After C connected A's reader into `find_list` (on `answer`), the lists ran too:
+
+    | List kind | Share right |
+    |---|---|
+    | deity | 0.8667 (Hindi 1.0, English and Roman Hindi 0.8) |
+    | seer | 0.9333 |
+    | metre | 0.5000 |
+    | word | 0.9333 |
+
+    - The metre families score 0 of 30, because A's family reader (7ea4772 on `data`) has not landed yet. The variants score 30 of 30.
+    - Every other miss is a question in Roman letters that is not routed or reaches another name's list, or a word list short by 1 to 7 mantras. The item IDs went to A, B and C.
+- 30 Nov, cross-check of #76 (C's deep path and list route, L's rule 4): OK, with two notes for C.
+  - The thinking against the output limits of `write_deep` and `check_deep`.
+  - A deep question costs about $0.18 at the 60k reading limit.
+- 30 Nov, the lead's #61 point: the sheet's column is now `route`, with C's ten Route values, `clarify` added, agreed with C by message. It loads as `HumanQuestion.group`, and a sheet that still says `group` loads too. C reads the open part only. The blank sheet was written again: the old one was empty.
+- 30 Nov, C's two musts for `check-v0`, done before its first paid run:
+  - `check-build` refuses a run whose support check was on.
+  - A person's "no" turns a point's expected verdict round. A true point marked no counts as a real error of the writer (`writer_errors`), not as a point left out.
+- 30 Nov, D-59 in `exact-v0`: a list that holds one of the 663 left-out mantras is judged wrong only against session A's set (`vedic.library.shifted`, coming with the Data laptop's next landing). Kandas 14 to 19 hold 1,228 mantras, so the range alone could mark a right list wrong. Until A's set arrives, those mantras are counted, not judged. None of the 20 deity names drawn is the one A says is also a Hindi question word.
+- 30 Nov, the scholar pack's Hindi page, a draft for the society to check: `../vedic-local/reports/d/scholar_pack/INSTRUCTIONS.hi.md`. Brain tells the lead that both pages still give 30 November for the first 100 questions.
+- 30 Nov, `config/models.yaml` (3da77ed), on C's NEED with numbers. C's first live theme question had spent all 1,800 `write_deep` tokens thinking and wrote no sentence, at $0.22.
+  - `write_deep`: no thinking (Sonnet's `between_tools`), 3,000 tokens.
+  - `check_deep`: Opus at medium keeps its thinking, which it cannot turn off, with 3,000 tokens.
+  - No model changed. C measured it on the same question: 29.5 s in all, `write_deep` 11.3 s for $0.131, `check_deep` 12.6 s for $0.038, no cut-off, 12 of 19 sentences shown. About $0.17 a theme question.
+- 30 Nov, the full library's keyword indexes, which D1.8 had built for mini only, on C's find: `vedic index keyword --scope full` read 300,822 searched passages. Before it, a normal or theme question on full had no keyword arm and was declined.
+- 30 Nov, D2.12's tool: `vedic eval run --family off|record|mantra` sets D-56's family on a copy of the services, for the measure only. `off` reads the selected passages alone. The run records it.
+- 30 Nov, the first paid run: `smoke` live on the mini library, 30 questions, run `20261129-190315-smoke`. The budget let through its $0.90 ceiling; it really spent $0.36.
+  - Search was keyword and exact only, because the Gemini key is not in (#12). The family reading was on (`record`, 16,000 characters). The deep path was off: C had switched it off for this run.
+
+    | Measure | Value |
+    |---|---|
+    | Mantra recall at 10 | 0.5333 |
+    | Record in the pool | 0.5000 |
+    | Record among the selected | 0.4333 |
+    | Wrong references | 0 |
+    | Inexact quotes | 0 |
+    | Supported sentences | 1.0 |
+    | First sentence, median / 95th percentile | 8.31 s / 10.16 s (target 6) |
+    | Dollars per question, every call | $0.0121 |
+    | Errors | 1 |
+
+  - Decisions: 15 answered, 7 partial, 7 declined, 1 error. Routes: 18 specific, 7 theme, 4 word meaning, 1 mantra quote.
+  - The error was q3074: the `select` call spent 430 of its 500 tokens thinking and was cut off. 3 of 31 `select` calls thought at all. I asked B on #81 for an OK to set `no_thinking` on that role, as for `support_check`. One `write_normal` call was also cut off at 1,200 tokens; its answer was kept as partial.
+- 30 Nov, the run's estimate per question is now $0.05 and 40,000 tokens, from $0.03. Reason: the measured average with the deep path on. A normal question costs $0.012 with every call, a theme question about $0.17, and about one question in four is a theme.
 - 30 Nov, C's characters per token for the library (Hindi 1.34, Sanskrit 1.20, English 2.77; `docs/experiments/token-ratio.md`): the judge's estimate counts one token per character, so it stays above the real cost. No change.
 
 ### Decided without the lead
@@ -257,7 +310,12 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
 - #46: D1.7's server needs a machine, access, logins and a backup place.
 - D1.6: the scholar pack is in `vedic-local/reports/d/scholar_pack`, for the lead to send to the society. Whether the society wants the page in Hindi too is the lead's call.
 - #61: who writes `human-v0` (100, then 200), who confirms the `check-v0` points, and who reads the 40 answers at a gate.
-- #67: session D's paid runs of Phase 2, about $8 in all: `smoke`, the judge, `check-v0` and the D-56 measure. It asks for a budget of $10.
+- #67: session D's paid runs of Phase 2, about $8 in all: `smoke`, the judge, `check-v0` and the D-56 measure. It asks for a budget of $10. Closed on 30 Nov: a budget of $500 is open.
+- 30 Nov, the Gemini switch (`providers.gemini_paid_tier` in `config/app.yaml`, #12).
+  - First, Brain passed on the lead's word that the paid key is in. Claude Code's permission check in this tab refused the edit: it is a safety guard, and the word came through a tab. I changed nothing and tried no other form.
+  - Then the lead told the D tab directly: "The paid Gemini key is on both laptops. Set providers.gemini_paid_tier to true in config/app.yaml and go on." The switch is now true.
+  - The live check: one embed call of two invented sentences, 768 dimensions, 28 tokens, $0.0000056, 905 ms, both vectors of norm 1.0.
+  - The two unit tests that read the committed switch as off now set it off themselves. No bulk embedding was started: the mini library's embedding is B's task B1.1, with its pilot first.
 
 ## Kickoff prompt
 

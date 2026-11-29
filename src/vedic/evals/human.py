@@ -21,7 +21,9 @@ The sheet's columns:
     writer      who wrote the row
     question    the question, as a visitor would type it
     language    hi, en, hi_roman or sa
-    group       what the question asks for, one of GROUPS (C's route names, and `list`)
+    route       the route the writer means, one of ROUTES: session C's Route values, as
+                agreed with C for its route measure (#61). Loaded as `HumanQuestion.group`.
+                A sheet that still says `group` loads the same way
     answerable  yes, no or unsure: can the library answer it?
     mantras     the mantras the answer needs, when the writer knows them, as references
                 such as "RV 1.1.1; Rigveda 10.129", read by session B's reference parser
@@ -47,15 +49,17 @@ from vedic.search.references import parse_references
 
 SET_NAME = "human-v0"
 LANGUAGES = ("hi", "en", "hi_roman", "sa")
-GROUPS = (
+# Session C's routes that the understand step can give (unsafe is the guard's).
+ROUTES = (
     "reference",
+    "list",
     "mantra_quote",
     "word_meaning",
     "specific",
     "theme",
     "compare",
     "coverage",
-    "list",
+    "clarify",
     "out_of_scope",
 )
 ANSWERABLE: dict[str, bool | None] = {"yes": True, "no": False, "unsure": None}
@@ -64,7 +68,7 @@ SHEET_COLUMNS = (
     "writer",
     "question",
     "language",
-    "group",
+    "route",
     "answerable",
     "mantras",
     "note",
@@ -174,7 +178,7 @@ def _row_problems(number: int, row: Mapping[str, str]) -> list[str]:
         problems.append(f"{where}: question is longer than {MAX_QUESTION} characters")
     for column, allowed in (
         ("language", LANGUAGES),
-        ("group", GROUPS),
+        ("route", ROUTES),
         ("answerable", tuple(ANSWERABLE)),
     ):
         value = row.get(column, "").strip().lower()
@@ -205,11 +209,15 @@ def read_sheet(paths: Sequence[Path], *, held_out: bool = True) -> list[HumanQue
     for path in paths:
         with path.open(encoding="utf-8-sig", newline="") as handle:
             reader = csv.DictReader(handle)
-            missing = [c for c in SHEET_COLUMNS if c not in (reader.fieldnames or ())]
+            names = set(reader.fieldnames or ())
+            if "group" in names:  # a sheet from before the column was named route (#61)
+                names.add("route")
+            missing = [c for c in SHEET_COLUMNS if c not in names]
             if missing:
                 raise SheetError([f"{path.name}: missing columns {', '.join(missing)}"])
             for number, row in enumerate(reader, start=2):
                 cells = {k: (v or "") for k, v in row.items() if k is not None}
+                cells.setdefault("route", cells.get("group", ""))
                 text = cells["question"].strip()
                 if not text:
                     continue
@@ -230,7 +238,7 @@ def read_sheet(paths: Sequence[Path], *, held_out: bool = True) -> list[HumanQue
                         qid=qid,
                         question=text,
                         language=cells["language"].strip().lower(),
-                        group=cells["group"].strip().lower(),
+                        group=cells["route"].strip().lower(),
                         answerable=ANSWERABLE[cells["answerable"].strip().lower()],
                         references=cells["mantras"].strip(),
                         mantra_keys=parse_mantras(cells["mantras"].strip()) or (),
@@ -326,6 +334,7 @@ def counts(questions: Sequence[HumanQuestion]) -> dict[str, dict[str, int]]:
     """How the set divides, for the loader's report. Counts only, never text."""
     result: dict[str, dict[str, int]] = {}
     for name in ("language", "group", "answerable", "part"):
+        shown = "route" if name == "group" else name
         tally: dict[str, int] = {}
         for q in questions:
             value = getattr(q, name)
@@ -333,6 +342,6 @@ def counts(questions: Sequence[HumanQuestion]) -> dict[str, dict[str, int]]:
                 {True: "yes", False: "no", None: "unsure"}[value] if name == "answerable" else value
             )
             tally[str(label)] = tally.get(str(label), 0) + 1
-        result[name] = dict(sorted(tally.items()))
+        result[shown] = dict(sorted(tally.items()))
     result["with_mantras"] = {"yes": sum(bool(q.mantra_keys) for q in questions)}
     return result

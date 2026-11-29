@@ -19,16 +19,28 @@ import structlog
 from pydantic import BaseModel, ConfigDict, Field
 
 from vedic.answer.approved import ApprovedStore, find_approved
-from vedic.answer.checks import (
-    DROPPED_SUPPORT,
-    check_sentence,
-    cites_what_it_names,
-    decide,
+from vedic.answer.checks import SentenceRules, check_sentence, decide
+from vedic.answer.collect import (
+    DeepSettings,
+    TopicMantras,
+    choose_mantras,
+    collect,
+    no_topic_mantras,
+    read_chosen,
+)
+from vedic.answer.deep import (
+    PartSentence,
+    check_parts,
+    gap_parts,
+    next_mantras,
+    renumbered,
+    write_parts,
 )
 from vedic.answer.family import DEFAULT_SETTINGS, with_family
-from vedic.answer.language import language_ok, small_talk, talk_language
+from vedic.answer.language import small_talk, talk_language
 from vedic.answer.lists import ListFinder, Listing, ShownList, list_text, no_lists, shown_list
 from vedic.answer.paths import FROM_NAMED_MANTRAS, Library, coverage_text, named_pool
+from vedic.answer.planner import TopicShortlist, no_topics, plan
 from vedic.answer.references import (
     WorkNames,
     build_references,
@@ -72,6 +84,10 @@ class Services:
     find_list: ListFinder = no_lists  # the list route (D-54); no_lists: never
     library: Library | None = None  # special paths (C2.5) and families (D-56); None: neither
     approved: ApprovedStore | None = None  # approved answers (C2.3); None: none served
+    # The deep path (ARCHITECTURE 6.3). None: a theme question takes the normal path.
+    deep: DeepSettings | None = None
+    topics: TopicShortlist = no_topics  # session A's topic list (A2.3); none until it exists
+    topic_mantras: TopicMantras = no_topic_mantras  # session B's theme retrieval (B3.1)
     family: FamilySettings = DEFAULT_SETTINGS  # what the writer reads besides the selected (D-56)
     # config/pipeline.yaml `normal.support_check`. Off only for a measuring run, such as
     # check-v0's: every sentence that passes the code checks is then shown, not checked.
@@ -89,6 +105,15 @@ def _list_fields(listing: Listing | None) -> dict[str, object]:
         "list_rows": {row.name: len(row.mantra_ids) for row in listing.rows},
         "list_sha": listing.sha(),
     }
+
+
+class Part(BaseModel):
+    """One part of a deep answer: its number and its sub-question, in the reply's script."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    number: int
+    question: str
 
 
 class AskRecord(BaseModel):
@@ -116,6 +141,10 @@ class AskRecord(BaseModel):
     cost_usd: float = 0.0  # session C's calls; the selector's are in the call log
     stage_ms: dict[str, int] = Field(default_factory=dict)
     error: str | None = None
+    # The deep path: the mantras it read, its parts, and who checked it (opus, haiku).
+    deep_mantras: tuple[str, ...] = ()
+    deep_parts: int | None = None
+    deep_check: str | None = None
     # The list route (D-54), for session D's exact-v0. The IDs are row by row, each row in Veda
     # and reference order; list_sha is the hash of them all, joined by new lines.
     list_kind: str | None = None
@@ -130,7 +159,7 @@ class Event(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    kind: Literal["stage", "clarify", "sentence", "list", "references", "done", "error"]
+    kind: Literal["stage", "clarify", "part", "sentence", "list", "references", "done", "error"]
     stage: StageEvent | None = None
     clarify: Clarify | None = None
     sentence: Sentence | None = None
@@ -140,6 +169,7 @@ class Event(BaseModel):
     reference_numbers: dict[str, int] = Field(default_factory=dict)  # passage_id -> number
     decision: Decision | None = None
     fixed_text: str | None = None  # a fixed reply chosen by code, in the user's language
+    part: Part | None = None  # on `part`: a deep answer's part, before its sentences
     listed: ShownList | None = None  # on `list`: the total, then each stored name (D-58)
     answer: Answer | None = None  # on `done`
     record: AskRecord | None = None  # on `done` and `error`
@@ -153,6 +183,9 @@ class _Run:
     question: str
     understanding: Understanding | None = None
     listing: Listing | None = None
+    deep_mantras: tuple[str, ...] = ()
+    deep_parts: int | None = None
+    deep_check: str | None = None
     calls: list[Reply] = field(default_factory=list)
     ended: list[CallEnded] = field(default_factory=list)  # paid calls that gave no answer
     stage_ms: dict[str, int] = field(default_factory=dict)
@@ -171,7 +204,10 @@ class _Run:
     def script(self) -> str:
         return self.understanding.user_script if self.understanding else "Latn"
 
-    def stage(self, name: str, status: Literal["start", "done"]) -> Event:
+    def stage(self, name: str, status: Literal["start", "done"], count: int | None = None) -> Event:
+        """A stage event. On `done`, `count` is what the stage produced, for the page's line
+        (C3.5): parts planned, passages found, passages kept or read, sentences written, and
+        after the deep check the sentences that passed."""
         elapsed = None
         if status == "start":
             self._started[name] = time.perf_counter()
@@ -184,6 +220,7 @@ class _Run:
             status=status,
             message_key=f"stage.{name}",
             elapsed_ms=elapsed,
+            count=count,
         )
         return Event(kind="stage", stage=stage)
 
@@ -216,6 +253,9 @@ class _Run:
             + sum(e.cost_usd for e in self.ended),
             stage_ms=dict(self.stage_ms),
             error=error,
+            deep_mantras=self.deep_mantras,
+            deep_parts=self.deep_parts,
+            deep_check=self.deep_check,
             **_list_fields(self.listing),
         )
 
@@ -278,32 +318,8 @@ def _works(sentence: Sentence, passages: Mapping[str, Passage]) -> tuple[str, ..
     return tuple(dict.fromkeys(found))
 
 
-@dataclass(frozen=True)
-class _Rules:
-    """What the code checks of a written sentence need beside the sentence."""
-
-    script: str
-    passages: Mapping[str, Passage]  # what the writer read
-    find: ReferenceFinder
-
-    def dropped_by(self, sentence: Sentence) -> str | None:
-        """The first check the sentence fails, or None when it may be shown."""
-        checks = sentence.checks
-        if not checks.id_ok:
-            return "source"
-        if not checks.span_ok:
-            return "quote"
-        if not language_ok(sentence, self.script):
-            return "language"
-        if not cites_what_it_names(sentence, self.passages, self.find):
-            return "uncited_mantra"
-        if checks.support in DROPPED_SUPPORT:
-            return "support"
-        return None
-
-
 async def _support(
-    sentence: Sentence, titles: Mapping[str, str], rules: _Rules, *, on: bool = True
+    sentence: Sentence, titles: Mapping[str, str], rules: SentenceRules, *, on: bool = True
 ) -> Supported:
     """The support check, only for a sentence that passed every code check: a sentence that
     code drops anyway is not paid for. With the check off, the sentence stays not checked."""
@@ -418,21 +434,25 @@ async def _answer(run: _Run, services: Services, earlier: Sequence[Turn]) -> Asy
         yield run.done(Decision.ANSWERED, references=named, text=text)
         return
 
+    if u.route is Route.THEME and services.deep is not None and library is not None:
+        async for event in _deep(run, services, u, services.deep, library):
+            yield event
+        return
+
     # Reference and compare read the named mantras' commentaries. Every other route searches,
-    # theme too until the deep path exists (Phase 3).
+    # and so does a theme question when the service has no deep path.
     yield run.stage("search", "start")
     if u.route in FROM_NAMED_MANTRAS and u.mantra_ids and library is not None:
         candidates = named_pool(library, u.mantra_ids)
     else:
         candidates = await services.retriever.retrieve(u)
-    yield run.stage("search", "done")
+    yield run.stage("search", "done", len(candidates))
     yield run.stage("select", "start")
     selection = await services.selector.select(u, candidates)
-    yield run.stage("select", "done")
-
     pool = {candidate.passage.passage_id: candidate.passage for candidate in candidates}
     # Code keeps only selected IDs that are in the pool: a selector cannot add a passage.
     selected = [pool[pid] for pid in dict.fromkeys(selection.passage_ids) if pid in pool]
+    yield run.stage("select", "done", len(selected))
     run.candidate_ids = tuple(pool)
     run.selected_ids = tuple(passage.passage_id for passage in selected)
     if not selection.can_answer or not selected:
@@ -460,7 +480,7 @@ async def _answer(run: _Run, services: Services, earlier: Sequence[Turn]) -> Asy
     titles = document_titles(read, works)
     by_id = {passage.passage_id: passage for passage in read}
     documents = {doc.passage_id: doc for doc in documents_for(read, titles)}
-    rules = _Rules(script=u.user_script, passages=by_id, find=services.find_references)
+    rules = SentenceRules(script=u.user_script, passages=by_id, find=services.find_references)
     gap = False
     # Each sentence gets its code checks at once and its support check in the background,
     # beside the writing. Sentences are released in order, each when all its checks are done.
@@ -510,7 +530,7 @@ async def _answer(run: _Run, services: Services, earlier: Sequence[Turn]) -> Asy
     finally:
         for task in pending:  # only after a failure: nothing is left running
             task.cancel()
-    yield run.stage("write", "done")
+    yield run.stage("write", "done", len(run.written))
 
     outcome = decide(
         can_answer=True,
@@ -541,3 +561,175 @@ async def _answer(run: _Run, services: Services, earlier: Sequence[Turn]) -> Asy
         references=built.references,
         related=related,
     )
+
+
+def _heading(sub: Understanding, script: str) -> str:
+    """A part's sub-question as the page shows it: in Devanagari for a Devanagari reply,
+    else in English. The planner writes both."""
+    if script == "Deva" and sub.forms.devanagari:
+        return sub.forms.devanagari
+    return sub.forms.original
+
+
+async def _deep(
+    run: _Run, services: Services, u: Understanding, deep: DeepSettings, library: Library
+) -> AsyncIterator[Event]:
+    """The deep path (ARCHITECTURE 6.3): plan, search each part, read whole commentaries,
+    write part by part, check every sentence with Opus, and at most one gap round. The answer
+    is shown only after its check."""
+    started = time.perf_counter()
+    yield run.stage("plan", "start")
+    planned = await plan(u, shortlist=services.topics)
+    run.calls.append(planned.reply)
+    subs = planned.plan.sub_questions
+    run.deep_parts = len(subs)
+    yield run.stage("plan", "done", len(subs))
+
+    yield run.stage("search", "start")
+    collected = await collect(
+        subs, planned.plan.topic_ids, services.retriever, topic_mantras=services.topic_mantras
+    )
+    run.candidate_ids = collected.candidate_ids
+    chosen = choose_mantras(collected, limit=deep.max_mantras)
+    yield run.stage("search", "done", len(collected.candidate_ids))
+    if not chosen:
+        for event in run.declined(()):
+            yield event
+        return
+
+    yield run.stage("read", "start")
+    read = await read_chosen(library, chosen, max_tokens=deep.max_read_tokens)
+    yield run.stage("read", "done", len(read))
+    if not read:
+        for event in run.declined(_related(chosen, u)):
+            yield event
+        return
+
+    parts = [_heading(sub, u.user_script) for sub in subs]
+    by_id = {p.passage_id: p for p in read}
+    works = dict(services.works(sorted({p.work_id for p in read})))
+    titles = document_titles(read, works)
+    yield run.stage("write", "start")
+    written = await write_parts(
+        u.standalone_question,
+        parts,
+        read,
+        language=u.user_language,
+        script=u.user_script,
+        titles=titles,
+    )
+    run.calls.extend(written.replies)
+    run.ended.extend(written.ended)
+    yield run.stage("write", "done", len(written.sentences))
+
+    rules = SentenceRules(script=u.user_script, passages=by_id, find=services.find_references)
+    yield run.stage("check", "start")
+    sentences, replies, ended = await check_parts(written.sentences, titles, rules)
+    run.calls.extend(replies)
+    run.ended.extend(ended)
+    run.deep_check = _checked_by(replies)
+    yield run.stage(
+        "check", "done", sum(1 for s in sentences if rules.dropped_by(s.sentence) is None)
+    )
+    gap = written.gap_reported
+
+    # D7: one more round for the parts with nothing to show, while half the time is left.
+    missing = gap_parts(sentences, len(parts), rules)
+    half_left = time.perf_counter() - started < deep.time_limit_s / 2
+    if missing and half_left and not written.not_in_passages:
+        extra = next_mantras(collected, missing, {p.mantra_id for p in read})
+        more = await read_chosen(library, extra, max_tokens=deep.max_read_tokens // 3)
+        if more:
+            yield run.stage("gap", "start")
+            works.update(services.works(sorted({p.work_id for p in more})))
+            titles.update(document_titles(more, works))
+            by_id.update({p.passage_id: p for p in more})
+            again = await write_parts(
+                u.standalone_question,
+                [parts[number - 1] for number in missing],
+                more,
+                language=u.user_language,
+                script=u.user_script,
+                titles=titles,
+            )
+            again = renumbered(again, missing)
+            run.calls.extend(again.replies)
+            run.ended.extend(again.ended)
+            rules = SentenceRules(
+                script=u.user_script, passages=by_id, find=services.find_references
+            )
+            checked, replies, ended = await check_parts(again.sentences, titles, rules)
+            run.calls.extend(replies)
+            run.ended.extend(ended)
+            sentences.extend(checked)
+            read = [*read, *more]
+            yield run.stage("gap", "done", len(checked))
+        gap = gap or bool(gap_parts(sentences, len(parts), rules))
+    run.deep_mantras = tuple(dict.fromkeys(p.mantra_id for p in read))
+    run.read_ids = tuple(p.passage_id for p in read)
+
+    for item in sentences:
+        run.written.append(item.sentence)
+        reason = rules.dropped_by(item.sentence)
+        if reason is not None:
+            run.dropped[reason] += 1
+    outcome = decide(
+        can_answer=not written.not_in_passages,
+        sentences=[item.sentence for item in sentences],
+        gap_reported=gap,
+        also=lambda sentence: rules.dropped_by(sentence) is None,
+    )
+    if outcome.decision is Decision.DECLINED:
+        for event in run.declined(_related(run.deep_mantras, u)):
+            yield event
+        return
+
+    shown = _shown_by_part(sentences, rules, len(parts))
+    for number, in_part in shown:
+        yield Event(kind="part", part=Part(number=number, question=parts[number - 1]))
+        for sentence in in_part:
+            yield Event(kind="sentence", sentence=sentence, works=_works(sentence, by_id))
+    ordered = [sentence for _, in_part in shown for sentence in in_part]
+    built = build_references(ordered, by_id, works, script=u.user_script)
+    cited = {ref.mantra_id for ref in built.references}
+    # C3.6: every mantra the deep path read and did not cite, as related mantras.
+    related = mantra_references(
+        [m for m in run.deep_mantras if m not in cited], script=u.user_script
+    )
+    yield Event(
+        kind="references",
+        references=built.references,
+        related=tuple(related),
+        reference_numbers=built.numbers,
+    )
+    yield run.done(
+        outcome.decision,
+        "partial" if outcome.decision is Decision.PARTIAL else None,
+        shown=ordered,
+        references=built.references,
+        related=related,
+    )
+
+
+def _checked_by(replies: Sequence[Reply]) -> str:
+    """Who checked a deep answer, for the ask log: opus, haiku (the fallback) or none."""
+    roles = {reply.role for reply in replies}
+    if "check_deep" in roles:
+        return "opus"
+    return "haiku" if roles else "none"
+
+
+def _shown_by_part(
+    sentences: Sequence[PartSentence], rules: SentenceRules, count: int
+) -> list[tuple[int, list[Sentence]]]:
+    """The sentences that pass every check, part by part, each part in its writing order."""
+    shown: list[tuple[int, list[Sentence]]] = []
+    for number in range(1, count + 1):
+        in_part = [
+            item.sentence
+            for item in sentences
+            if item.part == number and rules.dropped_by(item.sentence) is None
+        ]
+        if in_part:
+            shown.append((number, in_part))
+    return shown

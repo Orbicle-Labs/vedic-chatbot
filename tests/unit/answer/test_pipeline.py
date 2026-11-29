@@ -181,6 +181,9 @@ async def test_a_question_runs_end_to_end_into_checked_sentences_and_references(
     assert len(record.call_ids) == 2
     assert (record.sentences_written, record.sentences_shown) == (2, 2)
     assert set(record.stage_ms) == {"understand", "search", "select", "write"}
+    # C3.5: each stage's done event counts what it produced, for the page's line.
+    counts = {e.stage.stage: e.stage.count for e in events if e.stage and e.stage.status == "done"}
+    assert counts == {"understand": None, "search": 3, "select": 2, "write": 2}  # p9: not kept
 
 
 async def test_a_sentence_without_a_source_is_never_shown_and_too_many_make_it_partial(

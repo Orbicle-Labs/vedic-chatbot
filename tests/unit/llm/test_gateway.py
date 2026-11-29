@@ -323,10 +323,11 @@ def _paid_tier(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(gateway_module, "model_book", lambda: book)
 
 
-async def test_live_gemini_calls_are_refused_until_the_lead_confirms_a_paid_tier(
+async def test_live_gemini_calls_are_refused_while_the_paid_tier_switch_is_off(
     gateway_env: GatewayEnv, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    assert model_book().gemini_paid_tier is False  # the committed setting, issue #12
+    off = model_book().model_copy(update={"gemini_paid_tier": False})  # as before issue #12
+    monkeypatch.setattr(gateway_module, "model_book", lambda: off)
     monkeypatch.setenv("VEDIC_LLM_MODE", "live")
     monkeypatch.setattr(gemini_module, "make_client", _no_client)
     with pytest.raises(GatewayError, match="paid tier"):

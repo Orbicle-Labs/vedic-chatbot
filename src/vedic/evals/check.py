@@ -219,6 +219,21 @@ def read_confirmed(path: Path) -> dict[str, bool]:
     return marked
 
 
+def apply_marks(points: Sequence[Point], marks: Mapping[str, bool]) -> list[Point]:
+    """The points people marked, with what they said. `yes` keeps the expected verdict. `no`
+    turns it round: a true point marked no is a real error of the writer, expected to fail,
+    and a broken copy marked no in fact holds, expected to pass. Unmarked points are left out."""
+    flipped: dict[str, Literal["supported", "not_supported"]] = {
+        "supported": "not_supported",
+        "not_supported": "supported",
+    }
+    return [
+        p if marks[p.pid] else p.model_copy(update={"expected": flipped[p.expected]})
+        for p in points
+        if p.pid in marks
+    ]
+
+
 async def check_points(
     points: Sequence[Point], checker: Checker, *, at_once: int = 4
 ) -> list[Checked]:
@@ -238,23 +253,23 @@ def _share(hits: Sequence[bool]) -> float | None:
 
 
 def report(results: Sequence[Checked]) -> dict[str, Any]:
-    """How often true points pass and broken points are caught. A point the check did not
-    finish counts in neither share and is listed."""
+    """How often the points expected to pass do pass, and the points expected to fail are
+    caught. A true point that a person marked as wrong is a real error of the writer: it is
+    expected to fail and counts with the broken ones (`writer_errors`). A point the check did
+    not finish counts in neither share and is listed."""
     finished = [r for r in results if r.verdict != Support.NOT_CHECKED]
-    truths = [r for r in finished if r.how == "as_written"]
-    broken = [r for r in finished if r.how in BROKEN]
-    passed = _share([r.verdict == Support.SUPPORTED for r in truths])
-    caught = _share([r.verdict in CAUGHT for r in broken])
+
+    def right(r: Checked) -> bool:
+        return r.verdict == Support.SUPPORTED if r.expected == "supported" else r.verdict in CAUGHT
+
+    passed = _share([right(r) for r in finished if r.expected == "supported"])
+    caught = _share([right(r) for r in finished if r.expected == "not_supported"])
     by_how: dict[str, Any] = {}
     for how in HOWS:
         part = [r for r in finished if r.how == how]
-        right = [
-            r.verdict == Support.SUPPORTED if how == "as_written" else r.verdict in CAUGHT
-            for r in part
-        ]
         by_how[how] = {
             "n": len(part),
-            "share": _share(right),  # passed for as_written, caught for a broken kind
+            "share": _share([right(r) for r in part]),  # verdicts as expected
             "verdicts": {
                 v: sum(r.verdict == v for r in part) for v in sorted({r.verdict for r in part})
             },
@@ -264,10 +279,11 @@ def report(results: Sequence[Checked]) -> dict[str, Any]:
         "not_checked": [r.pid for r in results if r.verdict == Support.NOT_CHECKED],
         "true_passed": passed,
         "broken_caught": caught,
+        "writer_errors": sum(
+            r.how == "as_written" and r.expected == "not_supported" for r in results
+        ),
         "mark": MARK,
         "met": None if passed is None or caught is None else passed >= MARK and caught >= MARK,
         "by_how": by_how,
-        "wrong": [
-            r.pid for r in finished if (r.how == "as_written") != (r.verdict == Support.SUPPORTED)
-        ],
+        "wrong": [r.pid for r in finished if not right(r)],
     }

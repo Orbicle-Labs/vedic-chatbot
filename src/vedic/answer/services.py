@@ -15,6 +15,8 @@ from typing import Any
 
 from sqlalchemy import Engine
 
+from vedic.answer.collect import DeepSettings
+from vedic.answer.lists import ListFinder, StoredRow, list_finder
 from vedic.answer.pipeline import Services
 from vedic.answer.references import WorkNames
 from vedic.answer.understand import reference_finder
@@ -24,6 +26,7 @@ from vedic.db import lib_read
 from vedic.db.lib_read import Scope
 from vedic.search.build import build_search, exact_index
 from vedic.search.family import family_settings
+from vedic.search.lists import ListKind, parse_list_request
 
 
 def _passage(row: lib_read.PassageRow) -> Passage:
@@ -63,6 +66,31 @@ def db_works(work_ids: Sequence[str], engine: Engine | None = None) -> dict[str,
     }
 
 
+def _rows(found: Any) -> list[StoredRow]:
+    """Session A's answer as rows: one row today, a list of rows for a metre's family (D-58)
+    from A's next change, and nothing when no name was found."""
+    if found is None:
+        return []
+    if isinstance(found, list):
+        return list(found)
+    return [found]
+
+
+def db_list_finder(scope: Scope) -> ListFinder:
+    """Session B's list parser and session A's `mantras_listed` as the list route's finder."""
+
+    def lookup(kind: ListKind, text: str) -> list[StoredRow]:
+        return _rows(lib_read.mantras_listed(kind, text, scope))
+
+    return list_finder(parse_list_request, lookup)
+
+
+# The deep path for theme questions. It was off while `write_deep` had no room for its answer
+# (cut off by thinking, 30 Nov); with D's 3da77ed a live theme question answered in 29.5 s.
+# False sends a theme question down the normal path.
+DEEP_PATH_ON = True
+
+
 def support_check_on(pipeline: Mapping[str, Any] | None = None) -> bool:
     """config/pipeline.yaml `normal.support_check`, which must be true or false."""
     config = load_config("pipeline") if pipeline is None else pipeline
@@ -73,7 +101,7 @@ def support_check_on(pipeline: Mapping[str, Any] | None = None) -> bool:
 
 
 async def build_services(scope: Scope) -> Services:
-    """Session B's retriever and selector, the reference finder over the mantra table, the
+    """Session B's retriever and selector, the reference and list finders, the
     works table, the library, and the family and support-check settings of
     config/pipeline.yaml, for one scope ("mini" or "full")."""
     search = await build_search(scope)
@@ -83,6 +111,8 @@ async def build_services(scope: Scope) -> Services:
         selector=search.selector,
         works=db_works,
         find_references=reference_finder(index),
+        find_list=db_list_finder(scope),
+        deep=DeepSettings.from_pipeline() if DEEP_PATH_ON else None,
         library=DbLibrary(scope),
         family=family_settings(),
         support_check=support_check_on(),

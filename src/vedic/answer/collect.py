@@ -10,7 +10,8 @@
   record whole and in its order, until `deep.max_read_tokens`. A record that does not fit is
   left out, never cut, and the next ones are still tried.
 
-Tokens are estimated from characters, on the safe side (docs/experiments/token-ratio.md).
+Tokens are estimated from characters, on the safe side (docs/experiments/token-ratio.md), with
+an overhead for each passage as a cited document, so the limit holds for the real call.
 """
 
 from __future__ import annotations
@@ -30,6 +31,10 @@ from vedic.core.config import load_config
 RRF_K = 60
 DEVANAGARI_CHARS_PER_TOKEN = 1.2  # Sanskrit's measured 1.20; Hindi is 1.34
 OTHER_CHARS_PER_TOKEN = 2.7  # English measured 2.77
+# What a passage costs as a cited document beyond its text: its title and the wrapping of
+# each of its sentence blocks. The first live deep call read 274 passages that the text
+# estimate put at 60,000 tokens, and the call's input was about 101,000: about 150 each.
+DOCUMENT_OVERHEAD_TOKENS = 150
 
 # Topic IDs -> the mantras tagged with them, strongest tag first. Session B's theme retrieval.
 TopicMantras = Callable[[Sequence[str]], Sequence[str]]
@@ -46,16 +51,19 @@ class DeepSettings(BaseModel):
 
     max_mantras: int = 20
     max_read_tokens: int = 60_000
+    time_limit_s: float = 40.0  # the gap round runs only while half of it is left
 
     @classmethod
     def from_pipeline(cls, pipeline: Mapping[str, Any] | None = None) -> DeepSettings:
         config = load_config("pipeline") if pipeline is None else pipeline
         deep = config["deep"]
         settings = cls(
-            max_mantras=int(deep["max_mantras"]), max_read_tokens=int(deep["max_read_tokens"])
+            max_mantras=int(deep["max_mantras"]),
+            max_read_tokens=int(deep["max_read_tokens"]),
+            time_limit_s=float(deep["time_limit_s"]),
         )
-        if settings.max_mantras <= 0 or settings.max_read_tokens <= 0:
-            raise ValueError("deep.max_mantras and deep.max_read_tokens must be above 0")
+        if min(settings.max_mantras, settings.max_read_tokens, settings.time_limit_s) <= 0:
+            raise ValueError("deep.max_mantras, max_read_tokens and time_limit_s must be above 0")
         return settings
 
 
@@ -133,7 +141,7 @@ def read_whole(
     room = max_tokens
     for mantra in mantra_ids:
         for record in records.get(mantra, {}).values():
-            cost = sum(estimate_tokens(p.text) for p in record)
+            cost = sum(estimate_tokens(p.text) + DOCUMENT_OVERHEAD_TOKENS for p in record)
             if cost <= room:
                 read.extend(record)
                 room -= cost

@@ -102,8 +102,8 @@ def test_a_paid_run_at_max_usd_0_prints_its_estimate_only(
     code, out = invoke("run", "--set", str(set_file), "--max-usd", "0")
     assert code == 0, out
     assert "Items: 3 questions" in out
-    assert "Tokens (estimate): 90,000" in out
-    assert "Cost (estimate): $0.09" in out
+    assert "Tokens (estimate): 120,000" in out
+    assert "Cost (estimate): $0.15" in out
     assert "estimate only" in out
     assert not (tmp_path / "runs").exists()
 
@@ -169,7 +169,11 @@ def fake_live(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     asked: list[str] = []
 
     def answer(
-        pipeline: Path, scope: str = "mini", *, support_check: bool = True
+        pipeline: Path,
+        scope: str = "mini",
+        *,
+        support_check: bool = True,
+        family: str | None = None,
     ) -> runner.AnswerFn:
         async def run(text: str, request_id: str) -> AsyncIterator[object]:
             asked.append(text)
@@ -208,12 +212,18 @@ def test_a_run_without_the_support_check_is_marked_and_never_goes_into_the_histo
     fake_live(monkeypatch)
     invented_live = runner.live_answer
     switches: list[bool] = []
+    families: list[str | None] = []
 
     def answer(
-        pipeline: Path, scope: str = "mini", *, support_check: bool = True
+        pipeline: Path,
+        scope: str = "mini",
+        *,
+        support_check: bool = True,
+        family: str | None = None,
     ) -> runner.AnswerFn:
         switches.append(support_check)
-        return invented_live(pipeline, scope, support_check=support_check)
+        families.append(family)
+        return invented_live(pipeline, scope, support_check=support_check, family=family)
 
     monkeypatch.setattr(runner, "live_answer", answer)
     code, out = invoke(
@@ -226,6 +236,14 @@ def test_a_run_without_the_support_check_is_marked_and_never_goes_into_the_histo
     assert code == 0, out
     assert switches == [False]
     assert runner.load_info("r2", tmp_path / "runs").support_check is False
+    code, out = invoke("run", "--set", str(set_file), "--family", "everyone", "--max-usd", "0")
+    assert code == 2 and "--family must be one of off, record, mantra" in out
+    code, out = invoke(
+        "run", "--set", str(set_file), "--family", "off", "--max-usd", "0", "--run-id", "r3"
+    )
+    assert code == 0, out
+    assert families == [None, "off"]
+    assert runner.load_info("r3", tmp_path / "runs").family == "off"
 
 
 def test_a_paid_run_stops_before_a_question_that_could_pass_its_ceiling(
@@ -233,15 +251,15 @@ def test_a_paid_run_stops_before_a_question_that_could_pass_its_ceiling(
 ) -> None:
     monkeypatch.setenv("VEDIC_LLM_MODE", "live")
     asked = fake_live(monkeypatch)
-    # The call log's spend before each question. With one question's estimate ($0.03) on top,
-    # the second question would reach $0.51, above the ceiling of $0.50: it is never started.
+    # The call log's spend before each question. With one question's estimate ($0.05) on top,
+    # the second question would reach $0.53, above the ceiling of $0.50: it is never started.
     spend = iter([0.0, 0.48, 0.48])
     monkeypatch.setattr(cli, "spent_since", lambda start: next(spend))
     code, out = invoke("run", "--set", str(set_file), "--max-usd", "0.5", "--run-id", "r1")
     assert code == 0, out
     assert len(asked) == 1
     assert "Stopped: one more question could pass the ceiling $0.50" in out
-    assert cli.USD_PER_QUESTION == 0.03
+    assert cli.USD_PER_QUESTION == 0.05
 
 
 def test_a_paid_run_that_fits_its_ceiling_runs_every_question(
@@ -251,7 +269,7 @@ def test_a_paid_run_that_fits_its_ceiling_runs_every_question(
     asked = fake_live(monkeypatch)
     spend = iter([0.0, 0.03, 0.06])
     monkeypatch.setattr(cli, "spent_since", lambda start: next(spend))
-    code, out = invoke("run", "--set", str(set_file), "--max-usd", "0.10", "--run-id", "r1")
+    code, out = invoke("run", "--set", str(set_file), "--max-usd", "0.2", "--run-id", "r1")
     assert code == 0, out
     assert len(asked) == 3
     assert "Stopped" not in out

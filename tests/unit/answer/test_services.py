@@ -83,3 +83,40 @@ def test_the_support_check_switch_is_read_and_must_be_true_or_false() -> None:
     assert services.support_check_on({"normal": {"support_check": False}}) is False
     with pytest.raises(ValueError, match="support_check"):
         services.support_check_on({"normal": {"support_check": "no"}})
+
+
+def test_the_list_finder_reads_a_rows_answer_in_either_shape(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[tuple[str, str, str]] = []
+
+    def one_row(kind: str, text: str, scope: str, engine: Any = None) -> Any:
+        calls.append((kind, text, scope))
+        if "Testadeva" not in text:
+            return None
+        return lib_read.MantraListRow(
+            kind="deity", name="Testadeva", typed="Testadeva", mantra_ids=["rig/1/2/1", "rig/1/1/1"]
+        )
+
+    monkeypatch.setattr(lib_read, "mantras_listed", one_row)
+    find = services.db_list_finder("mini")
+    listing = find("Which mantras have the deity Testadeva?")
+    assert listing is not None
+    assert listing.ids() == ["rig/1/1/1", "rig/1/2/1"]
+    assert calls[-1][0] == "deity" and calls[-1][2] == "mini"
+    assert find("Which mantras have the deity Nobody?") is None
+    assert find("What does Testadeva mean?") is None  # a meaning question is no list
+
+    def family(kind: str, text: str, scope: str, engine: Any = None) -> Any:
+        return [
+            lib_read.MantraListRow(
+                kind="metre", name="Fakachhanda", typed="x", mantra_ids=["sama/2"]
+            ),
+            lib_read.MantraListRow(
+                kind="metre", name="Virat Fakachhanda", typed="x", mantra_ids=[]
+            ),
+        ]
+
+    monkeypatch.setattr(lib_read, "mantras_listed", family)
+    rows = services.db_list_finder("full")("Which mantras are in the Fakachhanda metre?")
+    assert rows is not None and [r.name for r in rows.rows] == ["Fakachhanda"]  # empty row left out

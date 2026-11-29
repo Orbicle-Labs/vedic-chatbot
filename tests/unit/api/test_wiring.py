@@ -71,6 +71,19 @@ async def test_a_measuring_run_turns_the_support_check_off_on_its_own_services(
     assert seen == [False, True]
 
 
+def test_a_measuring_run_may_read_without_the_family_or_with_a_wider_one() -> None:
+    from vedic.search.family import FamilySettings
+
+    configured = FamilySettings(scope="record", max_chars=16000)
+    off = wiring.family_for("off", configured)
+    assert off.max_chars == 1  # no brother fits: the selected passages only
+    assert wiring.family_for("mantra", configured) == FamilySettings(
+        scope="mantra", max_chars=16000
+    )
+    with pytest.raises(ValueError, match="off, record, mantra"):
+        wiring.family_for("everyone", configured)
+
+
 def test_a_scope_must_be_mini_or_full() -> None:
     assert wiring.scope_from("full") == "full"
     with pytest.raises(ValueError, match="mini, full"):

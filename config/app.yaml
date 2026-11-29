@@ -11,10 +11,10 @@ spend:
   approval_needed_above_usd: 1 # a job must show its estimate and wait for a yes
 
 providers:
-  # The lead sets this to true when the Gemini key is on a paid tier (issue #12). Until then the
-  # gateway refuses every live Gemini call, so no library text reaches the free tier, where
-  # Google uses what it is sent. Replay mode is not affected.
-  gemini_paid_tier: false
+  # True on the lead's own word in the D tab, 30 Nov: the paid Gemini key is on both laptops
+  # (issue #12). While false, the gateway refuses every live Gemini call, so no library text
+  # reaches the free tier, where Google uses what it is sent. Replay mode is not affected.
+  gemini_paid_tier: true
 
 rate_limits:
   per_ip_per_minute: 6

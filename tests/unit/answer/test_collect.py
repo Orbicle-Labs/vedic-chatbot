@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from vedic.answer.collect import (
+    DOCUMENT_OVERHEAD_TOKENS,
     Collected,
     DeepSettings,
     choose_mantras,
@@ -90,10 +91,12 @@ def test_whole_records_are_read_in_rank_order_until_the_limit_and_never_cut() ->
         passage("m/2", "w1", 1, ten),
         passage("m/2", "w1", 2, ten),  # record w1 of m/2: 22 tokens
         passage("m/1", "w1", 1, ten),  # record w1 of m/1: 11 tokens
-        passage("m/1", "w2", 1, ten * 4),  # record w2 of m/1: 41 tokens, does not fit
+        passage("m/1", "w2", 1, ten * 40),  # record w2 of m/1: 401 tokens, does not fit
         passage("m/1", "w3", 1, ten),  # record w3 of m/1: 11 tokens, still fits
     ]
-    read = read_whole(library, ["m/1", "m/2"], max_tokens=50)
+    # Each passage also costs its document overhead: 161, 551, 161 and 322 for the records.
+    budget = 44 + 4 * DOCUMENT_OVERHEAD_TOKENS + 10
+    read = read_whole(library, ["m/1", "m/2"], max_tokens=budget)
     assert [p.passage_id for p in read] == ["m/1|w1#1", "m/1|w3#1", "m/2|w1#1", "m/2|w1#2"]
 
 
@@ -105,7 +108,11 @@ def test_devanagari_counts_about_twice_the_tokens_of_latin_letters() -> None:
 
 def test_the_deep_settings_come_from_the_pipeline_file() -> None:
     DeepSettings.from_pipeline()  # session B's file as it is: loads, with values above 0
-    given = {"deep": {"max_mantras": 7, "max_read_tokens": 900}}
-    assert DeepSettings.from_pipeline(given) == DeepSettings(max_mantras=7, max_read_tokens=900)
+    given = {"deep": {"max_mantras": 7, "max_read_tokens": 900, "time_limit_s": 30}}
+    assert DeepSettings.from_pipeline(given) == DeepSettings(
+        max_mantras=7, max_read_tokens=900, time_limit_s=30
+    )
     with pytest.raises(ValueError, match="above 0"):
-        DeepSettings.from_pipeline({"deep": {"max_mantras": 0, "max_read_tokens": 10}})
+        DeepSettings.from_pipeline(
+            {"deep": {"max_mantras": 0, "max_read_tokens": 10, "time_limit_s": 1}}
+        )
