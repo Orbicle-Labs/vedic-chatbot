@@ -113,6 +113,12 @@ named B.
 - **A1.7 plan.** Port C2's generator and its checks (`legacy/c2/D/gen.py`, `filters.py`, `terms.py`, `dutil.py`) to the gateway's batch interface as `vedic gen sets`, with the `--max-usd` contract of rule 4. Prompt `prompts/sets/v1.md` (C2's text) and its `schema.json`. Each set carries `quote_ok`, `terms_ok` and `search_ok`.
 - **A1.7 result, parked on #38.** The code is saved (bc14c0f) and tested in replay without a paid call. `--max-usd 0` on the real library: the 2,000-passage pilot is about 2.35 million tokens in and 0.85 million out, $0.33 at the batch price (worst case held by the gateway $8.52); every searched passage, 300,822, is $49.36 (worst case $1,280.90). Parked: the pilot (the budget is 0), the bulk run (the lead's yes after the pilot, and the daily-cap question in #38), the table `kb.qa_sets` (the migration turn is session D's, #32; sets are kept as JSON lines under `../vedic-local/work/knowledge/sets/` until then), and `search_ok` (#12). The prompt is up for session C's review on #37.
 - **For B1.5 (B's NEED):** `searched_passages_for_mantras`, `searched_passages` (batches) and `mantras_for_lookup`, with scope `mini` or `full`, in `vedic.db.lib_read` (3e87af8).
+- **A1.6 taken up again** (#34 answered; #31 holds only the next phase, and A1.6 is a phase 1 task). Session D rebuilt the 1,012 IDs from C2's order rule (`verse_order` in `legacy/c2/common/chunk.py`: a seeded hash rank within each Veda, the Vedas interleaved by share, the first 1,012). Session A recomputed the rule from our own tables: the eligible mantras, those with a Hindi, Sanskrit or English passage, are all 20,380, and the first 1,012 equal D's list in the same order. All 360 mantras of `evals/sets/regression360.jsonl` are inside, the last at position 1,011. By Veda: rig 524, atharva 297, yajur 98, sama 93.
+- **A1.6 result.** `mini_library` in `config/tables.yaml` (4c041d2, saved by name), and `vedic.library.mini` with the rule, its unit tests and `tests/integration/library/test_mini_data.py` (d71d320). Both reached `main` in #48 (a39fcae).
+  - A mini build from an empty `vedic_scratch` took 300 seconds and printed `mini library: 14,759 passages, fingerprint 3cdab736474766c0f165`. The scratch rows were removed afterwards.
+  - The same build on the shared `vedic` database (run 45, 392 seconds) marked the 1,012 mantras, changed nothing else, and printed the same line. Run 46 changed nothing. The full fingerprint is unchanged: `full library: 378,653 passages, fingerprint 400e47a70f496f0de2ab`.
+  - `test_ingest_data.py` still expected the three counts of A1.2 as the latest run's; the run counts gained sections and issues in A1.4, so it had been red since. It now expects exactly a full or a mini build's counts.
+  - The box stays open: the "done when" needs session D's build on the Answer laptop (D1.8), from merged code, in under ten minutes and with the same line. Asked on #34.
 
 ### Decided without the lead
 
@@ -129,8 +135,8 @@ named B.
 
 ### Needs the lead
 
-- #10: the paid limits were sized on 250,000 passages, and the export gives 300,822 searched passages. And where the list of the 1,012 mini-library mantras comes from (A1.6). Defaults are written there. Also asked there: C2's `data-issues.csv`, for a row-by-row check of A1.3.
-- #34 (to D): the 1,012 mantra IDs of the mini library. A1.6 is parked on it.
+- #10: the paid limits were sized on 250,000 passages, and the export gives 300,822 searched passages. And where the list of the 1,012 mini-library mantras comes from (A1.6): answered by D on #34. Defaults are written there. Also asked there: C2's `data-issues.csv`, for a row-by-row check of A1.3.
+- #34 (to D): the 1,012 mantra IDs of the mini library. D gave them; they are on `main` (#48). A1.6 now waits only for D1.8's build and its fingerprint on the Answer laptop.
 - #38: the sets pilot (a budget), the bulk run (the lead's yes), and the daily cap against the worst case of a batch. A1.7 is parked on it.
-- #37 (to C): review of the new prompt `prompts/sets/v1.md`.
+- #37 (to C): review of the new prompt `prompts/sets/v1.md`. C said OK, with one suggestion: `SetsOutput` carries a comment instead of its docstring, so no `description` goes to the model. Session A makes it when the hold lifts, before the pilot, and closes #37 then.
 - The local Postgres restarted itself once during an ingest (12:43 UTC). B saw 0.1 GB of 7.7 GB memory free right after; memory pressure on this laptop is the likely cause. A full ingest and passage build fit, but nothing else heavy should run beside them.
