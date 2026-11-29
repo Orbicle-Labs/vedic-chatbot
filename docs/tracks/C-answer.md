@@ -28,20 +28,20 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 
 - [x] **C0.0 Session ready.** In the tab named `C`, on the branch `answer`: `uv run poe doctor` passes, session D has answered your HELLO, and you tick this box and save it with `uv run poe save "C0.0 session ready"`. *Done when:* the box is ticked on `main`, after the laptop's first pull request.
 - [x] **C0.1 Port the rewrite prompt** into `prompts/understand/v1.md`.
-- [ ] **C0.2 Draft the understand output** from `Understanding` in the contracts. Agree it with session B through an issue with the label `to-b`, and at the architecture review.
+- [x] **C0.2 Draft the understand output** from `Understanding` in the contracts. Agree it with session B through an issue with the label `to-b`, and at the architecture review.
 - [ ] **C0.3 One-page answer layout.** How a normal answer, a deep answer, an approved answer and a not-found reply look. Bring it to the review.
 
 ## Phase 1. First end-to-end answer (26 to 30 Nov)
 
-- [ ] **C1.1 Understand step.** Rules first: script detection and conversion of IAST, ITRANS and Harvard-Kyoto. Then one Haiku call with a fixed output shape. *Done when:* on 100 questions labelled by the two developers, the route is right for at least 90, and both rewritten forms are present.
-- [ ] **C1.2 Writer with citations.** Sonnet reads the passages as documents. We split each passage into sentences ourselves, on the danda, and pass each sentence as a block. Parse the stream into `Sentence` objects. *Done when:* on 20 Hindi, 10 Sanskrit and 10 English passages the citations come back and each cited text equals our blocks. If this fails, stop and tell the lead. The fallback is quotes returned by tool call and checked by code.
-- [ ] **C1.3 Checks and decision.** Source check, exact-quote check, has-a-source check, the decision table of ARCHITECTURE 8.4, and the fixed replies.
-- [ ] **C1.4 References and layout.** References built from IDs with names from the `works` table.
+- [ ] PARKED #20 **C1.1 Understand step.** Rules first: script detection and conversion of IAST, ITRANS and Harvard-Kyoto. Then one Haiku call with a fixed output shape. *Done when:* on 100 questions labelled by the two developers, the route is right for at least 90, and both rewritten forms are present.
+- [x] **C1.2 Writer with citations.** Sonnet reads the passages as documents. We split each passage into sentences ourselves, on the danda, and pass each sentence as a block. Parse the stream into `Sentence` objects. *Done when:* on 20 Hindi, 10 Sanskrit and 10 English passages the citations come back and each cited text equals our blocks. If this fails, stop and tell the lead. The fallback is quotes returned by tool call and checked by code.
+- [x] **C1.3 Checks and decision.** Source check, exact-quote check, has-a-source check, the decision table of ARCHITECTURE 8.4, and the fixed replies.
+- [x] **C1.4 References and layout.** References built from IDs with names from the `works` table.
 - [ ] **C1.5 The pipeline.** One function that takes a question and yields events. Build it on a fake retriever. Switch to session B's retriever when it reaches `main`, planned for Saturday 28. Session D builds the mini library on this laptop in task D1.8, so the retriever has data. *Done when:* gate G1's question runs end to end.
 
 ## Phase 2. The complete normal path (1 to 5 Dec)
 
-- [ ] **C2.1 Support check.** Haiku judges each sentence against its cited text. A sentence is released when its checks pass, with a time limit.
+- [x] **C2.1 Support check.** Haiku judges each sentence against its cited text. A sentence is released when its checks pass, with a time limit.
 - [ ] **C2.2 Commentators shown separately** when they differ.
 - [ ] **C2.3 Approved answers.** Match by vector, confirm with one strict check, serve with the approved mark.
 - [ ] **C2.4 Clarifying question and follow-ups.** One short question with choices. The last three turns make a follow-up stand alone.
@@ -96,7 +96,88 @@ named D.
 Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini call until the key is in, no `vedic gen`, `vedic embed` or `vedic eval` run while no budget is open, single paid test calls within the $5 daily limit above.
 
 - **C0.2 plan.** The model returns `UnderstandOut` (route, language, stand-alone question, two rewrites, Sanskrit terms, commentator names, the word asked, a clarifying question). Code fills what must be exact: the script, `mantra_ids` from session B's reference parser (#8), `work_ids` from the works table, and the routes `reference` and `unsafe`. `to_understanding()` builds the contract's `Understanding` from both. No contract change. Agree it with B on an issue with the label `to-b`.
+- **C0.2 result.** Saved in c08025b. #14 asks B for its written OK. The box is ticked when B answers. I answered B's offer of a reference parser on #8 (yes, the shape fits) and A's schema draft on #9 (no objection, plus what C needs).
+- **C0.3 result.** `docs/ANSWER_LAYOUT.md`, saved in 339b98e after D's and Brain's OK for the shared file. #16 asks X, who owns the page, for its written OK. The box is ticked when X answers.
+- **C1.1 plan.**
+  - Rules in `src/vedic/answer/script.py`: the script by letter count, and Roman Sanskrit (IAST, HK, ITRANS) turned into Devanagari, but only for words with a sure mark. Uses `indic-transliteration`, already a dependency.
+  - Prompt `understand/v2`: routes and fields, keeping every rewrite line of v1, which C2 measured.
+  - `understand()`: rules first. A question that is only a reference makes no model call. Then one Haiku call through `complete_structured`, returning the call for the audit row.
+  - Tests in replay mode. Then a small live pilot on invented questions and the regression set's questions.
+  - The "done when" line needs 100 questions labelled by the developers. None exist, so that part is parked.
+
+- **C1.1 result.** Saved in f927b55. Live pilot of prompt v2: 32 questions, $0.0086, 1.5 to 3.6 s per call, every reply fit the shape.
+  - 12 invented questions, labelled by C, one or more per route: 12 of 12 routes right.
+  - 20 regression questions: `specific` 13, `theme` 3, `word_meaning` 4. Judging these needs a person's labels.
+  - In all 32, both rewrites are there, or the missing one only repeats the question in its own language and is left out by code on purpose.
+  - Report: `../vedic-local/reports/c1.1-understand-pilot-v2.jsonl`.
+  - Parked as #20: the 100 questions labelled by the developers. The tasks after it go on with the unchecked step.
+
+- **C1.2 result.** Saved in 7286f2e and 14ffba9. Code splits each passage into sentence blocks, and the blocks join back into the passage exactly. Prompt `write_normal/v2`. The stream becomes `Sentence` objects with their citations.
+  - **Done when, met:** one passage per call, 20 Hindi, 10 Sanskrit and 10 English cells from the commentary files, live. 40 of 40 passages cited. 116 citations, and all 116 `cited_text` equal our blocks and are found word for word in the passage. Nothing cut off. $0.16, 2 to 4.6 s per call.
+  - Report: `../vedic-local/reports/c1.2-citations-one-passage-per-call.jsonl`.
+  - **Earlier runs**, 4 passages per call: every call hit `max_tokens` 700, because Sonnet thought by default (388 to 606 tokens). D set effort low (3c90ff7), then no thinking (63aec8c). Even then, a summary of 4 passages is longer than 700 tokens. D raises `max_tokens` if normal answers still hit it.
+  - 19 of 111 sentences had no citation. They are mostly "the document has no title" (the pilot sent no titles) or a summary sentence. The has-a-source check drops them.
+- **C1.3 result.** Saved in 14ffba9.
+  - The source, exact-quote and has-a-source checks are in code.
+  - The exact-quote check compares the cited text with our blocks and finds it word for word in the stored passage.
+  - The decision table of ARCHITECTURE 8.4 is in code.
+  - Fixed replies are in English, Hindi in Devanagari and Hindi in Roman letters. Other languages fall back to English until C2.6.
+
+- **C0.2 ticked.** B wrote "OK for C0.2" on #14 and closed it. Nothing is missing for search. Leaving out a repeated form is right, and so is the hymn expansion.
+- **C0.3 waits for X** (#16). X's tab starts on 1 December, and B passes the issue on then.
+- **After the sync with the Data laptop's first landing (#22):**
+  - The understand step uses B's `parse_references` and `MantraTextIndex.resolve` through `reference_finder(index)`.
+  - As B advised on #14, a named reference that resolves to no mantra keeps the route `reference`, and the decision then says not found.
+  - Passage blocks now follow C2's sentence rule, as A ported it in `vedic.library.sentences`, so blocks and the library's sections cut alike. C1.2's check ran on C's own near-identical rule, and the citation mechanism does not depend on the difference.
+
+- **C1.4 result.**
+  - `src/vedic/answer/references.py`: a reference is built by code from `mantra_id` and `work_id`, as "Rigveda 1.1.1 · Title, Author". There is one per mantra and work, numbered in the order of first use, with the number of each cited passage for the page's markers.
+  - The writer's document titles name the work and never a mantra number.
+  - Names come through a works lookup. It plugs into A's read function for `works` when that lands (asked on #9). Until then the work ID stands in.
+- **C1.5 state.**
+  - `src/vedic/answer/pipeline.py`: `answer_question(question, request_id=..., services=...)` yields the events of ARCHITECTURE 6.5. `done` carries the contract `Answer` and an `AskRecord` for D's ask log.
+  - Tested end to end on a fake retriever and selector, with replayed model calls: answered, partial, not found (writer, selector, a mantra that does not exist), out of scope, clarify, and a failure that ends in the safe reply.
+  - **"Done when" waits for the hand-off:** gate G1's question needs B's retriever on `main` and D's mini library (D1.8). Nothing for a person to do.
+
+- **PHASE-DONE 1 sent.** C1.1 is parked (#20). C0.3 waits for X (#16). C1.5's "done when" waits for B's retriever and D1.8.
+
+### Phase 2 (started 29 Nov, straight after PHASE-DONE 1, as section 11 says)
+
+- **C2.1 plan.**
+  - Prompt `support_check/v1` (Haiku), with its `schema.json`.
+  - `vedic.answer.support.check_support` asks whether the cited text, with its title, supports the sentence, and returns `supported`, `partly` or `not_supported`. Code drops `partly` and `not_supported`.
+  - Time limit 4 s. A check that times out or fails leaves `not_checked`, and the sentence is shown, because it passed the code checks.
+  - The pipeline runs each support check beside the writing, and releases sentences in order when their checks are done.
+  - `SupportVerifier` is the contracts' `Verifier`.
+  - Live pilot: the cited sentences from C1.2's report, plus negative controls whose citation is swapped to another passage.
+
+- **C2.1 result.** Saved in b5ca573. Live pilot: 85 Haiku calls, $0.0034, median 1.3 s, at most 3.0 s, so inside the 4 s limit.
+  - Negative controls (a sentence whose citation is swapped to another passage): 25 of 25 `not_supported`.
+  - Real cited sentences from C1.2's report: 48 `supported`, 7 `partly`, 2 `not_supported`, 3 `not_checked`.
+  - The `partly` ones include sentences about the pilot's missing titles, a claim the cited text cannot hold.
+  - The 3 `not_checked` were cut off at 150 tokens by thinking. I asked D for `no_thinking` on `support_check`.
+  - Report: `../vedic-local/reports/c2.1-support-pilot.jsonl`.
 
 #### Decided without the lead
 
+- **C0.2: output models carry comments, not docstrings.** Pydantic sends a class docstring to the model as the schema's description. A test holds it.
+- **C0.2: a rewrite that only repeats the question is left out of the forms**, so no form is searched twice. Words are compared with punctuation ignored.
+- **C0.2: a clarify route with no question falls back to `specific`**, so search runs instead of asking nothing.
+- **C1.1: when a mantra is named, the model's routes `specific`, `theme`, `mantra_quote` and `clarify` become `reference`.** `compare`, `coverage`, `word_meaning` and `out_of_scope` keep the model's route.
+- **C1.1: a Vedic `ḷ` (and `ḷh`) in IAST before a vowel is the consonant ळ (ळ्ह).** Elsewhere it is the vowel ऌ. Vedic accents (an acute or grave on a vowel) are dropped before conversion.
+- **C1.1: a question that is only a reference gets its reply language from its script**, such as `hi` for Devanagari and `en` for Roman letters. Roman Hindi typed as a bare reference therefore gets English.
+
+- **C1.3: the writer may report a gap with the word `PARTLY_IN_PASSAGES`.** Code then marks the answer partial, if anything survives the checks. This adds one row to the 8.4 table: the model's report is an input, and code still makes the decision. Without it, a gap the writer saw would be lost whenever all its sentences pass.
+- **C1.3: support `not_checked` passes**, so a sentence can be shown before the support check of C2.1 finishes. `not_supported` is dropped. Whether `partly` is dropped is decided in C2.1.
+- **C1.3: the Hindi fixed texts are drafts.** The society checks them, as `docs/ANSWER_LAYOUT.md` says.
+
+- **C1.4: a mantra reference reads "Veda parts.joined.by.dots", and an Atharvaveda paryaya of 0 is not shown.** "atharva/1/16/0/3" reads "Atharvaveda 1.16.3", the form B's parser reads back to that ID. How readers expect other forms is asked of A on #9. It is one function, easy to change.
+- **C1.5: when the writer is cut off (`Truncated`), the sentences already shown stay, because each passed its checks.** The unfinished rest is thrown away, and the answer is marked partial.
+- **C1.5: routes without their own path yet take the normal path:** theme, compare, coverage, word meaning and mantra quote. Their own paths come in C2.5 and Phase 3.
+
+- **C2.1: `partly` is dropped like `not_supported`.** A sentence that says more than its cited text is not shown. This is strict on purpose. Revisit with D's judge numbers if too many good sentences go.
+- **C2.1: a support check that times out (4 s) or fails leaves the sentence `not_checked`, and it is shown**, because it passed the source and exact-quote checks. The ask log counts the support verdicts.
+
 #### Needs the lead
+
+- **#20, C1.1:** 100 questions with route labels, written by the developers. Session C runs the measure (about $0.03) when they exist.

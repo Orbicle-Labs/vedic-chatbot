@@ -1,0 +1,92 @@
+"""The checks on each written sentence, and the decision (ARCHITECTURE 8.3 and 8.4).
+
+All of it is code. A model never decides whether a sentence is shown or whether the reply
+is an answer or "not found".
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+
+from pydantic import BaseModel, ConfigDict
+
+from vedic.contracts.models import Decision, Passage, Sentence, SentenceChecks, Support
+from vedic.llm import Document
+
+# A sentence the support check found unsupported, or only partly supported, is dropped
+# (C2.1). "Not checked" passes: the check has a time limit, and the sentence has passed the
+# source and exact-quote checks.
+_DROPPED_SUPPORT = frozenset({Support.NOT_SUPPORTED, Support.PARTLY})
+
+
+def check_sentence(
+    sentence: Sentence,
+    selected: Mapping[str, Passage],
+    documents: Mapping[str, Document],
+) -> Sentence:
+    """The sentence with its source and exact-quote checks filled in.
+
+    Source: every cited passage was in the selected set. Exact quote: every cited text is
+    the text of the blocks it points at, as we sent them, and is found word for word in the
+    stored passage. A sentence with no citation fails both, so it is never shown.
+    """
+    id_ok = bool(sentence.citations) and all(
+        citation.passage_id in selected for citation in sentence.citations
+    )
+    span_ok = id_ok and all(
+        _exact(citation.cited_text, citation.start_block, citation.end_block, passage, document)
+        for citation in sentence.citations
+        for passage, document in [
+            (selected[citation.passage_id], documents.get(citation.passage_id))
+        ]
+    )
+    checks = SentenceChecks(id_ok=id_ok, span_ok=span_ok, support=sentence.checks.support)
+    return sentence.model_copy(update={"checks": checks})
+
+
+def _exact(
+    cited_text: str, start: int, end: int, passage: Passage, document: Document | None
+) -> bool:
+    if not cited_text.strip() or document is None:
+        return False
+    if not 0 <= start < end <= len(document.blocks):
+        return False
+    return "".join(document.blocks[start:end]) == cited_text and cited_text in passage.text
+
+
+def passes(sentence: Sentence) -> bool:
+    """A sentence is shown only when every check it has so far passed."""
+    checks = sentence.checks
+    return checks.id_ok and checks.span_ok and checks.support not in _DROPPED_SUPPORT
+
+
+class Outcome(BaseModel):
+    """The decision, and the sentences that are shown."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    decision: Decision
+    kept: tuple[Sentence, ...]
+    dropped: int
+
+
+def decide(
+    *, can_answer: bool, sentences: Sequence[Sentence], gap_reported: bool = False
+) -> Outcome:
+    """The decision table of ARCHITECTURE 8.4, in code.
+
+    - The selector says the pool cannot answer: not found.
+    - No sentence survives the checks: not found.
+    - More than half the sentences were dropped: partial.
+    - The writer reported a part it could not answer, and something survived: partial.
+    - Otherwise: answered.
+    """
+    if not can_answer:
+        return Outcome(decision=Decision.DECLINED, kept=(), dropped=len(sentences))
+    kept = tuple(sentence for sentence in sentences if passes(sentence))
+    dropped = len(sentences) - len(kept)
+    if not kept:
+        return Outcome(decision=Decision.DECLINED, kept=(), dropped=dropped)
+    if dropped * 2 > len(sentences) or gap_reported:
+        return Outcome(decision=Decision.PARTIAL, kept=kept, dropped=dropped)
+    return Outcome(decision=Decision.ANSWERED, kept=kept, dropped=dropped)

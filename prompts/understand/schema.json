@@ -1,16 +1,80 @@
 {
   "type": "object",
   "properties": {
+    "route": {
+      "enum": [
+        "specific",
+        "theme",
+        "compare",
+        "coverage",
+        "word_meaning",
+        "mantra_quote",
+        "clarify",
+        "out_of_scope"
+      ]
+    },
+    "user_language": {
+      "type": "string"
+    },
+    "standalone_question": {
+      "type": "string"
+    },
     "devanagari": {
       "type": "string"
     },
     "english": {
       "type": "string"
+    },
+    "sanskrit_terms": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "commentators": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "word_asked": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "clarify_question": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "clarify_options": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
     }
   },
+  "additionalProperties": false,
   "required": [
+    "route",
+    "user_language",
+    "standalone_question",
     "devanagari",
-    "english"
-  ],
-  "additionalProperties": false
+    "english",
+    "sanskrit_terms",
+    "commentators",
+    "word_asked",
+    "clarify_question",
+    "clarify_options"
+  ]
 }

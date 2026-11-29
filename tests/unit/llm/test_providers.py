@@ -66,17 +66,22 @@ def test_an_empty_key_is_refused_before_any_call(maker: Any) -> None:
 
 
 def test_the_gateway_reads_only_vedic_environment_variables() -> None:
-    names = {prompts.PROMPTS_ENV, ledger.LEDGER_ENV, recording.MODE_ENV, recording.RECORDINGS_ENV}
+    from vedic.llm import batch
+
+    names = {
+        prompts.PROMPTS_ENV,
+        ledger.LEDGER_ENV,
+        recording.MODE_ENV,
+        recording.RECORDINGS_ENV,
+        batch.JOBS_ENV,
+    }
     assert all(name.startswith("VEDIC_") for name in names)
+    allowed = {"PROMPTS_ENV", "LEDGER_ENV", "MODE_ENV", "RECORDINGS_ENV", "JOBS_ENV"}
     access = re.compile(r"(?:environ(?:\.get)?|getenv)\s*[\[(]\s*([^,\])]+)")
     for path in LLM_SOURCE.glob("*.py"):
         for argument in access.findall(path.read_text(encoding="utf-8")):
-            assert argument.strip() in {
-                "PROMPTS_ENV",
-                "LEDGER_ENV",
-                "MODE_ENV",
-                "RECORDINGS_ENV",
-            }, f"{path.name} reads the environment variable {argument.strip()}"
+            name = argument.strip()
+            assert name in allowed, f"{path.name} reads the environment variable {name}"
 
 
 # ---------------------------------------------------------------- Claude
@@ -96,7 +101,9 @@ def test_a_claude_request_carries_effort_and_schema_only_when_asked() -> None:
     )
     assert full["output_config"]["effort"] == "low"
     assert full["output_config"]["format"]["type"] == "json_schema"
-    assert full["system"] == "s"
+    # the cache breakpoint sits on the fixed prompt, never on the changing question
+    assert full["system"] == [{"type": "text", "text": "s", "cache_control": {"type": "ephemeral"}}]
+    assert "cache_control" not in full and "cache_control" not in str(full["messages"])
     assert full["messages"] == [{"role": "user", "content": "u"}]
 
 

@@ -19,7 +19,8 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from vedic.llm import recording
-from vedic.llm.claude import ClaudeResult
+from vedic.llm.citations import Document
+from vedic.llm.claude import ClaudeResult, RawCitation, RawSegment
 from vedic.llm.gateway import claude_call, embedding_request
 from vedic.llm.gemini import EmbedResult
 from vedic.llm.ledger import LEDGER_ENV
@@ -41,25 +42,58 @@ def temp_gateway(tmp_path: Path, setenv: Callable[[str, str], None]) -> GatewayE
     return env
 
 
+# A canned piece of a cited reply: its text, and (passage_id, block_start, block_end) for
+# each citation, with block_end exclusive as in the API.
+CannedSegment = tuple[str, Sequence[tuple[str, int, int]]]
+
+
+def _raw_segments(
+    segments: Sequence[CannedSegment], documents: Sequence[Document]
+) -> list[RawSegment]:
+    position = {doc.passage_id: index for index, doc in enumerate(documents)}
+    raw: list[RawSegment] = []
+    for text, cites in segments:
+        citations = [
+            RawCitation(
+                document_index=position[passage_id],
+                start_block_index=start,
+                end_block_index=end,
+                cited_text="".join(documents[position[passage_id]].blocks[start:end]),
+            )
+            for passage_id, start, end in cites
+        ]
+        raw.append(RawSegment(text=text, citations=citations))
+    return raw
+
+
 def register_reply(
     directory: Path,
     *,
     role: str,
     prompt: PromptRef | tuple[str, int],
     user: str,
-    text: str,
+    text: str = "",
     schema: type[BaseModel] | None = None,
+    documents: Sequence[Document] = (),
+    segments: Sequence[CannedSegment] | None = None,
     stop_reason: str = "end_turn",
     input_tokens: int = 0,
     output_tokens: int = 0,
+    for_batch: bool = False,
 ) -> str:
-    """Save the reply that replay mode returns for this exact call. Returns the recording key."""
-    call = claude_call(role, prompt, user, schema)
+    """Save the reply that replay mode returns for this exact call, for `complete`, `stream`
+    and a batch item alike. Give `text`, or for a cited reply the `documents` and the
+    `segments`. Set `for_batch` for a batch role. Returns the recording key."""
+    call = claude_call(role, prompt, user, schema, documents, for_batch=for_batch)
+    raw = _raw_segments(segments, documents) if segments is not None else []
+    if segments is None and text:
+        raw = [RawSegment(text=text)]
     result = ClaudeResult(
-        text=text,
+        text="".join(segment.text for segment in raw) if segments is not None else text,
         stop_reason=stop_reason,
         input_tokens=input_tokens,
         output_tokens=output_tokens,
+        segments=raw,
     )
     recording.save(call.key, result.model_dump(), directory)
     return call.key
