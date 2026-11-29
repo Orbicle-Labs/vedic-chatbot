@@ -170,7 +170,8 @@ def test_commit_message_must_name_a_session_that_runs_here(repo: Path) -> None:
     laptop.init(repo, "data")
     assert laptop.message_problems(repo, "A1.2 ingest: load files", [A_FILE]) == []
     assert laptop.message_problems(repo, "b1.1: embedder", [B_FILE]) == []
-    assert laptop.message_problems(repo, "X: tidy the page", [X_FILE]) == []
+    moved = laptop.message_problems(repo, "X: tidy the page", [X_FILE])
+    assert moved and "does not run on the data laptop" in moved[0]  # X is on the Answer laptop
     assert laptop.message_problems(repo, "load files", [A_FILE])  # no session letter
     assert laptop.message_problems(repo, "A small fix", [A_FILE])  # a sentence, not a session
     assert laptop.message_problems(repo, "Add the loader", [A_FILE])
@@ -189,7 +190,7 @@ def test_a_commit_may_hold_only_its_own_sessions_files(repo: Path) -> None:
 
 
 def test_guest_work_in_another_sessions_folder_must_say_so(repo: Path) -> None:
-    laptop.init(repo, "data")
+    laptop.init(repo, "answer")  # session X runs on the Answer laptop
     profile = "src/vedic/knowledge/profiles/work7.py"
     assert laptop.message_problems(repo, "X5.1 profiles for work 7", [profile])
     assert laptop.message_problems(repo, "X5.1 for A: profiles for work 7", [profile]) == []

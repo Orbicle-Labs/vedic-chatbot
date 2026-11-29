@@ -16,7 +16,7 @@ Two developers build it. Each runs two Claude Code sessions at the same time, as
 | B | Search | Data | `B` | `data` |
 | C | Answer | Answer | `C` | `answer` |
 | D | Quality and platform | Answer | `D` | `answer` |
-| X | Extra packages | Data | `X` | `data` |
+| X | Extra packages | Answer | `X` | `answer` |
 | L | The lead's tab | Answer | `Brain` | `answer` |
 
 The phase prompt, a `PHASE-START` message or a kickoff prompt says which session you are, and your tab carries that name. If nothing has told you, ask the human before you do anything. `uv run poe status` shows the laptop, its branch, and whose changes are waiting. Files that it lists under another session are that session's work in progress.

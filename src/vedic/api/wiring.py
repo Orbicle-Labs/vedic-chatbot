@@ -15,7 +15,7 @@ import dataclasses
 from collections.abc import AsyncIterator, Callable, Sequence
 from typing import Any, cast, get_args
 
-from vedic.answer.pipeline import answer_question
+from vedic.answer.pipeline import Mode, answer_question
 from vedic.answer.services import build_services
 from vedic.answer.understand import Turn
 from vedic.db.lib_read import Scope
@@ -61,10 +61,10 @@ async def live_pipeline(
         services = dataclasses.replace(services, family=family_for(family, services.family))
 
     async def pipeline(
-        question: str, request_id: str, earlier: Sequence[Turn] = ()
+        question: str, request_id: str, earlier: Sequence[Turn] = (), mode: Mode = "normal"
     ) -> AsyncIterator[Any]:
         async for event in answer_question(
-            question, request_id=request_id, services=services, earlier=earlier
+            question, request_id=request_id, services=services, earlier=earlier, mode=mode
         ):
             yield event
 

@@ -17,6 +17,7 @@ from vedic.answer.approved import (
     ApprovedAnswer,
     MatchOut,
     find_approved,
+    question_text,
     user_message,
 )
 from vedic.contracts.models import Citation, Reference, Sentence
@@ -67,7 +68,9 @@ def test_the_schema_file_beside_the_prompt_is_what_the_gateway_sends() -> None:
 
 def replay(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, verdict: str | None) -> None:
     env = temp_gateway(tmp_path, monkeypatch.setenv)
-    register_vectors(env.recordings, texts=[QUESTION], dim=EMBED_DIM, vectors=[[0.01] * EMBED_DIM])
+    # The question goes out in the symmetric format, as the store's approved questions do.
+    texts = [question_text(QUESTION)]
+    register_vectors(env.recordings, texts=texts, dim=EMBED_DIM, vectors=[[0.01] * EMBED_DIM])
     if verdict is not None:
         register_reply(
             env.recordings,
@@ -114,3 +117,7 @@ async def test_without_an_embedding_the_normal_path_is_taken(
     temp_gateway(tmp_path, monkeypatch.setenv)  # no vectors registered
     matched, replies = await find_approved(QUESTION, FakeStore([(APPROVED, 0.99)]), language="en")
     assert matched is None and replies == ()
+
+
+def test_a_question_is_embedded_in_the_symmetric_format_of_session_b() -> None:
+    assert question_text("Why is it lit?") == "task: sentence similarity | query: Why is it lit?"

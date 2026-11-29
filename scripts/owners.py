@@ -29,8 +29,8 @@ SESSIONS: dict[str, str] = {
 
 # laptop name, which is also its branch name: the sessions that run there
 LAPTOPS: dict[str, tuple[str, ...]] = {
-    "data": ("A", "B", "X"),
-    "answer": ("C", "D", LEAD),
+    "data": ("A", "B"),
+    "answer": ("C", "D", "X", LEAD),
     "extra": ("X",),
 }
 

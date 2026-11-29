@@ -51,7 +51,9 @@ google:
 # selected) wrote 700 tokens with no thinking and was cut off, so the answer was marked partial.
 roles:
   understand: { model: haiku, effort: low, max_tokens: 600 }
-  select: { model: haiku, effort: low, max_tokens: 500 }
+  # select has no thinking, with B's OK on #81: in the first live smoke run (30 Nov) 3 of 31
+  # calls thought for 326 to 430 tokens and one was cut off at 500; the others used none.
+  select: { model: haiku, effort: low, no_thinking: true, max_tokens: 500 }
   write_normal: { model: sonnet, effort: low, no_thinking: true, max_tokens: 1200 }
   # support_check has no thinking: in C2.1's pilot 3 of 85 checks spent all 150 tokens thinking
   # and were cut off, so their sentences stayed unchecked. The other 82 used at most 15 tokens.

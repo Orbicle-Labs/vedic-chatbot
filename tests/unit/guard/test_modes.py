@@ -1,0 +1,74 @@
+"""Operating modes (task D2.4): the stored mode, the safe side, and the daily cap."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+from typer.testing import CliRunner
+
+from vedic.core.config import load_config
+from vedic.guard import modes
+
+
+def test_the_modes_are_those_of_config_app_yaml() -> None:
+    assert list(modes.MODES) == load_config("app")["modes"]
+
+
+def test_no_file_means_normal_and_a_set_mode_is_read_back(tmp_path: Path) -> None:
+    path = tmp_path / "flags.json"
+    assert modes.stored_mode(path) == "normal"
+    modes.set_mode("passages_only", path)
+    assert modes.stored_mode(path) == "passages_only"
+    assert json.loads(path.read_text(encoding="utf-8"))["mode"] == "passages_only"
+    with pytest.raises(ValueError, match="normal, approved_only, passages_only, off"):
+        modes.set_mode("everything", path)
+
+
+def test_an_unreadable_file_or_an_unknown_mode_is_the_safe_side(tmp_path: Path) -> None:
+    path = tmp_path / "flags.json"
+    path.write_text("{not json", encoding="utf-8")
+    assert modes.stored_mode(path) == "approved_only"
+    path.write_text('{"mode": "turbo"}', encoding="utf-8")
+    assert modes.stored_mode(path) == "approved_only"
+
+
+def test_the_daily_cap_turns_normal_into_approved_only_and_nothing_else() -> None:
+    assert modes.effective_mode("normal", 39.9, 40.0) == "normal"
+    assert modes.effective_mode("normal", 40.0, 40.0) == "approved_only"
+    assert modes.effective_mode("off", 50.0, 40.0) == "off"
+    assert modes.effective_mode("passages_only", 50.0, 40.0) == "passages_only"
+
+
+def test_the_reader_reads_at_most_every_few_seconds() -> None:
+    reads: list[str] = []
+    now = [0.0]
+
+    def stored() -> modes.Mode:
+        reads.append("x")
+        return "normal"
+
+    reader = modes.ModeReader(
+        stored=stored, spent=lambda: 0.0, cap=lambda: 40.0, clock=lambda: now[0]
+    )
+    assert [reader(), reader(), reader()] == ["normal"] * 3
+    assert len(reads) == 1
+    now[0] += modes.CACHE_S
+    reader()
+    assert len(reads) == 2
+
+
+def test_vedic_ops_mode_sets_and_shows_the_mode(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from vedic.ops.cli import app
+
+    path = tmp_path / "flags.json"
+    monkeypatch.setattr(modes, "flags_path", lambda: path)
+    monkeypatch.setattr(modes, "_spent_today", lambda: 0.0)
+    result = CliRunner().invoke(app, ["mode", "--set", "off"])
+    assert result.exit_code == 0, result.output
+    assert "Stored mode: off" in result.output
+    refused = CliRunner().invoke(app, ["mode", "--set", "turbo"])
+    assert refused.exit_code == 2 and "Refused" in refused.output

@@ -429,7 +429,9 @@ def list_items(facts: Sequence[MantraFacts]) -> list[ExactItem]:
 
 def write_items(items: Sequence[ExactItem], path: Path) -> int:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("".join(i.model_dump_json() + "\n" for i in items), encoding="utf-8")
+    # "\n" on every system: the reference items are in Git, and Windows would write "\r\n" (#86)
+    text = "".join(i.model_dump_json() + "\n" for i in items)
+    path.write_text(text, encoding="utf-8", newline="\n")
     return len(items)
 
 

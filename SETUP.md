@@ -203,7 +203,7 @@ uv run poe status
 
 The folder stays on this branch until the demo. Nobody switches branches, and no second folder is ever created.
 
-Session X, for the extra packages, needs no setup of its own. It is a third tab in the same folder on the Data laptop. A third developer who takes X follows this file on their own laptop and runs `uv run poe laptop extra`.
+Session X, for the extra packages, needs no setup of its own. It is one more tab in the same folder on the Answer laptop, beside `C`, `D` and `Brain`. A third developer who takes X follows this file on their own laptop and runs `uv run poe laptop extra`.
 
 ## Part 6. Claude Code: one window, one tab per session
 

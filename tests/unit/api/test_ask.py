@@ -40,10 +40,14 @@ def wire() -> Iterator[Any]:
     # A limiter of its own for each test, so the tests' questions never add up across tests.
     saved_limits = app.state.limits
     app.state.limits = RateLimiter(Limits(1000, 1000, 1000))
+    # A fixed mode: the real reader would read ../vedic-local's flags and call log.
+    saved_mode = app.state.mode
+    app.state.mode = lambda: "normal"
     yield set_pipeline
     app.state.pipeline = None
     app.state.audit = record_question
     app.state.limits = saved_limits
+    app.state.mode = saved_mode
 
 
 @pytest.fixture
@@ -112,7 +116,9 @@ def test_an_error_inside_the_pipeline_becomes_a_safe_event(
 ) -> None:
     secret = "an invented internal detail that must not leak"
 
-    async def failing(question: str, request_id: str, earlier: Any = ()) -> AsyncIterator[Any]:
+    async def failing(
+        question: str, request_id: str, earlier: Any = (), mode: str = "normal"
+    ) -> AsyncIterator[Any]:
         for event in demo.invented_events(request_id)[:2]:
             yield event
         raise RuntimeError(secret)
@@ -134,7 +140,9 @@ def test_the_pipelines_own_error_event_carries_its_fixed_text_and_is_audited(
 ) -> None:
     ending = demo.other_endings()["error"]
 
-    async def erring(question: str, request_id: str, earlier: Any = ()) -> AsyncIterator[Any]:
+    async def erring(
+        question: str, request_id: str, earlier: Any = (), mode: str = "normal"
+    ) -> AsyncIterator[Any]:
         for event in ending:
             yield event
 
@@ -161,7 +169,9 @@ def test_the_fixtures_are_exactly_what_the_api_sends(tmp_path: Path) -> None:
 def test_a_follow_up_gets_the_earlier_turns_of_its_session(wire: Any, ask_log: Path) -> None:
     seen: list[tuple[Any, ...]] = []
 
-    async def remembering(question: str, request_id: str, earlier: Any = ()) -> AsyncIterator[Any]:
+    async def remembering(
+        question: str, request_id: str, earlier: Any = (), mode: str = "normal"
+    ) -> AsyncIterator[Any]:
         seen.append(tuple(earlier))
         async for event in demo.invented_pipeline(question, request_id):
             yield event
@@ -179,7 +189,9 @@ def test_a_follow_up_gets_the_earlier_turns_of_its_session(wire: Any, ask_log: P
 def test_questions_over_a_rate_limit_get_429_before_the_pipeline(wire: Any) -> None:
     asked: list[str] = []
 
-    async def counting(question: str, request_id: str, earlier: Any) -> AsyncIterator[Any]:
+    async def counting(
+        question: str, request_id: str, earlier: Any, mode: str = "normal"
+    ) -> AsyncIterator[Any]:
         asked.append(question)
         async for event in demo.invented_pipeline(question, request_id):
             yield event
@@ -195,3 +207,22 @@ def test_questions_over_a_rate_limit_get_429_before_the_pipeline(wire: Any) -> N
     assert refused.json()["message_key"] == "limits.address_minute"
     assert int(refused.headers["Retry-After"]) >= 1
     assert asked == ["one", "two"]  # the refused question never reached the pipeline
+
+
+def test_the_mode_reaches_the_pipeline_and_off_refuses_before_it(wire: Any) -> None:
+    modes_seen: list[str] = []
+
+    async def noting(
+        question: str, request_id: str, earlier: Any = (), mode: str = "normal"
+    ) -> AsyncIterator[Any]:
+        modes_seen.append(mode)
+        async for event in demo.invented_pipeline(question, request_id):
+            yield event
+
+    client = wire(noting)
+    app.state.mode = lambda: "passages_only"
+    assert client.post("/v1/ask", json={"question": "one"}).status_code == 200
+    app.state.mode = lambda: "off"
+    refused = client.post("/v1/ask", json={"question": "two"})
+    assert refused.status_code == 503 and refused.json()["message_key"] == "mode.off"
+    assert modes_seen == ["passages_only"]  # the refused question never reached the pipeline

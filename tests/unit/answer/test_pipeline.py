@@ -201,6 +201,8 @@ async def test_a_sentence_without_a_source_is_never_shown_and_too_many_make_it_p
     done = events[-1]
     assert done.decision is Decision.PARTIAL
     assert done.fixed_text == fixed_reply("partial", "en", "Latn")
+    # Partial because two of three sentences were dropped, not because the writer said so.
+    assert done.record is not None and done.record.gap_reported is False
 
 
 async def test_nothing_the_passages_support_means_not_found_with_the_selected_mantras_related(
@@ -446,7 +448,7 @@ async def test_an_approved_answer_is_served_with_its_mark_and_no_search(
     recordings = tmp_path / "recordings"
     register_vectors(
         recordings,
-        texts=[QUESTION],
+        texts=[approved_step.question_text(QUESTION)],
         dim=approved_step.EMBED_DIM,
         vectors=[[0.01] * approved_step.EMBED_DIM],
     )
@@ -504,6 +506,7 @@ async def test_a_cut_off_writer_keeps_its_checked_sentences_and_its_cost_is_coun
     assert done.record is not None
     assert len(done.record.call_ids) == 2  # understand, and the cut-off writer
     assert done.record.cost_usd > 0
+    assert done.record.gap_reported is True  # partial because the writer was cut off
 
 
 # D-54: a sentence that names a mantra it does not cite is dropped, and the record says why.

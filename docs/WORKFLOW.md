@@ -20,7 +20,7 @@ How the work is split, where every change goes, and how the sessions talk to eac
 | B | Search | Data | `B` | `data` | `src/vedic/search` |
 | C | Answer | Answer | `C` | `answer` | `src/vedic/answer`, `prompts` |
 | D | Quality and platform | Answer | `D` | `answer` | `src/vedic/llm`, `api`, `guard`, `ops`, `evals`, `evals/`, `infra` |
-| X | Extra packages | Data, from 1 December | `X` | `data` | `web` |
+| X | Extra packages | Answer, from 30 November | `X` | `answer` | `web` |
 | L | The lead's tab | Answer | `Brain` | `answer` | The guard files |
 
 The full map of who owns which path is in `CLAUDE.md`. The hooks read the same map from `scripts/owners.py`. A test belongs to the session that owns the code it tests: `tests/unit/search/` is session B's.
@@ -163,7 +163,7 @@ If Git reports a conflict, every tab stops. The session that owns a conflicted f
 
 It writes the result as a comment on the pull request that starts with "Cross-check by session B of session A's commits, up to 1a2b3c4:" and messages back OK or the findings. It never edits the other session's files. The other tab is the right reviewer because it did not write the code, and it is the session that uses what the author builds.
 
-With three tabs, A and B check each other and X is checked by whichever is free. The commits of the lead's tab are checked by one working tab. If only one tab is open, the developer opens a second one for the check.
+With three working tabs, as on the Answer laptop, C and D check each other and X is checked by whichever is free. The commits of the lead's tab are checked by one working tab. If only one tab is open, the developer opens a second one for the check.
 
 **Shared files.** No session owns these: `src/vedic/contracts`, `src/vedic/core`, `src/vedic/cli.py`, `migrations`, `pyproject.toml`, `uv.lock`, `SETUP.md`, `README.md`, `legacy`, and `docs` except the two guard files in it. The rule for changing one:
 

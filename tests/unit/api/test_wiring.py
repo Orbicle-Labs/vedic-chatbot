@@ -26,7 +26,12 @@ async def test_the_pipeline_uses_the_services_it_built_for_every_question(
         return f"services-{scope}"
 
     async def answer(
-        question: str, *, request_id: str, services: Any, earlier: Sequence[Any]
+        question: str,
+        *,
+        request_id: str,
+        services: Any,
+        earlier: Sequence[Any],
+        mode: str = "normal",
     ) -> AsyncIterator[str]:
         seen.append((question, request_id, services, earlier))
         yield "done"
@@ -57,7 +62,12 @@ async def test_a_measuring_run_turns_the_support_check_off_on_its_own_services(
         return InventedServices()
 
     async def answer(
-        question: str, *, request_id: str, services: Any, earlier: Sequence[Any]
+        question: str,
+        *,
+        request_id: str,
+        services: Any,
+        earlier: Sequence[Any],
+        mode: str = "normal",
     ) -> AsyncIterator[str]:
         seen.append(services.support_check)
         yield "done"
