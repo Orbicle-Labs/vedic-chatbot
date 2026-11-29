@@ -14,16 +14,34 @@ from vedic.core.config import load_config
 from vedic.llm.errors import GatewayError, UnknownRole
 
 
-class ClaudeModel(BaseModel):
-    """One Claude model. Prices are US dollars per million tokens."""
+class Prices(BaseModel):
+    """US dollars per million tokens. A missing cache price marks a cost as incomplete."""
 
-    model_config = ConfigDict(frozen=True, extra="ignore")
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    usd_in: float
+    usd_out: float
+    usd_cache_write: float | None = None  # 5-minute writes
+    usd_cache_read: float | None = None
+
+
+class ClaudeModel(Prices):
+    """One Claude model. Some models price a long prompt higher: `long` above
+    `long_prompt_tokens`, counting input, cache reads and cache writes."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
 
     key: str
     id: str
-    usd_in: float
-    usd_out: float
-    usd_cache_read: float | None = None
+    long_prompt_tokens: int | None = None
+    long: Prices | None = None
+    thinking_off: dict[str, str] | None = None  # the request's thinking value that turns it off
+
+    def prices_for(self, prompt_tokens: int) -> Prices:
+        threshold = self.long_prompt_tokens
+        if self.long is not None and threshold is not None and prompt_tokens > threshold:
+            return self.long
+        return self
 
 
 class EmbeddingModel(BaseModel):
@@ -46,6 +64,7 @@ class Role(BaseModel):
     name: str
     model: str
     effort: Literal["low", "medium", "high", "xhigh", "max"] | None = None
+    no_thinking: bool = False
     max_tokens: int | None = None
     batch: bool = False
 
@@ -60,6 +79,7 @@ class ModelBook(BaseModel):
     roles: dict[str, Role]
     daily_cap_usd: float
     gemini_paid_tier: bool = False
+    batch_discount: float = 0.0
 
     def role(self, name: str) -> Role:
         if name not in self.roles:
@@ -81,6 +101,12 @@ def parse_book(models: dict[str, Any], app: dict[str, Any]) -> ModelBook:
     for role in roles.values():
         if role.model not in claude:
             raise GatewayError(f"role {role.name!r} names unknown model {role.model!r}")
+        if role.no_thinking and claude[role.model].thinking_off is None:
+            raise GatewayError(f"role {role.name!r}: model {role.model!r} cannot turn thinking off")
+        if role.no_thinking and role.effort in ("xhigh", "max"):
+            raise GatewayError(
+                f"role {role.name!r}: thinking can be off only at effort high or below"
+            )
     paid_tier = app.get("providers", {}).get("gemini_paid_tier", False)
     if not isinstance(paid_tier, bool):
         raise GatewayError("providers.gemini_paid_tier in config/app.yaml must be true or false")
@@ -90,6 +116,7 @@ def parse_book(models: dict[str, Any], app: dict[str, Any]) -> ModelBook:
         roles=roles,
         daily_cap_usd=float(app["spend"]["daily_cap_usd"]),
         gemini_paid_tier=paid_tier,
+        batch_discount=float(models["anthropic"].get("batch_discount", 0.0)),
     )
 
 

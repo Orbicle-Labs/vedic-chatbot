@@ -1,0 +1,189 @@
+"""The writer: sentence blocks, and the stream turned into sentences. Invented text only."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from vedic.answer.writer import (
+    PROMPT,
+    ROLE,
+    SentenceAssembler,
+    WriterEvent,
+    blocks_text,
+    documents_for,
+    split_sentences,
+    user_message,
+    write,
+)
+from vedic.contracts.models import Passage
+from vedic.llm import Citation as CitedBlocks
+from vedic.llm.testing import CannedSegment, register_reply, temp_gateway
+
+
+def passage(passage_id: str, text: str) -> Passage:
+    return Passage(
+        passage_id=passage_id,
+        record_id="r",
+        mantra_id="rig/1/1/1",
+        work_id="w",
+        lang="hi",
+        text=text,
+    )
+
+
+@pytest.mark.parametrize(
+    ("text", "blocks"),
+    [
+        ("पहला वाक्य है। दूसरा वाक्य है।", ("पहला वाक्य है। ", "दूसरा वाक्य है।")),
+        ("एक पद ॥१॥ दूसरा पद ॥ २ ॥ अन्त", ("एक पद ॥१॥ ", "दूसरा पद ॥ २ ॥ ", "अन्त")),
+        ("The lamp burns. Is it lit? Yes!", ("The lamp burns. ", "Is it lit? ", "Yes!")),
+        (
+            "See verse 1.1.1 and its notes. Then more.",
+            ("See verse 1.1.1 and its notes. ", "Then more."),
+        ),
+        ("Item 3. stays whole", ("Item 3. stays whole",)),  # a list number is no end
+        ("line one\nline two", ("line one\n", "line two")),
+        ("no end at all", ("no end at all",)),
+        ("ends with space. ", ("ends with space. ",)),
+        ("  leading space. Next.", ("  leading space. ", "Next.")),
+    ],
+)
+def test_a_passage_is_cut_into_sentences_that_join_back_exactly(
+    text: str, blocks: tuple[str, ...]
+) -> None:
+    assert split_sentences(text) == blocks
+    assert "".join(split_sentences(text)) == text
+
+
+def test_every_block_has_words_so_the_api_accepts_it() -> None:
+    for block in split_sentences("।। पहला। \n\n दूसरा॥\n"):
+        assert block.strip()
+
+
+def test_documents_keep_the_passage_ids_order_and_titles() -> None:
+    docs = documents_for(
+        [passage("p2", "दो। तीन।"), passage("p1", "एक।")], titles={"p1": "An invented work"}
+    )
+    assert [doc.passage_id for doc in docs] == ["p2", "p1"]
+    assert docs[0].blocks == ("दो। ", "तीन।")
+    assert (docs[0].title, docs[1].title) == (None, "An invented work")
+
+
+def cite(passage_id: str, start: int, end: int, text: str = "x") -> CitedBlocks:
+    return CitedBlocks(passage_id=passage_id, block_start=start, block_end=end, cited_text=text)
+
+
+def test_a_sentence_carries_the_citations_of_every_segment_it_came_from() -> None:
+    assembler = SentenceAssembler()
+    out = assembler.add("The first author says ", [])
+    out += assembler.add("the lamp is a guide", [cite("p1", 0, 1)])
+    out += assembler.add(". The second disagrees", [])
+    out += assembler.add(" and calls it a sign.", [cite("p2", 1, 2)])
+    out += assembler.finish()
+    assert [s.text for s in out] == [
+        "The first author says the lamp is a guide.",
+        "The second disagrees and calls it a sign.",
+    ]
+    assert [[c.passage_id for c in s.citations] for s in out] == [["p1"], ["p2"]]
+    assert out[1].citations[0].start_block == 1
+    assert out[1].citations[0].end_block == 2
+
+
+def test_a_cited_segment_that_spans_two_sentences_supports_both() -> None:
+    assembler = SentenceAssembler()
+    out = assembler.add("One point. Another point.", [cite("p1", 0, 2)])
+    out += assembler.finish()
+    assert [[c.passage_id for c in s.citations] for s in out] == [["p1"], ["p1"]]
+
+
+def test_the_not_in_passages_word_is_no_sentence() -> None:
+    assembler = SentenceAssembler()
+    assert assembler.add("NOT_IN_PASSAGES", []) == []
+    assert assembler.finish() == []
+    assert assembler.not_in_passages
+
+
+def test_the_cited_blocks_text_is_what_we_sent() -> None:
+    (doc,) = documents_for([passage("p1", "पहला वाक्य है। दूसरा वाक्य है।")])
+    assert blocks_text(doc, cite("p1", 1, 2)) == "दूसरा वाक्य है।"
+
+
+QUESTION = "Why is the lamp kept burning?"
+PASSAGES = [
+    passage("p1", "दीपक सदा जलता है। वह मार्ग दिखाता है।"),
+    passage("p2", "The lamp is a sign of care. It is never left out."),
+]
+
+
+async def run_write(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, segments: list[CannedSegment]
+) -> list[WriterEvent]:
+    env = temp_gateway(tmp_path, monkeypatch.setenv)
+    register_reply(
+        env.recordings,
+        role=ROLE,
+        prompt=PROMPT,
+        user=user_message(QUESTION, "en", "Latn"),
+        documents=documents_for(PASSAGES),
+        segments=segments,
+    )
+    return [event async for event in write(QUESTION, PASSAGES, language="en", script="Latn")]
+
+
+async def test_the_stream_becomes_cited_sentences_and_ends_with_the_call(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    events = await run_write(
+        tmp_path,
+        monkeypatch,
+        [
+            ("One commentator says ", []),
+            ("the lamp always burns and shows the way", [("p1", 0, 2)]),
+            (". Another calls it ", []),
+            ("a sign of care", [("p2", 0, 1)]),
+            (".", []),
+        ],
+    )
+    sentences = [event.sentence for event in events if event.sentence is not None]
+    assert [s.text for s in sentences] == [
+        "One commentator says the lamp always burns and shows the way.",
+        "Another calls it a sign of care.",
+    ]
+    first, second = sentences
+    assert first.citations[0].cited_text == "दीपक सदा जलता है। वह मार्ग दिखाता है।"
+    assert second.citations[0].cited_text == "The lamp is a sign of care. "
+    done = events[-1]
+    assert done.kind == "done"
+    assert done.reply is not None
+    assert not done.not_in_passages
+
+
+async def test_a_reply_that_finds_nothing_gives_no_sentence(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    events = await run_write(tmp_path, monkeypatch, [("NOT_IN_PASSAGES", [])])
+    assert [event.kind for event in events] == ["done"]
+    assert events[0].not_in_passages
+
+
+def test_a_reported_gap_is_a_signal_and_never_shown_even_when_glued_to_a_sentence() -> None:
+    assembler = SentenceAssembler()
+    out = assembler.add("The lamp burns.PARTLY_IN_PASSAGES", [cite("p1", 0, 1)])
+    out += assembler.finish()
+    assert [s.text for s in out] == ["The lamp burns."]
+    assert assembler.gap_reported
+    assert not assembler.not_in_passages
+
+
+async def test_the_gap_reaches_the_done_event(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    events = await run_write(
+        tmp_path,
+        monkeypatch,
+        [("The lamp always burns.", [("p1", 0, 1)]), ("\nPARTLY_IN_PASSAGES", [])],
+    )
+    assert [event.kind for event in events] == ["sentence", "done"]
+    assert events[-1].gap_reported

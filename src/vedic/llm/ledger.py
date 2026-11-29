@@ -7,6 +7,7 @@ line (for example the last line of a process that died mid-write).
 
 from __future__ import annotations
 
+import json
 import os
 from datetime import UTC, datetime
 from pathlib import Path
@@ -17,6 +18,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 from vedic.core.config import get_settings
 
 LEDGER_ENV = "VEDIC_LLM_LEDGER"
+JOBS_ENV = "VEDIC_LLM_JOBS"
 
 Status = Literal[
     "ok", "timeout", "rate_limit", "overloaded", "refused", "truncated", "error", "cap_refused"
@@ -109,3 +111,32 @@ def read(path: Path | None = None) -> tuple[list[CallRecord], int]:
 def spent_on(day: str, path: Path | None = None) -> float:
     records, _ = read(path)
     return sum(record.cost_usd for record in records if record.day == day)
+
+
+def jobs_dir() -> Path:
+    """Where the batch job files live, until the table ops.jobs (task D1.3)."""
+    override = os.environ.get(JOBS_ENV)
+    return Path(override) if override else get_settings().work_dir / "ops" / "jobs"
+
+
+def reserved_usd(directory: Path | None = None) -> float:
+    """The worst cost of the live batch jobs submitted and not yet fetched.
+
+    Their real cost is logged only when they are fetched, but the money may be spent at any
+    time, so the cap check counts it as spent until then. A job file that cannot be read
+    counts as nothing, because its submission was already checked against the cap.
+    """
+    folder = directory or jobs_dir()
+    if not folder.is_dir():
+        return 0.0
+    total = 0.0
+    for path in folder.glob("*.json"):  # the results files end in .jsonl
+        try:
+            job = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(job, dict) or job.get("mode") == "replay":
+            continue
+        if job.get("status") in ("submitted", "ended"):
+            total += float(job.get("worst_usd", 0.0))
+    return total

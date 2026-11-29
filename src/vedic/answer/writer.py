@@ -1,0 +1,232 @@
+"""The writer: Sonnet writes from the selected passages, with citations, and code turns the
+stream into `Sentence` objects.
+
+Each passage goes to the model as a document, split by code into sentences, one block per
+sentence (ARCHITECTURE 8.1). The blocks joined give back the passage exactly, so a citation
+always points at text we defined and can check word for word (rule 6). The model never
+writes a reference: a citation carries our passage ID, and code builds the reference.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import AsyncIterator, Mapping, Sequence
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict
+
+from vedic.contracts.models import Citation, Passage, Sentence
+from vedic.library.sentences import sentence_spans
+from vedic.llm import Citation as CitedBlocks
+from vedic.llm import Document, Reply, stream
+
+ROLE = "write_normal"
+PROMPT = ("write_normal", 2)
+# The prompt's words for "the passages do not answer" and "they answer only part of it".
+NOT_IN_PASSAGES = "NOT_IN_PASSAGES"
+PARTLY_IN_PASSAGES = "PARTLY_IN_PASSAGES"
+
+# Where a sentence of the written answer ends: a danda or double danda (with a verse number
+# between two of them), a question or exclamation mark, a full stop before a space (not after
+# a digit or a capital, so "1.1.1" and initials hold together), or a line break. Closing
+# quotes and the spaces after the end stay with the sentence. Passages are cut by C2's rule
+# instead (split_sentences), because the library's sections use it too.
+_END = re.compile(
+    r"""
+    (?:
+        [।॥]+(?:[ \t]*[0-9०-९]+[ \t]*[।॥]+)?
+      | [?!]+
+      | (?<![0-9A-Z])\.(?=["'”’)\]]*\s)
+      | \n
+    )
+    ["'”’)\]]*
+    \s*
+    """,
+    re.VERBOSE,
+)
+
+
+def split_sentences(text: str) -> tuple[str, ...]:
+    """The sentences of a passage, as blocks for the model. `"".join(blocks) == text`.
+
+    The sentence ends are C2's measured rule, as session A ported it for the library
+    (`vedic.library.sentences`). Each block runs from its sentence to the next one, so the
+    spaces after a sentence stay with it and the blocks join back into the passage."""
+    spans = sentence_spans(text)
+    if not spans:
+        return (text,)
+    starts = [0, *(start for start, _ in spans[1:])]
+    ends = [*starts[1:], len(text)]
+    return tuple(text[start:end] for start, end in zip(starts, ends, strict=True))
+
+
+def documents_for(
+    passages: Sequence[Passage], titles: Mapping[str, str] | None = None
+) -> tuple[Document, ...]:
+    """One document per passage, in the order given. A title names the commentator."""
+    titles = titles or {}
+    return tuple(
+        Document(
+            passage_id=passage.passage_id,
+            blocks=split_sentences(passage.text),
+            title=titles.get(passage.passage_id),
+        )
+        for passage in passages
+    )
+
+
+def blocks_text(document: Document, citation: CitedBlocks) -> str:
+    """The text of the blocks a citation points at, as we sent them."""
+    return "".join(document.blocks[citation.block_start : citation.block_end])
+
+
+def user_message(question: str, language: str, script: str) -> str:
+    """The changing part of the call. The documents go before it."""
+    return (
+        f"<reply_language>{language}</reply_language>\n"
+        f"<reply_script>{script}</reply_script>\n"
+        f"<question>\n{question}\n</question>"
+    )
+
+
+class WriterEvent(BaseModel):
+    """A finished sentence of the answer, or the end of the writing with its model call."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    kind: Literal["sentence", "done"]
+    sentence: Sentence | None = None
+    reply: Reply | None = None
+    not_in_passages: bool = False  # the model said the passages do not answer
+    gap_reported: bool = False  # the model said the passages answer only part of it
+
+
+def _to_contract(citation: CitedBlocks) -> Citation:
+    return Citation(
+        passage_id=citation.passage_id,
+        cited_text=citation.cited_text,
+        start_block=citation.block_start,
+        end_block=citation.block_end,  # exclusive, as the API gives it
+    )
+
+
+def _tidy(text: str) -> str:
+    return text.strip().strip(".।").strip()
+
+
+class SentenceAssembler:
+    """Collects the reply's segments and cuts them into sentences.
+
+    A sentence carries every citation of the segments its text came from. Text arrives in
+    segments that do not follow sentence ends, so a sentence is cut only where `_END` finds
+    one, or at the end of the reply.
+    """
+
+    def __init__(self) -> None:
+        self._pieces: list[tuple[str, tuple[CitedBlocks, ...]]] = []
+        self.not_in_passages = False
+        self.gap_reported = False
+
+    def add(self, text: str, citations: Sequence[CitedBlocks]) -> list[Sentence]:
+        self._pieces.append((text, tuple(citations)))
+        return self._cut(final=False)
+
+    def finish(self) -> list[Sentence]:
+        return self._cut(final=True)
+
+    def _cut(self, *, final: bool) -> list[Sentence]:
+        joined = "".join(text for text, _ in self._pieces)
+        cuts = [match.end() for match in _END.finditer(joined)]
+        if final:
+            cuts.append(len(joined))
+        sentences: list[Sentence] = []
+        start = 0
+        for cut in cuts:
+            if cut <= start:
+                continue
+            text = joined[start:cut].strip()
+            # The prompt's two words are signals for code, never text for the user, even
+            # when the model glues one to a sentence.
+            if NOT_IN_PASSAGES in text:
+                self.not_in_passages = True
+                text = text.replace(NOT_IN_PASSAGES, "")
+            if PARTLY_IN_PASSAGES in text:
+                self.gap_reported = True
+                text = text.replace(PARTLY_IN_PASSAGES, "")
+            if _tidy(text):
+                sentences.append(Sentence(text=text.strip(), citations=self._citations(start, cut)))
+            start = cut
+        self._keep_from(start)
+        return sentences
+
+    def _citations(self, start: int, end: int) -> list[Citation]:
+        found: list[Citation] = []
+        offset = 0
+        for text, citations in self._pieces:
+            low, high = max(start, offset), min(end, offset + len(text))
+            if low < high and text[low - offset : high - offset].strip():
+                for citation in map(_to_contract, citations):
+                    if citation not in found:
+                        found.append(citation)
+            offset += len(text)
+        return found
+
+    def _keep_from(self, start: int) -> None:
+        kept: list[tuple[str, tuple[CitedBlocks, ...]]] = []
+        offset = 0
+        for text, citations in self._pieces:
+            if offset + len(text) > start:
+                kept.append((text[max(0, start - offset) :], citations))
+            offset += len(text)
+        self._pieces = kept
+
+
+async def write(
+    question: str,
+    passages: Sequence[Passage],
+    *,
+    language: str,
+    script: str,
+    titles: Mapping[str, str] | None = None,
+) -> AsyncIterator[WriterEvent]:
+    """Write the answer from these passages only, one sentence at a time, then `done`.
+
+    If the gateway raises Refused or Truncated at the end, the sentences already given must
+    be thrown away by the caller, as the gateway's `stream` says.
+    """
+    assembler = SentenceAssembler()
+    texts: dict[int, list[str]] = {}
+    cited: dict[int, list[CitedBlocks]] = {}
+    fed = -1  # segments up to this number have gone into the assembler
+
+    def feed_until(segment: int) -> list[Sentence]:
+        nonlocal fed
+        out: list[Sentence] = []
+        for number in range(fed + 1, segment):
+            out += assembler.add("".join(texts.pop(number, [])), cited.pop(number, []))
+            fed = number
+        return out
+
+    documents = documents_for(passages, titles)
+    async for event in stream(
+        ROLE, PROMPT, user_message(question, language, script), documents=documents
+    ):
+        if event.kind == "done":
+            last = max([fed, *texts, *cited]) + 1
+            ready = feed_until(last) + assembler.finish()
+            for sentence in ready:
+                yield WriterEvent(kind="sentence", sentence=sentence)
+            yield WriterEvent(
+                kind="done",
+                reply=event.reply,
+                not_in_passages=assembler.not_in_passages,
+                gap_reported=assembler.gap_reported,
+            )
+            return
+        # A segment is complete once a later segment begins: its citations may come after it.
+        for sentence in feed_until(event.segment):
+            yield WriterEvent(kind="sentence", sentence=sentence)
+        if event.kind == "text":
+            texts.setdefault(event.segment, []).append(event.text)
+        elif event.citation is not None:
+            cited.setdefault(event.segment, []).append(event.citation)

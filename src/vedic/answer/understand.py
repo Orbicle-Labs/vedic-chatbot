@@ -9,12 +9,20 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections.abc import Callable
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, field_validator
 
+from vedic.answer.script import detect_script, roman_sanskrit
 from vedic.contracts.models import Clarify, QuestionForms, Route, Understanding
-from vedic.core.text import search_key
+from vedic.core.text import clean_text, search_key
+from vedic.llm.gateway import Reply, complete_structured
+from vedic.search.exact import MantraTextIndex
+from vedic.search.references import parse_references
+
+ROLE = "understand"
+PROMPT = ("understand", 2)
 
 # The routes a model may choose. Code decides `reference` from the parsed references, and the
 # guard decides `unsafe`, so the model never returns either.
@@ -30,8 +38,28 @@ ModelRoute = Literal[
 ]
 
 CODE_ROUTES = frozenset({Route.REFERENCE, Route.UNSAFE})
+# When the question names a mantra, these routes mean "answer from that mantra": the reference
+# route. Compare, coverage, word meaning and out of scope keep the model's route.
+_NAMED_MANTRA_ROUTES = frozenset({Route.SPECIFIC, Route.THEME, Route.MANTRA_QUOTE, Route.CLARIFY})
 
 _LANGUAGE = re.compile(r"^[a-z]{2,3}$")
+# The language to assume from the script, when nothing better is known.
+_SCRIPT_LANGUAGE = {
+    "Deva": "hi",
+    "Gujr": "gu",
+    "Beng": "bn",
+    "Guru": "pa",
+    "Orya": "or",
+    "Taml": "ta",
+    "Telu": "te",
+    "Knda": "kn",
+    "Mlym": "ml",
+    "Arab": "ur",
+}
+# Words that may stand between references in a question that is nothing but references.
+_CONNECTORS = frozenset({"and", "or", "to", "aur", "se", "tatha", "और", "से", "तथा", "व"})
+_LETTERS = re.compile(r"[\wऀ-ॿ]+")
+_TAGS = re.compile(r"<\s*/?\s*(question|earlier_turns)\s*>", re.IGNORECASE)
 # Devanagari, Devanagari Extended and Vedic Extensions: the letters and marks of a Sanskrit term.
 _DEVANAGARI = re.compile(r"[ऀ-ॿ꣠-ꣿ᳐-᳿]")
 # What may sit between the letters of a term: spaces, joiners and hyphens.
@@ -43,6 +71,7 @@ _TERM_FILLER = re.compile(r"[\s‌‍\-]")
 
 
 # What the understand prompt returns. Every field is required, so the shape is fixed.
+# prompts/understand/schema.json holds the same shape, and a test keeps the two equal.
 class UnderstandOut(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -58,14 +87,6 @@ class UnderstandOut(BaseModel):
     clarify_options: list[str]
 
 
-# What prompt version 1 returns: the C2 rewrite, two forms only. Matches schema.json.
-class RewriteOut(BaseModel):
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    devanagari: str
-    english: str
-
-
 class CodeFacts(BaseModel):
     """What code found in the question, before or beside the model call."""
 
@@ -74,6 +95,10 @@ class CodeFacts(BaseModel):
     user_script: str  # ISO 15924: "Deva", "Latn" ...
     mantra_ids: tuple[str, ...] = ()  # resolved from the references in the question
     work_ids: tuple[str, ...] = ()  # resolved from the commentator names
+    sanskrit_terms: tuple[str, ...] = ()  # Roman Sanskrit in the question, in Devanagari
+    # True when the question names a mantra, a hymn or a chapter, even one that resolves to
+    # no mantra (a hymn of more than 120 mantras, or a number that does not exist).
+    references_named: bool = False
     route: Route | None = None  # set when a rule decided the route
 
     @field_validator("route")
@@ -122,13 +147,16 @@ def _language(code: str, script: str) -> str:
     code = code.strip().lower()
     if _LANGUAGE.match(code):
         return code
-    return "hi" if script == "Deva" else "en"
+    return _SCRIPT_LANGUAGE.get(script, "en")
 
 
 def to_understanding(question: str, out: UnderstandOut, facts: CodeFacts) -> Understanding:
     """Join the model's output and what code found into the contract's `Understanding`."""
     original = _nfc(question)
     route = facts.route or Route(out.route)
+    named = bool(facts.mantra_ids) or facts.references_named
+    if facts.route is None and named and route in _NAMED_MANTRA_ROUTES:
+        route = Route.REFERENCE
 
     clarify = None
     if route is Route.CLARIFY:
@@ -150,9 +178,99 @@ def to_understanding(question: str, out: UnderstandOut, facts: CodeFacts) -> Und
             devanagari=_other_form(out.devanagari, original),
             english=_other_form(out.english, original),
         ),
-        sanskrit_terms=_devanagari_terms(out.sanskrit_terms),
+        sanskrit_terms=_devanagari_terms([*facts.sanskrit_terms, *out.sanskrit_terms]),
         mantra_ids=list(facts.mantra_ids),
         work_ids=list(facts.work_ids),
         word_asked=word if route is Route.WORD_MEANING and word else None,
         clarify=clarify,
     )
+
+
+class References(BaseModel):
+    """What session B's reference parser found: the mantra IDs, and where each reference
+    stands in the question (start and end in the NFC text)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    mantra_ids: tuple[str, ...] = ()
+    spans: tuple[tuple[int, int], ...] = ()
+
+
+ReferenceFinder = Callable[[str], References]
+
+
+def no_references(question: str) -> References:
+    """For tests and for a service without the mantra table: no reference is ever found."""
+    return References()
+
+
+def reference_finder(index: MantraTextIndex) -> ReferenceFinder:
+    """Session B's parser and resolver as the understand step's finder (#8, #14).
+
+    The service builds the index once and hands the same instance to search (D1.2)."""
+
+    def find(question: str) -> References:
+        parsed = parse_references(question)
+        mantra_ids: dict[str, None] = {}
+        for reference in parsed:
+            mantra_ids.update(dict.fromkeys(index.resolve(reference)))
+        spans = tuple(dict.fromkeys((reference.start, reference.end) for reference in parsed))
+        return References(mantra_ids=tuple(mantra_ids), spans=spans)
+
+    return find
+
+
+def only_references(question: str, spans: tuple[tuple[int, int], ...]) -> bool:
+    """True when the question holds nothing but references, so no model call is needed."""
+    if not spans:
+        return False
+    rest = list(question)
+    for start, end in spans:
+        rest[start:end] = [" "] * (end - start)
+    words = _LETTERS.findall("".join(rest))
+    return all(search_key(word) in _CONNECTORS for word in words)
+
+
+def user_message(question: str) -> str:
+    """The changing part of the call. The question cannot close or open the tags itself."""
+    return f"<question>\n{_TAGS.sub(' ', question)}\n</question>"
+
+
+class Understood(BaseModel):
+    """The understand step's result, and the model call behind it for the audit row."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    understanding: Understanding
+    reply: Reply | None  # None when rules alone decided
+
+
+async def understand(
+    question: str, *, find_references: ReferenceFinder = no_references
+) -> Understood:
+    """Route and rewrite one question: rules first, then one model call with a fixed shape."""
+    question = clean_text(question)
+    script = detect_script(question)
+    found = find_references(question)
+    facts = CodeFacts(
+        user_script=script,
+        mantra_ids=found.mantra_ids,
+        sanskrit_terms=tuple(term.devanagari for term in roman_sanskrit(question)),
+        references_named=bool(found.spans),
+    )
+    # A question that is only references needs no model, even when nothing resolves: the
+    # decision then says the mantra was not found.
+    if only_references(question, found.spans):
+        bare = Understanding(
+            route=Route.REFERENCE,
+            user_language=_language("", script),
+            user_script=script,
+            standalone_question=question,
+            forms=QuestionForms(original=question),
+            sanskrit_terms=_devanagari_terms(list(facts.sanskrit_terms)),
+            mantra_ids=list(found.mantra_ids),
+        )
+        return Understood(understanding=bare, reply=None)
+    structured = await complete_structured(ROLE, PROMPT, user_message(question), UnderstandOut)
+    understanding = to_understanding(question, structured.value, facts)
+    return Understood(understanding=understanding, reply=structured.reply)

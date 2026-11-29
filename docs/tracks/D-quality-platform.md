@@ -26,8 +26,8 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 
 - [x] **D0.0 Session ready.** In the tab named `D`, on the branch `answer`: `uv run poe doctor` passes, session C has answered your HELLO, and you tick this box and save it with `uv run poe save "D0.0 session ready"`. *Done when:* the box is ticked on `main`, after the laptop's first pull request.
 - [x] **D0.1 Model gateway version 0.** This is the most urgent task in the project. One call for Claude by role, one for Gemini embeddings. Model from `config/models.yaml`, prompt from `prompts/`, time limit, retries, cost logged, daily spend cap, and a recorded mode so unit tests never pay. *Done when:* one Haiku call and one embedding call run from a laptop, their cost is logged, and the code is on `main` by Wednesday evening.
-- [ ] **D0.2 CI and hooks.** The kit ships CI and three Git hooks. Prove them on both laptops. *Done when:* a pull request with a failing check cannot be merged, and on both laptops a commit that holds another session's files, a commit on `main` and a push to `main` are refused.
-- [ ] **D0.3 Port the scorer and map the 360 questions** to record and mantra IDs. They already carry `record_id`, `verse_id` and character positions.
+- [ ] PARKED #19 **D0.2 CI and hooks.** The kit ships CI and three Git hooks. Prove them on both laptops. *Done when:* a pull request with a failing check cannot be merged, and on both laptops a commit that holds another session's files, a commit on `main` and a push to `main` are refused.
+- [x] **D0.3 Port the scorer and map the 360 questions** to record and mantra IDs. They already carry `record_id`, `verse_id` and character positions.
 
 ## Phase 1. Platform and first measurements (26 to 30 Nov)
 
@@ -84,15 +84,32 @@ Plan, in this order: issue #5 for session B. D1.1's first slice (passages as doc
 Holds from the lead: no live Gemini call until the key is in (issue #12). No phase budget is open, so no run under `vedic gen`, `embed` or `eval`. Single Claude test calls stay inside the $5 a day for smoke runs.
 
 - 29 Nov, #5: the gateway now refuses a text longer than the model's input limit, counted in characters, before an embed call, and refuses every live Gemini call until `providers.gemini_paid_tier` is true in `config/app.yaml`. Answers on #5.
+- 29 Nov, D1.1 first slice, for C1.2: `complete(..., documents=...)` and `stream(...)`. Each passage goes as a custom-content document, one block per sentence, with citations on. `Reply.segments` carries `Citation(passage_id, block_start, block_end, cited_text)`, with an exclusive end as in the API. The stream retries only before its first event, logs a failure mid-stream or a reader that stops early, and replays from the same recording as `complete`. One live Sonnet call (role `write_normal`, invented passages): one citation, and `cited_text` equalled our joined blocks exactly; 1,044 tokens in, 33 out, 0 thinking, $0.0024. D1.1 stays open for batch, caching, output shapes and effort.
+- 29 Nov, D0.2: on the Answer laptop the hooks are on (`core.hooksPath=.githooks`, `vedic.laptop=answer`). Five refusal tests in `tests/unit/test_one_folder.py` pass here. They run the real hook scripts in throwaway repositories, and refuse a mixed commit, a commit off the laptop's branch, a push to `main`, a guard file from a working session, and a guard file on the Data laptop. The Data laptop's run is asked for in #18. "A failing check cannot be merged" needs branch protection, which GitHub refuses on this private repo's plan (HTTP 403), so it is parked as #19.
+- 29 Nov, D0.3: `vedic.evals.score` is the C2 scorer on the new IDs. The mantra level counts a same-text twin, the record level does not. It gives recall at 5, 10 and 20, MRR@10 and nDCG@10, per group and "all". `evals/sets/regression360.jsonl` holds the 360 questions with `mantra_id`, `twin_group`, `work_id`, our `record_id`, and the C2 IDs. A test regenerates it from the C2 file and compares. 360 distinct mantras, 49 works. Six C2 records sat in a `multi.` table (a work across Vedas): the work ID is still the file name. Not yet checked: the occurrence in each `record_id` is 1 (`occurrence_checked: false`). The data test of D1.8 checks it against the mini library.
+- 29 Nov, D1.1 prices, caching and effort:
+  - `config/models.yaml` now prices every token type of the three Claude models, from the live pricing page: 5-minute cache writes, cache reads (0.05x on Sonnet and Opus 5.5, 0.1x on Haiku), Haiku's long-prompt prices above 100,000 tokens, and the 50% batch discount on input and output. No cost is logged as incomplete any more.
+  - The fixed prompt carries a cache breakpoint.
+  - Every role names its effort. `write_normal` is `low`, on C's NEED: at `high`, 10 of 10 of C1.2's cited answers spent 388 to 606 of 700 tokens thinking, were cut off, and took about 6.4 s; the call log confirms it.
+- 29 Nov, D1.1 thinking off for `write_normal`, on C's second NEED: at `low`, 4 of 10 answers still thought for 310 to 447 tokens. A role can now say `no_thinking: true`, and the gateway sends the model's own switch from `config/models.yaml`: `{type: between_tools}` on Sonnet 5.5 (which refuses `disabled`), `{type: disabled}` on Haiku 5.5. Opus 5.5 has none and is refused. Live check, one cited stream: 0 thinking tokens, 33 out, 903 ms.
+- 29 Nov, D1.1 the Anthropic batch: `vedic.llm.batch` with `submit_batch`, `poll_batch`, `fetch_batch` and `parse_results`. Items carry the caller's key as `custom_id`. The job file under `vedic-local/work/ops/jobs` stands in for `ops.jobs` until D1.3. The cap is checked against the batch's undiscounted worst case before submit. The cost is logged once, at the first fetch, at the batch discount. Replay and record use the same recordings as `complete`. `sets` and `cards` got `max_tokens: 8000` and `effort: low`, as C2 measured them. One live batch (2 Haiku items): ended in about 6 minutes, both succeeded, $0.000006.
+- 29 Nov, fix from C's cross-check of #24: a batch logged $0 until it was fetched, so two batches submitted before either was fetched could pass the cap together. Now the worst case of every live job submitted and not yet fetched counts as held money in every cap check (`ledger.reserved_usd`). The first fetch logs the real cost and releases the hold, also for a batch that failed or was cancelled. A test submits two batches, refuses the second, and accepts a third after the first is fetched.
 
 ### Decided without the lead
 
 - `providers.gemini_paid_tier: false` in `config/app.yaml`, a new switch the lead sets to true once the Gemini key is on a paid tier. Reason: issue #12 holds live Gemini calls, and Google's free tier uses what it is sent. It sits in my own file and is easy to change.
+- D0.3 is ticked while the record occurrence (always 1) is unchecked. Reason: only session A's tables can check it. WORKFLOW section 11 lets later tasks go on with an unchecked version, and D1.8's data test closes it.
+- The cache breakpoint sits on the fixed prompt, not at the top level. Reason: automatic caching marks the last block, which holds the changing question, so every call would pay a cache write and none would read it. A prompt under 512 tokens is not cached, and costs nothing extra.
+- Every role names its effort. Sonnet roles keep `high` and Opus roles `medium`, the API's defaults today, except `write_normal`, which is `low` on the numbers above. The deep-path roles change only when their own numbers say so.
+- `write_normal` runs with no thinking, not with more tokens. Reason: its answer comes from the passages already selected, and the first text must come in 1 to 2 s (ARCHITECTURE 6.2). Raising `max_tokens` would keep the wait and add cost. If test numbers show a quality loss, the role can take thinking back.
+- `sets` and `cards` use effort `low` and `max_tokens: 8000`, as C2 measured (`legacy/c2/D/gen.py`). This replaces the `high` that `cards` got earlier today, when it copied the API default.
+- A batch's worst case before submit is not discounted. Reason: rule 4 asks for the highest cost the batch can have, and the pricing page gives no batch price for cache tokens.
 - A text longer than 8,192 characters is refused before an embed call. Reason: the Gemini API truncates long input without saying so, and its `auto_truncate` is for Vertex only. Session B's pilot measures the real tokens per character.
 
 ### Needs the lead
 
-- Nothing new yet. The Gemini key and its tier are already with the lead as issue #12.
+- The Gemini key and its tier are with the lead as issue #12.
+- #19: blocking a merge on a red check needs a paid GitHub plan (branch protection). Default meanwhile: the written landing rule, merge only when green and with `--match-head-commit`.
 
 ## Kickoff prompt
 

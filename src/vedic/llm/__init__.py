@@ -9,6 +9,7 @@ retries for timeouts, rate limits and overloads, token and cost logging, and the
 Tests run it in replay mode (see vedic.llm.recording and vedic.llm.testing) and never pay.
 """
 
+from vedic.llm.citations import Citation, Document, Segment
 from vedic.llm.errors import (
     BadOutput,
     GatewayError,
@@ -22,16 +23,20 @@ from vedic.llm.errors import (
 from vedic.llm.gateway import (
     Embeddings,
     Reply,
+    StreamEvent,
     Structured,
     Usage,
     complete,
     complete_structured,
     embed,
+    stream,
 )
 from vedic.llm.prompts import PromptRef
 
 __all__ = [
     "BadOutput",
+    "Citation",
+    "Document",
     "Embeddings",
     "GatewayError",
     "PromptRef",
@@ -39,7 +44,9 @@ __all__ = [
     "RecordingMissing",
     "Refused",
     "Reply",
+    "Segment",
     "SpendCapReached",
+    "StreamEvent",
     "Structured",
     "Truncated",
     "UnknownRole",
@@ -47,4 +54,5 @@ __all__ = [
     "complete",
     "complete_structured",
     "embed",
+    "stream",
 ]
