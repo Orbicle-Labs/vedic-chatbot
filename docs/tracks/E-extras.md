@@ -30,7 +30,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 - [x] **X1.2 The answer view.** Progress lines while waiting. Each checked sentence as it arrives. The references panel. The approved mark. The not-found reply. *Done when:* every event in ARCHITECTURE 6.5 is handled and tested against the recorded stream.
 - [x] **X1.3 Questions and reports.** The clarifying question with its choices. Follow-up questions in one conversation. The "detailed answer" button. The "report this answer" button.
 - [x] **X1.4 Languages and phones.** Hindi and English interface from one translations file. A layout that works on a screen 360 pixels wide. The privacy line: questions are stored to improve the service, so do not enter personal details.
-- [ ] **X1.5 Live on the server.** With session D: the built page is served on the server and talks to the real API. *Done when:* a question typed on a phone gets a streamed answer with references.
+- [ ] PARKED #46 **X1.5 Live on the server.** With session D: the built page is served on the server and talks to the real API. *Done when:* a question typed on a phone gets a streamed answer with references.
 
 ### The review screen and the numbers (8 to 10 December)
 
@@ -117,6 +117,7 @@ C and D, beside the lead's tab named Brain.
   - **360 pixels wide.** The page keeps a 16 px gutter. Long words break. Buttons wrap. The references panel moves beside the answer only from 60rem up. A test holds the stylesheet to these rules: outside the wide-screen query, no fixed width is wider than 328 px. No browser is available to this tab, so it was not seen on a phone.
   - **Tests.** 66 Node tests: both languages have the same keys and placeholders, the Hindi is Devanagari, the start language, and the layout rules. 21 view tests, including the Hindi interface over an English answer and the privacy line. Type check and build are clean.
   - **No person has checked the Hindi interface texts.** They are a draft, like C's fixed texts, which the society checks.
+- 30 Nov, end of phase 1 for X. X0.0 and X1.1 to X1.4 are ticked, and X6.1 too, on D's request. X1.5 is PARKED #46: it needs the server, which waits for a machine, access and logins from the lead. When the server is there, the page is the static files of `npm run build`, with `/v1` passed on to the API. The proxy must not buffer the event stream. PHASE-DONE 1 sent to Brain. Next: X2.1 and X4.1 need D's review API (D2.5) and an endpoint over the `ops` tables. NEED sent to D for their shape and timing.
 
 #### Decided without the lead
 
@@ -138,4 +139,5 @@ C and D, beside the lead's tab named Brain.
 
 #### Needs the lead
 
+- **#46 (D's, for the lead): the server.** X1.5 waits for it.
 - **#93: `npm install` once in `web` (done by Brain with the lead's click), and a CI job for the page.** The CI job goes in `.github/workflows/ci.yml`, a guard file, and Brain adds it now that the lock file is on the branch. It should run `npm ci`, `npm test`, `npm run test:view` and `npm run build`.
