@@ -115,4 +115,27 @@ PROFILES: tuple[Profile, ...] = (
         "पदार्थ",
         "paren",
     ),
+    # Task X5.1, session X for session A (#103): the next largest word-meaning columns. Subodh's
+    # second column, पदार्थान्वयः(म.द.स.), waits: kb.word_meanings keys a row by record and
+    # position, so a second profile on the same records collides with the first (#103).
+    Profile(
+        "subodh-rig-hi",
+        "RigvedabhashyamSubodhBhashyaDrKrishnakantVaidikShastriHindi",
+        "पदार्थ",
+        "paren",
+    ),
+    Profile("dayanand-rig-sa", "RigvedaBhashyamSwamiDayanandSaraswatiSanskrit", "पदार्थः", "paren"),
+    Profile(
+        "harisharan-sama", "SamvedaBhashyamHarisharanSiddhantalankarHindi", "पदार्थ", "paren_equals"
+    ),
+    Profile(
+        "kshemkaran-atharva-hi",
+        "AtharvavedaBhashyaPanditKshemkaranDasTrivediHindi",
+        "पदार्थ",
+        "paren",
+    ),
+    Profile("vedkumar-yajur-mr", "YajurVedBhashyaPtVedkumarVedalankarMarathi", "शब्दार्थ", "paren"),
+    Profile(
+        "dayalmuni-atharva-gu", "AtharvavedaBhashyaVaidyaDayalmuniAryaGujarati", "पदार्थ", "dash"
+    ),
 )
