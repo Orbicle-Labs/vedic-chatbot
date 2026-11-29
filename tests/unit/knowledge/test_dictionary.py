@@ -21,11 +21,11 @@ def test_brackets_with_an_equals_sign() -> None:
 
 
 def test_brackets_without_an_equals_sign() -> None:
-    cell = "जो (कलम्) नदी का तट (पुन:) फिर से (तमसः परस्मात्) अँधेरे से परे"
+    cell = "जो (कलम्) नदी का तट (पुन:) फिर से (टठडा पफबा) किसी दूर स्थान तक"
     assert pairs(cell, "paren") == [
         ("कलम्", "नदी का तट"),
         ("पुन:", "फिर से"),
-        ("तमसः परस्मात्", "अँधेरे से परे"),
+        ("टठडा पफबा", "किसी दूर स्थान तक"),
     ]
 
 
@@ -47,14 +47,14 @@ def test_text_before_the_first_word_and_an_empty_meaning_are_left_out() -> None:
 def test_the_key_of_an_entry_drops_accents_and_the_avagraha() -> None:
     assert entry_key("व॒नऽध॑रः") == "वनधरः"
     assert entry_key("पुन:  ") == "पुनः"  # a colon after Devanagari is the visarga
-    assert entry_key("तमसः  परस्मात्") == "तमसः परस्मात्"
+    assert entry_key("टठडा  पफबा") == "टठडा पफबा"
 
 
 def test_a_word_is_a_pada_word_when_every_part_is_a_pada_form() -> None:
-    keys = frozenset({"तमसः", "परस्मात्", "वनधरः"})
+    keys = frozenset({"टठडा", "पफबा", "वनधरः"})
     assert is_pada_word("वनऽधरः", keys)
-    assert is_pada_word("तमसः परस्मात्", keys)
-    assert not is_pada_word("तमसः अन्यत्", keys)
+    assert is_pada_word("टठडा पफबा", keys)
+    assert not is_pada_word("टठडा यरला", keys)
     assert not is_pada_word("", keys)
 
 
