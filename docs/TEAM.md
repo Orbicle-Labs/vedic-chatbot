@@ -1,13 +1,13 @@
 # Team
 
-Two developers. Session D fills this in with the lead, in one of the first commits (SETUP part 7).
+Two developers. Session D filled this in on 29 November 2026 (SETUP part 7). The GitHub users are the authors of the two laptops' first pull requests, #1 and #2.
 
 ## The two developers
 
 | Role | Name | GitHub user | Laptop | Branch | Sessions |
 |---|---|---|---|---|---|
-| Lead | | | Answer | `answer` | C and D |
-| Second developer | | | Data | `data` | A and B, and X from 1 December |
+| Lead | Tejash Chauhan | `Tejash16` | Answer | `answer` | C and D |
+| Second developer | Kedar | `WISEMEN-Games` | Data | `data` | A and B, and X from 1 December |
 
 ## The sessions
 
@@ -15,10 +15,10 @@ Each session is a Claude Code tab in the laptop's one folder, named with its let
 
 | Session | Track | Laptop | Tab name | Commit messages start with | Label for issues | Ready |
 |---|---|---|---|---|---|---|
-| A | Library and knowledge | Data | `A` | `A1.2 ...` | `to-a` | |
-| B | Search | Data | `B` | `B1.3 ...` | `to-b` | |
-| C | Answer | Answer | `C` | `C1.2 ...` | `to-c` | |
-| D | Quality and platform | Answer | `D` | `D0.1 ...` | `to-d` | |
+| A | Library and knowledge | Data | `A` | `A1.2 ...` | `to-a` | 25 Nov, #2 |
+| B | Search | Data | `B` | `B1.3 ...` | `to-b` | 25 Nov, #2 |
+| C | Answer | Answer | `C` | `C1.2 ...` | `to-c` | 25 Nov, #1 |
+| D | Quality and platform | Answer | `D` | `D0.1 ...` | `to-d` | 25 Nov, #1 |
 | X | Extra packages | Data | `X` | `X1.1 ...` | `to-x` | |
 
 A session is ready when its "Session ready" task is ticked on `main`.
