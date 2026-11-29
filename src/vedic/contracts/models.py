@@ -169,3 +169,4 @@ class StageEvent(Frozen):
     status: Literal["start", "done", "error"]
     message_key: str | None = None  # the page turns this into text in the user's language
     elapsed_ms: int | None = None
+    count: int | None = None  # the number in the page's line, such as the commentaries read
