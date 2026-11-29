@@ -17,5 +17,5 @@
     "noUncheckedIndexedAccess": true,
     "skipLibCheck": true
   },
-  "include": ["fake", "test/**/*.ts", "vite.config.ts", "vitest.config.ts"]
+  "include": ["fake", "test", "vite.config.ts"]
 }

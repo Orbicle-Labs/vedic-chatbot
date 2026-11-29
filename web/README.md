@@ -22,7 +22,6 @@ The fake API replays the recorded streams in `../tests/fixtures`, which session 
 
 ```text
 npm test             the stream reader, the event fold and the fake API, with Node alone
-npm run test:view    the React view, rendered to HTML (needs the packages)
 npm run build        type check, then the static files in web/dist
 ```
 
@@ -39,4 +38,4 @@ npm run build        type check, then the static files in web/dist
 | `src/strings.ts` | The page's own texts by key: stage lines, error and limit messages, labels |
 | `src/components` | The question box and the answer card (`docs/ANSWER_LAYOUT.md`) |
 | `fake` | The fake API |
-| `test` | `*.test.ts` run by Node, `*.test.tsx` by Vitest |
+| `test` | `*.test.ts`, run by Node |

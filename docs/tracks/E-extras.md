@@ -103,7 +103,7 @@ C and D, beside the lead's tab named Brain.
 - **A list answer shows its first row open and the other rows closed,** each with its name and count, so a metre family of a hundred names stays short.
 - **A quote is shown when its marker is tapped.** The page draws the sentence with its markers [n]. A tap on them shows the `cited_text` of its citations, the exact span that the quote check found. So a deep answer with many sentences does not double in length.
 - **In `passages_only` mode the references list is not drawn,** because each passage already shows its own reference above it.
-- **View tests use Vitest 5.0.5**, rendering the components to HTML. Node alone cannot load `.tsx`. The 5.1 releases were under two weeks old.
+- **No Vitest.** On #93 the first `npm install` (by Brain, with the lead's click) crashed inside npm 10.8.2. The crash came while npm worked out vitest 5.0.5's optional browser peers: `@vitest/browser-playwright@5.1.2` asks for vitest 5.1.2. Nothing was written. Vitest was taken out rather than a pin moved. All the page's logic is in the fold, which Node tests. If the view needs rendering tests, Vite, which is already a package, can load a `.tsx` file inside a `node --test` file.
 
 #### Needs the lead
 
