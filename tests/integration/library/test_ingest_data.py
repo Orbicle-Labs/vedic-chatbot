@@ -25,6 +25,15 @@ MANTRAS = 20_380
 WORKS = 107
 RECORDS = 208_521  # every data row of every work, each anthology counted once
 NO_SINGLE_MANTRA = 613  # 515 with an unclear Veda, 95 missing, 3 unreadable (DATA_SCOPE 5)
+# What one run builds: the full export, or the mini library's records only (A1.6)
+FULL_BUILT = {
+    "mantras": MANTRAS,
+    "works": WORKS,
+    "records": RECORDS,
+    "sections": 453_782,
+    "data_issues": 877,
+}
+MINI_BUILT = {**FULL_BUILT, "records": 7_774, "sections": 17_692, "data_issues": 12}
 
 
 @pytest.fixture(scope="module")
@@ -89,5 +98,5 @@ def test_the_latest_run_over_an_unchanged_export_changed_nothing(conn: Connectio
         pytest.skip("run the ingest twice on the same export first")
     latest = runs[0].counts
     print(f"\nrun {runs[0].run_id}: built {latest['built']}, changed {latest['changed']}")
-    assert latest["built"] == {"mantras": MANTRAS, "works": WORKS, "records": RECORDS}
+    assert latest["built"] in (FULL_BUILT, MINI_BUILT)  # a full or a mini build, exactly
     assert set(latest["changed"].values()) == {0}
