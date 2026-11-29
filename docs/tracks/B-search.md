@@ -30,19 +30,19 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 
 ## Phase 1. Baseline (26 to 30 Nov)
 
-- [ ] PARKED #12 **B1.1 Gemini embedder.** Single and batch calls through the gateway, run with the command `vedic embed`. Every vector is requested at 3,072 dimensions and archived in `../vedic-local/work/vectors`, keyed by text hash, model and format. *Done when:* embedding the mini library twice costs money once, and our own shortened vector matches the API's vector at that size on 20 texts.
-- [ ] PARKED #12 **B1.2 Qdrant.** Collections with aliases, cosine distance, 8-bit quantization with rescoring, payload indexes on mantra, work, language and Veda. *Done when:* `vedic index load --collection passages --scope mini` works from the archive with no paid call.
+- [ ] PARKED #97 **B1.1 Gemini embedder.** Single and batch calls through the gateway, run with the command `vedic embed`. Every vector is requested at 3,072 dimensions and archived in `../vedic-local/work/vectors`, keyed by text hash, model and format. *Done when:* embedding the mini library twice costs money once, and our own shortened vector matches the API's vector at that size on 20 texts.
+- [ ] PARKED #97 **B1.2 Qdrant.** Collections with aliases, cosine distance, 8-bit quantization with rescoring, payload indexes on mantra, work, language and Veda. *Done when:* `vedic index load --collection passages --scope mini` works from the archive with no paid call.
 - [x] **B1.3 Keyword indexes.** One for Devanagari text, one for English, routed by the script of each question form. *Done when:* a Devanagari form never searches the English index.
 - [x] **B1.4 Exact lookup.** A reference parser for all four Vedas in Hindi, English and Roman forms, with Devanagari digits. Then pasted mantra text: exact key match, then near match over mantra and pada text. *Done when:* 200 invented reference strings parse correctly, and mantra recall is reported for the questions that quote Sanskrit words.
 - [x] **B1.5 Retriever and selector.** Arms run in parallel on the three forms. Fusion at mantra level. The pool. The Haiku selector with a fixed output shape. *Done when:* it is on `main`, and session C calls `retrieve` and `select` on the Answer laptop's mini library.
-- [ ] PARKED #12 **B1.6 Baseline numbers.** Run the regression set on the mini library, then on the full library. *Done when:* the numbers are in `docs/experiments/baseline.md` next to the C2 figures for bge-m3 (mantra recall at 10 of 0.74 on the test corpus, and 0.50 to 0.52 on the full library).
+- [ ] PARKED #97 **B1.6 Baseline numbers.** Run the regression set on the mini library, then on the full library. *Done when:* the numbers are in `docs/experiments/baseline.md` next to the C2 figures for bge-m3 (mantra recall at 10 of 0.74 on the test corpus, and 0.50 to 0.52 on the full library).
 
 ## Phase 2. Layers and experiments (1 to 5 Dec)
 
 - [x] **B2.0 Family settings (D-56, #55).** Two settings in `config/pipeline.yaml`: the family the writer reads around each selected passage (`record` by default, or `mantra`), and the limit on what the writer reads. The names are agreed with session C on an issue with the label `to-c`. The pool and the selector stay as they are. *Done when:* the settings are in `config/pipeline.yaml` with C's written OK, and a test reads them.
 - [x] **B2.9 Who notices a list question (D-54, #55).** Agree with session C whether the understand step or a lookup of B's notices a question that asks for a list by a deity, seer or metre name, or by a word. *Done when:* C's written OK is on an issue, and B's side, if it is a lookup, is built and tested.
-- [ ] PARKED #12 **B2.1 Questions index.** Embed the questions of the sets in batch and add the `dense_question` arm. It compares a question with a question, so try the symmetric format against the query format.
-- [ ] PARKED #12 **B2.2 Cards index.** `dense_card` and `kw_card`.
+- [ ] PARKED #38 **B2.1 Questions index.** Embed the questions of the sets in batch and add the `dense_question` arm. It compares a question with a question, so try the symmetric format against the query format.
+- [ ] PARKED #38 **B2.2 Cards index.** `dense_card` and `kw_card`.
 - [ ] **B2.3 The pool.** Add twin works and same-text mantras. Test E4 needs the `sanskrit100` set from session D by Wednesday 2 December.
 - [x] **B2.4 Roman copy.** A simplified Roman form of every Devanagari passage, and the `kw_roman` arm.
 - [ ] **B2.5 Hindi stemming test.**
@@ -187,10 +187,18 @@ named A.
 - **The budget (#75):** opened at 500 on the lead's answer as L relayed it. L's request to wait crossed it by seconds. The lead will name a lower number, and B then resets it and Kedar confirms. Until then: pilots and small test runs only. A's sets pilot runs at a ceiling of 1.
 - **#12:** the paid Gemini key is on both laptops (L, on the lead's word). The hold closes with D's MERGED notice for `gemini_paid_tier`. Live Gemini calls start here after that sync. On #75 B told L how the vectors reach the Answer laptop: a person copies `../vedic-local/work/vectors/<model>/`, and `vedic index load` builds from it with no paid call.
 
+- **D-60 (#83, corrected on #85).** Every paid run that makes something to keep happens once, on the Answer laptop, through session D. The Data laptop's spend is $0.69, A's sets pilot alone, reported on #83. Its budget is 50 US dollars, for single test questions only, opened on Kedar's word on 30 November.
+- **Landing #94 merged** as 142b142, notice #95.
+  - It carried migration 0004, `kw_roman` on, D-58 family rows, the #78 list fixes, the accented key, the selector's fallback and `vedic embed passages`.
+  - A person restored D's CRLF-only file first (#86). The sync brought #84 and #89.
+  - `poe check`: 1,269 passed. Cross-checks on #94.
+- **B1.1 command `vedic embed passages`** (072e807): a scope's passages into the archive, with `--lang` and `--limit` for the pilot. A second run pays nothing, and each passage is keyed as `vedic index load` reads it.
+- **Hand-off #97 to D:** the shortening check, the pilot (200 passages by language, about $0.017), the mini library (14,755 texts, at most $1.24), the second run at zero, and the vector load. The estimates were printed here at `--max-usd 0`.
+- B2.1 and B2.2 wait on A's sets and cards (#38), which D now runs.
+
 #### Needs the lead
 
-- #12 is closed (MERGED #85). Under D-60, B1.1, B1.2 and B1.6 run on the Answer laptop by `to-d` issues, after B lands the code.
-- #86: a person restores D's line-ending-only file, so B can sync #84 and land. Then a person confirms the Data laptop's 50-dollar budget for single test questions (D-60 as corrected on #85).
+- Nothing for B right now. B1.1, B1.2 and B1.6 wait for D's run on #97.
 
 #### Decided without the lead
 
