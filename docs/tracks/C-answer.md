@@ -355,6 +355,15 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - **Pilot:** 4 invented approved questions and 9 new ones, 9 of 9 right. The 4 rephrasings scored 0.96 to 0.99 and were confirmed. The 5 different ones were not served: three scored 0.90 to 0.94, so the strict Haiku check did the work. The cost was a fraction of a cent.
   - Serving needs D's store, `qa.approved_answers` (D2.5), wired as `Services.approved`. The approved step runs before the deep path, so C3.7 is the same code.
 
+- **PHASE-DONE 3.** Every Phase 3 task of C's is ticked: C3.1 to C3.13.
+  - **Phase 3's own done line** waits for others:
+    - the 50 theme questions inside 40 s each: D's run on `themes50`, asked by NEED;
+    - coverage of the scholars' essential mantras: the scholars' set.
+  - **Still open from earlier phases:**
+    - C0.3: X's OK on #16, X starts 1 Dec;
+    - C1.1: PARKED #61;
+    - C2.5's word meaning: A's dictionary, A2.2.
+
 #### Decided without the lead (Phase 3)
 
 - **C3.8: brothers are added nearest first, ring by ring across all selected passages.** B proposed brothers in record order (#59). Nearest first keeps the context next to the selected piece when a long record does not fit. A brother that does not fit closes its side, so a far piece is never read without the near one. Told to B on #59.
