@@ -14,7 +14,9 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, field_validator
 
-from vedic.answer.script import detect_script, roman_sanskrit
+from vedic.answer.language import reply_language
+from vedic.answer.lists import ListFinder, Listing, no_lists
+from vedic.answer.script import SCRIPT_LANGUAGE, detect_script, roman_sanskrit
 from vedic.contracts.models import Clarify, QuestionForms, Route, Understanding
 from vedic.core.text import clean_text, search_key
 from vedic.llm.gateway import Reply, complete_structured
@@ -44,19 +46,6 @@ CODE_ROUTES = frozenset({Route.REFERENCE, Route.LIST, Route.UNSAFE})
 _NAMED_MANTRA_ROUTES = frozenset({Route.SPECIFIC, Route.THEME, Route.MANTRA_QUOTE, Route.CLARIFY})
 
 _LANGUAGE = re.compile(r"^[a-z]{2,3}$")
-# The language to assume from the script, when nothing better is known.
-_SCRIPT_LANGUAGE = {
-    "Deva": "hi",
-    "Gujr": "gu",
-    "Beng": "bn",
-    "Guru": "pa",
-    "Orya": "or",
-    "Taml": "ta",
-    "Telu": "te",
-    "Knda": "kn",
-    "Mlym": "ml",
-    "Arab": "ur",
-}
 # Words that may stand between references in a question that is nothing but references.
 _CONNECTORS = frozenset({"and", "or", "to", "aur", "se", "tatha", "और", "से", "तथा", "व"})
 _LETTERS = re.compile(r"[\wऀ-ॿ]+")
@@ -150,7 +139,7 @@ def _language(code: str, script: str) -> str:
     code = code.strip().lower()
     if _LANGUAGE.match(code):
         return code
-    return _SCRIPT_LANGUAGE.get(script, "en")
+    return SCRIPT_LANGUAGE.get(script, "en")
 
 
 def to_understanding(question: str, out: UnderstandOut, facts: CodeFacts) -> Understanding:
@@ -268,15 +257,20 @@ class Understood(BaseModel):
 
     understanding: Understanding
     reply: Reply | None  # None when rules alone decided
+    listed: Listing | None = None  # the route `list`: what code found (D-54)
 
 
 async def understand(
     question: str,
     *,
     find_references: ReferenceFinder = no_references,
+    find_list: ListFinder = no_lists,
     earlier: Sequence[Turn] = (),
 ) -> Understood:
-    """Route and rewrite one question: rules first, then one model call with a fixed shape."""
+    """Route and rewrite one question: rules first, then one model call with a fixed shape.
+
+    A question that names no mantra and asks for a list by a stored name goes to the route
+    `list` by code, with no model call (D-54)."""
     question = clean_text(question)
     script = detect_script(question)
     found = find_references(question)
@@ -299,6 +293,17 @@ async def understand(
             mantra_ids=list(found.mantra_ids),
         )
         return Understood(understanding=bare, reply=None)
+    listing = None if found.spans else find_list(question)
+    if listing is not None:
+        language, reply_script = reply_language(question)
+        listed = Understanding(
+            route=Route.LIST,
+            user_language=language,
+            user_script=reply_script,
+            standalone_question=question,
+            forms=QuestionForms(original=question),
+        )
+        return Understood(understanding=listed, reply=None, listed=listing)
     structured = await complete_structured(
         ROLE, PROMPT, user_message(question, earlier), UnderstandOut
     )

@@ -10,12 +10,13 @@ import pytest
 
 from vedic.answer import understand as understand_step
 from vedic.answer import writer
-from vedic.answer.family import DEFAULT_FAMILY, DEFAULT_MAX_CHARS, ReadSettings, with_family
+from vedic.answer.family import DEFAULT_MAX_CHARS, DEFAULT_SETTINGS, with_family
 from vedic.answer.pipeline import Services, answer_question
 from vedic.answer.references import WorkNames, document_titles
 from vedic.answer.understand import UnderstandOut
 from vedic.contracts.models import Candidate, Decision, Passage, Selection, Understanding
 from vedic.llm.testing import register_reply, temp_gateway
+from vedic.search.family import FamilySettings, family_settings
 
 
 def piece(record: str, n: int, *, chars: int = 100, mantra: str = "rig/1/1/1") -> Passage:
@@ -91,20 +92,8 @@ def test_a_selected_passage_missing_from_the_library_is_read_alone() -> None:
     assert ids(read) == ["wc|r9#1", "wa|r1#1"]
 
 
-def test_the_read_settings_come_from_the_pipeline_file_or_the_defaults() -> None:
-    defaults = ReadSettings(DEFAULT_FAMILY, DEFAULT_MAX_CHARS)
-    assert ReadSettings.from_pipeline({"pool": {}}) == defaults
-    assert ReadSettings.from_pipeline({"family": {"scope": "mantra", "max_chars": 9000}}) == (
-        ReadSettings("mantra", 9000)
-    )
-    with pytest.raises(ValueError, match="scope"):
-        ReadSettings.from_pipeline({"family": {"scope": "work"}})
-    with pytest.raises(ValueError, match="max_chars"):
-        ReadSettings.from_pipeline({"family": {"max_chars": 0}})
-
-
-def test_the_pipeline_file_holds_valid_read_settings() -> None:
-    ReadSettings.from_pipeline()  # config/pipeline.yaml, with or without its `family` block
+def test_the_service_reads_the_family_settings_agreed_with_b() -> None:
+    assert family_settings() == DEFAULT_SETTINGS  # config/pipeline.yaml holds the agreed values
 
 
 # The pipeline: a sentence that cites a brother the selector did not pick passes every check.
@@ -175,7 +164,7 @@ async def test_the_writer_reads_the_family_and_a_sentence_citing_a_brother_is_sh
         selector=Selector(),
         works=works,
         library=OneRecordLibrary(),
-        read=ReadSettings(max_chars=350),
+        family=FamilySettings(scope="record", max_chars=350),
     )
     events = [e async for e in answer_question(QUESTION, request_id="r", services=services)]
     shown = [e.sentence for e in events if e.sentence is not None]

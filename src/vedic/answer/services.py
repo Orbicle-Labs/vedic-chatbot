@@ -10,18 +10,20 @@ The service builds this once at start and reuses it for every question.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from typing import Any
 
 from sqlalchemy import Engine
 
-from vedic.answer.family import ReadSettings
 from vedic.answer.pipeline import Services
 from vedic.answer.references import WorkNames
 from vedic.answer.understand import reference_finder
 from vedic.contracts.models import Passage
+from vedic.core.config import load_config
 from vedic.db import lib_read
 from vedic.db.lib_read import Scope
 from vedic.search.build import build_search, exact_index
+from vedic.search.family import family_settings
 
 
 def _passage(row: lib_read.PassageRow) -> Passage:
@@ -61,10 +63,19 @@ def db_works(work_ids: Sequence[str], engine: Engine | None = None) -> dict[str,
     }
 
 
+def support_check_on(pipeline: Mapping[str, Any] | None = None) -> bool:
+    """config/pipeline.yaml `normal.support_check`, which must be true or false."""
+    config = load_config("pipeline") if pipeline is None else pipeline
+    value = config["normal"]["support_check"]
+    if not isinstance(value, bool):
+        raise ValueError(f"normal.support_check must be true or false, not {value!r}")
+    return value
+
+
 async def build_services(scope: Scope) -> Services:
     """Session B's retriever and selector, the reference finder over the mantra table, the
-    works table, the library, and the read settings of config/pipeline.yaml, for one scope
-    ("mini" or "full")."""
+    works table, the library, and the family and support-check settings of
+    config/pipeline.yaml, for one scope ("mini" or "full")."""
     search = await build_search(scope)
     index = await asyncio.to_thread(exact_index, scope)
     return Services(
@@ -73,5 +84,6 @@ async def build_services(scope: Scope) -> Services:
         works=db_works,
         find_references=reference_finder(index),
         library=DbLibrary(scope),
-        read=ReadSettings.from_pipeline(),
+        family=family_settings(),
+        support_check=support_check_on(),
     )

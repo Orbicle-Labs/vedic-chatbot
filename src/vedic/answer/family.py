@@ -20,45 +20,21 @@ their first selected passage. Each passage stays its own document, so the citati
 exact-quote check and the support check work as before.
 
 The two settings live in session B's `config/pipeline.yaml`, as `family.scope` and
-`family.max_chars` (agreed on #59). Until that block exists, the defaults below hold.
+`family.max_chars` (agreed on #59), and are read by B's `vedic.search.family.family_settings`.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
-from typing import Any, Literal, cast, get_args
 
 from vedic.contracts.models import Passage
-from vedic.core.config import load_config
+from vedic.search.family import FamilyScope, FamilySettings
 
-Family = Literal["record", "mantra"]
+Family = FamilyScope  # "record" or "mantra"
 DEFAULT_FAMILY: Family = "record"
 DEFAULT_MAX_CHARS = 16_000  # all the writer reads, the selected passages included
-
-
-@dataclass(frozen=True)
-class ReadSettings:
-    """What the writer reads besides the selected passages."""
-
-    family: Family = DEFAULT_FAMILY
-    max_chars: int = DEFAULT_MAX_CHARS
-
-    def __post_init__(self) -> None:
-        if self.family not in get_args(Family):
-            raise ValueError(f"family.scope must be one of {get_args(Family)}, not {self.family!r}")
-        if self.max_chars <= 0:
-            raise ValueError(f"family.max_chars must be above 0, not {self.max_chars}")
-
-    @classmethod
-    def from_pipeline(cls, pipeline: Mapping[str, Any] | None = None) -> ReadSettings:
-        """The `family` block of config/pipeline.yaml, or the defaults where it says nothing."""
-        config = load_config("pipeline") if pipeline is None else pipeline
-        block = config.get("family") or {}
-        return cls(
-            family=cast(Family, block.get("scope", DEFAULT_FAMILY)),
-            max_chars=int(block.get("max_chars", DEFAULT_MAX_CHARS)),
-        )
+# What a service without config/pipeline.yaml uses, such as a test: the agreed values (#59).
+DEFAULT_SETTINGS = FamilySettings(scope=DEFAULT_FAMILY, max_chars=DEFAULT_MAX_CHARS)
 
 
 def _groups(passages: Sequence[Passage], key: str) -> dict[str, list[Passage]]:

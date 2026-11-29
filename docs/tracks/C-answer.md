@@ -277,6 +277,16 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   With nothing related, the plain `not_found` stays. 3 tests changed or added.
 - **C3.11, the contracts turn #58:** `Route.LIST` is on `answer` (4c0e2f1), with OKs from B and D. `list` is a route that code decides, like `reference`.
 
+- **#68 cross-checked** (D's human-v0, exact-v0 and check-v0, and L's commits): OK. Two points on check-v0 count as a must before its first paid run (Brain):
+  - its true points had already passed C's support check;
+  - its broken copies are too easy.
+- **C3.8 follow-up:** the family settings now come from B's `vedic.search.family.family_settings()`, now on `main`. `normal.support_check` in `config/pipeline.yaml` is honoured as `Services.support_check`. D's check-v0 run turns it off with `dataclasses.replace`, so its true points are not filtered by the check.
+- **C3.11 built on a fake of A's reader:** `answer/lists.py`.
+  - The understand step calls B's `parse_list_request` and A's lookup (a fake until it lands) before any model call. A question that names a mantra, or that asks for a meaning, never goes to the list route.
+  - The pipeline gives a `list` event (the total, then each stored name with its count and its first mantras) and `done` with a fixed text and the references. The ask-log record gets `list_kind`, `list_name`, `list_count`, `list_rows` and `list_sha`.
+  - `listed_ids(question, find)` is there for D's exact-v0.
+  - 13 tests. Waiting for A's `mantras_listed` on `main` to wire it into `build_services`.
+
 #### Decided without the lead (Phase 3)
 
 - **C3.8: brothers are added nearest first, ring by ring across all selected passages.** B proposed brothers in record order (#59). Nearest first keeps the context next to the selected piece when a long record does not fit. A brother that does not fit closes its side, so a far piece is never read without the near one. Told to B on #59.
@@ -284,4 +294,9 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
 - **C3.9: a hymn reference counts as cited when one of its mantras is cited, and a reference that resolves to no mantra is left alone.** As `rebuild` does. A mantra named inside a cited text (the commentator's own cross-reference) also counts as cited. The finder now gives the mantras of each reference separately (`References.groups`).
 - **C3.10: where the related mantras come from.** When the selector says the pool cannot answer, they are the pool's first mantras, best first. When every written sentence was dropped, they are the selected passages' mantras. A mantra the question named is never offered, because the user knows it already. At most 5, as in `rebuild`.
 - **C3.10: the Hindi of `not_found_related` is a draft**, like the other fixed texts. The society checks it.
+- **C3.11: the list reply is built by code in three texts (en, hi-Deva, hi-Latn).** Its language comes from the script and, for Roman letters, from Hindi function words such as "kaun", "ke" and "hain". Words English also uses, such as "devata", "rishi" and "me", do not count.
+- **C3.11: shown per list, the first stored name's first 50 mantras and 10 for each other name of a metre family.** A family can hold 158 names (D-58), so showing all would be too long. The text gives the total and the number of names.
+- **C3.11: every list by deity, seer or metre carries the fixed line "Some Atharvaveda mantras are not in this list until their source is checked."** It follows D-59, which the lead left to C to word. A word list does not carry it.
+- **C3.11: a question with a meaning cue never goes to the list route** until B's parser tells a meaning question from a word list (#66).
+- **C3.11: a plain Roman word with no Sanskrit marks is not turned into Devanagari.** Only words in a scheme C can prove, such as IAST, Harvard-Kyoto or ITRANS, are. So "where does the word agni occur" in plain letters goes the normal way. A's loose key still finds deity, seer and metre names in plain Roman letters.
 

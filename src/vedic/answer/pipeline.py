@@ -25,8 +25,9 @@ from vedic.answer.checks import (
     cites_what_it_names,
     decide,
 )
-from vedic.answer.family import ReadSettings, with_family
+from vedic.answer.family import DEFAULT_SETTINGS, with_family
 from vedic.answer.language import language_ok, small_talk, talk_language
+from vedic.answer.lists import ListFinder, Listing, ShownList, list_text, no_lists, shown_list
 from vedic.answer.paths import FROM_NAMED_MANTRAS, Library, coverage_text, named_pool
 from vedic.answer.references import (
     WorkNames,
@@ -52,6 +53,7 @@ from vedic.contracts.models import (
     Understanding,
 )
 from vedic.llm import CallEnded, Reply, Truncated
+from vedic.search.family import FamilySettings
 
 log = structlog.get_logger("vedic.answer")
 
@@ -67,9 +69,26 @@ class Services:
     selector: Selector
     works: WorksLookup
     find_references: ReferenceFinder = no_references
+    find_list: ListFinder = no_lists  # the list route (D-54); no_lists: never
     library: Library | None = None  # special paths (C2.5) and families (D-56); None: neither
     approved: ApprovedStore | None = None  # approved answers (C2.3); None: none served
-    read: ReadSettings = field(default_factory=ReadSettings)  # the family the writer reads
+    family: FamilySettings = DEFAULT_SETTINGS  # what the writer reads besides the selected (D-56)
+    # config/pipeline.yaml `normal.support_check`. Off only for a measuring run, such as
+    # check-v0's: every sentence that passes the code checks is then shown, not checked.
+    support_check: bool = True
+
+
+def _list_fields(listing: Listing | None) -> dict[str, object]:
+    """The list route's fields of the ask-log record, empty for any other route."""
+    if listing is None:
+        return {}
+    return {
+        "list_kind": listing.kind,
+        "list_name": listing.name,
+        "list_count": listing.total,
+        "list_rows": {row.name: len(row.mantra_ids) for row in listing.rows},
+        "list_sha": listing.sha(),
+    }
 
 
 class AskRecord(BaseModel):
@@ -97,6 +116,13 @@ class AskRecord(BaseModel):
     cost_usd: float = 0.0  # session C's calls; the selector's are in the call log
     stage_ms: dict[str, int] = Field(default_factory=dict)
     error: str | None = None
+    # The list route (D-54), for session D's exact-v0. The IDs are row by row, each row in Veda
+    # and reference order; list_sha is the hash of them all, joined by new lines.
+    list_kind: str | None = None
+    list_name: str | None = None
+    list_count: int | None = None
+    list_rows: dict[str, int] = Field(default_factory=dict)  # stored name -> mantras
+    list_sha: str | None = None
 
 
 class Event(BaseModel):
@@ -104,7 +130,7 @@ class Event(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    kind: Literal["stage", "clarify", "sentence", "references", "done", "error"]
+    kind: Literal["stage", "clarify", "sentence", "list", "references", "done", "error"]
     stage: StageEvent | None = None
     clarify: Clarify | None = None
     sentence: Sentence | None = None
@@ -114,6 +140,7 @@ class Event(BaseModel):
     reference_numbers: dict[str, int] = Field(default_factory=dict)  # passage_id -> number
     decision: Decision | None = None
     fixed_text: str | None = None  # a fixed reply chosen by code, in the user's language
+    listed: ShownList | None = None  # on `list`: the total, then each stored name (D-58)
     answer: Answer | None = None  # on `done`
     record: AskRecord | None = None  # on `done` and `error`
 
@@ -125,6 +152,7 @@ class _Run:
     request_id: str
     question: str
     understanding: Understanding | None = None
+    listing: Listing | None = None
     calls: list[Reply] = field(default_factory=list)
     ended: list[CallEnded] = field(default_factory=list)  # paid calls that gave no answer
     stage_ms: dict[str, int] = field(default_factory=dict)
@@ -188,6 +216,7 @@ class _Run:
             + sum(e.cost_usd for e in self.ended),
             stage_ms=dict(self.stage_ms),
             error=error,
+            **_list_fields(self.listing),
         )
 
     def done(
@@ -273,10 +302,12 @@ class _Rules:
         return None
 
 
-async def _support(sentence: Sentence, titles: Mapping[str, str], rules: _Rules) -> Supported:
+async def _support(
+    sentence: Sentence, titles: Mapping[str, str], rules: _Rules, *, on: bool = True
+) -> Supported:
     """The support check, only for a sentence that passed every code check: a sentence that
-    code drops anyway is not paid for."""
-    if rules.dropped_by(sentence) is not None:
+    code drops anyway is not paid for. With the check off, the sentence stays not checked."""
+    if not on or rules.dropped_by(sentence) is not None:
         return Supported(sentence=sentence)
     return await check_support(sentence, titles)
 
@@ -322,7 +353,10 @@ async def _answer(run: _Run, services: Services, earlier: Sequence[Turn]) -> Asy
         return
     yield run.stage("understand", "start")
     understood = await understand(
-        run.question, find_references=services.find_references, earlier=earlier
+        run.question,
+        find_references=services.find_references,
+        find_list=services.find_list,
+        earlier=earlier,
     )
     u = run.understanding = understood.understanding
     if understood.reply is not None:
@@ -341,6 +375,15 @@ async def _answer(run: _Run, services: Services, earlier: Sequence[Turn]) -> Asy
         return
     if u.route is Route.REFERENCE and not u.mantra_ids:
         yield run.done(Decision.DECLINED, "not_found")  # the named mantra does not exist
+        return
+    if u.route is Route.LIST and understood.listed is not None:
+        # D-54: the list is answered by code from the library's tables, with no model.
+        run.listing = listing = understood.listed
+        shown = shown_list(listing, script=u.user_script)
+        references = list({r.mantra_id: r for row in shown.rows for r in row.references}.values())
+        yield Event(kind="list", listed=shown)
+        text = list_text(listing, language=u.user_language, script=u.user_script)
+        yield run.done(Decision.ANSWERED, references=references, text=text)
         return
 
     if services.approved is not None:
@@ -405,7 +448,10 @@ async def _answer(run: _Run, services: Services, earlier: Sequence[Turn]) -> Asy
         mantra_ids = list(dict.fromkeys(passage.mantra_id for passage in selected))
         family = await asyncio.to_thread(library.passages_of, mantra_ids)
         read = with_family(
-            selected, family, family=services.read.family, max_chars=services.read.max_chars
+            selected,
+            family,
+            family=services.family.scope,
+            max_chars=services.family.max_chars,
         )
         run.stage_ms["read"] = int((time.perf_counter() - started) * 1000)
     run.read_ids = tuple(passage.passage_id for passage in read)
@@ -446,7 +492,8 @@ async def _answer(run: _Run, services: Services, earlier: Sequence[Turn]) -> Asy
             ):
                 if written.sentence is not None:
                     checked = check_sentence(written.sentence, by_id, documents)
-                    pending.append(asyncio.create_task(_support(checked, titles, rules)))
+                    checking = _support(checked, titles, rules, on=services.support_check)
+                    pending.append(asyncio.create_task(checking))
                 else:
                     gap = written.gap_reported
                     if written.reply is not None:

@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 import unicodedata
 
-from vedic.answer.script import detect_script, script_of
+from vedic.answer.script import SCRIPT_LANGUAGE, detect_script, script_of
 from vedic.contracts.models import Sentence
 from vedic.core.text import search_key
 
@@ -88,6 +88,32 @@ def talk_language(question: str) -> tuple[str, str]:
     if plain in _HINDI_TALK:
         return "hi", "Latn"
     return "en", "Latn"
+
+
+# Words of Hindi typed in Roman letters that an English question does not use; names such as
+# devata or rishi are left out, as English questions use them too. One is enough to give a
+# list reply in Roman Hindi (D-54), because no model call reads the language there.
+_ROMAN_HINDI = frozenset(
+    {
+        "kaun", "kon", "kaunse", "konse", "kaun-se", "kitne", "kitna", "kahan", "kahaan",
+        "sabhi", "sare", "saare", "ke", "ki", "ka", "mein", "hai", "hain", "jinke", "jinka",
+        "jinki", "wale", "vale", "batao", "bataiye", "bataen", "dikhao", "kya", "aata", "aate",
+        "milta", "milte",
+    }
+)  # fmt: skip
+
+
+def reply_language(question: str) -> tuple[str, str]:
+    """(language, script) of a reply that no model wrote, such as a list: Hindi for
+    Devanagari or for Hindi words in Roman letters, the script's language for another Indian
+    script, English otherwise. Texts missing in a language fall back to English."""
+    script = detect_script(question)
+    if script == "Deva":
+        return "hi", "Deva"
+    if script != "Latn":
+        return SCRIPT_LANGUAGE.get(script, "en"), script
+    words = set(_plain(question).split())
+    return ("hi", "Latn") if words & _ROMAN_HINDI else ("en", "Latn")
 
 
 def _is_quote(sentence: Sentence) -> bool:

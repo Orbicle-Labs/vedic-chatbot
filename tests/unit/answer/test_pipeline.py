@@ -3,6 +3,7 @@ calls, invented passages and works. No model is paid."""
 
 from __future__ import annotations
 
+import dataclasses
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
@@ -591,3 +592,22 @@ async def test_a_decline_with_nothing_related_keeps_the_plain_not_found_text(
     events = await run(QUESTION, svc)
     assert [e.kind for e in events if e.kind != "stage"] == ["done"]
     assert events[-1].fixed_text == fixed_reply("not_found", "en", "Latn")
+
+
+async def test_with_the_support_check_off_every_sentence_passing_the_code_checks_is_shown(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # check-v0 builds its true points from such a run, so no point was filtered by the check.
+    replay(tmp_path, monkeypatch, segments=GOOD)
+    calls: list[str] = []
+
+    async def no_call(*args: Any, **kwargs: Any) -> Any:
+        calls.append("support")
+        raise AssertionError("the support check must not be called")
+
+    monkeypatch.setattr("vedic.answer.pipeline.check_support", no_call)
+    events = await run(QUESTION, dataclasses.replace(services(), support_check=False))
+    shown = [e.sentence for e in events if e.sentence is not None]
+    assert len(shown) == 2
+    assert {s.checks.support.value for s in shown} == {"not_checked"}
+    assert calls == []
