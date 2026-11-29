@@ -26,8 +26,8 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 
 ### The web chat page (1 to 8 December)
 
-- [ ] PARKED #93 **X1.1 Skeleton and a fake stream.** TypeScript, React and Vite in `web`. A small fake server that replays the recorded stream as server-sent events. Ask session D, on an issue, for a CI step that builds the page. *Done when:* `npm run dev` shows a question box, and the replayed answer arrives sentence by sentence.
-- [ ] **X1.2 The answer view.** Progress lines while waiting. Each checked sentence as it arrives. The references panel. The approved mark. The not-found reply. *Done when:* every event in ARCHITECTURE 6.5 is handled and tested against the recorded stream.
+- [x] **X1.1 Skeleton and a fake stream.** TypeScript, React and Vite in `web`. A small fake server that replays the recorded stream as server-sent events. Ask session D, on an issue, for a CI step that builds the page. *Done when:* `npm run dev` shows a question box, and the replayed answer arrives sentence by sentence.
+- [x] **X1.2 The answer view.** Progress lines while waiting. Each checked sentence as it arrives. The references panel. The approved mark. The not-found reply. *Done when:* every event in ARCHITECTURE 6.5 is handled and tested against the recorded stream.
 - [ ] **X1.3 Questions and reports.** The clarifying question with its choices. Follow-up questions in one conversation. The "detailed answer" button. The "report this answer" button.
 - [ ] **X1.4 Languages and phones.** Hindi and English interface from one translations file. A layout that works on a screen 360 pixels wide. The privacy line: questions are stored to improve the service, so do not enter personal details.
 - [ ] **X1.5 Live on the server.** With session D: the built page is served on the server and talks to the real API. *Done when:* a question typed on a phone gets a streamed answer with references.
@@ -91,6 +91,11 @@ C and D, beside the lead's tab named Brain.
 
   The React view, Vite on port 5173 (with a proxy of `/v1` to the fake server, or to D's API on 8000), and the `package.json` with exact versions are written now, and are checked once the packages are in.
 - 30 Nov, X1.1 result so far. The stream reader, the event fold, the fake API and the page's texts are done and saved. 45 tests pass under `node --test`, with no package: the parser (chunks cut at every position, CRLF, comments), the fold on all eleven recorded streams and on invented events, and the fake API over HTTP through the page's own reader. Started by hand, the fake API sends the stages every quarter second and the two sentences 0.6 seconds apart. D recorded the eight endings X asked for (ae68243). The React view, the Vite setup and the styles are saved too, so a person can run `npm run dev` from the saved state. They are not yet compiled, because the packages are not in. CI does not build `web`, so the branch stays green. The box stays open until `npm run dev` shows the page: PARKED #93.
+- 30 Nov, #93 step 1 done. Brain ran `npm install` with the lead's click, after vitest was taken out: 26 packages, 0 vulnerabilities. `web/package-lock.json` is saved. Then:
+  - `npm run typecheck` is clean for the page and for the fake API and tests. `npm run build` gives 231 kB of script, 73 kB gzipped.
+  - `npm run dev` served the page on 5173. Every module loaded with status 200. A deep answer asked through Vite's proxy came event by event, as the fake API sent it (stages every 0.25 s, sentences 0.6 s apart). No browser is available to this tab, so the page was checked over HTTP and by rendering, not by eye.
+  - **The view is tested without Vitest:** `npm run test:view` has 16 tests. Vite loads the `.tsx` components inside a `node --test` file and renders them to HTML for all eleven recorded streams. They cover the question box, the progress lines, the sentences with their markers, the commentator blocks, the parts, the approved mark, the partial line, the list, the decline with related mantras, not found, passages, clarify, error after a sentence, blocked, and a refusal by key.
+  - **X1.1 and X1.2 ticked.** Every event of ARCHITECTURE 6.5, and the `part`, `passages` and `list` events, is handled and tested against D's recorded streams: 51 Node tests and 16 view tests. Step 2 of #93, the CI job, is Brain's, now that the lock file is on the branch.
 - 30 Nov, D's NEED for X6.1 (`sanskrit100`). Session B needs it by Wednesday 2 December. It comes next, before X1.2's view tests and X1.3.
 
 #### Decided without the lead
@@ -103,8 +108,8 @@ C and D, beside the lead's tab named Brain.
 - **A list answer shows its first row open and the other rows closed,** each with its name and count, so a metre family of a hundred names stays short.
 - **A quote is shown when its marker is tapped.** The page draws the sentence with its markers [n]. A tap on them shows the `cited_text` of its citations, the exact span that the quote check found. So a deep answer with many sentences does not double in length.
 - **In `passages_only` mode the references list is not drawn,** because each passage already shows its own reference above it.
-- **No Vitest.** On #93 the first `npm install` (by Brain, with the lead's click) crashed inside npm 10.8.2. The crash came while npm worked out vitest 5.0.5's optional browser peers: `@vitest/browser-playwright@5.1.2` asks for vitest 5.1.2. Nothing was written. Vitest was taken out rather than a pin moved. All the page's logic is in the fold, which Node tests. If the view needs rendering tests, Vite, which is already a package, can load a `.tsx` file inside a `node --test` file.
+- **No Vitest.** On #93 the first `npm install` (by Brain, with the lead's click) crashed inside npm 10.8.2. The crash came while npm worked out vitest 5.0.5's optional browser peers: `@vitest/browser-playwright@5.1.2` asks for vitest 5.1.2. Nothing was written. Vitest was taken out rather than a pin moved. The view is tested by `npm run test:view` instead: Vite, which is already a package, loads the `.tsx` components inside a `node --test` file.
 
 #### Needs the lead
 
-- **#93: `npm install` once in `web`, and a CI job for the page.** `npm install` is on the "ask" list. The CI job goes in `.github/workflows/ci.yml`, a guard file. X1.1 is parked on it. The core of the page is tested without it.
+- **#93: `npm install` once in `web` (done by Brain with the lead's click), and a CI job for the page.** The CI job goes in `.github/workflows/ci.yml`, a guard file, and Brain adds it now that the lock file is on the branch. It should run `npm ci`, `npm test`, `npm run test:view` and `npm run build`.

@@ -22,8 +22,11 @@ The fake API replays the recorded streams in `../tests/fixtures`, which session 
 
 ```text
 npm test             the stream reader, the event fold and the fake API, with Node alone
+npm run test:view    the React view rendered to HTML for every recorded stream (needs the packages)
 npm run build        type check, then the static files in web/dist
 ```
+
+`test:view` needs no test framework. Vite, which the page has anyway, loads the `.tsx` components inside a `node --test` file, through `test/view/render.ts`, so the components and `react-dom/server` share one React.
 
 `npm test` needs no package, because Node 24 runs TypeScript files as they are. So the code in `src/stream`, `src/strings.ts` and `fake` uses only Node's and the browser's own modules, imports with the `.ts` extension, and keeps to TypeScript that only erases types: no `enum`, no `namespace`.
 
@@ -38,4 +41,4 @@ npm run build        type check, then the static files in web/dist
 | `src/strings.ts` | The page's own texts by key: stage lines, error and limit messages, labels |
 | `src/components` | The question box and the answer card (`docs/ANSWER_LAYOUT.md`) |
 | `fake` | The fake API |
-| `test` | `*.test.ts`, run by Node |
+| `test` | `*.test.ts`, run by Node. `test/view` renders the components through Vite |

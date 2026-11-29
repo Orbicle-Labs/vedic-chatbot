@@ -132,9 +132,13 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+function isKind(kind: string): kind is EventKind {
+  return (EVENT_KINDS as readonly string[]).includes(kind);
+}
+
 /** One event from its kind and its JSON text, or null for a kind the page does not know. */
 export function toStreamEvent(kind: string, json: string): StreamEvent | null {
-  if (!(EVENT_KINDS as readonly string[]).includes(kind)) {
+  if (!isKind(kind)) {
     return null; // a newer server may send more kinds: skip them
   }
   let data: unknown;
@@ -146,7 +150,8 @@ export function toStreamEvent(kind: string, json: string): StreamEvent | null {
   if (!isObject(data)) {
     return null;
   }
-  return { event: kind, data } as StreamEvent;
+  // The fields of `data` are trusted as the API's stream module writes them (stream.py).
+  return { event: kind, data } as unknown as StreamEvent;
 }
 
 /** The error event the page makes itself, for a failure outside the stream. */

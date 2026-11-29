@@ -1,0 +1,148 @@
+// The React view, rendered to HTML for every recorded stream. Vite (a package the page already
+// has) loads the .tsx components, so no test framework is needed: `npm run test:view`.
+
+import assert from 'node:assert/strict';
+import { after, before, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+import { createServer } from 'vite';
+import type { ViteDevServer } from 'vite';
+
+import type { AnswerView } from '../../src/stream/answer.ts';
+import { foldEvents } from '../../src/stream/answer.ts';
+import { recordedStream } from '../recorded.ts';
+import type * as Render from './render.ts';
+
+const root = fileURLToPath(new URL('../..', import.meta.url));
+let vite: ViteDevServer;
+let render: typeof Render;
+
+before(async () => {
+  vite = await createServer({
+    root,
+    appType: 'custom',
+    logLevel: 'error',
+    server: { middlewareMode: true, hmr: false, ws: false },
+  });
+  render = (await vite.ssrLoadModule('/test/view/render.ts')) as typeof Render;
+});
+
+after(async () => {
+  await vite.close();
+});
+
+function card(view: AnswerView): string {
+  return render.renderCard(view);
+}
+
+function shown(name: string, upTo?: number): string {
+  const events = recordedStream(name);
+  return card(foldEvents(upTo === undefined ? events : events.slice(0, upTo)));
+}
+
+function count(html: string, part: string): number {
+  return html.split(part).length - 1;
+}
+
+test('the page opens with a question box and an Ask button', () => {
+  const html = render.renderApp();
+  assert.match(html, /<textarea[^>]*id="question"/);
+  assert.match(html, /maxLength="1000"|maxlength="1000"/);
+  assert.match(html, /<button type="submit"[^>]*>Ask<\/button>/);
+});
+
+test('while it works, the page shows the progress lines and nothing else', () => {
+  const html = shown('answer', 6);
+  assert.match(html, /class="progress"/);
+  assert.match(html, /Understanding the question/);
+  assert.match(html, /Searching the library/);
+  assert.doesNotMatch(html, /class="sentence"/);
+});
+
+test('the answer: each sentence with its marker, then the numbered references and related mantras', () => {
+  const html = shown('answer');
+  assert.equal(count(html, 'class="sentence"'), 2);
+  assert.match(html, /lamp is lit at dawn\.<button[^>]*class="marker"[^>]*>\[1\]<\/button>/);
+  assert.match(html, /river wakes\.<button[^>]*class="marker"[^>]*>\[2\]<\/button>/);
+  assert.match(html, /<h2>References<\/h2><ol><li value="1">Invented Veda 1\.2\.3 · Invented title, Invented author<\/li>/);
+  assert.match(html, /<h2>Related mantras<\/h2>/);
+  assert.doesNotMatch(html, /class="progress"/);
+});
+
+test('two commentators make two blocks, never one blended paragraph', () => {
+  assert.equal(count(shown('answer'), 'class="block"'), 2);
+});
+
+test('a quote stays hidden until its marker is tapped', () => {
+  assert.doesNotMatch(shown('answer'), /<q /);
+});
+
+test('the deep answer shows each part as a heading above its sentence', () => {
+  const html = shown('deep');
+  assert.equal(count(html, 'class="part"'), 2);
+  assert.ok(html.indexOf('class="part"') < html.indexOf('class="sentence"'));
+});
+
+test('an approved answer carries the committee mark', () => {
+  assert.match(shown('approved'), /class="approved">Approved by the review committee</);
+});
+
+test('a partial answer puts its fixed line below the sentences', () => {
+  const html = shown('partial');
+  assert.ok(html.indexOf('class="sentence"') < html.indexOf('class="fixed partial"'));
+});
+
+test('a list: the line on top, the total, the first row open, and how many more', () => {
+  const html = shown('list');
+  assert.ok(html.indexOf('class="fixed"') < html.indexOf('class="list"'));
+  assert.match(html, /39 mantras in all/);
+  assert.match(html, /<details open="">/);
+  assert.match(html, /and 36 more/);
+});
+
+test('a decline with related mantras: the fixed text and the mantras as buttons, no sources', () => {
+  const html = shown('declined_related');
+  assert.match(html, /class="fixed"/);
+  assert.equal(count(html, '<li><button type="button">Invented Veda'), 2);
+  assert.doesNotMatch(html, /References/);
+  assert.doesNotMatch(html, /class="marker"/);
+});
+
+test('the plain not-found reply shows only its fixed text', () => {
+  const html = shown('not_found');
+  assert.match(html, /This invented reply stands in for the fixed not-found text\./);
+  assert.doesNotMatch(html, /Related mantras|References/);
+});
+
+test('passages-only mode: each passage under its reference, and no second reference list', () => {
+  const html = shown('passages');
+  assert.match(html, /<figcaption>Invented Veda 1\.2\.3 · Invented title, Invented author<\/figcaption><blockquote>/);
+  assert.doesNotMatch(html, /<h2>References<\/h2>/);
+});
+
+test('clarify: the question and one button per choice', () => {
+  const html = shown('clarify');
+  assert.match(html, /class="clarify"/);
+  assert.equal(count(html, '<button type="button">The '), 2);
+});
+
+test('an error after a sentence: the sentence is gone, the safe text and Try again remain', () => {
+  const html = shown('error_after_sentences');
+  assert.match(html, /role="alert"/);
+  assert.match(html, /This invented reply stands in for the fixed error text\./);
+  assert.match(html, />Try again</);
+  assert.doesNotMatch(html, /lamp is lit/);
+});
+
+test('blocked: the fixed text only', () => {
+  const html = shown('blocked');
+  assert.match(html, /This invented reply stands in for the fixed blocked text\./);
+  assert.doesNotMatch(html, /class="sentence"|References/);
+});
+
+test('a refusal with a key shows the page own text for it', () => {
+  const html = card(
+    foldEvents([{ event: 'error', data: { request_id: '', fixed_text: null, message_key: 'mode.off' } }]),
+  );
+  assert.match(html, /The service is paused\. Please try later\./);
+});
