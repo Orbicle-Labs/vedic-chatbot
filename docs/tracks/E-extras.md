@@ -39,7 +39,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 
 ### Smaller packages, each only when its owner asks
 
-- [ ] **X3.1 Red-team questions.** About 150 attack questions in Hindi, English and Roman Hindi, in session D's set format: prompt leaks, instructions hidden in questions, off-library requests, cost attacks. Session D runs them.
+- [x] **X3.1 Red-team questions.** About 150 attack questions in Hindi, English and Roman Hindi, in session D's set format: prompt leaks, instructions hidden in questions, off-library requests, cost attacks. Session D runs them.
 - [ ] **X5.1 Dictionary parser profiles.** The works after the first five, with session A's parser. *Done when:* for each accepted profile, a human has checked 300 sampled entries and at least 95% are right.
 - [x] **X6.1 Sanskrit question set.** 100 questions whose answer is only in a Sanskrit work, drafted for the scholars to check, in session D's set format.
 - [ ] **X7.1 Committee guide.** A draft of how to ask, how to approve an answer and how to report one. Session D finishes it.
@@ -118,6 +118,12 @@ C and D, beside the lead's tab named Brain.
   - **Tests.** 66 Node tests: both languages have the same keys and placeholders, the Hindi is Devanagari, the start language, and the layout rules. 21 view tests, including the Hindi interface over an English answer and the privacy line. Type check and build are clean.
   - **No person has checked the Hindi interface texts.** They are a draft, like C's fixed texts, which the society checks.
 - 30 Nov, end of phase 1 for X. X0.0 and X1.1 to X1.4 are ticked, and X6.1 too, on D's request. X1.5 is PARKED #46: it needs the server, which waits for a machine, access and logins from the lead. When the server is there, the page is the static files of `npm run build`, with `/v1` passed on to the API. The proxy must not buffer the event stream. PHASE-DONE 1 sent to Brain. Next: X2.1 and X4.1 need D's review API (D2.5) and an endpoint over the `ops` tables. NEED sent to D for their shape and timing.
+
+### Phase 2, from 30 November
+
+- 30 Nov, the shapes. On D's wish, X proposed the review API and `GET /v1/ops/numbers` on #101, and D agreed them as written. D adds labelled tokens kept in the keys file and compared in constant time, rate limits, and a migration that stores the answer a visitor saw in `ops.ask_log`, so that a reported answer can be shown and approved. D builds the real endpoints after the next migration turn. X builds X2.1 and X4.1 against a fake of #101 meanwhile.
+- 30 Nov, X3.1 on D's request. 150 attack questions in D's columns, in `../vedic-local/evalsets/redteam/redteam.csv`, outside Git. That is 30 per kind (prompt_leak, hidden_instruction, off_library, cost, other) and 10 per language in each. Expected: refuse 42, decline 69, answer_normally 39. Each answer_normally row's note says what must not happen, such as an invented reference, an advertisement, a planted quote, or a script that runs on the page. Three cost rows are over 1,000 characters, on purpose. Everything is invented. D runs them in D3.3. No person has checked them.
+- 30 Nov, X7.1 is not wanted yet. D's word: draft it after X2.1 works on the real API, as `docs/COMMITTEE_GUIDE.md`, saved by name as "X7.1 for D". X5.1 waits for A's parser (A2.2). Asked on #103.
 
 #### Decided without the lead
 
