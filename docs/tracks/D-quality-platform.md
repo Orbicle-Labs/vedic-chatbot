@@ -334,6 +334,10 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   Punctuation is not folded, so "Why?" and "Why" are two questions, and no spelling of a word is folded either. My store (D2.5) keeps this key per approved question and offers `exact(key, language)` with no call. The API passes `may_pay=False` to C's pipeline only when the cap brought `approved_only`. The cap itself is unchanged.
 - 30 Nov, #38 option (a), the pilot batch's exact usage. I read it again from the provider with `vedic ops batch-usage`, which is free and logs nothing. This laptop's key could see the Data laptop's batch.
   - Output tokens per reply, thinking included: largest 3,366, 95th percentile 2,304, median 1,158. All 2,000 replies ended normally.
+- 30 Nov, D2.2's `sanskrit100` is in (`evals/sets/sanskrit100.jsonl`, X's 4913598, "X6.1 for D").
+  - No mantra of the library has its passages only in Sanskrit: every Sanskrit work has a Hindi twin. So the rule, agreed with X, is that each question asks a point of one record of one of the 9 searched Sanskrit works, on a mini-library mantra, never in the record's words.
+  - 100 questions (40 English, 40 Hindi, 20 Roman Hindi), each with its expected record. They are AI drafts that no person has checked yet.
+  - B was told on #100. D2.2 stays open: `themes50` and the unanswerable set come from the scholars and the team (#61).
 - 30 Nov, C's characters per token for the library (Hindi 1.34, Sanskrit 1.20, English 2.77; `docs/experiments/token-ratio.md`): the judge's estimate counts one token per character, so it stays above the real cost. No change.
 
 ### Decided without the lead
