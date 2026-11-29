@@ -60,7 +60,7 @@ Added by `PHASE-START 3` from the tab `Brain`, after the lead's decision on the 
 - [x] **C3.12 ARCHITECTURE in line** with C3.8 to C3.11: the read step and the list route. A shared file: HEADS-UP first, saved by name.
 - [x] **C3.1 Planner.** One Sonnet call: up to five sub-questions, and topics chosen from a shortlist.
 - [x] **C3.2 Collect and read.** Search per sub-question, add tagged mantras, load whole commentaries up to the token cap.
-- [ ] **C3.3 Deep writer.**
+- [x] **C3.3 Deep writer.**
 - [ ] **C3.4 Second-model check.** Opus checks every sentence. One gap round at most.
 - [ ] **C3.5 Progress events** the page can show. Tell session X through an issue with the label `to-x` when a new event appears.
 - [ ] **C3.6 The full list of related mantras** with references.
@@ -322,6 +322,18 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - `check-build` should refuse a run whose support check was on;
   - a true point that people mark "no" should count as a broken one.
 - The sentence rules moved from the pipeline to `checks.SentenceRules`, so the deep path shares them.
+
+- **The deep path in the pipeline** (500ac29, `answer/deep.py`).
+  - Steps: plan, search for each part, choose and read, write part by part, one Opus check, at most one gap round while half the 40 s is left.
+  - The answer is shown part by part after its check, with a `part` event before each part's sentences; D lets it through (a08cf68).
+  - C3.6: every mantra it read and did not cite is offered as related. 5 tests.
+- **The first live theme question**, "What do the Vedas say about truth?" on mini:
+  - **First run:** `write_deep` was cut off by thinking alone (effort high, 1,800 tokens) after 17 s, at $0.22, with no sentence, so the answer was "not found".
+  - **Turned off, then on:** C turned the deep path off in the live service (3f512f0) so D's paid runs would not pay for it. D gave `write_deep` no_thinking and 3,000 tokens and `check_deep` 3,000 (3da77ed). C turned it back on.
+  - **The input was about 101,000 tokens where the text estimate said 60,000:** each passage costs about 150 tokens as a cited document. The deep read now counts that.
+  - **Rerun:** 3 parts and 19 sentences written. 12 were shown, all exact and `supported`. Opus marked 2 `partly`, and 5 had no citation. The answer was partial.
+  - **Numbers:** 11 mantras and 164 passages read. `write_deep` $0.131 in 11.3 s, `check_deep` (Opus) $0.038 in 12.6 s. $0.173 in all, 29.5 s in all, inside the 40 s limit.
+- **Found and fixed by D:** this laptop had no keyword index for the full library, so a normal question on full found nothing. D built it (300,822 passages).
 
 #### Decided without the lead (Phase 3)
 

@@ -85,11 +85,10 @@ def db_list_finder(scope: Scope) -> ListFinder:
     return list_finder(parse_list_request, lookup)
 
 
-# The deep path stays off in the live service until `write_deep` and `check_deep` in
-# config/models.yaml have room for their answer: the first live theme question was cut off
-# with thinking alone, at $0.22. Off, a theme question takes the normal path. Tests and
-# measuring runs turn it on with `dataclasses.replace(services, deep=DeepSettings(...))`.
-DEEP_PATH_ON = False
+# The deep path for theme questions. It was off while `write_deep` had no room for its answer
+# (cut off by thinking, 30 Nov); with D's 3da77ed a live theme question answered in 29.5 s.
+# False sends a theme question down the normal path.
+DEEP_PATH_ON = True
 
 
 def support_check_on(pipeline: Mapping[str, Any] | None = None) -> bool:
