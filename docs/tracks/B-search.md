@@ -145,9 +145,9 @@ named A.
 
   9.8 ms median and 17.4 ms at the 95th percentile per question for both arms. Not the baseline: no dense arm (#12) and no question forms. C2's bge-m3 figure with dense and forms was 0.74 on this corpus. `hi_roman` is low as expected, because Roman Hindi words search the English index; C's Devanagari form is the fix (C2: 0.01 to 0.44).
 - **Last landing of phase 1:** #53, merged as 55deb8a. All of the Data laptop's work is on `main`.
-- **Follow-ups when the hold lifts:**
-  - Escape `<` and `>` in the selector's tagged question and passages, so a typed `</question>` cannot step out of its tag (A's suggestion on #35, not a condition).
-  - Make the unpaid baseline test assert a floor, such as `sa_quote` fused at 0.989 or more (A's suggestion on #53).
+- **The two follow-ups from the cross-checks, done.** They harden phase 1 work in B's own files:
+  - The selector escapes `&`, `<`, `>` and `"` in the question, the headers and the passages, so typed text cannot open or close a tag (A on #35). `select` v1 has still not been used in a recorded run. Test: `test_a_typed_tag_cannot_step_out_of_the_question_or_a_passage`.
+  - The unpaid baseline test asserts floors below its first numbers: `sa_quote` fused at least 0.95 and all 360 at least 0.45 (A on #53). It passes on the mini library.
 
 #### Needs the lead
 
