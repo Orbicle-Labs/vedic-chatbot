@@ -445,4 +445,9 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - The ask log records `may_pay` and `approved_by` (exact or match).
   - **What counts as exact:** the same text after NFC, with hidden characters and joiners removed, in lower case, with spaces collapsed. Punctuation counts, so a question mark more or less is another question. 7 tests.
 - **X1.3 built: `answer_question(..., detailed=True)`.** A question routed to `specific` takes the deep path, when the service has one; every other route keeps its own. The ask log records `detailed`. 2 tests.
+- **D-58 checked live after the sync** (A's list reader with rows; full library; no model, no cost):
+  - "gayatri" gives its family: 103 stored names and 4,267 mantras, the main name first;
+  - "त्रिष्टुप्" gives 117 names and 5,672 mantras;
+  - a named variant gives itself only.
+  - Told A on #118: the stored name निचृत् गायत्री, written apart (13), and निचृद्गायत्री, joined with sandhi (841), look like one name in two spellings. Whether they are one is a question of what the data means, for A.
 
