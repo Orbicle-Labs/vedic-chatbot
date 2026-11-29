@@ -181,6 +181,28 @@ def test_a_word_typed_in_roman_letters_finds_the_devanagari_passage() -> None:
     assert {h.passage_id for h in hits} <= {"p01", "p03"}  # नदी and पर्वत, typed in Roman
 
 
+def test_with_stemming_another_form_of_a_hindi_word_finds_the_passage() -> None:
+    plain = {"deva": KeywordIndex.build(ROWS, "deva")}
+    stemmed = {**plain, "deva_stem": KeywordIndex.build(ROWS, "deva_stem")}
+    question = understanding("बहते", devanagari="बहते")  # the passage has बहती
+    assert asyncio.run(KeywordPassageArm(plain).search(question, k=5)) == []
+    hits = asyncio.run(KeywordPassageArm(stemmed, stem=True).search(question, k=5))  # type: ignore[arg-type]
+    assert [h.passage_id for h in hits] == ["p03"]
+
+
+def test_the_stemmed_index_is_not_built_unless_asked(tmp_path: Path) -> None:
+    assert "deva_stem" not in build_indexes(ROWS, tmp_path)
+    assert KeywordIndex.build(ROWS, "deva_stem").manifest["tokenizer"] == "stem-v1"
+
+
+def test_asking_for_stemming_without_the_stemmed_index_searches_as_before(
+    indexes: dict[str, KeywordIndex],
+) -> None:
+    arm = KeywordPassageArm(indexes, stem=True)  # type: ignore[arg-type]
+    hits = asyncio.run(arm.search(understanding("नदी", devanagari="नदी"), k=5))
+    assert [h.passage_id for h in hits] == ["p01", "p03"]
+
+
 def test_the_roman_arm_reads_only_latin_words() -> None:
     from vedic.search.keyword import KeywordRomanArm
 
