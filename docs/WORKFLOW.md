@@ -379,7 +379,7 @@ Code keeps the count from then on. Before every shell command that names `vedic`
 |---|---|
 | Is not written as `uv run vedic <group> ...`, or shares its line with another command | Refuses it. There is one form, alone on its line |
 | Has no `--max-usd`, or has it more than once | Refuses it. Every command in the three groups names its ceiling once |
-| Has `--max-usd 0` | Lets it pass. The command prints its estimate and cannot spend |
+| Has `--max-usd 0` | Lets it pass. The command prints its estimate and cannot spend. A command that cannot spend at all, such as an invented run, a replay or a comparison, may go to its end |
 | No budget is open, or the budget is 0 | Claude Code asks a person, as in manual mode |
 | Asks for more than 20 US dollars in one run | Claude Code asks a person |
 | Is `vedic gen sets` beyond 2 US dollars in the phase, or `vedic gen cards` beyond 5 | Claude Code asks a person. Only the two pilots are inside a budget. A bulk run waits for the lead |
