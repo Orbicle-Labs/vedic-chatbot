@@ -80,6 +80,46 @@ def fake_answer(plan: Plan) -> runner.AnswerFn:
     return answer
 
 
+async def test_a_question_costs_every_call_it_made_the_selector_s_included(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from vedic.llm import ledger
+
+    monkeypatch.setenv(ledger.LEDGER_ENV, str(tmp_path / "calls.jsonl"))
+    q = question("q1")
+    inner = fake_answer({q.question: ([sentence()], {"cost_usd": 0.01})})
+
+    def logged(call_id: str, cost: float) -> None:
+        ledger.append(
+            ledger.CallRecord(
+                ts="2026-11-30T00:00:00+00:00",
+                day="2026-11-30",
+                call_id=call_id,
+                attempt=1,
+                provider="anthropic",
+                model="invented",
+                status="ok",
+                cost_usd=cost,
+            )
+        )
+
+    async def answer(text: str, request_id: str) -> AsyncIterator[Event]:
+        logged("select", 0.0025)  # session B's selector: not in session C's record
+        logged("write", 0.01)  # session C's writer: in its record too
+        async for event in inner(text, request_id):
+            yield event
+
+    logged("other-tab", 0.5)  # another tab's call, outside the question
+    outcome = await runner.run_question(q, answer, "run1")
+    assert outcome.trace.cost_usd == pytest.approx(0.0125)
+    records, _ = ledger.read()
+    assert {r.call_id: r.tag for r in records} == {
+        "other-tab": None,
+        "select": "run1-q1",
+        "write": "run1-q1",
+    }
+
+
 def trace(qid: str, **fields: Any) -> runner.Trace:
     return runner.Trace(qid=qid, group=fields.pop("group", "en"), request_id=f"r-{qid}", **fields)
 

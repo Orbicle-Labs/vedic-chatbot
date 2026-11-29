@@ -47,7 +47,7 @@ Added at PHASE-START 2 from the lead's decisions D-55 and D-56, and done first:
 - [x] **D2.8 `human-v0`.** The format and the loader for questions that people write without reading the passages first: language, question group, whether the library can answer it, and the expected mantras when the writer knows them. A held-out part that `vedic eval run` refuses unless a flag names it, with each use logged. A sheet and one page of instructions for the writers, outside Git. *Done when:* an invented sheet loads, the held-out part is refused without the flag, and the issue for the people's part is open with the label `to-l`.
 - [ ] **D2.9 `exact-v0`.** A set for the answers by code: references in the common styles, pasted mantra text, lists by deity, seer and metre, and where a word occurs. A command runs it with no model and no cost. Targets: a reference is parsed right 99% of the time, and pasted text finds its mantra first 95% of the time. What holds mantra text stays outside Git. *Done when:* the command runs the set on the full library and prints each kind's share against its target; the list kinds run when sessions A and C have built them.
 - [x] **D2.10 `check-v0`.** Real answer points with their cited passages, some broken on purpose, and a command that reports how often C's support check passes the true ones and catches the broken ones (the mark is 90%). Outside Git. *Done when:* the builder and the command work on invented points; the paid part waits for a budget.
-- [ ] **D2.11 `EVALUATION.md` for D-55.** The three sets in section 2, the gate rule in section 5 (every gate on the full library, people read 40 answers), and the noise limit by set size. A shared file: HEADS-UP first, saved by name.
+- [x] **D2.11 `EVALUATION.md` for D-55.** The three sets in section 2, the gate rule in section 5 (every gate on the full library, people read 40 answers), and the noise limit by set size. A shared file: HEADS-UP first, saved by name.
 - [ ] PARKED #67 **D2.12 Measure D-56.** `smoke` before and after the setting "family: record", with the judge. Waits for a budget and for C's change on `main`.
 
 - [ ] **D2.1 Scholars' set and real questions loaded.** Judge compared with the scholars on at least 100 answers.
@@ -212,6 +212,17 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - The list items now go through C's list route, `vedic.answer.lists.listed_ids` over `Services.find_list`. The run waits while C's services hold `no_lists`, which is until A's reader is on `main`.
   - 300 list items. On 30 Nov, full library, the same as before for the rest: references 0.9840, pasted text 0.9525. B's fixes on #65 come with the Data laptop's next landing.
 - 30 Nov, on C's NEED: `vedic.api.stream` lets the new `list` event through to the page: C's `ShownList` with its kind, its total, each name's count and references, and `complete`.
+- 30 Nov, D2.11 ticked: `docs/EVALUATION.md`, saved by name after a HEADS-UP and C's answer (8133ae6).
+  - Section 2: the three new sets, each with who writes it, what it measures and where it lives, and the held-out part of `human-v0`. `regression360` stays as the guard for search, and `gold` stays the final measure.
+  - Section 5: every gate runs on the full library. People read 40 answers on the judge's sheet, so those also count toward the judge's 100.
+  - Section 6: the noise limit is about 0.04 on 200 questions and 0.06 on 100, and the sign test decides at any size.
+  - Section 8: the new files.
+- 30 Nov, the open item from Phase 1 is closed: dollars per question now count every call, the selector's included.
+  - The gateway's call log takes a tag (`ledger.tagged`), a context variable that the tasks a question starts inherit. `run_question` tags each question with its request ID.
+  - A trace's cost is the call log's sum for that tag. It is never below C's record. Another tab's calls in the same minutes are not counted.
+  - `ops.llm_calls` has no `tag` column yet, so `load_calls` keeps only the table's columns. The tag stays in the log until a migration adds the column, which needs the migration turn.
+  - The audit data tests pass on the local database.
+- 30 Nov, C's characters per token for the library (Hindi 1.34, Sanskrit 1.20, English 2.77; `docs/experiments/token-ratio.md`): the judge's estimate counts one token per character, so it stays above the real cost. No change.
 
 ### Decided without the lead
 
