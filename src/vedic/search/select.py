@@ -1,0 +1,90 @@
+"""The selector: Haiku reads the question and the pool and keeps up to 8 passages.
+
+Ported from the C2 Haiku reranker (legacy/c2/B/rerank_models.py), which reached 96% of what
+its candidate lists allowed. Prompt `prompts/select/v1.md`, output `prompts/select/schema.json`.
+
+- The passages are numbered in pool order. The model returns numbers only. Code turns them
+  into passage IDs, drops numbers out of range and repeats, and keeps at most 8.
+- Each passage is shown with a header line: its mantra, its work and its language
+  (`vedic.search.embed.passage_title`), as C2 showed its header.
+- A reply that does not fit the schema, or a refusal, is logged, and the pool's first 8
+  passages go forward in fusion order. The checks after the writer still decide. Other
+  gateway errors, such as the spend cap, are not caught: the pipeline gives the safe reply.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from typing import Literal
+
+import structlog
+from pydantic import BaseModel, ConfigDict
+
+from vedic.contracts.models import Candidate, Passage, Selection, Understanding
+from vedic.llm import BadOutput, Refused, complete_structured
+from vedic.search.embed import passage_title
+
+log = structlog.get_logger("vedic.search")
+
+PROMPT = ("select", 1)
+MAX_PICKS = 8
+
+
+class Pick(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    n: int
+    label: Literal["answers", "supports", "related"]
+
+
+class SelectOut(BaseModel):
+    """The model's reply, as in prompts/select/schema.json."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    picks: list[Pick]
+    can_answer: bool
+    missing: str | None
+
+
+def user_message(question: str, passages: Sequence[Passage]) -> str:
+    """The changing part of the request: the question, then the numbered passages."""
+    parts = [f"Question:\n{question}", "Passages:"]
+    for number, passage in enumerate(passages, 1):
+        header = f"{passage_title(passage.mantra_id, passage.work_id)} ({passage.lang})"
+        parts.append(f"[{number}] {header}\n{passage.text}")
+    return "\n\n".join(parts)
+
+
+def picked_numbers(out: SelectOut, count: int) -> list[int]:
+    """The 0-based positions of the picks: in range, each once, at most 8."""
+    chosen: list[int] = []
+    for pick in out.picks:
+        position = pick.n - 1
+        if 0 <= position < count and position not in chosen:
+            chosen.append(position)
+    return chosen[:MAX_PICKS]
+
+
+class HaikuSelector:
+    """The `Selector` contract, through the gateway's role `select`."""
+
+    async def select(
+        self, understanding: Understanding, candidates: Sequence[Candidate]
+    ) -> Selection:
+        if not candidates:
+            return Selection(passage_ids=[], can_answer=False, missing=None)
+        passages = [candidate.passage for candidate in candidates]
+        user = user_message(understanding.standalone_question, passages)
+        try:
+            out = (await complete_structured("select", PROMPT, user, SelectOut)).value
+        except (BadOutput, Refused) as error:
+            log.warning("selector_fallback", error=type(error).__name__, pool=len(passages))
+            ids = [passage.passage_id for passage in passages[:MAX_PICKS]]
+            return Selection(passage_ids=ids, can_answer=True, missing=None)
+        positions = picked_numbers(out, len(passages))
+        return Selection(
+            passage_ids=[passages[position].passage_id for position in positions],
+            can_answer=out.can_answer and bool(positions),
+            missing=out.missing,
+        )
