@@ -13,7 +13,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 
 import pytest
-from sqlalchemy import Connection, func, inspect, select
+from sqlalchemy import Connection, any_, func, inspect, literal, select
 from sqlalchemy.exc import OperationalError
 
 from vedic.core.database import get_engine
@@ -65,7 +65,7 @@ def test_every_mantra_work_and_excel_row_is_loaded(conn: Connection) -> None:
 def test_the_rows_that_name_no_single_mantra_are_the_ones_the_audit_found(
     conn: Connection,
 ) -> None:
-    flagged = _count(conn, lib.records, lib.records.c.flags.any("no_single_mantra"))
+    flagged = _count(conn, lib.records, literal("no_single_mantra") == any_(lib.records.c.flags))
     unlinked = _count(conn, lib.records, lib.records.c.mantra_id.is_(None))
     assert flagged == unlinked == NO_SINGLE_MANTRA
 
