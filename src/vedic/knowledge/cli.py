@@ -23,7 +23,8 @@ from typing import Annotated, Any
 import typer
 
 from vedic.core.database import get_engine
-from vedic.knowledge import sets_run
+from vedic.core.ids import content_hash
+from vedic.knowledge import sets_run, topics, topics_run
 from vedic.knowledge.sets import (
     PROMPT,
     ROLE,
@@ -34,6 +35,7 @@ from vedic.knowledge.sets import (
     pilot_order,
     user_message,
 )
+from vedic.llm import complete_structured
 from vedic.llm.batch import BatchItem, fetch_batch, parse_results, poll_batch, submit_batch
 from vedic.llm.config import model_book
 from vedic.llm.prompts import load_prompt
@@ -210,3 +212,41 @@ def sets(
         sets_run.save_job_keys({job["job_id"]: job["keys"] for job in jobs}, root)  # each batch
         typer.echo(f"Sent batch {job.job_id} with {len(items):,} passages. Run again to fetch it.")
     sets_run.save_job_keys({job["job_id"]: job["keys"] for job in jobs}, root)
+
+
+@app.command("topics")
+def topic_list(max_usd: MaxUsd = None) -> None:
+    """Draft the topic list from the subject lines with one Opus call (task A2.3). The draft
+    is kept by a hash of its input, prompt and model, so a second run pays nothing and only
+    writes the files again: config/taxonomy/v1-draft.yaml and the scholars' sheet."""
+    with get_engine().connect() as conn:
+        lines = topics_run.subject_lines(conn)
+    sample = topics.sample_lines(lines)
+    user = topics.user_message(sample, len(lines))
+    book = model_book()
+    spec = book.role(topics.ROLE)
+    model = book.claude_model(spec)
+    prompt = load_prompt(topics.PROMPT)
+    key = content_hash(user, prompt.sha, model.id)
+    typer.echo(f"Subject lines: {len(lines):,} records, {len(sample):,} distinct lines sent.")
+    draft = topics_run.load_draft(key)
+    if draft is None:
+        tokens_in = topics_run.tokens_of(prompt.text) + topics_run.tokens_of(user)
+        tokens_out = topics_run.OUTPUT_TOKENS
+        usd = (tokens_in * model.usd_in + tokens_out * model.usd_out) / 1_000_000
+        typer.echo(
+            f"Items: 1 call to {model.id}. Tokens: about {tokens_in:,} in and {tokens_out:,} out."
+        )
+        if not may_spend(usd, max_usd):
+            return
+        draft = asyncio.run(
+            complete_structured(topics.ROLE, topics.PROMPT, user, topics.TopicListOutput)
+        ).value
+        topics_run.save_draft(key, draft)
+    else:
+        typer.echo("This draft exists already. Nothing is sent; the files are written again.")
+    for problem in topics.problems(draft):
+        typer.echo(f"Check: {problem}")
+    source = f"{prompt.ref.name}/v{prompt.ref.version} {model.id} {key}"
+    typer.echo(f"Topics: {len(draft.topics)}. Wrote {topics_run.write_taxonomy(draft, source)}")
+    typer.echo(f"Wrote the scholars' sheet {topics_run.write_sheet(draft)}")

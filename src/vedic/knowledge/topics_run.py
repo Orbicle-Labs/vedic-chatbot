@@ -1,0 +1,92 @@
+"""Running the topic list draft (task A2.3): the subject lines from the library, the estimate,
+the stored draft, and the files for the scholars.
+
+    ../vedic-local/work/knowledge/topics/<key>.json   the model's draft, keyed by its input,
+                                                      prompt and model (rule 10)
+    config/taxonomy/v1-draft.yaml                     the draft's labels, for Git
+    ../vedic-local/reports/a/topics/v1-draft.csv      the sheet the scholars edit
+"""
+
+from __future__ import annotations
+
+import csv
+from pathlib import Path
+
+import yaml
+from sqlalchemy import Connection, select
+
+from vedic.core.config import REPO_ROOT, get_settings
+from vedic.db import lib_tables as lib
+from vedic.knowledge.topics import SUBJECT_COLUMNS, TopicListOutput
+
+TAXONOMY_DIR = REPO_ROOT / "config" / "taxonomy"
+DEVANAGARI_TOKENS_PER_CHAR = 0.8  # C on #73: Hindi 1.34 and Sanskrit 1.20 characters a token
+OTHER_TOKENS_PER_CHAR = 0.36  # English 2.77 characters a token
+OUTPUT_TOKENS = 40_000  # 500 topics of about 45 tokens, with room for the model's thinking
+
+
+def subject_lines(conn: Connection) -> list[str]:
+    """Every subject line of a searched work, one per record."""
+    r, s, w = lib.records, lib.sections, lib.works
+    stmt = (
+        select(r.c.text, s.c.start_pos, s.c.end_pos)
+        .join(s, s.c.record_id == r.c.record_id)
+        .join(w, w.c.work_id == r.c.work_id)
+        .where(s.c.column_name.in_(SUBJECT_COLUMNS), w.c.searched)
+    )
+    return [row.text[row.start_pos : row.end_pos] for row in conn.execute(stmt)]
+
+
+def tokens_of(text: str) -> int:
+    devanagari = sum(1 for char in text if "ऀ" <= char <= "ॿ")
+    other = len(text) - devanagari
+    return round(devanagari * DEVANAGARI_TOKENS_PER_CHAR + other * OTHER_TOKENS_PER_CHAR)
+
+
+def draft_path(key: str) -> Path:
+    return get_settings().work_dir / "knowledge" / "topics" / f"{key}.json"
+
+
+def save_draft(key: str, output: TopicListOutput) -> Path:
+    path = draft_path(key)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(output.model_dump_json(indent=1) + "\n", encoding="utf-8")
+    return path
+
+
+def load_draft(key: str) -> TopicListOutput | None:
+    path = draft_path(key)
+    if not path.is_file():
+        return None
+    return TopicListOutput.model_validate_json(path.read_text(encoding="utf-8"))
+
+
+def write_taxonomy(output: TopicListOutput, source: str, name: str = "v1-draft") -> Path:
+    """The draft's labels as YAML in config/taxonomy, in the model's order."""
+    TAXONOMY_DIR.mkdir(parents=True, exist_ok=True)
+    path = TAXONOMY_DIR / f"{name}.yaml"
+    body = {
+        "version": name,
+        "source": source,
+        "topics": [topic.model_dump() for topic in output.topics],
+    }
+    text = yaml.safe_dump(body, allow_unicode=True, sort_keys=False, width=100)
+    path.write_text(text, encoding="utf-8", newline="\n")
+    return path
+
+
+def write_sheet(output: TopicListOutput, name: str = "v1-draft") -> Path:
+    """The sheet the scholars edit: one row per topic, with empty columns for their changes."""
+    folder = get_settings().local_dir / "reports" / "a" / "topics"
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"{name}.csv"
+    with path.open("w", encoding="utf-8-sig", newline="") as handle:
+        sheet = csv.writer(handle)
+        sheet.writerow(
+            ["id", "parent", "label_hi", "label_en", "label_roman", "keep", "new_label", "note"]
+        )
+        for t in output.topics:
+            sheet.writerow(
+                [t.id, t.parent or "", t.label_hi, t.label_en, t.label_roman, "", "", ""]
+            )
+    return path
