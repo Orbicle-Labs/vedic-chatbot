@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Sequence
+from dataclasses import replace
 
 import pytest
 
@@ -200,6 +201,30 @@ def test_a_hit_on_a_mantra_outside_the_top_does_not_enter_the_pool() -> None:
 
 def test_no_hits_give_an_empty_pool() -> None:
     assert retrieve([FakeArm("kw_passage", [])]) == []
+
+
+# ---------------------------------------------------------------- a copy with other settings (#102)
+
+
+def test_a_copy_with_a_smaller_pool_leaves_the_first_retriever_as_it_was() -> None:
+    arms = [FakeArm("exact_mantra", [("rig/1/1/1", None, 1), ("rig/1/1/2", None, 2)])]
+    first = PipelineRetriever(arms, MemoryStore(PASSAGES), SETTINGS)  # type: ignore[arg-type]
+    small = first.with_settings(replace(SETTINGS, max_passages=3))
+    assert len(asyncio.run(small.retrieve(QUESTION))) == 3
+    assert len(asyncio.run(first.retrieve(QUESTION))) == 6
+    assert first.settings.max_passages == 80 and small.settings.max_passages == 3
+
+
+def test_a_copy_can_enable_an_arm_that_was_off() -> None:
+    card = FakeArm("kw_card", [("rig/1/1/3", "m3-hi-1", 1)])
+    first = PipelineRetriever([card], MemoryStore(PASSAGES), SETTINGS)  # type: ignore[list-item]
+    weights = {**SETTINGS.weights, "kw_card": 1.0}
+    with_card = first.with_settings(
+        replace(SETTINGS, weights=weights, k={**SETTINGS.k, "kw_card": 30})
+    )
+    pool = asyncio.run(with_card.retrieve(QUESTION))
+    assert pool[0].passage.passage_id == "m3-hi-1"
+    assert asyncio.run(first.retrieve(QUESTION)) == []
 
 
 # ---------------------------------------------------------------- B2.3: twins and same-text mantras

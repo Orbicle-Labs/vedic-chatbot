@@ -98,9 +98,19 @@ class PipelineRetriever:
     def __init__(
         self, arms: Sequence[SearchArm], store: PassageStore, settings: RetrieverSettings
     ) -> None:
+        self._wired = list(arms)  # every arm given, so a copy can enable one that is off here
         self._arms = [arm for arm in arms if arm.name in settings.weights]
         self._store = store
         self._settings = settings
+
+    @property
+    def settings(self) -> RetrieverSettings:
+        return self._settings
+
+    def with_settings(self, settings: RetrieverSettings) -> PipelineRetriever:
+        """A copy over the same arms and store with other settings, for a measured run such
+        as a smaller pool (#102) or the pool switches (E4). This retriever is unchanged."""
+        return PipelineRetriever(self._wired, self._store, settings)
 
     async def retrieve(self, understanding: Understanding) -> list[Candidate]:
         hits = await self._search(understanding)
