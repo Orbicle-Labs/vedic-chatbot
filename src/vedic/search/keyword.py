@@ -32,22 +32,33 @@ from numpy.typing import NDArray
 
 from vedic.contracts.models import Hit, Understanding
 from vedic.search.roman import latin_roman_keys, roman_keys
+from vedic.search.stem import TOKENIZER as STEM_TOKENIZER
+from vedic.search.stem import hindi_stem, stem_tokens
 from vedic.search.tokens import tokens
 
-Script = Literal["deva", "latn", "roman"]
+Script = Literal["deva", "latn", "roman", "deva_stem"]
 # Every index that is built. `roman` is the Roman copy (B2.4): the Hindi and Sanskrit passages
 # again, each word as its loose Roman key (vedic.search.roman), for the `kw_roman` arm.
+# `deva_stem` (B2.5, experiment E6) holds the same passages with each word lightly stemmed
+# (vedic.search.stem). It is built only when asked for, until E6 decides.
 SCRIPTS: tuple[Script, ...] = ("deva", "latn", "roman")
 INDEX_LANGS: dict[Script, tuple[str, ...]] = {
     "deva": ("hi", "sa"),
     "latn": ("en",),
     "roman": ("hi", "sa"),
+    "deva_stem": ("hi", "sa"),
 }
-TOKENIZERS: dict[Script, str] = {"deva": "tokens-v1", "latn": "tokens-v1", "roman": "roman-v1"}
+TOKENIZERS: dict[Script, str] = {
+    "deva": "tokens-v1",
+    "latn": "tokens-v1",
+    "roman": "roman-v1",
+    "deva_stem": STEM_TOKENIZER,
+}
 _WORDS: dict[Script, Callable[[str], list[str]]] = {
     "deva": tokens,
     "latn": tokens,
     "roman": roman_keys,
+    "deva_stem": stem_tokens,
 }
 BM25_PARAMS = {"k1": 1.5, "b": 0.75, "method": "lucene"}
 _EMPTY = "\x00empty"  # stands in for a passage with no tokens; the tokenizer never makes it
@@ -235,14 +246,20 @@ class KeywordPassageArm:
 
     name = "kw_passage"
 
-    def __init__(self, indexes: Mapping[Script, KeywordIndex]) -> None:
+    def __init__(self, indexes: Mapping[Script, KeywordIndex], *, stem: bool = False) -> None:
+        """With `stem` (E6), Devanagari words are stemmed and search `deva_stem` in place of
+        `deva`. It needs that index; without it the arm searches `deva` as before."""
         self._indexes = dict(indexes)
+        self._stem = stem and "deva_stem" in self._indexes
 
     async def search(self, understanding: Understanding, k: int) -> list[Hit]:
         hits: list[Hit] = []
         done: set[tuple[Script, tuple[str, ...]]] = set()
         for form in understanding.forms.all():
-            for script, words in split_by_script(form).items():
+            for side, side_words in split_by_script(form).items():
+                script, words = side, side_words
+                if side == "deva" and self._stem:
+                    script, words = "deva_stem", [hindi_stem(word) for word in side_words]
                 query = (script, tuple(words))
                 if query in done or script not in self._indexes:
                     continue
