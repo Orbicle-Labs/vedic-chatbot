@@ -22,7 +22,9 @@ from vedic.knowledge.topics import SUBJECT_COLUMNS, TopicListOutput
 TAXONOMY_DIR = REPO_ROOT / "config" / "taxonomy"
 DEVANAGARI_TOKENS_PER_CHAR = 0.8  # C on #73: Hindi 1.34 and Sanskrit 1.20 characters a token
 OTHER_TOKENS_PER_CHAR = 0.36  # English 2.77 characters a token
-OUTPUT_TOKENS = 40_000  # 500 topics of about 45 tokens, with room for the model's thinking
+# Up to 500 topics of 50 to 60 tokens in JSON (C on #108), and the model's thinking. The role
+# needs a max_tokens well above this, or a cut-off reply is paid for and gives no list.
+OUTPUT_TOKENS = 60_000
 
 
 def subject_lines(conn: Connection) -> list[str]:
