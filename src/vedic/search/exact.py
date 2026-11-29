@@ -90,10 +90,17 @@ def mostly_latin(text: str) -> bool:
     return devanagari * 2 < len(words)
 
 
-def word_keys(text: str) -> list[str]:
-    """The keys of the Devanagari words of a text, in order. Latin words are left out."""
+def all_word_keys(text: str) -> list[str]:
+    """The keys of every Devanagari word of a text, in order, one-letter words included. The
+    whole text and the quotes are matched on these, so a short word never breaks a match."""
     keys = (_word_key(token) for token in tokens(text))
-    return [key for key in keys if len(key) >= MIN_WORD_LETTERS]
+    return [key for key in keys if key]
+
+
+def word_keys(text: str) -> list[str]:
+    """The keys of the Devanagari words of at least two letters, in order: the words that pick
+    candidates by their rarity. Latin words are left out."""
+    return [key for key in all_word_keys(text) if len(key) >= MIN_WORD_LETTERS]
 
 
 class MantraTextIndex:
@@ -184,11 +191,12 @@ class MantraTextIndex:
 
     def match_text(self, text: str) -> list[Match]:
         """Mantras whose text the question quotes, best first."""
-        words = word_keys(text)
-        if not words:
+        every_word = all_word_keys(text)  # the whole text and the quotes: no word left out
+        words = word_keys(text)  # the candidates: words of two letters or more
+        if not every_word:
             return []
         matches: dict[str, Match] = {}
-        whole = "".join(words)
+        whole = "".join(every_word)
         if len(whole) >= MIN_EXACT_LETTERS:
             for mantra_id in self._by_key.get(whole, []):
                 matches[mantra_id] = Match(mantra_id, "exact", 1.0)
@@ -199,7 +207,7 @@ class MantraTextIndex:
         for mantra_id in best_first[:CANDIDATES]:
             if mantra_id in matches:
                 continue
-            quoted_words, quoted_letters = self._longest_quote(words, mantra_id)
+            quoted_words, quoted_letters = self._longest_quote(every_word, mantra_id)
             if quoted_words >= MIN_QUOTE_WORDS and quoted_letters >= MIN_QUOTE_LETTERS:
                 length = max(len(self._text_key[mantra_id]), quoted_letters)
                 score = 0.5 + 0.5 * quoted_letters / length

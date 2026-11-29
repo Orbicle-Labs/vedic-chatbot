@@ -28,6 +28,7 @@ from collections.abc import Sequence
 from typing import Literal, Protocol
 
 from vedic.contracts.models import Frozen
+from vedic.db.lib_read import Scope, mantras_listed
 from vedic.search.tokens import tokens
 
 ListKind = Literal["deity", "seer", "metre", "word"]
@@ -50,8 +51,13 @@ class FoundName(Protocol):
 
 
 class NameLookup(Protocol):
-    def __call__(self, kind: str, text: str, scope: str = "full") -> FoundName | None: ...
+    """Session A's `mantras_listed(kind, text, scope)`, or a fake of it, typed as A types it."""
 
+    def __call__(self, kind: ListKind, text: str, scope: Scope = "full") -> FoundName | None: ...
+
+
+# Session A's function is the lookup C pairs with this one; mypy checks here that it fits.
+A_LOOKUP: NameLookup = mantras_listed
 
 _MANTRA = {
     "mantra", "mantras", "mantram", "mantron", "mantro", "richa", "richas", "verse", "verses",
@@ -80,6 +86,11 @@ _KIND_CUES: dict[ListKind, set[str]] = {
     },
     "word": {"word", "words", "shabda", "shabd", "pada", "padas", "शब्द", "पद"},
 }  # fmt: skip
+# A question about meaning is not a list, even with "which mantras" in it (A on #64).
+_MEANING = {
+    "mean", "means", "meaning", "meanings", "explain", "explains", "explanation", "arth",
+    "artha", "matlab", "अर्थ", "मतलब", "तात्पर्य", "भावार्थ", "आशय",
+}  # fmt: skip
 _OCCURS = {
     "occur", "occurs", "occurring", "appear", "appears", "found", "used", "comes", "aata",
     "aate", "milta", "आता", "आते", "आया", "आए", "मिलता", "मिलते", "प्रयोग",
@@ -106,10 +117,12 @@ def _kinds_in_order(words: Sequence[str]) -> list[ListKind]:
 
 
 def parse_list_request(
-    text: str, *, lookup: NameLookup | None = None, scope: str = "full"
+    text: str, *, lookup: NameLookup | None = None, scope: Scope = "full"
 ) -> ListRequest | None:
     """The kind of list the question asks for, or None. With a lookup, the name is checked too."""
     words = tokens(text)
+    if set(words) & _MEANING:
+        return None  # "What does the word X mean in these mantras?" asks for a meaning
     kinds = _kinds_in_order(words)
     if not kinds:
         return None
