@@ -80,12 +80,15 @@ class IndexPassageRow(PassageRow):
 
 
 class LookupMantraRow(_Frozen):
-    """A mantra for the exact lookup: plain text and pada, and its same-text group."""
+    """A mantra for the exact lookup: plain text, accented text and pada, and its same-text
+    group. The accented text of most Yajurveda mantras is written in another spelling than
+    the plain text, and some in another reading (#65), so it is keyed on its own."""
 
     mantra_id: str
     text: str
     pada: str
     group_id: str
+    text_accented: str = ""  # always filled from the database; empty only in an older fake
 
 
 def _in_scope(scope: Scope) -> ColumnElement[bool]:
@@ -161,7 +164,7 @@ def mantras_for_lookup(
     """Every mantra of a scope, for the exact lookup index, ordered by Veda name and reference."""
     m = lib.mantras
     stmt = (
-        select(m.c.mantra_id, m.c.text, m.c.pada, m.c.group_id)
+        select(m.c.mantra_id, m.c.text, m.c.text_accented, m.c.pada, m.c.group_id)
         .where(_in_scope(scope))
         .order_by(m.c.veda, m.c.seq)
     )
