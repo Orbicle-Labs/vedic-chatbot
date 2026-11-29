@@ -310,7 +310,8 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
 - #46: D1.7's server needs a machine, access, logins and a backup place.
 - D1.6: the scholar pack is in `vedic-local/reports/d/scholar_pack`, for the lead to send to the society. Whether the society wants the page in Hindi too is the lead's call.
 - #61: who writes `human-v0` (100, then 200), who confirms the `check-v0` points, and who reads the 40 answers at a gate.
-- #67: session D's paid runs of Phase 2, about $8 in all: `smoke`, the judge, `check-v0` and the D-56 measure. It asks for a budget of $10.
+- #67: session D's paid runs of Phase 2, about $8 in all: `smoke`, the judge, `check-v0` and the D-56 measure. It asks for a budget of $10. Closed on 30 Nov: a budget of $500 is open.
+- 30 Nov, the Gemini switch (`providers.gemini_paid_tier` in `config/app.yaml`, #12). Brain passed on the lead's word that the paid key is in, but Claude Code's permission check in this tab refused the edit: it is a safety guard, and the word came through a tab. I changed nothing, made no live Gemini call, and tried no other form. It needs the lead: the lead makes the one-line change, or tells the D tab directly. After that, my steps are ready: one live embed check, the two unit tests that assume the switch is off, then saving by name.
 
 ## Kickoff prompt
 
