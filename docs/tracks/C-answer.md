@@ -425,4 +425,12 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - 11 tests. D measures the two ways and off on the same 80 questions, with its judge. No default is changed.
 - **D measures the attribution setting** (`vedic eval run --attribution`, D's 0a47f2e): off, check and name_and_check, 80 `regression360` questions on mini each, judged, about $4 a run. Session C changes nothing in `src/vedic/answer` or `prompts` until the table is in, so the three runs use the same code.
 - **X's notes on #16 (closed):** the page needs no contract change. The mantra line at the top waits for the mantra text in the stream, after #9; X suggests `head: {mantra_id, display, text}` beside the list in the `references` event. Not urgent.
+- **D-62 (the lead): approved answers past the daily cap, by exact match only. Agreed with D, built after the freeze.**
+  - **What exact means:** `approved.exact_key(question)` is `vedic.core.text.search_key`: NFC, no hidden characters or joiners, lower case, spaces collapsed. Punctuation is not folded, so "Why?" and "Why" differ. Nothing looser.
+  - **D's part:** the store (D2.5) keeps `exact_key` of each approved question and offers `exact(key, language)` with no call. The API passes `may_pay=False` only when the cap brought `approved_only`.
+  - **C's part:** every mode tries the exact match first, with no call. A hit is served. Only with `may_pay=True` does the usual match follow (vector, then the strict check).
+- **X1.3, the "detailed answer" button (ARCHITECTURE 15.3), agreed with X:** `answer_question(..., detailed: bool = False)`. With it set, a question routed to `specific` takes the deep path; every other route keeps its own path. Without a deep path it changes nothing. Built after the freeze, with D-62's `may_pay`.
+- **A's list reader for D-58** (rows for a metre's family) is on `main` in #94. C's wiring already takes a list of rows. It is checked live after Brain's sync.
+- **#108, A's prompt `topic_list` v1 reviewed:** OK. One point before the run: the role `topic_list` has no `max_tokens`, and its reply will be about 25,000 to 30,000 output tokens before thinking. D is told. Two suggestions, not conditions: keep the subject lines' Sanskrit terms in `label_hi`, and report the records left under no topic.
+- **#107:** A's dictionary, built by rules, is on `main` (migration 0005). C2.5's word meaning can use it once a person has checked its sample sheets (#105).
 
