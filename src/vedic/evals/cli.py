@@ -84,6 +84,12 @@ def refuse(message: str) -> NoReturn:
     raise typer.Exit(2)
 
 
+def wiring_attributions() -> tuple[str, ...]:
+    from vedic.api.wiring import ATTRIBUTIONS  # builds nothing: only the names
+
+    return ATTRIBUTIONS
+
+
 def wiring_families() -> tuple[str, ...]:
     from vedic.api.wiring import FAMILIES  # builds nothing: only the names
 
@@ -239,6 +245,10 @@ def run(
         str,
         typer.Option(help="D-56's measure: off, record or mantra. Empty: config/pipeline.yaml."),
     ] = "",
+    attribution: Annotated[
+        str,
+        typer.Option(help="Session C's attribution: off, check or name_and_check. Empty: C's."),
+    ] = "",
 ) -> None:
     """Run a question set through the pipeline: a trace per question and the measures."""
     if history and invented:
@@ -247,6 +257,8 @@ def run(
         refuse("a run without the support check never goes into evals/history.csv")
     if family and family not in wiring_families():
         refuse(f"--family must be one of {', '.join(wiring_families())}")
+    if attribution and attribution not in wiring_attributions():
+        refuse(f"--attribution must be one of {', '.join(wiring_attributions())}")
     path = set_path(set_name)
     questions, part = _pick_part(path, set_name, held_out)
     if limit:
@@ -264,7 +276,11 @@ def run(
     else:
         try:
             answer = runner.live_answer(
-                pipeline, scope, support_check=support_check, family=family or None
+                pipeline,
+                scope,
+                support_check=support_check,
+                family=family or None,
+                attribution=attribution or None,
             )
         except (runner.NotReady, ValueError) as error:
             typer.echo(f"Not started: {error}.")
@@ -302,6 +318,7 @@ def run(
         invented=invented,
         support_check=support_check,
         family=family or None,
+        attribution=attribution or None,
         mode=mode,
         started=started.isoformat(),
         git=version["git"],
