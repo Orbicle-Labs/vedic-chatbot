@@ -152,6 +152,7 @@ C and D, beside the lead's tab named Brain.
   - **A's count test**, `len(PROFILES) == 5`, now checks A's five by name and order, X5.1's six by name, unique names and columns, and that no two profiles read the same work. A was told on #103. `uv run poe mine A`: 291 passed.
   - **PARKED #105:** the done-when line needs a person to mark 300 entries per profile. No person has checked any profile yet. Subodh's second column waits for A's word on #103.
 - 30 Nov, C's `answer_question(..., detailed=True)` is on `answer` (c6c47b1). The page's button needs no change. It is live when D passes the request's `detailed` field through.
+- 30 Nov, D's `/v1/ask` takes `"detailed": true` and passes it to C's pipeline. X read D's `AskRequest` and `ReportRequest`: their fields, limits and patterns match what the page sends and what the fake accepts. So "Detailed answer" and "Report this answer" both work against the real API with no change to the page.
 - 30 Nov, X7.1 is not wanted yet. D's word: draft it after X2.1 works on the real API, as `docs/COMMITTEE_GUIDE.md`, saved by name as "X7.1 for D". X5.1 waits for A's parser (A2.2). Asked on #103.
 
 #### Decided without the lead
