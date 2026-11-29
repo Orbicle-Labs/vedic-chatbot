@@ -1,0 +1,291 @@
+"""Ingest: the Excel export into the lib tables. Task A1.2.
+
+    uv run vedic lib ingest
+
+The row builders here are pure functions over sheets that `vedic.library.excel` has read.
+`run_ingest` reads the files, builds the rows and writes them with `vedic.db.lib_write`, which
+leaves a stored row alone when it has not changed. So a second run over the same export
+changes nothing. Nothing is deleted here: a fresh export is task A2.8.
+
+Every row of every work becomes a record, in every language. A row whose reference names no
+single mantra keeps its Excel row as its ID (`<work_id>|row/<excel row>|1`), has no mantra
+and gets no passages until the society resolves it.
+"""
+
+from __future__ import annotations
+
+import re
+import subprocess
+from collections import Counter
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, cast
+
+from sqlalchemy import Engine
+
+from vedic.core.config import REPO_ROOT, load_config
+from vedic.core.ids import content_hash, mantra_id, record_id
+from vedic.db import lib_write
+from vedic.library.clean import clean_cell, is_filler
+from vedic.library.excel import ExcelFile, Sheet, file_sha256, list_files, read_sheet
+from vedic.library.mantras import mantra_key
+from vedic.library.records import record_text
+from vedic.library.refs import parse_ref, ref_text, vedas_for
+from vedic.library.tables import REF_COLUMN, Tables, Veda, Work
+
+Row = dict[str, Any]
+
+VEDA_ORDER: dict[str, int] = {"rig": 0, "sama": 1, "yajur": 2, "atharva": 3}
+# Detail columns of the mantra tables, and the field each one fills.
+DETAIL_FIELDS: dict[str, str] = {
+    "Devata": "deity",
+    "Rishi": "seer",
+    "Chhanda": "metre",
+    "Chhand": "metre",
+    "Swara": "swara",
+}
+
+
+@dataclass(frozen=True)
+class Scope:
+    """The part of config/app.yaml that decides which works are searched."""
+
+    searched_languages: frozenset[str]
+    excluded_works: frozenset[str]
+
+    @classmethod
+    def from_config(cls) -> Scope:
+        scope = load_config("app")["scope"]
+        return cls(frozenset(scope["searched_languages"]), frozenset(scope["excluded_works"]))
+
+
+def display_title(work_id: str) -> str:
+    """The file name with a space before each capital that follows a small letter."""
+    return re.sub(r"(?<=[a-z])(?=[A-Z])", " ", work_id)
+
+
+def mantra_rows(veda: Veda, sheet: Sheet, tables: Tables) -> list[Row]:
+    """One row per mantra of one mantra table, in reference order, with `seq` from 1.
+
+    `group_id` is set later by `with_groups`, over all four tables.
+    """
+    names = tables.mantra_columns
+    spec = tables.mantra_tables[veda]
+    unknown = [column for column in spec.details if column not in DETAIL_FIELDS]
+    if unknown:
+        raise ValueError(f"{veda} mantra table: no field for detail columns {unknown}")
+    rows: list[Row] = []
+    seen: set[str] = set()
+    for sheet_row in sheet.rows:
+        parts = parse_ref(sheet_row.cells[REF_COLUMN])
+        if parts is None:
+            raise ValueError(f"{veda} mantra table, Excel row {sheet_row.excel_row}: no reference")
+        mid = mantra_id(veda, parts)
+        if mid in seen:
+            raise ValueError(f"{veda} mantra table, Excel row {sheet_row.excel_row}: {mid} twice")
+        seen.add(mid)
+        text = clean_cell(sheet_row.cells[names.text])
+        row: Row = {
+            "mantra_id": mid,
+            "veda": veda,
+            "ref_parts": list(parts),
+            "excel_row": sheet_row.excel_row,
+            "text": text,
+            "text_accented": clean_cell(sheet_row.cells[names.text_accented]),
+            "pada": clean_cell(sheet_row.cells[names.pada]),
+            "pada_accented": clean_cell(sheet_row.cells[names.pada_accented]),
+            "deity": None,
+            "seer": None,
+            "metre": None,
+            "swara": None,
+            "text_key": mantra_key(text),
+            "in_mini": False,
+        }
+        for column in spec.details:
+            row[DETAIL_FIELDS[column]] = clean_cell(sheet_row.cells[column]) or None
+        rows.append(row)
+    rows.sort(key=lambda row: row["ref_parts"])
+    return [{**row, "seq": seq} for seq, row in enumerate(rows, start=1)]
+
+
+def with_groups(rows: Iterable[Row]) -> list[Row]:
+    """Set `group_id`: the first mantra with the same text_key, in Veda order and then by
+    reference. A mantra whose text no other mantra shares is its own group."""
+    ordered = sorted(rows, key=lambda row: (VEDA_ORDER[row["veda"]], row["seq"]))
+    first: dict[str, str] = {}
+    out: list[Row] = []
+    for row in ordered:
+        key = row["text_key"]
+        group = first.setdefault(key, row["mantra_id"]) if key else row["mantra_id"]
+        out.append({**row, "group_id": group})
+    return out
+
+
+def work_row(work: Work, sheet: Sheet, sha256: str, scope: Scope) -> Row:
+    excluded = work.exclude_reason is not None or work.work_id in scope.excluded_works
+    return {
+        "work_id": work.work_id,
+        "veda": work.veda,
+        "lang": work.lang,
+        "files": list(work.files),
+        "file_sha256": sha256,
+        "data_rows": len(sheet.rows),
+        "display_title": display_title(work.work_id),
+        "display_author": None,
+        "status": "excluded" if excluded else "pending",
+        "exclude_reason": work.exclude_reason,
+        "searched": not excluded and work.lang in scope.searched_languages,
+    }
+
+
+def _resolve(work: Work, parts: tuple[int, ...] | None, mantra_ids: set[str]) -> str | None:
+    """The one mantra a reference names in this work, or None."""
+    if parts is None:
+        return None
+    vedas: Sequence[str] = vedas_for(parts) if work.veda == "multi" else (work.veda,)
+    hits = [f"{veda}/{ref_text(parts)}" for veda in vedas]
+    hits = [hit for hit in hits if hit in mantra_ids]
+    return hits[0] if len(hits) == 1 else None
+
+
+def record_rows(work: Work, sheet: Sheet, mantra_ids: set[str]) -> list[Row]:
+    """One row per Excel row of a work, in sheet order."""
+    occurrences: Counter[str] = Counter()
+    rows: list[Row] = []
+    for sheet_row in sheet.rows:
+        ref_cell = sheet_row.cells[REF_COLUMN]
+        mid = _resolve(work, parse_ref(ref_cell), mantra_ids)
+        flags: list[str] = []
+        if mid is None:
+            flags.append("no_single_mantra")
+            rid, occurrence = record_id(work.work_id, f"row/{sheet_row.excel_row}"), 1
+        else:
+            occurrences[mid] += 1
+            occurrence = occurrences[mid]
+            rid = record_id(work.work_id, mid, occurrence)
+            if occurrence > 1:
+                flags.append("repeated_reference")
+        record = record_text(sheet_row.cells, work)
+        text = record.text if record else ""
+        if not text and any(is_filler(sheet_row.cells[column]) for column in work.commentary):
+            flags.append("filler_only")
+        details = {
+            column: value
+            for column in work.details
+            if (value := clean_cell(sheet_row.cells[column]))
+        }
+        rows.append(
+            {
+                "record_id": rid,
+                "work_id": work.work_id,
+                "mantra_id": mid,
+                "occurrence": occurrence,
+                "excel_row": sheet_row.excel_row,
+                "ref_cell": ref_cell,
+                "text": text,
+                "text_hash": content_hash(text),
+                "details": details,
+                "flags": flags,
+            }
+        )
+    return rows
+
+
+def check_files(files: Sequence[ExcelFile], tables: Tables) -> None:
+    """The export must hold exactly the files the column map names."""
+    mantra = {f.name for f in files if f.kind == "mantra"}
+    works = {f.name: f for f in files if f.kind == "work"}
+    problems: list[str] = []
+    if mantra != set(tables.mantra_tables):
+        problems.append(f"mantra tables found {sorted(mantra)}")
+    for name in sorted(set(works) ^ set(tables.works)):
+        problems.append(f"{name}: in the export or in config/tables.yaml, not in both")
+    for name, found in works.items():
+        if name in tables.works and found.copies != tables.works[name].files:
+            problems.append(f"{name}: copies differ from config/tables.yaml")
+    if problems:
+        raise ValueError("the export does not match config/tables.yaml: " + "; ".join(problems))
+
+
+@dataclass
+class Summary:
+    run_id: int = 0
+    built: Counter[str] = field(default_factory=Counter)
+    changed: Counter[str] = field(default_factory=Counter)
+    flags: Counter[str] = field(default_factory=Counter)
+
+    def lines(self) -> list[str]:
+        out = [f"ingest run {self.run_id}"]
+        for table in ("mantras", "works", "records"):
+            built, changed = self.built[table], self.changed[table]
+            out.append(f"  {table}: {built:,} in the export, {changed:,} new or changed")
+        out.append(
+            "  record flags: " + ", ".join(f"{k} {v:,}" for k, v in sorted(self.flags.items()))
+        )
+        return out
+
+    def counts(self) -> dict[str, Any]:
+        return {"built": dict(self.built), "changed": dict(self.changed), "flags": dict(self.flags)}
+
+
+def _code_commit() -> str | None:
+    try:
+        done = subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"],
+            cwd=REPO_ROOT,
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=10,
+        )
+    except (subprocess.SubprocessError, OSError):
+        return None
+    return done.stdout.strip() or None
+
+
+def run_ingest(data_dir: Path, tables: Tables, engine: Engine, scope: Scope) -> Summary:
+    """Load the whole export. One transaction for the data; the run row records the outcome."""
+    files = list_files(data_dir)
+    check_files(files, tables)
+    hashes: Mapping[str, str] = {
+        copy: file_sha256(data_dir / copy) for found in files for copy in found.copies
+    }
+    summary = Summary()
+    with engine.begin() as conn:
+        summary.run_id = lib_write.start_run(conn, dict(hashes), _code_commit())
+    try:
+        with engine.begin() as conn:
+            mantras: list[Row] = []
+            for found in files:
+                if found.kind == "mantra":
+                    veda = cast(Veda, found.name)
+                    mantras += mantra_rows(veda, read_sheet(found.path), tables)
+            mantras = with_groups(mantras)
+            summary.built["mantras"] = len(mantras)
+            summary.changed["mantras"] = lib_write.upsert(conn, "mantras", mantras, summary.run_id)
+            known = {row["mantra_id"] for row in mantras}
+            del mantras
+
+            for found in files:
+                if found.kind != "work":
+                    continue
+                work = tables.works[found.name]
+                sheet = read_sheet(found.path)
+                row = work_row(work, sheet, hashes[found.copies[0]], scope)
+                summary.built["works"] += 1
+                summary.changed["works"] += lib_write.upsert(conn, "works", [row], summary.run_id)
+                records = record_rows(work, sheet, known)
+                summary.built["records"] += len(records)
+                for record in records:
+                    summary.flags.update(record["flags"])
+                summary.changed["records"] += lib_write.upsert(
+                    conn, "records", records, summary.run_id
+                )
+    except Exception:
+        with engine.begin() as conn:
+            lib_write.finish_run(conn, summary.run_id, "failed", summary.counts())
+        raise
+    with engine.begin() as conn:
+        lib_write.finish_run(conn, summary.run_id, "done", summary.counts())
+    return summary
