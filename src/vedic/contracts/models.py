@@ -145,6 +145,8 @@ class StageEvent(Frozen):
 class MantrasEvent(Frozen):
     type: Literal["mantras"] = "mantras"
     mantras: tuple[MantraCard, ...]
+    note: str | None = None  # such as "Selected mantras on this theme", in the visitor's language
+    total: int | None = None  # for a list answer: how many mantras match, when more are not shown
 
 
 class PointDeltaEvent(Frozen):

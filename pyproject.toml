@@ -68,6 +68,10 @@ files = ["src", "scripts"]
 mypy_path = ["scripts"]  # the scripts import each other by plain name
 plugins = ["pydantic.mypy"]
 
+[[tool.mypy.overrides]]
+module = ["bm25s", "bm25s.*"]
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"

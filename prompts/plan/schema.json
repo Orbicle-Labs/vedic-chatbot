@@ -1,0 +1,22 @@
+{
+  "type": "object",
+  "properties": {
+    "language": { "type": "string" },
+    "script": { "type": "string" },
+    "standalone_question": { "type": "string" },
+    "hindi": { "type": "string" },
+    "english": { "type": "string" },
+    "queries": { "type": "array", "items": { "type": "string" } },
+    "mantra_ids": { "type": "array", "items": { "type": "string" } },
+    "out_of_scope": { "type": "boolean" },
+    "unclear": { "type": "boolean" },
+    "clarify_question": { "type": "string" },
+    "broad": { "type": "boolean" },
+    "wording": { "type": "boolean" }
+  },
+  "required": [
+    "language", "script", "standalone_question", "hindi", "english", "queries", "mantra_ids",
+    "out_of_scope", "unclear", "clarify_question", "broad", "wording"
+  ],
+  "additionalProperties": false
+}

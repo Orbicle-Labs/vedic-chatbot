@@ -64,6 +64,7 @@ class Settings(BaseSettings):
     anthropic_api_key: SecretStr | None = None
     gemini_api_key: SecretStr | None = None
     openai_api_key: SecretStr | None = None
+    admin_token: SecretStr | None = None  # the review page
 
     pg_host: str = "127.0.0.1"
     pg_port: int = 5433
@@ -144,6 +145,14 @@ class Stream(_Strict):
     mode: Literal["points", "tokens"] = "points"
 
 
+class Links(_Strict):
+    mantra_url: str | None = None
+
+
+class Review(_Strict):
+    enabled: bool = True
+
+
 class Limits(_Strict):
     question_max_chars: int = Field(gt=0)
     turns_remembered: int = Field(ge=0)
@@ -162,9 +171,11 @@ class Logging(_Strict):
 class AppConfig(_Strict):
     scope: Scope
     spend: Spend
+    links: Links = Links()
     stream: Stream
     limits: Limits
     rate_limits: RateLimits
+    review: Review = Review()
     logging: Logging
     modes: tuple[str, ...]
 

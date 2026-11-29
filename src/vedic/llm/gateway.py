@@ -18,6 +18,7 @@ from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from typing import Any
 
 from vedic.core.config import Settings, get_settings
+from vedic.llm.cache import ResponseCache
 from vedic.llm.calllog import CallLog
 from vedic.llm.config import ModelsConfig, ModelSpec, RoleSpec
 from vedic.llm.errors import ConfigError, InvalidOutput, LLMError, ModelRefusal, SpendCapReached
@@ -43,9 +44,11 @@ class Gateway:
         daily_cap_usd: float,
         settings: Settings | None = None,
         provider_factory: Callable[[str], Provider] | None = None,
+        cache: ResponseCache | None = None,
     ) -> None:
         self.config = config
         self.daily_cap_usd = daily_cap_usd
+        self.cache = cache
         self._call_log = call_log
         self._providers: dict[str, Provider] = {}
         if provider_factory is None:
@@ -64,6 +67,7 @@ class Gateway:
         *,
         call_log: CallLog,
         daily_cap_usd: float = 1_000.0,
+        cache: ResponseCache | None = None,
     ) -> Gateway:
         """A gateway over ready-made providers, keyed by provider name. For tests."""
 
@@ -72,7 +76,13 @@ class Gateway:
                 raise ConfigError(f"no provider {name!r} given")
             return providers[name]
 
-        return cls(config, call_log=call_log, daily_cap_usd=daily_cap_usd, provider_factory=factory)
+        return cls(
+            config,
+            call_log=call_log,
+            daily_cap_usd=daily_cap_usd,
+            provider_factory=factory,
+            cache=cache,
+        )
 
     # ------------------------------------------------------------ text
 
@@ -92,15 +102,24 @@ class Gateway:
         off or malformed, SpendCapReached before spending beyond the cap.
         """
         spec, model, provider = self._text_role(role)
-        await self._check_spend()
         request = self._text_request(spec, model, system, user, schema)
         started = time.perf_counter()
-        try:
-            generation = await provider.generate(request)
-        except LLMError as error:
-            await self._record_failure(role, spec, model, started, request_id, prompt, error)
-            raise
-        await self._record_generation(role, spec, model, generation, started, request_id, prompt)
+        key = self._cache_key("generate", request)
+        cached = self._cached_generation(key)
+        if cached is not None:
+            await self._record_cached(role, spec, model, started, request_id, prompt)
+            generation = cached
+        else:
+            await self._check_spend()
+            try:
+                generation = await provider.generate(request)
+            except LLMError as error:
+                await self._record_failure(role, spec, model, started, request_id, prompt, error)
+                raise
+            await self._record_generation(
+                role, spec, model, generation, started, request_id, prompt
+            )
+            self._store_generation(key, generation)
         if generation.stop_reason == "refusal":
             raise ModelRefusal(f"role {role!r}: the model declined")
         if schema is not None and (generation.stop_reason != "end" or generation.parsed is None):
@@ -121,9 +140,15 @@ class Gateway:
         Raises ModelRefusal at the end if the model declined part way.
         """
         spec, model, provider = self._text_role(role)
-        await self._check_spend()
         request = self._text_request(spec, model, system, user, None)
         started = time.perf_counter()
+        key = self._cache_key("stream", request)
+        cached = self._cached_generation(key)
+        if cached is not None:
+            await self._record_cached(role, spec, model, started, request_id, prompt)
+            yield cached.text
+            return
+        await self._check_spend()
         final: Generation | None = None
         try:
             async for part in provider.stream(request):
@@ -144,6 +169,7 @@ class Gateway:
         if final is None:
             raise LLMError(f"role {role!r}: the stream ended without a final message")
         await self._record_generation(role, spec, model, final, started, request_id, prompt)
+        self._store_generation(key, final)
         if final.stop_reason == "refusal":
             raise ModelRefusal(f"role {role!r}: the model declined")
 
@@ -178,9 +204,19 @@ class Gateway:
         vectors: list[list[float]] = []
         for start in range(0, len(formatted), embedding.max_batch):
             batch = formatted[start : start + embedding.max_batch]
-            await self._check_spend()
             began = time.perf_counter()
             request = EmbedRequest(model_id=model.id, texts=batch, dim=embedding.dim)
+            key = (
+                ResponseCache.key("embed", model.id, {"texts": batch, "dim": embedding.dim})
+                if self.cache
+                else None
+            )
+            hit = self.cache.get(key) if self.cache and key else None
+            if hit is not None:
+                await self._record_cached(role, spec, model, began, request_id, None)
+                vectors.extend(hit["vectors"])
+                continue
+            await self._check_spend()
             try:
                 result = await provider.embed(request)
             except LLMError as error:
@@ -190,6 +226,8 @@ class Gateway:
                 role, spec, model, "ok", result.usage, began, request_id, None,
                 model_id=model.id, items=len(batch),
             )  # fmt: skip
+            if self.cache and key:
+                self.cache.put(key, {"vectors": result.vectors})
             vectors.extend(result.vectors)
         return vectors
 
@@ -206,6 +244,58 @@ class Gateway:
             "effort": spec.effort,
             "max_tokens": spec.max_tokens,
         }
+
+    def _cache_key(self, kind: str, request: TextRequest) -> str | None:
+        if self.cache is None:
+            return None
+        payload = {
+            "system": request.system,
+            "user": request.user,
+            "max_tokens": request.max_tokens,
+            "effort": request.effort,
+            "schema": dict(request.schema) if request.schema is not None else None,
+            "options": dict(request.options),
+        }
+        return ResponseCache.key(kind, request.model_id, payload)
+
+    def _cached_generation(self, key: str | None) -> Generation | None:
+        if self.cache is None or key is None:
+            return None
+        hit = self.cache.get(key)
+        if hit is None:
+            return None
+        return Generation(
+            text=hit["text"],
+            stop_reason="end",
+            usage=Usage(),
+            served_model_id=hit["served_model_id"],
+            parsed=hit.get("parsed"),
+        )
+
+    def _store_generation(self, key: str | None, generation: Generation) -> None:
+        if self.cache is None or key is None or generation.stop_reason != "end":
+            return
+        self.cache.put(
+            key,
+            {
+                "text": generation.text,
+                "served_model_id": generation.served_model_id,
+                "parsed": generation.parsed,
+            },
+        )
+
+    async def _record_cached(
+        self,
+        role: str,
+        spec: RoleSpec,
+        model: ModelSpec,
+        started: float,
+        request_id: str | None,
+        prompt: str | None,
+    ) -> None:
+        await self._record(
+            role, spec, model, "cached", Usage(), started, request_id, prompt, model_id=model.id
+        )
 
     def _provider(self, name: str) -> Provider:
         if name not in self._providers:

@@ -1,0 +1,12 @@
+{
+  "type": "object",
+  "properties": {
+    "label": {
+      "type": "string",
+      "enum": ["fully_right", "partly_right", "wrong", "declined_correctly", "declined_wrongly"]
+    },
+    "reason": { "type": "string" }
+  },
+  "required": ["label", "reason"],
+  "additionalProperties": false
+}

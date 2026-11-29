@@ -8,6 +8,11 @@ spend:
   daily_cap_usd: 40 # the gateway refuses paid calls beyond this, across all workers
   approval_above_usd: 1 # a job above this prints its estimate and waits for a yes
 
+links:
+  # The society's page for one mantra. {veda} is rig, sama, yajur or atharva; {ref} is 1/1/1;
+  # {parts} is 1-1-1. Empty until the society confirms the pattern.
+  mantra_url: null
+
 stream:
   # points: a point appears once it has passed its support check, so nothing is withdrawn.
   # tokens: text appears as it is written; each point is marked when its check is done.
@@ -20,6 +25,11 @@ limits:
 rate_limits:
   per_ip_per_minute: 6
   per_ip_per_day: 100
+
+# Who may use the review page and approve answers. The token itself is a secret:
+# VEDIC_ADMIN_TOKEN in the vedic-secrets env file.
+review:
+  enabled: true
 
 logging:
   keep_question_text_days: 90

@@ -1,0 +1,9 @@
+{
+  "type": "object",
+  "properties": {
+    "keep": { "type": "array", "items": { "type": "integer" } },
+    "can_answer": { "type": "boolean" }
+  },
+  "required": ["keep", "can_answer"],
+  "additionalProperties": false
+}

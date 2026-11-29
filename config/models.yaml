@@ -45,6 +45,9 @@ models:
     usd_cache_read: 0.01
     usd_cache_write: 0.125
     batch_discount: 0.5
+    # Short structured steps: no extended thinking, for speed (allowed at effort high or below).
+    options:
+      thinking: { type: disabled }
 
   gemini-embed:
     provider: google
@@ -62,10 +65,11 @@ models:
 # effort: low | medium | high. Each adapter maps it to its provider's setting.
 # options: provider settings for this role only. They override the model's options.
 roles:
-  plan: { model: haiku, max_tokens: 1000, effort: low }
-  select: { model: haiku, max_tokens: 800, effort: low }
+  plan: { model: haiku, max_tokens: 1500, effort: low }
+  select: { model: haiku, max_tokens: 1000, effort: low }
   approved_match: { model: haiku, max_tokens: 300, effort: low }
-  write: { model: sonnet, max_tokens: 3000, effort: medium }
-  verify: { model: sonnet, max_tokens: 400, effort: low }
-  judge: { model: sonnet, max_tokens: 2000, effort: high }
+  # max_tokens covers thinking as well as the reply.
+  write: { model: sonnet, max_tokens: 6000, effort: medium }
+  verify: { model: sonnet, max_tokens: 1500, effort: low }
+  judge: { model: sonnet, max_tokens: 3000, effort: high }
   embed: { model: gemini-embed }
