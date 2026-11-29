@@ -26,7 +26,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 
 - [x] **D0.0 Session ready.** In the tab named `D`, on the branch `answer`: `uv run poe doctor` passes, session C has answered your HELLO, and you tick this box and save it with `uv run poe save "D0.0 session ready"`. *Done when:* the box is ticked on `main`, after the laptop's first pull request.
 - [x] **D0.1 Model gateway version 0.** This is the most urgent task in the project. One call for Claude by role, one for Gemini embeddings. Model from `config/models.yaml`, prompt from `prompts/`, time limit, retries, cost logged, daily spend cap, and a recorded mode so unit tests never pay. *Done when:* one Haiku call and one embedding call run from a laptop, their cost is logged, and the code is on `main` by Wednesday evening.
-- [ ] **D0.2 CI and hooks.** The kit ships CI and three Git hooks. Prove them on both laptops. *Done when:* a pull request with a failing check cannot be merged, and on both laptops a commit that holds another session's files, a commit on `main` and a push to `main` are refused.
+- [ ] PARKED #19 **D0.2 CI and hooks.** The kit ships CI and three Git hooks. Prove them on both laptops. *Done when:* a pull request with a failing check cannot be merged, and on both laptops a commit that holds another session's files, a commit on `main` and a push to `main` are refused.
 - [ ] **D0.3 Port the scorer and map the 360 questions** to record and mantra IDs. They already carry `record_id`, `verse_id` and character positions.
 
 ## Phase 1. Platform and first measurements (26 to 30 Nov)
@@ -85,6 +85,7 @@ Holds from the lead: no live Gemini call until the key is in (issue #12). No pha
 
 - 29 Nov, #5: the gateway now refuses a text longer than the model's input limit, counted in characters, before an embed call, and refuses every live Gemini call until `providers.gemini_paid_tier` is true in `config/app.yaml`. Answers on #5.
 - 29 Nov, D1.1 first slice, for C1.2: `complete(..., documents=...)` and `stream(...)`. Each passage goes as a custom-content document, one block per sentence, with citations on. `Reply.segments` carries `Citation(passage_id, block_start, block_end, cited_text)`, with an exclusive end as in the API. The stream retries only before its first event, logs a failure mid-stream or a reader that stops early, and replays from the same recording as `complete`. One live Sonnet call (role `write_normal`, invented passages): one citation, and `cited_text` equalled our joined blocks exactly; 1,044 tokens in, 33 out, 0 thinking, $0.0024. D1.1 stays open for batch, caching, output shapes and effort.
+- 29 Nov, D0.2: on the Answer laptop the hooks are on (`core.hooksPath=.githooks`, `vedic.laptop=answer`). Five refusal tests in `tests/unit/test_one_folder.py` pass here. They run the real hook scripts in throwaway repositories, and refuse a mixed commit, a commit off the laptop's branch, a push to `main`, a guard file from a working session, and a guard file on the Data laptop. The Data laptop's run is asked for in #18. "A failing check cannot be merged" needs branch protection, which GitHub refuses on this private repo's plan (HTTP 403), so it is parked as #19.
 
 ### Decided without the lead
 
@@ -93,7 +94,8 @@ Holds from the lead: no live Gemini call until the key is in (issue #12). No pha
 
 ### Needs the lead
 
-- Nothing new yet. The Gemini key and its tier are already with the lead as issue #12.
+- The Gemini key and its tier are with the lead as issue #12.
+- #19: blocking a merge on a red check needs a paid GitHub plan (branch protection). Default meanwhile: the written landing rule, merge only when green and with `--match-head-commit`.
 
 ## Kickoff prompt
 
