@@ -18,6 +18,8 @@ from vedic.answer.script import detect_script, roman_sanskrit
 from vedic.contracts.models import Clarify, QuestionForms, Route, Understanding
 from vedic.core.text import clean_text, search_key
 from vedic.llm.gateway import Reply, complete_structured
+from vedic.search.exact import MantraTextIndex
+from vedic.search.references import parse_references
 
 ROLE = "understand"
 PROMPT = ("understand", 2)
@@ -94,6 +96,9 @@ class CodeFacts(BaseModel):
     mantra_ids: tuple[str, ...] = ()  # resolved from the references in the question
     work_ids: tuple[str, ...] = ()  # resolved from the commentator names
     sanskrit_terms: tuple[str, ...] = ()  # Roman Sanskrit in the question, in Devanagari
+    # True when the question names a mantra, a hymn or a chapter, even one that resolves to
+    # no mantra (a hymn of more than 120 mantras, or a number that does not exist).
+    references_named: bool = False
     route: Route | None = None  # set when a rule decided the route
 
     @field_validator("route")
@@ -149,7 +154,8 @@ def to_understanding(question: str, out: UnderstandOut, facts: CodeFacts) -> Und
     """Join the model's output and what code found into the contract's `Understanding`."""
     original = _nfc(question)
     route = facts.route or Route(out.route)
-    if facts.route is None and facts.mantra_ids and route in _NAMED_MANTRA_ROUTES:
+    named = bool(facts.mantra_ids) or facts.references_named
+    if facts.route is None and named and route in _NAMED_MANTRA_ROUTES:
         route = Route.REFERENCE
 
     clarify = None
@@ -194,8 +200,24 @@ ReferenceFinder = Callable[[str], References]
 
 
 def no_references(question: str) -> References:
-    """Stands in for session B's parser until it reaches `main` (issue #8)."""
+    """For tests and for a service without the mantra table: no reference is ever found."""
     return References()
+
+
+def reference_finder(index: MantraTextIndex) -> ReferenceFinder:
+    """Session B's parser and resolver as the understand step's finder (#8, #14).
+
+    The service builds the index once and hands the same instance to search (D1.2)."""
+
+    def find(question: str) -> References:
+        parsed = parse_references(question)
+        mantra_ids: dict[str, None] = {}
+        for reference in parsed:
+            mantra_ids.update(dict.fromkeys(index.resolve(reference)))
+        spans = tuple(dict.fromkeys((reference.start, reference.end) for reference in parsed))
+        return References(mantra_ids=tuple(mantra_ids), spans=spans)
+
+    return find
 
 
 def only_references(question: str, spans: tuple[tuple[int, int], ...]) -> bool:
@@ -234,8 +256,11 @@ async def understand(
         user_script=script,
         mantra_ids=found.mantra_ids,
         sanskrit_terms=tuple(term.devanagari for term in roman_sanskrit(question)),
+        references_named=bool(found.spans),
     )
-    if found.mantra_ids and only_references(question, found.spans):
+    # A question that is only references needs no model, even when nothing resolves: the
+    # decision then says the mantra was not found.
+    if only_references(question, found.spans):
         bare = Understanding(
             route=Route.REFERENCE,
             user_language=_language("", script),

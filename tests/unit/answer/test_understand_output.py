@@ -18,6 +18,7 @@ from vedic.answer.understand import (
     References,
     UnderstandOut,
     only_references,
+    reference_finder,
     to_understanding,
     understand,
     user_message,
@@ -25,6 +26,7 @@ from vedic.answer.understand import (
 from vedic.contracts.models import Route
 from vedic.llm.gateway import claude_call
 from vedic.llm.testing import register_reply, temp_gateway
+from vedic.search.exact import MantraText, MantraTextIndex
 
 ROOT = Path(__file__).resolve().parents[3]
 SCHEMA = ROOT / "prompts" / "understand" / "schema.json"
@@ -255,3 +257,38 @@ def test_prompt_v2_keeps_every_rewrite_line_of_v1() -> None:
     v1 = (folder / "v1.md").read_text(encoding="utf-8").splitlines()
     v2 = (folder / "v2.md").read_text(encoding="utf-8")
     assert [line for line in v1[2:] if line.strip() and line not in v2] == []
+
+
+# Session B's parser and resolver as the finder, on an invented mantra table.
+
+
+def invented_index() -> MantraTextIndex:
+    rows = [
+        MantraText(mantra_id="rig/1/1/1", text="कल्पित पद एक", pada="कल्पित पद एक"),
+        MantraText(mantra_id="rig/1/1/2", text="कल्पित पद दो", pada="कल्पित पद दो"),
+    ]
+    return MantraTextIndex(rows)
+
+
+def test_the_finder_resolves_references_and_keeps_their_spans() -> None:
+    find = reference_finder(invented_index())
+    found = find("What does Rigveda 1.1.2 say about the lamp?")
+    assert found.mantra_ids == ("rig/1/1/2",)
+    (span,) = found.spans
+    assert "What does Rigveda 1.1.2 say about the lamp?"[span[0] : span[1]].startswith("Rigveda")
+    assert find("why is the fire a messenger") == References()
+
+
+async def test_a_bare_reference_that_resolves_to_nothing_still_routes_to_reference(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    temp_gateway(tmp_path, monkeypatch.setenv)  # nothing registered: a call would fail
+    result = await understand("Rigveda 9.99.9", find_references=reference_finder(invented_index()))
+    assert result.reply is None
+    assert result.understanding.route is Route.REFERENCE
+    assert result.understanding.mantra_ids == []
+
+
+def test_a_named_mantra_that_resolves_to_nothing_still_means_the_reference_route() -> None:
+    facts = CodeFacts(user_script="Latn", references_named=True)
+    assert to_understanding(QUESTION, out(), facts).route is Route.REFERENCE

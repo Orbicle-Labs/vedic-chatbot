@@ -40,13 +40,14 @@ def passage(passage_id: str, text: str) -> Passage:
         ("एक पद ॥१॥ दूसरा पद ॥ २ ॥ अन्त", ("एक पद ॥१॥ ", "दूसरा पद ॥ २ ॥ ", "अन्त")),
         ("The lamp burns. Is it lit? Yes!", ("The lamp burns. ", "Is it lit? ", "Yes!")),
         (
-            "See verse 1.1.1 and S. Rao on it. Then more.",
-            ("See verse 1.1.1 and S. Rao on it. ", "Then more."),
+            "See verse 1.1.1 and its notes. Then more.",
+            ("See verse 1.1.1 and its notes. ", "Then more."),
         ),
+        ("Item 3. stays whole", ("Item 3. stays whole",)),  # a list number is no end
         ("line one\nline two", ("line one\n", "line two")),
         ("no end at all", ("no end at all",)),
         ("ends with space. ", ("ends with space. ",)),
-        ('He said "go." Then left.', ('He said "go." ', "Then left.")),
+        ("  leading space. Next.", ("  leading space. ", "Next.")),
     ],
 )
 def test_a_passage_is_cut_into_sentences_that_join_back_exactly(

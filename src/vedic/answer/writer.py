@@ -16,6 +16,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict
 
 from vedic.contracts.models import Citation, Passage, Sentence
+from vedic.library.sentences import sentence_spans
 from vedic.llm import Citation as CitedBlocks
 from vedic.llm import Document, Reply, stream
 
@@ -25,10 +26,11 @@ PROMPT = ("write_normal", 2)
 NOT_IN_PASSAGES = "NOT_IN_PASSAGES"
 PARTLY_IN_PASSAGES = "PARTLY_IN_PASSAGES"
 
-# Where a sentence ends: a danda or double danda (with a verse number between two of them),
-# a question or exclamation mark, a full stop before a space (not after a digit or a capital,
-# so "1.1.1" and initials hold together), or a line break. Closing quotes and the spaces after
-# the end stay with the sentence, so the blocks joined give back the text exactly.
+# Where a sentence of the written answer ends: a danda or double danda (with a verse number
+# between two of them), a question or exclamation mark, a full stop before a space (not after
+# a digit or a capital, so "1.1.1" and initials hold together), or a line break. Closing
+# quotes and the spaces after the end stay with the sentence. Passages are cut by C2's rule
+# instead (split_sentences), because the library's sections use it too.
 _END = re.compile(
     r"""
     (?:
@@ -45,20 +47,17 @@ _END = re.compile(
 
 
 def split_sentences(text: str) -> tuple[str, ...]:
-    """The sentences of a passage, as blocks for the model. `"".join(blocks) == text`."""
-    blocks: list[str] = []
-    start = 0
-    for match in _END.finditer(text):
-        piece = text[start : match.end()]
-        if piece.strip():
-            blocks.append(piece)
-            start = match.end()
-    rest = text[start:]
-    if rest.strip() or not blocks:
-        blocks.append(rest)
-    else:
-        blocks[-1] += rest
-    return tuple(blocks)
+    """The sentences of a passage, as blocks for the model. `"".join(blocks) == text`.
+
+    The sentence ends are C2's measured rule, as session A ported it for the library
+    (`vedic.library.sentences`). Each block runs from its sentence to the next one, so the
+    spaces after a sentence stay with it and the blocks join back into the passage."""
+    spans = sentence_spans(text)
+    if not spans:
+        return (text,)
+    starts = [0, *(start for start, _ in spans[1:])]
+    ends = [*starts[1:], len(text)]
+    return tuple(text[start:end] for start, end in zip(starts, ends, strict=True))
 
 
 def documents_for(
