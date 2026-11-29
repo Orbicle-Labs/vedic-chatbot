@@ -55,7 +55,7 @@ Added by `PHASE-START 3` from the tab `Brain`, after the lead's decision on the 
 
 - [x] **C3.8 Father and children (D-56).** After the selector's pick, code adds the other passages of each selected passage's record, in order, within a limit, before the writer reads. The family is `record` by default; a second value `mantra` takes every commentator on the mantra. The two settings go in B's `config/pipeline.yaml`, names agreed with B; C's defaults hold until then. Every shown sentence still passes the exact-quote and support checks. *Done when:* a test shows that a selected middle passage brings its brothers in order and stops at the limit, and one live question that hits a long record answers with every shown sentence exact.
 - [x] **C3.9 A sentence that names a mantra it does not cite is dropped (D-54).** A code check. *Done when:* a test holds it.
-- [ ] **C3.10 A decline carries the related mantras (D-54).** *Done when:* a test holds it.
+- [x] **C3.10 A decline carries the related mantras (D-54).** *Done when:* a test holds it.
 - [ ] **C3.11 The list route (D-54).** Mantras by deity, by seer, by metre, and where a word occurs, answered from session A's read functions with no model call: a count, references built from IDs, fixed texts. Built on a fake until A's functions are on `main`. Who notices such a question is agreed with B. Session X is told the events. *Done when:* tests hold it, and D's `exact-v0` can run the list route.
 - [ ] **C3.12 ARCHITECTURE in line** with C3.8 to C3.11: the read step and the list route. A shared file: HEADS-UP first, saved by name.
 - [ ] **C3.1 Planner.** One Sonnet call: up to five sub-questions, and topics chosen from a shortlist.
@@ -270,8 +270,18 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
 
 - **C3.9 done.** `checks.cites_what_it_names`: the reference finder runs on each written sentence. A mantra it names must be the mantra of a cited passage, or be named in a cited text, or the sentence is dropped. The code checks now run in one place (`source`, `quote`, `language`, `uncited_mantra`, `support`). A sentence that code drops is not sent to the support check, so it is not paid for. The ask-log record counts the drops by check in `dropped`. 8 tests.
 
+- **C3.10 done.** A "not found" after search now carries up to 5 related mantras:
+  - a `references` event with only `related`, then `done` with `related_mantra_ids`;
+  - the fixed text `not_found_related` ("... These mantras may be related to it."), in English and both scripts of Hindi.
+
+  With nothing related, the plain `not_found` stays. 3 tests changed or added.
+- **C3.11, the contracts turn #58:** `Route.LIST` is on `answer` (4c0e2f1), with OKs from B and D. `list` is a route that code decides, like `reference`.
+
 #### Decided without the lead (Phase 3)
 
 - **C3.8: brothers are added nearest first, ring by ring across all selected passages.** B proposed brothers in record order (#59). Nearest first keeps the context next to the selected piece when a long record does not fit. A brother that does not fit closes its side, so a far piece is never read without the near one. Told to B on #59.
 - **C3.8: the reading limit counts characters (16,000), the selected passages first and never cut**, as B proposed: the token ratio of Devanagari is not measured yet.
 - **C3.9: a hymn reference counts as cited when one of its mantras is cited, and a reference that resolves to no mantra is left alone.** As `rebuild` does. A mantra named inside a cited text (the commentator's own cross-reference) also counts as cited. The finder now gives the mantras of each reference separately (`References.groups`).
+- **C3.10: where the related mantras come from.** When the selector says the pool cannot answer, they are the pool's first mantras, best first. When every written sentence was dropped, they are the selected passages' mantras. A mantra the question named is never offered, because the user knows it already. At most 5, as in `rebuild`.
+- **C3.10: the Hindi of `not_found_related` is a draft**, like the other fixed texts. The society checks it.
+

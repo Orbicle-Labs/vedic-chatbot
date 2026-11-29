@@ -11,7 +11,7 @@ from __future__ import annotations
 import asyncio
 import time
 from collections import Counter, deque
-from collections.abc import AsyncIterator, Callable, Mapping, Sequence
+from collections.abc import AsyncIterator, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -220,6 +220,27 @@ class _Run:
             record=self.record(decision, shown, references),
         )
 
+    def declined(self, related_ids: Sequence[str]) -> list[Event]:
+        """Not found. With related mantras (D-54), the reply says so, and a `references` event
+        carries them before `done`, so the page lists them under the reply."""
+        if not related_ids:
+            return [self.done(Decision.DECLINED, "not_found")]
+        related = mantra_references(related_ids, script=self.script)
+        return [
+            Event(kind="references", related=tuple(related)),
+            self.done(Decision.DECLINED, "not_found_related", related=related),
+        ]
+
+
+RELATED_SHOWN = 5  # mantras offered with a decline
+
+
+def _related(mantra_ids: Iterable[str], u: Understanding) -> list[str]:
+    """The first mantras of what search found or the selector kept, each once, best first.
+    Mantras the question named are left out: the user knows them already."""
+    named = set(u.mantra_ids)
+    return [m for m in dict.fromkeys(mantra_ids) if m not in named][:RELATED_SHOWN]
+
 
 def _works(sentence: Sentence, passages: Mapping[str, Passage]) -> tuple[str, ...]:
     """The works a sentence cites, in order, each once. The page starts a new commentator
@@ -372,7 +393,9 @@ async def _answer(run: _Run, services: Services, earlier: Sequence[Turn]) -> Asy
     run.candidate_ids = tuple(pool)
     run.selected_ids = tuple(passage.passage_id for passage in selected)
     if not selection.can_answer or not selected:
-        yield run.done(Decision.DECLINED, "not_found")
+        # D-54: the mantras search found nearest are offered as related, best first.
+        for event in run.declined(_related((c.passage.mantra_id for c in candidates), u)):
+            yield event
         return
 
     # Father and children (D-56): the writer reads each selected passage's family too.
@@ -449,7 +472,8 @@ async def _answer(run: _Run, services: Services, earlier: Sequence[Turn]) -> Asy
         also=lambda sentence: rules.dropped_by(sentence) is None,
     )
     if outcome.decision is Decision.DECLINED:
-        yield run.done(Decision.DECLINED, "not_found")
+        for event in run.declined(_related((p.mantra_id for p in selected), u)):
+            yield event
         return
     built = build_references(outcome.kept, by_id, works, script=u.user_script)
     cited = {ref.mantra_id for ref in built.references}
