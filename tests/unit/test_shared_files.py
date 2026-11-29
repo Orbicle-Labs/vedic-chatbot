@@ -81,17 +81,30 @@ def test_shared_claude_code_settings_keep_their_guards() -> None:
             assert f"{shell}({sweeping})" in deny
         for destructive in ("git stash*", "git clean*", "git rebase*", "git reset --hard*"):
             assert f"{shell}({destructive})" in deny
-        for needs_a_yes in ("uv run vedic gen *", "uv run poe fmt", "uv sync", "git switch *"):
+        for needs_a_yes in ("uv run poe fmt", "uv sync", "uv add *", "git switch *", "ssh *"):
             assert f"{shell}({needs_a_yes})" in ask
+        for undoes in ("uv run alembic downgrade *", "uv run poe down", "git merge *"):
+            assert f"{shell}({undoes})" in ask
         for routine in ("uv run poe save *", "uv run poe mine *", "uv run poe status"):
             assert f"{shell}({routine})" in allow
         # phase mode: the lead tab lands the laptop's work, in one exact form only
-        for landing in ("uv run poe sync", "gh pr create *"):
+        for landing in ("uv run poe sync", "uv run poe sync --abort", "gh pr create *"):
             assert f"{shell}({landing})" in allow
         assert f"{shell}(gh pr merge * --merge --match-head-commit *)" in allow
         assert f"{shell}(gh pr merge *)" not in allow
         for never in ("gh pr merge * --squash*", "gh pr merge * --delete-branch*"):
             assert f"{shell}({never})" in deny
+        # A paid run needs the lead's yes: a click in manual mode, or the budget in the phase
+        # prompt. So the three paid groups are never on the allow list. They are not on the ask
+        # list either, because a prompt would freeze a tab that runs inside the budget.
+        for paid in ("gen", "embed", "eval"):
+            for rule in allow | ask:
+                assert f"vedic {paid}" not in rule
+        # A tab in Auto mode stands still at a prompt. What a phase needs must not ask.
+        for unattended in ("uv run poe up", "git commit --no-edit", "uv run poe migrate"):
+            assert f"{shell}({unattended})" in allow
+        assert f"{shell}(uv run alembic upgrade head --sql)" in allow
+        assert f"{shell}(uv run alembic *)" not in ask  # it would win over the allow rule above
     assert not (deny & allow) and not (ask & allow) and not (deny & ask)
     assert settings["isolatePeerMachines"] is True
     assert rules["additionalDirectories"] == ["../vedic-local"]
