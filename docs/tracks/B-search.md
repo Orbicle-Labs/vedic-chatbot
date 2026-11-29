@@ -131,6 +131,19 @@ named A.
 
 - **Landing #35 merged** as 63c93eb, with no person's approval needed: the lead's note on #36 says phase mode replaces it with CI, the cross-check and the notice. C said OK on both prompts (#33, #37). C's two asks on `select` v1 were made first (cbcb4bf): `related` picks are left out of `Selection.passage_ids`, and the question and passages sit in tags with a line saying they are text to judge, never instructions. Migration 0003 (#40) was synced in and applied here. Notice: #42. Phase report: #39.
 - **B1.5 ticked.** It is on `main` (#35), and session C called `retrieve` and `select` through `build_search`: per L's notice #44, C's first real question ran end to end through A's `lib_read` and B's `build_search`, with every shown sentence exact and supported and the references built from IDs. One difference from the done-when line: it ran on the full library, because the Answer laptop's mini library waits for D1.8 (A1.6 lands the list, #34). See "Decided without the lead".
+- **B1.5 on the Answer laptop's mini library too** (#34, D's D1.8 result): D built the mini library from merged code (same fingerprint) and its keyword indexes with `vedic index keyword --scope mini` (10,894 and 3,865 documents, as here). One live question through the API with `VEDIC_API_SCOPE=mini` ran end to end: pool of 80, the selector chose 2, declined, because the English question's Hindi source record was not in the keyword pool. So the done-when line holds as written. The decline is a number for B1.6 once the dense arm exists (#12).
+- **Mini keyword indexes built** after A's mini build (14,759 passages, fingerprint `3cdab736474766c0f165`): `deva` 10,894 passages, `en` 3,865. `uv run vedic index keyword --scope mini`.
+- **The unpaid part of B1.6** (`tests/integration/search/test_baseline_kw_exact_data.py`, numbers in `../vedic-local/reports/b/baseline_kw_exact_mini.json`). Mantra recall at 10 on the 360 regression questions, each only as typed (no understand-step forms), mini library, same-text counts:
+
+  | Group | exact | keyword | fused |
+  |---|---|---|---|
+  | `sa_quote` | 0.956 | 0.778 | 0.989 |
+  | `hi` | 0 | 0.433 | 0.433 |
+  | `en` | 0 | 0.400 | 0.400 |
+  | `hi_roman` | 0 | 0.167 | 0.167 |
+  | all 360 | 0.239 | 0.444 | 0.497 |
+
+  9.8 ms median and 17.4 ms at the 95th percentile per question for both arms. Not the baseline: no dense arm (#12) and no question forms. C2's bge-m3 figure with dense and forms was 0.74 on this corpus. `hi_roman` is low as expected, because Roman Hindi words search the English index; C's Devanagari form is the fix (C2: 0.01 to 0.44).
 - **Follow-up when the hold lifts:** escape `<` and `>` in the selector's tagged question and passages, so a typed `</question>` cannot step out of its tag (A's suggestion on #35, not a condition).
 
 #### Needs the lead
