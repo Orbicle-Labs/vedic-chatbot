@@ -13,6 +13,7 @@ KNOWN = {
     "yajur/40/1",
     "sama/1245",
     "atharva/8/10/4/15",
+    "atharva/1/16/0/3",
 }
 
 
@@ -28,6 +29,11 @@ def test_references_in_common_styles_are_found() -> None:
     assert refs("Yajurveda 40.1") == [("yajur/40/1",)]
     assert refs("samaveda 1245 meaning") == [("sama/1245",)]
     assert refs("atharva 8.10.4.15") == [("atharva/8/10/4/15",)]
+
+
+def test_an_atharva_reference_without_its_zero_paryaya_is_found() -> None:
+    assert refs("AV 1.16.3") == [("atharva/1/16/0/3",)]
+    assert refs("1.16.3 ka arth") == [("atharva/1/16/0/3",)]
 
 
 def test_a_named_mantra_that_does_not_exist_is_missing() -> None:

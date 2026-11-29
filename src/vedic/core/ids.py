@@ -26,8 +26,11 @@ def mantra_id(veda: str, parts: Sequence[int]) -> str:
         raise ValueError(f"unknown veda: {veda!r}")
     if len(parts) not in REF_PARTS[veda]:
         raise ValueError(f"{veda} reference needs {REF_PARTS[veda]} parts, got {len(parts)}")
-    if any(part < 1 for part in parts):
-        raise ValueError("reference parts start at 1")
+    for position, part in enumerate(parts):
+        # An Atharvaveda paryaya may be 0 in the export (18 mantras, such as 1/16/0/3).
+        lowest = 0 if (veda == "atharva" and len(parts) == 4 and position == 2) else 1
+        if part < lowest:
+            raise ValueError(f"reference part {position + 1} must be at least {lowest}")
     return "/".join([veda, *(str(part) for part in parts)])
 
 

@@ -22,7 +22,7 @@ No library text appears in this repo: not in code, tests, prompts, commit messag
 
 - **155 Excel files**, one sheet each, 236,866 rows: 20,380 mantras and 216,486 commentary rows.
 - **Mantras:** Rigveda 10,552, Samaveda 1,875, Yajurveda 1,976, Atharvaveda 5,977. Each row has the reference, the mantra with and without accents, the pada text with and without accents, and deity, seer and metre (and swara for Rig and Atharva).
-- **References:** Rig `mandala/sukta/mantra`, Sama `number`, Yajur `adhyaya/mantra`, Atharva `kanda/sukta/mantra` or `kanda/sukta/paryaya/mantra`. Our ids prefix the Veda: `rig/1/1/1`.
+- **References:** Rig `mandala/sukta/mantra`, Sama `number`, Yajur `adhyaya/mantra`, Atharva `kanda/sukta/mantra` or `kanda/sukta/paryaya/mantra`. Our ids prefix the Veda: `rig/1/1/1`. 18 Atharvaveda mantras are stored with paryaya 0 (such as `1/16/0/3`); a question that writes `AV 1.16.3` finds them.
 - **Commentary works:** one file is one work, named after the work and ending in its language (`...Hindi`, `...Sanskrit`, `...English`, and seven others).
 - **Anthologies:** 20 works are copied, identical, into 2 to 4 Veda folders. Loaded once, that leaves **107 works and 208,521 commentary rows**. A row's Veda comes from its reference.
 

@@ -13,6 +13,9 @@ def test_mantra_ids() -> None:
     assert mantra_id("sama", [1245]) == "sama/1245"
     assert mantra_id("atharva", [8, 10, 4, 15]) == "atharva/8/10/4/15"
     assert parse_mantra_id("yajur/40/1") == ("yajur", (40, 1))
+    assert mantra_id("atharva", [1, 16, 0, 3]) == "atharva/1/16/0/3"  # paryaya 0 exists
+    with pytest.raises(ValueError):
+        mantra_id("atharva", [1, 0, 3])  # only the paryaya may be 0
     for veda, parts in (("rig", [1, 1]), ("veda", [1]), ("yajur", [0, 1])):
         with pytest.raises(ValueError):
             mantra_id(veda, parts)

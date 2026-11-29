@@ -104,3 +104,11 @@ async def test_bad_json_in_a_structured_reply_is_an_error() -> None:
 def test_a_missing_key_names_the_setting_and_no_value() -> None:
     with pytest.raises(MissingKeyError, match="VEDIC_ANTHROPIC_API_KEY"):
         build_provider("anthropic", ProviderSpec(api_key_setting="anthropic_api_key"), Settings())
+
+
+def test_each_text_goes_in_its_own_content_so_each_gets_a_vector() -> None:
+    from vedic.llm.providers.google import build_contents
+
+    contents = build_contents(["first", "second"])
+    assert len(contents) == 2
+    assert [c.parts[0].text for c in contents if c.parts] == ["first", "second"]

@@ -84,11 +84,10 @@ def find_references(question: str, exists: Callable[[str], bool]) -> list[RefMat
         if not numbers:
             continue
         parts = [int(n) for n in re.findall(r"\d+", numbers.group(1))]
-        candidate = _fit(veda, parts)
-        used = candidate[0].count("/") if candidate else len(parts)
+        candidates, used = _fit(veda, parts)
         span_end = alias.end() + _span_length(text[alias.end() :], used)
         consumed.append((alias.start(), span_end))
-        found = tuple(m for m in candidate if exists(m))
+        found: tuple[str, ...] = next(((m,) for m in candidates if exists(m)), ())
         matches.append(RefMatch(text[alias.start() : span_end].strip(), found, veda))
 
     for bare in _BARE.finditer(text):
@@ -96,21 +95,29 @@ def find_references(question: str, exists: Callable[[str], bool]) -> list[RefMat
             continue
         parts = [int(n) for n in re.split(r"[.:/]", bare.group(1))]
         found = tuple(
-            f"{veda}/{'/'.join(map(str, parts))}"
+            first
             for veda in VEDAS
-            if len(parts) in REF_PARTS[veda] and exists(f"{veda}/{'/'.join(map(str, parts))}")
+            if len(parts) in REF_PARTS[veda]
+            for first in [next((m for m in _fit(veda, parts)[0] if exists(m)), None)]
+            if first is not None
         )
         if found:
             matches.append(RefMatch(bare.group(1), found))
     return matches
 
 
-def _fit(veda: str, parts: list[int]) -> tuple[str, ...]:
-    """Ids the numbers could mean in this Veda. Extra trailing numbers are dropped."""
+def _fit(veda: str, parts: list[int]) -> tuple[tuple[str, ...], int]:
+    """Ids the numbers could mean in this Veda, in order of preference, and how many of the
+    numbers they use. Extra trailing numbers are left out. An Atharvaveda reference written
+    with three numbers may also be a mantra stored with paryaya 0 (1.16.3 -> 1/16/0/3)."""
     for count in sorted(REF_PARTS[veda], reverse=True):
-        if len(parts) >= count and all(part >= 1 for part in parts[:count]):
-            return (f"{veda}/{'/'.join(str(part) for part in parts[:count])}",)
-    return ()
+        if len(parts) >= count:
+            head = [str(part) for part in parts[:count]]
+            ids = [f"{veda}/{'/'.join(head)}"]
+            if veda == "atharva" and count == 3:
+                ids.append(f"atharva/{head[0]}/{head[1]}/0/{head[2]}")
+            return tuple(ids), count
+    return (), len(parts)
 
 
 def _span_length(tail: str, numbers: int) -> int:
