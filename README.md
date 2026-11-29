@@ -31,6 +31,10 @@ uv run poe up              # local Postgres with pgvector, in Docker
 uv run poe migrate         # create the tables
 uv run vedic lib build     # load the Excel export (no model cost)
 uv run vedic lib check     # print the library counts
+uv run vedic index build   # keyword indexes and lookups (no model cost)
+uv run vedic embed run     # vectors for search (paid: prints the cost and asks first)
+uv run vedic ask "..."     # one question in the terminal
+uv run poe api             # the API and the chat page on http://127.0.0.1:8000
 uv run poe check           # format, lint, types, unit tests, repo guard
 ```
 

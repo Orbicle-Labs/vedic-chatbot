@@ -24,7 +24,10 @@ Setup, daily commands, coding standards and the common changes: a migration, a p
    uv run poe up
    uv run poe migrate
    uv run vedic lib build
+   uv run vedic index build
    ```
+
+   `docs/PLAN.md` ("First run on real data") lists the next steps and what each costs.
 
 ## Daily commands
 
@@ -37,7 +40,9 @@ Setup, daily commands, coding standards and the common changes: a migration, a p
 | `uv run poe up` / `uv run poe down` | Local Postgres with pgvector in Docker; data stays in a named volume |
 | `uv run poe migrate` | Apply migrations |
 | `uv run poe api` | The API on `http://127.0.0.1:8000`, reloading on change |
-| `uv run vedic --help` | Every command: `lib`, `llm`, `embed`, `index`, `ask`, `eval`, `infra` |
+| `uv run vedic --help` | Every command: `lib`, `index`, `embed`, `ask`, `eval`, `llm`, `infra` |
+| `uv run vedic ask "..." --trace` | One question in the terminal, then what each stage did |
+| `uv run vedic eval exact` / `search` / `run` | exact-v0, search recall, answer runs (see EVALUATION.md) |
 | `uv run pytest -m data` | Tests that need the built library (never in CI) |
 | `uv run pytest -m paid` | Tests that call a model (never in CI; ask before running) |
 

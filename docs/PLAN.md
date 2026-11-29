@@ -57,13 +57,30 @@ Each milestone ends with a gate. Work stops at each gate and the numbers are sho
 
 | | Dates | Model spend cap | Status |
 |---|---|---|---|
-| M0 Reset, gateway, two spikes | 29 to 30 Nov | $5 | Code done; spikes not run |
-| M1 Library and exact answers | 1 to 2 Dec | none | Loader written; not yet run on the export |
-| M2 Search and a thin streamed answer | 3 to 5 Dec | $30 in total so far | |
-| M3 Selection, checking, first real numbers | 6 to 8 Dec | $70 | |
-| M4 Product | 9 to 11 Dec | $80 for M4 and M5 | |
+| M0 Reset, gateway, two spikes | 29 to 30 Nov | $5 | Code written and unit-tested; spikes not run |
+| M1 Library and exact answers | 1 to 2 Dec | none | Code written and unit-tested; not yet run on the export |
+| M2 Search and a thin streamed answer | 3 to 5 Dec | $30 in total so far | Code written and unit-tested |
+| M3 Selection, checking, first real numbers | 6 to 8 Dec | $70 | Code written and unit-tested; question sets needed |
+| M4 Product | 9 to 11 Dec | $80 for M4 and M5 | API, event stream, chat page and review endpoints written; review page and deployment to do |
 | M5 Quality | 12 to 13 Dec | (with M4) | |
 | M6 Freeze and demo | 14 to 16 Dec | $15 | |
+
+### First run on real data
+
+The code for M0 to M4 exists and passes its unit tests on invented data; none of it has run on the export or called a model yet. The first run, in order, with the cost of each step:
+
+| Step | Command | Cost |
+|---|---|---|
+| 1. Services and tables | `uv run poe up`, `uv run poe migrate`, `uv run poe doctor` | none |
+| 2. Library (M1 gate) | `uv run vedic lib build`, `uv run vedic lib check`; compare with DATA.md | none |
+| 3. Indexes and exact answers | `uv run vedic index build`, `uv run vedic eval exact` | none |
+| 4. Keyword baseline | `uv run vedic eval search --setup keyword` (expect about 0.38 at 10) | none |
+| 5. Gateway | `uv run vedic llm ping` | under $0.01 |
+| 6. Spike A: the writer on real passages | `uv run vedic ask --keyword-only --trace "..."` on 20 questions | about $1.50 |
+| 7. Spike B and the pilot embedding | `uv run vedic embed run --pilot 1000` | about $1 |
+| 8. Pilot search numbers | `uv run vedic eval search --setup fused-plan` (on the pilot mantras) | about $0.15 |
+| 9. Full embedding, on a yes | `uv run vedic embed run` | about $10 to $20 |
+| 10. M2 gate | `uv run vedic eval search --setup fused-plan`, then 40 answers read by the team | about $3 |
 
 ### M0. Reset, gateway, two spikes
 
