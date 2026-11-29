@@ -1,15 +1,16 @@
-"""The question log: one row per answered question, enough to replay it (rule 11).
+"""The question log file: the fallback for ops.ask_log (vedic.ops.audit).
 
-It stands in for the table ops.ask_log until task D1.3: one JSON line per question in
-../vedic-local/work/ops/ask_log.jsonl, written in one write as the call log is. The row holds
-the question and the answer, so it lives outside Git and is kept as config/app.yaml says
-(`logging.keep_question_text_days`).
+When the database cannot take a question's row, the row goes here instead, as one JSON line
+in ../vedic-local/work/ops/ask_log.jsonl, written in one write as the call log is. The row
+holds the question, so it lives outside Git and is kept as config/app.yaml says
+(`logging.keep_question_text_days`). Unit tests use it in place of the database.
 """
 
 from __future__ import annotations
 
 import json
 import os
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -26,14 +27,25 @@ def ask_log_path() -> Path:
     return Path(override) if override else get_settings().work_dir / "ops" / "ask_log.jsonl"
 
 
-def append(request_id: str, session_id: str, record: Any, path: Path | None = None) -> None:
+def _plain(value: Any) -> Any:
+    return value.model_dump(mode="json") if isinstance(value, BaseModel) else dict(value)
+
+
+def append(
+    request_id: str,
+    session_id: str,
+    record: Any,
+    path: Path | None = None,
+    *,
+    earlier: Sequence[Any] = (),
+) -> None:
     """Write one row. `record` is the pipeline's audit record, a Pydantic model or a dict."""
-    body = record.model_dump(mode="json") if isinstance(record, BaseModel) else dict(record)
     row = {
         "ts": ledger.now_utc().isoformat(timespec="milliseconds"),
         "request_id": request_id,
         "session_id": session_id,
-        "record": body,
+        "earlier": [_plain(turn) for turn in earlier],
+        "record": _plain(record),
     }
     target = path or ask_log_path()
     target.parent.mkdir(parents=True, exist_ok=True)

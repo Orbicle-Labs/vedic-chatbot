@@ -28,7 +28,7 @@ from vedic import __version__
 from vedic.answer.understand import Turn
 from vedic.api.sessions import SessionTurns
 from vedic.api.stream import client_event, safe_error, sse
-from vedic.ops import asklog
+from vedic.ops.audit import record_question
 
 log = structlog.get_logger("vedic.api")
 
@@ -40,6 +40,8 @@ Pipeline = Callable[[str, str, Sequence[Turn]], AsyncIterator[Any]]
 app = FastAPI(title="Vedic chatbot", version=__version__)
 app.state.pipeline = None
 app.state.turns = SessionTurns()
+# (request_id, session_id, earlier turns, record): ops.ask_log, with the file as fallback
+app.state.audit = record_question
 
 
 class AskRequest(BaseModel):
@@ -82,7 +84,7 @@ async def ask(request: Request, body: AskRequest | None = None) -> JSONResponse 
                 if kind in ("done", "error"):
                     record = getattr(event, "record", None)
                     if record is not None:  # every answer writes an audit row (rule 11)
-                        asklog.append(request_id, session_id, record)
+                        request.app.state.audit(request_id, session_id, earlier, record)
                 if kind == "sentence" and event.sentence is not None:
                     shown.append(event.sentence.text)
                 elif kind == "clarify" and event.clarify is not None:

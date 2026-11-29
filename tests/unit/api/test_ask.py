@@ -13,6 +13,8 @@ from fastapi.testclient import TestClient
 from vedic.api import demo
 from vedic.api.app import app
 from vedic.api.stream import ClientEvent
+from vedic.ops import asklog
+from vedic.ops.audit import record_question
 
 
 @pytest.fixture
@@ -30,8 +32,13 @@ def wire() -> Iterator[Any]:
         app.state.pipeline = pipeline
         return TestClient(app)
 
+    # Unit tests write the audit row to the file (VEDIC_ASK_LOG), never to the database.
+    app.state.audit = lambda request_id, session_id, earlier, record: asklog.append(
+        request_id, session_id, record, earlier=earlier
+    )
     yield set_pipeline
     app.state.pipeline = None
+    app.state.audit = record_question
 
 
 @pytest.fixture
