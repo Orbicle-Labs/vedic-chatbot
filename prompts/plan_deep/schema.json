@@ -1,0 +1,40 @@
+{
+  "$defs": {
+    "SubQuestionOut": {
+      "type": "object",
+      "properties": {
+        "english": {
+          "type": "string"
+        },
+        "devanagari": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "english",
+        "devanagari"
+      ]
+    }
+  },
+  "type": "object",
+  "properties": {
+    "sub_questions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/SubQuestionOut"
+      }
+    },
+    "topics": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "sub_questions",
+    "topics"
+  ]
+}

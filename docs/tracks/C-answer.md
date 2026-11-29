@@ -58,7 +58,7 @@ Added by `PHASE-START 3` from the tab `Brain`, after the lead's decision on the 
 - [x] **C3.10 A decline carries the related mantras (D-54).** *Done when:* a test holds it.
 - [ ] **C3.11 The list route (D-54).** Mantras by deity, by seer, by metre, and where a word occurs, answered from session A's read functions with no model call: a count, references built from IDs, fixed texts. Built on a fake until A's functions are on `main`. Who notices such a question is agreed with B. Session X is told the events. *Done when:* tests hold it, and D's `exact-v0` can run the list route.
 - [x] **C3.12 ARCHITECTURE in line** with C3.8 to C3.11: the read step and the list route. A shared file: HEADS-UP first, saved by name.
-- [ ] **C3.1 Planner.** One Sonnet call: up to five sub-questions, and topics chosen from a shortlist.
+- [x] **C3.1 Planner.** One Sonnet call: up to five sub-questions, and topics chosen from a shortlist.
 - [ ] **C3.2 Collect and read.** Search per sub-question, add tagged mantras, load whole commentaries up to the token cap.
 - [ ] **C3.3 Deep writer.**
 - [ ] **C3.4 Second-model check.** Opus checks every sentence. One gap round at most.
@@ -293,6 +293,15 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - The checks as they run: the uncited-mantra check; language drops, with no rewrite; `partly` and the 4-second limit; the support switch.
   - Related mantras with a decline, and the writer's gap row in the decision table.
 - **Told:** X the list and related events on #70. D to let the `list` event through in `api/stream.py`, which D is doing.
+
+- **C3.1 done** (`answer/planner.py`, `prompts/plan_deep/v1.md` and `schema.json`). One `plan_deep` call (Sonnet) gives up to five sub-questions, each in English and in Hindi, and topics from a shortlist.
+  - Code keeps at most five different sub-questions, and only topic IDs that were in the shortlist, at most five.
+  - Each sub-question becomes an `Understanding` of its own for B's search. With no usable sub-question, the question itself is searched.
+  - The shortlist is empty until A's topic list exists (A2.3), so no topic is chosen yet. 8 tests.
+  - **Live, prompt work:** two theme questions gave three sub-questions each, both forms present.
+    - "What do the Vedas say about truth?": $0.0054.
+    - The same kind of question in Hindi: $0.0028.
+    - The nested output shape (`$defs`) is accepted, and no call was cut off at 700 tokens with effort high.
 
 #### Decided without the lead (Phase 3)
 
