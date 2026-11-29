@@ -57,6 +57,8 @@ async def test_a_live_embedding_batch_waits_for_the_paid_tier(
     jobs: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("VEDIC_LLM_MODE", "live")
+    off = model_book().model_copy(update={"gemini_paid_tier": False})  # the switch off
+    monkeypatch.setattr(module, "model_book", lambda: off)
     with pytest.raises(GatewayError, match="paid tier"):
         await submit_embed_batch(ITEMS, dim=DIM)
     assert ledger.reserved_usd(jobs) == 0
