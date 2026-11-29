@@ -13,6 +13,7 @@ import typer
 
 from vedic.core.config import get_settings
 from vedic.core.database import get_engine
+from vedic.knowledge.meanings_run import run_meanings, write_samples
 from vedic.library.build import fingerprint as fingerprint_of
 from vedic.library.build import run_passages
 from vedic.library.ingest import Scope, run_ingest
@@ -58,6 +59,22 @@ def words() -> None:
         f" ({counts['no_words']:,} without pada text); {counts['mantras_changed']:,} mantras"
         " changed"
     )
+
+
+@app.command()
+def meanings() -> None:
+    """Build the word-meaning dictionary, `kb.word_meanings`, with the parser profiles of
+    `vedic.knowledge.dictionary` (task A2.2). Rules only. Prints counts only."""
+    for counts in run_meanings(get_engine()):
+        typer.echo(counts.line())
+
+
+@app.command("meanings-sample")
+def meanings_sample() -> None:
+    """Write one sheet per profile, 300 entries in a fixed random order, for the person who
+    checks the dictionary. The sheets quote the commentaries, so they stay in vedic-local."""
+    for path in write_samples(get_engine()):
+        typer.echo(f"wrote {path}")
 
 
 def _library(scope: str) -> Literal["full", "mini"]:
