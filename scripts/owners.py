@@ -4,6 +4,10 @@ Two or three Claude Code sessions work as tabs in one folder on each laptop, so 
 cannot keep them apart. This map does. The Git hooks use it to refuse a commit that holds
 another session's files, and `uv run poe status` uses it to show whose changes are waiting.
 
+Session L is the lead's own tab, on the Answer laptop. It owns the guard files: the rules,
+the hooks and the checks. So the same hook that keeps two sessions apart also refuses a guard
+file from every working session, on both laptops.
+
 The longest matching prefix wins. A path that matches nothing is shared.
 """
 
@@ -12,6 +16,7 @@ from __future__ import annotations
 from pathlib import Path
 
 SHARED = "shared"
+LEAD = "L"
 
 SESSIONS: dict[str, str] = {
     "A": "Library and knowledge",
@@ -19,12 +24,13 @@ SESSIONS: dict[str, str] = {
     "C": "Answer",
     "D": "Quality and platform",
     "X": "Extra packages",
+    LEAD: "The lead's tab, named Brain",
 }
 
 # laptop name, which is also its branch name: the sessions that run there
 LAPTOPS: dict[str, tuple[str, ...]] = {
     "data": ("A", "B", "X"),
-    "answer": ("C", "D"),
+    "answer": ("C", "D", LEAD),
     "extra": ("X",),
 }
 
@@ -69,6 +75,15 @@ OTHER: tuple[tuple[str, str], ...] = (
     # X. Extra packages
     ("web/", "X"),
     ("docs/tracks/E-extras.md", "X"),
+    # L. The lead's tab. These are the guard files. Only session L saves them
+    ("CLAUDE.md", LEAD),
+    (".claude/", LEAD),
+    (".githooks/", LEAD),
+    (".github/", LEAD),
+    ("scripts/", LEAD),
+    ("docs/WORKFLOW.md", LEAD),
+    ("docs/PHASE_PROMPT.md", LEAD),
+    ("docs/tracks/L-lead.md", LEAD),
 )
 
 OWNED: tuple[tuple[str, str], ...] = (
@@ -95,6 +110,11 @@ def owner_of(path: str) -> str:
         if name.startswith(prefix) and len(prefix) > len(best):
             best, owner = prefix, letter
     return owner
+
+
+def is_guard(path: str) -> bool:
+    """True for a guard file. Only the lead's tab, session L, saves one."""
+    return owner_of(path) == LEAD
 
 
 def needs_approval(path: str) -> bool:
