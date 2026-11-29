@@ -53,10 +53,10 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 
 ## Phase 3. Deep path support and freeze (6 to 10 Dec)
 
-- [ ] **A3.1 Theme drafts.** With session C, run the deep path on the top 50 themes on the server and store the results as drafts for the committee. Agree the command and the day with C through an issue.
-- [ ] **A3.2 Data fixes** from the society's answers: names, the two author pairs, Yajurveda 25/47 and 25/48, the anthology rows.
-- [ ] **A3.3 Display names and the approved work list** applied.
-- [ ] **A3.4 Freeze the library as version 1.** Dump, snapshot, and a line in `docs/VERSIONS.md`.
+- [ ] PARKED #46 **A3.1 Theme drafts.** With session C, run the deep path on the top 50 themes on the server and store the results as drafts for the committee. Agree the command and the day with C through an issue.
+- [ ] PARKED #79 **A3.2 Data fixes** from the society's answers: names, the two author pairs, Yajurveda 25/47 and 25/48, the anthology rows.
+- [ ] PARKED #79 **A3.3 Display names and the approved work list** applied.
+- [ ] PARKED #79 **A3.4 Freeze the library as version 1.** Dump, snapshot, and a line in `docs/VERSIONS.md`.
 
 ## Paid runs
 
@@ -198,6 +198,14 @@ named B.
   - A2.7 waits for C's choice of who writes `prompts/translations` (#111).
   - A2.8 waits for a fresh export (#112).
 - **A2.6 started.** `commentaries_for`, `twin_passages` and `series_for` in `vedic.db.lib_read`, for B's pool (B2.3) and C. `tests/integration/library/test_graph_data.py` checks them on the full library. `same_text_mantras` and `coverage_by_work` exist since A1.5. `mantras_for_topics` waits for the topics (A2.3 to A2.5).
+
+### Phase 3
+
+- **Start, right after phase 2 (30 Nov).** No task can move yet:
+  - A3.1 runs the deep path on the server with session C, and the server waits for a machine (#46).
+  - A3.2 and A3.3 apply the society's answers. The list of questions (DATA_SCOPE section 8) waits to be sent (#79).
+  - A3.4 freezes the library after those fixes.
+- Session A meanwhile answers the bus and cross-checks, and follows the runs handed to session D: #92 (sets without thinking), #109 (the topic list), and the mini library's sets after #92.
 
 ### Decided without the lead
 
