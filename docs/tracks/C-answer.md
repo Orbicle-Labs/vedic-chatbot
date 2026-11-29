@@ -33,7 +33,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 
 ## Phase 1. First end-to-end answer (26 to 30 Nov)
 
-- [ ] PARKED #20 **C1.1 Understand step.** Rules first: script detection and conversion of IAST, ITRANS and Harvard-Kyoto. Then one Haiku call with a fixed output shape. *Done when:* on 100 questions labelled by the two developers, the route is right for at least 90, and both rewritten forms are present.
+- [ ] PARKED #61 **C1.1 Understand step.** Rules first: script detection and conversion of IAST, ITRANS and Harvard-Kyoto. Then one Haiku call with a fixed output shape. *Done when:* on 100 questions labelled by the two developers, the route is right for at least 90, and both rewritten forms are present.
 - [x] **C1.2 Writer with citations.** Sonnet reads the passages as documents. We split each passage into sentences ourselves, on the danda, and pass each sentence as a block. Parse the stream into `Sentence` objects. *Done when:* on 20 Hindi, 10 Sanskrit and 10 English passages the citations come back and each cited text equals our blocks. If this fails, stop and tell the lead. The fallback is quotes returned by tool call and checked by code.
 - [x] **C1.3 Checks and decision.** Source check, exact-quote check, has-a-source check, the decision table of ARCHITECTURE 8.4, and the fixed replies.
 - [x] **C1.4 References and layout.** References built from IDs with names from the `works` table.
@@ -246,7 +246,7 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
 
 #### Needs the lead
 
-- **#20, C1.1:** 100 questions with route labels, written by the developers. Session C runs the measure (about $0.03) when they exist.
+- **#61 (was #20), C1.1:** with the lead's yes, the first 100 questions of `human-v0` carry a question-type column with the route labels (agreed with D). Session C runs the measure (about $0.03) when they exist.
 
 - **#12, C2.3:** the live match of approved answers waits for the Gemini key on a paid tier. Session C then runs a small pilot.
 
@@ -311,6 +311,10 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - It reads whole records, mantra by mantra, until `deep.max_read_tokens` by a safe estimate. A record that does not fit is left out and never cut.
   - 7 tests. It runs live with C3.3.
 
+- **C3.3 built** (`answer/deep_writer.py`, `prompts/write_deep/v1.md`). It runs on the normal writer's machinery, which now takes a role, a prompt and a message. The model opens each part with `[[PART n]]`; code reads the marker and drops it. 3 tests. A live run waits for the deep path in the pipeline.
+- **C3.4, the check** (`answer/deep_check.py`, `prompts/check_deep/v1.md` and `schema.json`). One Opus call gives a verdict for every sentence. A missing verdict stays not checked. A failed or cut-off call falls back to Haiku's support check per sentence, and is counted. 5 tests. The gap round and the deep path in the pipeline come next.
+- **C1.1's labels: agreed with D.** D's `human-v0` column `route` holds the ten route values; C reads it with `human.load_set()`, open part only, so about 80 of the first 100.
+
 #### Decided without the lead (Phase 3)
 
 - **C3.8: brothers are added nearest first, ring by ring across all selected passages.** B proposed brothers in record order (#59). Nearest first keeps the context next to the selected piece when a long record does not fit. A brother that does not fit closes its side, so a far piece is never read without the near one. Told to B on #59.
@@ -325,4 +329,5 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
 - **C3.11: a plain Roman word with no Sanskrit marks is not turned into Devanagari.** Only words in a scheme C can prove, such as IAST, Harvard-Kyoto or ITRANS, are. So "where does the word agni occur" in plain letters goes the normal way. A's loose key still finds deity, seer and metre names in plain Roman letters.
 - **C3.2: tokens are estimated from characters**, as Devanagari divided by 1.2 plus the rest divided by 2.7. These are the measured ratios, rounded to the safe side, so the estimate is never below the real count.
 - **C3.2: the deep path chooses its mantras by code alone** (RRF, then works agreeing, then order found). ARCHITECTURE says "code and Haiku". A Haiku pick can be added if `themes50` shows the code's choice misses mantras.
+- **C3.4: one Opus call checks the whole deep answer, not one call per sentence.** Opus reads each cited piece once, which keeps a theme question near its estimated cost. If the call fails, Haiku checks each sentence, so a deep answer is never shown with no check.
 
