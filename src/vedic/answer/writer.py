@@ -20,8 +20,10 @@ from vedic.llm import Citation as CitedBlocks
 from vedic.llm import Document, Reply, stream
 
 ROLE = "write_normal"
-PROMPT = ("write_normal", 1)
-NOT_IN_PASSAGES = "NOT_IN_PASSAGES"  # the prompt's word for "the passages do not answer"
+PROMPT = ("write_normal", 2)
+# The prompt's words for "the passages do not answer" and "they answer only part of it".
+NOT_IN_PASSAGES = "NOT_IN_PASSAGES"
+PARTLY_IN_PASSAGES = "PARTLY_IN_PASSAGES"
 
 # Where a sentence ends: a danda or double danda (with a verse number between two of them),
 # a question or exclamation mark, a full stop before a space (not after a digit or a capital,
@@ -97,6 +99,7 @@ class WriterEvent(BaseModel):
     sentence: Sentence | None = None
     reply: Reply | None = None
     not_in_passages: bool = False  # the model said the passages do not answer
+    gap_reported: bool = False  # the model said the passages answer only part of it
 
 
 def _to_contract(citation: CitedBlocks) -> Citation:
@@ -108,8 +111,8 @@ def _to_contract(citation: CitedBlocks) -> Citation:
     )
 
 
-def _is_not_in_passages(text: str) -> bool:
-    return text.strip().strip(".।").strip() == NOT_IN_PASSAGES
+def _tidy(text: str) -> str:
+    return text.strip().strip(".।").strip()
 
 
 class SentenceAssembler:
@@ -123,6 +126,7 @@ class SentenceAssembler:
     def __init__(self) -> None:
         self._pieces: list[tuple[str, tuple[CitedBlocks, ...]]] = []
         self.not_in_passages = False
+        self.gap_reported = False
 
     def add(self, text: str, citations: Sequence[CitedBlocks]) -> list[Sentence]:
         self._pieces.append((text, tuple(citations)))
@@ -142,10 +146,16 @@ class SentenceAssembler:
             if cut <= start:
                 continue
             text = joined[start:cut].strip()
-            if text and _is_not_in_passages(text):
+            # The prompt's two words are signals for code, never text for the user, even
+            # when the model glues one to a sentence.
+            if NOT_IN_PASSAGES in text:
                 self.not_in_passages = True
-            elif text:
-                sentences.append(Sentence(text=text, citations=self._citations(start, cut)))
+                text = text.replace(NOT_IN_PASSAGES, "")
+            if PARTLY_IN_PASSAGES in text:
+                self.gap_reported = True
+                text = text.replace(PARTLY_IN_PASSAGES, "")
+            if _tidy(text):
+                sentences.append(Sentence(text=text.strip(), citations=self._citations(start, cut)))
             start = cut
         self._keep_from(start)
         return sentences
@@ -208,7 +218,10 @@ async def write(
             for sentence in ready:
                 yield WriterEvent(kind="sentence", sentence=sentence)
             yield WriterEvent(
-                kind="done", reply=event.reply, not_in_passages=assembler.not_in_passages
+                kind="done",
+                reply=event.reply,
+                not_in_passages=assembler.not_in_passages,
+                gap_reported=assembler.gap_reported,
             )
             return
         # A segment is complete once a later segment begins: its citations may come after it.

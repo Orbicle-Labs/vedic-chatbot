@@ -165,3 +165,24 @@ async def test_a_reply_that_finds_nothing_gives_no_sentence(
     events = await run_write(tmp_path, monkeypatch, [("NOT_IN_PASSAGES", [])])
     assert [event.kind for event in events] == ["done"]
     assert events[0].not_in_passages
+
+
+def test_a_reported_gap_is_a_signal_and_never_shown_even_when_glued_to_a_sentence() -> None:
+    assembler = SentenceAssembler()
+    out = assembler.add("The lamp burns.PARTLY_IN_PASSAGES", [cite("p1", 0, 1)])
+    out += assembler.finish()
+    assert [s.text for s in out] == ["The lamp burns."]
+    assert assembler.gap_reported
+    assert not assembler.not_in_passages
+
+
+async def test_the_gap_reaches_the_done_event(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    events = await run_write(
+        tmp_path,
+        monkeypatch,
+        [("The lamp always burns.", [("p1", 0, 1)]), ("\nPARTLY_IN_PASSAGES", [])],
+    )
+    assert [event.kind for event in events] == ["sentence", "done"]
+    assert events[-1].gap_reported
