@@ -19,7 +19,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -31,12 +31,24 @@ from bm25s.tokenization import Tokenized  # type: ignore[import-untyped]
 from numpy.typing import NDArray
 
 from vedic.contracts.models import Hit, Understanding
+from vedic.search.roman import latin_roman_keys, roman_keys
 from vedic.search.tokens import tokens
 
-Script = Literal["deva", "latn"]
-SCRIPTS: tuple[Script, ...] = ("deva", "latn")
-INDEX_LANGS: dict[Script, tuple[str, ...]] = {"deva": ("hi", "sa"), "latn": ("en",)}
-TOKENIZER = "tokens-v1"
+Script = Literal["deva", "latn", "roman"]
+# Every index that is built. `roman` is the Roman copy (B2.4): the Hindi and Sanskrit passages
+# again, each word as its loose Roman key (vedic.search.roman), for the `kw_roman` arm.
+SCRIPTS: tuple[Script, ...] = ("deva", "latn", "roman")
+INDEX_LANGS: dict[Script, tuple[str, ...]] = {
+    "deva": ("hi", "sa"),
+    "latn": ("en",),
+    "roman": ("hi", "sa"),
+}
+TOKENIZERS: dict[Script, str] = {"deva": "tokens-v1", "latn": "tokens-v1", "roman": "roman-v1"}
+_WORDS: dict[Script, Callable[[str], list[str]]] = {
+    "deva": tokens,
+    "latn": tokens,
+    "roman": roman_keys,
+}
 BM25_PARAMS = {"k1": 1.5, "b": 0.75, "method": "lucene"}
 _EMPTY = "\x00empty"  # stands in for a passage with no tokens; the tokenizer never makes it
 
@@ -157,7 +169,7 @@ class _Builder:
     def add(self, row: PassageRow) -> None:
         if row.lang not in INDEX_LANGS[self.script]:
             return
-        words = tokens(row.text) or [_EMPTY]
+        words = _WORDS[self.script](row.text) or [_EMPTY]
         vocab = self.vocab
         ids = np.fromiter((vocab.setdefault(word, len(vocab)) for word in words), dtype=np.int32)
         self.documents.append(ids)
@@ -172,7 +184,7 @@ class _Builder:
         manifest = {
             "script": self.script,
             "langs": list(INDEX_LANGS[self.script]),
-            "tokenizer": TOKENIZER,
+            "tokenizer": TOKENIZERS[self.script],
             "bm25": BM25_PARAMS,
             "documents": len(self.documents),
             "fingerprint": fingerprint(self.passage_ids),
@@ -248,4 +260,38 @@ class KeywordPassageArm:
                     )
                     for rank, hit in enumerate(found, 1)
                 )
+        return hits
+
+
+class KeywordRomanArm:
+    """The `kw_roman` arm (B2.4, experiment E5): the Latin words of each form, as loose Roman
+    keys, against the Roman copy of the Hindi and Sanskrit passages. So "devrikama" typed in
+    Roman letters can meet the Devanagari word."""
+
+    name = "kw_roman"
+
+    def __init__(self, index: KeywordIndex) -> None:
+        self._index = index
+
+    async def search(self, understanding: Understanding, k: int) -> list[Hit]:
+        hits: list[Hit] = []
+        done: set[tuple[str, ...]] = set()
+        for form in understanding.forms.all():
+            keys = tuple(latin_roman_keys(form))
+            if not keys or keys in done:
+                continue
+            done.add(keys)
+            found = self._index.search(keys, k)
+            hits.extend(
+                Hit(
+                    arm=self.name,
+                    unit="passage",
+                    unit_id=hit.passage_id,
+                    mantra_id=hit.mantra_id,
+                    passage_id=hit.passage_id,
+                    rank=rank,
+                    score=hit.score,
+                )
+                for rank, hit in enumerate(found, 1)
+            )
         return hits

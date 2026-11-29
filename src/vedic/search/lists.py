@@ -53,7 +53,10 @@ class FoundName(Protocol):
 class NameLookup(Protocol):
     """Session A's `mantras_listed(kind, text, scope)`, or a fake of it, typed as A types it."""
 
-    def __call__(self, kind: ListKind, text: str, scope: Scope = "full") -> FoundName | None: ...
+    def __call__(self, kind: ListKind, text: str, scope: Scope = "full") -> Sequence[FoundName]:
+        """The rows of the stored name found in the text; empty when none. A metre gives its
+        family, several rows that share `typed` (D-58)."""
+        ...
 
 
 # Session A's function is the lookup C pairs with this one; mypy checks here that it fits.
@@ -132,7 +135,7 @@ def parse_list_request(
     if lookup is None:
         return ListRequest(kind=kinds[0])
     for kind in kinds:
-        found = lookup(kind, text, scope)
-        if found is not None:
-            return ListRequest(kind=kind, typed=found.typed, name=found.name)
+        rows = lookup(kind, text, scope)
+        if rows:  # a metre's family gives several rows; the first names the list
+            return ListRequest(kind=kind, typed=rows[0].typed, name=rows[0].name)
     return None

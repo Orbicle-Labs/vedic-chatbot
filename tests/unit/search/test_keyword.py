@@ -140,7 +140,7 @@ def test_an_index_with_no_passages_is_refused() -> None:
 
 def test_a_saved_build_loads_and_answers_the_same(tmp_path: Path) -> None:
     built = build_indexes(ROWS, tmp_path)
-    assert set(built) == {"deva", "latn"}
+    assert set(built) == {"deva", "latn", "roman"}
     loaded = load_indexes(tmp_path)
     fresh = KeywordIndex.build(ROWS, "latn")
     assert loaded["latn"].search(["river", "tree"], k=3) == fresh.search(["river", "tree"], k=3)
@@ -159,3 +159,30 @@ def test_the_arm_returns_passage_hits_ranked_per_list(indexes: dict[str, Keyword
     assert all(h.arm == "kw_passage" and h.unit == "passage" for h in hits)
     assert all(h.passage_id == h.unit_id for h in hits)
     assert [(h.passage_id, h.rank) for h in hits] == [("p01", 1), ("p03", 2), ("p04", 1)]
+
+
+# ---------------------------------------------------------------- the Roman copy (B2.4)
+
+
+def test_the_roman_copy_holds_the_hindi_and_sanskrit_passages_as_loose_keys(
+    indexes: dict[str, KeywordIndex],
+) -> None:
+    roman = KeywordIndex.build(ROWS, "roman")
+    assert roman.passage_ids == ["p01", "p02", "p03"]
+    assert roman.manifest["tokenizer"] == "roman-v1"
+
+
+def test_a_word_typed_in_roman_letters_finds_the_devanagari_passage() -> None:
+    from vedic.search.keyword import KeywordRomanArm
+
+    arm = KeywordRomanArm(KeywordIndex.build(ROWS, "roman"))
+    hits = asyncio.run(arm.search(understanding("nadee aur parvat"), k=5))
+    assert hits and hits[0].arm == "kw_roman"
+    assert {h.passage_id for h in hits} <= {"p01", "p03"}  # नदी and पर्वत, typed in Roman
+
+
+def test_the_roman_arm_reads_only_latin_words() -> None:
+    from vedic.search.keyword import KeywordRomanArm
+
+    arm = KeywordRomanArm(KeywordIndex.build(ROWS, "roman"))
+    assert asyncio.run(arm.search(understanding("नदी पर्वत"), k=5)) == []
