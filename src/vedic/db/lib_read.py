@@ -11,7 +11,7 @@ from collections.abc import Iterator, Sequence
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import ColumnElement, Engine, select, true
+from sqlalchemy import ColumnElement, Engine, func, select, text, true
 
 from vedic.core.database import get_engine
 from vedic.db import lib_tables as lib
@@ -164,6 +164,98 @@ def mantras_for_lookup(
     )
     with (engine or get_engine()).connect() as conn:
         return [LookupMantraRow(**row._asdict()) for row in conn.execute(stmt).all()]
+
+
+class MantraWorkRow(_Frozen):
+    """A work that comments on a mantra: it has a record with text for it."""
+
+    work_id: str
+    title: str
+    author: str | None = None
+    lang: str
+    searched: bool
+
+
+def same_text_mantras(
+    mantra_ids: Sequence[str], engine: Engine | None = None
+) -> dict[str, list[str]]:
+    """For each given mantra, the other mantras with the same text, in any Veda, in Veda and
+    reference order. A mantra whose text no other mantra shares gets an empty list."""
+    if not mantra_ids:
+        return {}
+    stmt = text(
+        "select m.mantra_id, o.mantra_id as other from lib.mantras m"
+        " join lib.mantras o on o.group_id = m.group_id and o.mantra_id <> m.mantra_id"
+        " where m.mantra_id = any(:ids)"
+        " order by m.mantra_id,"
+        " array_position(array['rig','sama','yajur','atharva'], o.veda), o.seq"
+    )
+    found: dict[str, list[str]] = {mid: [] for mid in set(mantra_ids)}
+    with (engine or get_engine()).connect() as conn:
+        known = set(
+            conn.execute(
+                select(lib.mantras.c.mantra_id).where(lib.mantras.c.mantra_id.in_(list(found)))
+            ).scalars()
+        )
+        for row in conn.execute(stmt, {"ids": list(found)}).all():
+            found[row.mantra_id].append(row.other)
+    return {mid: others for mid, others in found.items() if mid in known}
+
+
+def neighbours(
+    mantra_ids: Sequence[str], engine: Engine | None = None
+) -> dict[str, tuple[str | None, str | None]]:
+    """For each given mantra, the one before and the one after it in its hymn: the same Veda
+    and every reference part but the last. A Samaveda mantra's hymn is the whole Samaveda."""
+    if not mantra_ids:
+        return {}
+    stmt = text(
+        "select mantra_id, prev, next from ("
+        " select mantra_id, lag(mantra_id) over w as prev, lead(mantra_id) over w as next"
+        " from lib.mantras"
+        " window w as (partition by veda, ref_parts[1:array_length(ref_parts, 1) - 1]"
+        " order by seq)) h where mantra_id = any(:ids)"
+    )
+    with (engine or get_engine()).connect() as conn:
+        rows = conn.execute(stmt, {"ids": list(set(mantra_ids))}).all()
+    return {row.mantra_id: (row.prev, row.next) for row in rows}
+
+
+def works_for_mantra(mantra_id: str, engine: Engine | None = None) -> list[MantraWorkRow]:
+    """The works that comment on a mantra, in every language, ordered by work_id. A work that
+    is not in the list did not comment on it."""
+    w, r = lib.works, lib.records
+    stmt = (
+        select(w.c.work_id, w.c.display_title, w.c.display_author, w.c.lang, w.c.searched)
+        .where(
+            w.c.work_id.in_(select(r.c.work_id).where(r.c.mantra_id == mantra_id, r.c.text != ""))
+        )
+        .order_by(w.c.work_id)
+    )
+    with (engine or get_engine()).connect() as conn:
+        rows = conn.execute(stmt).all()
+    return [
+        MantraWorkRow(
+            work_id=row.work_id,
+            title=row.display_title,
+            author=row.display_author,
+            lang=row.lang,
+            searched=row.searched,
+        )
+        for row in rows
+    ]
+
+
+def coverage_by_work(engine: Engine | None = None) -> dict[str, int]:
+    """How many mantras each work comments on, counting records with text only."""
+    r = lib.records
+    stmt = (
+        select(r.c.work_id, func.count(func.distinct(r.c.mantra_id)))
+        .where(r.c.mantra_id.is_not(None), r.c.text != "")
+        .group_by(r.c.work_id)
+    )
+    with (engine or get_engine()).connect() as conn:
+        return {row[0]: int(row[1]) for row in conn.execute(stmt).all()}
 
 
 def works_by_ids(work_ids: Sequence[str], engine: Engine | None = None) -> dict[str, WorkNamesRow]:
