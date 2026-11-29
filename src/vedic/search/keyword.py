@@ -27,6 +27,8 @@ from typing import Literal
 
 import bm25s  # type: ignore[import-untyped]  # ships no types
 import numpy as np
+from bm25s.tokenization import Tokenized  # type: ignore[import-untyped]
+from numpy.typing import NDArray
 
 from vedic.contracts.models import Hit, Understanding
 from vedic.search.tokens import tokens
@@ -105,26 +107,11 @@ class KeywordIndex:
 
     @classmethod
     def build(cls, rows: Iterable[PassageRow], script: Script) -> KeywordIndex:
-        """Index the passages whose language belongs to this script's index."""
-        kept = sorted(
-            (row for row in rows if row.lang in INDEX_LANGS[script]), key=lambda r: r.passage_id
-        )
-        if not kept:
-            raise ValueError(f"no passages for the {script} index")
-        retriever = bm25s.BM25(**BM25_PARAMS)
-        corpus = [tokens(row.text) or [_EMPTY] for row in kept]
-        retriever.index(corpus, show_progress=False)
-        ids = [row.passage_id for row in kept]
-        manifest = {
-            "script": script,
-            "langs": list(INDEX_LANGS[script]),
-            "tokenizer": TOKENIZER,
-            "bm25": BM25_PARAMS,
-            "documents": len(kept),
-            "fingerprint": fingerprint(ids),
-            "built": datetime.now(UTC).isoformat(timespec="seconds"),
-        }
-        return cls(retriever, ids, [row.mantra_id for row in kept], manifest)
+        """Index the passages whose language belongs to this script's index, in the order given."""
+        builder = _Builder(script)
+        for row in rows:
+            builder.add(row)
+        return builder.finish()
 
     def search(self, query_tokens: Sequence[str], k: int) -> list[KeywordHit]:
         """The best passages for the tokens, best first. Only scores above 0 count."""
@@ -156,16 +143,59 @@ class KeywordIndex:
         return cls(retriever, ids["passage_ids"], ids["mantra_ids"], manifest)
 
 
-def build_indexes(rows: Sequence[PassageRow], root: Path) -> dict[Script, str]:
-    """Build both indexes under `root/kw_<script>/<build>/` and make them current.
+class _Builder:
+    """Collects one index's passages as token IDs: one small int32 array per passage, so the
+    300,000 passages of the full library fit in memory without their text."""
+
+    def __init__(self, script: Script) -> None:
+        self.script = script
+        self.vocab: dict[str, int] = {}
+        self.documents: list[NDArray[np.int32]] = []
+        self.passage_ids: list[str] = []
+        self.mantra_ids: list[str] = []
+
+    def add(self, row: PassageRow) -> None:
+        if row.lang not in INDEX_LANGS[self.script]:
+            return
+        words = tokens(row.text) or [_EMPTY]
+        vocab = self.vocab
+        ids = np.fromiter((vocab.setdefault(word, len(vocab)) for word in words), dtype=np.int32)
+        self.documents.append(ids)
+        self.passage_ids.append(row.passage_id)
+        self.mantra_ids.append(row.mantra_id)
+
+    def finish(self) -> KeywordIndex:
+        if not self.documents:
+            raise ValueError(f"no passages for the {self.script} index")
+        retriever = bm25s.BM25(**BM25_PARAMS)
+        retriever.index(Tokenized(ids=self.documents, vocab=self.vocab), show_progress=False)
+        manifest = {
+            "script": self.script,
+            "langs": list(INDEX_LANGS[self.script]),
+            "tokenizer": TOKENIZER,
+            "bm25": BM25_PARAMS,
+            "documents": len(self.documents),
+            "fingerprint": fingerprint(self.passage_ids),
+            "built": datetime.now(UTC).isoformat(timespec="seconds"),
+        }
+        return KeywordIndex(retriever, self.passage_ids, self.mantra_ids, manifest)
+
+
+def build_indexes(rows: Iterable[PassageRow], root: Path) -> dict[Script, str]:
+    """Build both indexes in one pass over the passages, under `root/kw_<script>/<build>/`,
+    and make them current. The rows may be a stream: they are read once.
 
     Returns the build name of each index. A script with no passages keeps its old build.
     """
+    builders = {script: _Builder(script) for script in SCRIPTS}
+    for row in rows:
+        for builder in builders.values():
+            builder.add(row)
     built: dict[Script, str] = {}
-    for script in SCRIPTS:
-        if not any(row.lang in INDEX_LANGS[script] for row in rows):
+    for script, builder in builders.items():
+        if not builder.documents:
             continue
-        index = KeywordIndex.build(rows, script)
+        index = builder.finish()
         stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S")
         name = f"{stamp}-{index.manifest['fingerprint']}"
         home = root / f"kw_{script}"

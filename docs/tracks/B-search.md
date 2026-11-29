@@ -126,4 +126,5 @@ named A.
 
 #### Decided without the lead
 
+- No full-library index build on this laptop. On 29 November, after A filled `lib.passages` (300,822 searched), the laptop had 0.1 GB of 7.7 GB free and 2.3 GB in Windows memory compression. D-28 already puts the full library on the server and gives laptops the mini library. So `vedic index keyword --scope mini` runs here when A1.6 marks the mini library (#34), and `--scope full` runs on the server. The builder now keeps one int32 array of token IDs per passage, built in one streamed pass, so the server's 300,000 passages need no passage text in memory.
 - The passage title names the work by its `work_id`, the Excel file name, not by `works.display_title`. The display title changes when the society's list of names arrives, and a changed title changes the text sent, so every passage would be paid for again. A better name later is a new format ID and one paid run, chosen on purpose.

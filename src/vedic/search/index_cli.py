@@ -12,6 +12,7 @@ embeds: a passage without an archived vector stops it before anything is written
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Iterator
 from typing import Annotated, cast
 
 import typer
@@ -56,18 +57,22 @@ def main() -> None:
 def keyword(scope: ScopeOption = "mini") -> None:
     """Build the Devanagari and English keyword indexes of a scope and make them current."""
     chosen = _scope(scope)
-    rows = [
-        KeywordRow(row.passage_id, row.mantra_id, row.lang, row.text)
-        for batch in lib_read.searched_passages(chosen)
-        for row in batch
-    ]
-    if not rows:
+    read = 0
+
+    def rows() -> Iterator[KeywordRow]:
+        nonlocal read
+        for batch in lib_read.searched_passages(chosen):
+            for row in batch:
+                read += 1
+                yield KeywordRow(row.passage_id, row.mantra_id, row.lang, row.text)
+
+    built = build_indexes(rows(), indexes_root(chosen))  # streamed: no passage text is kept
+    if not read:
         typer.echo(f"No searched passages in scope {chosen}. Nothing was built.")
         raise typer.Exit(1)
-    built = build_indexes(rows, indexes_root(chosen))
     for script, name in built.items():
         typer.echo(f"{script}: build {name}")
-    typer.echo(f"{len(rows)} searched passages read. Indexes in {indexes_root(chosen)}")
+    typer.echo(f"{read} searched passages read. Indexes in {indexes_root(chosen)}")
 
 
 @app.command("load")
