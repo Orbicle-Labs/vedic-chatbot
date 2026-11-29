@@ -439,4 +439,10 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - `--attribution` sets C's setting on a copy, so no default changes.
 - **#111: C wrote `prompts/translations/v1.md` and `schema.json`** (71fabe2) for A2.7's search-only copies, and gave A the contract: the message shape, the output shape, `no_thinking` for the role, and a pilot first.
 - **The abbreviation rule narrowed, on D's note:** only known titles (Pt, Dr, Shri, पं, डॉ, श्री, प्रो and a few more) keep their full stop inside a sentence. A Hindi sentence written with "." in place of the danda still ends there. 1 test.
+- **D-62 built: the exact approved match.**
+  - `approved.exact_key` is `search_key`. `ApprovedStore.exact(key, language)` makes no call; D's store implements it.
+  - `answer_question(..., may_pay=...)`: every mode tries the exact match first, and only with `may_pay=True` the usual match (vector, then the strict check). Past the cap D's API passes `may_pay=False`, so a similar question gets the fixed `limited` reply and no embedding is made.
+  - The ask log records `may_pay` and `approved_by` (exact or match).
+  - **What counts as exact:** the same text after NFC, with hidden characters and joiners removed, in lower case, with spaces collapsed. Punctuation counts, so a question mark more or less is another question. 7 tests.
+- **X1.3 built: `answer_question(..., detailed=True)`.** A question routed to `specific` takes the deep path, when the service has one; every other route keeps its own. The ask log records `detailed`. 2 tests.
 

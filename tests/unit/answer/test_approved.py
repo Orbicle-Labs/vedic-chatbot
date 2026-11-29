@@ -16,7 +16,9 @@ from vedic.answer.approved import (
     ROLE,
     ApprovedAnswer,
     MatchOut,
+    exact_key,
     find_approved,
+    find_exact,
     question_text,
     user_message,
 )
@@ -47,6 +49,12 @@ class FakeStore:
     async def nearest(self, vector: Sequence[float], k: int) -> list[tuple[ApprovedAnswer, float]]:
         assert len(vector) == EMBED_DIM
         return self.found[:k]
+
+    async def exact(self, key: str, language: str) -> ApprovedAnswer | None:
+        for approved, _ in self.found:
+            if exact_key(approved.question) == key and approved.language == language:
+                return approved
+        return None
 
 
 def _drop_titles(value: Any) -> Any:
@@ -121,3 +129,42 @@ async def test_without_an_embedding_the_normal_path_is_taken(
 
 def test_a_question_is_embedded_in_the_symmetric_format_of_session_b() -> None:
     assert question_text("Why is it lit?") == "task: sentence similarity | query: Why is it lit?"
+
+
+# D-62: past the daily cap, only the exact question is served, with no call at all.
+
+
+async def test_the_exact_question_is_matched_with_no_call(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    temp_gateway(tmp_path, monkeypatch.setenv)  # nothing recorded: any call would fail
+    store = FakeStore([(APPROVED, 0.99)])
+    typed = "  why is the LAMP   always kept lit? "  # case and spaces differ, the words do not
+    matched = await find_exact(typed, store, language="en")
+    assert matched is not None and matched.answer.approved_answer_id == APPROVED.approved_answer_id
+    assert matched.replies == ()
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Why is the lamp always kept lit",  # no question mark: another question
+        "Why is the lamp kept lit?",  # a word less
+        "Why is the lamp always kept burning?",  # a similar question is not the same
+    ],
+)
+async def test_anything_but_the_exact_question_is_no_match(question: str) -> None:
+    assert await find_exact(question, FakeStore([(APPROVED, 0.99)]), language="en") is None
+
+
+async def test_the_exact_match_keeps_to_the_reply_language_and_survives_a_failing_store() -> None:
+    assert await find_exact(APPROVED.question, FakeStore([(APPROVED, 0.99)]), language="hi") is None
+
+    class Down:
+        async def nearest(self, vector: Sequence[float], k: int) -> list[Any]:
+            return []
+
+        async def exact(self, key: str, language: str) -> ApprovedAnswer | None:
+            raise ConnectionError("the store is down")
+
+    assert await find_exact(APPROVED.question, Down(), language="en") is None

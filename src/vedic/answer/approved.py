@@ -17,6 +17,7 @@ import structlog
 from pydantic import BaseModel, ConfigDict
 
 from vedic.contracts.models import Reference, Sentence
+from vedic.core.text import search_key
 from vedic.llm import GatewayError, Reply, complete_structured, embed
 from vedic.search.embed import format_text
 
@@ -46,11 +47,14 @@ class ApprovedAnswer(BaseModel):
 
 
 class ApprovedStore(Protocol):
-    """The approved answers, searchable by the vector of their question."""
+    """The approved answers, searchable by the vector of their question, and by its exact
+    text with no call (D-62). Session D's `qa.approved_answers` implements it."""
 
     async def nearest(
         self, vector: Sequence[float], k: int
     ) -> list[tuple[ApprovedAnswer, float]]: ...
+
+    async def exact(self, key: str, language: str) -> ApprovedAnswer | None: ...
 
 
 # What the match prompt returns. prompts/approved_match/schema.json holds the same shape.
@@ -58,6 +62,26 @@ class MatchOut(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     verdict: Literal["same", "different"]
+
+
+def exact_key(question: str) -> str:
+    """What counts as the same question for the exact match (D-62): the text after NFC,
+    with hidden characters and joiners removed, in lower case, spaces collapsed
+    (`search_key`). Punctuation is kept, so a question mark more or less is another
+    question. Session D's store keys each approved question with this function."""
+    return search_key(question)
+
+
+async def find_exact(question: str, store: ApprovedStore, *, language: str) -> Matched | None:
+    """The approved answer whose question is this one exactly, with no model call and no
+    embedding. Past the daily cap this is the only match there is (D-62). A failing store
+    gives no match."""
+    try:
+        found = await store.exact(exact_key(question), language)
+    except Exception as error:  # the store is down: answer the normal way
+        log.warning("approved_exact_failed", error=type(error).__name__)
+        return None
+    return Matched(answer=found) if found is not None else None
 
 
 def question_text(question: str) -> str:
