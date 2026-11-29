@@ -36,7 +36,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 - [x] **A1.3 Issues and the work list.** Occurrence numbers for repeated references. Flags for the unclear, missing and unreadable rows. Each work gets its language, status, twin and series. *Done when:* `data_issues` matches the 821 rows of `data-issues.csv`, the nine Sanskrit works each point to their Hindi twin, and the five Hindi Rigveda works form one series.
 - [x] **A1.4 Passages.** `vedic lib passages` cuts records at column boundaries first, then at sentence ends. No header in the text. *Done when:* every passage is an exact substring of its record at the stored position, and a second run gives identical IDs.
 - [x] **A1.5 Structure.** Same-text groups, coverage per work, neighbours. *Done when:* 2,755 mantras sit in a same-text group, as C2 found.
-- [ ] **A1.6 Mini and full builds.** `vedic lib build --scope mini` and `--scope full`, plus `vedic lib fingerprint`, which prints one line made from every passage ID. *Done when:* session D builds the mini library on the Answer laptop from merged code in under ten minutes, and its fingerprint equals yours.
+- [ ] PARKED #34 **A1.6 Mini and full builds.** `vedic lib build --scope mini` and `--scope full`, plus `vedic lib fingerprint`, which prints one line made from every passage ID. *Done when:* session D builds the mini library on the Answer laptop from merged code in under ten minutes, and its fingerprint equals yours.
 - [ ] **A1.7 Question-and-answer sets.** Port the C2 generator to the gateway's batch interface, as the command `vedic gen sets`. Pilot on 2,000 passages, give the lead the report, then run the bulk on the lead's yes. *Done when:* `kb.qa_sets` holds sets for every searched passage with its three check flags, and a second run skips finished passages.
 
 ## Phase 2. Knowledge layers (1 to 5 Dec)
@@ -108,6 +108,8 @@ named B.
 - **A1.4 result.** Ingest run 44 changed nothing in mantras, works, records, 453,782 sections and 877 issues. The first `vedic lib passages` cut 378,653 passages from 207,758 records, 300,822 of them searched; the second changed 0 records and removed 0 passages, so every ID stayed. `tests/integration/library/test_passages_db_data.py` checks that every passage is its record's text at the stored place, that only records with one mantra and text have passages, and that cutting again gives exactly the stored IDs.
 - **A1.5 plan.** Same-text groups are `mantras.group_id`, set by the ingest. Read functions over the structure in `vedic.db.lib_read`: `same_text_mantras`, `neighbours` (same Veda and every reference part but the last), `works_for_mantra` (C2.5, #30) and `coverage_by_work`.
 - **A1.5 result.** 2,755 mantras sit in a same-text group, as C2 found; 1,986 of them share their text with a mantra in another Veda. Every group is named by its first mantra in Veda order. 106 works comment on at least one mantra; the excluded test work comments on none. `tests/integration/library/test_structure_data.py` checks all of it.
+- **A1.6 plan.** `vedic lib build --scope full|mini` (ingest, passages, fingerprint) and `vedic lib fingerprint --scope full|mini`. The mini list is `mini_library` in `config/tables.yaml`; the ingest marks `mantras.in_mini` from it, and a mini build stores only the records of those mantras in searched works. A mini fingerprint is the searched passages of the mini mantras, so a mini build and a full build print the same line.
+- **A1.6 result, parked on #34.** The commands work: `vedic lib fingerprint --scope full` prints `full library: 378,653 passages, fingerprint 400e47a70f496f0de2ab`; a mini build refuses while the list is empty. The list of the 1,012 mantras is not on this laptop and C2's selection needs the bge-m3 tokenizer, which the project does not install, so it is asked of D on #34. The "done when" (D builds the mini library on the Answer laptop and its fingerprint equals ours) waits for that list.
 - **For B1.5 (B's NEED):** `searched_passages_for_mantras`, `searched_passages` (batches) and `mantras_for_lookup`, with scope `mini` or `full`, in `vedic.db.lib_read` (3e87af8).
 
 ### Decided without the lead
@@ -120,4 +122,6 @@ named B.
 
 ### Needs the lead
 
-- #10: the paid limits were sized on 250,000 passages, and the export gives 301,730 searched. And where the list of the 1,012 mini-library mantras comes from (A1.6). Defaults are written there.
+- #10: the paid limits were sized on 250,000 passages, and the export gives 300,822 searched passages. And where the list of the 1,012 mini-library mantras comes from (A1.6). Defaults are written there. Also asked there: C2's `data-issues.csv`, for a row-by-row check of A1.3.
+- #34 (to D): the 1,012 mantra IDs of the mini library. A1.6 is parked on it.
+- The local Postgres restarted itself once during an ingest (12:43 UTC). B saw 0.1 GB of 7.7 GB memory free right after; memory pressure on this laptop is the likely cause. A full ingest and passage build fit, but nothing else heavy should run beside them.

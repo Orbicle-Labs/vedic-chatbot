@@ -14,6 +14,7 @@ from vedic.library.ingest import (
     check_files,
     display_title,
     issue_rows,
+    keep_for_mini,
     mantra_rows,
     mantra_table_issues,
     record_rows,
@@ -279,3 +280,12 @@ def test_the_two_yajurveda_rows_that_c2_flagged_are_mantra_table_issues() -> Non
         ("yajurveda_extra_row", "yajur", None, 4),
     ]
     assert mantra_table_issues("rig", sheet, _tables()) == []
+
+
+def test_the_mini_library_keeps_listed_mantras_in_searched_works_only() -> None:
+    mini = frozenset({"rig/1/1/1"})
+    searched, unsearched = {"searched": True}, {"searched": False}
+    assert keep_for_mini({"mantra_id": "rig/1/1/1"}, searched, mini)
+    assert not keep_for_mini({"mantra_id": "rig/1/1/2"}, searched, mini)
+    assert not keep_for_mini({"mantra_id": "rig/1/1/1"}, unsearched, mini)
+    assert not keep_for_mini({"mantra_id": None}, searched, mini)

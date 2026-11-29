@@ -9,9 +9,10 @@ passages have not changed is left alone, so a second run changes nothing and kee
 
 from __future__ import annotations
 
+import hashlib
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Sequence
-from typing import Any
+from typing import Any, Literal
 
 from sqlalchemy import Connection, Engine, and_, delete, exists, select
 
@@ -88,6 +89,24 @@ def _work_passages(
             languages,
         )
     return [record.record_id for record in records], rows
+
+
+def fingerprint_line(library: str, passage_ids: Iterable[str]) -> str:
+    """One line made from every passage ID: the same IDs give the same line on any laptop."""
+    ids = sorted(passage_ids)
+    digest = hashlib.sha256("\n".join(ids).encode("utf-8")).hexdigest()[:20]
+    return f"{library} library: {len(ids):,} passages, fingerprint {digest}"
+
+
+def fingerprint(engine: Engine, library: Literal["full", "mini"]) -> str:
+    """Full: every stored passage. Mini: the searched passages of the mini-library mantras, which
+    is what `vedic lib build --scope mini` stores, so a mini build and a full build agree."""
+    p, m = lib.passages, lib.mantras
+    stmt = select(p.c.passage_id)
+    if library == "mini":
+        stmt = stmt.join(m, m.c.mantra_id == p.c.mantra_id).where(m.c.in_mini, p.c.searched)
+    with engine.connect() as conn:
+        return fingerprint_line(library, conn.execute(stmt).scalars())
 
 
 def run_passages(engine: Engine, searched_languages: frozenset[str]) -> Counter[str]:

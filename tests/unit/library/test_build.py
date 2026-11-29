@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from vedic.library.build import passage_rows
+from vedic.library.build import fingerprint_line, passage_rows
 from vedic.library.records import Section, join_sections
 
 LANGS = frozenset({"hi", "sa", "en"})
@@ -51,3 +51,12 @@ def test_a_section_outside_the_text_stops_the_build() -> None:
     with pytest.raises(ValueError, match="outside the text"):
         passage_rows(RID, "rig/1/1/1", "W", text, broken, True, LANGS)
     assert passage_rows(RID, "rig/1/1/1", "W", text, sections, True, LANGS)
+
+
+def test_a_fingerprint_depends_only_on_the_set_of_passage_ids() -> None:
+    ids = ["b" * 20, "a" * 20, "c" * 20]
+    line = fingerprint_line("mini", ids)
+    assert line == fingerprint_line("mini", list(reversed(ids)))
+    assert line.startswith("mini library: 3 passages, fingerprint ")
+    assert line != fingerprint_line("mini", ids[:2])
+    assert len(line.rsplit(" ", 1)[1]) == 20

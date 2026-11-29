@@ -20,7 +20,7 @@ from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Literal, cast
 
 from sqlalchemy import Engine
 
@@ -403,8 +403,27 @@ def _code_commit() -> str | None:
     return done.stdout.strip() or None
 
 
-def run_ingest(data_dir: Path, tables: Tables, engine: Engine, scope: Scope) -> Summary:
-    """Load the whole export. One transaction for the data; the run row records the outcome."""
+def keep_for_mini(record: Row, work: Row, mini: frozenset[str]) -> bool:
+    """A record belongs to the mini library when its mantra is on the list and its work is
+    searched (Hindi, Sanskrit or English, and not excluded): DATA_SCOPE section 6."""
+    return bool(work["searched"]) and record["mantra_id"] in mini
+
+
+def run_ingest(
+    data_dir: Path,
+    tables: Tables,
+    engine: Engine,
+    scope: Scope,
+    library: Literal["full", "mini"] = "full",
+) -> Summary:
+    """Load the export. One transaction for the data; the run row records the outcome.
+
+    Every mantra and every work is stored either way, and `in_mini` marks the mantras of the
+    mini library. `library="mini"` stores only the records of those mantras in searched works.
+    """
+    mini = frozenset(tables.mini_library)
+    if library == "mini" and not mini:
+        raise ValueError("config/tables.yaml has no mini_library yet (issue #34)")
     files = list_files(data_dir)
     check_files(files, tables)
     hashes: Mapping[str, str] = {
@@ -423,7 +442,7 @@ def run_ingest(data_dir: Path, tables: Tables, engine: Engine, scope: Scope) -> 
                     sheet = read_sheet(found.path)
                     mantras += mantra_rows(veda, sheet, tables)
                     issues += mantra_table_issues(veda, sheet, tables)
-            mantras = with_groups(mantras)
+            mantras = [{**row, "in_mini": row["mantra_id"] in mini} for row in with_groups(mantras)]
             summary.built["mantras"] = len(mantras)
             summary.changed["mantras"] = lib_write.upsert(conn, "mantras", mantras, summary.run_id)
             known = {row["mantra_id"] for row in mantras}
@@ -437,6 +456,12 @@ def run_ingest(data_dir: Path, tables: Tables, engine: Engine, scope: Scope) -> 
                 summary.built["works"] += 1
                 summary.changed["works"] += lib_write.upsert(conn, "works", [row], summary.run_id)
                 records, sections = records_and_sections(work, sheet, known)
+                found_issues = issue_rows(work, sheet, records, known)
+                if library == "mini":
+                    records = [r for r in records if keep_for_mini(r, row, mini)]
+                    kept = {r["record_id"] for r in records}
+                    sections = [s for s in sections if s["record_id"] in kept]
+                    found_issues = [i for i in found_issues if i["record_id"] in kept]
                 summary.built["records"] += len(records)
                 for record in records:
                     summary.flags.update(record["flags"])
@@ -447,7 +472,7 @@ def run_ingest(data_dir: Path, tables: Tables, engine: Engine, scope: Scope) -> 
                 summary.changed["sections"] += lib_write.replace_changed(
                     conn, "sections", [r["record_id"] for r in records], sections
                 )
-                issues += issue_rows(work, sheet, records, known)
+                issues += found_issues
 
             summary.built["data_issues"] = len(issues)
             summary.issues.update(issue["kind"] for issue in issues)

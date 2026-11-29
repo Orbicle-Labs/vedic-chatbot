@@ -187,3 +187,13 @@ def test_the_real_column_map_loads() -> None:
     left_out = [work for work in tables.works.values() if work.exclude_reason]
     assert len(left_out) == 1
     assert not left_out[0].commentary
+
+
+def test_the_mini_library_lists_each_mantra_id_once() -> None:
+    raw = copy.deepcopy(_raw())
+    raw["mini_library"] = ["rig/1/1/1", "atharva/1/16/0/3"]
+    assert parse_tables(raw).mini_library == ("rig/1/1/1", "atharva/1/16/0/3")
+    for bad in (["rig/1/1/1", "rig/1/1/1"], ["rig/1/1"], ["moon/1"]):
+        raw["mini_library"] = bad
+        with pytest.raises((ValidationError, ValueError)):
+            parse_tables(raw)

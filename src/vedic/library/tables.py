@@ -13,6 +13,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from vedic.core.config import load_config
+from vedic.core.ids import parse_mantra_id
 
 Veda = Literal["rig", "sama", "yajur", "atharva"]
 WorkVeda = Literal[
@@ -122,6 +123,17 @@ class Tables(_Frozen):
     mantra_columns: MantraColumns
     mantra_tables: dict[Veda, MantraTable]
     works: dict[str, Work]
+    # The mantras of the mini library (DATA_SCOPE 6): the C2 test corpus. Empty until the list
+    # arrives (#34). IDs only.
+    mini_library: tuple[str, ...] = ()
+
+    @model_validator(mode="after")
+    def _mini_library_ids(self) -> Tables:
+        if len(set(self.mini_library)) != len(self.mini_library):
+            raise ValueError("mini_library names a mantra twice")
+        for mid in self.mini_library:
+            parse_mantra_id(mid)  # raises for an ID that is not a mantra_id
+        return self
 
     @model_validator(mode="after")
     def _all_four_vedas(self) -> Tables:
