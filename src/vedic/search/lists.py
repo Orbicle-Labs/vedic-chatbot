@@ -28,7 +28,7 @@ from collections.abc import Sequence
 from typing import Literal, Protocol
 
 from vedic.contracts.models import Frozen
-from vedic.db.lib_read import Scope
+from vedic.db.lib_read import Scope, mantras_listed
 from vedic.search.tokens import tokens
 
 ListKind = Literal["deity", "seer", "metre", "word"]
@@ -55,6 +55,9 @@ class NameLookup(Protocol):
 
     def __call__(self, kind: ListKind, text: str, scope: Scope = "full") -> FoundName | None: ...
 
+
+# Session A's function is the lookup C pairs with this one; mypy checks here that it fits.
+A_LOOKUP: NameLookup = mantras_listed
 
 _MANTRA = {
     "mantra", "mantras", "mantram", "mantron", "mantro", "richa", "richas", "verse", "verses",
