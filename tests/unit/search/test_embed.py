@@ -181,21 +181,22 @@ def test_at_most_four_calls_run_at_once(tmp_path: Path, monkeypatch: pytest.Monk
     assert result.input_tokens is None  # a call that reports no tokens makes the total unknown
 
 
-def test_a_failed_call_keeps_the_waves_before_it(
+def test_a_failed_call_keeps_every_call_that_came_back_even_in_its_own_wave(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # D's run on #97: a call failed for good, and its wave's paid vectors were thrown away.
     monkeypatch.setattr(embed_module, "TEXTS_PER_CALL", 1)
     monkeypatch.setattr(embed_module, "VECTORS_PER_SHARD", 2)
     monkeypatch.setattr(embed_module, "embed", FakeGateway(fail_on_call=3))
     items = many_items(4)
     with pytest.raises(RuntimeError, match="invented failure"):
         asyncio.run(embed_into_archive(items, new_archive(tmp_path), model_id=MODEL.id))
-    assert len(new_archive(tmp_path)) == 2
+    assert len(new_archive(tmp_path)) == 3  # wave 1 whole, and call 4 of the failing wave
 
     fake = FakeGateway()
     monkeypatch.setattr(embed_module, "embed", fake)
     rerun = asyncio.run(embed_into_archive(items, new_archive(tmp_path), model_id=MODEL.id))
-    assert (rerun.embedded, rerun.already_archived, fake.calls) == (2, 2, 2)
+    assert (rerun.embedded, rerun.already_archived, fake.calls) == (1, 3, 1)
 
 
 def test_queries_are_sent_in_the_query_format_at_the_size_asked(
