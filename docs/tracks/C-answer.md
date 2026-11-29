@@ -208,6 +208,12 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - The first sentence after 9 s is above the 6 s target. That is for later tuning.
   - The API side of G1 is D1.8's wiring.
 
+- **C1.5 rerun after D's 53f2d4e** (`write_normal` at 1,200 tokens, and cut-off calls carry their ID and cost). Same question, live:
+  - 7 selected, 8 written, 8 shown, all exact and `supported`, 4 references.
+  - Decision `answered`, no cut-off. C's calls cost $0.0113, now counted in the record.
+  - First sentence after 8.8 s, 11.7 s in all.
+  - Also fixed: a cut-off writer now gives the whole sentences it already received, and a cut-off or refused call counts in the ask-log record.
+
 #### Decided without the lead
 
 - **C0.2: output models carry comments, not docstrings.** Pydantic sends a class docstring to the model as the schema's description. A test holds it.
