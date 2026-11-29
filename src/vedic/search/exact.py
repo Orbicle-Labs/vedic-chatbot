@@ -21,6 +21,7 @@ import math
 from collections import defaultdict
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Literal
 
 from rapidfuzz import fuzz, process
@@ -72,9 +73,15 @@ def _is_devanagari(token: str) -> bool:
     return any("ऀ" <= char <= "ॿ" for char in token)
 
 
+@lru_cache(maxsize=200_000)
+def _word_key(token: str) -> str:
+    """The key of one word. Cached, because the mantra words repeat many times."""
+    return mantra_key(token) if _is_devanagari(token) else ""
+
+
 def word_keys(text: str) -> list[str]:
     """The keys of the Devanagari words of a text, in order. Latin words are left out."""
-    keys = (mantra_key(token) for token in tokens(text) if _is_devanagari(token))
+    keys = (_word_key(token) for token in tokens(text))
     return [key for key in keys if len(key) >= MIN_WORD_LETTERS]
 
 
