@@ -39,14 +39,17 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 
 ## Phase 2. Layers and experiments (1 to 5 Dec)
 
-- [ ] **B2.1 Questions index.** Embed the questions of the sets in batch and add the `dense_question` arm. It compares a question with a question, so try the symmetric format against the query format.
-- [ ] **B2.2 Cards index.** `dense_card` and `kw_card`.
+- [x] **B2.0 Family settings (D-56, #55).** Two settings in `config/pipeline.yaml`: the family the writer reads around each selected passage (`record` by default, or `mantra`), and the limit on what the writer reads. The names are agreed with session C on an issue with the label `to-c`. The pool and the selector stay as they are. *Done when:* the settings are in `config/pipeline.yaml` with C's written OK, and a test reads them.
+- [x] **B2.9 Who notices a list question (D-54, #55).** Agree with session C whether the understand step or a lookup of B's notices a question that asks for a list by a deity, seer or metre name, or by a word. *Done when:* C's written OK is on an issue, and B's side, if it is a lookup, is built and tested.
+- [ ] PARKED #12 **B2.1 Questions index.** Embed the questions of the sets in batch and add the `dense_question` arm. It compares a question with a question, so try the symmetric format against the query format.
+- [ ] PARKED #12 **B2.2 Cards index.** `dense_card` and `kw_card`.
 - [ ] **B2.3 The pool.** Add twin works and same-text mantras. Test E4 needs the `sanskrit100` set from session D by Wednesday 2 December.
 - [ ] **B2.4 Roman copy.** A simplified Roman form of every Devanagari passage, and the `kw_roman` arm.
 - [ ] **B2.5 Hindi stemming test.**
 - [ ] **B2.6 Translations test** on the mini library.
 - [ ] **B2.7 Experiments E1 to E9** from `BUILD_PLAN.md` section 5. *Done when:* each has a file in `docs/experiments` with its numbers and a keep or drop.
 - [ ] **B2.8 Freeze pipeline version 1.**
+- [ ] **B2.10 Search numbers on `human-v0` (D-55, #55).** When session D's `human-v0` exists, report B's search numbers on it too, by question group and on the full library, next to `regression360`.
 
 ## Phase 3. Themes and speed (6 to 10 Dec)
 
@@ -144,7 +147,21 @@ named A.
   | all 360 | 0.239 | 0.444 | 0.497 |
 
   9.8 ms median and 17.4 ms at the 95th percentile per question for both arms. Not the baseline: no dense arm (#12) and no question forms. C2's bge-m3 figure with dense and forms was 0.74 on this corpus. `hi_roman` is low as expected, because Roman Hindi words search the English index; C's Devanagari form is the fix (C2: 0.01 to 0.44).
-- **Follow-up when the hold lifts:** escape `<` and `>` in the selector's tagged question and passages, so a typed `</question>` cannot step out of its tag (A's suggestion on #35, not a condition).
+- **Last landing of phase 1:** #53, merged as 55deb8a. All of the Data laptop's work is on `main`.
+- **The two follow-ups from the cross-checks, done.** They harden phase 1 work in B's own files:
+  - The selector escapes `&`, `<`, `>` and `"` in the question, the headers and the passages, so typed text cannot open or close a tag (A on #35). `select` v1 has still not been used in a recorded run. Test: `test_a_typed_tag_cannot_step_out_of_the_question_or_a_passage`.
+  - The unpaid baseline test asserts floors below its first numbers: `sa_quote` fused at least 0.95 and all 360 at least 0.45 (A on #53). It passes on the mini library.
+
+### Phase 2, from 29 November evening. B is the Data laptop's lead tab. Budget 0
+
+- **Start.** #31 closed and #55 lifted the hold: the lead's decision on `rebuild` (D-53 to D-57) keeps our design and adds three ideas. Synced #54 (1,015 passed). PHASE-START 2 sent to A. #12 still holds every live Gemini call, and no budget is open.
+- **New tasks from #55:** B2.0 (family settings, D-56) and B2.9 (who notices a list question, D-54) go first, because they block C. B2.10 (`human-v0` numbers, D-55) goes last. Asked of C: #59 (B2.0 names) and #60 (B2.9 choice, B proposes a lookup by code).
+- **B2.0 done, B2.9 decided: settled by C's last word.** Our replies crossed twice: C's #56 against B's #59 and #60. B first took C's names (af8f29b). Then C's closing word on #56, written after it had answered #59 and #60, took B's proposals, and C's code is built on them. So B followed C's last word and said so on #59 and on #60, reopened.
+  - **B2.0:** `family.scope` (`record` or `mantra`) and `family.max_chars: 16000`, filled nearest first, ring by ring, in `config/pipeline.yaml`. C's "OK for B2.0" is on #59. Reader: `vedic.search.family.family_settings()`. Test: `tests/unit/search/test_pipeline_config.py`. `pool.whole_record_max_chars` is dropped; no code read it.
+  - **B2.9:** B builds `vedic.search.lists.parse_list_request(text) -> ListRequest(kind, typed, name)` in C's shape. It notices the list and kind cues by code and asks A's `mantras_listed(kind, text, scope)` (#57) for the stored name. B builds on a fake of A's shape until A saves it.
+  - B said OK to C's `Route.LIST` contract change (turn #58).
+- **B2.9 done.** C's final split (#57, #60): B says whether a list is asked and of which kind; A's `mantras_listed(kind, text, scope)` finds the name and the IDs; C makes the call. `vedic.search.lists.parse_list_request(text, *, lookup=None, scope)` reads the list cue and the kind cue by code and returns `ListRequest(kind, typed=None, name=None)`. With a lookup it also checks the name. 24 tests on invented names in `tests/unit/search/test_lists.py`.
+- **Order while C answers:** B2.1 and B2.2 need embeddings (#12) and A's paid sets and cards (#38), so they are parked. B takes B2.3 (the pool with twins and same-text mantras), B2.4 (the Roman copy and `kw_roman`, aimed at the `hi_roman` group's 0.167) and B2.5 (Hindi stemming), which need no paid call.
 
 #### Needs the lead
 

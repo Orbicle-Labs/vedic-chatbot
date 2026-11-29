@@ -35,6 +35,8 @@ pytestmark = pytest.mark.data
 
 QUESTIONS = REPO_ROOT / "evals" / "sets" / "regression360.c2.jsonl"
 TOP = 10
+SA_QUOTE_FLOOR = 0.95
+ALL_FLOOR = 0.45
 
 
 def understanding(question: dict[str, Any]) -> Understanding:
@@ -106,6 +108,10 @@ def test_keyword_and_exact_arms_on_the_mini_library() -> None:
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(json.dumps(report, indent=2))
+    # Floors below the first measurement (29 November: 0.989 and 0.497), with room for a fresh
+    # export, so a change that breaks quoting or keyword search fails here (A on #53).
+    assert report["by_group"]["sa_quote"]["fused"] >= SA_QUOTE_FLOOR
+    assert report["all"]["fused"] >= ALL_FLOOR
 
 
 async def _gather(arms: list[SearchArm], u: Understanding, hits_of: Any) -> list[list[Hit]]:

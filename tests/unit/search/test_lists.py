@@ -1,0 +1,120 @@
+"""Noticing a list question (D-54), with a fake of session A's mantras_listed. Invented names
+and questions only."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import pytest
+
+from vedic.search.lists import ListRequest, parse_list_request
+
+
+@dataclass(frozen=True)
+class Row:
+    kind: str
+    name: str
+    typed: str
+    mantra_ids: tuple[str, ...] = ("rig/1/1/1",)
+
+
+# What the fake "tables" hold: kind -> {a form that may be typed: stored name}.
+TABLES = {
+    "deity": {"Kalpa": "कल्प", "कल्प": "कल्प", "Vayuna": "वयुन", "वयुन": "वयुन"},
+    "seer": {"Sudhanva": "सुधन्वा", "सुधन्वा": "सुधन्वा"},
+    "metre": {"trinava": "त्रिणव", "त्रिणव": "त्रिणव"},
+    "word": {"रथम्": "रथम्"},
+}
+
+
+def fake_lookup(kind: str, text: str, scope: str = "full") -> Row | None:
+    for typed, name in TABLES.get(kind, {}).items():
+        if typed in text:
+            return Row(kind=kind, name=name, typed=typed)
+    return None
+
+
+def parse(text: str) -> ListRequest | None:
+    return parse_list_request(text, lookup=fake_lookup)
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        ("Which mantras are addressed to Kalpa?", ("deity", "Kalpa", "कल्प")),
+        ("List of mantras whose deity is Vayuna", ("deity", "Vayuna", "वयुन")),
+        ("कल्प देवता के कौन से मंत्र हैं?", ("deity", "कल्प", "कल्प")),
+        ("kaun se mantra Sudhanva rishi ke hain", ("seer", "Sudhanva", "सुधन्वा")),
+        ("How many mantras are in the trinava metre?", ("metre", "trinava", "त्रिणव")),
+        ("त्रिणव छन्द में कितने मंत्र हैं", ("metre", "त्रिणव", "त्रिणव")),
+        ("Where does the word रथम् occur?", ("word", "रथम्", "रथम्")),
+        ("शब्द रथम् किन मंत्रों में आता है?", ("word", "रथम्", "रथम्")),
+        ("Mantras of the seer Sudhanva", ("seer", "Sudhanva", "सुधन्वा")),
+    ],
+)
+def test_a_list_question_is_noticed(question: str, expected: tuple[str, str, str]) -> None:
+    request = parse(question)
+    assert request is not None
+    assert (request.kind, request.typed, request.name) == expected
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "What does Kalpa mean?",  # no list cue
+        "Which mantras talk about rain?",  # a list cue but no kind
+        "Which mantras are addressed to Zorvan?",  # a kind, but no such name in the tables
+        "Tell me about the deity Kalpa",  # a kind and a name, but no list asked
+        "",
+    ],
+)
+def test_anything_else_goes_the_normal_way(question: str) -> None:
+    assert parse(question) is None
+
+
+@pytest.mark.parametrize(
+    ("question", "kind"),
+    [
+        ("Which mantras are addressed to Zorvan?", "deity"),
+        ("kaun se mantra Sudhanva rishi ke hain", "seer"),
+        ("How many mantras are in the trinava metre?", "metre"),
+        ("शब्द रथम् किन मंत्रों में आता है?", "word"),
+    ],
+)
+def test_without_a_lookup_only_the_kind_is_read(question: str, kind: str) -> None:
+    request = parse_list_request(question)  # C's flow: A's mantras_listed finds the name
+    assert request is not None
+    assert (request.kind, request.typed, request.name) == (kind, None, None)
+
+
+def test_without_a_lookup_no_list_cue_still_means_no_list() -> None:
+    assert parse_list_request("Tell me about the deity Kalpa") is None
+    assert parse_list_request("Which mantras talk about rain?") is None
+
+
+def test_with_two_kinds_the_first_named_is_tried_first() -> None:
+    request = parse("Which mantras of the seer Sudhanva are addressed to Kalpa?")
+    assert request is not None and request.kind == "seer"
+
+
+def test_a_kind_without_a_stored_name_falls_to_the_next_kind() -> None:
+    request = parse("Which mantras of the seer Zorvan are addressed to Kalpa?")
+    assert request is not None and (request.kind, request.name) == ("deity", "कल्प")
+
+
+def test_the_scope_reaches_the_lookup() -> None:
+    seen: list[str] = []
+
+    def spy(kind: str, text: str, scope: str = "full") -> Row | None:
+        seen.append(scope)
+        return None
+
+    parse_list_request("Which mantras are addressed to Kalpa?", lookup=spy, scope="mini")
+    assert seen == ["mini"]
+
+
+def test_a_request_is_a_frozen_value() -> None:
+    request = parse("Which mantras are addressed to Kalpa?")
+    assert request is not None
+    with pytest.raises(ValueError, match="frozen"):
+        request.kind = "seer"  # type: ignore[misc]
