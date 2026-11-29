@@ -35,10 +35,14 @@ pool:
   max_passages: 80
   add_twins: false # same author's Sanskrit or Hindi work on the same mantra
   add_group_mantras: false # the same mantra in another Veda
-  whole_record_max_chars: 1500
 
 select:
   max_picks: 8
+
+read: # D-56, father and children: what the writer reads besides the selected passages
+  family: record # record: the other passages of each selected passage's record. mantra: every
+  # commentator on the selected passage's mantra. Both are measured before one is kept
+  max_chars: 12000 # all the writer reads, in characters, the selected passages first
 
 normal:
   first_words_target_s: 6
