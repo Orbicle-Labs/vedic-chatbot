@@ -31,7 +31,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 
 ## Phase 1. Foundation (26 to 30 Nov)
 
-- [ ] **A1.1 Schema.** Migrations and models for `mantras`, `works`, `records`, `sections`, `passages`, `data_issues`, `ingest_runs`. Take the migration turn first. *Done when:* `uv run poe migrate` builds them on an empty database.
+- [x] **A1.1 Schema.** Migrations and models for `mantras`, `works`, `records`, `sections`, `passages`, `data_issues`, `ingest_runs`. Take the migration turn first. *Done when:* `uv run poe migrate` builds them on an empty database.
 - [ ] **A1.2 Ingest.** `vedic lib ingest` loads all 155 files, every language. *Done when:* 20,380 mantras and 208,521 records are loaded, and a second run changes nothing.
 - [ ] **A1.3 Issues and the work list.** Occurrence numbers for repeated references. Flags for the unclear, missing and unreadable rows. Each work gets its language, status, twin and series. *Done when:* `data_issues` matches the 821 rows of `data-issues.csv`, the nine Sanskrit works each point to their Hindi twin, and the five Hindi Rigveda works form one series.
 - [ ] **A1.4 Passages.** `vedic lib passages` cuts records at column boundaries first, then at sentence ends. No header in the text. *Done when:* every passage is an exact substring of its record at the stored position, and a second run gives identical IDs.
@@ -93,3 +93,18 @@ named B.
    docs/WORKFLOW.md section 4. Read the legacy files the task names before you write
    anything. Show me your plan and wait for my yes.
 ```
+
+## Phase log
+
+### Phase 1
+
+- **A1.1 plan.** Migration `0002_lib_tables.py`, written by hand from the A0.3 draft in `src/vedic/db/lib_tables.py`. Migration turn #21. Prove it on an empty scratch database (`VEDIC_PG_DB=vedic_scratch`), then apply it to the local `vedic` database after a HEADS-UP to B.
+- **A1.1 result.** On an empty `vedic_scratch`, `uv run poe migrate` ran 0001 and 0002 and built the seven tables. `tests/integration/db/test_lib_migration.py` (marked `data`) passes there: the tables, columns, types, nullability and every constraint and index name match the module, the group link is deferred, the issue key treats empty parts as equal, and bad invented rows are refused. Saved as 62cae3c and applied to the local `vedic` database after B's answer; the tests pass there too. `uv run poe check` is green. The downgrade was not run: every `alembic` command typed by hand asks a person. It reaches `main` with the next landing, and then turn #21 closes.
+
+### Decided without the lead
+
+- None yet in phase 1. The A0.3 choices (the passage ID, the 0 in 18 Atharvaveda IDs, rows with no single mantra) were made with the developer in manual mode and are listed in #9.
+
+### Needs the lead
+
+- #10: the paid limits were sized on 250,000 passages, and the export gives 301,730 searched. And where the list of the 1,012 mini-library mantras comes from (A1.6). Defaults are written there.
