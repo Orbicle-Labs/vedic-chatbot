@@ -41,7 +41,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 
 - [ ] **X3.1 Red-team questions.** About 150 attack questions in Hindi, English and Roman Hindi, in session D's set format: prompt leaks, instructions hidden in questions, off-library requests, cost attacks. Session D runs them.
 - [ ] **X5.1 Dictionary parser profiles.** The works after the first five, with session A's parser. *Done when:* for each accepted profile, a human has checked 300 sampled entries and at least 95% are right.
-- [ ] **X6.1 Sanskrit question set.** 100 questions whose answer is only in a Sanskrit work, drafted for the scholars to check, in session D's set format.
+- [x] **X6.1 Sanskrit question set.** 100 questions whose answer is only in a Sanskrit work, drafted for the scholars to check, in session D's set format.
 - [ ] **X7.1 Committee guide.** A draft of how to ask, how to approve an answer and how to report one. Session D finishes it.
 
 ## Starting the web page
@@ -96,7 +96,15 @@ C and D, beside the lead's tab named Brain.
   - `npm run dev` served the page on 5173. Every module loaded with status 200. A deep answer asked through Vite's proxy came event by event, as the fake API sent it (stages every 0.25 s, sentences 0.6 s apart). No browser is available to this tab, so the page was checked over HTTP and by rendering, not by eye.
   - **The view is tested without Vitest:** `npm run test:view` has 16 tests. Vite loads the `.tsx` components inside a `node --test` file and renders them to HTML for all eleven recorded streams. They cover the question box, the progress lines, the sentences with their markers, the commentator blocks, the parts, the approved mark, the partial line, the list, the decline with related mantras, not found, passages, clarify, error after a sentence, blocked, and a refusal by key.
   - **X1.1 and X1.2 ticked.** Every event of ARCHITECTURE 6.5, and the `part`, `passages` and `list` events, is handled and tested against D's recorded streams: 51 Node tests and 16 view tests. Step 2 of #93, the CI job, is Brain's, now that the lock file is on the branch.
-- 30 Nov, D's NEED for X6.1 (`sanskrit100`). Session B needs it by Wednesday 2 December. It comes next, before X1.2's view tests and X1.3.
+- 30 Nov, D's NEED for X6.1 (`sanskrit100`). Session B needs it by Wednesday 2 December. It comes next, before X1.3.
+- 30 Nov, X6.1 result.
+  - **The rule.** D's pick rule, "a mantra whose only searched records are in Sanskrit", matches none of the 20,380 mantras. Every mantra has Hindi and English passages, and each of the 9 Sanskrit works has a Hindi twin. With D's written OK, the rule became: one record of a searched Sanskrit work on a mini-library mantra per question. This is what E4 measures, whether the Sanskrit record reaches the pool (ARCHITECTURE 7.4).
+  - **The pick.** It is made by a hash of work and mantra, spread over the 9 works by their size in the mini library: 23, 21, 11, 10, 10, 9, 7, 7 and 2. That gives rig 48, atharva 23, yajur 19 and sama 10, with distinct mantras and 33 reserves.
+  - **The drafting.** Four drafting agents read the record and its Hindi twin and wrote one question each. They wrote in en 40, hi 40 and hi_roman 20, never naming a mantra number and never copying. One target, Atharvaveda 5.15.3, could not be singled out, because 10 records of that hymn share one text. A reserve took its place.
+  - **The checks by code.** No digit. No 3-word run shared with the source. Three 2-word runs, all common Hindi pairs. Script matches the language. 8 to 35 words. No two questions the same. X read all 100 drafts.
+  - **The load.** `vedic eval human-load --no-held-out --max-usd 0` loaded 100 questions, all open. Their 100 expected records are all in `lib.records`. Saved as guest work: 4913598, "X6.1 for D".
+  - **What is left.** No person has checked the set. The sheet and a list of qids to check first are in `../vedic-local/evalsets/sanskrit100/`. The scholar check is D's to arrange with the scholar pack.
+  - **For session A**, on #99: repeated record text in some works (735 repeats in one Hindi Atharvaveda work), and the deity field at rig/5/73. Both are questions about what the data means, so X only reports them.
 
 #### Decided without the lead
 
@@ -109,6 +117,9 @@ C and D, beside the lead's tab named Brain.
 - **A quote is shown when its marker is tapped.** The page draws the sentence with its markers [n]. A tap on them shows the `cited_text` of its citations, the exact span that the quote check found. So a deep answer with many sentences does not double in length.
 - **In `passages_only` mode the references list is not drawn,** because each passage already shows its own reference above it.
 - **No Vitest.** On #93 the first `npm install` (by Brain, with the lead's click) crashed inside npm 10.8.2. The crash came while npm worked out vitest 5.0.5's optional browser peers: `@vitest/browser-playwright@5.1.2` asks for vitest 5.1.2. Nothing was written. Vitest was taken out rather than a pin moved. The view is tested by `npm run test:view` instead: Vite, which is already a package, loads the `.tsx` components inside a `node --test` file.
+
+- **sanskrit100's rule** (agreed with D): one record of a searched Sanskrit work on a mini-library mantra per question. Records whose text repeats another record of the same work are left out, because a test that expects one of them cannot be met.
+- **Drafting agents for X6.1:** four agents in parallel, because B waits for the set. After Brain's warning that all tabs share one plan, any later drafting runs one agent at a time.
 
 #### Needs the lead
 
