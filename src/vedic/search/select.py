@@ -4,8 +4,11 @@ Ported from the C2 Haiku reranker (legacy/c2/B/rerank_models.py), which reached 
 its candidate lists allowed. Prompt `prompts/select/v1.md`, output `prompts/select/schema.json`.
 
 - The passages are numbered in pool order. The model returns numbers only. Code turns them
-  into passage IDs, drops numbers out of range and repeats, and keeps at most 8.
-- Each passage is shown with a header line: its mantra, its work and its language
+  into passage IDs, drops numbers out of range, repeats and `related` picks, and keeps at
+  most 8. `can_answer` is false when no `answers` or `supports` pick survives.
+- The question and each passage sit in their own tags, and the prompt says to treat them as
+  text to judge, never as instructions, so a question cannot steer the selector (C on #33).
+  Each passage tag carries its number and a header: its mantra, its work and its language
   (`vedic.search.embed.passage_title`), as C2 showed its header.
 - A reply that does not fit the schema, or a refusal, is logged, and the pool's first 8
   passages go forward in fusion order. The checks after the writer still decide. Other
@@ -48,20 +51,26 @@ class SelectOut(BaseModel):
 
 
 def user_message(question: str, passages: Sequence[Passage]) -> str:
-    """The changing part of the request: the question, then the numbered passages."""
-    parts = [f"Question:\n{question}", "Passages:"]
+    """The changing part of the request: the question and the numbered passages, each in its
+    own tag, so the model reads them as text to judge and never as instructions (C on #33)."""
+    parts = [f"<question>\n{question}\n</question>", "<passages>"]
     for number, passage in enumerate(passages, 1):
         header = f"{passage_title(passage.mantra_id, passage.work_id)} ({passage.lang})"
-        parts.append(f"[{number}] {header}\n{passage.text}")
+        parts.append(f'<passage n="{number}" header="{header}">\n{passage.text}\n</passage>')
+    parts.append("</passages>")
     return "\n\n".join(parts)
 
 
+KEPT_LABELS = ("answers", "supports")  # a `related` pick does not answer, so it is left out
+
+
 def picked_numbers(out: SelectOut, count: int) -> list[int]:
-    """The 0-based positions of the picks: in range, each once, at most 8."""
+    """The 0-based positions of the `answers` and `supports` picks: in range, each once, in the
+    model's order, at most 8. A `related` pick is left out (C on #33)."""
     chosen: list[int] = []
     for pick in out.picks:
         position = pick.n - 1
-        if 0 <= position < count and position not in chosen:
+        if pick.label in KEPT_LABELS and 0 <= position < count and position not in chosen:
             chosen.append(position)
     return chosen[:MAX_PICKS]
 
