@@ -1,170 +1,191 @@
-"""The data that moves between stages of the answer pipeline.
+"""Values that move between pipeline stages, and the events the API streams.
 
-Version 0. Agreed at the architecture review, then changed only by reviewed pull request.
+Every model is frozen: a stage returns new values and never edits its input. Unknown fields
+are rejected, so a typo fails loudly instead of being dropped.
+
+The stream events at the bottom are the contract with the web page. Change them only
+together with the page.
 """
 
 from __future__ import annotations
 
 from enum import StrEnum
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
 
 class Frozen(BaseModel):
-    """Stage outputs are values. A stage returns a new object and never edits its input."""
-
     model_config = ConfigDict(frozen=True, extra="forbid")
 
 
-class Route(StrEnum):
-    REFERENCE = "reference"  # the question names a mantra by number
-    MANTRA_QUOTE = "mantra_quote"  # the question pastes or quotes mantra text
-    WORD_MEANING = "word_meaning"  # "what does this word mean"
-    SPECIFIC = "specific"  # normal path
-    THEME = "theme"  # deep path
-    COMPARE = "compare"  # compare commentators on one mantra
-    COVERAGE = "coverage"  # which works cover a mantra
-    CLARIFY = "clarify"  # too unclear to search, ask one short question
-    OUT_OF_SCOPE = "out_of_scope"  # not about the library
-    UNSAFE = "unsafe"  # blocked by the guard
+class Role(StrEnum):
+    """What a commentary column holds."""
+
+    SUBJECT = "subject"
+    WORD_MEANING = "word_meaning"
+    ANVAYA = "anvaya"
+    PURPORT = "purport"
+    EXPLANATION = "explanation"
+    NOTES = "notes"
+    OTHER = "other"
 
 
 class Decision(StrEnum):
-    ANSWERED = "answered"
-    PARTIAL = "partial"
-    DECLINED = "declined"
-    APPROVED = "approved"  # a committee-approved answer was served
-    CLARIFY = "clarify"
-    BLOCKED = "blocked"
+    ANSWERED = "answered"  # points written from the library and checked
+    LISTED = "listed"  # a list built from the tables with no model, such as a deity's mantras
+    APPROVED = "approved"  # an answer approved by the committee, served as it is
+    DECLINED = "declined"  # nothing in the library supports an answer
+    CLARIFY = "clarify"  # too unclear to search; one short question back
+    BLOCKED = "blocked"  # stopped by a limit or the operating mode
 
 
-class Support(StrEnum):
-    SUPPORTED = "supported"
-    PARTLY = "partly"
-    NOT_SUPPORTED = "not_supported"
-    NOT_CHECKED = "not_checked"
+# ---------------------------------------------------------------- library values
 
 
-class QuestionForms(Frozen):
-    """The question as typed, plus the two rewrites made by the understand step."""
-
-    original: str
-    devanagari: str | None = None
-    english: str | None = None
-
-    def all(self) -> list[str]:
-        forms = [self.original, self.devanagari, self.english]
-        return [form for form in forms if form]
-
-
-class Clarify(Frozen):
-    question: str
-    options: list[str] = Field(default_factory=list)
-
-
-class Understanding(Frozen):
-    """Output of the understand step. Everything later in the pipeline reads this."""
-
-    route: Route
-    user_language: str  # "hi", "en", "gu" ...
-    user_script: str  # "Deva", "Latn" ...
-    standalone_question: str  # follow-up questions rewritten to stand alone
-    forms: QuestionForms
-    sanskrit_terms: list[str] = Field(default_factory=list)  # in Devanagari
-    mantra_ids: list[str] = Field(default_factory=list)  # mantras named in the question
-    work_ids: list[str] = Field(default_factory=list)  # commentators named in the question
-    word_asked: str | None = None  # for the word-meaning route
-    clarify: Clarify | None = None
-
-
-class Passage(Frozen):
-    """A piece of commentary from the library. The only thing an answer may quote or cite."""
-
-    passage_id: str
-    record_id: str
+class Mantra(Frozen):
     mantra_id: str
+    veda: str
+    ref: str
+    text: str
+    text_accented: str | None = None
+    pada: str | None = None
+    devata: str | None = None
+    rishi: str | None = None
+    chhanda: str | None = None
+
+
+class Work(Frozen):
     work_id: str
+    title: str
     lang: str
-    sections: list[str] = Field(default_factory=list)  # which columns of the work it covers
+
+
+class RecordField(Frozen):
+    """One column of one record: a role, a language and its text."""
+
+    field_no: int = Field(ge=1)
+    role: Role
+    lang: str
+    column: str
     text: str
 
 
-UnitKind = Literal["passage", "question", "card", "mantra", "word"]
+class Record(Frozen):
+    """One work's commentary on one mantra."""
 
-
-class Hit(Frozen):
-    """One result from one search arm. Every hit names the mantra it belongs to."""
-
-    arm: str
-    unit: UnitKind
-    unit_id: str
+    record_id: str
+    work_id: str
     mantra_id: str
-    passage_id: str | None = None
-    rank: int = Field(ge=1)
-    score: float
+    lang: str
+    fields: tuple[RecordField, ...]
 
 
-class Candidate(Frozen):
-    """A passage in the pool that the selector reads."""
-
-    passage: Passage
-    fused_score: float
-    arms: list[str] = Field(default_factory=list)
-    reason: Literal["hit", "twin", "same_mantra", "topic"] = "hit"
+# ---------------------------------------------------------------- answer values
 
 
-class Selection(Frozen):
-    passage_ids: list[str] = Field(default_factory=list)
-    can_answer: bool
-    missing: str | None = None  # what the selector says is not covered
+class Plan(Frozen):
+    """Output of the plan step: how to search, and whether to answer at all."""
 
-
-class Citation(Frozen):
-    """A pointer into a passage. cited_text is copied from the passage by the API, not typed."""
-
-    passage_id: str
-    cited_text: str
-    start_block: int
-    end_block: int
-
-
-class SentenceChecks(Frozen):
-    id_ok: bool = False  # every cited passage was in the retrieved set
-    span_ok: bool = False  # every cited_text is found word for word in its passage
-    support: Support = Support.NOT_CHECKED
-
-
-class Sentence(Frozen):
-    text: str
-    citations: list[Citation] = Field(default_factory=list)
-    checks: SentenceChecks = Field(default_factory=SentenceChecks)
+    language: str  # language of the reply, such as "hi" or "en"
+    script: str  # script the visitor typed in, such as "Deva" or "Latn"
+    standalone_question: str  # follow-ups rewritten to stand alone
+    hindi: str | None = None  # the question in Hindi, Devanagari
+    english: str | None = None  # the question in English
+    queries: tuple[str, ...] = ()  # up to three search queries
+    out_of_scope: bool = False
+    unclear: bool = False
+    clarify_question: str | None = None
+    broad: bool = False  # a theme across many mantras
+    wording: bool = False  # about the words or grammar of a mantra
 
 
 class Reference(Frozen):
-    """A reference shown to the user. Built by code from IDs. A model never writes one."""
+    """A reference shown to the visitor. Built by code from IDs. A model never writes one."""
 
     mantra_id: str
-    work_id: str | None = None
-    display: str
+    display: str  # such as "Rigveda 1.1.1"
+    url: str | None = None
 
 
-class Answer(Frozen):
-    request_id: str
-    decision: Decision
-    language: str
-    sentences: list[Sentence] = Field(default_factory=list)
-    references: list[Reference] = Field(default_factory=list)
-    related_mantra_ids: list[str] = Field(default_factory=list)
-    approved_answer_id: str | None = None
-    clarify: Clarify | None = None
+class Quote(Frozen):
+    """Exact stored text of cited sentences. Copied from the library by code."""
+
+    record_id: str
+    work_id: str
+    commentator: str
+    lang: str
+    text: str
+    reference: Reference
+
+
+class Point(Frozen):
+    """One checked point of an answer."""
+
+    claim: str
+    quotes: tuple[Quote, ...]
+
+
+class MantraCard(Frozen):
+    mantra_id: str
+    reference: Reference
+    text: str
+    devata: str | None = None
+
+
+# ---------------------------------------------------------------- stream events (SSE)
 
 
 class StageEvent(Frozen):
-    """Sent to the web page while a question is being answered, so the wait is visible."""
+    type: Literal["stage"] = "stage"
+    stage: str  # plan, search, select, read, write, check
+    status: Literal["start", "done"]
 
+
+class MantrasEvent(Frozen):
+    type: Literal["mantras"] = "mantras"
+    mantras: tuple[MantraCard, ...]
+
+
+class PointDeltaEvent(Frozen):
+    """Text of the point being written. Shown only in the ``tokens`` stream mode."""
+
+    type: Literal["point_delta"] = "point_delta"
+    index: int
+    text: str
+
+
+class PointEvent(Frozen):
+    type: Literal["point"] = "point"
+    index: int
+    point: Point
+
+
+class RelatedEvent(Frozen):
+    type: Literal["related"] = "related"
+    references: tuple[Reference, ...]
+
+
+class DoneEvent(Frozen):
+    type: Literal["done"] = "done"
     request_id: str
-    stage: str
-    status: Literal["start", "done", "error"]
-    message_key: str | None = None  # the page turns this into text in the user's language
-    elapsed_ms: int | None = None
+    decision: Decision
+    message: str | None = None  # the decline or clarify text, in the visitor's language
+
+
+class ErrorEvent(Frozen):
+    type: Literal["error"] = "error"
+    request_id: str
+    message: str  # safe to show; never carries internal detail
+
+
+StreamEvent = Annotated[
+    StageEvent
+    | MantrasEvent
+    | PointDeltaEvent
+    | PointEvent
+    | RelatedEvent
+    | DoneEvent
+    | ErrorEvent,
+    Field(discriminator="type"),
+]

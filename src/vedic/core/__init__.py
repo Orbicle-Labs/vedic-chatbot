@@ -1,1 +1,1 @@
-"""Shared basics: settings, IDs, text normalisation. No model calls and no database here."""
+"""Shared basics: settings, typed config, IDs, text rules, database engines, logging."""

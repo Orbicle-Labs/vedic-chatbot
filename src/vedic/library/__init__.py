@@ -1,4 +1,5 @@
-"""Session A. From the Excel export to clean tables: mantras, works, records, sections, passages.
+"""The library: the Excel export loaded into the ``lib`` tables, with stable IDs.
 
-Rules only. No model calls in this package.
+``vedic lib build`` reads the export and writes works, mantras, records and their fields.
+``vedic lib check`` prints the counts that docs/DATA.md records.
 """

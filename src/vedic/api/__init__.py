@@ -1,1 +1,1 @@
-"""Session D. The web service: routes, streaming, limits. No search or model logic lives here."""
+"""The HTTP service: the event stream for the chat page, mantra pages and feedback."""

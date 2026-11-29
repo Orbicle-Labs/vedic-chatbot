@@ -3,10 +3,10 @@
 Revision: 0001
 Follows: nothing
 
-lib   the library as delivered: mantras, works, records, sections, passages
-kb    what we build on it: word index, dictionary, topics, cards, sets
+lib   the library as delivered: works, mantras, records and their fields
+kb    what we build on it: lookups, word index, vectors
 qa    approved answers
-ops   audit rows, model calls, jobs, flags, spend
+ops   question log, model calls, feedback, flags
 """
 
 from __future__ import annotations
@@ -38,10 +38,10 @@ def upgrade() -> None:
         ),
         schema="ops",
     )
-    # mode: normal | approved_only | passages_only | off   (the kill switch, see ARCHITECTURE 12)
+    # mode: normal | approved_only | off   (the operating mode, see config/app.yaml)
     op.execute("INSERT INTO ops.flags (key, value) VALUES ('mode', 'normal')")
 
 
 def downgrade() -> None:
     op.drop_table("flags", schema="ops")
-    # Schemas are left in place on purpose. Dropping them would take other sessions' tables along.
+    # Schemas are left in place on purpose: later migrations own the tables inside them.

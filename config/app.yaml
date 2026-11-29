@@ -1,22 +1,29 @@
-# Settings that are not secret and not about search.
+# Service settings that are not secret and not about search quality.
 
 scope:
-  searched_languages: [hi, sa, en]
-  stored_only_languages: [gu, mr, bn, ta, ur, ne, hinglish]
+  searched_languages: [hi, sa, en] # commentary in these languages is searched and cited
   excluded_works: [VedSandeshHindi] # holds only test text
-  mini_library: c2_test_mantras # the 1,012 mantras of the C2 test corpus
 
 spend:
-  daily_cap_usd: 40 # the gateway refuses paid calls beyond this
-  approval_needed_above_usd: 1 # a job must show its estimate and wait for a yes
+  daily_cap_usd: 40 # the gateway refuses paid calls beyond this, across all workers
+  approval_above_usd: 1 # a job above this prints its estimate and waits for a yes
+
+stream:
+  # points: a point appears once it has passed its support check, so nothing is withdrawn.
+  # tokens: text appears as it is written; each point is marked when its check is done.
+  mode: points
+
+limits:
+  question_max_chars: 1000
+  turns_remembered: 3
 
 rate_limits:
   per_ip_per_minute: 6
   per_ip_per_day: 100
-  per_session_per_minute: 4
 
 logging:
   keep_question_text_days: 90
   hash_ip: true
 
-modes: [normal, approved_only, passages_only, off]
+# normal: full pipeline. approved_only: serve approved answers, decline the rest. off: closed.
+modes: [normal, approved_only, "off"]

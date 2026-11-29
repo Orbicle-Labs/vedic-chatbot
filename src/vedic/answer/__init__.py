@@ -1,4 +1,5 @@
-"""Session C. Understand, route, write, check, decide and render. Normal path and deep path.
+"""The answer pipeline: exact resolvers, plan, read, write, check, decide.
 
-References are rendered by code from passage IDs. A model never writes a reference.
+Each stage is a plain function that takes frozen values and returns new ones. The order of
+stages and what each one is given are described in docs/ARCHITECTURE.md.
 """

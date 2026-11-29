@@ -1,67 +1,37 @@
-"""Command line.
+"""The ``vedic`` command line.
 
-uv run vedic doctor      check this machine and this folder
-uv run vedic version
-
-Each session owns its command groups in its own package and never edits this file. A group
-appears here as soon as its module exists, so two sessions never meet in this file.
+uv run vedic doctor            check this machine; prints no secret
+uv run vedic infra up|down     start or stop the local database
+uv run vedic lib build|check   load the Excel export; print its counts
+uv run vedic llm roles|ping    show which model does which job; one tiny call per role
 """
 
 from __future__ import annotations
 
-import importlib
-import importlib.util
 import os
 import subprocess
 import sys
-from pathlib import Path
 from typing import Annotated
 
-import httpx
 import psycopg
 import typer
 
 from vedic import __version__
 from vedic.core.config import REPO_ROOT, Settings, env_file_path, get_settings
+from vedic.library.cli import app as lib_app
+from vedic.llm.cli import app as llm_app
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
+app.add_typer(lib_app, name="lib", help="Build the library from the Excel export.")
+app.add_typer(llm_app, name="llm", help="The model gateway: roles, models, a test call.")
+
+infra = typer.Typer(no_args_is_help=True, add_completion=False)
+app.add_typer(infra, name="infra", help="Local services (Postgres with pgvector).")
 
 EXPECTED_EXCEL_FILES = 155
-LAPTOPS = ("data", "answer", "extra")  # a laptop works on the branch that carries its name
+COMPOSE_FILE = REPO_ROOT / "infra" / "docker-compose.yml"
 
 Check = tuple[str, str, str]  # status, name, detail
-
-# name, module, help. The module must expose `app`, a typer.Typer.
-# Bulk and paid jobs live only under gen, embed and eval. Those three always ask the human first.
-COMMAND_GROUPS: tuple[tuple[str, str, str], ...] = (
-    ("lib", "vedic.library.cli", "Session A. Ingest, passages and library builds."),
-    ("gen", "vedic.knowledge.cli", "Session A. Sets, cards and topics. Paid."),
-    ("embed", "vedic.search.embed_cli", "Session B. Embeddings. Paid."),
-    ("index", "vedic.search.index_cli", "Session B. Qdrant and keyword indexes."),
-    ("answer", "vedic.answer.cli", "Session C. Ask one question from the terminal."),
-    ("eval", "vedic.evals.cli", "Session D. Test runs. Paid."),
-    ("ops", "vedic.ops.cli", "Session D. Modes, spend and review tools."),
-)
-
-
-def load_groups(
-    target: typer.Typer, groups: tuple[tuple[str, str, str], ...] = COMMAND_GROUPS
-) -> list[Check]:
-    """Add every command group whose module exists. Report the ones that fail to load."""
-    problems: list[Check] = []
-    for name, module_name, help_text in groups:
-        try:
-            if importlib.util.find_spec(module_name) is None:
-                continue
-            module = importlib.import_module(module_name)
-            target.add_typer(module.app, name=name, help=help_text)
-        except Exception as error:  # one broken group must not take `doctor` down with it
-            detail = f"{module_name} did not load ({type(error).__name__}: {error})"
-            problems.append(("FAIL", f"Command group {name}", detail))
-    return problems
-
-
-GROUP_PROBLEMS = load_groups(app)
 
 
 @app.callback()
@@ -75,52 +45,43 @@ def version() -> None:
     typer.echo(__version__)
 
 
+# ---------------------------------------------------------------- infra
+
+
+def _compose(*args: str) -> int:
+    env_file = env_file_path()
+    if not env_file.exists():
+        typer.echo(f"No env file at {env_file}. Copy .env.example there and fill it in.")
+        return 1
+    command = ["docker", "compose", "--env-file", str(env_file), "-f", str(COMPOSE_FILE), *args]
+    return subprocess.run(command, check=False).returncode
+
+
+@infra.command()
+def up() -> None:
+    """Start local Postgres and wait until it is healthy."""
+    raise typer.Exit(_compose("up", "-d", "--wait"))
+
+
+@infra.command()
+def down() -> None:
+    """Stop local Postgres. The data stays in its Docker volume."""
+    raise typer.Exit(_compose("down"))
+
+
+# ---------------------------------------------------------------- doctor
+
+
 def _check_python() -> Check:
-    found = f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"
-    ok = sys.version_info[:2] == (3, 13)
-    return ("PASS" if ok else "FAIL", "Python 3.13", found)
-
-
-def _git(root: Path, *args: str) -> str | None:
-    try:
-        done = subprocess.run(
-            ["git", *args], cwd=root, capture_output=True, text=True, check=True, timeout=10
-        )
-    except (subprocess.SubprocessError, OSError):
-        return None
-    return done.stdout.strip()
-
-
-def check_folder(root: Path = REPO_ROOT) -> list[Check]:
-    """Is this laptop named, on its own branch, and are the Git hooks on?"""
-    branch = _git(root, "branch", "--show-current")
-    if branch is None:
-        return [("WARN", "Folder", "not a Git checkout yet")]
-    laptop = _git(root, "config", "--get", "vedic.laptop")
-    if laptop not in LAPTOPS:
-        detail = (
-            f"on {branch or 'no branch'}, and this machine has no laptop name. That is right on "
-            "the server. On a laptop run: uv run poe laptop data   (or answer)"
-        )
-        return [("WARN", "Folder", detail)]
-    checks: list[Check] = []
-    if branch == laptop:
-        checks.append(("PASS", "Folder", f"{laptop} laptop, on its branch {branch}"))
-    else:
-        detail = f"{laptop} laptop, on {branch or 'no branch'}. It should be on the branch {laptop}"
-        checks.append(("FAIL", "Folder", detail))
-    if _git(root, "config", "--get", "core.hooksPath") == ".githooks":
-        checks.append(("PASS", "Git hooks", "on"))
-    else:
-        checks.append(("WARN", "Git hooks", "off. Run: uv run poe laptop " + laptop))
-    return checks
+    found = ".".join(str(part) for part in sys.version_info[:3])
+    return ("PASS" if sys.version_info[:2] == (3, 13) else "FAIL", "Python 3.13", found)
 
 
 def _check_keys(settings: Settings) -> list[Check]:
     path = env_file_path()
-    if not path.exists():
-        return [("FAIL", "Keys file", f"not found at {path}")]
-    checks: list[Check] = [("PASS", "Keys file", "found")]
+    checks: list[Check] = [
+        ("PASS", "Keys file", "found") if path.exists() else ("FAIL", "Keys file", f"not at {path}")
+    ]
     for name, value in (
         ("VEDIC_ANTHROPIC_API_KEY", settings.anthropic_api_key),
         ("VEDIC_GEMINI_API_KEY", settings.gemini_api_key),
@@ -129,40 +90,25 @@ def _check_keys(settings: Settings) -> list[Check]:
         present = bool(value and value.get_secret_value())
         checks.append(("PASS" if present else "FAIL", name, "set" if present else "empty"))
     if os.environ.get("ANTHROPIC_API_KEY"):
-        checks.append(
-            (
-                "FAIL",
-                "ANTHROPIC_API_KEY",
-                "is set in this shell. Remove it, or Claude Code bills coding to the API credit",
-            )
-        )
-    else:
-        checks.append(("PASS", "ANTHROPIC_API_KEY", "not set, as required"))
+        detail = "is set in this shell. Remove it: the app reads VEDIC_ANTHROPIC_API_KEY only"
+        checks.append(("WARN", "ANTHROPIC_API_KEY", detail))
     return checks
 
 
-def _check_folders(settings: Settings) -> list[Check]:
-    checks: list[Check] = []
+def _check_data(settings: Settings) -> list[Check]:
     if not settings.local_dir.exists():
-        return [("FAIL", "Local folder", f"not found at {settings.local_dir}")]
-    checks.append(("PASS", "Local folder", str(settings.local_dir)))
+        return [("FAIL", "Local folder", f"not found at {settings.local_dir}. Set VEDIC_HOME")]
     count = len(list(settings.data_dir.rglob("*.xlsx"))) if settings.data_dir.exists() else 0
-    if count == EXPECTED_EXCEL_FILES:
-        checks.append(("PASS", "Excel export", f"{count} files"))
-    else:
-        checks.append(
-            (
-                "WARN",
-                "Excel export",
-                f"{count} files, expected {EXPECTED_EXCEL_FILES}. Needed for a local library build",
-            )
-        )
-    return checks
+    status = "PASS" if count == EXPECTED_EXCEL_FILES else "WARN"
+    return [
+        ("PASS", "Local folder", str(settings.local_dir)),
+        (status, "Excel export", f"{count} files (expected {EXPECTED_EXCEL_FILES})"),
+    ]
 
 
-def _check_postgres(settings: Settings) -> Check:
+def _check_postgres(settings: Settings) -> list[Check]:
     if not settings.pg_password:
-        return ("FAIL", "Postgres", "VEDIC_PG_PASSWORD is empty")
+        return [("FAIL", "Postgres", "VEDIC_PG_PASSWORD is empty")]
     try:
         with psycopg.connect(
             host=settings.pg_host,
@@ -172,45 +118,43 @@ def _check_postgres(settings: Settings) -> Check:
             dbname=settings.pg_db,
             connect_timeout=3,
         ) as connection:
-            row = connection.execute("select current_setting('server_version')").fetchone()
+            version = connection.execute("SHOW server_version").fetchone()
+            vector = connection.execute(
+                "SELECT 1 FROM pg_available_extensions WHERE name = 'vector'"
+            ).fetchone()
+            table = connection.execute("SELECT to_regclass('public.alembic_version')").fetchone()
+            head = None
+            if table and table[0]:
+                head = connection.execute("SELECT version_num FROM alembic_version").fetchone()
     except psycopg.Error as error:
-        return ("FAIL", "Postgres", f"cannot connect ({type(error).__name__}). Try: uv run poe up")
-    return ("PASS", "Postgres", f"server {row[0] if row else 'unknown'}")
-
-
-def _check_qdrant(settings: Settings) -> Check:
-    try:
-        response = httpx.get(settings.qdrant_url, timeout=3)
-        response.raise_for_status()
-        found = response.json().get("version", "unknown")
-    except (httpx.HTTPError, ValueError) as error:
-        return ("FAIL", "Qdrant", f"cannot connect ({type(error).__name__}). Try: uv run poe up")
-    return ("PASS", "Qdrant", f"server {found}")
+        detail = f"cannot connect ({type(error).__name__}). Try: uv run poe up"
+        return [("FAIL", "Postgres", detail)]
+    return [
+        ("PASS", "Postgres", f"server {version[0] if version else 'unknown'}"),
+        ("PASS" if vector else "FAIL", "pgvector", "available" if vector else "missing"),
+        (
+            "PASS" if head else "WARN",
+            "Migrations",
+            f"at {head[0]}" if head else "none applied. Run: uv run poe migrate",
+        ),
+    ]
 
 
 @app.command()
 def doctor(
     strict: Annotated[bool, typer.Option(help="Treat warnings as failures.")] = False,
 ) -> None:
-    """Check this machine and this folder. Prints no secret."""
+    """Check this machine. Prints no secret."""
     settings = get_settings()
     checks: list[Check] = [_check_python()]
-    checks += check_folder()
     checks += _check_keys(settings)
-    checks += _check_folders(settings)
-    checks.append(_check_postgres(settings))
-    checks.append(_check_qdrant(settings))
-    checks += GROUP_PROBLEMS
-
+    checks += _check_data(settings)
+    checks += _check_postgres(settings)
     for status, name, detail in checks:
         typer.echo(f"{status:<5} {name}: {detail}")
-
-    failed = [check for check in checks if check[0] == "FAIL"]
-    warned = [check for check in checks if check[0] == "WARN"]
-    typer.echo(
-        f"\n{len(checks) - len(failed) - len(warned)} passed, {len(warned)} warnings, "
-        f"{len(failed)} failed"
-    )
+    failed = sum(1 for check in checks if check[0] == "FAIL")
+    warned = sum(1 for check in checks if check[0] == "WARN")
+    typer.echo(f"\n{len(checks) - failed - warned} passed, {warned} warnings, {failed} failed")
     if failed or (strict and warned):
         raise typer.Exit(code=1)
 

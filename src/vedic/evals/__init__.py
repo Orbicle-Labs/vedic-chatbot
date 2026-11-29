@@ -1,1 +1,1 @@
-"""Session D. The test runner, metrics, the judge and reports. We measure answers, not passages."""
+"""Evaluation runs: search recall, answer labels, the support check and the judge."""

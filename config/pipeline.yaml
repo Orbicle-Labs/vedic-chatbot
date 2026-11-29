@@ -1,56 +1,28 @@
-# The search and answer pipeline. Every layer is a switch here, so each one can be measured
-# against the baseline and kept or dropped. Change this file only with test numbers in the
-# pull request (see docs/EVALUATION.md).
+# The search and answer pipeline. A change here needs evaluation numbers before and after
+# in the pull request (see docs/EVALUATION.md). Raise `version` when a change is kept.
 
-version: 0 # baseline. Raised each time a layer is switched on for good.
+version: 1
 
-forms:
-  original: true
-  devanagari: true
-  english: true
-
-embedding:
-  dim: 1536 # the full 3072 vector is archived, so this can change without paying again
-
-fusion:
-  method: rrf
-  k: 60
-  level: mantra # hits are grouped by mantra before ranking
-  top_mantras: 12
-
-arms:
-  # Phase 1 baseline
-  exact_mantra: { enabled: true, weight: 2.0, k: 10 }
-  kw_passage: { enabled: true, weight: 1.0, k: 50 }
-  dense_passage: { enabled: true, weight: 1.0, k: 50 }
-  # Phase 2, each switched on only after it beats the baseline
-  dense_question: { enabled: false, weight: 1.0, k: 50 } # question-and-answer sets
-  dense_card: { enabled: false, weight: 1.0, k: 30 } # study cards
-  kw_card: { enabled: false, weight: 1.0, k: 30 }
-  kw_roman: { enabled: false, weight: 1.0, k: 30 } # Sanskrit terms typed in Roman letters
-  dictionary: { enabled: false, weight: 1.5, k: 20 }
-  dense_translation: { enabled: false, weight: 1.0, k: 50 } # kept only if the test says so
-
-pool:
-  max_passages: 80
-  add_twins: false # same author's Sanskrit or Hindi work on the same mantra
-  add_group_mantras: false # the same mantra in another Veda
-  whole_record_max_chars: 1500
+search:
+  rrf_k: 60 # reciprocal rank fusion constant, equal weights
+  vector_top_k: 100 # records per query form
+  keyword_top_k: 50 # mantras per query form
+  candidates: 30 # mantras handed to the selector
 
 select:
-  max_picks: 8
+  enabled: true
+  max_keep: 6
+  card_snippet_chars: 300
 
-normal:
-  first_words_target_s: 6
-  support_check: true
+read:
+  mantras_default: 4
+  mantras_broad: 6
+  token_budget: 12000
+  # Order in which a mantra's commentary is given to the writer, until the budget is spent.
+  role_order: [subject, purport, explanation, notes, anvaya, word_meaning, other]
+  # Given only when the question is about wording, or names one mantra.
+  wording_roles: [word_meaning, anvaya]
 
-deep:
-  max_subquestions: 5
-  max_mantras: 20
-  max_read_tokens: 60000
-  extra_search_rounds: 1
-  time_limit_s: 40
-
-limits:
-  question_max_chars: 1000
-  session_turns_remembered: 3
+verify:
+  enabled: true
+  neighbour_sentences: 1 # sentences either side of a cited one, given to the check

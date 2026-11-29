@@ -1,0 +1,195 @@
+# How the Excel export maps to the library tables. Read by `vedic lib build`.
+#
+# The build fails and lists the header if a commentary file has a column that is not named
+# below, so a new export cannot slip text into the wrong place.
+
+# The four mantra files.
+samhitas:
+  files:
+    rig: samhitas/rigveda-samhita.xlsx
+    sama: samhitas/samaveda-samhita.xlsx
+    yajur: samhitas/yajurveda-samhita.xlsx
+    atharva: samhitas/atharvaveda-samhita.xlsx
+  columns:
+    ref: Mantra Ref ID
+    text: स्वर रहित मन्त्र
+    text_accented: Mantra with Swara
+    pada: स्वर रहित पद पाठ
+    pada_accented: स्वर सहित पद पाठ
+    devata: Devata
+    rishi: Rishi
+    chhanda: Chhanda
+    swara: Swara
+
+# Commentary files sit in one folder per Veda. A work found in several folders is an
+# anthology: it is loaded once, and each row's Veda comes from its reference.
+commentary:
+  folders: { rigved: rig, samved: sama, yajurved: yajur, atharvaved: atharva }
+  ref_column: Mantra Ref ID
+  # The language of a work comes from the end of its file name.
+  language_suffixes:
+    Hinglish: hinglish
+    Sanskrit: sa
+    Hindi: hi
+    English: en
+    Bengali: bn
+    fromBengali: bn
+    Gujarati: gu
+    Marathi: mr
+    Nepali: ne
+    Tamil: ta
+    Urdu: ur
+
+# Column header -> role. A header repeated in one file is matched on its plain name.
+# skip: not commentary (mantra text, pada text, seer, deity and metre lines).
+column_roles:
+  subject:
+    - विषय
+    - विषयः
+    - विषय (Subject)
+    - Subject
+    - Subject of the mantra
+    - Subject [विषय - स्वामी दयानन्द]
+    - Vishay
+    - Mazmoon
+    - বিষয়
+    - বিষয় (Subject)
+  word_meaning:
+    - पदार्थ
+    - पदार्थः
+    - पदार्थ (Meaning)
+    - पदार्थान्वयः(म.द.स.)
+    - सपदार्थान्वयः
+    - भावार्थ पदार्थः
+    - शब्दार्थ
+    - Padarth
+    - Padartha (পদার্থ)
+    - Word Meaning
+    - Literal meaning
+    - Lafzi Maana
+    - "Commentator's Notes [पदार्थ - स्वामी दयानन्द]"
+    - পদার্থ
+    - পদার্থ (Padartha)
+  anvaya:
+    - अन्वय
+    - अन्वयः
+    - अन्वय-अर्थ
+    - सन्धिविच्छेदसहितोऽन्वयः
+    - Anvaya
+    - Translation [अन्वय - स्वामी दयानन्द]
+    - Etymology and English translation based on Anvaya (logical connection of words) of Maharshi Dayanad Saraswati (M.D.S)-
+  purport:
+    - भावार्थ
+    - भावार्थः
+    - भावार्थ (Bhavarth)
+    - भाषार्थ
+    - मन्त्रार्थ
+    - सूक्तार्थ
+    - अनुवाद
+    - महर्षिकृत भावार्थ का भाषानुवाद
+    - भाष्यसार
+    - Bhavarth
+    - Purport
+    - Purport [भावार्थ - स्वामी दयानन्द]
+    - Meaning
+    - Mantra Meaning
+    - Sukta Meaning
+    - Translation
+    - Translation of gist of the mantra by Maharshi Dayanand
+    - English Translation (K.K.V.)
+    - Essence
+    - ভাবার্থ
+    - ভাবার্থ (Bhabartha)
+    - সরলার্থ
+    - বঙ্গানুবাদ
+    - ভাষ্যসার
+  explanation:
+    - व्याख्या
+    - व्याख्या (Explanation)
+    - व्याख्यान
+    - व्याख्यानम्
+    - व्याखान
+    - व्याख्याः शृङ्गी ऋषि कृष्ण दत्त जी महाराज
+    - व्यक्तव्य
+    - विशेष विवेचन
+    - अन्यत्र व्याख्यात
+    - भाषा भाष्य (Bhasha Bhashya)
+    - Vyakhya
+    - Commentary
+    - Reflection
+    - Bhajan
+    - Tashree
+    - Vinay (বিনয়)
+    - ভাষ্য
+    - অন্যত্র ব্যাখ্যা
+  notes:
+    - टिप्पणी
+    - टिप्पणीः
+    - टिप्पणी (Notes)
+    - टिप्पणी (Tippani)
+    - टिपण्णी
+    - विशेष
+    - विशेषः
+    - विशेष / सूचना
+    - सूचना
+    - प्रमाणार्थ
+    - Note
+    - Notes
+    - Footnote
+    - Footnotes
+    - Foot Notes
+    - FootNotes
+    - Comments
+    - Comments / Notes
+    - Tika / Tippani
+    - "Translator's Notes"
+    - Translator Comment
+    - TRANSLATOR’S NOTES-
+    - Vishesh
+    - Khaas
+    - টিপ্পনী
+    - টিপ্পনী (Tippani)
+  skip:
+    - मंत्र
+    - मन्त्र (बांग्ला)
+    - মন্ত্র
+    - सूक्त
+    - ऋषि | देवता | छन्द
+    - ऋषि | देवता | छन्द | स्वर
+    - संस्कृत भाग
+
+# Exceptions for one column of one work. role: a role above, or skip. lang: the column's
+# language when it differs from the work's.
+column_overrides:
+  RigvedabhashyamSubodhBhashyaDrKrishnakantVaidikShastriHindi:
+    सन्धिविच्छेदसहितोऽन्वयः: { lang: sa }
+  SamVedaSwamiSatyaprakashSaraswatiEnglish:
+    Notes: { role: skip, why: "cross-references to other mantras only" }
+  AtharvaVedaSwamiSatyaPrakashSaraswatiEnglish:
+    Comments / Notes: { role: skip, why: "editorial notes on numbering" }
+  AtharvavedaBhashyamPanditKshemkaranDasTrivediSanskrit:
+    सूचना: { role: skip, why: "a pointer to the Hindi commentary" }
+  SamvedaAcharyaDharmaDevaVidyaMartandaEnglish:
+    Comments: { role: explanation, lang: sa }
+  SamvedBhashyaSwamiBrahmamuniParivrajakHindi:
+    विशेष: { role: skip, why: "seer, deity and metre lines" }
+  DayanandYajurvedaBhashyaBhaskarPtSudarshandevAcharyaMAHindi:
+    विशेष: { role: skip, why: "seer, deity and metre lines" }
+  DayanandYajurvedaBhashyaBhaskarPtSudarshandevAcharyaMASanskrit:
+    विशेषः: { role: skip, why: "seer, deity and metre lines" }
+  VedaadhyayanPraveshikaSwamiBrahmmuniParivrajakHindi:
+    विशेष: { role: skip, why: "seer, deity and metre lines" }
+  vedonkemotiHindi:
+    Purport: { lang: en }
+    Sukta Meaning: { lang: en }
+  VedasmadeEasyEnglish:
+    Literal meaning: { lang: sa }
+  AnthologyofVedicHymnsEnglish:
+    Anvaya: { lang: sa }
+
+# Cells dropped from one column of one work, when the cell matches the pattern.
+cell_rules:
+  RigvedabhashyamSubodhBhashyaDrKrishnakantVaidikShastriHindi:
+    विशेष:
+      drop_if_matches: '(?s)^(?=.{0,60}ऋषि)(?=.{0,150}देवता)|^\s*शाक्तः\s+देवता|^\s*ऋषि[ः:]?\s*[-–—]|^\s*छन्दः\s*[-–—]'
+      why: "seer, deity and metre lines, not commentary"

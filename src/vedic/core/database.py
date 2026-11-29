@@ -1,8 +1,7 @@
-"""One database engine for the whole service.
+"""Database engines. One Postgres holds the library, the indexes and the logs.
 
-Every package takes the engine from here, so no session waits on another for a connection.
-Session A writes the queries for lib and kb in vedic.db. Session D writes those for ops and qa
-in vedic.ops.
+Batch jobs (library build, embedding runs) use the synchronous engine. The API uses the
+asynchronous one. Both are created once per process and connect on first use.
 """
 
 from __future__ import annotations
@@ -10,11 +9,20 @@ from __future__ import annotations
 from functools import lru_cache
 
 from sqlalchemy import Engine, create_engine
+from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from vedic.core.config import get_settings
 
 
 @lru_cache(maxsize=1)
 def get_engine() -> Engine:
-    """The engine for the database named in the settings. Nothing connects until first use."""
-    return create_engine(get_settings().database_url, pool_pre_ping=True)
+    settings = get_settings()
+    return create_engine(settings.database_url, pool_pre_ping=True, pool_size=settings.pg_pool_size)
+
+
+@lru_cache(maxsize=1)
+def get_async_engine() -> AsyncEngine:
+    settings = get_settings()
+    return create_async_engine(
+        settings.database_url, pool_pre_ping=True, pool_size=settings.pg_pool_size
+    )

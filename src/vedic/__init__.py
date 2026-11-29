@@ -1,3 +1,3 @@
-"""Vedic chatbot: answers from the library only, with a reference for every answer."""
+"""Vedic chatbot: answers only from the library, with a reference for every point."""
 
-__version__ = "0.0.1"
+__version__ = "0.1.0"
