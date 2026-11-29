@@ -2,6 +2,9 @@
 
     reply = await complete("understand", ("understand", 1), user_text)
     parsed = await complete_structured("select", ("select", 1), user_text, SelectOut)
+    cited = await complete("write_normal", ("write_normal", 1), question, documents=passages)
+    async for event in stream("write_normal", ("write_normal", 1), question, documents=passages):
+        ...
     vectors = await embed(texts, dim=1536)
 
 Every attempt writes one line to the call log, with tokens, cost, stop reason and time.
@@ -10,20 +13,23 @@ The daily cap is checked before every attempt. Tests run in replay mode and neve
 
 from __future__ import annotations
 
+import time
 import uuid
-from collections.abc import Callable, Sequence
+from collections.abc import AsyncIterator, Callable, Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Literal
 
 import structlog
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from vedic.core.config import get_settings
 from vedic.llm import claude, cost, gemini, ledger, recording
+from vedic.llm.citations import Citation, Document, Segment
 from vedic.llm.config import ClaudeModel, Role, model_book
 from vedic.llm.errors import (
     BadOutput,
     GatewayError,
+    ProviderError,
     Refused,
     SpendCapReached,
     Truncated,
@@ -31,7 +37,7 @@ from vedic.llm.errors import (
 from vedic.llm.ledger import CallRecord, Status
 from vedic.llm.prompts import Prompt, PromptRef, load_prompt
 from vedic.llm.recording import Mode
-from vedic.llm.retry import Failure, with_retries
+from vedic.llm.retry import Failure, elapsed_ms, with_retries
 
 log = structlog.get_logger("vedic.llm")
 
@@ -77,12 +83,30 @@ class Reply(BaseModel):
     duration_ms: int
     attempts: int
     mode: Mode
+    # The text in pieces, each with the passages it cites. Empty citations without documents.
+    segments: tuple[Segment, ...] = ()
 
 
 @dataclass(frozen=True)
 class Structured[M: BaseModel]:
     value: M
     reply: Reply
+
+
+class StreamEvent(BaseModel):
+    """One event of `stream`: a piece of text, a citation, or the finished reply.
+
+    `segment` numbers the text segments of the reply from 0. A citation belongs to the
+    segment it carries, and supports that segment's text.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    kind: Literal["text", "citation", "done"]
+    segment: int = -1
+    text: str = ""
+    citation: Citation | None = None
+    reply: Reply | None = None
 
 
 class Embeddings(BaseModel):
@@ -110,6 +134,7 @@ class ClaudeCall:
     model: ClaudeModel
     prompt: Prompt
     request: dict[str, Any]
+    documents: tuple[Document, ...] = ()
 
     @property
     def key(self) -> str:
@@ -117,7 +142,11 @@ class ClaudeCall:
 
 
 def claude_call(
-    role: str, prompt: PromptRef | tuple[str, int], user: str, schema: type[BaseModel] | None
+    role: str,
+    prompt: PromptRef | tuple[str, int],
+    user: str,
+    schema: type[BaseModel] | None,
+    documents: Sequence[Document] = (),
 ) -> ClaudeCall:
     book = model_book()
     spec = book.role(role)
@@ -134,8 +163,11 @@ def claude_call(
         system=loaded.text,
         user=user,
         schema=schema,
+        documents=documents,
     )
-    return ClaudeCall(role=spec, model=model, prompt=loaded, request=request)
+    return ClaudeCall(
+        role=spec, model=model, prompt=loaded, request=request, documents=tuple(documents)
+    )
 
 
 def embedding_request(texts: Sequence[str], dim: int) -> dict[str, Any]:
@@ -208,47 +240,62 @@ def _failure_logger(base: dict[str, Any]) -> Callable[[int, Failure, int], None]
     return log_failure
 
 
-async def _complete(
-    role: str,
-    prompt: PromptRef | tuple[str, int],
-    user: str,
-    schema: type[BaseModel] | None,
-    timeout_s: float,
-) -> Reply:
-    call = claude_call(role, prompt, user, schema)
-    mode = recording.current_mode()
-    call_id = _new_call_id()
-    base: dict[str, Any] = {
+def _claude_base(call: ClaudeCall, call_id: str) -> dict[str, Any]:
+    return {
         "call_id": call_id,
         "provider": "anthropic",
         "model": call.model.id,
-        "role": role,
+        "role": call.role.name,
         "prompt": call.prompt.ref.label,
         "prompt_sha": call.prompt.sha,
     }
 
-    if mode == "replay":
-        result = claude.ClaudeResult.model_validate(recording.load(call.key))
-        attempt, took_ms = 1, 0
-    else:
-        max_tokens = call.request["max_tokens"]
-        worst = cost.claude_worst_case(
-            call.model, prompt_chars=len(call.prompt.text) + len(user), max_tokens=max_tokens
-        )
-        client = claude.make_client(get_settings(), timeout_s)
-        try:
-            done = await with_retries(
-                lambda: claude.send(client, call.request),
-                classify=claude.classify,
-                before_attempt=_cap_check(base, worst),
-                log_failure=_failure_logger(base),
-            )
-        finally:
-            await client.close()
-        result, attempt, took_ms = done.value, done.attempt, done.duration_ms
-        if mode == "record":
-            recording.save(call.key, result.model_dump())
 
+def _claude_worst(call: ClaudeCall, user: str) -> float:
+    chars = len(call.prompt.text) + len(user)
+    chars += sum(len(block) for doc in call.documents for block in doc.blocks)
+    max_tokens = call.request["max_tokens"]
+    return cost.claude_worst_case(call.model, prompt_chars=chars, max_tokens=max_tokens)
+
+
+def _citation(raw: claude.RawCitation, documents: Sequence[Document]) -> Citation:
+    """Map the API's document position back to our passage ID, and check the block range."""
+    if not 0 <= raw.document_index < len(documents):
+        raise BadOutput(
+            f"a citation names document {raw.document_index}, but {len(documents)} were sent"
+        )
+    doc = documents[raw.document_index]
+    if not 0 <= raw.start_block_index < raw.end_block_index <= len(doc.blocks):
+        raise BadOutput(
+            f"a citation names blocks {raw.start_block_index} to {raw.end_block_index} of "
+            f"passage {doc.passage_id}, which has {len(doc.blocks)}"
+        )
+    return Citation(
+        passage_id=doc.passage_id,
+        block_start=raw.start_block_index,
+        block_end=raw.end_block_index,
+        cited_text=raw.cited_text,
+    )
+
+
+def _segments(result: claude.ClaudeResult, documents: Sequence[Document]) -> tuple[Segment, ...]:
+    return tuple(
+        Segment(text=raw.text, citations=tuple(_citation(c, documents) for c in raw.citations))
+        for raw in result.segments
+    )
+
+
+def _finish(
+    call: ClaudeCall,
+    result: claude.ClaudeResult,
+    *,
+    mode: Mode,
+    call_id: str,
+    base: dict[str, Any],
+    attempt: int,
+    took_ms: int,
+) -> Reply:
+    """Price, log and check one finished call. Only a reply that ended normally comes back."""
     usd, complete = cost.claude_cost(
         call.model,
         input_tokens=result.input_tokens,
@@ -281,7 +328,7 @@ async def _complete(
         raise GatewayError(f"call {call_id}: unexpected stop reason {result.stop_reason!r}")
     return Reply(
         call_id=call_id,
-        role=role,
+        role=call.role.name,
         model=call.model.id,
         prompt=call.prompt.ref.label,
         prompt_sha=call.prompt.sha,
@@ -299,6 +346,43 @@ async def _complete(
         duration_ms=took_ms,
         attempts=attempt,
         mode=mode,
+        segments=_segments(result, call.documents),
+    )
+
+
+async def _complete(
+    role: str,
+    prompt: PromptRef | tuple[str, int],
+    user: str,
+    schema: type[BaseModel] | None,
+    documents: Sequence[Document],
+    timeout_s: float,
+) -> Reply:
+    call = claude_call(role, prompt, user, schema, documents)
+    mode = recording.current_mode()
+    call_id = _new_call_id()
+    base = _claude_base(call, call_id)
+
+    if mode == "replay":
+        result = claude.ClaudeResult.model_validate(recording.load(call.key))
+        attempt, took_ms = 1, 0
+    else:
+        client = claude.make_client(get_settings(), timeout_s)
+        try:
+            done = await with_retries(
+                lambda: claude.send(client, call.request),
+                classify=claude.classify,
+                before_attempt=_cap_check(base, _claude_worst(call, user)),
+                log_failure=_failure_logger(base),
+            )
+        finally:
+            await client.close()
+        result, attempt, took_ms = done.value, done.attempt, done.duration_ms
+        if mode == "record":
+            recording.save(call.key, result.model_dump())
+
+    return _finish(
+        call, result, mode=mode, call_id=call_id, base=base, attempt=attempt, took_ms=took_ms
     )
 
 
@@ -307,11 +391,92 @@ async def complete(
     prompt: PromptRef | tuple[str, int],
     user: str,
     *,
+    documents: Sequence[Document] = (),
     timeout_s: float = CLAUDE_TIMEOUT_S,
 ) -> Reply:
     """Ask Claude for the role in config/models.yaml, with the prompt file as the fixed part
-    and `user` as the changing part. Raises Refused or Truncated instead of a partial reply."""
-    return await _complete(role, prompt, user, None, timeout_s)
+    and `user` as the changing part. With `documents`, each passage goes as a document with
+    citations on, and `Reply.segments` carries the citations by passage ID. Raises Refused
+    or Truncated instead of a partial reply."""
+    return await _complete(role, prompt, user, None, documents, timeout_s)
+
+
+async def stream(
+    role: str,
+    prompt: PromptRef | tuple[str, int],
+    user: str,
+    *,
+    documents: Sequence[Document] = (),
+    timeout_s: float = CLAUDE_TIMEOUT_S,
+) -> AsyncIterator[StreamEvent]:
+    """As `complete`, but the reply arrives as it is written: `text` and `citation` events
+    in order, then one `done` event with the finished Reply.
+
+    The request is retried only before the first event. If the reply turns out refused or
+    cut off, the stream raises Refused or Truncated after the text it already gave, and the
+    caller must throw that text away. Replay mode gives the same events from a recording.
+    """
+    call = claude_call(role, prompt, user, None, documents)
+    mode = recording.current_mode()
+    call_id = _new_call_id()
+    base = _claude_base(call, call_id)
+
+    if mode == "replay":
+        result = claude.ClaudeResult.model_validate(recording.load(call.key))
+        for number, segment in enumerate(_segments(result, call.documents)):
+            if segment.text:
+                yield StreamEvent(kind="text", segment=number, text=segment.text)
+            for citation in segment.citations:
+                yield StreamEvent(kind="citation", segment=number, citation=citation)
+        reply = _finish(call, result, mode=mode, call_id=call_id, base=base, attempt=1, took_ms=0)
+        yield StreamEvent(kind="done", reply=reply)
+        return
+
+    client = claude.make_client(get_settings(), timeout_s)
+    opened_at: int | None = None  # the attempt that opened the stream
+    finished = False
+    try:
+        opened = await with_retries(
+            lambda: claude.open_stream(client, call.request),
+            classify=claude.classify,
+            before_attempt=_cap_check(base, _claude_worst(call, user)),
+            log_failure=_failure_logger(base),
+        )
+        opened_at = opened.attempt
+        live = opened.value
+        started = time.perf_counter()
+        try:
+            async for number, piece in claude.stream_pieces(live):
+                if isinstance(piece, str):
+                    yield StreamEvent(kind="text", segment=number, text=piece)
+                else:
+                    cited = _citation(piece, call.documents)
+                    yield StreamEvent(kind="citation", segment=number, citation=cited)
+            message = await live.get_final_message()
+        except Exception as error:  # a failure after the first event is logged, never retried
+            failure = claude.classify(error) or Failure("error", type(error).__name__)
+            took = opened.duration_ms + elapsed_ms(started)
+            _write(base, opened.attempt, failure.status, duration_ms=took, error=failure.detail)
+            finished = True
+            if claude.classify(error) is None:
+                raise
+            raise ProviderError(failure.status, failure.detail) from error
+        finally:
+            await live.close()
+        finished = True
+    finally:
+        if opened_at is not None and not finished:  # the caller stopped reading
+            _write(base, opened_at, "error", error="StreamClosedEarly", cost_complete=False)
+        await client.close()
+
+    result = claude.result_from_message(message)
+    if mode == "record":
+        recording.save(call.key, result.model_dump())
+    took_ms = opened.duration_ms + elapsed_ms(started)
+    reply = _finish(
+        call, result, mode=mode, call_id=call_id, base=base, attempt=opened.attempt, took_ms=took_ms
+    )
+    yield StreamEvent(kind="done", reply=reply)
 
 
 async def complete_structured[M: BaseModel](
@@ -323,7 +488,7 @@ async def complete_structured[M: BaseModel](
     timeout_s: float = CLAUDE_TIMEOUT_S,
 ) -> Structured[M]:
     """As complete, with the reply held to the JSON schema of `schema` and parsed into it."""
-    reply = await _complete(role, prompt, user, schema, timeout_s)
+    reply = await _complete(role, prompt, user, schema, (), timeout_s)
     try:
         value = schema.model_validate_json(reply.text)
     except ValidationError as error:

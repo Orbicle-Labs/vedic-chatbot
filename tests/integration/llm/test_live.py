@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from vedic.llm import complete, embed, ledger
+from vedic.llm import Document, complete, embed, ledger, stream
 from vedic.llm.config import model_book
 
 pytestmark = pytest.mark.paid
@@ -68,4 +68,42 @@ async def test_two_texts_in_one_embed_call_give_two_different_vectors(
         f"\nEMBED call={result.call_id} attempts={result.attempts} dim={result.dim} "
         f"tokens={result.input_tokens} cost=${result.cost_usd:.8f} complete={result.cost_complete} "
         f"ms={result.duration_ms} norms={[round(n, 4) for n in norms]}"
+    )
+
+
+async def test_a_streamed_reply_cites_passages_by_id_and_block(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """One Sonnet call through the role write_normal, about a cent. Invented passages."""
+    monkeypatch.setenv("VEDIC_PROMPTS_DIR", str(FIXTURE_PROMPTS))
+    monkeypatch.setenv("VEDIC_LLM_MODE", "live")
+    documents = [
+        Document(
+            passage_id="p-lamp",
+            title="An invented work",
+            blocks=("The lamp is lit at dawn. ", "It burns until the river wakes."),
+        ),
+        Document(passage_id="p-stone", blocks=("Stones are counted in the dry field.",)),
+    ]
+    kinds: list[str] = []
+    reply = None
+    async for event in stream(
+        "write_normal", ("cite", 1), "When is the lamp lit?", documents=documents
+    ):
+        kinds.append(event.kind)
+        reply = event.reply or reply
+
+    assert reply is not None and reply.stop_reason == "end_turn"
+    assert kinds[-1] == "done" and "text" in kinds
+    citations = [c for segment in reply.segments for c in segment.citations]
+    assert citations, "the reply cites nothing"
+    by_id = {doc.passage_id: doc for doc in documents}
+    for citation in citations:
+        blocks = by_id[citation.passage_id].blocks
+        assert citation.cited_text == "".join(blocks[citation.block_start : citation.block_end])
+    print(
+        f"\nCITED call={reply.call_id} model={reply.model} events={len(kinds)} "
+        f"citations={[(c.passage_id, c.block_start, c.block_end) for c in citations]} "
+        f"in={reply.usage.input_tokens} out={reply.usage.output_tokens} "
+        f"thinking={reply.usage.thinking_tokens} cost=${reply.cost_usd:.5f} ms={reply.duration_ms}"
     )
