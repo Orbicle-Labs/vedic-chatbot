@@ -41,7 +41,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 
 ## Phase 2. Knowledge layers (1 to 5 Dec)
 
-- [ ] **A2.0 Lists by code (D-54, #55).** `mantras_listed(kind, text, scope)` in `vedic.db.lib_read`: the mantras of a deity, a seer or a metre, with the name found in the question across spellings and scripts, and the mantras where a word occurs by its exact pada form. Shape agreed with C on #57 and with B. *Done when:* it is on `main` and session C has been told on a `to-c` issue.
+- [x] **A2.0 Lists by code (D-54, #55).** `mantras_listed(kind, text, scope)` in `vedic.db.lib_read`: the mantras of a deity, a seer or a metre, with the name found in the question across spellings and scripts, and the mantras where a word occurs by its exact pada form. Shape agreed with C on #57 and with B. *Done when:* it is on `main` and session C has been told on a `to-c` issue.
 - [ ] **A2.1 Pada word index.** *Done when:* every mantra's words are in `pada_words` with a search key.
 - [ ] **A2.2 Word-meaning dictionary.** One parser profile per work, starting with the five largest. *Done when:* for each accepted profile, a human has checked 300 sampled entries and at least 95% are right. Works that cannot be parsed reliably are listed and skipped. Session X takes the profiles after the first five, as task X5.1.
 - [ ] **A2.3 Topic list version 1.** Opus drafts 300 to 500 topics in two or three levels from the subject lines. Export a sheet for the scholars and import their edits. *Done when:* the list is versioned in `config/taxonomy`.
@@ -163,6 +163,12 @@ named B.
   - The bulk estimate is now $102.54 for 298,822 passages, above the $95 limit.
   - Parked on #38 for the lead's yes and the `max_tokens` question. Then a `to-d` issue for session D, and a person copies the pilot's files to the Answer laptop so they are not paid for again.
   - The landing is parked on #86. Session A's run of D's `exact-build` rewrote D's references file with CRLF endings, and only a person may restore it. Session A does not run D's commands that write into the repo again.
+- **A2.0 ticked.** On `main` in #94 (142b142), with D-58, D-59 and the #78 fixes. Migration 0004 is on `main`, and turn #82 is closed. Session C was told on #96.
+- **The lead on #38 and #79 (30 Nov).**
+  - The full sets run waits for the comparison without thinking (#92, session D).
+  - The mini library's sets are approved at about $5 and go to session D after #92. The sets command's new `--scope mini` estimates 14,656 passages still to send, $5.03.
+  - The Yajurveda accented-column question is row 2 of DATA_SCOPE section 8 (1264f95).
+- **#91 (C):** `sentence_spans` keeps C2's rule. A change would move passage IDs, fingerprints and indexes on both laptops. C's writer handles titles itself.
 - **A2.6 started.** `commentaries_for`, `twin_passages` and `series_for` in `vedic.db.lib_read`, for B's pool (B2.3) and C. `tests/integration/library/test_graph_data.py` checks them on the full library. `same_text_mantras` and `coverage_by_work` exist since A1.5. `mantras_for_topics` waits for the topics (A2.3 to A2.5).
 
 ### Decided without the lead

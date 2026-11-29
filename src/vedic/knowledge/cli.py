@@ -140,6 +140,9 @@ def sets(
             "daily cap until it is fetched, so a batch must fit under the cap.",
         ),
     ] = 4000,
+    scope: Annotated[
+        str, typer.Option(help="full: every searched passage. mini: the mini library's.")
+    ] = "full",
     experiment: Annotated[
         str | None,
         typer.Option(
@@ -161,7 +164,10 @@ def sets(
     model = book.claude_model(spec)
     prompt = load_prompt(PROMPT)
     with get_engine().connect() as conn:
-        ids = pilot_order(sets_run.searched_ids(conn))
+        try:
+            ids = pilot_order(sets_run.searched_ids(conn, scope))
+        except ValueError as error:
+            raise typer.BadParameter(str(error)) from error
         chosen = ids[:pilot] if pilot else ids
         passages = sets_run.load_passages(conn, chosen)
     jobs: list[dict[str, Any]] = [
