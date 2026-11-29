@@ -50,6 +50,12 @@ Added at PHASE-START 2 from the lead's decisions D-55 and D-56, and done first:
 - [x] **D2.11 `EVALUATION.md` for D-55.** The three sets in section 2, the gate rule in section 5 (every gate on the full library, people read 40 answers), and the noise limit by set size. A shared file: HEADS-UP first, saved by name.
 - [ ] PARKED #67 **D2.12 Measure D-56.** `smoke` before and after the setting "family: record", with the judge. Waits for a budget and for C's change on `main`.
 
+- [ ] **D2.13 Paid runs for the Data laptop (D-60).** A standing duty from 30 Nov.
+  - Every run that makes something to keep happens on this laptop, pilot and bulk alike: embeddings and vector indexes, question sets, cards, theme drafts and recorded test runs.
+  - A session of the Data laptop asks on an issue with the label `to-d`, naming the task, the exact command, its estimate at `--max-usd 0`, and what to look at.
+  - I run it on `main`'s code, inside this laptop's budget, alone on its line at its ceiling, pilot before bulk. I answer with numbers and IDs only, and name the files to copy.
+  - A bulk run of sets or cards, and any run above $20, still ask the lead. The Data laptop keeps $50 for small tests of its own code. The files to copy are listed on #83.
+
 - [ ] **D2.1 Scholars' set and real questions loaded.** Judge compared with the scholars on at least 100 answers.
 - [ ] **D2.2 The theme, Sanskrit and unanswerable sets.** Session B needs `sanskrit100` by Wednesday 2 December for its test E4. Session X can draft it as task X6.1 if you ask.
 - [ ] **D2.3 CI gate.** Twenty recorded questions replayed with no paid call.
@@ -280,6 +286,33 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - Decisions: 15 answered, 7 partial, 7 declined, 1 error. Routes: 18 specific, 7 theme, 4 word meaning, 1 mantra quote.
   - The error was q3074: the `select` call spent 430 of its 500 tokens thinking and was cut off. 3 of 31 `select` calls thought at all. I asked B on #81 for an OK to set `no_thinking` on that role, as for `support_check`. One `write_normal` call was also cut off at 1,200 tokens; its answer was kept as partial.
 - 30 Nov, the run's estimate per question is now $0.05 and 40,000 tokens, from $0.03. Reason: the measured average with the deep path on. A normal question costs $0.012 with every call, a theme question about $0.17, and about one question in four is a theme.
+- 30 Nov, run `20261129-190838-regression360`: 80 questions live on mini, with the deep path on and keyword search only.
+  - It spent $4.14, at a $5 ceiling. The 21 theme questions took $3.29 of it, $0.157 each.
+  - Measures: mantra recall at 10 0.5125, record in pool 0.475, record among the selected 0.35. Wrong references 0, inexact quotes 0, supported sentences 1.0. First sentence 8.46 s median, 26.48 s at the 95th percentile (the deep path). $0.0517 a question. 1 error, a cut-off call.
+  - Decisions: 34 answered, 34 partial, 11 declined, 1 error.
+  - The 21 theme questions all finished within 40 s, the slowest in 30.8 s. Sent to C for its Phase 3 line, but `themes50` itself waits for the scholars.
+- 30 Nov, #45:
+  - `vedic eval sheet --n 50` on that run gave 25 answered and 25 partial answers. Two copies, `sheet_50_lead.csv` and `sheet_50_kedar.csv`, are in the run folder, one for each developer. The paths are on #45.
+  - The judge's batch on the run's 67 answers started at a $3.50 ceiling; its worst case was $3.12.
+- 30 Nov, `select` without thinking (35b6b11, B's OK on #81). Smoke before and after, on mini:
+
+  | Run | Select calls that thought | Select cut off | Errors | Record in pool | Record selected | Supported | First sentence p50 / p95 | $ per question |
+  |---|---|---|---|---|---|---|---|---|
+  | before, `20261129-190315-smoke`, deep path off | 3 of 31 | 1 | 1 | 0.50 | 0.4333 | 1.0 | 8.31 / 10.16 s | 0.0121 |
+  | after, `20261129-192750-smoke`, deep path on | 0 of 32 (largest reply 223 tokens) | 0 | 0 | 0.60 | 0.3667 | 0.9939 | 8.54 / 24.84 s | 0.0506 |
+
+  - The deep path was back on for the second run: 8 theme questions, $1.52 in all. So only the selector's own columns compare. The p95 time and the cost come from the deep path.
+  - Supported falls below 1.0 because a deep sentence with no Opus verdict is shown as not checked.
+- 30 Nov, the judge on `20261129-190838-regression360`, indicative until #45's marks are counted.
+  - It marked 67 answers through the batch API for $0.68, against a worst case of $3.12.
+  - Shares of the 80 questions: fully right 0.45, partly right 0.1375, wrong 0.25, declined right 0, declined wrong 0.1625.
+  - All 20 "wrong" answers have `faithful=no`; 7 of them also have a major unsupported claim. Yet every shown sentence passed C's Haiku support check. This is the question `check-v0` measures: is the support check too lenient, or the judge too strict? People's marks on #45 decide which one to trust.
+- 30 Nov, D2.4, the operating modes, wired to C's d942da0:
+  - `vedic.guard.modes` keeps the mode in `../vedic-local/work/ops/flags.json` until `ops.flags` gets its migration turn. A turn is held by A on #82.
+  - No file means normal. An unreadable file or an unknown mode means `approved_only`, the safe side. When the day's spend reaches the gateway's cap, normal becomes `approved_only` (ARCHITECTURE 13).
+  - The API reads the mode at most every 10 s. It refuses every question in `off` with HTTP 503 before any call, and passes the mode to C's `answer_question`.
+  - `vedic.api.stream` lets C's `passages` event through. `vedic ops mode --set ...` shows and sets the mode.
+  - A test found that YAML read the bare word `off` in `config/app.yaml`'s `modes` as the boolean false. It is now in quotes.
 - 30 Nov, C's characters per token for the library (Hindi 1.34, Sanskrit 1.20, English 2.77; `docs/experiments/token-ratio.md`): the judge's estimate counts one token per character, so it stays above the real cost. No change.
 
 ### Decided without the lead

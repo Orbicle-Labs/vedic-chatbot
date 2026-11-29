@@ -25,4 +25,5 @@ logging:
   keep_question_text_days: 90
   hash_ip: true
 
-modes: [normal, approved_only, passages_only, off]
+# "off" in quotes: YAML would read the bare word as the boolean false
+modes: [normal, approved_only, passages_only, "off"]
