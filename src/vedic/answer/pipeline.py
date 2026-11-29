@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import time
-from collections import deque
+from collections import Counter, deque
 from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Literal
@@ -19,7 +19,12 @@ import structlog
 from pydantic import BaseModel, ConfigDict, Field
 
 from vedic.answer.approved import ApprovedStore, find_approved
-from vedic.answer.checks import check_sentence, decide, passes
+from vedic.answer.checks import (
+    DROPPED_SUPPORT,
+    check_sentence,
+    cites_what_it_names,
+    decide,
+)
 from vedic.answer.family import ReadSettings, with_family
 from vedic.answer.language import language_ok, small_talk, talk_language
 from vedic.answer.paths import FROM_NAMED_MANTRAS, Library, coverage_text, named_pool
@@ -85,6 +90,7 @@ class AskRecord(BaseModel):
     decision: Decision | None = None
     sentences_written: int = 0
     sentences_shown: int = 0
+    dropped: dict[str, int] = Field(default_factory=dict)  # the check that dropped it -> sentences
     support: dict[str, int] = Field(default_factory=dict)  # support verdict -> sentences
     references: tuple[str, ...] = ()  # "mantra_id|work_id"
     call_ids: tuple[str, ...] = ()
@@ -126,6 +132,7 @@ class _Run:
     selected_ids: tuple[str, ...] = ()
     read_ids: tuple[str, ...] = ()
     written: list[Sentence] = field(default_factory=list)
+    dropped: Counter[str] = field(default_factory=Counter)
     _started: dict[str, float] = field(default_factory=dict)
 
     @property
@@ -172,6 +179,7 @@ class _Run:
             decision=decision,
             sentences_written=len(self.written),
             sentences_shown=len(shown),
+            dropped=dict(self.dropped),
             support=support_counts(self.written),
             references=tuple(f"{ref.mantra_id}|{ref.work_id}" for ref in references),
             call_ids=tuple(reply.call_id for reply in self.calls)
@@ -220,9 +228,34 @@ def _works(sentence: Sentence, passages: Mapping[str, Passage]) -> tuple[str, ..
     return tuple(dict.fromkeys(found))
 
 
-async def _support(sentence: Sentence, titles: Mapping[str, str]) -> Supported:
-    """The support check, only for a sentence that passed the code checks."""
-    if not passes(sentence):
+@dataclass(frozen=True)
+class _Rules:
+    """What the code checks of a written sentence need beside the sentence."""
+
+    script: str
+    passages: Mapping[str, Passage]  # what the writer read
+    find: ReferenceFinder
+
+    def dropped_by(self, sentence: Sentence) -> str | None:
+        """The first check the sentence fails, or None when it may be shown."""
+        checks = sentence.checks
+        if not checks.id_ok:
+            return "source"
+        if not checks.span_ok:
+            return "quote"
+        if not language_ok(sentence, self.script):
+            return "language"
+        if not cites_what_it_names(sentence, self.passages, self.find):
+            return "uncited_mantra"
+        if checks.support in DROPPED_SUPPORT:
+            return "support"
+        return None
+
+
+async def _support(sentence: Sentence, titles: Mapping[str, str], rules: _Rules) -> Supported:
+    """The support check, only for a sentence that passed every code check: a sentence that
+    code drops anyway is not paid for."""
+    if rules.dropped_by(sentence) is not None:
         return Supported(sentence=sentence)
     return await check_support(sentence, titles)
 
@@ -358,6 +391,7 @@ async def _answer(run: _Run, services: Services, earlier: Sequence[Turn]) -> Asy
     titles = document_titles(read, works)
     by_id = {passage.passage_id: passage for passage in read}
     documents = {doc.passage_id: doc for doc in documents_for(read, titles)}
+    rules = _Rules(script=u.user_script, passages=by_id, find=services.find_references)
     gap = False
     # Each sentence gets its code checks at once and its support check in the background,
     # beside the writing. Sentences are released in order, each when all its checks are done.
@@ -370,8 +404,11 @@ async def _answer(run: _Run, services: Services, earlier: Sequence[Turn]) -> Asy
             if supported.reply is not None:
                 run.calls.append(supported.reply)
             run.written.append(supported.sentence)
-            if passes(supported.sentence) and language_ok(supported.sentence, u.user_script):
+            reason = rules.dropped_by(supported.sentence)
+            if reason is None:
                 out.append(supported.sentence)
+            else:
+                run.dropped[reason] += 1
         return out
 
     yield run.stage("write", "start")
@@ -386,7 +423,7 @@ async def _answer(run: _Run, services: Services, earlier: Sequence[Turn]) -> Asy
             ):
                 if written.sentence is not None:
                     checked = check_sentence(written.sentence, by_id, documents)
-                    pending.append(asyncio.create_task(_support(checked, titles)))
+                    pending.append(asyncio.create_task(_support(checked, titles, rules)))
                 else:
                     gap = written.gap_reported
                     if written.reply is not None:
@@ -409,7 +446,7 @@ async def _answer(run: _Run, services: Services, earlier: Sequence[Turn]) -> Asy
         can_answer=True,
         sentences=run.written,
         gap_reported=gap,
-        also=lambda sentence: language_ok(sentence, u.user_script),
+        also=lambda sentence: rules.dropped_by(sentence) is None,
     )
     if outcome.decision is Decision.DECLINED:
         yield run.done(Decision.DECLINED, "not_found")

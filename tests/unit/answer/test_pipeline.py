@@ -492,3 +492,29 @@ async def test_a_cut_off_writer_keeps_its_checked_sentences_and_its_cost_is_coun
     assert done.record is not None
     assert len(done.record.call_ids) == 2  # understand, and the cut-off writer
     assert done.record.cost_usd > 0
+
+
+# D-54: a sentence that names a mantra it does not cite is dropped, and the record says why.
+
+
+async def test_a_sentence_naming_a_mantra_it_does_not_cite_is_dropped_and_counted(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def find(text: str) -> References:
+        if "Rigveda 1.1.3" in text:
+            return References(mantra_ids=("rig/1/1/3",), spans=((0, 13),), groups=(("rig/1/1/3",),))
+        return References()
+
+    segments: list[CannedSegment] = [
+        ("The lamp always burns.", [("p1", 0, 1)]),
+        (" Rigveda 1.1.3 says the lamp is a sign of care.", [("p2", 0, 1)]),
+        (" It is a sign of care.", [("p2", 0, 1)]),
+    ]
+    replay(tmp_path, monkeypatch, segments=segments)
+    events = await run(QUESTION, services(find=find))
+    shown = [e.sentence.text for e in events if e.sentence is not None]
+    assert shown == ["The lamp always burns.", "It is a sign of care."]
+    record = events[-1].record
+    assert record is not None
+    assert record.dropped == {"uncited_mantra": 1}
+    assert record.sentences_written == 3
