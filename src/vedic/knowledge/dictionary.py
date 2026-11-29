@@ -4,10 +4,12 @@ word-meaning columns of the commentaries. No model.
 One parser profile per work and column. A profile names one of three formats seen in the
 export:
 
-    paren_equals   (अग्निम्) = meaning (ईळे) = meaning ...       Harisharan Siddhantalankar
-    paren          (अग्निम्) meaning (ईळे) meaning ...           after Swami Dayanand
-    dash           अग्निम्-meaning ईळे-meaning ...               Devanagari words, the meaning in
+    paren_equals   (कखगा) = meaning (चछजा) = meaning ...         Harisharan Siddhantalankar
+    paren          (कखगा) meaning (चछजा) meaning ...             after Swami Dayanand
+    dash           कखगा-meaning चछजा-meaning ...                 Devanagari words, the meaning in
                                                                  another script (Gujarati)
+
+(The words above are invented syllables, as in the tests: no mantra text in Git, rule 1.)
 
 A meaning runs from the end of its word's marker to the start of the next word, without the
 spaces at its ends. Every entry keeps its place in the record text, so a meaning shown to a
