@@ -77,3 +77,32 @@ def test_without_max_usd_and_nobody_to_type_a_yes_it_refuses() -> None:
 
 def test_a_negative_ceiling_is_refused() -> None:
     assert _run("--max-usd", "-1").exit_code == 2
+
+
+class _Everything(set[str]):
+    def __contains__(self, item: object) -> bool:
+        return True
+
+
+def test_with_nothing_to_send_max_usd_zero_still_fetches_and_sends_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Rule 4: a run that cannot spend goes to its end at --max-usd 0 (D-60, #83).
+    polled: list[str] = []
+
+    class _Job:
+        status = "submitted"
+
+    async def poll(job_id: str, **kwargs: Any) -> _Job:
+        polled.append(job_id)
+        return _Job()
+
+    monkeypatch.setattr(sets_run, "done_keys", lambda: _Everything())
+    monkeypatch.setattr(sets_run, "pending_job_keys", lambda: {"msgbatch_waiting": {}})
+    monkeypatch.setattr(sets_run, "save_job_keys", lambda jobs: None)
+    monkeypatch.setattr(cli, "poll_batch", poll)
+    result = _run("--max-usd", "0", "--pilot", "3")
+    assert result.exit_code == 0, result.output
+    assert "3 done or waiting, 0 to send" in result.output
+    assert "Nothing to send" in result.output
+    assert polled == ["msgbatch_waiting"]  # fetched; submit_batch would have raised

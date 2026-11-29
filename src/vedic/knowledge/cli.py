@@ -175,8 +175,10 @@ def sets(
         f"Items: {est.items:,}. Tokens: about {est.input_tokens:,} in and {est.output_tokens:,} "
         f"out. If every reply used max_tokens: at most ${est.usd_worst:.2f}."
     )
-    if not may_spend(est.usd, max_usd):
+    if todo and not may_spend(est.usd, max_usd):
         return
+    if not todo:  # nothing to send, so nothing can be spent: fetch even at --max-usd 0 (rule 4)
+        typer.echo("Nothing to send. Fetching the batches that have ended; no model is called.")
     jobs = _fetch_ended(jobs)
     pending = list(todo.items())
     for start in range(0, len(pending), batch_items):

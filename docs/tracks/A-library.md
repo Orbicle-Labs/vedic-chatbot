@@ -142,6 +142,20 @@ named B.
   - `vedic.library.shifted` finds the shifted mantras by code. A value belongs to the column it is most often in, if seen three times. A mantra is shifted when its deity cell holds a metre or its metre cell holds a seer. That gives exactly #62's 663 (kands 14 to 19: 88, 220, 42, 30, 282, 1).
   - The ingest records them as `data_issues` of kind `shifted_details`. The list index leaves out their seer, deity and metre cells, computed from the cells, so no rebuild is needed for the lists. No shifted mantra is in any name list.
   - #10 is closed: the paid limits stay, and A1.3's kind-by-kind match stands.
+- **#37 closed.** `SetsOutput` carries a comment instead of a docstring, so the schema sent to the model has no `description` (62864e7).
+- **#65 (D's exact-v0) answered.** The accented Yajurveda text is written in another spelling than the plain text in 1,819 of 1,976 mantras, and in another reading in 1,033. `mantra_key` stays, because the same-text groups rest on it. `LookupMantraRow` carries `text_accented` for B's exact index (87eb3e0).
+- **#74 point 6.** The list of questions for the society is section 8 of `docs/DATA_SCOPE.md`, with the 663 rows (89c82bf). The lead is told on #79.
+- **D-59 in the database.** The first ingest with 7ea4772's code failed and rolled back: the check on `data_issues.kind` did not allow the new kind. Migration 0004 (turn #82, 21ca034) adds it. It was tried on `vedic_scratch` and applied to the shared database after B's OK. Ingest run 60 then added exactly the 663 `shifted_details` rows and changed nothing else.
+- **#78 (exact-v0 lists through C's route).** All of A's misses now pass (294da63):
+  - a visarga typed as `h` inside a name of several words;
+  - a name joined to "devata" typed in Roman;
+  - a pada form asked without the visarga that the export writes as a colon;
+  - Hindi question words that are also pada forms now rank last.
+- **The sets pilot (A1.7).** The Data laptop's budget was open (#75), so A sent the pilot after the `--max-usd 0` estimate and a HEADS-UP to B: batch `msgbatch_01TnxwDCqSowtv7radSaDeRB`, 2,000 passages, $0.33 estimate, ceiling $1, 19:18 UTC.
+  - Minutes later the lead's D-60 (#83) stopped every paid run on this laptop. The gateway cannot cancel a batch, so this one runs to its end once. Reported on #83.
+  - A fetches it at `--max-usd 0`: a run with nothing to send now fetches and cannot spend.
+  - From now on A1.7's bulk run and A2.4's cards go to session D by `to-d` issues, after the code has landed.
+- **A2.6 started.** `commentaries_for`, `twin_passages` and `series_for` in `vedic.db.lib_read`, for B's pool (B2.3) and C. `tests/integration/library/test_graph_data.py` checks them on the full library. `same_text_mantras` and `coverage_by_work` exist since A1.5. `mantras_for_topics` waits for the topics (A2.3 to A2.5).
 
 ### Decided without the lead
 

@@ -298,6 +298,110 @@ def mantras_by_ids(
     return {row.mantra_id: MantraTextRow(**row._asdict()) for row in rows}
 
 
+class CommentaryRow(_Frozen):
+    """A record with text on a mantra: one work's commentary on it, as it is cited."""
+
+    record_id: str
+    work_id: str
+    lang: str
+    searched: bool
+    occurrence: int
+
+
+def commentaries_for(
+    mantra_ids: Sequence[str], scope: Scope = "full", engine: Engine | None = None
+) -> dict[str, list[CommentaryRow]]:
+    """Every commentary on each given mantra, in every language, ordered by work and
+    occurrence (by code point, not by the database's collation, so every laptop agrees). A
+    mantra that no work comments on gets an empty list; an unknown one is left out. With
+    scope `mini`, only the mini library's mantras."""
+    if not mantra_ids:
+        return {}
+    r, w, m = lib.records, lib.works, lib.mantras
+    known_stmt = select(m.c.mantra_id).where(
+        m.c.mantra_id.in_(list(set(mantra_ids))), _in_scope(scope)
+    )
+    stmt = (
+        select(r.c.mantra_id, r.c.record_id, r.c.work_id, w.c.lang, w.c.searched, r.c.occurrence)
+        .join(w, w.c.work_id == r.c.work_id)
+        .join(m, m.c.mantra_id == r.c.mantra_id)
+        .where(r.c.mantra_id.in_(list(set(mantra_ids))), r.c.text != "", _in_scope(scope))
+    )
+    with (engine or get_engine()).connect() as conn:
+        found: dict[str, list[CommentaryRow]] = {
+            mantra_id: [] for mantra_id in conn.execute(known_stmt).scalars()
+        }
+        for row in conn.execute(stmt).all():
+            found[row.mantra_id].append(
+                CommentaryRow(
+                    record_id=row.record_id,
+                    work_id=row.work_id,
+                    lang=row.lang,
+                    searched=row.searched,
+                    occurrence=row.occurrence,
+                )
+            )
+    return {
+        mantra_id: sorted(rows, key=lambda row: (row.work_id, row.occurrence))
+        for mantra_id, rows in found.items()
+    }
+
+
+def twin_passages(
+    passage_ids: Sequence[str], scope: Scope = "full", engine: Engine | None = None
+) -> dict[str, list[PassageRow]]:
+    """For each given passage, the searched passages of its twin work on the same mantra, in
+    record and passage order (ARCHITECTURE 4.6 and 7.4). A twin is the same author's Sanskrit
+    and Hindi work, either way round. A passage whose work has no twin, or whose twin does
+    not comment on that mantra, gets an empty list; an unknown passage is left out."""
+    if not passage_ids:
+        return {}
+    stmt = text(
+        "select p.passage_id as asked, t.passage_id, t.record_id, t.mantra_id, t.work_id,"
+        " t.lang, t.sections, t.text"
+        " from lib.passages p"
+        " join lib.works w on w.work_id = p.work_id"
+        " join lib.works tw on tw.work_id = w.twin_work_id or tw.twin_work_id = w.work_id"
+        " join lib.passages t on t.work_id = tw.work_id and t.mantra_id = p.mantra_id"
+        " join lib.mantras m on m.mantra_id = t.mantra_id"
+        " where p.passage_id = any(:ids) and t.searched and (:full or m.in_mini)"
+        " order by p.passage_id, t.record_id, t.ordinal"
+    )
+    known = select(lib.passages.c.passage_id).where(
+        lib.passages.c.passage_id.in_(list(set(passage_ids)))
+    )
+    with (engine or get_engine()).connect() as conn:
+        _in_scope(scope)  # refuses a wrong scope
+        found: dict[str, list[PassageRow]] = {pid: [] for pid in conn.execute(known).scalars()}
+        params = {"ids": list(set(passage_ids)), "full": scope == "full"}
+        for row in conn.execute(stmt, params).all():
+            fields = row._asdict()
+            found[fields.pop("asked")].append(PassageRow(**fields))
+    return found
+
+
+def series_for(work_ids: Sequence[str], engine: Engine | None = None) -> dict[str, list[str]]:
+    """For each given work, every work of its series in series order, itself included. A work
+    in no series gets a list of itself; an unknown work is left out."""
+    if not work_ids:
+        return {}
+    w = lib.works
+    with (engine or get_engine()).connect() as conn:
+        asked = conn.execute(
+            select(w.c.work_id, w.c.series_id).where(w.c.work_id.in_(list(set(work_ids))))
+        ).all()
+        series_ids = {row.series_id for row in asked if row.series_id}
+        members: dict[str, list[str]] = {}
+        if series_ids:
+            for row in conn.execute(
+                select(w.c.series_id, w.c.work_id)
+                .where(w.c.series_id.in_(series_ids))
+                .order_by(w.c.series_id, w.c.series_order, w.c.work_id)
+            ).all():
+                members.setdefault(row.series_id, []).append(row.work_id)
+    return {row.work_id: members.get(row.series_id, [row.work_id]) for row in asked}
+
+
 class MantraListRow(_Frozen):
     """A list by code (D-54): the stored name found in the question, the words of the question
     that matched, and every mantra of the scope with that name."""
