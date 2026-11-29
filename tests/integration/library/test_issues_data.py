@@ -17,6 +17,7 @@ from sqlalchemy.exc import OperationalError
 from vedic.core.database import get_engine
 from vedic.db import lib_read
 from vedic.db import lib_tables as lib
+from vedic.library.shifted import SHIFTED_KIND
 
 pytestmark = pytest.mark.data
 
@@ -56,7 +57,20 @@ def test_the_issue_rows_match_the_821_rows_of_c2(conn: Connection) -> None:
     print(f"\nissue kinds {kinds}")
     assert {kind: kinds.get(kind, 0) for kind in C2_KINDS} == C2_KINDS
     assert sum(C2_KINDS.values()) == 821
-    assert set(kinds) - set(C2_KINDS) <= {"filler_only"}
+    assert set(kinds) - set(C2_KINDS) <= {"filler_only", SHIFTED_KIND}
+
+
+def test_the_shifted_atharvaveda_mantras_have_their_issue(conn: Connection) -> None:
+    """D-59: one issue per shifted mantra, all in the Atharvaveda table, none in a work."""
+    rows = conn.execute(
+        select(lib.data_issues.c.mantra_table, lib.data_issues.c.work_id).where(
+            lib.data_issues.c.kind == SHIFTED_KIND
+        )
+    ).all()
+    if not rows:
+        pytest.skip("run the ingest with A2.0's code first")
+    assert len(rows) == 663
+    assert {(row.mantra_table, row.work_id) for row in rows} == {("atharva", None)}
 
 
 def test_every_unlinked_record_has_its_issue(conn: Connection) -> None:

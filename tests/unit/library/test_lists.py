@@ -9,6 +9,7 @@ from vedic.library.lists import (
     MantraNames,
     clean_name,
     exact_form,
+    metre_families,
     name_key,
     pada_forms,
     question_tokens,
@@ -28,11 +29,13 @@ def mantra(
 
 
 def found(index: ListIndex, kind: str, text: str) -> tuple[str, str, list[str]] | None:
-    match = index.find(kind, text)  # type: ignore[arg-type]
-    if match is None:
+    """The first row: the name found and its mantras. None when the list is empty."""
+    rows = index.find(kind, text)  # type: ignore[arg-type]
+    if not rows:
         return None
-    assert match.typed in text  # always a slice of the question
-    return match.name, match.typed, match.mantra_ids
+    assert all(row.typed == rows[0].typed for row in rows)
+    assert rows[0].typed in text  # always a slice of the question
+    return rows[0].name, rows[0].typed, rows[0].mantra_ids
 
 
 def test_a_cell_names_split_at_commas_and_semicolons() -> None:
@@ -99,8 +102,8 @@ def test_a_deity_is_found_in_roman_iast_or_devanagari() -> None:
 
 
 def test_spellings_of_one_name_fall_together_and_the_commonest_is_shown() -> None:
-    match = NAMES.find("deity", "कलशो")
-    assert match is not None and match.name == "कलशः"  # two mantras against one
+    [match] = NAMES.find("deity", "कलशो")
+    assert match.name == "कलशः"  # two mantras against one
     assert len(match.mantra_ids) == 3
 
 
@@ -130,8 +133,8 @@ def test_a_short_name_matches_only_its_exact_form() -> None:
 
 
 def test_an_exact_devanagari_name_beats_a_longer_loose_one() -> None:
-    match = NAMES.find("deity", "वनी या Kalasha")
-    assert match is not None and match.name == "वनी"
+    [match] = NAMES.find("deity", "वनी या Kalasha")
+    assert match.name == "वनी"
 
 
 def test_a_seer_is_found_by_his_own_name_without_the_family_name() -> None:
@@ -149,9 +152,63 @@ def test_a_seer_is_found_by_his_own_name_without_the_family_name() -> None:
     assert found(NAMES, "seer", "Kaushala") is None  # the family name alone is no seer
 
 
-def test_a_metre_variant_is_its_own_name() -> None:
+def test_a_named_metre_variant_gives_only_itself() -> None:
     assert found(NAMES, "metre", "Venuka") == ("वेणुका", "Venuka", ["rig/1/1/1", "rig/1/1/3"])
-    assert found(NAMES, "metre", "निचृद्वेणुका") == ("निचृद्वेणुका", "निचृद्वेणुका", ["rig/1/1/2"])
+    rows = NAMES.find("metre", "निचृद्वेणुका")
+    assert [(row.name, row.mantra_ids) for row in rows] == [("निचृद्वेणुका", ["rig/1/1/2"])]
+
+
+METRES = ListIndex(
+    [
+        mantra("rig/1/1/1", metre="वेणुका"),
+        mantra("rig/1/1/2", metre="कलिका"),
+        mantra("rig/1/1/3", metre="निचृद्वेणुका"),
+        mantra("rig/1/1/4", metre="निचृद्वेणुका"),
+        mantra("rig/1/1/5", metre="विराड्वेणुका"),
+        mantra("rig/1/1/6", metre="वेणुका कलिका"),
+        mantra("rig/1/1/7", metre="विराट् वेणुका, कलिका"),
+    ]
+)
+
+
+def test_a_main_metre_gives_its_family_one_row_per_stored_name() -> None:
+    rows = METRES.find("metre", "How many mantras are in the Venuka metre?")
+    assert [(row.name, row.mantra_ids) for row in rows] == [
+        ("वेणुका", ["rig/1/1/1"]),  # the main metre first
+        ("निचृद्वेणुका", ["rig/1/1/3", "rig/1/1/4"]),  # then the most mantras
+        ("विराट् वेणुका", ["rig/1/1/7"]),  # then by name, in code point order
+        ("विराड्वेणुका", ["rig/1/1/5"]),
+        ("वेणुका कलिका", ["rig/1/1/6"]),
+    ]
+    assert {row.typed for row in rows} == {"Venuka"}
+
+
+def test_a_variant_that_holds_two_main_metres_is_in_both_families() -> None:
+    kalika = [row.name for row in METRES.find("metre", "Kalika")]
+    assert kalika == ["कलिका", "वेणुका कलिका"]
+    assert "वेणुका कलिका" in [row.name for row in METRES.find("metre", "Venuka")]
+
+
+def test_metre_families_by_key() -> None:
+    assert metre_families(["ven", "kalik", "nicrdven", "venkalik"]) == {
+        "kalik": ["venkalik"],
+        "ven": ["nicrdven", "venkalik"],
+    }
+
+
+def test_the_cells_of_a_left_out_mantra_are_not_read_but_its_pada_is() -> None:
+    index = ListIndex(
+        [
+            mantra("rig/1/1/1", deity="कलशः", seer="धीरः", metre="वेणुका", pada="कलम् ॥"),
+            mantra("atharva/15/1/1", deity="वेणुका", seer="कलशः", metre="धीरः", pada="कलम् ॥"),
+        ],
+        left_out=frozenset({"atharva/15/1/1"}),
+    )
+    assert found(index, "deity", "Kalasha") == ("कलशः", "Kalasha", ["rig/1/1/1"])
+    assert found(index, "deity", "Venuka") is None
+    assert found(index, "seer", "Kalasha") is None
+    assert found(index, "metre", "Dhira") is None
+    assert found(index, "word", "कलम्") == ("कलम्", "कलम्", ["rig/1/1/1", "atharva/15/1/1"])
 
 
 def test_each_kind_has_its_own_names() -> None:
@@ -159,7 +216,8 @@ def test_each_kind_has_its_own_names() -> None:
     assert found(NAMES, "metre", "Kalasha") is None
 
 
-def test_nothing_named_gives_none() -> None:
+def test_nothing_named_gives_no_row() -> None:
+    assert NAMES.find("deity", "Which mantras talk about rain?") == []
     assert found(NAMES, "deity", "Which mantras talk about rain?") is None
     assert found(NAMES, "deity", "") is None
 

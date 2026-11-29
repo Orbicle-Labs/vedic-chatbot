@@ -17,6 +17,7 @@ from sqlalchemy import ColumnElement, Engine, case, func, select, text, true
 from vedic.core.database import get_engine
 from vedic.db import lib_tables as lib
 from vedic.library.lists import ListIndex, ListKind, MantraNames
+from vedic.library.shifted import DetailCells, shifted_mantras
 
 
 class _Frozen(BaseModel):
@@ -307,29 +308,41 @@ class MantraListRow(_Frozen):
 @lru_cache(maxsize=4)
 def list_index(engine: Engine, scope: Scope) -> ListIndex:
     """The index of names and pada forms for a scope, read once per process. A running
-    service keeps it until it restarts, so restart it after a rebuild of the library."""
+    service keeps it until it restarts, so restart it after a rebuild of the library.
+
+    The shifted mantras of D-59 are found over the whole library, whatever the scope, and
+    their seer, deity and metre cells are left out."""
+    _in_scope(scope)  # refuses a wrong scope before any read
     m = lib.mantras
     veda_order = case({"rig": 0, "sama": 1, "yajur": 2, "atharva": 3}, value=m.c.veda, else_=4)
-    stmt = (
-        select(m.c.mantra_id, m.c.deity, m.c.seer, m.c.metre, m.c.pada)
-        .where(_in_scope(scope))
-        .order_by(veda_order, m.c.seq)
+    stmt = select(m.c.mantra_id, m.c.deity, m.c.seer, m.c.metre, m.c.pada, m.c.in_mini).order_by(
+        veda_order, m.c.seq
     )
     with engine.connect() as conn:
         rows = conn.execute(stmt).all()
-    return ListIndex(MantraNames(**row._asdict()) for row in rows)
+    shifted = shifted_mantras([DetailCells(r.mantra_id, r.seer, r.deity, r.metre) for r in rows])
+    return ListIndex(
+        (
+            MantraNames(r.mantra_id, r.deity, r.seer, r.metre, r.pada)
+            for r in rows
+            if scope == "full" or r.in_mini
+        ),
+        left_out=frozenset(shifted),
+    )
 
 
 def mantras_listed(
     kind: ListKind, text: str, scope: Scope = "full", engine: Engine | None = None
-) -> MantraListRow | None:
+) -> list[MantraListRow]:
     """The mantras of the deity, seer or metre named in `text`, or where the pada form in
     `text` occurs. `text` is the user's question: the stored name of that kind is found in
     it across spellings and scripts, the longest first. For "word", Devanagari only, with
-    accents and the avagraha mark ignored. None when no stored name or form is in the text."""
-    found = list_index(engine or get_engine(), scope).find(kind, text)
-    if found is None:
-        return None
-    return MantraListRow(
-        kind=found.kind, name=found.name, typed=found.typed, mantra_ids=found.mantra_ids
-    )
+    accents and the avagraha mark ignored. Empty when no stored name or form is in the text.
+
+    One row, except for a main metre (D-58): its own row first, then one row per stored
+    variant that holds it, the most mantras first. Every row carries the same `typed`. The
+    shifted Atharvaveda mantras of D-59 are in no deity, seer or metre row."""
+    return [
+        MantraListRow(kind=row.kind, name=row.name, typed=row.typed, mantra_ids=row.mantra_ids)
+        for row in list_index(engine or get_engine(), scope).find(kind, text)
+    ]
