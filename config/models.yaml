@@ -47,10 +47,12 @@ google:
 # write_normal has no thinking: at effort high, 10 of 10 cited answers in C1.2's check spent
 # 388 to 606 of their 700 tokens thinking and were cut off; at low, 4 of 10 still spent 310
 # to 447. Its answers come from the selected passages, and their first text must come fast.
+# Its limit is 1200: on the full library, C's first real question (Rigveda 1.1.1, 6 passages
+# selected) wrote 700 tokens with no thinking and was cut off, so the answer was marked partial.
 roles:
   understand: { model: haiku, effort: low, max_tokens: 600 }
   select: { model: haiku, effort: low, max_tokens: 500 }
-  write_normal: { model: sonnet, effort: low, no_thinking: true, max_tokens: 700 }
+  write_normal: { model: sonnet, effort: low, no_thinking: true, max_tokens: 1200 }
   # support_check has no thinking: in C2.1's pilot 3 of 85 checks spent all 150 tokens thinking
   # and were cut off, so their sentences stayed unchecked. The other 82 used at most 15 tokens.
   support_check: { model: haiku, effort: low, no_thinking: true, max_tokens: 150 }

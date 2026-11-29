@@ -240,12 +240,26 @@ async def test_a_refusal_is_logged_with_its_cost_and_not_retried(
     gateway_env: GatewayEnv, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     sends = _go_live(monkeypatch, _ok(stop="refusal"), _ok())
-    with pytest.raises(Refused):
+    with pytest.raises(Refused) as caught:
         await complete("understand", PROMPT, USER)
     assert len(sends) == 1
     [line] = _lines(gateway_env)
     assert line.status == "refused"
     assert line.cost_usd > 0
+    # the caller's record can count the paid call, as the call log does
+    assert (caught.value.call_id, caught.value.cost_usd) == (line.call_id, line.cost_usd)
+
+
+async def test_a_cut_off_reply_carries_its_call_id_and_cost(
+    gateway_env: GatewayEnv, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _go_live(monkeypatch, _ok(stop="max_tokens"))
+    with pytest.raises(Truncated) as caught:
+        await complete("understand", PROMPT, USER)
+    [line] = _lines(gateway_env)
+    assert line.status == "truncated"
+    assert (caught.value.call_id, caught.value.cost_usd) == (line.call_id, line.cost_usd)
+    assert caught.value.cost_usd > 0
 
 
 async def test_the_daily_cap_stops_a_call_before_it_is_sent(

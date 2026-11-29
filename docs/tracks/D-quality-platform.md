@@ -117,6 +117,13 @@ Holds from the lead: no live Gemini call until the key is in (issue #12). No pha
   - `vedic eval compare --base --new` compares two runs question by question: wins, losses and an exact sign test. With EVALUATION.md's examples, 41 to 3 is real and 12 to 9 is noise.
   - `evals/sets/smoke.jsonl`: 30 questions from regression360, 8/8/7/7 by group, 8/8/7/7 by Veda and 10/10/10 by style. All are mini-library mantras. A test regenerates the set and compares.
   - Proven with the invented pipeline on smoke: 30 traces, $0. The live estimate for smoke is 30 questions, 900,000 tokens and $0.90. The live run waits for D1.8, which wires C's pipeline to live services, and for an open budget.
+- 29 Nov, D1.8 first step, and #34: after Brain's sync, `vedic lib ingest` and `vedic lib passages` loaded the whole export into this laptop's Postgres. `vedic lib fingerprint --scope full` prints the Data laptop's exact line: 378,653 passages, `400e47a70f496f0de2ab`.
+  - The 1,012 mini-library IDs, rebuilt for A on #34: C2's `verse_order` ranks each Veda's mantras by `sha256("7|" + id)` and interleaves the Vedas. The bge-m3 tokenizer set only the cut, which is known to be 1,012.
+  - All 20,380 mantras have a Hindi, Sanskrit or English record, so no choice of works changes the order. All 360 regression mantras fall inside, the last at position 1,011.
+  - A copy is in `vedic-local/work/d/mini_library_1012.txt`.
+- 29 Nov, on C's NEED after its first real question on the full library:
+  - `write_normal` now has `max_tokens: 1200`. The call log shows the 700-token limit cut a no-thinking answer off at 700 output tokens.
+  - `Refused` and `Truncated` (now under `CallEnded`) carry the call's `call_id` and `cost_usd`, so C's record can count a paid call that gave no answer.
 
 ### Decided without the lead
 
