@@ -1,0 +1,16 @@
+{
+  "type": "object",
+  "properties": {
+    "devanagari": {
+      "type": "string"
+    },
+    "english": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "devanagari",
+    "english"
+  ],
+  "additionalProperties": false
+}

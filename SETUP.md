@@ -9,7 +9,7 @@ Commands are for Windows PowerShell. Time: about 90 minutes for the lead, about 
 | Laptop | Developer | Tabs in one VS Code window | Branch |
 |---|---|---|---|
 | Data | Second developer | `A` Library and knowledge, `B` Search | `data` |
-| Answer | Lead | `C` Answer, `D` Quality and platform | `answer` |
+| Answer | Lead | `C` Answer, `D` Quality and platform, and `Brain`, the lead's own tab | `answer` |
 
 ```text
 C:\vedic\
@@ -51,7 +51,7 @@ winget install --id Microsoft.VisualStudioCode -e
 - Use a normal PowerShell window for everything in this file, not one opened with "Run as administrator".
 - Close and reopen PowerShell after the installs.
 - You do not need to install Python. `uv` downloads Python 3.13 for this project.
-- In VS Code, install the Claude Code extension and sign in with your Claude subscription. **The extension must be version 2.1.257 or later.** The Extensions view shows the number. Older versions cannot send messages between sessions on Windows, or cannot rename a tab.
+- In VS Code, install the Claude Code extension and sign in with your Claude subscription. **The extension must be version 2.1.295 or later.** The Extensions view shows the number. Older versions cannot send messages between sessions on Windows, cannot rename a tab, or do not stop a command when the budget gate cannot run.
 - Start Docker Desktop and leave it running.
 - Node is needed only on the laptop that builds the web page: `winget install --id OpenJS.NodeJS.LTS -e`.
 
@@ -123,6 +123,7 @@ gh label create to-b --description "For session B"
 gh label create to-c --description "For session C"
 gh label create to-d --description "For session D"
 gh label create to-x --description "For session X"
+gh label create to-l --description "For the lead: parked matters and guard files"
 ```
 
 The first command matters. Each laptop keeps one branch until the demo, so a pull request is always merged with a merge commit and its branch is never deleted. If the command is refused, set the same on GitHub under Settings, General, Pull Requests: allow merge commits only, and leave "Automatically delete head branches" off.
@@ -209,8 +210,8 @@ Session X, for the extra packages, needs no setup of its own. It is a third tab 
 1. Open the folder `C:\vedic\vedic-chatbot` in VS Code: File, Open Folder. Open this folder itself, not `C:\vedic`, because Claude Code takes its rules and settings from the folder you open. One window is enough.
 2. Open the first Claude Code tab: Command Palette, "Claude Code: Open in New Tab". The first time, it asks whether you trust the folder and lists what the repo's settings would allow, including the extra folder `..\vedic-local`. Accept it. The deny rules work even before you accept. The allow rules and the data folder work only after.
 3. Open the second tab the same way. Drag one beside the other if you want to see both.
-4. Name each tab with its session letter. In the tab's own prompt box, type `/rename A`, and in the other `/rename B`. On the Answer laptop the names are `C` and `D`. This is the name the other tab uses to reach it. If your panel does not offer `/rename`, use the Command Palette: "Claude Code: Rename Session Tab". Do this for every new conversation, after you close the old one.
-5. Choose the permission mode at the bottom of the prompt box. Use Manual on the first day, then "Edit automatically" or Auto, the same in both tabs. Never use the mode that skips permissions.
+4. Name each tab with its session letter. In the tab's own prompt box, type `/rename A`, and in the other `/rename B`. On the Answer laptop the names are `C` and `D`, and a third tab named `Brain` is the lead's own tab. This is the name the other tabs use to reach it. If your panel does not offer `/rename`, use the Command Palette: "Claude Code: Rename Session Tab". Do this for every new conversation, after you close the old one.
+5. Choose the permission mode at the bottom of the prompt box: Auto, the same in every tab. Never use the mode that skips permissions. Auto mode cannot be set from the repo's settings. Each developer picks it in each tab, or sets it once as the default in their own `~/.claude/settings.json`.
 6. Check that the two tabs can reach each other. In tab `A`, type: `List the sessions you can message, and tell me your own name.` It should call itself `A` and show `B`, working in this same folder.
 
 If step 6 shows something else:
@@ -225,11 +226,14 @@ What the shared settings in `.claude/settings.json` do:
 
 | Rule | Effect |
 |---|---|
-| Allow | Checks, tests, `doctor`, `status`, `mine`, `save`, `review`, reading Git, adding and committing files by name, pushing the laptop's branch, and reading or commenting on pull requests and issues run without asking |
-| Ask | A sync, opening or merging a pull request, the paid command groups (`vedic gen`, `vedic embed`, `vedic eval`), migrations, starting or stopping the services, dependency changes, switching branches, and Git commands that change files in the folder always ask you first |
-| Deny | Reading any `.env` file or anything in `vedic-secrets`, any command that names `vedic-secrets`, editing the Excel files, pushing to `main`, forced pushes, skipping the hooks, creating a worktree, and every command that would sweep up or throw away the other tab's work: `git add -A`, `git add .`, `git commit -a`, `git commit --amend`, `git stash`, `git reset --hard`, `git clean`, `git rebase`, and a formatter on the whole repo |
+| Allow | Checks, tests, `doctor`, `status`, `mine`, `save`, `review`, a sync and its undo, a local migration and its SQL, starting the services, the phase budget, the day's spend, reading Git, adding and committing files by name, pushing the laptop's branch, opening a pull request, merging one in the exact form that phase mode uses, and reading or commenting on pull requests and issues run without asking |
+| Ask | Stopping the services, Docker, dependency changes, switching branches, Git commands that move or rewrite files in the folder, finishing a merge, every `alembic` command, `npm install` and `ssh` always ask you first. In Auto mode a tab stands still at such a prompt until you click, so a session never runs one of these in a phase |
+| The budget gate | The paid command groups `vedic gen`, `vedic embed` and `vedic eval` are on neither list. A hook asks `scripts/budget.py` before every command that names `vedic`. With no budget open it asks you, as before. Inside the budget of the phase it lets the run through and counts it. Above the budget it refuses. One run above 20 US dollars, and more than the pilot of sets or cards, always ask you. Opening a budget asks you too: that is your yes for the money of a phase. `uv run poe budget` shows the count |
+| Deny | Reading any `.env` file or anything in `vedic-secrets`, writing there, any command that names `vedic-secrets`, a tab writing `.claude/settings.local.json`, `CLAUDE.local.md`, your own `~/.claude/settings.json` or the budget file, finishing a merge by a typed "Merge" message, editing the Excel files, pushing to `main`, forced pushes, skipping the hooks, creating a worktree, and every command that would sweep up or throw away the other tab's work: `git add -A`, `git add .`, `git commit -a`, `git commit --amend`, `git stash`, `git reset --hard`, `git clean`, `git rebase`, and a formatter on the whole repo |
 
 The rules are written for both shells Claude Code can use on Windows, Bash and PowerShell. A message can never leave the laptop without your approval.
+
+Three facts about Auto mode, from Claude Code's documentation. A rule on the "ask" list still opens a prompt. After three refused commands in a row, or twenty in one conversation, Claude Code stops the tab and asks you. And every tab must be in the same mode, because a tab holds back the messages of a tab that skips permissions.
 
 Two things to know. An "always allow" that you give in one tab is stored for the folder, so it holds for every tab in it. And the deny rules stop Claude Code's own file tools and its shell commands, but they cannot stop a script that opens the keys file by itself. So never approve a command or a script whose purpose is to read or print the keys.
 
@@ -242,6 +246,8 @@ The first task of every session is "Session ready". The session checks the lapto
 You merge it yourself, with the "Create a merge commit" button or with `gh pr merge <number> --merge`. Never squash, and never delete the branch.
 
 The lead then asks session D to put the two GitHub user names into `.github/CODEOWNERS` and to fill in `docs/TEAM.md`. Both are shared files, so session D saves them by name, and the second developer approves that pull request.
+
+After this first run the sessions work in phase mode. You no longer paste kickoff prompts. You paste one prompt into the lead tab of each laptop: `docs/PHASE_PROMPT.md` has it, and says what to do before you paste.
 
 ## Part 8. Pin the versions (lead, once both laptops work)
 
@@ -330,7 +336,7 @@ folder for code, a worktree or an extra branch.
    SETUP.md part 3 step 5.
 10. Give me a checklist of what passed and what did not. End with my next steps from
     SETUP.md parts 6 and 7: which tabs I open in this window, the name I give each tab,
-    and which kickoff prompt I paste into which tab. Then stop.
+    and that I paste the phase prompt from docs/PHASE_PROMPT.md into the lead tab. Then stop.
 ```
 
 When it has finished, close that conversation and open the tabs of part 6.
@@ -339,14 +345,13 @@ When it has finished, close that conversation and open the tabs of part 6.
 
 | When | What |
 |---|---|
-| Start | Start Docker. `uv run poe up`. Open the folder in VS Code |
-| Start | Before any tab edits: `uv run poe sync` |
-| Start | In each tab: new conversation, name it, paste the kickoff prompt |
-| Any time | `uv run poe status` shows whose changes are waiting and what the next pull request will carry |
-| 18:00 | Ask every tab to save. Open the laptop's last pull request of the day |
-| End | `uv run poe status` should show nothing unsaved and nothing unpushed |
+| Start | Start Docker. Open the folder in VS Code. Close yesterday's Claude Code tabs |
+| Start | Open one new tab per session, name each, and set each to Auto mode |
+| Start | Paste the phase prompt from `docs/PHASE_PROMPT.md` into the lead tab: `Brain` on the Answer laptop, `B` on the Data laptop |
+| Any time | Ask the tab `Brain` where the work stands. `gh issue list --label to-l --state open` lists what waits for you |
+| End | The lead tab tells you when the phase has ended on its laptop. `uv run poe status` should then show nothing unsaved and nothing unpushed |
 
-`docs/WORKFLOW.md` section 9 has the full routine. Section 4 says when work is saved, when the pull request is opened and when it is merged.
+`docs/WORKFLOW.md` section 11 has the rules of phase mode. Sections 4 and 9 describe manual mode: one task under your eye, started with the kickoff prompt of a track file.
 
 ## If something goes wrong
 

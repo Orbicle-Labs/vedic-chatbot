@@ -45,6 +45,8 @@ Each laptop has one folder and one branch: `data` on the Data laptop and `answer
 
 `WORKFLOW.md` is the full description. This is the summary.
 
+**Since 29 November the sessions work in phase mode.** The developer pastes one prompt into the lead tab of each laptop, and the sessions do the whole phase and report at the end: `WORKFLOW.md` section 11 and `PHASE_PROMPT.md`. Sections 3.1 to 3.3 below describe manual mode, which still holds for a single task under the developer's eye. The lead's own tab is session L, named `Brain`. It leads the Answer laptop in a phase and owns the guard files.
+
 ### 3.1 Daily rhythm
 
 | When | What |

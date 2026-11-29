@@ -102,6 +102,9 @@ mine = "python scripts/laptop.py mine"
 save = "python scripts/laptop.py save"
 review = "python scripts/laptop.py review"
 sync = "python scripts/laptop.py sync"
+# The phase budget for paid runs, and the SQL of the migrations without a database.
+budget = "python scripts/budget.py"
+sql = "alembic upgrade head --sql"
 # On the server only: take the latest main and its packages.
 update = [{ cmd = "git pull --ff-only" }, { cmd = "uv sync" }]
 api = "uvicorn vedic.api.app:app --reload --port 8000"

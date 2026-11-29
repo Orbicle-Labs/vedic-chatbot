@@ -32,7 +32,8 @@ LAPTOPS = ("data", "answer", "extra")  # a laptop works on the branch that carri
 Check = tuple[str, str, str]  # status, name, detail
 
 # name, module, help. The module must expose `app`, a typer.Typer.
-# Bulk and paid jobs live only under gen, embed and eval. Those three always ask the human first.
+# Bulk and paid jobs live only under gen, embed and eval. Every command in those three takes
+# --max-usd and meets the budget gate first. CLAUDE.md rule 4 has the contract.
 COMMAND_GROUPS: tuple[tuple[str, str, str], ...] = (
     ("lib", "vedic.library.cli", "Session A. Ingest, passages and library builds."),
     ("gen", "vedic.knowledge.cli", "Session A. Sets, cards and topics. Paid."),
