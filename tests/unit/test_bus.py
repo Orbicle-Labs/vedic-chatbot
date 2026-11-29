@@ -19,10 +19,11 @@ def _issue(
     updated: str,
     state: str = "OPEN",
     comments: tuple[tuple[str, str], ...] = (),
+    title: str = "",
 ) -> dict[str, Any]:
     return {
         "number": number,
-        "title": f"Invented title {number}",
+        "title": title or f"Invented title {number}",
         "labels": [{"name": name} for name in labels],
         "updatedAt": updated,
         "state": state,
@@ -40,18 +41,74 @@ def test_each_laptop_watches_the_labels_of_its_own_sessions() -> None:
 def test_news_is_what_the_other_laptop_wrote_for_a_session_here() -> None:
     issues = [
         _issue(1, ["to-c"], THEM, "t1"),
-        _issue(2, ["to-a", "to-b"], ME, "t1"),  # for the other laptop
+        _issue(2, ["to-a", "to-b"], ME, "t1"),  # our own question, no answer yet
         _issue(3, ["to-d"], ME, "t2", comments=((THEM, "An invented answer.\nSecond line."),)),
         _issue(4, ["to-c", "to-d"], THEM, "t1", comments=((ME, "our own reply"),)),
         _issue(5, ["to-l"], THEM, "t1", state="CLOSED"),  # closed before a tab here saw it
         _issue(6, ["bug"], THEM, "t1"),
+        _issue(7, ["to-a"], THEM, "t1"),  # the other laptop's own matter
     ]
     lines, seen = bus.news(issues, {}, ME, LABELS)
     assert lines == [
         "#1 for C: Invented title 1 | new issue by second-user",
         "#3 for D: Invented title 3 | comment by second-user: An invented answer.",
     ]
-    assert seen == {"1": "t1", "3": "t2", "4": "t1", "5": "t1"}
+    assert seen == {"1": "t1", "2": "t1", "3": "t2", "4": "t1", "5": "t1"}
+
+
+def test_an_answer_travels_back_to_the_tab_that_asked() -> None:
+    """The issue carries only the label of the session that was asked, on the other laptop."""
+    asked = _issue(1, ["to-a"], ME, "t1", title="NEED from D for D1.8: an invented need")
+    parked = _issue(2, ["to-x"], ME, "t1", title="From session C: an invented question")
+    notice = _issue(3, ["to-a", "to-b"], ME, "t1", title="MERGED #9: read it from a list")
+    lines, seen = bus.news([asked, parked, notice], {}, ME, LABELS)
+    assert lines == []  # nobody has answered yet
+    assert seen == {"1": "t1", "2": "t1", "3": "t1"}
+
+    answer = [{"author": {"login": THEM}, "body": "An invented answer."}]
+    asked = {**asked, "updatedAt": "t2", "comments": answer}
+    notice = {**notice, "updatedAt": "t2", "comments": answer}
+    lines, seen = bus.news([asked, parked, notice], seen, ME, LABELS)
+    assert lines == [
+        "#1 for D, who asked: NEED from D for D1.8: an invented need"
+        " | comment by second-user: An invented answer.",
+        "#3 for the tab that opened it, who asked: MERGED #9: read it from a list"
+        " | comment by second-user: An invented answer.",
+    ]
+
+    thanks = [*answer, {"author": {"login": ME}, "body": "our thanks"}]
+    asked = {**asked, "updatedAt": "t3", "comments": thanks}
+    assert bus.news([asked], seen, ME, LABELS)[0] == []  # this laptop wrote the last word
+    closed = {**asked, "updatedAt": "t4", "state": "CLOSED"}
+    assert bus.news([closed], seen, ME, LABELS)[0] == [
+        "#1 for D, who asked: NEED from D for D1.8: an invented need | closed"
+    ]
+
+
+def test_a_title_names_only_a_session_of_this_laptop_as_the_one_who_asked() -> None:
+    assert bus.asker({"title": "NEED from D for D1.8: x"}, LABELS) == "D"
+    assert bus.asker({"title": "From session C: x"}, LABELS) == "C"
+    assert bus.asker({"title": "From A: x"}, LABELS) == ""  # A is on the other laptop
+    assert bus.asker({"title": "HOLD from the lead: x"}, LABELS) == ""
+    assert bus.asker({"title": "read it from a list"}, LABELS) == ""
+
+
+def test_the_listing_shows_the_open_issues_and_the_answered_questions() -> None:
+    answer = ((THEM, "An invented answer."),)
+    issues = [
+        _issue(1, ["to-c"], THEM, "t1"),
+        _issue(2, ["to-a"], ME, "t1", comments=answer, title="NEED from D: an invented need"),
+        _issue(3, ["to-a"], ME, "t1"),  # no answer yet
+        _issue(4, ["to-b"], ME, "t1", state="CLOSED", comments=answer),
+    ]
+    assert bus.listing(issues, ME, LABELS) == [
+        "#1 for C: Invented title 1 | 0 comments",
+        "Asked from this laptop, and the other laptop wrote last:",
+        "#2 for D, who asked: NEED from D: an invented need",
+    ]
+    assert bus.listing(issues[2:], ME, LABELS) == [
+        "No open issue for the sessions of this laptop (to-c, to-d, to-l)."
+    ]
 
 
 def test_nothing_is_told_twice_and_a_change_is_told_again() -> None:

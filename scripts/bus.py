@@ -11,6 +11,12 @@ which passes each new item on to its tab by message at once and starts the watch
 an issue or a comment from the other laptop reaches its tab in about a minute, and no person
 has to read the bus.
 
+News is of two kinds. An issue with the label of a session of this laptop, and what the other
+laptop writes on it. And the answer to a question that a session of this laptop asked: what
+the other laptop writes on an issue that this laptop opened, whatever its labels are. Without
+the second kind an answer never travels back, because the issue carries only the label of the
+session that was asked.
+
 What the watch has already reported is kept in ../vedic-local/work/ops/bus_seen.json. What
 this laptop wrote itself is never reported back to it.
 """
@@ -19,6 +25,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 import time
@@ -33,6 +40,9 @@ SEEN_FILE = ROOT.parent / "vedic-local" / "work" / "ops" / "bus_seen.json"
 POLL_SECONDS = 60
 WATCH_MINUTES = 20
 FIELDS = "number,title,labels,updatedAt,state,author,comments"
+# A title names its writer: "NEED from A for A1.6: ..." or "From session B: ...".
+ASKED = re.compile(r"\b(?i:from) (?:(?i:session) )?([A-Z])\b")
+OPENED_HERE = "the tab that opened it"
 
 Issue = dict[str, Any]
 
@@ -86,6 +96,35 @@ def for_sessions(issue: Issue, labels: dict[str, str]) -> list[str]:
     return sorted(labels[name] for name in names if name in labels)
 
 
+def login(item: Issue) -> str:
+    return str((item.get("author") or {}).get("login", ""))
+
+
+def last_writer(issue: Issue) -> str:
+    comments = list(issue.get("comments") or [])
+    return login(comments[-1] if comments else issue)
+
+
+def is_open(issue: Issue) -> bool:
+    return str(issue.get("state", "")).upper() == "OPEN"
+
+
+def asker(issue: Issue, labels: dict[str, str]) -> str:
+    """The session of this laptop that the title names as its writer, or nothing."""
+    found = ASKED.search(str(issue.get("title", "")))
+    return found.group(1) if found and found.group(1) in labels.values() else ""
+
+
+def whom(issue: Issue, me: str, labels: dict[str, str]) -> str:
+    """Who on this laptop an issue is for: the labelled sessions, or the tab that asked."""
+    sessions = for_sessions(issue, labels)
+    if sessions:
+        return ", ".join(sessions)
+    if login(issue) == me:
+        return f"{asker(issue, labels) or OPENED_HERE}, who asked"
+    return ""
+
+
 def news(
     issues: list[Issue], seen: dict[str, str], me: str, labels: dict[str, str]
 ) -> tuple[list[str], dict[str, str]]:
@@ -93,19 +132,18 @@ def news(
     lines: list[str] = []
     now_seen = dict(seen)
     for issue in sorted(issues, key=lambda item: int(item["number"])):
-        sessions = for_sessions(issue, labels)
-        if not sessions:
+        target = whom(issue, me, labels)
+        if not target:
             continue
         number, stamp = str(issue["number"]), str(issue["updatedAt"])
         if seen.get(number) == stamp:
             continue
         now_seen[number] = stamp
-        is_open = str(issue.get("state", "")).upper() == "OPEN"
         comments = list(issue.get("comments") or [])
         last = comments[-1] if comments else issue
-        writer = str((last.get("author") or {}).get("login", ""))
-        head = f"#{number} for {', '.join(sessions)}: {one_line(str(issue['title']), 90)}"
-        if not is_open:
+        writer = last_writer(issue)
+        head = f"#{number} for {target}: {one_line(str(issue['title']), 90)}"
+        if not is_open(issue):
             if number in seen:  # it was open when a tab was last told about it
                 lines.append(f"{head} | closed")
             continue
@@ -120,21 +158,40 @@ def news(
 
 def show(labels: dict[str, str]) -> int:
     try:
-        _, issues = fetch()
+        me, issues = fetch()
     except (RuntimeError, OSError, ValueError, subprocess.TimeoutExpired) as error:
         print(f"The bus could not be read: {error}")
         return 1
-    found = [issue for issue in issues if for_sessions(issue, labels)]
-    found = [issue for issue in found if str(issue.get("state", "")).upper() == "OPEN"]
+    for line in listing(issues, me, labels):
+        print(line)
+    return 0
+
+
+def listing(issues: list[Issue], me: str, labels: dict[str, str]) -> list[str]:
+    """The open issues for this laptop, then its own questions that the other laptop answered."""
+    still_open = sorted(filter(is_open, issues), key=lambda item: int(item["number"]))
+    found = [issue for issue in still_open if for_sessions(issue, labels)]
+    answered = [
+        issue
+        for issue in still_open
+        if not for_sessions(issue, labels) and login(issue) == me and last_writer(issue) != me
+    ]
+    lines: list[str] = []
     if not found:
-        print(f"No open issue for the sessions of this laptop ({', '.join(labels) or 'none'}).")
-        return 0
-    for issue in sorted(found, key=lambda item: int(item["number"])):
+        lines.append(
+            f"No open issue for the sessions of this laptop ({', '.join(labels) or 'none'})."
+        )
+    for issue in found:
         sessions = ", ".join(for_sessions(issue, labels))
         count = len(issue.get("comments") or [])
         title = one_line(str(issue["title"]), 90)
-        print(f"#{issue['number']} for {sessions}: {title} | {count} comments")
-    return 0
+        lines.append(f"#{issue['number']} for {sessions}: {title} | {count} comments")
+    if answered:
+        lines.append("Asked from this laptop, and the other laptop wrote last:")
+    for issue in answered:
+        title = one_line(str(issue["title"]), 90)
+        lines.append(f"#{issue['number']} for {whom(issue, me, labels)}: {title}")
+    return lines
 
 
 def watch(labels: dict[str, str], seen_file: Path, minutes: float, poll: float) -> int:
