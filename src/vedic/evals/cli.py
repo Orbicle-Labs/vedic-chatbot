@@ -84,8 +84,8 @@ def approve(estimate_usd: float, max_usd: float | None, *, cannot_spend: bool) -
         raise typer.Exit(2)
 
 
-def _estimate(n: int, tokens: int, usd: float, how: str) -> None:
-    typer.echo(f"Items: {n} questions    Tokens (estimate): {tokens:,}")
+def _estimate(n: int, tokens: int, usd: float, how: str, unit: str = "questions") -> None:
+    typer.echo(f"Items: {n} {unit}    Tokens (estimate): {tokens:,}")
     typer.echo(f"Cost (estimate): ${usd:.2f}")
     typer.echo(f"How: {how}")
 

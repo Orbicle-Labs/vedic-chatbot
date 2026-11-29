@@ -3,8 +3,9 @@ question, the measures of EVALUATION.md, and one summary row in evals/history.cs
 
 The runner takes an answer function, (question, request_id) -> the pipeline's events, so tests
 hand in a fake. The live services behind session C's pipeline come with the mini library
-(task D1.8). A run's files hold numbers and IDs only and go to
-../vedic-local/reports/d/runs/<run_id>: run.json, traces.jsonl and summary.json.
+(task D1.8). A run's files go to ../vedic-local/reports/d/runs/<run_id>: run.json,
+traces.jsonl and summary.json hold numbers and IDs only; answers.jsonl holds what each
+question showed, with its text, for the judge (task D1.5).
 
 Measures, as the columns of evals/history.csv name them:
 
@@ -39,6 +40,7 @@ from typing import Any
 import sqlalchemy as sa
 from pydantic import BaseModel, ConfigDict, Field
 
+from vedic.contracts.models import Sentence
 from vedic.core.config import REPO_ROOT, get_settings
 from vedic.core.database import get_engine
 from vedic.evals.regression import GENERATED_GROUPS, RegressionQuestion
@@ -145,24 +147,49 @@ def live_answer(pipeline: Path) -> AnswerFn:
     )
 
 
-async def run_question(question: RegressionQuestion, answer: AnswerFn, run_id: str) -> Trace:
+class Answered(BaseModel):
+    """What the user would have seen for one question: the shown sentences with their
+    citations, or the fixed reply. It holds library text, so it stays in the run folder in
+    ../vedic-local, never in Git. The judge reads it."""
+
+    model_config = ConfigDict(frozen=True)
+
+    qid: str
+    request_id: str
+    decision: str | None = None
+    fixed_text: str | None = None
+    sentences: tuple[Sentence, ...] = ()
+
+
+class Outcome(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    trace: Trace
+    answered: Answered
+
+
+async def run_question(question: RegressionQuestion, answer: AnswerFn, run_id: str) -> Outcome:
     request_id = f"{run_id}-{question.qid}"
     started = time.perf_counter()
     first: float | None = None
     shown = wrong = inexact = supported = 0
+    sentences: list[Sentence] = []
     record: Any = None
+    fixed_text: str | None = None
     async for event in answer(question.question, request_id):
         if event.kind == "sentence" and event.sentence is not None:
             first = first if first is not None else time.perf_counter() - started
             checks = event.sentence.checks
+            sentences.append(event.sentence)
             shown += 1
             wrong += not checks.id_ok
             inexact += not checks.span_ok
             supported += str(checks.support) == "supported"
         elif event.kind in ("done", "error"):
             record = event.record
+            fixed_text = event.fixed_text
     data = record.model_dump(mode="json") if record is not None else {}
-    return Trace(
+    trace = Trace(
         qid=question.qid,
         group=question.group,
         request_id=request_id,
@@ -181,6 +208,14 @@ async def run_question(question: RegressionQuestion, answer: AnswerFn, run_id: s
         cost_usd=float(data.get("cost_usd", 0.0)),
         error=data.get("error") if record is not None else "no_record",
     )
+    answered = Answered(
+        qid=question.qid,
+        request_id=request_id,
+        decision=trace.decision,
+        fixed_text=fixed_text,
+        sentences=tuple(sentences),
+    )
+    return Outcome(trace=trace, answered=answered)
 
 
 async def run_set(
@@ -191,19 +226,31 @@ async def run_set(
     folder: Path,
     should_stop: Callable[[], bool] | None = None,
 ) -> list[Trace]:
-    """One question at a time, in order, each trace written as soon as it is done.
-    `should_stop` is asked after each question, so a run can stop at its spend ceiling."""
+    """One question at a time, in order. Each trace (numbers and IDs) and each answer (with
+    its text, for the judge) is written as soon as it is done. `should_stop` is asked after
+    each question, so a run can stop at its spend ceiling."""
     folder.mkdir(parents=True, exist_ok=True)
     traces: list[Trace] = []
-    with (folder / "traces.jsonl").open("w", encoding="utf-8") as handle:
+    with (
+        (folder / "traces.jsonl").open("w", encoding="utf-8") as trace_file,
+        (folder / "answers.jsonl").open("w", encoding="utf-8") as answer_file,
+    ):
         for question in questions:
-            trace = await run_question(question, answer, run_id)
-            handle.write(trace.model_dump_json() + "\n")
-            handle.flush()
-            traces.append(trace)
+            outcome = await run_question(question, answer, run_id)
+            trace_file.write(outcome.trace.model_dump_json() + "\n")
+            answer_file.write(outcome.answered.model_dump_json() + "\n")
+            trace_file.flush()
+            answer_file.flush()
+            traces.append(outcome.trace)
             if should_stop is not None and should_stop():
                 break
     return traces
+
+
+def load_answers(run_id: str, base: Path | None = None) -> list[Answered]:
+    path = (base or runs_dir()) / run_id / "answers.jsonl"
+    with path.open(encoding="utf-8") as handle:
+        return [Answered.model_validate_json(line) for line in handle if line.strip()]
 
 
 def write_info(info: RunInfo, folder: Path) -> None:

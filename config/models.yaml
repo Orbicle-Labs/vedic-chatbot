@@ -66,4 +66,5 @@ roles:
   cards: { model: sonnet, effort: low, max_tokens: 8000, batch: true }
   topic_list: { model: opus, effort: medium }
   theme_drafts: { model: opus, effort: medium, batch: true }
-  judge: { model: opus, effort: medium, batch: true }
+  # judge: four marks and a short reason, about 150 tokens, with room for Opus's thinking
+  judge: { model: opus, effort: medium, max_tokens: 3000, batch: true }

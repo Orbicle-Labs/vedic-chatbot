@@ -112,7 +112,11 @@ async def test_a_trace_counts_the_checks_of_the_shown_sentences() -> None:
         "cost_usd": 0.0123,
         "stage_ms": {"understand": 400, "write": 900},
     }
-    result = await runner.run_question(q, fake_answer({q.question: (shown, fields)}), "run1")
+    outcome = await runner.run_question(q, fake_answer({q.question: (shown, fields)}), "run1")
+    result = outcome.trace
+    assert outcome.answered.sentences == tuple(shown)  # the text stays out of the trace
+    assert outcome.answered.decision == "answered"
+    assert "sentences" not in runner.Trace.model_fields
     assert (result.shown, result.wrong_references, result.inexact_quotes) == (3, 1, 1)
     assert result.supported == 1
     assert (result.decision, result.route, result.language) == ("answered", "specific", "en")
@@ -130,7 +134,7 @@ async def test_a_stream_without_its_record_is_marked() -> None:
         return
         yield  # an async generator that yields nothing
 
-    result = await runner.run_question(question("q1"), silent, "run1")
+    result = (await runner.run_question(question("q1"), silent, "run1")).trace
     assert result.error == "no_record"
     assert result.first_sentence_s is None
 
@@ -149,6 +153,7 @@ async def test_a_run_writes_each_trace_and_stops_when_asked(tmp_path: Path) -> N
     )
     assert [t.qid for t in traces] == ["q0", "q1"]
     assert runner.load_traces("run1", tmp_path) == traces
+    assert [a.qid for a in runner.load_answers("run1", tmp_path)] == ["q0", "q1"]
 
 
 def test_the_live_pipeline_waits_for_the_mini_library() -> None:
