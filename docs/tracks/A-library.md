@@ -46,10 +46,10 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 - [ ] PARKED #105 **A2.2 Word-meaning dictionary.** One parser profile per work, starting with the five largest. *Done when:* for each accepted profile, a human has checked 300 sampled entries and at least 95% are right. Works that cannot be parsed reliably are listed and skipped. Session X takes the profiles after the first five, as task X5.1.
 - [ ] PARKED #109 **A2.3 Topic list version 1.** Opus drafts 300 to 500 topics in two or three levels from the subject lines. Export a sheet for the scholars and import their edits. *Done when:* the list is versioned in `config/taxonomy`.
 - [ ] PARKED #109 **A2.4 Study cards.** The command `vedic gen cards`. Pilot on 500 mantras, the lead reads 20, then all 20,380. *Done when:* every teaching point's quote is found word for word in the passage it names, and every topic is in the list.
-- [ ] **A2.5 Topic tags.** *Done when:* `mantra_topics` is filled from cards and subject lines, with evidence passages.
-- [ ] **A2.6 Graph queries.** `commentaries_for`, `twin_passages`, `same_text_mantras`, `series_for`, `mantras_for_topics`, `coverage`. *Done when:* B and C use them with no SQL of their own.
-- [ ] **A2.7 Translation sample for test E7.** Hindi and English search-only copies of the mini library's passages.
-- [ ] **A2.8 Fresh export**, if the data owner sends one.
+- [ ] PARKED #109 **A2.5 Topic tags.** *Done when:* `mantra_topics` is filled from cards and subject lines, with evidence passages.
+- [ ] PARKED #109 **A2.6 Graph queries.** `commentaries_for`, `twin_passages`, `same_text_mantras`, `series_for`, `mantras_for_topics`, `coverage`. *Done when:* B and C use them with no SQL of their own.
+- [ ] PARKED #111 **A2.7 Translation sample for test E7.** Hindi and English search-only copies of the mini library's passages.
+- [ ] PARKED #112 **A2.8 Fresh export**, if the data owner sends one.
 
 ## Phase 3. Deep path support and freeze (6 to 10 Dec)
 
@@ -192,6 +192,11 @@ named B.
   - Code maps the numbers to passage IDs, checks every quote word for word in its passage, and keeps only topics of the list. A card passes when all quotes are found and all topics are known (the "done when").
   - Cards are kept under `../vedic-local/work/knowledge/cards/` until a `kb.cards` table exists. The command refuses until a topic list version exists.
   - The prompt `cards/v1` is with C for review (#110). The 500-mantra pilot follows the topic list (#109), through D.
+- **Phase 2: every task ticked or parked.**
+  - A2.5 needs the cards, which need the topic list (#109).
+  - A2.6 has five of its six functions, used by B's pool with no SQL of B's own. `mantras_for_topics` needs the topic tags (A2.5).
+  - A2.7 waits for C's choice of who writes `prompts/translations` (#111).
+  - A2.8 waits for a fresh export (#112).
 - **A2.6 started.** `commentaries_for`, `twin_passages` and `series_for` in `vedic.db.lib_read`, for B's pool (B2.3) and C. `tests/integration/library/test_graph_data.py` checks them on the full library. `same_text_mantras` and `coverage_by_work` exist since A1.5. `mantras_for_topics` waits for the topics (A2.3 to A2.5).
 
 ### Decided without the lead
