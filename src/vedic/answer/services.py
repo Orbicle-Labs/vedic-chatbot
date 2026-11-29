@@ -85,6 +85,13 @@ def db_list_finder(scope: Scope) -> ListFinder:
     return list_finder(parse_list_request, lookup)
 
 
+# The deep path stays off in the live service until `write_deep` and `check_deep` in
+# config/models.yaml have room for their answer: the first live theme question was cut off
+# with thinking alone, at $0.22. Off, a theme question takes the normal path. Tests and
+# measuring runs turn it on with `dataclasses.replace(services, deep=DeepSettings(...))`.
+DEEP_PATH_ON = False
+
+
 def support_check_on(pipeline: Mapping[str, Any] | None = None) -> bool:
     """config/pipeline.yaml `normal.support_check`, which must be true or false."""
     config = load_config("pipeline") if pipeline is None else pipeline
@@ -106,7 +113,7 @@ async def build_services(scope: Scope) -> Services:
         works=db_works,
         find_references=reference_finder(index),
         find_list=db_list_finder(scope),
-        deep=DeepSettings.from_pipeline(),
+        deep=DeepSettings.from_pipeline() if DEEP_PATH_ON else None,
         library=DbLibrary(scope),
         family=family_settings(),
         support_check=support_check_on(),

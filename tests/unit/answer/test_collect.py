@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from vedic.answer.collect import (
+    DOCUMENT_OVERHEAD_TOKENS,
     Collected,
     DeepSettings,
     choose_mantras,
@@ -90,10 +91,12 @@ def test_whole_records_are_read_in_rank_order_until_the_limit_and_never_cut() ->
         passage("m/2", "w1", 1, ten),
         passage("m/2", "w1", 2, ten),  # record w1 of m/2: 22 tokens
         passage("m/1", "w1", 1, ten),  # record w1 of m/1: 11 tokens
-        passage("m/1", "w2", 1, ten * 4),  # record w2 of m/1: 41 tokens, does not fit
+        passage("m/1", "w2", 1, ten * 40),  # record w2 of m/1: 401 tokens, does not fit
         passage("m/1", "w3", 1, ten),  # record w3 of m/1: 11 tokens, still fits
     ]
-    read = read_whole(library, ["m/1", "m/2"], max_tokens=50)
+    # Each passage also costs its document overhead: 161, 551, 161 and 322 for the records.
+    budget = 44 + 4 * DOCUMENT_OVERHEAD_TOKENS + 10
+    read = read_whole(library, ["m/1", "m/2"], max_tokens=budget)
     assert [p.passage_id for p in read] == ["m/1|w1#1", "m/1|w3#1", "m/2|w1#1", "m/2|w1#2"]
 
 

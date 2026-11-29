@@ -10,7 +10,8 @@
   record whole and in its order, until `deep.max_read_tokens`. A record that does not fit is
   left out, never cut, and the next ones are still tried.
 
-Tokens are estimated from characters, on the safe side (docs/experiments/token-ratio.md).
+Tokens are estimated from characters, on the safe side (docs/experiments/token-ratio.md), with
+an overhead for each passage as a cited document, so the limit holds for the real call.
 """
 
 from __future__ import annotations
@@ -30,6 +31,10 @@ from vedic.core.config import load_config
 RRF_K = 60
 DEVANAGARI_CHARS_PER_TOKEN = 1.2  # Sanskrit's measured 1.20; Hindi is 1.34
 OTHER_CHARS_PER_TOKEN = 2.7  # English measured 2.77
+# What a passage costs as a cited document beyond its text: its title and the wrapping of
+# each of its sentence blocks. The first live deep call read 274 passages that the text
+# estimate put at 60,000 tokens, and the call's input was about 101,000: about 150 each.
+DOCUMENT_OVERHEAD_TOKENS = 150
 
 # Topic IDs -> the mantras tagged with them, strongest tag first. Session B's theme retrieval.
 TopicMantras = Callable[[Sequence[str]], Sequence[str]]
@@ -136,7 +141,7 @@ def read_whole(
     room = max_tokens
     for mantra in mantra_ids:
         for record in records.get(mantra, {}).values():
-            cost = sum(estimate_tokens(p.text) for p in record)
+            cost = sum(estimate_tokens(p.text) + DOCUMENT_OVERHEAD_TOKENS for p in record)
             if cost <= room:
                 read.extend(record)
                 room -= cost
