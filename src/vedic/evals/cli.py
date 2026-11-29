@@ -1,16 +1,25 @@
-"""vedic eval: test runs (task D1.4). Session D.
+"""vedic eval: test runs (task D1.4) and the judge (task D1.5). Session D.
 
     uv run vedic eval run --set smoke --max-usd 1
     uv run vedic eval run --set smoke --invented --max-usd 0
     uv run vedic eval compare --base <run> --new <run> --max-usd 0
+    uv run vedic eval judge --run <run> --max-usd 1
+    uv run vedic eval sheet --run <run> --max-usd 0
+    uv run vedic eval agree --run <run> --sheet <marked sheet> --max-usd 0
+
+`judge` sends a run's answers to the judge as one batch and keeps its ID in the run folder:
+when the batch has not ended within --wait-min, run the same command again later; it resumes
+that batch and pays nothing twice. `sheet` writes 50 answers for people to mark, and `agree`
+compares their labels with the judge's.
 
 Every command here names its ceiling with --max-usd (CLAUDE.md rule 4). It prints the item
 count, a token estimate and a cost estimate first, and refuses to start when the estimate is
 above the ceiling. With --max-usd 0 it prints the estimate and stops, unless nothing it does can
 spend: `compare` reads files, an invented run calls no model, and a run in replay mode answers
 from recordings. Without --max-usd it waits for a typed "yes", never takes an empty line as one,
-and refuses where nobody can type. A paid run watches the call log and stops after the question
-that takes its spend past the ceiling. The gateway's daily cap still holds.
+and refuses where nobody can type. A paid run watches the call log and, before each question,
+stops when its spend so far plus one question's estimate would pass the ceiling. The gateway's
+daily cap still holds.
 
 Only session D appends to evals/history.csv: `--history`, for the nightly and gate runs. Every
 other session puts its numbers in the laptop's pull request.
@@ -19,6 +28,7 @@ other session puts its numbers in the laptop's pull request.
 from __future__ import annotations
 
 import asyncio
+import json
 import sys
 from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime
@@ -29,6 +39,7 @@ import typer
 
 from vedic.api.demo import invented_pipeline
 from vedic.core.config import CONFIG_DIR
+from vedic.evals import judge as judging
 from vedic.evals import runner
 from vedic.evals.regression import MAPPED_FILE, SMOKE_FILE, RegressionQuestion, load_questions
 from vedic.evals.score import Ranked
@@ -137,6 +148,7 @@ def run(
     ],
     max_usd: MaxUsd = None,
     pipeline: Annotated[Path, typer.Option(help="The pipeline settings.")] = PIPELINE_CONFIG,
+    scope: Annotated[str, typer.Option(help="The library: mini or full.")] = "mini",
     invented: Annotated[
         bool, typer.Option(help="The invented pipeline: no model call, no library.")
     ] = False,
@@ -167,8 +179,8 @@ def run(
         answer: runner.AnswerFn = invented_pipeline
     else:
         try:
-            answer = runner.live_answer(pipeline)
-        except runner.NotReady as error:
+            answer = runner.live_answer(pipeline, scope)
+        except (runner.NotReady, ValueError) as error:
             typer.echo(f"Not started: {error}.")
             raise typer.Exit(2) from error
 
@@ -181,6 +193,7 @@ def run(
         question_set=set_name,
         set_path=str(path.resolve()),
         pipeline="invented" if invented else str(pipeline),
+        scope="none" if invented else scope,
         invented=invented,
         mode=mode,
         started=started.isoformat(),
@@ -192,7 +205,8 @@ def run(
     ceiling = max_usd if max_usd else estimate
 
     def over_ceiling() -> bool:
-        return not cannot_spend and spent_since(started) > ceiling
+        """Asked before each question: would one more question pass the ceiling?"""
+        return not cannot_spend and spent_since(started) + USD_PER_QUESTION > ceiling
 
     traces = asyncio.run(
         runner.run_set(questions, answer, run_id=name, folder=folder, should_stop=over_ceiling)
@@ -213,7 +227,7 @@ def run(
     runner.write_summary(row, split, folder)
     typer.echo(f"Run {name}: {len(traces)} traces in {folder}")
     if stopped:
-        typer.echo(f"Stopped: the spend passed the ceiling ${ceiling:.2f}.")
+        typer.echo(f"Stopped: one more question could pass the ceiling ${ceiling:.2f}.")
     _show(row)
     if history:
         runner.append_history(row)
@@ -247,3 +261,128 @@ def compare(
             f"  {c.measure:<20} {c.n:>4} {b:>7} {w:>7} {c.new_wins:>5} {c.new_loses:>5}"
             f"  {c.p_value:.4f} {verdict}"
         )
+
+
+# ---------------------------------------------------------------- the judge (task D1.5)
+
+
+def _cases(run_id: str) -> list[judging.Case]:
+    """A run's answers with their questions. Every question of regression360 and smoke was
+    written from a passage, so it is answerable. The scholars' sets will carry their own flag."""
+    info = runner.load_info(run_id)
+    if info.invented:
+        raise typer.BadParameter("an invented run cites no library passage: nothing to judge")
+    questions = {q.qid: q for q in load_questions(Path(info.set_path))}
+    return [
+        judging.Case(
+            qid=a.qid,
+            question=questions[a.qid].question,
+            decision=a.decision,
+            sentences=a.sentences,
+        )
+        for a in runner.load_answers(run_id)
+    ]
+
+
+def _sources(cases: Sequence[judging.Case]) -> Mapping[str, judging.Source]:
+    ids = sorted({p for case in cases for p in judging.cited_ids(case.sentences)})
+    return judging.library_sources(ids) if ids else {}
+
+
+@app.command()
+def judge(
+    run: Annotated[str, typer.Option(help="The run's ID.")],
+    max_usd: MaxUsd = None,
+    wait_min: Annotated[float, typer.Option(min=0.0, help="Minutes to wait for the batch.")] = 30.0,
+    history: Annotated[
+        bool, typer.Option(help="Append the judged row to evals/history.csv. Session D only.")
+    ] = False,
+) -> None:
+    """Mark a run's answers with the judge, Opus through the batch API at half price."""
+    folder = runner.runs_dir() / run
+    cases = _cases(run)
+    sources = _sources(cases)
+    batch, _ = judging.items(cases, sources)
+    resumed = (folder / judging.JOB_FILE).exists()
+    mode = recording.current_mode()
+    cannot_spend = mode == "replay" or resumed or not batch
+    tokens, usd = (0, 0.0) if cannot_spend else judging.estimate(batch)
+    if resumed:
+        how = "resumes the batch this run already submitted, no new spend"
+    else:
+        how = f"{judging.PROMPT.label} on the batch API, worst case at half price, mode {mode}"
+    _estimate(len(batch), tokens, usd, how, unit="answers to mark")
+    approve(usd, max_usd, cannot_spend=cannot_spend)
+    try:
+        marks = asyncio.run(judging.judge_cases(cases, sources, folder, wait_s=wait_min * 60))
+    except judging.NotDone as error:
+        typer.echo(
+            f"The batch {error.job_id} has not ended. Run the same command again later: it "
+            "resumes that batch and pays nothing twice."
+        )
+        raise typer.Exit(3) from error
+    marked = judging.label_all(cases, marks)
+    judging.write_marks(marked, folder)
+    shares = judging.label_shares(marked)
+    summary_path = folder / "summary.json"
+    summary = json.loads(summary_path.read_text(encoding="utf-8"))
+    row = dict(summary["summary"])
+    row.update({name: shares[name] for name in judging.LABELS})
+    row["judge"] = judging.judge_name()
+    if shares["unmarked"]:
+        row["notes"] = "; ".join(
+            p for p in (row.get("notes"), f"unmarked={shares['unmarked']}") if p
+        )
+    summary["summary"] = row
+    summary["labels"] = shares
+    summary_path.write_text(
+        json.dumps(summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+    typer.echo(f"Marked {len(marks)} answers of run {run}; labels in {folder / judging.MARKS_FILE}")
+    for name in (*judging.LABELS, "unmarked"):
+        typer.echo(f"  {name:<16} {shares[name]}")
+    if history:
+        runner.append_history(row)
+        typer.echo(f"Row added to {runner.HISTORY}")
+
+
+@app.command()
+def sheet(
+    run: Annotated[str, typer.Option(help="The run's ID.")],
+    max_usd: MaxUsd = None,
+    n: Annotated[int, typer.Option(min=1, help="How many answers to put on the sheet.")] = 50,
+) -> None:
+    """A marking sheet of a run's answers for people, beside the run. Costs nothing."""
+    cases = judging.pick_for_sheet(_cases(run), n)
+    path = runner.runs_dir() / run / f"sheet_{len(cases)}.csv"
+    _estimate(len(cases), 0, 0.0, "writes a sheet from the run's answers, no model call", "answers")
+    approve(0.0, max_usd, cannot_spend=True)
+    if path.exists():
+        typer.echo(f"Not written: {path} is already there, and people may have marked it.")
+        raise typer.Exit(2)
+    judging.write_sheet(cases, _sources(cases), path)
+    typer.echo(f"Sheet of {len(cases)} answers: {path}")
+
+
+@app.command()
+def agree(
+    run: Annotated[str, typer.Option(help="The judged run's ID.")],
+    marked_sheet: Annotated[Path, typer.Option("--sheet", help="The sheet people marked.")],
+    max_usd: MaxUsd = None,
+) -> None:
+    """How often the judge's labels on a run agree with people's. Costs nothing."""
+    people = judging.read_sheet(marked_sheet)
+    _estimate(len(people), 0, 0.0, "compares two sets of labels, no model call", "marked answers")
+    approve(0.0, max_usd, cannot_spend=True)
+    folder = runner.runs_dir() / run
+    with (folder / judging.MARKS_FILE).open(encoding="utf-8") as handle:
+        judged = [judging.Marked.model_validate_json(line) for line in handle if line.strip()]
+    result = judging.agreement({m.qid: m.label for m in judged}, people)
+    (folder / "agreement.json").write_text(
+        result.model_dump_json(indent=2) + "\n", encoding="utf-8"
+    )
+    share = "-" if result.share is None else f"{result.share:.2f}"
+    typer.echo(f"Agree on {result.agree} of {result.n} answers: {share}")
+    typer.echo(f"Judge: {judging.judge_name(result)}")
+    for pair, count in result.differences.items():
+        typer.echo(f"  {pair}: {count}")

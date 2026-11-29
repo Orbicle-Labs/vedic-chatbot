@@ -35,10 +35,10 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 - [x] **D1.2 API.** `POST /v1/ask` streams events from session C's pipeline. Sessions, request IDs, safe errors. Record one event stream made from invented passages into `tests/fixtures/stream_invented.jsonl`. Session X builds the web page against it.
 - [x] **D1.3 Audit tables.** `ask_log`, `llm_calls`, `jobs`, `spend_daily`, `feedback`. Take the migration turn first. *Done when:* every question writes one row that is enough to replay it.
 - [x] **D1.4 Test runner.** `vedic eval run` and `vedic eval compare`. A trace per question, the measures of `EVALUATION.md`, one summary row in `evals/history.csv`.
-- [ ] **D1.5 Judge version 1.** The rubric, and 50 answers marked by the two developers as a stand-in until the scholars' marks arrive.
-- [ ] **D1.6 Scholar pack.** Sheets and one page of instructions for: the question set, the theme questions, the set review and the answer review. *Done when:* the lead has it by Friday 27.
-- [ ] **D1.7 Server.** Ubuntu, Docker, firewall, one login per person, Postgres and Qdrant, a read-only database login for the laptops, nightly backup, and tunnel instructions.
-- [ ] **D1.8 Mini library on the Answer laptop.** When session A's build command is on `main`, build the mini library here from the Excel files: `vedic lib build --scope mini`, then the embedding and the index load from session B. *Done when:* `vedic lib fingerprint` prints the same line as on the Data laptop, and session C's pipeline finds passages.
+- [ ] PARKED #45 **D1.5 Judge version 1.** The rubric, and 50 answers marked by the two developers as a stand-in until the scholars' marks arrive.
+- [x] **D1.6 Scholar pack.** Sheets and one page of instructions for: the question set, the theme questions, the set review and the answer review. *Done when:* the lead has it by Friday 27.
+- [ ] PARKED #46 **D1.7 Server.** Ubuntu, Docker, firewall, one login per person, Postgres and Qdrant, a read-only database login for the laptops, nightly backup, and tunnel instructions.
+- [x] **D1.8 Mini library on the Answer laptop.** When session A's build command is on `main`, build the mini library here from the Excel files: `vedic lib build --scope mini`, then the embedding and the index load from session B. *Done when:* `vedic lib fingerprint` prints the same line as on the Data laptop, and session C's pipeline finds passages.
 
 ## Phase 2. Measuring and guarding (1 to 5 Dec)
 
@@ -124,6 +124,35 @@ Holds from the lead: no live Gemini call until the key is in (issue #12). No pha
 - 29 Nov, on C's NEED after its first real question on the full library:
   - `write_normal` now has `max_tokens: 1200`. The call log shows the 700-token limit cut a no-thinking answer off at 700 output tokens.
   - `Refused` and `Truncated` (now under `CallEnded`) carry the call's `call_id` and `cost_usd`, so C's record can count a paid call that gave no answer.
+- 29 Nov, #43 merged (893f40d). My cross-check of C's and L's commits on #43: OK. #18 closed: the Data laptop passes the same five hook tests, so D0.2 waits only for #19. A confirmed the mini list on #34 and saved it on `data` (4c041d2, d71d320).
+- 29 Nov, D1.5 parked as #45:
+  - `prompts/judge/v1.md` is the rubric of EVALUATION.md section 4. Opus gives four marks: `faithful`, `answers` (fully, partly, no), `unsupported` (none, minor, major) and `clear`, with a short reason.
+  - Code turns the marks into the five classes (`vedic.evals.judge.label`). A reply with no answer is labelled by code from the set's `answerable`, with no model call. An answer that failed a code check is never `fully_right`.
+  - C reviewed the rubric and added three points: a quote in the source language, an answer that names a gap, and declines.
+  - `vedic eval judge --run` sends one batch at half price. It keeps the job ID in the run folder, so running it again resumes and never pays twice. It writes `marks.jsonl` and the five answer columns, and `--history` adds the judged row.
+  - `vedic eval sheet` writes 50 answers for people to mark. `vedic eval agree` counts the agreement: the judge stays "indicative" below 85% or under 100 answers.
+  - Runs now keep `answers.jsonl` (with text) in vedic-local beside the numbers-only traces.
+  - Left for #45: a live run and the judge (about $3 at the ceilings, needs D1.8 and a budget), then the two developers mark the 50.
+- 29 Nov, D1.4 fix on C's NEED: a paid run checks before each question and stops when the spend so far plus one question's estimate would pass `--max-usd`.
+- 29 Nov, D1.6 ticked, two days after its date (27 Nov):
+  - `evals/scholars/INSTRUCTIONS.md` is one page for the question set, the theme questions, the set review and the answer review, with the dates of BUILD_PLAN section 6.
+  - `vedic.evals.scholars` holds the four sheets' columns and writes the pack (four empty CSV sheets in UTF-8 with a byte-order mark, and the page) to `vedic-local/reports/d/scholar_pack`.
+  - The answer review sheet is the judge's marking sheet, so the scholars' marks and the developers' compare the same way. A test holds the page to every column and allowed value.
+  - The set review sheet is filled by session A's export once the sets pilot runs (#38).
+- 29 Nov, D1.7 parked as #46: the server needs a machine, access, the people's logins and a place for backups.
+- 29 Nov, D1.8 ticked, after Brain synced the Data laptop's #48 (a39fcae, A's mini list):
+  - Wiring (27d1914): `vedic.api.wiring.live_pipeline(scope)` builds C's `build_services` once.
+    - The API wires it in at start when `VEDIC_API_SCOPE` is `mini` or `full`, and answers 501 otherwise.
+    - `vedic eval run --scope mini` uses it. It refuses a settings file other than `config/pipeline.yaml`, which is the only one B's search reads.
+    - The unit tests can never reach the live services.
+  - `vedic lib build --scope mini` took 85 s on top of the full library and printed the Data laptop's exact line: 14,759 passages, `3cdab736474766c0f165`. Posted on #34.
+  - `vedic index keyword --scope mini`: 8 s, deva 10,894 and latn 3,865, as B's notice #49 says.
+  - One live smoke question (q2082, English) through the API on the mini scope ran end to end. Pool 80, 2 selected, declined, its `ops.ask_log` row written, $0.0026 with the selector.
+  - The question's Hindi source record was not in the keyword pool. Vectors, which wait for #12, are the arm that should reach across languages: a number for B's E-tests, not a fault here.
+  - Not done here: the embedding and the vector index load. Both wait for #12.
+  - Open for Phase 2, from C: the record's `cost_usd` counts only C's calls; the selector's is B's and is only in the call log. So `usd_per_question` in a run undercounts by about $0.002 a question. Fix: take a run's spend from the call log between its start and end, as `spent_since` already does, divided by the questions.
+
+PHASE-DONE 1 sent to Brain on 29 Nov. Ticked: D0.0, D0.1, D0.3, D1.1 to D1.4, D1.6, D1.8. Parked: D0.2 (#19), D1.5 (#45), D1.7 (#46).
 
 ### Decided without the lead
 
@@ -142,6 +171,9 @@ Holds from the lead: no live Gemini call until the key is in (issue #12). No pha
 
 - The Gemini key and its tier are with the lead as issue #12.
 - #19: blocking a merge on a red check needs a paid GitHub plan (branch protection). Default meanwhile: the written landing rule, merge only when green and with `--match-head-commit`.
+- #45: D1.5's 50 developer-marked answers need a live run, a budget of about $3 and an hour of each developer.
+- #46: D1.7's server needs a machine, access, logins and a backup place.
+- D1.6: the scholar pack is in `vedic-local/reports/d/scholar_pack`, for the lead to send to the society. Whether the society wants the page in Hindi too is the lead's call.
 
 ## Kickoff prompt
 

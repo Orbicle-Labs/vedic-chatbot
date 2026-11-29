@@ -1,0 +1,75 @@
+"""The live pipeline's wiring (task D1.8): session C's services are built once and every
+question goes through `answer_question` with them; the API wires it in at start only when
+VEDIC_API_SCOPE names a scope. C's and B's builders are stubbed: no database, no model."""
+
+from __future__ import annotations
+
+from collections.abc import AsyncIterator, Sequence
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+
+from vedic.api import app as api
+from vedic.api import wiring
+
+
+async def test_the_pipeline_uses_the_services_it_built_for_every_question(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    built: list[str] = []
+    seen: list[tuple[str, str, Any, Sequence[Any]]] = []
+
+    async def build(scope: str) -> str:
+        built.append(scope)
+        return f"services-{scope}"
+
+    async def answer(
+        question: str, *, request_id: str, services: Any, earlier: Sequence[Any]
+    ) -> AsyncIterator[str]:
+        seen.append((question, request_id, services, earlier))
+        yield "done"
+
+    monkeypatch.setattr(wiring, "build_services", build)
+    monkeypatch.setattr(wiring, "answer_question", answer)
+    pipeline = await wiring.live_pipeline("mini")
+    assert [e async for e in pipeline("q1?", "r1", ())] == ["done"]
+    assert [e async for e in pipeline("q2?", "r2", ("turn",))] == ["done"]
+    assert built == ["mini"]
+    assert seen == [
+        ("q1?", "r1", "services-mini", ()),
+        ("q2?", "r2", "services-mini", ("turn",)),
+    ]
+
+
+def test_a_scope_must_be_mini_or_full() -> None:
+    assert wiring.scope_from("full") == "full"
+    with pytest.raises(ValueError, match="mini, full"):
+        wiring.scope_from("everything")
+
+
+@pytest.fixture
+def unwired() -> Any:
+    saved = api.app.state.pipeline
+    api.app.state.pipeline = None
+    yield api.app
+    api.app.state.pipeline = saved
+
+
+def test_the_api_wires_the_pipeline_at_start_only_when_a_scope_is_named(
+    unwired: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked: list[str] = []
+
+    async def fake(scope: str) -> str:
+        asked.append(scope)
+        return "a live pipeline"
+
+    monkeypatch.setattr(wiring, "live_pipeline", fake)
+    monkeypatch.delenv(wiring.SCOPE_ENV, raising=False)
+    with TestClient(unwired):
+        assert unwired.state.pipeline is None
+    monkeypatch.setenv(wiring.SCOPE_ENV, "mini")
+    with TestClient(unwired):
+        assert unwired.state.pipeline == "a live pipeline"
+    assert asked == ["mini"]

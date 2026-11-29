@@ -4,8 +4,9 @@
 
 POST /v1/ask streams the answer as server-sent events (ARCHITECTURE 6.5, vedic.api.stream).
 The pipeline is session C's `answer_question`. It is wired in as `app.state.pipeline`, a
-function (question, request_id) -> events, so tests can hand in a fake. Until it is wired,
-/v1/ask answers 501.
+function (question, request_id, earlier turns) -> events, so tests can hand in a fake. At start
+the app builds the live pipeline for the scope that `VEDIC_API_SCOPE` names, "mini" or "full"
+(vedic.api.wiring). Without it, /v1/ask answers 501.
 
 Every request gets a request ID, returned in the header X-Request-ID and in the done and
 error events. The session ID comes from the request, or a new one is made, and goes back in
@@ -15,8 +16,10 @@ error's text, and the log holds only its class name and the request ID.
 
 from __future__ import annotations
 
+import os
 import uuid
 from collections.abc import AsyncIterator, Callable, Sequence
+from contextlib import asynccontextmanager
 from typing import Any
 
 import structlog
@@ -26,6 +29,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from vedic import __version__
 from vedic.answer.understand import Turn
+from vedic.api import wiring
 from vedic.api.sessions import SessionTurns
 from vedic.api.stream import client_event, safe_error, sse
 from vedic.ops.audit import record_question
@@ -37,7 +41,18 @@ MAX_QUESTION_CHARS = 1000  # ARCHITECTURE 11
 # (question, request_id, earlier turns of the session) -> the pipeline's events
 Pipeline = Callable[[str, str, Sequence[Turn]], AsyncIterator[Any]]
 
-app = FastAPI(title="Vedic chatbot", version=__version__)
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """Wire the live pipeline in at start, when VEDIC_API_SCOPE names a scope."""
+    scope = os.environ.get(wiring.SCOPE_ENV, "").strip()
+    if scope and app.state.pipeline is None:
+        app.state.pipeline = await wiring.live_pipeline(wiring.scope_from(scope))
+        log.info("pipeline_wired", scope=scope)
+    yield
+
+
+app = FastAPI(title="Vedic chatbot", version=__version__, lifespan=lifespan)
 app.state.pipeline = None
 app.state.turns = SessionTurns()
 # (request_id, session_id, earlier turns, record): ops.ask_log, with the file as fallback
