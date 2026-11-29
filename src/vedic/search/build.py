@@ -1,0 +1,71 @@
+"""Search for one scope, wired: the arms, their indexes, the store, the retriever and the selector.
+
+    service = await build_search("full")
+    candidates = await service.retriever.retrieve(understanding)
+    selection = await service.selector.select(understanding, candidates)
+
+- `exact_mantra` always: its index is built from `mantras_for_lookup(scope)`, about 6 seconds
+  for 20,380 mantras, so build the service once and keep it.
+- `kw_passage` when the keyword indexes of the scope exist (`vedic index keyword`).
+- `dense_passage` only when asked for and its Qdrant collection exists (`vedic index load`).
+  A dense search embeds the question, which is a live Gemini call, so it stays off while
+  issue #12 holds those calls.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from dataclasses import dataclass
+from pathlib import Path
+
+from qdrant_client import AsyncQdrantClient
+
+from vedic.contracts.interfaces import SearchArm
+from vedic.core.config import get_settings
+from vedic.db import lib_read
+from vedic.db.lib_read import Scope
+from vedic.search.embed import GeminiEmbedder
+from vedic.search.exact import ExactMantraArm, MantraText, MantraTextIndex
+from vedic.search.keyword import KeywordPassageArm, load_indexes
+from vedic.search.qdrant import DensePassageArm, pipeline_dim
+from vedic.search.retriever import PipelineRetriever, RetrieverSettings
+from vedic.search.select import HaikuSelector
+from vedic.search.store import DbPassageStore
+
+
+def indexes_root(scope: Scope) -> Path:
+    return get_settings().work_dir / "indexes" / scope
+
+
+def vectors_root(model_id: str) -> Path:
+    return get_settings().work_dir / "vectors" / model_id
+
+
+def dense_alias(scope: Scope, collection: str = "passages") -> str:
+    return f"{collection}_{scope}"
+
+
+def exact_index(scope: Scope) -> MantraTextIndex:
+    rows = lib_read.mantras_for_lookup(scope)
+    return MantraTextIndex(MantraText(row.mantra_id, row.text, row.pada) for row in rows)
+
+
+@dataclass(frozen=True)
+class SearchService:
+    retriever: PipelineRetriever
+    selector: HaikuSelector
+    arms: tuple[str, ...]  # the arms that are wired, for the log
+
+
+async def build_search(
+    scope: Scope, *, qdrant: AsyncQdrantClient | None = None, dense: bool = False
+) -> SearchService:
+    arms: list[SearchArm] = [ExactMantraArm(await asyncio.to_thread(exact_index, scope))]
+    keyword = load_indexes(indexes_root(scope))
+    if keyword:
+        arms.append(KeywordPassageArm(keyword))
+    alias = dense_alias(scope)
+    if dense and qdrant is not None and await qdrant.collection_exists(alias):
+        arms.append(DensePassageArm(qdrant, GeminiEmbedder(pipeline_dim()), alias))
+    retriever = PipelineRetriever(arms, DbPassageStore(scope), RetrieverSettings.from_pipeline())
+    return SearchService(retriever, HaikuSelector(), tuple(arm.name for arm in arms))

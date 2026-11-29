@@ -1,0 +1,153 @@
+"""The store, the wiring of one scope, and vedic index, with A's read functions faked."""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+from typer.testing import CliRunner
+
+import vedic.search.build as build
+import vedic.search.index_cli as cli
+from vedic.db import lib_read
+from vedic.db.lib_read import IndexPassageRow, LookupMantraRow, PassageRow
+from vedic.search.store import DbPassageStore
+
+runner = CliRunner()
+
+ROWS = [
+    IndexPassageRow(
+        passage_id="p01",
+        record_id="WorkA|rig/1/1/1|1",
+        mantra_id="rig/1/1/1",
+        work_id="WorkA",
+        lang="hi",
+        sections=["भावार्थ"],
+        text="नदी बहती है",
+        veda="rig",
+    ),
+    IndexPassageRow(
+        passage_id="p02",
+        record_id="WorkB|rig/1/1/1|1",
+        mantra_id="rig/1/1/1",
+        work_id="WorkB",
+        lang="en",
+        sections=["Purport"],
+        text="the river flows",
+        veda="rig",
+    ),
+    IndexPassageRow(
+        passage_id="p03",
+        record_id="WorkB|rig/1/1/2|1",
+        mantra_id="rig/1/1/2",
+        work_id="WorkB",
+        lang="en",
+        sections=["Purport"],
+        text="the hill is high",
+        veda="rig",
+    ),
+]
+
+
+@pytest.fixture
+def fake_library(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    def searched_passages(
+        scope: str = "full", batch_size: int = 2000
+    ) -> Iterator[list[IndexPassageRow]]:
+        yield ROWS[:2]
+        yield ROWS[2:]
+
+    monkeypatch.setattr(lib_read, "searched_passages", searched_passages)
+    monkeypatch.setattr(
+        lib_read,
+        "passages_by_ids",
+        lambda ids: {
+            r.passage_id: PassageRow(**r.model_dump(exclude={"veda"}))
+            for r in ROWS
+            if r.passage_id in ids
+        },
+    )
+    monkeypatch.setattr(
+        lib_read,
+        "searched_passages_for_mantras",
+        lambda ids, scope="full": [
+            PassageRow(**r.model_dump(exclude={"veda"})) for r in ROWS if r.mantra_id in ids
+        ],
+    )
+    monkeypatch.setattr(
+        lib_read,
+        "mantras_for_lookup",
+        lambda scope="full": [
+            LookupMantraRow(
+                mantra_id="rig/1/1/1",
+                text="कखगा चछजा टठडा",
+                pada="कखगा । चछजा । टठडा",
+                group_id="rig/1/1/1",
+            ),
+            LookupMantraRow(
+                mantra_id="rig/1/1/2",
+                text="पफबा यरला शषसा",
+                pada="पफबा । यरला । शषसा",
+                group_id="rig/1/1/2",
+            ),
+        ],
+    )
+    monkeypatch.setattr(build, "indexes_root", lambda scope: tmp_path / "indexes" / scope)
+    monkeypatch.setattr(cli, "indexes_root", lambda scope: tmp_path / "indexes" / scope)
+    monkeypatch.setattr(cli, "vectors_root", lambda model_id: tmp_path / "vectors" / model_id)
+    return tmp_path
+
+
+def test_the_store_turns_a_rows_into_passages_grouped_by_mantra(fake_library: Path) -> None:
+    store = DbPassageStore("full")
+    by_id = asyncio.run(store.passages(["p02", "missing"]))
+    assert list(by_id) == ["p02"] and by_id["p02"].sections == ["Purport"]
+    grouped = asyncio.run(store.passages_of_mantras(["rig/1/1/1"]))
+    assert [p.passage_id for p in grouped["rig/1/1/1"]] == ["p01", "p02"]
+
+
+def test_vedic_index_keyword_builds_both_indexes(fake_library: Path) -> None:
+    result = runner.invoke(cli.app, ["keyword", "--scope", "full"])
+    assert result.exit_code == 0, result.output
+    assert "deva: build" in result.output and "latn: build" in result.output
+    assert "3 searched passages read" in result.output
+
+
+def test_an_unknown_scope_is_refused(fake_library: Path) -> None:
+    result = runner.invoke(cli.app, ["keyword", "--scope", "everything"])
+    assert result.exit_code == 2 and "--scope must be one of" in result.output
+
+
+def test_a_load_without_archived_vectors_loads_nothing(fake_library: Path) -> None:
+    result = runner.invoke(cli.app, ["load", "--collection", "passages", "--scope", "full"])
+    assert result.exit_code == 1
+    assert "3 of 3 passages have no archived vector" in result.output
+
+
+def test_the_wired_search_has_the_exact_and_keyword_arms_and_finds_a_quote(
+    fake_library: Path,
+) -> None:
+    runner.invoke(cli.app, ["keyword", "--scope", "full"])
+    from vedic.contracts.models import QuestionForms, Route, Understanding
+
+    service = asyncio.run(build.build_search("full"))
+    assert service.arms == ("exact_mantra", "kw_passage")
+    question = Understanding(
+        route=Route.SPECIFIC,
+        user_language="en",
+        user_script="Latn",
+        standalone_question="where does the river flow?",
+        forms=QuestionForms(original="where does the river flow?", devanagari="चछजा टठडा कहाँ है"),
+    )
+    pool = asyncio.run(service.retriever.retrieve(question))
+    assert (
+        pool[0].passage.mantra_id == "rig/1/1/1"
+    )  # the exact arm's quote and the keyword hit agree
+    assert {"p01", "p02"} <= {c.passage.passage_id for c in pool}  # "the" also reaches p03
+
+
+def test_the_dense_arm_stays_off_unless_asked(fake_library: Path) -> None:
+    service = asyncio.run(build.build_search("full"))
+    assert "dense_passage" not in service.arms
