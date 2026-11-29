@@ -191,6 +191,13 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - **PARKED #12:** the live step needs the Gemini key (a person). It also needs D's `qa.approved_answers` behind `ApprovedStore` (D1.3).
   - Asked D for `no_thinking` on `approved_match`, which has only 100 tokens.
 
+- **PHASE-DONE 2 sent, and C stops here, as the lead asked at 17:55.**
+  - Ticked: C2.1, C2.2, C2.4, C2.6, C2.7.
+  - Parked: C2.3 (#12, the Gemini key).
+  - Waiting for session A: C2.5 (#30, the library reads and the dictionary).
+  - Still open from Phase 1: C0.3 (X on #16), C1.1 (#20), C1.5 (B's retriever and D1.8).
+  - 148 unit tests in session C's folders.
+
 #### Decided without the lead
 
 - **C0.2: output models carry comments, not docstrings.** Pydantic sends a class docstring to the model as the schema's description. A test holds it.
