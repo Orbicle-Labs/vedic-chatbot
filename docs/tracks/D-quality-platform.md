@@ -31,7 +31,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 
 ## Phase 1. Platform and first measurements (26 to 30 Nov)
 
-- [ ] **D1.1 Gateway complete.** Anthropic Batch API with submit, poll and fetch through the job table. Gemini batch. Prompt caching. Fixed output shapes. Citations passed through. The effort setting.
+- [ ] **D1.1 Gateway complete.** Anthropic Batch API with submit, poll and fetch through the job table. Gemini batch. Prompt caching. Fixed output shapes. Citations passed through. The effort setting. First slice, for session C's task C1.2: passages sent as documents with citations, and a streamed reply.
 - [ ] **D1.2 API.** `POST /v1/ask` streams events from session C's pipeline. Sessions, request IDs, safe errors. Record one event stream made from invented passages into `tests/fixtures/stream_invented.jsonl`. Session X builds the web page against it.
 - [ ] **D1.3 Audit tables.** `ask_log`, `llm_calls`, `jobs`, `spend_daily`, `feedback`. Take the migration turn first. *Done when:* every question writes one row that is enough to replay it.
 - [ ] **D1.4 Test runner.** `vedic eval run` and `vedic eval compare`. A trace per question, the measures of `EVALUATION.md`, one summary row in `evals/history.csv`.
