@@ -109,6 +109,14 @@ named A.
   - **Parked on #12**, because no live Gemini call is allowed until the key is in, and the budget is 0: `uv run vedic embed shortening-check --max-usd 0.01` (20 invented texts at 3,072 and 1,536), then the mini library twice.
   - **Waits for A1.4**: `vedic embed passages --scope mini|full`, which reads A's searched passages through `vedic.db`. A counts 301,730 searched passages in the export, not about 250,000 (#10). At one token per character that bounds all passages near $33 standard and $17 batch, above the $15 limit in "Paid runs". The pilot measures the real tokens per character first, and the estimate decides whether the full run is parked for the lead.
 
+- **Landing #26** merged as da478ce (A1.1 migration 0002, A1.2 ingest code, B1.1 archive). Notice: #29. Then a sync brought #24 and #27 in (the gateway's batch, also for Gemini embeddings): 810 passed.
+- **B1.3 plan**, taken before B1.2 because B1.2's done-when needs archived vectors, which wait for #12. `vedic.search.keyword`:
+  - `split_by_script(form)`: Devanagari words search the `deva` index (`hi` and `sa` passages), Latin words the `en` index (`en` passages), digit-only tokens join every side that has words. So a Devanagari form never searches the English index (the done-when line). A passage never covers two languages (A on A0.3).
+  - bm25s 0.3.16, Lucene k1 1.5 and b 0.75, as C2. Passage text only, no header (ARCHITECTURE 4.2). Only hits with a score above 0, because bm25s returns zero-score documents for unknown words. Ties in passage order.
+  - Builds under `../vedic-local/work/indexes/<scope>/kw_<script>/<build>/` with a manifest (tokenizer version, parameters, count, fingerprint of the passage IDs), switched by writing `current.json` atomically, loaded with mmap.
+  - `KeywordPassageArm` named `kw_passage`: one ranked list per form and script.
+  - `vedic index keyword --scope` waits for A's passage query (A1.4). HEADS-UP to A before the first real build.
+
 #### Decided without the lead
 
 - The passage title names the work by its `work_id`, the Excel file name, not by `works.display_title`. The display title changes when the society's list of names arrives, and a changed title changes the text sent, so every passage would be paid for again. A better name later is a new format ID and one paid run, chosen on purpose.
