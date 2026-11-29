@@ -36,10 +36,11 @@ PILOT_SEED = "7"
 # Tokens per character, measured by C2 on Claude (legacy/c2/D/stage.py).
 TOKENS_PER_CHAR = {"en": 0.38, "hi": 0.732, "sa": 0.848}
 TOKENS_PER_CHAR_OTHER = 0.873
-# Output per passage: an assumption until the pilot measures it. The points quote the whole
-# passage once, and each point adds two short questions: about 1.6 times the passage, plus 60.
-OUT_PER_PASSAGE_TOKEN = 1.6
-OUT_PER_PASSAGE_BASE = 60
+# Output per passage, thinking included. Assumed first: 1.6 times the passage, plus 60. The pilot
+# of 30 Nov (#38: 2,000 passages, $0.6934 real against $0.3296 estimated, the input as estimated)
+# measured 2.7 times that, so both terms are scaled by 2.7.
+OUT_PER_PASSAGE_TOKEN = 4.32
+OUT_PER_PASSAGE_BASE = 162
 
 
 class SetItem(BaseModel):
