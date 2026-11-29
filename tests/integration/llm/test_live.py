@@ -107,3 +107,30 @@ async def test_a_streamed_reply_cites_passages_by_id_and_block(
         f"in={reply.usage.input_tokens} out={reply.usage.output_tokens} "
         f"thinking={reply.usage.thinking_tokens} cost=${reply.cost_usd:.5f} ms={reply.duration_ms}"
     )
+
+
+async def test_a_small_batch_is_submitted_polled_and_fetched(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Two Haiku items through the batch API, at half price: a fraction of a cent."""
+    import asyncio
+
+    from vedic.llm.batch import BatchItem, fetch_batch, poll_batch, submit_batch
+
+    monkeypatch.setenv("VEDIC_PROMPTS_DIR", str(FIXTURE_PROMPTS))
+    monkeypatch.setenv("VEDIC_LLM_MODE", "live")
+    monkeypatch.setenv("VEDIC_LLM_JOBS", str(tmp_path / "jobs"))
+    items = [BatchItem(key="live-1", user="First check."), BatchItem(key="live-2", user="Second.")]
+    job = await submit_batch("sets", ("ping", 1), items)
+    for _ in range(36):  # up to 9 minutes
+        job = await poll_batch(job.job_id)
+        if job.status == "ended":
+            break
+        await asyncio.sleep(15)
+    assert job.status == "ended", "the batch did not end within 9 minutes"
+    results = await fetch_batch(job.job_id)
+    assert [r.key for r in results] == ["live-1", "live-2"]
+    assert all(r.status == "succeeded" and r.text.strip() for r in results)
+    fetched = [r for r in ledger.read()[0] if r.call_id == job.job_id[:64]]
+    assert fetched and fetched[-1].cost_usd > 0
+    print(f"\nBATCH job={job.job_id} cost=${fetched[-1].cost_usd:.6f} counts={job.counts}")
