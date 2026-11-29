@@ -33,8 +33,8 @@ arms:
 
 pool:
   max_passages: 80
-  add_twins: false # same author's Sanskrit or Hindi work on the same mantra
-  add_group_mantras: false # the same mantra in another Veda
+  add_twins: true # same author's Sanskrit or Hindi work on the same mantra; kept by E4
+  add_group_mantras: false # the same mantra in another Veda; E4: no effect, the pool is full
 
 select:
   max_picks: 8

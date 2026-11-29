@@ -10,6 +10,7 @@ from vedic.library.lists import (
     clean_name,
     exact_form,
     metre_families,
+    metre_fold,
     name_key,
     pada_forms,
     question_tokens,
@@ -175,9 +176,9 @@ def test_a_main_metre_gives_its_family_one_row_per_stored_name() -> None:
     rows = METRES.find("metre", "How many mantras are in the Venuka metre?")
     assert [(row.name, row.mantra_ids) for row in rows] == [
         ("वेणुका", ["rig/1/1/1"]),  # the main metre first
-        ("निचृद्वेणुका", ["rig/1/1/3", "rig/1/1/4"]),  # then the most mantras
-        ("विराट् वेणुका", ["rig/1/1/7"]),  # then by name, in code point order
-        ("विराड्वेणुका", ["rig/1/1/5"]),
+        ("निचृद्वेणुका", ["rig/1/1/3", "rig/1/1/4"]),  # then the most mantras, then by name
+        # one name in two sandhi spellings is one row (#118); the tie shows the first by name
+        ("विराट् वेणुका", ["rig/1/1/5", "rig/1/1/7"]),
         ("वेणुका कलिका", ["rig/1/1/6"]),
     ]
     assert {row.typed for row in rows} == {"Venuka"}
@@ -299,3 +300,20 @@ def test_a_visarga_typed_as_h_and_a_joined_word_deity_still_find_the_name() -> N
         "Vanapatih sudharah",
         ["rig/1/1/3"],
     )
+
+
+def test_a_metre_name_written_apart_or_joined_by_sandhi_is_one_name() -> None:
+    # #118: a qualifier's final t becomes d before a voiced letter when the words are joined.
+    assert metre_fold(name_key("निचृत् वेणुका")) == metre_fold(name_key("निचृद्वेणुका"))
+    assert metre_fold(name_key("विराट् कलिका")) == metre_fold(name_key("विराड्कलिका"))
+    assert metre_fold(name_key("भुरिक् अलिका")) == metre_fold(name_key("भुरिगलिका"))
+    index = ListIndex(
+        [
+            mantra("rig/1/1/1", metre="निचृद्वेणुका"),
+            mantra("rig/1/1/2", metre="निचृद्वेणुका"),
+            mantra("rig/1/1/3", metre="निचृत् वेणुका"),
+        ]
+    )
+    [row] = index.find("metre", "nichrit venuka")
+    assert row.name == "निचृद्वेणुका"  # the spelling most mantras carry
+    assert row.mantra_ids == ["rig/1/1/1", "rig/1/1/2", "rig/1/1/3"]

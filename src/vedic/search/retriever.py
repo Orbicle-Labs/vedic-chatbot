@@ -15,7 +15,8 @@ ARCHITECTURE 7.3 and 7.4. The steps:
    4. with `pool.add_group_mantras`: the commentaries of each top mantra's same-text mantras in
       another Veda, the same way, with the fused score of the mantra that brought them in.
       Their reason is `same_mantra`, for the text is the same (B2.3).
-   Both switches stay off until test E4 decides.
+   E4 kept the twins (on in config/pipeline.yaml) and found no effect for the same-text step,
+   which stays off: the pool is full before it.
 
 Passages come from a `PassageStore`, which reads session A's tables.
 """

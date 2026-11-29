@@ -21,11 +21,15 @@ from pathlib import Path
 from typing import Annotated, Any
 
 import typer
+from sqlalchemy import select
 
+from vedic.core.config import get_settings
 from vedic.core.database import get_engine
 from vedic.core.ids import content_hash
+from vedic.db import lib_tables
 from vedic.knowledge import cards as card_rules
 from vedic.knowledge import cards_run, sets_run, topics, topics_run
+from vedic.knowledge import translations as tr
 from vedic.knowledge.sets import (
     PROMPT,
     ROLE,
@@ -36,7 +40,7 @@ from vedic.knowledge.sets import (
     pilot_order,
     user_message,
 )
-from vedic.llm import complete_structured
+from vedic.llm import UnknownRole, complete_structured
 from vedic.llm.batch import BatchItem, fetch_batch, parse_results, poll_batch, submit_batch
 from vedic.llm.config import model_book
 from vedic.llm.prompts import load_prompt
@@ -366,4 +370,120 @@ def cards(
         jobs.append({"job_id": job.job_id, "keys": {key: m.mantra_id for key, m in part}})
         sets_run.save_job_keys({j["job_id"]: j["keys"] for j in jobs}, root)
         typer.echo(f"Sent batch {job.job_id} with {len(items):,} mantras. Run again to fetch it.")
+    sets_run.save_job_keys({j["job_id"]: j["keys"] for j in jobs}, root)
+
+
+def _load_translation_passages(ids: list[str]) -> list[tr.PassageToTranslate]:
+    """The given passages, in the order given, in the languages that have targets."""
+    p = lib_tables.passages
+    found: dict[str, tr.PassageToTranslate] = {}
+    with get_engine().connect() as conn:
+        for start in range(0, len(ids), 5000):
+            part = ids[start : start + 5000]
+            for row in conn.execute(
+                select(p.c.passage_id, p.c.lang, p.c.text).where(p.c.passage_id.in_(part))
+            ):
+                found[row.passage_id] = tr.PassageToTranslate(row.passage_id, row.lang, row.text)
+    return [found[pid] for pid in ids if pid in found and found[pid].lang in tr.TARGETS]
+
+
+def _translation_passages(scope: str, pilot: int) -> list[tr.PassageToTranslate]:
+    """The searched passages of a scope in the sets' pilot order, the first `pilot` of them."""
+    with get_engine().connect() as conn:
+        ids = pilot_order(sets_run.searched_ids(conn, scope))
+    return _load_translation_passages(ids[:pilot] if pilot else ids)
+
+
+def _fetch_translations(jobs: list[dict[str, Any]], root: Path) -> list[dict[str, Any]]:
+    """Fetch every translation job that has ended and store its copies. Returns the jobs left."""
+    left: list[dict[str, Any]] = []
+    for job in jobs:
+        polled = asyncio.run(poll_batch(job["job_id"]))
+        if polled.status == "submitted":
+            left.append(job)
+            continue
+        parsed = parse_results(asyncio.run(fetch_batch(job["job_id"])), tr.TranslationOutput)
+        passages = {p.passage_id: p for p in _load_translation_passages(list(job["keys"].values()))}
+        rows, done, failed = [], [], 0
+        for key, passage_id in job["keys"].items():
+            output, passage = parsed.get(key), passages.get(passage_id)
+            if output is None or passage is None:
+                failed += 1  # not marked done: the next run sends it again
+                continue
+            rows.append(tr.translation_row(passage, key, output))
+            done.append({"key": key, "passage_id": passage_id, "job_id": job["job_id"]})
+        sets_run.append_lines("translations.jsonl", rows, root)
+        sets_run.append_lines("done.jsonl", done, root)
+        complete = sum(1 for row in rows if row["complete"])
+        typer.echo(
+            f"Job {job['job_id']}: {len(done):,} passages, {failed:,} failed; "
+            f"{complete:,} with every language asked for."
+        )
+    return left
+
+
+@app.command("translations")
+def translations(
+    max_usd: MaxUsd = None,
+    scope: Annotated[str, typer.Option(help="mini (the sample of E7) or full")] = "mini",
+    pilot: Annotated[
+        int, typer.Option(help="The first N passages of the pilot order. 0 means every one.")
+    ] = 0,
+    batch_items: Annotated[int, typer.Option(min=1, help="Passages per batch.")] = 4000,
+) -> None:
+    """Search-only Hindi and English copies of passages, through the batch interface (task
+    A2.7, test E7). Session C owns the prompt. A passage with its copies, or waiting in a
+    batch, is never sent again."""
+    book = model_book()
+    try:
+        spec = book.role(tr.ROLE)
+    except UnknownRole as error:
+        typer.echo(f"Refused: {error}. Session D adds the role (A2.7).")
+        raise typer.Exit(2) from error
+    model = book.claude_model(spec)
+    prompt = load_prompt(tr.PROMPT)
+    root = get_settings().work_dir / "knowledge" / "translations"
+    try:
+        passages = _translation_passages(scope, pilot)
+    except ValueError as error:
+        raise typer.BadParameter(str(error)) from error
+    jobs: list[dict[str, Any]] = [
+        {"job_id": j, "keys": k} for j, k in sets_run.pending_job_keys(root).items()
+    ]
+    waiting = {key for job in jobs for key in job["keys"]}
+    done = sets_run.done_keys(root)
+    todo = {}
+    for passage in passages:
+        key = tr.item_key(passage, prompt.sha, model.id)
+        if key not in done and key not in waiting:
+            todo[key] = passage
+    typer.echo(
+        f"Passages: {len(passages):,} chosen, {len(passages) - len(todo):,} done or waiting, "
+        f"{len(todo):,} to send. Batch jobs waiting: {len(jobs)}."
+    )
+    est = tr.estimate(
+        list(todo.values()),
+        system_chars=len(prompt.text),
+        usd_in=model.usd_in,
+        usd_out=model.usd_out,
+        batch_discount=book.batch_discount,
+        max_tokens=spec.max_tokens or 0,
+    )
+    typer.echo(
+        f"Items: {est.items:,}. Tokens: about {est.input_tokens:,} in and {est.output_tokens:,} "
+        f"out. If every reply used max_tokens: at most ${est.usd_worst:.2f}."
+    )
+    if todo and not may_spend(est.usd, max_usd):
+        return
+    if not todo:  # nothing to send, so nothing can be spent: fetch even at --max-usd 0 (rule 4)
+        typer.echo("Nothing to send. Fetching the batches that have ended; no model is called.")
+    jobs = _fetch_translations(jobs, root)
+    pending = list(todo.items())
+    for start in range(0, len(pending), batch_items):
+        part = pending[start : start + batch_items]
+        items = [BatchItem(key=key, user=tr.user_message(p)) for key, p in part]
+        job = asyncio.run(submit_batch(tr.ROLE, tr.PROMPT, items, schema=tr.TranslationOutput))
+        jobs.append({"job_id": job.job_id, "keys": {key: p.passage_id for key, p in part}})
+        sets_run.save_job_keys({j["job_id"]: j["keys"] for j in jobs}, root)
+        typer.echo(f"Sent batch {job.job_id} with {len(items):,} passages. Run again to fetch it.")
     sets_run.save_job_keys({j["job_id"]: j["keys"] for j in jobs}, root)

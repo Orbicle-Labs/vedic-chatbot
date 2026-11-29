@@ -95,6 +95,17 @@ def fake_library(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
             ),
         ],
     )
+    # The pool's twin step (on since E4) and same-text step read these two.
+    monkeypatch.setattr(
+        lib_read, "twin_passages", lambda ids, scope="full": {pid: [] for pid in ids}
+    )
+    monkeypatch.setattr(lib_read, "same_text_mantras", lambda ids: {m: [] for m in ids})
+
+    def no_database() -> None:
+        raise AssertionError("a unit test reached the database: fake that read function")
+
+    # Any read not faked above fails here too, not only in CI, where no database runs (#119).
+    monkeypatch.setattr(lib_read, "get_engine", no_database)
     monkeypatch.setattr(build, "indexes_root", lambda scope: tmp_path / "indexes" / scope)
     monkeypatch.setattr(cli, "indexes_root", lambda scope: tmp_path / "indexes" / scope)
     monkeypatch.setattr(cli, "vectors_root", lambda model_id: tmp_path / "vectors" / model_id)
