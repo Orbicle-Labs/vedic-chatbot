@@ -130,6 +130,22 @@ C and D, beside the lead's tab named Brain.
   - **The chart** follows the dataviz method. One series, so no legend: the heading names it. One validated blue (#257de0 on white, #338ced on the dark surface, all checks pass). Columns at most 24 px wide with a 2 px gap and a 4 px rounded top. A hairline grid. Only the highest day is labelled. Every column can be focused and shows its date and value on hover. The per-day table is its table view.
   - **Tests.** 77 Node tests: the admin client against the fake, the token only in the header, the status rules, 401, 404, 409 and 422, and the sums. 28 view tests: the token gate, a draft with its sources, the reports, an old answer that cannot be approved, approved and retired, and the numbers. Type check and build are clean. The stylesheet test now covers `admin.css` too.
 - 30 Nov, D confirmed by message two details of #101. A list item asked before D's migration carries `"has_answer": false`, and a missing field means true. The five error keys stand: `admin.unauthorized`, `admin.not_found`, `admin.wrong_status`, `admin.bad_request`, `admin.store_down`. D tells X the commit when the endpoints land, after the sync and the migration turn.
+- 30 Nov, X5.1 asked for by A on #103, to start after the Data laptop's landing is synced here (Brain). The person's check of 300 entries per profile is with the lead on #105.
+  - **The dry run before the sync.** It used A's parser, read from `origin/data` into a scratch file, on the local full library, with counts only. Each of A's seven columns has one format that reads it:
+
+    | Profile (proposed) | Column | Format | Entries | Cells read | Pada share | Meaning p95 |
+    |---|---|---|---|---|---|---|
+    | subodh-rig-hi | Subodh, पदार्थ | paren | 74,810 | 3,044 of 3,047 | 0.619 | 71 |
+    | dayanand-rig-sa | Dayanand Rigveda Sanskrit, पदार्थः | paren | 75,162 | 5,639 of 5,649 | 0.919 | 45 |
+    | harisharan-sama | Harisharan Samaveda, पदार्थ | paren_equals | 17,119 | 1,730 of 1,875 | 0.814 | 387 |
+    | kshemkaran-atharva-hi | Kshemkaran Das Trivedi Hindi, पदार्थ | paren | 79,197 | 5,974 of 5,978 | 0.907 | 36 |
+    | subodh-rig-mds | Subodh, पदार्थान्वयः(म.द.स.) | paren | 73,515 | 3,042 of 3,043 | 0.619 | 42 |
+    | vedkumar-yajur-mr | Vedkumar Marathi Yajurveda, शब्दार्थ | paren | 34,597 | 1,968 of 1,969 | 0.692 | 95 |
+    | dayalmuni-atharva-gu | Dayalmuni Gujarati Atharvaveda, पदार्थ | dash | 71,547 | 5,795 of 5,976 | 0.863 | 33 |
+
+  - **The baseline**, A's five accepted profiles: pada share 0.624 to 0.904, and a 95th-percentile meaning length of 47 to 280 characters. The seven fall in or near that range, so no fourth format is needed.
+  - **Subodh's two columns are distinct.** Only 16 of 3,040 cells have the same text, while 98 % of their bracketed words are shared. They gloss the same words differently, so each gets its own profile, as A listed them.
+  - **After the sync:** add the seven lines, HEADS-UP to C and D because `vedic lib meanings` rewrites `kb.word_meanings` in this laptop's database, run it and the sample sheets, then report the numbers on #103.
 - 30 Nov, X7.1 is not wanted yet. D's word: draft it after X2.1 works on the real API, as `docs/COMMITTEE_GUIDE.md`, saved by name as "X7.1 for D". X5.1 waits for A's parser (A2.2). Asked on #103.
 
 #### Decided without the lead
