@@ -196,6 +196,7 @@ def merge_in_progress(root: Path) -> bool:
     print("Every tab waits until it is finished. Resolve the files that Git names, then:")
     print("  git add <those files>   and   git commit --no-edit")
     print("Or go back to where you were with: uv run poe sync --abort")
+    print("Do not git add your own work until the merge is finished: going back would lose it.")
     return True
 
 
@@ -243,10 +244,29 @@ def file_problems(root: Path, names: list[str]) -> list[str]:
     return problems
 
 
+def merge_problems(root: Path, names: list[str]) -> list[str]:
+    """A merge commit names no session. So it may carry a guard file only as main brought it."""
+    changed = [
+        name
+        for name in names
+        if owner_of(name) == LEAD
+        and git(root, "rev-parse", "-q", "--verify", f":{name}")
+        != git(root, "rev-parse", "-q", "--verify", f"MERGE_HEAD:{name}")
+    ]
+    if not changed:
+        return []
+    return [
+        "This merge holds guard files that are not as the incoming branch has them:",
+        *[f"  {name}" for name in changed],
+        "A merge may bring a guard file in only unchanged. Take your own change out of it,",
+        "or go back with: uv run poe sync --abort",
+    ]
+
+
 def message_problems(root: Path, message: str, names: list[str]) -> list[str]:
     first = next((line for line in message.splitlines() if line and not line.startswith("#")), "")
     if first.startswith("Merge ") and has(root, "MERGE_HEAD"):
-        return []
+        return merge_problems(root, names)
     undone = REVERT.match(first)
     parsed = parse_message(undone.group(1) if undone else first)
     if parsed is None:
@@ -558,6 +578,7 @@ def sync(root: Path) -> int:
             print("For a shared file, the two developers decide what it should say.")
             print("Then: git add <those files> and git commit --no-edit")
             print("Or go back to where you were with: uv run poe sync --abort")
+            print("Do not git add your own work until then: going back would lose it.")
         else:
             print(f"\nGit did not start the merge of {source}. Fix what it names, then sync again.")
         return 1

@@ -15,16 +15,13 @@
       "Bash(uv run poe sync --abort)",
       "Bash(uv run poe migrate)",
       "Bash(uv run poe up)",
+      "Bash(uv run poe sql)",
+      "Bash(uv run poe budget)",
+      "Bash(uv run poe budget *)",
       "Bash(uv run vedic doctor)",
       "Bash(uv run vedic version)",
-      "Bash(uv run vedic lib *)",
-      "Bash(uv run vedic index *)",
-      "Bash(uv run vedic ops *)",
-      "Bash(uv run vedic answer *)",
-      "Bash(uv run alembic upgrade head --sql)",
-      "Bash(uv run alembic heads)",
-      "Bash(uv run alembic current)",
-      "Bash(uv run alembic history)",
+      "Bash(uv run vedic ops spend)",
+      "Bash(uv run vedic ops spend *)",
       "Bash(uv run pytest *)",
       "Bash(uv run ruff check *)",
       "Bash(uv run ruff format *)",
@@ -42,7 +39,6 @@
       "Bash(git fetch origin)",
       "Bash(git add *)",
       "Bash(git commit -m *)",
-      "Bash(git commit --no-edit)",
       "Bash(git push)",
       "Bash(git push -u origin HEAD)",
       "Bash(git push origin HEAD)",
@@ -82,16 +78,13 @@
       "PowerShell(uv run poe sync --abort)",
       "PowerShell(uv run poe migrate)",
       "PowerShell(uv run poe up)",
+      "PowerShell(uv run poe sql)",
+      "PowerShell(uv run poe budget)",
+      "PowerShell(uv run poe budget *)",
       "PowerShell(uv run vedic doctor)",
       "PowerShell(uv run vedic version)",
-      "PowerShell(uv run vedic lib *)",
-      "PowerShell(uv run vedic index *)",
-      "PowerShell(uv run vedic ops *)",
-      "PowerShell(uv run vedic answer *)",
-      "PowerShell(uv run alembic upgrade head --sql)",
-      "PowerShell(uv run alembic heads)",
-      "PowerShell(uv run alembic current)",
-      "PowerShell(uv run alembic history)",
+      "PowerShell(uv run vedic ops spend)",
+      "PowerShell(uv run vedic ops spend *)",
       "PowerShell(uv run pytest *)",
       "PowerShell(uv run ruff check *)",
       "PowerShell(uv run ruff format *)",
@@ -109,7 +102,6 @@
       "PowerShell(git fetch origin)",
       "PowerShell(git add *)",
       "PowerShell(git commit -m *)",
-      "PowerShell(git commit --no-edit)",
       "PowerShell(git push)",
       "PowerShell(git push -u origin HEAD)",
       "PowerShell(git push origin HEAD)",
@@ -140,10 +132,7 @@
       "Bash(gh pr review * --approve*)",
       "Bash(gh pr close *)",
       "Bash(gh pr edit *)",
-      "Bash(uv run alembic downgrade *)",
-      "Bash(uv run alembic stamp *)",
-      "Bash(uv run alembic revision *)",
-      "Bash(uv run alembic merge *)",
+      "Bash(uv run alembic *)",
       "Bash(uv run poe down)",
       "Bash(docker compose *)",
       "Bash(uv run poe laptop *)",
@@ -164,6 +153,7 @@
       "Bash(git restore *)",
       "Bash(git revert *)",
       "Bash(git cherry-pick *)",
+      "Bash(git commit --no-edit)",
       "Bash(git rm *)",
       "Bash(git mv *)",
       "Bash(git branch -d *)",
@@ -178,10 +168,7 @@
       "PowerShell(gh pr review * --approve*)",
       "PowerShell(gh pr close *)",
       "PowerShell(gh pr edit *)",
-      "PowerShell(uv run alembic downgrade *)",
-      "PowerShell(uv run alembic stamp *)",
-      "PowerShell(uv run alembic revision *)",
-      "PowerShell(uv run alembic merge *)",
+      "PowerShell(uv run alembic *)",
       "PowerShell(uv run poe down)",
       "PowerShell(docker compose *)",
       "PowerShell(uv run poe laptop *)",
@@ -202,6 +189,7 @@
       "PowerShell(git restore *)",
       "PowerShell(git revert *)",
       "PowerShell(git cherry-pick *)",
+      "PowerShell(git commit --no-edit)",
       "PowerShell(git rm *)",
       "PowerShell(git mv *)",
       "PowerShell(git branch -d *)",
@@ -219,7 +207,10 @@
       "Read(.env.*)",
       "Read(!.env.example)",
       "Read(//**/vedic-secrets/**)",
+      "Edit(//**/vedic-secrets/**)",
       "Edit(//**/vedic-local/data/**)",
+      "Edit(/.claude/settings.local.json)",
+      "Edit(/CLAUDE.local.md)",
       "EnterWorktree",
       "Bash(*vedic-secrets*)",
       "Bash(git push --force*)",
@@ -346,6 +337,73 @@
       "../vedic-local"
     ]
   },
-  "isolatePeerMachines": true,
-  "autoContinueAtUsageLimit": true
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "shell": "bash",
+            "command": "uv run --project \"$CLAUDE_PROJECT_DIR\" python \"$CLAUDE_PROJECT_DIR/scripts/budget.py\" gate",
+            "if": "Bash(uv run vedic gen *)",
+            "timeout": 30,
+            "onFailure": "block",
+            "statusMessage": "Asking the phase budget"
+          },
+          {
+            "type": "command",
+            "shell": "bash",
+            "command": "uv run --project \"$CLAUDE_PROJECT_DIR\" python \"$CLAUDE_PROJECT_DIR/scripts/budget.py\" gate",
+            "if": "Bash(uv run vedic embed *)",
+            "timeout": 30,
+            "onFailure": "block",
+            "statusMessage": "Asking the phase budget"
+          },
+          {
+            "type": "command",
+            "shell": "bash",
+            "command": "uv run --project \"$CLAUDE_PROJECT_DIR\" python \"$CLAUDE_PROJECT_DIR/scripts/budget.py\" gate",
+            "if": "Bash(uv run vedic eval *)",
+            "timeout": 30,
+            "onFailure": "block",
+            "statusMessage": "Asking the phase budget"
+          }
+        ]
+      },
+      {
+        "matcher": "PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "shell": "bash",
+            "command": "uv run --project \"$CLAUDE_PROJECT_DIR\" python \"$CLAUDE_PROJECT_DIR/scripts/budget.py\" gate",
+            "if": "PowerShell(uv run vedic gen *)",
+            "timeout": 30,
+            "onFailure": "block",
+            "statusMessage": "Asking the phase budget"
+          },
+          {
+            "type": "command",
+            "shell": "bash",
+            "command": "uv run --project \"$CLAUDE_PROJECT_DIR\" python \"$CLAUDE_PROJECT_DIR/scripts/budget.py\" gate",
+            "if": "PowerShell(uv run vedic embed *)",
+            "timeout": 30,
+            "onFailure": "block",
+            "statusMessage": "Asking the phase budget"
+          },
+          {
+            "type": "command",
+            "shell": "bash",
+            "command": "uv run --project \"$CLAUDE_PROJECT_DIR\" python \"$CLAUDE_PROJECT_DIR/scripts/budget.py\" gate",
+            "if": "PowerShell(uv run vedic eval *)",
+            "timeout": 30,
+            "onFailure": "block",
+            "statusMessage": "Asking the phase budget"
+          }
+        ]
+      }
+    ]
+  },
+  "isolatePeerMachines": true
 }

@@ -25,14 +25,19 @@
 
 # Guard files: the rules, the hooks and the checks. They belong to session L, the lead's
 # own tab on the Answer laptop. The commit hook refuses them from every other session.
-/CLAUDE.md                     @Tejash16
-/scripts/                      @Tejash16
-/.claude/                      @Tejash16
-/.github/                      @Tejash16
-/.githooks/                    @Tejash16
-/docs/WORKFLOW.md              @Tejash16
-/docs/PHASE_PROMPT.md          @Tejash16
+# They bind both laptops, so GitHub asks both developers to look. The lead's tab tells the
+# Data laptop on the bus and does not wait for the answer.
+/CLAUDE.md                     @Tejash16 @WISEMEN-Games
+/scripts/                      @Tejash16 @WISEMEN-Games
+/.claude/                      @Tejash16 @WISEMEN-Games
+/.github/                      @Tejash16 @WISEMEN-Games
+/.githooks/                    @Tejash16 @WISEMEN-Games
+/docs/WORKFLOW.md              @Tejash16 @WISEMEN-Games
+/docs/PHASE_PROMPT.md          @Tejash16 @WISEMEN-Games
 /docs/tracks/L-lead.md         @Tejash16
+/tests/unit/test_one_folder.py   @Tejash16 @WISEMEN-Games
+/tests/unit/test_shared_files.py @Tejash16 @WISEMEN-Games
+/tests/unit/test_budget.py       @Tejash16 @WISEMEN-Games
 
 # Sessions A, B and X: the Data laptop
 /src/vedic/library/            @WISEMEN-Games

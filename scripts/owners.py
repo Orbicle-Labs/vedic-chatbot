@@ -84,7 +84,15 @@ OTHER: tuple[tuple[str, str], ...] = (
     ("docs/WORKFLOW.md", LEAD),
     ("docs/PHASE_PROMPT.md", LEAD),
     ("docs/tracks/L-lead.md", LEAD),
+    # The tests that guard the hooks, the settings, the checks and the spend cap
+    ("tests/unit/test_one_folder.py", LEAD),
+    ("tests/unit/test_shared_files.py", LEAD),
+    ("tests/unit/test_budget.py", LEAD),
 )
+
+# Claude Code reads its rules from these names in any folder, so they are guard files anywhere.
+GUARD_NAMES: tuple[str, ...] = ("claude.md", "claude.local.md")
+GUARD_FOLDER = "/.claude/"
 
 OWNED: tuple[tuple[str, str], ...] = (
     tuple((f"{base}/{area}/", letter) for area, letter in AREAS.items() for base in AREA_ROOTS)
@@ -102,12 +110,17 @@ def clean(path: str) -> str:
 
 
 def owner_of(path: str) -> str:
-    """The session letter that owns this repo-relative path, or "shared"."""
-    name = clean(path)
+    """The session letter that owns this repo-relative path, or "shared".
+
+    Letter case is ignored, because Windows treats Scripts/ and scripts/ as one folder.
+    """
+    name = clean(path).lower()
+    if name.rsplit("/", 1)[-1] in GUARD_NAMES or GUARD_FOLDER in f"/{name}":
+        return LEAD
     best = ""
     owner = SHARED
     for prefix, letter in OWNED:
-        if name.startswith(prefix) and len(prefix) > len(best):
+        if name.startswith(prefix.lower()) and len(prefix) > len(best):
             best, owner = prefix, letter
     return owner
 

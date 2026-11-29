@@ -210,12 +210,25 @@ def test_guard_files_belong_to_the_leads_tab() -> None:
         "scripts/laptop.py",
         "docs/WORKFLOW.md",
         "docs/PHASE_PROMPT.md",
+        # the tests that guard the hooks, the settings, the checks and the spend cap
+        "tests/unit/test_one_folder.py",
+        "tests/unit/test_shared_files.py",
+        "tests/unit/test_budget.py",
+        # Claude Code reads its rules from these names in any folder
+        "src/vedic/answer/CLAUDE.md",
+        "CLAUDE.local.md",
+        "web/.claude/settings.json",
+        # Windows treats these as the same files
+        "Scripts/laptop.py",
+        "claude.md",
+        "docs\\workflow.md",
     )
     for guard in guard_files:
         assert owners.owner_of(guard) == owners.LEAD
         assert owners.is_guard(guard)
         assert not owners.needs_approval(guard)  # the lead decides, and tells the other laptop
-    for other in (SHARED_FILE, "docs/DECISIONS.md", "config/app.yaml", "SETUP.md", C_FILE):
+    not_guard = (SHARED_FILE, "docs/DECISIONS.md", "config/app.yaml", "SETUP.md", C_FILE)
+    for other in (*not_guard, "tests/unit/test_core.py", "docs/CLAUDE.md.notes/x.md"):
         assert not owners.is_guard(other)
     assert owners.LEAD in owners.LAPTOPS["answer"]  # the lead sits at the Answer laptop
     assert owners.LEAD not in owners.LAPTOPS["data"]
@@ -256,6 +269,32 @@ def test_git_refuses_a_guard_file_from_a_working_session(repo: Path) -> None:
     assert laptop.save(repo, "L: rules for the phase", [], push=False) == 0  # picks L's files
     assert _last_commit(repo) == ("L: rules for the phase", ["CLAUDE.md", "docs/WORKFLOW.md"])
     assert C_FILE in _not_saved(repo)  # session C's work is untouched
+
+
+def test_a_merge_carries_a_guard_file_only_as_main_brought_it(repo: Path, tmp_path: Path) -> None:
+    laptop.init(repo, "answer")
+    _write(repo, "README.md", "the answer laptop's line\n")
+    laptop.save(repo, "C: readme", ["README.md"], push=False)
+    other = _other_laptop(tmp_path)  # main moves on, and brings a guard file
+    _write(other, "README.md", "the other laptop's line\n")
+    _write(other, "CLAUDE.md", "the rules on main\n")
+    _git(other, "add", "CLAUDE.md")
+    _git(other, "commit", "-q", "-m", "L: readme and rules", "--", "README.md", "CLAUDE.md")
+    _git(other, "push", "-q", "origin", "main")
+
+    assert laptop.sync(repo) == 1  # README.md is in conflict
+    _write(repo, "README.md", "both lines, agreed by the two developers\n")
+    _write(repo, "CLAUDE.md", "rules that a tab changed in the middle of the merge\n")
+    _git(repo, "add", "README.md", "CLAUDE.md")
+    refused = _git(repo, "commit", "--no-edit", ok=False)  # a merge commit names no session
+    assert refused.returncode != 0
+    assert "guard files" in refused.stdout + refused.stderr
+
+    _write(repo, "CLAUDE.md", "the rules on main\n")
+    _git(repo, "add", "CLAUDE.md")
+    _git(repo, "commit", "--no-edit")  # unchanged from main, so the merge is accepted
+    assert (repo / "CLAUDE.md").read_text(encoding="utf-8") == "the rules on main\n"
+    assert laptop.sync(repo) == 0
 
 
 def test_git_refuses_a_mixed_commit_and_accepts_a_commit_by_name(repo: Path) -> None:

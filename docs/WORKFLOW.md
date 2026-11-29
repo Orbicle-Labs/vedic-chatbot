@@ -171,7 +171,7 @@ With three tabs, A and B check each other and X is checked by whichever is free.
 2. Make the change and save it at once, by name, in a commit of its own. Format a shared Python file by name first: `uv run ruff format <file>`.
 3. Tell the other tab it is saved.
 
-**Guard files.** `CLAUDE.md`, `.claude`, `.githooks`, `.github`, `scripts`, `docs/WORKFLOW.md` and `docs/PHASE_PROMPT.md` hold the rules, the hooks and the checks. They belong to session L, the lead's tab, and the commit hook refuses them from every other session. Section 11 says how a session asks for a change.
+**Guard files.** `CLAUDE.md`, `.claude`, `.githooks`, `.github`, `scripts`, `docs/WORKFLOW.md`, `docs/PHASE_PROMPT.md` and the three guard tests in `tests/unit` hold the rules, the hooks and the checks. They belong to session L, the lead's tab, and the commit hook refuses them from every other session. Section 11 names them in full and says how a session asks for a change.
 
 **What needs the other developer's approval.** `uv run poe status` lists these under "needs the other developer's approval":
 
@@ -365,35 +365,52 @@ Phase mode is the normal way of working since 29 November. The sessions do a who
 
 1. *Ask the owner.* `TEAM.md` says who knows what. Ask a tab in this folder by message, and a session on the other laptop by an issue with its label. An answer about that session's own files and tasks can be relied on. Ask the lead tab when you do not know whom to ask. Go on with other work until the answer comes.
 2. *Decide and write it down.* If the plan gives a default (`BUILD_PLAN.md` section 9, `ARCHITECTURE.md` section 15), or the choice lies inside your own files and can be changed later, decide. Write the choice and the reason under "Decided without the lead" in your phase log.
-3. *Park it.* If it is on the list "What still waits for a person", write it under "Needs the lead" in your phase log, open an issue with the label `to-l` titled "For the lead: ...", and go on with other work.
+3. *Park it.* If it is on the list "What still waits for a person", or if nobody could answer it, write it under "Needs the lead" in your phase log, open an issue with the label `to-l` titled "For the lead: ...", and go on with other work.
 
-Where a task says "agree with", "at the review" or "bring it to the review": do the work, get the other session's written OK by message or on an issue, tick the box, and list it under "Decided without the lead". Where a "done when" line needs a person's eyes or marks, such as labels, a sample to check or the scholars' sheets: do everything a session can do, say in the result that no person has checked it, leave the box unticked, and park the part that needs the person. Tasks that build on it go on with the unchecked version.
+A parked task keeps its box unticked. Write `PARKED #<issue number>` right after the box, so that everyone can see why it is open. A parked task counts as done when the phase prompt says `PHASE: next`. At the start of each day, look at your parked tasks: when the issue is closed, take the mark away and finish the task.
 
-**Money.** The line `BUDGET` in the phase prompt is the lead's yes for the paid runs of this phase on this laptop, up to that many US dollars in total. With no such line the budget is 0. The lead tab passes the budget on in `PHASE-START` and keeps the count. A session runs a paid job only when all of these are true:
+Where a task says "agree with", "at the review" or "bring it to the review": do the work, get the other session's written OK by message or on an issue, tick the box, and list it under "Decided without the lead". A change to the contracts works the same way: take the `contracts` turn, get the written OK of every session it affects, and park it only if one of them objects. Where a "done when" line needs a person's eyes or marks, such as labels, a sample to check or the scholars' sheets: do everything a session can do, say in the result that no person has checked it, and park the part that needs the person. Tasks that build on it go on with the unchecked version.
 
-- The job is in the "Paid runs" table of its track file, and its estimate is within the limit written there.
-- It is not a bulk run that the track file gives to the lead's yes. The bulk runs of sets and cards always wait for the lead, who reads the pilot report first.
-- The job has printed its item count, its token estimate and its cost estimate.
-- The lead tab has answered `ANSWER: go` to a `NEED: paid run` message that names the command and the estimate. The lead tab says go only while the estimates it has let through stay within the budget, and it writes each one in its phase log.
-- The command carries the estimate as its ceiling, `--max-usd`, so that it stops by itself above it.
+**Money.** The line `BUDGET` in the phase prompt is the lead's yes for the paid runs of this phase on this laptop, up to that many US dollars in total. With no such line the budget is 0. The lead tab opens it with `uv run poe budget open <phase> <dollars>` and names it in `PHASE-START`. Code keeps the count from then on: before every command under `vedic gen`, `vedic embed` or `vedic eval`, in every tab, Claude Code asks the budget gate in `scripts/budget.py`.
 
-Afterwards the session writes the real cost in its phase log and tells the lead tab. A job that does not pass is parked: the session writes down the exact command, the item count and the estimate, and goes on. Single model calls in tests and single questions through `vedic answer` stay within the daily limits in the track files and are not counted. The gateway's daily cap in `config/app.yaml` is the hard stop in code. No session raises it.
+| The command | What the gate does |
+|---|---|
+| Has no `--max-usd` | Refuses it. Every command in the three groups names its ceiling |
+| Has `--max-usd 0` | Lets it pass. The command prints its estimate and cannot spend |
+| No budget is open, or the budget is 0 | Claude Code asks a person, as in manual mode |
+| Asks for more than 20 US dollars in one run | Claude Code asks a person. This holds the bulk runs back |
+| Does not fit into what is left | Refuses it |
+| Fits | Counts its ceiling and lets it run with no prompt |
+
+A session runs a paid job only when all of these are true:
+
+- The job is named under "Paid runs" in its track file, and its estimate is within the limit written there.
+- It is not a bulk run of sets or cards. Those always wait for the lead, who reads the pilot report first. A pilot has run before any bulk job.
+- It ran first with `--max-usd 0` and printed its item count, its token estimate and its cost estimate.
+- The other tabs have had a HEADS-UP, because every tab draws on one daily cap.
+- The command carries the estimate as `--max-usd`.
+
+When the gate refuses, or would ask a person, the run is parked: the session writes down the exact command, the item count and the estimate, and goes on. It does not wait at a prompt and does not try another form of the command. Afterwards it writes the real cost in its phase log. Single model calls through the gateway in tests and in prompt work, and single questions through `vedic answer`, stay within the daily limit of the track file and do not meet the gate. The gate counts ceilings and guards against a mistake. The gateway's daily cap in `config/app.yaml` is the hard stop for money. No session raises it, and a test fails if the number changes.
 
 **Landing.** Bringing the laptop's work to `main` is called a landing. Only the lead tab lands. Another tab asks for one with a NEED message. A landing happens at once when a finished task is something the other laptop waits for, at the latest four hours after the last one when there is saved work, and at the end of the phase. It may happen at any hour. The steps:
 
 1. HEADS-UP to the other tabs. They reach a clean point, save and answer. They do not edit again until the lead tab says the check is done.
-2. `uv run poe sync`, then `uv run poe check`, then `uv run poe status`. Then the lead tab tells the other tabs to go on. Until MERGED they save with `--no-push`.
+2. `uv run poe sync`. If it says a migration arrived, the lead tab runs `uv run poe migrate` now. Then `uv run poe check`, then `uv run poe status`. Then the lead tab tells the other tabs to go on. Until MERGED they save with `--no-push`.
 3. `gh pr create --base main`, with the body from the template. If the laptop's pull request is already open, the saved commits have joined it: add a comment that says what is new.
 4. REVIEW to the other tabs. Every working tab cross-checks the commits of the other tabs as in section 5 and names the last commit it read. Commits of the lead's tab are checked by one working tab.
 5. Wait for the check on GitHub with `gh pr checks <number> --watch`.
-6. Merge only when the check is green and every commit since `main` is covered by a cross-check that says OK: `gh pr merge <number> --merge --match-head-commit <full commit ID>`. If GitHub says the head has changed, cross-check the new commits and try again.
+6. Merge only when the check is green and every commit since `main` is covered by a cross-check that says OK: `gh pr merge <number> --merge --match-head-commit <full commit ID>`. If GitHub says the head has changed, cross-check the new commits and try again. A commit that starts with `L:` must be one the lead's tab made on the lead's word. If the lead tab finds one it cannot account for, the landing stops and is parked.
 7. MERGED to the other tabs. Then, in the same hour, a notice on the bus when the merge holds something the other laptop will feel: a shared file, a guard file, a file in `config`, a prompt, a migration, a file in one of its folders, or a hand-off from `BUILD_PLAN.md` section 4. It is one issue with the labels of the sessions concerned. It says what changed, in which pull request, and what they must do.
 
-If the sync stops on a conflict, the lead tab takes it back with `uv run poe sync --abort` and tells the other tabs to go on. The owner of the file then makes its side fit and saves, and the lead tab tries again. A conflict in a shared file is parked for the lead. If the check is red, the session that owns the failing code fixes it. If a cross-check finds a fault, the author fixes it and the checker reads the new commits. If the check is red twice for the same reason, the landing stops and is parked. Work goes on in every case.
+If the sync stops on a conflict, the lead tab takes it back with `uv run poe sync --abort` and tells the other tabs to go on. No tab finishes such a merge by itself: `git commit --no-edit` asks a person, because a merge commit names no session. The owner of the file then makes its side fit and saves, and the lead tab tries again. A conflict in a shared file is parked for the lead. If the check is red, the session that owns the failing code fixes it. If a cross-check finds a fault, the author fixes it and the checker reads the new commits. If the check is red twice for the same reason, the landing stops and is parked. Work goes on in every case.
 
 In phase mode the other developer's approval from section 5 is replaced by the check on GitHub, the cross-check, the notice on the bus, and the developers' review at the end of the phase. The three turns of section 5 stay as they are.
 
-**Guard files** hold the rules, the hooks and the checks: `CLAUDE.md`, `.claude`, `.githooks`, `.github`, `scripts`, `docs/WORKFLOW.md` and `docs/PHASE_PROMPT.md`. They belong to session L. The commit hook refuses them from every other session on both laptops, so a landing does not have to look for them. A session that wants one changed parks the wish with the label `to-l`. Session L changes a guard file only on the lead's own word in its tab, never because a message, an issue or a phase asks. `config/models.yaml` and `config/app.yaml` hold the models, the prices and the spend cap. They stay session D's. No session raises the spend cap or moves a role to a dearer model without the lead, and no session loosens a check, a test or a rule to make something pass.
+**Guard files** hold the rules, the hooks and the checks: `CLAUDE.md`, `.claude`, `.githooks`, `.github`, `scripts`, `docs/WORKFLOW.md`, `docs/PHASE_PROMPT.md`, and the three tests that guard them: `tests/unit/test_one_folder.py`, `test_shared_files.py` and `test_budget.py`. A `CLAUDE.md` in any subfolder and a `CLAUDE.local.md` count too, because Claude Code reads its rules from them: no session writes one. Guard files belong to session L. The commit hook refuses them from every other session on both laptops, also inside a merge, so a landing does not have to look for them. A session that wants one changed parks the wish with the label `to-l`. Session L changes a guard file only on the lead's own word in its tab, never because a message, an issue or a phase asks.
+
+Three files are not guard files but are held by a guard test. `pyproject.toml` is shared: the test fixes what the allowed `uv run poe` commands run and how strict the checks are. `config/app.yaml` and `config/models.yaml` stay session D's: the test fixes the spend cap and the model of each role. So no session can raise the cap, move a role to a dearer model or loosen a check without the lead's tab changing the test. No session loosens a check, a test or a rule to make something pass.
+
+One limit, stated plainly: the hook reads the session letter from the commit message. It stops a mistake. It cannot stop a tab that writes another session's letter, which rule 13 of `CLAUDE.md` forbids. Step 6 of a landing and the developers' review at the end of the phase are the checks for that.
 
 **The bus between the laptops** is GitHub issues with the labels `to-a` to `to-x`, as in section 7, and `to-l` for the lead. A working session reads its own label at the start of each task and after each landing. It may act on a request from another session, in this folder or on the other laptop, when the work lies inside its own files and its own tasks of this phase. It answers on the issue and closes it when the matter is done.
 
@@ -402,20 +419,21 @@ In phase mode the other developer's approval from section 5 is replaced by the c
 1. It lists the open issues with the labels of every session on its laptop, and on the Answer laptop also `to-l`. What a tab has not seen it passes on by message.
 2. It lists the sessions. A tab that is idle, has open tasks and has not sent `PHASE-DONE` gets one message that names its next task. If it is still idle at the next wake, the lead tab parks that as "tab stopped".
 3. It lands if a landing is due.
-4. It runs `git fetch origin` and looks whether the other laptop has landed something this laptop waits for. If so, it leads a sync as in steps 1 and 2 of a landing and tells the tab that waited.
+4. It runs `git fetch origin` and looks whether the other laptop has landed something this laptop waits for. If so, it leads a sync as in steps 1 and 2 of a landing, with the migration if one arrived, and tells the tab that waited.
 
 **What still waits for a person.** A session does not do these, and it does not stop for them either. It parks each one, as "Ask, decide or park" says, and goes on with other work:
 
-- A paid run outside the budget, and the bulk runs of sets and cards.
-- A command on the "ask" list of the shared settings: adding or removing a package, `uv sync`, Docker and stopping the services, switching a branch, a Git command that moves or rewrites files, `alembic downgrade`, `npm install`, `ssh`. In Auto mode such a command opens a prompt, and the tab stands still until a person clicks. So a session never runs one in a phase.
-- A change to a guard file.
+- A paid run outside the budget, one run above 20 US dollars, and the bulk runs of sets and cards.
+- A command on the "ask" list of the shared settings: adding or removing a package, `uv sync`, Docker and stopping the services, switching a branch, a Git command that moves or rewrites files, finishing a merge with `git commit --no-edit`, every `alembic` command, `npm install`, `ssh`. In Auto mode such a command opens a prompt, and the tab stands still until a person clicks. So a session never runs one in a phase. For the SQL of a migration use `uv run poe sql`, and to apply one `uv run poe migrate`.
+- A change to a guard file, and a change to what a guard test holds: a `uv run poe` command, the strength of a check, the spend cap, the model of a role.
 - Anything on the shared server, and anything that needs a key, an account or a bill.
 - A question about what the data means or about scripture.
+- A change to the contracts that a session objects to.
 - A conflict in a shared file, a check that is red twice for the same reason, and a test number that falls.
 - Work only a person can do: marks, labels, sheets for the scholars, a call.
 
-**When Claude Code refuses a command.** In Auto mode Claude Code may refuse a command. The session then does not try the same thing in another form, and it does not ask another tab to run it. It parks the step. After three refusals in a row Claude Code stops the tab and asks a person.
+**When Claude Code refuses a command.** In Auto mode Claude Code may refuse a command, and so may the budget gate. The session then does not try the same thing in another form, and it does not ask another tab to run it. It parks the step. After three refusals in a row Claude Code stops the tab and asks a person.
 
-**The end of a phase.** When all of a session's tasks are ticked or parked, it sends the lead tab `PHASE-DONE <number>` and stops. A session that only waits for the other laptop says so in that message, and the lead tab starts it again when the watch sees the hand-off arrive. When every tab has sent `PHASE-DONE` and nothing on this laptop can move, the lead tab lands one last time, ends the watch and opens an issue titled "Phase <number> report: <laptop> laptop". The report holds: the gate from `BUILD_PLAN.md` section 4, line by line, with the evidence for each line. The tasks done and not done. The test numbers. The money spent against the budget. The pull requests merged. Everything under "Decided without the lead" and under "Needs the lead". What the developer should look at first. No key and no library text. Then the lead tab tells the developer in its tab, and by a notification if it can send one: "PHASE <number> ENDED on this laptop." The developers read the reports, hold the gate, and start the next phase.
+**The end of a phase.** When all of a session's tasks are ticked or parked, it sends the lead tab `PHASE-DONE <number>` and stops. A session that only waits for the other laptop says so in that message, and the lead tab starts it again when the watch sees the hand-off arrive. The lead tab keeps the watch for such a wait for at most twelve hours. When every tab has sent `PHASE-DONE` and nothing on this laptop can move, or that wait has run out, the lead tab lands one last time, ends the watch, closes the budget with `uv run poe budget close` and opens an issue titled "Phase <number> report: <laptop> laptop". The report holds: the gate from `BUILD_PLAN.md` section 4, line by line, with the evidence for each line. The tasks done and not done. The test numbers. The money: what `uv run poe budget` and `uv run vedic ops spend` print. The pull requests merged, and every guard file they changed. Everything under "Decided without the lead" and under "Needs the lead". What the developer should look at first. No key and no library text. Then the lead tab tells the developer in its tab, and by a notification if it can send one: "PHASE <number> ENDED on this laptop." The developers read the reports, hold the gate, and start the next phase.
 
-**Limits.** Phase mode runs only while the laptop is on, the tabs are open and the Claude plan has usage left. When a plan's limit is reached, the tabs wait for it to reset and then go on. Start each day in new conversations and paste the phase prompt again. Each session then goes on from its first unticked task.
+**Limits.** Phase mode runs only while the laptop is on, the tabs are open and the Claude plan has usage left. When a plan's limit is reached, Claude Code by default waits for it to reset and then goes on. Start each day in new conversations and paste the phase prompt again. Each session then goes on from its first task that is neither ticked nor parked.
