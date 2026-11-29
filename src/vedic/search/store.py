@@ -42,3 +42,11 @@ class DbPassageStore:
         for row in rows:
             grouped.setdefault(row.mantra_id, []).append(to_passage(row))
         return grouped
+
+    async def twins(self, passage_ids: Sequence[str]) -> dict[str, list[Passage]]:
+        rows = await asyncio.to_thread(lib_read.twin_passages, list(passage_ids), self.scope)
+        return {pid: [to_passage(row) for row in found] for pid, found in rows.items()}
+
+    async def same_text_mantras(self, mantra_ids: Sequence[str]) -> dict[str, list[str]]:
+        # Any Veda; passages_of_mantras then keeps only the mantras of this scope.
+        return await asyncio.to_thread(lib_read.same_text_mantras, list(mantra_ids))

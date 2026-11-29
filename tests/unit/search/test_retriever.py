@@ -33,15 +33,38 @@ PASSAGES = [
 ]
 
 
+TWIN_WORKS = {"WorkC": "WorkD", "WorkD": "WorkC"}  # an author's Sanskrit and Hindi work
+SAME_TEXT = {"rig/1/1/3": ["sama/7"], "sama/7": ["rig/1/1/3"]}
+GROUP_PASSAGES = [passage("s7-en-1", "sama/7", "en"), passage("s7-hi-1", "sama/7", "hi", "WorkB")]
+
+
 class MemoryStore:
     def __init__(self, passages: Sequence[Passage]) -> None:
         self.by_id = {p.passage_id: p for p in passages}
+        self.asked: list[str] = []
 
     async def passages(self, passage_ids: Sequence[str]) -> dict[str, Passage]:
         return {pid: self.by_id[pid] for pid in passage_ids if pid in self.by_id}
 
     async def passages_of_mantras(self, mantra_ids: Sequence[str]) -> dict[str, list[Passage]]:
         return {m: [p for p in self.by_id.values() if p.mantra_id == m] for m in mantra_ids}
+
+    async def twins(self, passage_ids: Sequence[str]) -> dict[str, list[Passage]]:
+        self.asked.append("twins")
+        found: dict[str, list[Passage]] = {}
+        for pid in passage_ids:
+            asked = self.by_id[pid]
+            twin = TWIN_WORKS.get(asked.work_id)
+            found[pid] = [
+                p
+                for p in self.by_id.values()
+                if p.work_id == twin and p.mantra_id == asked.mantra_id
+            ]
+        return found
+
+    async def same_text_mantras(self, mantra_ids: Sequence[str]) -> dict[str, list[str]]:
+        self.asked.append("same_text")
+        return {m: SAME_TEXT.get(m, []) for m in mantra_ids}
 
 
 class FakeArm:
@@ -177,3 +200,65 @@ def test_a_hit_on_a_mantra_outside_the_top_does_not_enter_the_pool() -> None:
 
 def test_no_hits_give_an_empty_pool() -> None:
     assert retrieve([FakeArm("kw_passage", [])]) == []
+
+
+# ---------------------------------------------------------------- B2.3: twins and same-text mantras
+
+TWINS_ON = RetrieverSettings(weights=SETTINGS.weights, k=SETTINGS.k, add_twins=True)
+GROUPS_ON = RetrieverSettings(weights=SETTINGS.weights, k=SETTINGS.k, add_group_mantras=True)
+
+
+def pool_with(arms: Sequence[object], settings: RetrieverSettings) -> tuple[list, MemoryStore]:  # type: ignore[type-arg]
+    store = MemoryStore([*PASSAGES, *GROUP_PASSAGES])
+    retriever = PipelineRetriever(arms, store, settings)  # type: ignore[arg-type]
+    return asyncio.run(retriever.retrieve(QUESTION)), store
+
+
+def test_the_switches_are_read_from_the_pipeline_and_both_start_off() -> None:
+    settings = RetrieverSettings.from_pipeline()
+    assert (settings.add_twins, settings.add_group_mantras) == (False, False)
+
+
+def test_a_hit_passage_brings_its_twin_right_after_the_hits() -> None:
+    kw = FakeArm("kw_passage", [("rig/1/1/1", "m1-hi-2", 1), ("rig/1/1/2", "m2-en-1", 2)])
+    pool, _ = pool_with([kw], TWINS_ON)
+    order = [(c.passage.passage_id, c.reason) for c in pool]
+    assert order[:3] == [("m1-hi-2", "hit"), ("m2-en-1", "hit"), ("m1-sa-1", "twin")]
+    twin = pool[2]
+    assert twin.fused_score == pool[0].fused_score and twin.arms == ["kw_passage"]
+
+
+def test_with_the_switches_off_the_store_is_not_asked_for_twins_or_groups() -> None:
+    kw = FakeArm("kw_passage", [("rig/1/1/1", "m1-hi-2", 1), ("rig/1/1/3", "m3-hi-1", 2)])
+    pool, store = pool_with([kw], SETTINGS)
+    assert store.asked == []
+    assert "sama/7" not in {c.passage.mantra_id for c in pool}
+
+
+def test_a_same_text_mantra_in_another_veda_comes_last_with_its_mantras_score() -> None:
+    kw = FakeArm("kw_passage", [("rig/1/1/3", "m3-hi-1", 1)])
+    pool, _ = pool_with([kw], GROUPS_ON)
+    order = [(c.passage.passage_id, c.reason) for c in pool]
+    assert order == [
+        ("m3-hi-1", "hit"),
+        ("s7-hi-1", "same_mantra"),  # the same text in the Samaveda, Hindi first
+        ("s7-en-1", "same_mantra"),
+    ]
+    assert pool[1].fused_score == pool[0].fused_score
+
+
+def test_a_same_text_mantra_already_in_the_top_is_not_added_twice() -> None:
+    kw = FakeArm("kw_passage", [("rig/1/1/3", "m3-hi-1", 1), ("sama/7", "s7-en-1", 2)])
+    pool, _ = pool_with([kw], GROUPS_ON)
+    ids = [c.passage.passage_id for c in pool]
+    assert len(ids) == len(set(ids)) == 3
+
+
+def test_twins_and_groups_stop_at_the_pool_limit() -> None:
+    small = RetrieverSettings(
+        weights=SETTINGS.weights, k=SETTINGS.k, max_passages=2, add_twins=True,
+        add_group_mantras=True,
+    )  # fmt: skip
+    kw = FakeArm("kw_passage", [("rig/1/1/1", "m1-hi-2", 1), ("rig/1/1/3", "m3-hi-1", 2)])
+    pool, _ = pool_with([kw], small)
+    assert [c.reason for c in pool] == ["hit", "hit"]
