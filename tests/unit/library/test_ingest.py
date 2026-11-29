@@ -1,0 +1,216 @@
+"""Building lib rows from sheets. Invented rows and names only."""
+
+from __future__ import annotations
+
+import unicodedata
+from typing import Any
+
+import pytest
+
+from vedic.core.ids import content_hash
+from vedic.library.excel import CellValue, ExcelFile, Sheet, sheet_from_rows
+from vedic.library.ingest import (
+    Scope,
+    check_files,
+    display_title,
+    mantra_rows,
+    record_rows,
+    with_groups,
+    work_row,
+)
+from vedic.library.tables import REF_COLUMN, Tables, Work, parse_tables
+
+TEXT, ACC, PADA, PACC = "Text", "Text with accents", "Pada", "Pada with accents"
+
+
+def _tables(**work_changes: Any) -> Tables:
+    table = {"file": "samhitas/x.xlsx", "rows": 0, "details": ["Devata", "Rishi"], "numbers": []}
+    work = {
+        "files": ["bhashyas/rigved/RiverNotesHindi.xlsx"],
+        "veda": "rig",
+        "lang": "hi",
+        "rows": 0,
+        "commentary": ["Meaning", "Purport"],
+        "details": ["Metre"],
+        "excluded": {REF_COLUMN: "verse reference or number"},
+    }
+    work.update(work_changes)
+    return parse_tables(
+        {
+            "mantra_columns": {
+                "text": TEXT,
+                "text_accented": ACC,
+                "pada": PADA,
+                "pada_accented": PACC,
+            },
+            "mantra_tables": {v: dict(table) for v in ("rig", "sama", "yajur", "atharva")},
+            "works": {"RiverNotesHindi": work},
+        }
+    )
+
+
+def _mantra_sheet(*rows: tuple[str, str]) -> Sheet:
+    header: list[CellValue] = [REF_COLUMN, TEXT, ACC, PADA, PACC, "Devata", "Rishi"]
+    raw: list[list[CellValue]] = [header]
+    raw += [[ref, text, text, "p", "p", "an invented deity", ""] for ref, text in rows]
+    return sheet_from_rows(raw)
+
+
+def _work_sheet(*rows: tuple[str, str, str]) -> Sheet:
+    header: list[CellValue] = [REF_COLUMN, "Meaning", "Purport", "Metre"]
+    return sheet_from_rows([header, *[[ref, a, b, "an invented metre"] for ref, a, b in rows]])
+
+
+def test_mantra_rows_take_their_id_and_order_from_the_reference() -> None:
+    sheet = _mantra_sheet(("1/1/2", "दूसरा"), ("1/1/10", "दसवाँ"), ("1/1/1", "पहला"))
+    rows = mantra_rows("rig", sheet, _tables())
+    assert [(r["mantra_id"], r["seq"]) for r in rows] == [
+        ("rig/1/1/1", 1),
+        ("rig/1/1/2", 2),
+        ("rig/1/1/10", 3),
+    ]
+    assert rows[0]["excel_row"] == 4
+    assert rows[0]["ref_parts"] == [1, 1, 1]
+
+
+def test_mantra_rows_clean_their_text_and_map_the_detail_columns() -> None:
+    [row] = mantra_rows("rig", _mantra_sheet(("1/1/1", " ऩदी <br> तट ")), _tables())
+    assert row["text"] == unicodedata.normalize("NFC", "ऩदी\nतट")
+    assert row["deity"] == "an invented deity"
+    assert row["seer"] is None  # an empty cell
+    assert row["metre"] is None and row["swara"] is None  # not a column of this table
+    assert row["text_key"] == unicodedata.normalize("NFC", "ऩदीतट")
+    assert row["in_mini"] is False
+
+
+def test_an_atharvaveda_paryaya_of_zero_stays_in_the_id() -> None:
+    sheet = _mantra_sheet(("1/16/0/3", "क"), ("1/16/0/4", "ख"))
+    rows = mantra_rows("atharva", sheet, _tables())
+    assert [r["mantra_id"] for r in rows] == ["atharva/1/16/0/3", "atharva/1/16/0/4"]
+
+
+@pytest.mark.parametrize(
+    ("rows", "message"),
+    [((("not a ref", "क"),), "no reference"), ((("1/1/1", "क"), ("1/1/1", "ख")), "twice")],
+)
+def test_a_mantra_table_without_a_clear_reference_stops_the_ingest(
+    rows: tuple[tuple[str, str], ...], message: str
+) -> None:
+    with pytest.raises(ValueError, match=message):
+        mantra_rows("rig", _mantra_sheet(*rows), _tables())
+
+
+def test_a_mantra_shares_the_group_of_the_first_mantra_with_its_text() -> None:
+    rig = mantra_rows("rig", _mantra_sheet(("1/1/1", "नदी तट"), ("1/1/2", "वन")), _tables())
+    sama = mantra_rows("sama", _mantra_sheet(("5", "नदी । तट ॥१॥"), ("6", "पर्वत")), _tables())
+    atharva = mantra_rows("atharva", _mantra_sheet(("1/1/1", "वन")), _tables())
+    groups = {r["mantra_id"]: r["group_id"] for r in with_groups([*atharva, *sama, *rig])}
+    assert groups == {
+        "rig/1/1/1": "rig/1/1/1",
+        "rig/1/1/2": "rig/1/1/2",
+        "sama/5": "rig/1/1/1",
+        "sama/6": "sama/6",
+        "atharva/1/1/1": "rig/1/1/2",
+    }
+
+
+def test_a_mantra_with_empty_text_is_its_own_group() -> None:
+    rows = mantra_rows("rig", _mantra_sheet(("1/1/1", ""), ("1/1/2", "")), _tables())
+    assert [r["group_id"] for r in with_groups(rows)] == ["rig/1/1/1", "rig/1/1/2"]
+
+
+def test_a_work_row_takes_its_title_status_and_search_flag_from_the_map() -> None:
+    work = _tables().works["RiverNotesHindi"]
+    sheet = _work_sheet(("1/1/1", "अर्थ", ""))
+    scope = Scope(frozenset({"hi", "sa", "en"}), frozenset())
+    row = work_row(work, sheet, "0" * 64, scope)
+    assert row["display_title"] == "River Notes Hindi"
+    assert (row["status"], row["searched"], row["data_rows"]) == ("pending", True, 1)
+    left_out = work_row(
+        work, sheet, "0" * 64, Scope(scope.searched_languages, frozenset({work.work_id}))
+    )
+    assert (left_out["status"], left_out["searched"]) == ("excluded", False)
+    assert (
+        work_row(work, sheet, "0" * 64, Scope(frozenset({"en"}), frozenset()))["searched"] is False
+    )
+
+
+def test_display_titles_split_the_file_name_at_capitals() -> None:
+    assert display_title("RigvedaBhashyaInventedNameHindi") == "Rigveda Bhashya Invented Name Hindi"
+
+
+def _records(work: Work, *rows: tuple[str, str, str], mantras: set[str]) -> list[dict[str, Any]]:
+    return record_rows(work, _work_sheet(*rows), mantras)
+
+
+def test_a_record_names_its_work_mantra_and_occurrence() -> None:
+    work = _tables().works["RiverNotesHindi"]
+    rows = _records(work, ("1/1/1", "अर्थ", "भाव"), mantras={"rig/1/1/1"})
+    [row] = rows
+    assert row["record_id"] == "RiverNotesHindi|rig/1/1/1|1"
+    assert (row["mantra_id"], row["occurrence"], row["flags"]) == ("rig/1/1/1", 1, [])
+    assert row["text"] == "अर्थ\n\nभाव"
+    assert row["text_hash"] == content_hash("अर्थ\n\nभाव")
+    assert row["details"] == {"Metre": "an invented metre"}
+    assert row["ref_cell"] == "1/1/1"
+
+
+def test_a_repeated_reference_gets_the_next_occurrence_and_a_flag() -> None:
+    work = _tables().works["RiverNotesHindi"]
+    rows = _records(work, ("1/1/1", "क", ""), ("1/1/1", "ख", ""), mantras={"rig/1/1/1"})
+    assert [r["record_id"] for r in rows] == [
+        "RiverNotesHindi|rig/1/1/1|1",
+        "RiverNotesHindi|rig/1/1/1|2",
+    ]
+    assert rows[1]["flags"] == ["repeated_reference"]
+
+
+@pytest.mark.parametrize("ref", ["not a reference", "9/9/9", "1/1"])
+def test_a_row_that_names_no_single_mantra_keeps_its_excel_row_as_id(ref: str) -> None:
+    work = _tables().works["RiverNotesHindi"]
+    [row] = _records(work, (ref, "क", ""), mantras={"rig/1/1/1"})
+    assert row["record_id"] == "RiverNotesHindi|row/2|1"
+    assert row["mantra_id"] is None
+    assert row["flags"] == ["no_single_mantra"]
+
+
+def test_an_anthology_row_resolves_only_when_one_veda_has_the_mantra() -> None:
+    work = _tables(veda="multi").works["RiverNotesHindi"]
+    mantras = {"rig/1/1/1", "atharva/1/1/1", "rig/2/2/2", "atharva/3/3/3/3", "yajur/4/4"}
+    rows = _records(
+        work,
+        ("1/1/1", "क", ""),
+        ("2/2/2", "ख", ""),
+        ("3/3/3/3", "ग", ""),
+        ("4/4", "घ", ""),
+        mantras=mantras,
+    )
+    assert [r["mantra_id"] for r in rows] == [None, "rig/2/2/2", "atharva/3/3/3/3", "yajur/4/4"]
+
+
+def test_a_row_of_only_filler_is_stored_with_no_text_and_a_flag() -> None:
+    work = _tables().works["RiverNotesHindi"]
+    [filler, empty] = _records(
+        work, ("1/1/1", "missing", "N/A"), ("1/1/2", "", ""), mantras={"rig/1/1/1", "rig/1/1/2"}
+    )
+    assert (filler["text"], filler["flags"]) == ("", ["filler_only"])
+    assert (empty["text"], empty["flags"]) == ("", [])
+
+
+def test_the_export_must_hold_exactly_the_files_of_the_map() -> None:
+    tables = _tables()
+    mantra = [
+        ExcelFile("mantra", v, v, None, (f"samhitas/{v}.xlsx",))
+        for v in ("rig", "sama", "yajur", "atharva")
+    ]  # type: ignore[arg-type]
+    good = ExcelFile(
+        "work", "RiverNotesHindi", "rig", None, ("bhashyas/rigved/RiverNotesHindi.xlsx",)
+    )  # type: ignore[arg-type]
+    check_files([*mantra, good], tables)
+    stray = ExcelFile(
+        "work", "OtherWorkHindi", "rig", None, ("bhashyas/rigved/OtherWorkHindi.xlsx",)
+    )  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="OtherWorkHindi"):
+        check_files([*mantra, good, stray], tables)
+    with pytest.raises(ValueError, match="mantra tables"):
+        check_files([good], tables)
