@@ -66,7 +66,7 @@ async def test_g1_a_question_on_the_library_ends_in_a_checked_answer_or_not_foun
     events = [
         event
         async for event in answer_question(
-            "What do the commentators say about Agni as a messenger?",
+            "What do the commentators say about Rigveda 1.1.1?",
             request_id="g1-check",
             services=built,
         )
