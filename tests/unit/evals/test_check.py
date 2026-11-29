@@ -16,6 +16,9 @@ from vedic.evals import check, cli, runner
 from vedic.evals import judge as judging
 
 app_runner = CliRunner()
+# As on GitHub's runner: colour on and a narrow screen, where Typer's usage box would colour
+# and wrap an error. Every message a test reads must come through as plain text.
+GITHUB_LIKE = {"FORCE_COLOR": "1", "COLUMNS": "60", "TERM": "xterm-256color"}
 
 
 def sentence(text: str, passage: str, ok: bool = True) -> Sentence:
@@ -179,20 +182,26 @@ def live_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
 
 
 def test_check_build_writes_the_points_and_the_sheet_once(live_run: str, tmp_path: Path) -> None:
-    result = app_runner.invoke(cli.app, ["check-build", "--run", live_run, "--max-usd", "0"])
+    result = app_runner.invoke(
+        cli.app, ["check-build", "--run", live_run, "--max-usd", "0"], env=GITHUB_LIKE
+    )
     assert result.exit_code == 0, result.output
     assert "6 points from run live1" in result.output
     assert (tmp_path / "check-v0" / check.SHEET_FILE).is_file()
-    again = app_runner.invoke(cli.app, ["check-build", "--run", live_run, "--max-usd", "0"])
+    again = app_runner.invoke(
+        cli.app, ["check-build", "--run", live_run, "--max-usd", "0"], env=GITHUB_LIKE
+    )
     assert again.exit_code == 2 and "already there" in again.output
 
 
 def test_check_at_max_usd_0_in_live_mode_prints_its_estimate_only(
     live_run: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    app_runner.invoke(cli.app, ["check-build", "--run", live_run, "--max-usd", "0"])
+    app_runner.invoke(
+        cli.app, ["check-build", "--run", live_run, "--max-usd", "0"], env=GITHUB_LIKE
+    )
     monkeypatch.setenv("VEDIC_LLM_MODE", "live")
-    result = app_runner.invoke(cli.app, ["check", "--max-usd", "0"])
+    result = app_runner.invoke(cli.app, ["check", "--max-usd", "0"], env=GITHUB_LIKE)
     assert result.exit_code == 0, result.output
     assert "Items: 6 points" in result.output and "the estimate only" in result.output
 
@@ -200,10 +209,12 @@ def test_check_at_max_usd_0_in_live_mode_prints_its_estimate_only(
 def test_check_in_replay_mode_writes_a_report_of_ids_only(
     live_run: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    app_runner.invoke(cli.app, ["check-build", "--run", live_run, "--max-usd", "0"])
+    app_runner.invoke(
+        cli.app, ["check-build", "--run", live_run, "--max-usd", "0"], env=GITHUB_LIKE
+    )
     monkeypatch.setenv("VEDIC_LLM_MODE", "replay")
     monkeypatch.setattr(cli, "_support_verdict", fake_checker)
-    result = app_runner.invoke(cli.app, ["check", "--max-usd", "0"])
+    result = app_runner.invoke(cli.app, ["check", "--max-usd", "0"], env=GITHUB_LIKE)
     assert result.exit_code == 0, result.output
     [path] = (tmp_path / "check").glob("*.json")  # beside the runs folder
     body = json.loads(path.read_text(encoding="utf-8"))

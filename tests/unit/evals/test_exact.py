@@ -14,6 +14,9 @@ from vedic.evals.exact import ExactItem, MantraFacts
 from vedic.search.exact import MantraText, MantraTextIndex
 
 app_runner = CliRunner()
+# As on GitHub's runner: colour on and a narrow screen, where Typer's usage box would colour
+# and wrap an error. Every message a test reads must come through as plain text.
+GITHUB_LIKE = {"FORCE_COLOR": "1", "COLUMNS": "60", "TERM": "xterm-256color"}
 
 SYLLABLES = "कखगघचछजझटठडढतथदधनपफबभमयरलवशसह"
 
@@ -207,10 +210,10 @@ def built(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[MantraFacts]:
 def test_exact_build_and_run_need_no_model_and_write_a_report_of_ids_only(
     built: list[MantraFacts], tmp_path: Path
 ) -> None:
-    result = app_runner.invoke(cli.app, ["exact-build", "--max-usd", "0"])
+    result = app_runner.invoke(cli.app, ["exact-build", "--max-usd", "0"], env=GITHUB_LIKE)
     assert result.exit_code == 0, result.output
     assert "From 13 mantras" in result.output
-    result = app_runner.invoke(cli.app, ["exact", "--max-usd", "0"])
+    result = app_runner.invoke(cli.app, ["exact", "--max-usd", "0"], env=GITHUB_LIKE)
     assert result.exit_code == 0, result.output
     assert "pasted" in result.output and "target 0.95" in result.output
     assert "waits for session A's list readers (#55)" in result.output

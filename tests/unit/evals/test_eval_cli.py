@@ -68,8 +68,13 @@ def set_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return path
 
 
+# As on GitHub's runner: colour on and a narrow screen, where Typer's usage box would colour
+# and wrap an error. Every message a test reads must come through as plain text.
+GITHUB_LIKE = {"FORCE_COLOR": "1", "COLUMNS": "60", "TERM": "xterm-256color"}
+
+
 def invoke(*args: str, stdin: str | None = None) -> tuple[int, str]:
-    result = app_runner.invoke(cli.app, list(args), input=stdin)
+    result = app_runner.invoke(cli.app, list(args), input=stdin, env=GITHUB_LIKE)
     return result.exit_code, result.output
 
 

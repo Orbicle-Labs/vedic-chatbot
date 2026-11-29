@@ -40,7 +40,7 @@ import sys
 from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, NoReturn
 
 import typer
 
@@ -74,12 +74,17 @@ MaxUsd = Annotated[
 ]
 
 
+def refuse(message: str) -> NoReturn:
+    """End the command with exit code 2 and a plain line. Typer's usage box would wrap the
+    message and colour it, so a script or a test could not read it."""
+    typer.echo(f"Refused: {message}.")
+    raise typer.Exit(2)
+
+
 def set_path(name: str) -> Path:
     path = human.questions_path() if name == human.SET_NAME else SETS.get(name) or Path(name)
     if not path.is_file():
-        raise typer.BadParameter(
-            f"no question set {name!r}: smoke, regression360, {human.SET_NAME} or a file"
-        )
+        refuse(f"no question set {name!r}: smoke, regression360, {human.SET_NAME} or a file")
     return path
 
 
@@ -107,11 +112,11 @@ def _pick_part(path: Path, set_name: str, held_out: str) -> tuple[list[runner.Se
     names the set; every other run of the set leaves it out."""
     if not human.is_human_set(path):
         if held_out:
-            raise typer.BadParameter(f"{set_name} has no held-out part")
+            refuse(f"{set_name} has no held-out part")
         return load_set(path), "all"
     if held_out:
         if held_out != set_name:
-            raise typer.BadParameter(f"--held-out must name the set itself: --held-out {set_name}")
+            refuse(f"--held-out must name the set itself: --held-out {set_name}")
         return load_set(path, "held_out"), "held_out"
     left_out = len(human.load_set(path, "held_out"))
     if left_out:
@@ -220,7 +225,7 @@ def run(
 ) -> None:
     """Run a question set through the pipeline: a trace per question and the measures."""
     if history and invented:
-        raise typer.BadParameter("an invented run never goes into evals/history.csv")
+        refuse("an invented run never goes into evals/history.csv")
     path = set_path(set_name)
     questions, part = _pick_part(path, set_name, held_out)
     if limit:
@@ -322,9 +327,9 @@ def compare(
     """Compare two runs of the same set, question by question. Costs nothing."""
     old_info, new_info = runner.load_info(base), runner.load_info(new)
     if Path(old_info.set_path).name != Path(new_info.set_path).name:
-        raise typer.BadParameter("the two runs answered different question sets")
+        refuse("the two runs answered different question sets")
     if old_info.part != new_info.part:
-        raise typer.BadParameter("the two runs used different parts of the set")
+        refuse("the two runs used different parts of the set")
     questions = load_set(Path(new_info.set_path))
     _estimate(len(questions), 0, 0.0, "reads two runs' traces, no model call")
     approve(0.0, max_usd, cannot_spend=True)
@@ -352,7 +357,7 @@ def _cases(run_id: str) -> list[judging.Case]:
     written from a passage, so it is answerable. A set that people wrote carries its own flag."""
     info = runner.load_info(run_id)
     if info.invented:
-        raise typer.BadParameter("an invented run cites no library passage: nothing to judge")
+        refuse("an invented run cites no library passage: nothing to judge")
     questions = {q.qid: q for q in load_set(Path(info.set_path))}
     return [
         judging.Case(
@@ -557,7 +562,7 @@ def exact_run(
     _estimate(len(items), 0, 0.0, "code paths only, no model call", "items")
     approve(0.0, max_usd, cannot_spend=True)
     if scope not in ("mini", "full"):
-        raise typer.BadParameter("scope must be mini or full")
+        refuse("scope must be mini or full")
     from vedic.search.build import exact_index  # session B's index of session A's table
 
     index = exact_index("full" if scope == "full" else "mini")
@@ -599,7 +604,7 @@ def check_build(
     for people to confirm them. Reads session A's titles. Costs nothing."""
     info = runner.load_info(run)
     if info.invented:
-        raise typer.BadParameter("an invented run cites no library passage: no points")
+        refuse("an invented run cites no library passage: no points")
     answers = runner.load_answers(run)
     _estimate(
         len(answers), 0, 0.0, "reads a run's answers and makes points, no model call", "answers"
