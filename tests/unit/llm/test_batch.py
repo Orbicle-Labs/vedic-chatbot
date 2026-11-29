@@ -219,3 +219,20 @@ async def test_the_cap_is_checked_against_the_whole_batch_before_it_is_sent(
         await submit_batch("sets", PROMPT, many)
     assert batches.created == []
     assert ledger.read(gateway_env.ledger)[0][-1].status == "cap_refused"
+
+
+async def test_a_batch_s_usage_is_read_again_with_no_job_file_and_no_cost_logged(
+    jobs: Path, gateway_env: GatewayEnv, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from vedic.llm.batch import batch_usage
+
+    _go_live(monkeypatch)
+    usage = await batch_usage("msgbatch_from_the_other_laptop")
+    assert [(u.key, u.status, u.output_tokens) for u in usage] == [
+        ("k1", "succeeded", 200),
+        ("k2", "errored", 0),
+    ]
+    assert usage[0].stop_reason == "end_turn" and usage[0].input_tokens == 1000
+    assert not gateway_env.ledger.exists()  # reading again is free: nothing is logged
+    with pytest.raises(GatewayError, match="not a batch ID"):
+        await batch_usage("../not a batch")
