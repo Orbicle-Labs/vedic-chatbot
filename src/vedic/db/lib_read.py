@@ -39,6 +39,33 @@ class MantraTextRow(_Frozen):
     pada_accented: str
 
 
+class PassageRow(_Frozen):
+    """A passage as stored: always the record text from start to end."""
+
+    passage_id: str
+    record_id: str
+    mantra_id: str
+    work_id: str
+    lang: str
+    sections: list[str]
+    text: str
+
+
+def passages_by_ids(
+    passage_ids: Sequence[str], engine: Engine | None = None
+) -> dict[str, PassageRow]:
+    """The given passages, for the source and exact-quote checks."""
+    if not passage_ids:
+        return {}
+    p = lib.passages
+    stmt = select(
+        p.c.passage_id, p.c.record_id, p.c.mantra_id, p.c.work_id, p.c.lang, p.c.sections, p.c.text
+    ).where(p.c.passage_id.in_(list(set(passage_ids))))
+    with (engine or get_engine()).connect() as conn:
+        rows = conn.execute(stmt).all()
+    return {row.passage_id: PassageRow(**row._asdict()) for row in rows}
+
+
 def works_by_ids(work_ids: Sequence[str], engine: Engine | None = None) -> dict[str, WorkNamesRow]:
     """Names of the given works: the display title, and the author when the society's list
     has given one."""

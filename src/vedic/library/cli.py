@@ -11,6 +11,7 @@ import typer
 
 from vedic.core.config import get_settings
 from vedic.core.database import get_engine
+from vedic.library.build import run_passages
 from vedic.library.ingest import Scope, run_ingest
 from vedic.library.tables import load_tables
 
@@ -29,3 +30,15 @@ def ingest() -> None:
     summary = run_ingest(get_settings().data_dir, load_tables(), get_engine(), Scope.from_config())
     for line in summary.lines():
         typer.echo(line)
+
+
+@app.command()
+def passages() -> None:
+    """Cut every stored record into passages of about 500 characters. A second run changes
+    nothing and keeps every passage ID. Prints counts only."""
+    counts = run_passages(get_engine(), Scope.from_config().searched_languages)
+    typer.echo(
+        f"passages {counts['passages']:,} from {counts['records']:,} records, "
+        f"{counts['searched']:,} searched; {counts['records_changed']:,} records changed, "
+        f"{counts['passages_removed']:,} passages removed"
+    )

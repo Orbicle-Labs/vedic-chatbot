@@ -154,8 +154,17 @@ def _resolve(work: Work, parts: tuple[int, ...] | None, mantra_ids: set[str]) ->
 
 def record_rows(work: Work, sheet: Sheet, mantra_ids: set[str]) -> list[Row]:
     """One row per Excel row of a work, in sheet order."""
+    return records_and_sections(work, sheet, mantra_ids)[0]
+
+
+def records_and_sections(
+    work: Work, sheet: Sheet, mantra_ids: set[str]
+) -> tuple[list[Row], list[Row]]:
+    """The record rows of a work, and the section rows of those that have text: one per
+    commentary column, with its language and its place in the record text."""
     occurrences: Counter[str] = Counter()
     rows: list[Row] = []
+    sections: list[Row] = []
     for sheet_row in sheet.rows:
         ref_cell = sheet_row.cells[REF_COLUMN]
         mid = _resolve(work, parse_ref(ref_cell), mantra_ids)
@@ -192,7 +201,18 @@ def record_rows(work: Work, sheet: Sheet, mantra_ids: set[str]) -> list[Row]:
                 "flags": flags,
             }
         )
-    return rows
+        for ordinal, section in enumerate(record.sections if record else (), start=1):
+            sections.append(
+                {
+                    "record_id": rid,
+                    "ordinal": ordinal,
+                    "column_name": section.column,
+                    "lang": section.lang,
+                    "start_pos": section.start,
+                    "end_pos": section.end,
+                }
+            )
+    return rows, sections
 
 
 CELL_LIMIT = 32_767  # Excel's longest cell. A cell this long was probably cut
@@ -352,7 +372,7 @@ class Summary:
 
     def lines(self) -> list[str]:
         out = [f"ingest run {self.run_id}"]
-        for table in ("mantras", "works", "records", "data_issues"):
+        for table in ("mantras", "works", "records", "sections", "data_issues"):
             built, changed = self.built[table], self.changed[table]
             out.append(f"  {table}: {built:,} in the export, {changed:,} new or changed")
         for name, counter in (("record flags", self.flags), ("issue kinds", self.issues)):
@@ -416,12 +436,16 @@ def run_ingest(data_dir: Path, tables: Tables, engine: Engine, scope: Scope) -> 
                 row = work_row(work, sheet, hashes[found.copies[0]], scope)
                 summary.built["works"] += 1
                 summary.changed["works"] += lib_write.upsert(conn, "works", [row], summary.run_id)
-                records = record_rows(work, sheet, known)
+                records, sections = records_and_sections(work, sheet, known)
                 summary.built["records"] += len(records)
                 for record in records:
                     summary.flags.update(record["flags"])
                 summary.changed["records"] += lib_write.upsert(
                     conn, "records", records, summary.run_id
+                )
+                summary.built["sections"] += len(sections)
+                summary.changed["sections"] += lib_write.replace_changed(
+                    conn, "sections", [r["record_id"] for r in records], sections
                 )
                 issues += issue_rows(work, sheet, records, known)
 

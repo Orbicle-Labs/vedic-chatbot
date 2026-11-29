@@ -7,10 +7,11 @@ writes nothing, and `ingest_run_id` names the run that last changed a row.
 
 from __future__ import annotations
 
+from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from sqlalchemy import Connection, func, insert, tuple_, update
+from sqlalchemy import Connection, delete, func, insert, select, tuple_, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from vedic.db import lib_tables as lib
@@ -43,6 +44,48 @@ def upsert(
         batch = [{**row, "ingest_run_id": run_id} for row in rows[start : start + BATCH]]
         changed += len(conn.execute(stmt, batch).all())
     return changed
+
+
+def replace_changed(
+    conn: Connection, table_name: str, record_ids: Sequence[str], rows: Sequence[Mapping[str, Any]]
+) -> int:
+    """Store the rows of a child table of records, such as sections or passages.
+
+    `rows` are all the new rows of the given records. A record whose stored rows equal its new
+    rows is left alone. Any other record loses its stored rows and gets the new ones, so a
+    renumbering never collides with an old row. Returns how many records changed.
+    """
+    if not record_ids:
+        return 0
+    table = lib.metadata.tables[f"{lib.SCHEMA}.{table_name}"]
+    columns = [
+        "record_id",
+        "ordinal",
+        *(n for n in (rows[0] if rows else ()) if n not in ("record_id", "ordinal")),
+    ]
+    by_record: dict[str, list[Mapping[str, Any]]] = defaultdict(list)
+    for row in rows:
+        by_record[row["record_id"]].append(row)
+    old: dict[str, list[tuple[Any, ...]]] = defaultdict(list)
+    for start in range(0, len(record_ids), BATCH):
+        part = list(record_ids[start : start + BATCH])
+        stored = conn.execute(
+            select(*(table.c[name] for name in columns)).where(table.c.record_id.in_(part))
+        ).all()
+        for found in stored:
+            old[found[0]].append(tuple(found))
+
+    def as_tuples(record_id: str) -> list[tuple[Any, ...]]:
+        return sorted(tuple(row[name] for name in columns) for row in by_record.get(record_id, []))
+
+    changed = [rid for rid in record_ids if sorted(old.get(rid, [])) != as_tuples(rid)]
+    for start in range(0, len(changed), BATCH):
+        part = changed[start : start + BATCH]
+        conn.execute(delete(table).where(table.c.record_id.in_(part)))
+        fresh = [dict(row) for rid in part for row in by_record.get(rid, [])]
+        if fresh:
+            conn.execute(insert(table), fresh)
+    return len(changed)
 
 
 ISSUE_KEY = "uq_data_issues_kind_work_id_mantra_table_excel_row_column_name"
