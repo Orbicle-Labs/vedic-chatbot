@@ -5,7 +5,13 @@ from __future__ import annotations
 import pytest
 
 from vedic.contracts.models import QuestionForms, Route, Understanding
-from vedic.search.exact import ExactMantraArm, MantraText, MantraTextIndex, word_keys
+from vedic.search.exact import (
+    ExactMantraArm,
+    MantraText,
+    MantraTextIndex,
+    mostly_latin,
+    word_keys,
+)
 from vedic.search.references import parse_references
 
 UDATTA, ANUDATTA = "॑", "॒"
@@ -100,6 +106,16 @@ def test_one_rare_word_finds_its_mantra(index: MantraTextIndex) -> None:
 
 def test_a_word_with_another_ending_is_found_by_its_spelling(index: MantraTextIndex) -> None:
     assert found(index, "Who is गिरधरो?") == [("rig/10/129/2", "word")]
+
+
+def test_a_rare_word_in_a_hindi_question_is_not_taken_as_a_quote(index: MantraTextIndex) -> None:
+    assert found(index, "वनसू का अर्थ क्या है") == []
+
+
+def test_mostly_latin_counts_the_words_of_each_script() -> None:
+    assert mostly_latin("Tell me about वनसू")
+    assert not mostly_latin("वनसू का अर्थ क्या है")
+    assert not mostly_latin("Agni कखगा चछजा")
 
 
 def test_a_common_word_alone_finds_nothing() -> None:

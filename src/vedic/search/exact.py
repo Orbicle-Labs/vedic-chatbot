@@ -8,7 +8,11 @@ A question reaches a mantra here in one of five ways, ranked in this order:
 4. `quote`     two or more consecutive words of the question, at least 10 key letters long,
                appear in that order in the mantra text or the pada text.
 5. `word`      rare mantra words appear in the question. A word that is spelled a little
-               differently, such as another case ending, is found with rapidfuzz.
+               differently, such as another case ending, is found with rapidfuzz. Only in a
+               question that is mostly Latin, such as an English question with a Devanagari
+               word in it. In a Hindi question, ordinary Hindi words collide with rare Sanskrit
+               words: on the regression set this tier hit all 90 plain Hindi questions, and was
+               limited this way on the developer's decision of 29 November 2026.
 
 Text is compared through `vedic.library.mantras.mantra_key`, the key session A uses for
 same-text mantras, so accents, spaces, punctuation and digits never matter. The fixed limits
@@ -77,6 +81,13 @@ def _is_devanagari(token: str) -> bool:
 def _word_key(token: str) -> str:
     """The key of one word. Cached, because the mantra words repeat many times."""
     return mantra_key(token) if _is_devanagari(token) else ""
+
+
+def mostly_latin(text: str) -> bool:
+    """True when fewer than half of the words of a text are Devanagari."""
+    words = tokens(text)
+    devanagari = sum(1 for word in words if _is_devanagari(word))
+    return devanagari * 2 < len(words)
 
 
 def word_keys(text: str) -> list[str]:
@@ -175,6 +186,7 @@ class MantraTextIndex:
             for mantra_id in self._by_key.get(whole, []):
                 matches[mantra_id] = Match(mantra_id, "exact", 1.0)
 
+        word_tier = mostly_latin(text)
         weights = self._candidate_weights(words)
         best_first = sorted(weights, key=lambda m: (-weights[m], self._order[m]))
         for mantra_id in best_first[:CANDIDATES]:
@@ -185,7 +197,7 @@ class MantraTextIndex:
                 length = max(len(self._text_key[mantra_id]), quoted_letters)
                 score = 0.5 + 0.5 * quoted_letters / length
                 matches[mantra_id] = Match(mantra_id, "quote", score)
-            elif weights[mantra_id] >= self._rare_idf:
+            elif word_tier and weights[mantra_id] >= self._rare_idf:
                 score = 0.5 * min(1.0, weights[mantra_id] / (2 * self._rare_idf))
                 matches[mantra_id] = Match(mantra_id, "word", score)
         return sorted(matches.values(), key=self._rank)
