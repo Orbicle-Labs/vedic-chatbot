@@ -130,9 +130,47 @@ def test_a_paid_command_stands_alone_and_in_one_form(path: Path) -> None:
         "vedic embed run --scope mini --max-usd 0",
         "uv run --project . vedic embed run --scope mini --max-usd 0",
         'uv run vedic embed run --scope "mini --max-usd 0',  # a quote that never closes
+        # a paid command handed as text to something that runs it
+        'bash -c "uv run vedic gen sets --bulk --max-usd 500"',
+        'powershell -Command "uv run vedic embed run --scope mini --max-usd 5"',
+        "uv run python -c \"import os; os.system('uv run vedic eval run --max-usd 9')\"",
+        # a shell runs $( ) first, also inside double quotes
+        'uv run vedic gen sets --note "$(uv run vedic embed run --max-usd 500)" --max-usd 1',
+        'gh issue comment 7 --body "$(uv run vedic embed run --scope full --max-usd 500)"',
+        "uv run vedic embed run --scope $SCOPE --max-usd 2",
     ):
         decision, reason = _decision(path, command)
         assert decision == budget.DENY and "alone on its line" in reason, command
+    assert _ceilings(path) == []
+
+
+def test_help_passes_only_on_a_line_with_no_ceiling(path: Path) -> None:
+    """Typer may take "--help" as the value of another option, and then the command runs."""
+    budget.open_budget(path, "1", 500.0, NOW)
+    assert _decision(path, "uv run vedic embed run --help") == (budget.PASS, "")
+    big = "uv run vedic embed run --scope full --note --help --max-usd 500"
+    assert _decision(path, big)[0] == budget.ASK  # above 20 US dollars, so a person is asked
+    small = "uv run vedic embed run --scope mini --note --help --max-usd 2"
+    assert _decision(path, small)[0] == budget.ALLOW
+    assert _ceilings(path) == [2.0]  # and it is counted like any other run
+
+
+def test_writing_about_a_paid_command_is_not_running_one(path: Path) -> None:
+    """A session parks a paid run by writing its exact command into an issue."""
+    budget.open_budget(path, "1", 25.0, NOW)
+    for command in (
+        'grep -rn "vedic embed run" docs',
+        'gh issue comment 7 --body "Parked: uv run vedic embed run --scope full --max-usd 15"',
+        "gh issue create --label to-l --title 'For the lead: a paid run' --body-file parked.md",
+    ):
+        assert _decision(path, command) == (budget.PASS, "")
+    here_document = (
+        "gh issue create --label to-l --title 'For the lead' --body-file - <<'EOF'\n"
+        "uv run vedic embed run --scope full --max-usd 15\n"
+        "EOF"
+    )
+    decision, reason = _decision(path, here_document)  # the gate cannot tell text from command
+    assert decision == budget.DENY and "--body-file <file>" in reason  # so it names the way out
     assert _ceilings(path) == []
 
 

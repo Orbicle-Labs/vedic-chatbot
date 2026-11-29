@@ -54,12 +54,23 @@ LOCK_STALE_SECONDS = 30.0
 LOOKS_PAID = re.compile(r"vedic(?:\.exe|\.cli)?[\"'`]?\s+[\"'`]?(?:gen|embed|eval)\b", re.I)
 NUMBER = re.compile(r"\d+(?:\.\d+)?")
 OPERATOR_CHARS = frozenset("();<>|&")
+# Programs that run the text they are given. A paid command must not hide inside one.
+RUNS_TEXT: tuple[str, ...] = (
+    *("bash", "sh", "zsh", "dash", "cmd", "powershell", "pwsh", "python", "python3"),
+    *("py", "node", "eval", "exec", "xargs", "env", "wsl"),
+)
+# Inside double quotes a shell still runs these first, so a quoted word is not always just text.
+RUNS_INSIDE_QUOTES = ("$(", "${", "<(", ">(", "`")
 
 PASS, ALLOW, ASK, DENY = "pass", "allow", "ask", "deny"
 PARK = "In a phase, do not wait here and do not try another form: park the run."
 FORM = (
     "Write a paid command in one form only, alone on its line: "
     "uv run vedic <gen, embed or eval> ... --max-usd <dollars>. "
+)
+AS_TEXT = (
+    "If this line only writes about a paid command, as in an issue or a note, put the text "
+    "into a file and pass the file: --body-file <file> or -F <file>. "
 )
 
 
@@ -193,21 +204,34 @@ def paid_command(command: str) -> tuple[str, str, list[str]]:
         low = token.lower()
         return low == "vedic.cli" or low.endswith(("vedic", "vedic.exe"))
 
+    def runs_text(token: str) -> bool:
+        low = token.lower().removesuffix(".exe")
+        return low in RUNS_TEXT or low.endswith(tuple(f"/{name}" for name in RUNS_TEXT))
+
     calls = [
         index
         for index, token in enumerate(tokens[:-1])
         if is_vedic(token) and tokens[index + 1].lower() in GROUPS
     ]
     if not calls:
+        # One quoted word may hold a paid command as plain text: a commit message, an issue
+        # title. That is fine, unless the line runs that text: by handing it to a shell or a
+        # program, or by a substitution that the shell carries out inside the quotes.
+        if any(LOOKS_PAID.search(token) for token in tokens) and (
+            any(map(runs_text, tokens)) or any(mark in command for mark in RUNS_INSIDE_QUOTES)
+        ):
+            why = "A paid command must not run inside another shell, program or substitution. "
+            return "bad", why + FORM, []
         return "none", "", []
     alone = (
-        not any(mark in command for mark in ("\n", "\r", "`"))
+        # no second line, and no "$" at all: a shell would run $(...) even inside quotes
+        not any(mark in command for mark in ("\n", "\r", "`", "$"))
         and not any(token and set(token) <= OPERATOR_CHARS for token in tokens)
         and tokens[:3] == ["uv", "run", "vedic"]
         and tokens[3] in GROUPS
     )
     if not alone:
-        return "bad", FORM, []
+        return "bad", FORM + (AS_TEXT if "<<" in command else ""), []
     return "paid", tokens[3], tokens[4:]
 
 
@@ -250,7 +274,9 @@ def decide(command: str, budget: Budget | None, now: datetime) -> tuple[str, str
     if found == "bad":
         return DENY, detail + PARK, 0.0, ""
     group = detail
-    if "--help" in args:
+    # Help passes only on a line with no ceiling at all. Next to --max-usd, "--help" may be
+    # the value of another option, and then the command would run.
+    if "--help" in args and not any(arg.startswith("--max-usd") for arg in args):
         return PASS, "", 0.0, ""
     ceiling, why = ceiling_of(args)
     if ceiling is None:
