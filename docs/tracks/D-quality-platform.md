@@ -102,6 +102,7 @@ Holds from the lead: no live Gemini call until the key is in (issue #12). No pha
   - `tests/fixtures/stream_invented.jsonl` is one full answer from invented passages, and `stream_invented_other.jsonl` holds clarify, not found and error, for X1.2. A test regenerates both and compares.
   - The pipeline is wired in as `app.state.pipeline`. Wiring C's pipeline with live services (B's retriever, the works table) comes with the mini library in D1.8. Until then `/v1/ask` answers 501.
 - 29 Nov, `support_check` has no thinking, on C's NEED for C2.1: 3 of 85 pilot checks spent all 150 tokens thinking and were cut off; the call log confirms it. Live check of Haiku's `{type: disabled}`: 0 thinking tokens, 4 out, 728 ms.
+- 29 Nov, D1.3 waits: session A holds the migration turn (#21, A1.1 lib schema). D1.3 takes the turn when #21 closes. Meanwhile D1.4.
 
 ### Decided without the lead
 
