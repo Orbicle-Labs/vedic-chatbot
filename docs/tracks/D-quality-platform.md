@@ -42,6 +42,14 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 
 ## Phase 2. Measuring and guarding (1 to 5 Dec)
 
+Added at PHASE-START 2 from the lead's decisions D-55 and D-56, and done first:
+
+- [x] **D2.8 `human-v0`.** The format and the loader for questions that people write without reading the passages first: language, question group, whether the library can answer it, and the expected mantras when the writer knows them. A held-out part that `vedic eval run` refuses unless a flag names it, with each use logged. A sheet and one page of instructions for the writers, outside Git. *Done when:* an invented sheet loads, the held-out part is refused without the flag, and the issue for the people's part is open with the label `to-l`.
+- [ ] **D2.9 `exact-v0`.** A set for the answers by code: references in the common styles, pasted mantra text, lists by deity, seer and metre, and where a word occurs. A command runs it with no model and no cost. Targets: a reference is parsed right 99% of the time, and pasted text finds its mantra first 95% of the time. What holds mantra text stays outside Git. *Done when:* the command runs the set on the full library and prints each kind's share against its target; the list kinds run when sessions A and C have built them.
+- [ ] **D2.10 `check-v0`.** Real answer points with their cited passages, some broken on purpose, and a command that reports how often C's support check passes the true ones and catches the broken ones (the mark is 90%). Outside Git. *Done when:* the builder and the command work on invented points; the paid part waits for a budget.
+- [ ] **D2.11 `EVALUATION.md` for D-55.** The three sets in section 2, the gate rule in section 5 (every gate on the full library, people read 40 answers), and the noise limit by set size. A shared file: HEADS-UP first, saved by name.
+- [ ] **D2.12 Measure D-56.** `smoke` before and after the setting "family: record", with the judge. Waits for a budget and for C's change on `main`.
+
 - [ ] **D2.1 Scholars' set and real questions loaded.** Judge compared with the scholars on at least 100 answers.
 - [ ] **D2.2 The theme, Sanskrit and unanswerable sets.** Session B needs `sanskrit100` by Wednesday 2 December for its test E4. Session X can draft it as task X6.1 if you ask.
 - [ ] **D2.3 CI gate.** Twenty recorded questions replayed with no paid call.
@@ -154,6 +162,24 @@ Holds from the lead: no live Gemini call until the key is in (issue #12). No pha
 
 PHASE-DONE 1 sent to Brain on 29 Nov. Ticked: D0.0, D0.1, D0.3, D1.1 to D1.4, D1.6, D1.8. Parked: D0.2 (#19), D1.5 (#45), D1.7 (#46).
 
+### Phase 2, started 29 Nov by PHASE-START 2 from Brain
+
+Plan, in this order:
+- D2.8 to D2.12, the lead's new tasks from D-55 and D-56.
+- The open item from Phase 1: dollars per question from the call log, so that the selector's call counts.
+- Then D2.1 to D2.7 as written.
+
+Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parked. So every paid run is parked. The two shared turns are a HEADS-UP before `EVALUATION.md`, and the migration turn if D2.5 needs a table.
+
+- 29 Nov, OK to C on the contracts turn #58 (`Route.LIST`). C's record adds `read_ids` (the passages the writer read, D-56), `dropped` per check, and for a list `list_kind`, `list_name`, `list_count`, the first 50 mantras and `list_sha` (a hash of the whole list in Veda and reference order), so `exact-v0` can check a whole list.
+- 29 Nov, D2.8 ticked:
+  - `vedic.evals.human` holds the sheet's columns, the loader and the set. Each question has its language, its group (C's route names and `list`), whether the library can answer it (`yes`, `no`, `unsure`) and the mantras the writer expects, read as keys by B's reference parser.
+  - The loader lists every problem by row and column and never prints a question.
+  - Code holds one question in five out, by a hash of its ID. `vedic eval run --set human-v0` leaves that part out. Only `--held-out human-v0` runs it, and each use is logged in `held_out_uses.jsonl` beside the set.
+  - `vedic eval human-pack` writes the blank sheet (h001 to h200) and `evals/human/INSTRUCTIONS.md` to `../vedic-local/evalsets/human-v0`. `vedic eval human-load` writes the set there.
+  - The runner scores a written question by the mantras its writer named, or their same-text twins from A's table. The record measures do not apply to it. The judge leaves a decline of an `unsure` question for a person.
+  - Tested on an invented sheet. The people's part is parked as #61: who writes the questions, who confirms the `check-v0` points, and who reads the 40 answers at a gate.
+
 ### Decided without the lead
 
 - `providers.gemini_paid_tier: false` in `config/app.yaml`, a new switch the lead sets to true once the Gemini key is on a paid tier. Reason: issue #12 holds live Gemini calls, and Google's free tier uses what it is sent. It sits in my own file and is easy to change.
@@ -166,6 +192,12 @@ PHASE-DONE 1 sent to Brain on 29 Nov. Ticked: D0.0, D0.1, D0.3, D1.1 to D1.4, D1
 - A text longer than 8,192 characters is refused before an embed call. Reason: the Gemini API truncates long input without saying so, and its `auto_truncate` is for Vertex only. Session B's pilot measures the real tokens per character.
 - `vedic eval` at `--max-usd 0` runs to the end when nothing in it can spend: `compare` reads files, an invented run calls no model, and a run in replay mode answers from recordings. A run that could spend prints its estimate and stops, as rule 4 says. Reason: the gate lets `--max-usd 0` through because it cannot spend, and these runs cannot. A paid run also watches the call log and stops after the question that takes it past its ceiling.
 - A live question is estimated at $0.03 and 30,000 tokens, above the two cents CLAUDE.md names, until the first smoke run on the mini library measures it.
+- D2.8, the held-out part of `human-v0`:
+  - It is one question in five, chosen by a hash of the question's ID, so adding rows never moves a question between parts.
+  - A run of the set without the flag leaves that part out and says so; it does not refuse the whole run.
+  - A second use is logged and printed, not refused, so a run that broke can be repeated. The log shows how often the part was used.
+- D2.8, the writers' page `evals/human/INSTRUCTIONS.md` is in Git, with a copy in the pack outside Git. Reason: it holds no library text, and a reviewed page cannot drift from the loader's columns. The filled sheet and the set stay outside Git.
+- D2.8, the question groups are C's route names plus `list`, so a run can set the route C chose beside the group the writer meant. `answerable` takes `unsure` too, because a person who has not read the passages cannot always know.
 
 ### Needs the lead
 
@@ -174,6 +206,7 @@ PHASE-DONE 1 sent to Brain on 29 Nov. Ticked: D0.0, D0.1, D0.3, D1.1 to D1.4, D1
 - #45: D1.5's 50 developer-marked answers need a live run, a budget of about $3 and an hour of each developer.
 - #46: D1.7's server needs a machine, access, logins and a backup place.
 - D1.6: the scholar pack is in `vedic-local/reports/d/scholar_pack`, for the lead to send to the society. Whether the society wants the page in Hindi too is the lead's call.
+- #61: who writes `human-v0` (100, then 200), who confirms the `check-v0` points, and who reads the 40 answers at a gate.
 
 ## Kickoff prompt
 

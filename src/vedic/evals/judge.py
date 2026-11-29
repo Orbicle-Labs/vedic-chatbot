@@ -80,7 +80,7 @@ class Case(BaseModel):
 
     qid: str
     question: str
-    answerable: bool = True
+    answerable: bool | None = True  # None: the set's writer was not sure
     decision: str | None = None
     sentences: tuple[Sentence, ...] = ()
 
@@ -104,14 +104,17 @@ class Marked(BaseModel):
 
 
 def needs_judge(case: Case) -> bool:
-    return case.answerable and case.has_answer
+    return case.answerable is not False and case.has_answer
 
 
 def label(case: Case, marks: Marks | None) -> str | None:
-    """The answer class. None: an answer that needs the judge has no marks yet."""
+    """The answer class. None: an answer that needs the judge has no marks yet, or a decline
+    of a question whose writer was not sure the library answers it, which a person labels."""
     if not case.has_answer:
+        if case.answerable is None:
+            return None
         return "declined_wrong" if case.answerable else "declined_right"
-    if not case.answerable:
+    if case.answerable is False:
         return "wrong"
     if marks is None:
         return None
