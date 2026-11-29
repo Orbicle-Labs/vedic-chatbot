@@ -526,7 +526,8 @@ def append_history(row: Mapping[str, Any], path: Path | None = None) -> None:
     target = path or HISTORY
     new = not target.exists() or target.stat().st_size == 0
     with target.open("a", encoding="utf-8", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=COLUMNS)
+        # "\n": evals/history.csv is in Git, and csv ends lines with "\r\n" by default (#86)
+        writer = csv.DictWriter(handle, fieldnames=COLUMNS, lineterminator="\n")
         if new:
             writer.writeheader()
         writer.writerow({column: _cell(row.get(column)) for column in COLUMNS})

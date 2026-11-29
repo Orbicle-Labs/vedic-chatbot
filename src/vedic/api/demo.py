@@ -176,13 +176,13 @@ async def invented_pipeline(
 
 def write_fixtures(main: Path = FIXTURE, other: Path = FIXTURE_OTHER) -> tuple[int, int]:
     lines = [client_event(e, REQUEST_ID).model_dump_json() for e in invented_events()]
-    main.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    main.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")  # in Git: "\n"
     rest: list[str] = []
     for name, events in other_endings().items():
         for event in events:
             dumped = client_event(event, REQUEST_ID).model_dump(mode="json")
             rest.append(json.dumps({"stream": name, **dumped}, ensure_ascii=False))
-    other.write_text("\n".join(rest) + "\n", encoding="utf-8")
+    other.write_text("\n".join(rest) + "\n", encoding="utf-8", newline="\n")
     return len(lines), len(rest)
 
 

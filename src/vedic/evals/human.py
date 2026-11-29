@@ -257,7 +257,8 @@ def write_set(questions: Sequence[HumanQuestion], path: Path | None = None) -> P
     target = path or questions_path()
     target.parent.mkdir(parents=True, exist_ok=True)
     lines = [q.model_dump_json() for q in questions]
-    target.write_text("".join(line + "\n" for line in lines), encoding="utf-8")
+    # "\n" on every system: a set such as sanskrit100 may be written into Git (#86)
+    target.write_text("".join(line + "\n" for line in lines), encoding="utf-8", newline="\n")
     return target
 
 
