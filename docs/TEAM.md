@@ -41,6 +41,7 @@ A session is ready when its "Session ready" task is ticked on `main`. Session L 
 | Keys, cost, the server, test numbers | Session D |
 | The web page, the review screen | Session X |
 | A rule, a hook, a setting, CI, where the work stands | Session L, the lead's tab |
-| Contracts, scope, the society, the scholars, bulk paid runs | The lead |
+| A change to the contracts | Every session it affects. The lead, if one of them objects |
+| Scope, the society, the scholars, bulk paid runs, a higher budget | The lead |
 
 In the same folder, ask by message. On the other laptop, ask with an issue that carries the session's label. What only the lead can answer is parked as an issue with the label `to-l`.
