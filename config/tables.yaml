@@ -14,6 +14,9 @@
 #   excluded        every other column, with the reason
 #   cell_rules      cells of a commentary column that are dropped, with the pattern and the reason
 #   exclude_reason  set when the whole work is left out
+#   twin            a Sanskrit work's Hindi work by the same author (A1.3: same author in the
+#                   file name, then the same Veda, then the closest file name)
+#   series          works that continue one another, read as one commentary, with series_order
 # A repeated column name carries a suffix: the second "Notes" is "Notes__2".
 
 mantra_columns:
@@ -98,6 +101,8 @@ works:
     files: [bhashyas/rigved/RigvedaBhashaBhashyaPanditHarishchandraVidyalankarHindi.xlsx]
     veda: rig
     lang: hi
+    series: rigveda-hindi
+    series_order: 4
     rows: 491
     commentary: [पदार्थ, भावार्थ]
     details: []
@@ -108,6 +113,8 @@ works:
     files: [bhashyas/rigved/RigvedaBhashyaAryamuniHindi.xlsx]
     veda: rig
     lang: hi
+    series: rigveda-hindi
+    series_order: 2
     rows: 2009
     commentary: [विषय, पदार्थ, भावार्थ]
     details: []
@@ -120,6 +127,8 @@ works:
     files: [bhashyas/rigved/RigvedaBhashyaBasedontheSanskritcommentaryofSwamiDayanandSaraswatiHindi.xlsx]
     veda: rig
     lang: hi
+    series: rigveda-hindi
+    series_order: 1
     rows: 5649
     commentary: [विषय, पदार्थ, भावार्थ]
     details: []
@@ -151,6 +160,7 @@ works:
     files: [bhashyas/rigved/RigvedaBhashyamAryamuniSanskrit.xlsx]
     veda: rig
     lang: sa
+    twin: RigvedaBhashyaAryamuniHindi
     rows: 2017
     commentary: [विषयः, पदार्थः, भावार्थः]
     details: []
@@ -163,6 +173,7 @@ works:
     files: [bhashyas/rigved/RigvedaBhashyamShivShankarSharmaSanskrit.xlsx]
     veda: rig
     lang: sa
+    twin: RigvedaBhashyaShivShankarSharmaHindi
     rows: 1225
     commentary: [विषयः, पदार्थः, टिप्पणीः]
     details: []
@@ -192,6 +203,7 @@ works:
     files: [bhashyas/rigved/RigvedaBhashyamSwamiBrahmamuniParivrajakSanskrit.xlsx]
     veda: rig
     lang: sa
+    twin: RigvedaBhashyaSwamiBrahmamuniParivrajakHindi
     rows: 1735
     commentary: [विषयः, पदार्थः]
     details: []
@@ -205,6 +217,7 @@ works:
     files: [bhashyas/rigved/RigvedaBhashyamSwamiDayanandSaraswatiSanskrit.xlsx]
     veda: rig
     lang: sa
+    twin: RigvedaBhashyaBasedontheSanskritcommentaryofSwamiDayanandSaraswatiHindi
     rows: 5649
     commentary: [विषयः, अन्वयः, पदार्थः, भावार्थः]
     details: []
@@ -237,6 +250,8 @@ works:
     files: [bhashyas/rigved/RigvedaBhashyaShivShankarSharmaHindi.xlsx]
     veda: rig
     lang: hi
+    series: rigveda-hindi
+    series_order: 3
     rows: 1225
     commentary: [विषय, पदार्थ, भावार्थ, टिप्पणी]
     details: []
@@ -248,6 +263,8 @@ works:
     files: [bhashyas/rigved/RigvedaBhashyaSwamiBrahmamuniParivrajakHindi.xlsx]
     veda: rig
     lang: hi
+    series: rigveda-hindi
+    series_order: 5
     rows: 1756
     commentary: [विषय, पदार्थ, भावार्थ, टिप्पणी]
     details: []
@@ -611,6 +628,7 @@ works:
     files: [bhashyas/samved/SamvedBhashyamAcharyaRamnathVedalankarSanskrit.xlsx]
     veda: sama
     lang: sa
+    twin: SamvedBhashyaAcharyaRamnathVedalankarHindi
     rows: 1875
     commentary: [विषयः, पदार्थः, भावार्थः, टिप्पणीः]
     details: []
@@ -687,6 +705,7 @@ works:
     files: [bhashyas/yajurved/DayanandYajurvedaBhashyaBhaskarPtSudarshandevAcharyaMASanskrit.xlsx]
     veda: yajur
     lang: sa
+    twin: DayanandYajurvedaBhashyaBhaskarPtSudarshandevAcharyaMAHindi
     rows: 764
     commentary: [विषयः, सपदार्थान्वयः, पदार्थः, भावार्थः, प्रमाणार्थ, भावार्थ पदार्थः]
     details: [विशेषः]
@@ -707,6 +726,7 @@ works:
     files: [bhashyas/yajurved/YajurvedaBhashyamSwamiDayanandSaraswatiSanskrit.xlsx]
     veda: yajur
     lang: sa
+    twin: YajurvedaBhashyaSwamiDayanandSaraswatiHindi
     rows: 1976
     commentary: [विषयः, अन्वयः, पदार्थः, भावार्थः]
     details: []
@@ -853,6 +873,7 @@ works:
     files: [bhashyas/atharvaved/AtharvavedaBhashyamPanditKshemkaranDasTrivediSanskrit.xlsx]
     veda: atharva
     lang: sa
+    twin: AtharvavedaBhashyaPanditKshemkaranDasTrivediHindi
     rows: 5977
     commentary: [टिप्पणीः]
     details: []
@@ -1086,6 +1107,7 @@ works:
       bhashyas/yajurved/RigvedadiBhashyaBhumikaSanskritSanskrit.xlsx]
     veda: multi
     lang: sa
+    twin: RigvedadiBhashyaBhumikaHindiHindi
     rows: 17
     commentary: [विषयः, व्याख्यानम्]
     details: []

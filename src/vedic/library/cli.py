@@ -7,10 +7,14 @@ Rules only. No model calls and no paid runs in this group.
 
 from __future__ import annotations
 
+from typing import Annotated, Literal
+
 import typer
 
 from vedic.core.config import get_settings
 from vedic.core.database import get_engine
+from vedic.library.build import fingerprint as fingerprint_of
+from vedic.library.build import run_passages
 from vedic.library.ingest import Scope, run_ingest
 from vedic.library.tables import load_tables
 
@@ -29,3 +33,47 @@ def ingest() -> None:
     summary = run_ingest(get_settings().data_dir, load_tables(), get_engine(), Scope.from_config())
     for line in summary.lines():
         typer.echo(line)
+
+
+@app.command()
+def passages() -> None:
+    """Cut every stored record into passages of about 500 characters. A second run changes
+    nothing and keeps every passage ID. Prints counts only."""
+    counts = run_passages(get_engine(), Scope.from_config().searched_languages)
+    typer.echo(
+        f"passages {counts['passages']:,} from {counts['records']:,} records, "
+        f"{counts['searched']:,} searched; {counts['records_changed']:,} records changed, "
+        f"{counts['passages_removed']:,} passages removed"
+    )
+
+
+def _library(scope: str) -> Literal["full", "mini"]:
+    if scope not in ("full", "mini"):
+        raise typer.BadParameter("scope is full or mini")
+    return "mini" if scope == "mini" else "full"
+
+
+@app.command()
+def build(
+    scope: Annotated[str, typer.Option(help="full: the whole export. mini: the C2 test corpus.")],
+) -> None:
+    """Build the library from the Excel export: ingest, then passages, then the fingerprint.
+    Mini stores only the mini-library mantras' Hindi, Sanskrit and English records."""
+    library = _library(scope)
+    search_scope = Scope.from_config()
+    summary = run_ingest(
+        get_settings().data_dir, load_tables(), get_engine(), search_scope, library
+    )
+    for line in summary.lines():
+        typer.echo(line)
+    passages()
+    typer.echo(fingerprint_of(get_engine(), library))
+
+
+@app.command()
+def fingerprint(
+    scope: Annotated[str, typer.Option(help="full or mini")] = "full",
+) -> None:
+    """Print one line made from every passage ID of the library. Two laptops with the same
+    line hold the same passages."""
+    typer.echo(fingerprint_of(get_engine(), _library(scope)))

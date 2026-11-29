@@ -1,0 +1,21 @@
+{
+  "type": "object",
+  "properties": {
+    "picks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "n": { "type": "integer" },
+          "label": { "enum": ["answers", "supports", "related"] }
+        },
+        "required": ["n", "label"],
+        "additionalProperties": false
+      }
+    },
+    "can_answer": { "type": "boolean" },
+    "missing": { "type": ["string", "null"] }
+  },
+  "required": ["picks", "can_answer", "missing"],
+  "additionalProperties": false
+}

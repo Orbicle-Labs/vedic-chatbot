@@ -13,7 +13,10 @@ from vedic.library.ingest import (
     Scope,
     check_files,
     display_title,
+    issue_rows,
+    keep_for_mini,
     mantra_rows,
+    mantra_table_issues,
     record_rows,
     with_groups,
     work_row,
@@ -214,3 +217,75 @@ def test_the_export_must_hold_exactly_the_files_of_the_map() -> None:
         check_files([*mantra, good, stray], tables)
     with pytest.raises(ValueError, match="mantra tables"):
         check_files([good], tables)
+
+
+def test_a_work_row_carries_its_twin_and_series() -> None:
+    work = _tables(twin=None, series="river", series_order=1).works["RiverNotesHindi"]
+    row = work_row(
+        work, _work_sheet(("1/1/1", "क", "")), "0" * 64, Scope(frozenset({"hi"}), frozenset())
+    )
+    assert (row["twin_work_id"], row["series_id"], row["series_order"]) == (None, "river", 1)
+
+
+def _issues(
+    work: Work, rows: list[tuple[str, str, str]], mantras: set[str]
+) -> list[dict[str, Any]]:
+    sheet = _work_sheet(*rows)
+    return issue_rows(work, sheet, record_rows(work, sheet, mantras), mantras)
+
+
+def test_issues_follow_c2s_rules_for_references() -> None:
+    work = _tables().works["RiverNotesHindi"]
+    rows = [("not a ref", "क", ""), ("9/9/9", "ख", ""), ("1/1/1", "ग", ""), ("1/1/1", "घ", "")]
+    found = sorted((i["kind"], i["excel_row"]) for i in _issues(work, rows, {"rig/1/1/1"}))
+    assert found == [
+        ("duplicate_reference_in_work", 4),
+        ("duplicate_reference_in_work", 5),
+        ("unreadable_reference", 2),
+        ("verse_missing", 3),
+    ]
+
+
+def test_an_anthology_row_in_two_vedas_is_an_unclear_veda_issue() -> None:
+    work = _tables(veda="multi").works["RiverNotesHindi"]
+    [issue] = _issues(work, [("1/1/1", "क", "")], {"rig/1/1/1", "atharva/1/1/1"})
+    assert issue["kind"] == "unclear_veda"
+    assert issue["record_id"] == "RiverNotesHindi|row/2|1"
+    assert "rig and atharva" in issue["detail"]
+
+
+def test_a_cell_of_excels_maximum_length_is_an_issue() -> None:
+    work = _tables().works["RiverNotesHindi"]
+    [issue] = _issues(work, [("1/1/1", "क" * 32_767, "")], {"rig/1/1/1"})
+    assert (issue["kind"], issue["column_name"]) == ("cell_cut_at_32767", "Meaning")
+
+
+def test_a_filler_only_row_is_an_issue_with_no_column() -> None:
+    work = _tables().works["RiverNotesHindi"]
+    [issue] = _issues(work, [("1/1/1", "missing", "")], {"rig/1/1/1"})
+    assert (issue["kind"], issue["column_name"]) == ("filler_only", None)
+    assert issue["record_id"] == "RiverNotesHindi|rig/1/1/1|1"
+
+
+def test_a_clean_row_has_no_issue() -> None:
+    work = _tables().works["RiverNotesHindi"]
+    assert _issues(work, [("1/1/1", "क", "ख")], {"rig/1/1/1"}) == []
+
+
+def test_the_two_yajurveda_rows_that_c2_flagged_are_mantra_table_issues() -> None:
+    sheet = _mantra_sheet(("25/46", "क"), ("25/47", "ख"), ("25/48", "ग"))
+    found = mantra_table_issues("yajur", sheet, _tables())
+    assert [(i["kind"], i["mantra_table"], i["work_id"], i["excel_row"]) for i in found] == [
+        ("yajurveda_extra_row", "yajur", None, 3),
+        ("yajurveda_extra_row", "yajur", None, 4),
+    ]
+    assert mantra_table_issues("rig", sheet, _tables()) == []
+
+
+def test_the_mini_library_keeps_listed_mantras_in_searched_works_only() -> None:
+    mini = frozenset({"rig/1/1/1"})
+    searched, unsearched = {"searched": True}, {"searched": False}
+    assert keep_for_mini({"mantra_id": "rig/1/1/1"}, searched, mini)
+    assert not keep_for_mini({"mantra_id": "rig/1/1/2"}, searched, mini)
+    assert not keep_for_mini({"mantra_id": "rig/1/1/1"}, unsearched, mini)
+    assert not keep_for_mini({"mantra_id": None}, searched, mini)
