@@ -24,7 +24,7 @@ import structlog
 from pydantic import BaseModel, ConfigDict
 
 from vedic.contracts.models import Candidate, Passage, Selection, Understanding
-from vedic.llm import BadOutput, Refused, complete_structured
+from vedic.llm import BadOutput, CallEnded, complete_structured
 from vedic.search.embed import passage_title
 
 log = structlog.get_logger("vedic.search")
@@ -96,7 +96,7 @@ class HaikuSelector:
         user = user_message(understanding.standalone_question, passages)
         try:
             out = (await complete_structured("select", PROMPT, user, SelectOut)).value
-        except (BadOutput, Refused) as error:
+        except (BadOutput, CallEnded) as error:  # CallEnded: refused or cut off (#81)
             log.warning("selector_fallback", error=type(error).__name__, pool=len(passages))
             ids = [passage.passage_id for passage in passages[:MAX_PICKS]]
             return Selection(passage_ids=ids, can_answer=True, missing=None)

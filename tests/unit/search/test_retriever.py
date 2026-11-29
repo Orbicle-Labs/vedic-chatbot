@@ -93,8 +93,13 @@ def retrieve(arms: Sequence[object], settings: RetrieverSettings = SETTINGS) -> 
 
 def test_the_settings_come_from_the_enabled_arms_of_the_pipeline() -> None:
     settings = RetrieverSettings.from_pipeline()
-    assert settings.weights == {"exact_mantra": 2.0, "kw_passage": 1.0, "dense_passage": 1.0}
-    assert settings.k == {"exact_mantra": 10, "kw_passage": 50, "dense_passage": 50}
+    assert settings.weights == {
+        "exact_mantra": 2.0,
+        "kw_passage": 1.0,
+        "dense_passage": 1.0,
+        "kw_roman": 1.0,  # kept by experiment E5
+    }
+    assert settings.k == {"exact_mantra": 10, "kw_passage": 50, "dense_passage": 50, "kw_roman": 30}
     assert (settings.rrf_k, settings.top_mantras, settings.max_passages) == (60, 12, 80)
 
 
