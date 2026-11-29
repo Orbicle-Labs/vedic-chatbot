@@ -1,0 +1,88 @@
+"""The event stream of POST /v1/ask: one server-sent event per pipeline event (ARCHITECTURE 6.5).
+
+    event: sentence
+    data: {"sentence": {...}}
+
+The page sees six kinds, and only what this module lets through:
+
+    stage       the contracts' StageEvent: stage name, start or done, a message key
+    clarify     a question and its choices
+    sentence    one checked sentence with its citations
+    references  the references code built, the related mantras, and the number of each
+                cited passage, so the page puts the marker [n] after a sentence
+    done        request_id, decision, language, approved_answer_id and fixed_text (the fixed
+                reply code chose for not found, out of scope, blocked or partial). Nothing else
+    error       request_id and the safe text code chose, or else a safe message key. Never
+                the error's text
+
+The pipeline's audit record rides on its `done` and `error` events and never leaves the server.
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict
+
+Kind = Literal["stage", "clarify", "sentence", "references", "done", "error"]
+SAFE_ERROR_KEY = "error.generic"
+
+
+class ClientEvent(BaseModel):
+    """What the page receives. Also the line format of tests/fixtures/stream_invented.jsonl."""
+
+    model_config = ConfigDict(frozen=True)
+
+    event: Kind
+    data: dict[str, Any]
+
+
+def _dump(value: Any) -> Any:
+    return value.model_dump(mode="json") if isinstance(value, BaseModel) else value
+
+
+def client_event(event: Any, request_id: str) -> ClientEvent:
+    """Turn one pipeline event into what the page may see."""
+    kind = getattr(event, "kind", None)
+    if kind == "stage":
+        data = _dump(event.stage)
+    elif kind == "clarify":
+        data = _dump(event.clarify)
+    elif kind == "sentence":
+        data = {"sentence": _dump(event.sentence)}
+    elif kind == "references":
+        data = {
+            "references": [_dump(reference) for reference in event.references],
+            "related": [_dump(reference) for reference in event.related],
+            "reference_numbers": dict(event.reference_numbers),
+        }
+    elif kind == "done":
+        answer = event.answer
+        decision = event.decision or (answer.decision if answer is not None else None)
+        data = {
+            "request_id": request_id,
+            "decision": str(decision) if decision is not None else None,
+            "language": answer.language if answer is not None else None,
+            "approved_answer_id": answer.approved_answer_id if answer is not None else None,
+            "fixed_text": event.fixed_text,
+        }
+    elif kind == "error":
+        fixed = getattr(event, "fixed_text", None)
+        data = {"request_id": request_id, "fixed_text": fixed}
+        if fixed is None:
+            data["message_key"] = SAFE_ERROR_KEY
+    else:
+        raise ValueError(f"unknown pipeline event kind {kind!r}")
+    return ClientEvent(event=kind, data=data)
+
+
+def safe_error(request_id: str) -> ClientEvent:
+    """The API's own guard, for an error the pipeline did not catch."""
+    data = {"request_id": request_id, "fixed_text": None, "message_key": SAFE_ERROR_KEY}
+    return ClientEvent(event="error", data=data)
+
+
+def sse(event: ClientEvent) -> str:
+    """One server-sent event. JSON keeps the text on one line."""
+    return f"event: {event.event}\ndata: {json.dumps(event.data, ensure_ascii=False)}\n\n"

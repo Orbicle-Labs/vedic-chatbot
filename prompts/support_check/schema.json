@@ -1,0 +1,16 @@
+{
+  "type": "object",
+  "properties": {
+    "verdict": {
+      "enum": [
+        "supported",
+        "partly",
+        "not_supported"
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "verdict"
+  ]
+}
