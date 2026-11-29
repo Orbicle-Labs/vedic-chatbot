@@ -155,6 +155,14 @@ named B.
   - Minutes later the lead's D-60 (#83) stopped every paid run on this laptop. The gateway cannot cancel a batch, so this one runs to its end once. Reported on #83.
   - A fetches it at `--max-usd 0`: a run with nothing to send now fetches and cannot spend.
   - From now on A1.7's bulk run and A2.4's cards go to session D by `to-d` issues, after the code has landed.
+- **A1.7 pilot result (#38).** Fetched at `--max-usd 0`.
+  - Real cost $0.6934; the estimate was $0.3296.
+  - 2,000 of 2,000 replies ended normally; the longest was 4,021 characters.
+  - 10,399 sets: quote check 0.990, term check 0.965, both 0.956.
+  - The output assumption was 2.7 times too low and is corrected (b620a45).
+  - The bulk estimate is now $102.54 for 298,822 passages, above the $95 limit.
+  - Parked on #38 for the lead's yes and the `max_tokens` question. Then a `to-d` issue for session D, and a person copies the pilot's files to the Answer laptop so they are not paid for again.
+  - The landing is parked on #86. Session A's run of D's `exact-build` rewrote D's references file with CRLF endings, and only a person may restore it. Session A does not run D's commands that write into the repo again.
 - **A2.6 started.** `commentaries_for`, `twin_passages` and `series_for` in `vedic.db.lib_read`, for B's pool (B2.3) and C. `tests/integration/library/test_graph_data.py` checks them on the full library. `same_text_mantras` and `coverage_by_work` exist since A1.5. `mantras_for_topics` waits for the topics (A2.3 to A2.5).
 
 ### Decided without the lead
@@ -177,6 +185,6 @@ named B.
 
 ### Needs the lead
 
-- #38: the sets pilot (a budget), the bulk run (the lead's yes), and the daily cap against the worst case of a batch. A1.7 is parked on it.
+- #38: the pilot ran and is reported. Two points wait: the bulk run's yes ($102.54, above the $95 limit) and `max_tokens` for the role `sets` (session D's `config/models.yaml`). A1.7 is parked on it. The bulk run goes to session D (D-60).
 - #37 (to C): review of the new prompt `prompts/sets/v1.md`. C said OK, with one suggestion: `SetsOutput` carries a comment instead of its docstring, so no `description` goes to the model. Session A makes it when the hold lifts, before the pilot, and closes #37 then.
 - The local Postgres restarted itself once during an ingest (12:43 UTC). B saw 0.1 GB of 7.7 GB memory free right after; memory pressure on this laptop is the likely cause. A full ingest and passage build fit, but nothing else heavy should run beside them.
