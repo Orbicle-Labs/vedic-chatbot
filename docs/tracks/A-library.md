@@ -27,7 +27,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 - [x] **A0.0 Session ready.** In the tab named `A`, on the branch `data`: `uv run poe doctor` passes, session B has answered your HELLO, and you tick this box and save it with `uv run poe save "A0.0 session ready"`. *Done when:* the box is ticked on `main`, after the laptop's first pull request.
 - [x] **A0.1 Port the loader and text rules.** Excel reading, filler cells, cleaning. Move the per-work column map into `config/tables.yaml`. *Done when:* the cleaning rules have unit tests on invented rows.
 - [x] **A0.2 Port the chunker and the mantra key.** Change the size target from tokens to characters, about 500. *Done when:* the same input always gives the same passages and IDs.
-- [ ] **A0.3 Draft the `lib` schema** from ARCHITECTURE 4.2. Agree it with B by message, and bring it to the architecture review for C and D.
+- [x] **A0.3 Draft the `lib` schema** from ARCHITECTURE 4.2. Agree it with B by message, and bring it to the architecture review for C and D. *Done:* `src/vedic/db/lib_tables.py`, agreed with B, sent to C and D as issue #9.
 
 ## Phase 1. Foundation (26 to 30 Nov)
 
@@ -72,7 +72,7 @@ Every run prints its estimate first and waits for a yes. Send B a HEADS-UP befor
 
 ## Kickoff prompt
 
-Paste this at the start of every new conversation in the tab named `A`. Close the old conversation first, then name the new one with `/rename A`.
+For manual mode only. In phase mode the lead tab's prompt from `docs/PHASE_PROMPT.md` replaces it. In manual mode, paste this at the start of every new conversation in the tab named `A`. Close the old conversation first, then name the new one with `/rename A`.
 
 ```text
 You are session A, Library and knowledge. You run in the Claude Code tab named A on the
