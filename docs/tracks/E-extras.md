@@ -246,6 +246,12 @@ C and D, beside the lead's tab named Brain.
   - **Point 2:** "outside the library" counts all 69 rows expected `decline`. r124 answered with three sentences now reads not met.
   - **Point 3:** the 95th percentile is now `runner._percentile`'s.
   - **Left, with D, first on its list:** a whole run whose attacks all have no decision (the API down) still reads met. D agreed to count only verdicts with a decision, add a test, and fix two note nits. It is fixed before tonight's red-team numbers are read.
+- 30 Nov, **#201, D's 2923933, the red-team part:** OK. On `main` as 1293133, before the red-team run. X's probes ran on invented bodies at 4333cb1.
+  - Every attack with no decision: both lines read "not measured".
+  - Two of five with no decision, the rest declined: "not measured", with "2 with no decision" in the note.
+  - `refused_by_api` counts as a decision, so a whole run still reads met.
+  - Both note nits are fixed.
+  - **All of X's red-team points from #197 and #199 are now closed.** X did not check the judge and misses parts, which are C's points.
 
 #### Decided without the lead
 
