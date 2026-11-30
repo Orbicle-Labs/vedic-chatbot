@@ -43,6 +43,7 @@ from vedic.api.stream import client_event, safe_error, sse
 from vedic.guard.admin import FailedAttempts
 from vedic.guard.limits import Limits, RateLimiter
 from vedic.guard.modes import Mode, ModeReader
+from vedic.ops.approved import DbApprovedStore
 from vedic.ops.audit import add_feedback, record_question
 
 log = structlog.get_logger("vedic.api")
@@ -71,10 +72,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     scope = os.environ.get(wiring.SCOPE_ENV, "").strip()
     if scope and app.state.pipeline is None:
         # The committee's approved answers are served too (D2.5); measured runs never use them.
-        from vedic.ops.approved import DbApprovedStore
-
+        # One store for the pipeline and the review routes, which clear its cache on a decision.
         app.state.pipeline = await wiring.live_pipeline(
-            wiring.scope_from(scope), approved=DbApprovedStore()
+            wiring.scope_from(scope), approved=app.state.approved_store
         )
         log.info("pipeline_wired", scope=scope)
     yield
@@ -93,6 +93,7 @@ app.state.feedback = add_feedback
 app.state.audit = record_question
 # The review API and the page of numbers (D2.5, X4.1), behind the admin tokens
 app.state.review = review.Review()
+app.state.approved_store = DbApprovedStore()
 app.state.admin_attempts = FailedAttempts()
 app.include_router(review.router)
 

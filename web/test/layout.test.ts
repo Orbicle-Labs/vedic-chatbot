@@ -69,6 +69,21 @@ test('the page keeps a 16px gutter and lets long words break', () => {
   assert.ok((CSS.match(/overflow-wrap:\s*anywhere/g) ?? []).length >= 2);
 });
 
+test('no focus ring is ever hidden, and the chart and the tables draw one of their own', () => {
+  for (const css of [CSS, ADMIN_CSS]) {
+    assert.doesNotMatch(css, /outline:\s*(none|0)\s*;/);
+  }
+  assert.match(ADMIN_CSS, /\.chart:focus-visible,\s*\.table-wrap:focus-visible\s*\{[^}]*outline:\s*2px solid/);
+});
+
+test('a source marker is a 24px target for a finger, and the line it sits in keeps its height', () => {
+  const after = /\.marker::after\s*\{([^}]*)\}/.exec(CSS)?.[1] ?? '';
+  assert.match(after, /position:\s*absolute/);
+  assert.match(after, /min-width:\s*1\.5rem/);
+  assert.match(after, /min-height:\s*1\.5rem/);
+  assert.match(CSS, /\.marker\s*\{[^}]*position:\s*relative/);
+});
+
 test('the side panel for references appears only on wide screens', () => {
   const narrow = narrowRules(CSS);
   assert.doesNotMatch(narrow, /grid-template-columns/);

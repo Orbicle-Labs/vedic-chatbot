@@ -1,10 +1,15 @@
 // X2.1: list draft and reported answers (and the approved and retired ones), read one with its
 // sources, approve it, retire it. The answer is drawn with the chat page's own answer card.
+//
+// For the keyboard: whatever replaces the control just used takes the focus. Opening an item
+// focuses its question, Back focuses the item again (or the list's kind, if the item left the
+// list), "Load more" focuses the first new item, and an action focuses what it says.
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 
 import { AnswerCard } from '../components/AnswerCard.tsx';
+import { langTag } from '../strings.ts';
 import { approveItem, getItem, listItems, retireItem } from './api.ts';
 import type { Result } from './api.ts';
 import { MAX_NOTE_CHARS, actionsFor, canSubmit, itemToView, numberedPassages } from './review.ts';
@@ -27,6 +32,10 @@ export function ReviewScreen({ token, onUnauthorized }: Props) {
   const [problem, setProblem] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [version, setVersion] = useState(0); // bumped after an action, to reload the list
+  const buttons = useRef(new Map<string, HTMLButtonElement>());
+  const pressedKind = useRef<HTMLButtonElement | null>(null);
+  const focusId = useRef<string | null>(null); // the item to focus once the list is drawn again
+  const focusIndex = useRef<number | null>(null); // the first item of a page just loaded
 
   const failed = (key: string) => (key === 'admin.unauthorized' ? onUnauthorized() : setProblem(key));
 
@@ -51,12 +60,27 @@ export function ReviewScreen({ token, onUnauthorized }: Props) {
     };
   }, [token, kind, version]); // reload on another kind, and after an action
 
+  useEffect(() => {
+    if (selected !== null) return;
+    if (focusId.current !== null) {
+      const button = buttons.current.get(focusId.current) ?? pressedKind.current;
+      focusId.current = null;
+      button?.focus();
+    } else if (focusIndex.current !== null) {
+      const first = items[focusIndex.current];
+      focusIndex.current = null;
+      if (first !== undefined) buttons.current.get(first.id)?.focus();
+    }
+  });
+
   const more = async () => {
-    if (cursor === null) return;
+    if (cursor === null || loading) return;
+    const start = items.length;
     setLoading(true);
     const result = await listItems(token, kind, cursor);
     setLoading(false);
     if (result.ok) {
+      focusIndex.current = start;
       setItems((now) => [...now, ...result.data.items]);
       setCursor(result.data.next_cursor);
     } else {
@@ -69,7 +93,10 @@ export function ReviewScreen({ token, onUnauthorized }: Props) {
       <ItemPanel
         token={token}
         id={selected}
-        onBack={() => setSelected(null)}
+        onBack={() => {
+          focusId.current = selected;
+          setSelected(null);
+        }}
         onChanged={() => setVersion((v) => v + 1)}
         onUnauthorized={onUnauthorized}
       />
@@ -77,9 +104,15 @@ export function ReviewScreen({ token, onUnauthorized }: Props) {
   }
   return (
     <section className="review">
-      <div className="kinds" role="tablist">
+      <div className="kinds" role="group" aria-label={at('admin.lists')}>
         {ITEM_KINDS.map((name) => (
-          <button type="button" role="tab" key={name} aria-selected={kind === name} onClick={() => setKind(name)}>
+          <button
+            type="button"
+            key={name}
+            aria-pressed={kind === name}
+            ref={kind === name ? pressedKind : undefined}
+            onClick={() => setKind(name)}
+          >
             {at(`admin.kind.${name}`)}
           </button>
         ))}
@@ -93,8 +126,18 @@ export function ReviewScreen({ token, onUnauthorized }: Props) {
       <ul className="items">
         {items.map((item) => (
           <li key={item.id}>
-            <button type="button" className="item" onClick={() => setSelected(item.id)}>
-              <span className="item-question">{item.question}</span>
+            <button
+              type="button"
+              className="item"
+              ref={(element) => {
+                if (element === null) buttons.current.delete(item.id);
+                else buttons.current.set(item.id, element);
+              }}
+              onClick={() => setSelected(item.id)}
+            >
+              <span className="item-question" lang={langTag(item.language)}>
+                {item.question}
+              </span>
               <span className="item-meta">
                 {moment(item.created_at)}
                 {item.language !== null && ` · ${item.language}`}
@@ -106,8 +149,9 @@ export function ReviewScreen({ token, onUnauthorized }: Props) {
         ))}
       </ul>
       {loading && <p className="hint">{at('admin.loading')}</p>}
-      {cursor !== null && !loading && (
-        <button type="button" className="link" onClick={() => void more()}>
+      {cursor !== null && (
+        // Stays in place while a page loads, so the keyboard focus is not lost.
+        <button type="button" className="link" aria-disabled={loading} onClick={() => void more()}>
           {at('admin.more')}
         </button>
       )}
@@ -128,6 +172,8 @@ function ItemPanel({ token, id, onBack, onChanged, onUnauthorized }: PanelProps)
   const [item, setItem] = useState<ItemDetail | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
+  const problemLine = useRef<HTMLParagraphElement | null>(null);
+  const focusProblem = useRef(false);
 
   useEffect(() => {
     let live = true;
@@ -142,6 +188,13 @@ function ItemPanel({ token, id, onBack, onChanged, onUnauthorized }: PanelProps)
     };
   }, [token, id, onUnauthorized]);
 
+  useEffect(() => {
+    if (focusProblem.current) {
+      focusProblem.current = false;
+      problemLine.current?.focus();
+    }
+  });
+
   const acted = (result: Result<ItemDetail>, action: 'approved' | 'retired') => {
     if (result.ok) {
       setItem(result.data);
@@ -151,6 +204,7 @@ function ItemPanel({ token, id, onBack, onChanged, onUnauthorized }: PanelProps)
     } else if (result.key === 'admin.unauthorized') {
       onUnauthorized();
     } else {
+      focusProblem.current = true;
       setProblem(result.key);
     }
   };
@@ -161,7 +215,7 @@ function ItemPanel({ token, id, onBack, onChanged, onUnauthorized }: PanelProps)
         {at('admin.back')}
       </button>
       {problem !== null && (
-        <p className="problem" role="alert">
+        <p className="problem" role="alert" tabIndex={-1} ref={problemLine}>
           {at(problem)}
         </p>
       )}
@@ -190,11 +244,23 @@ interface BodyProps {
 export function ItemBody({ item, saved, onApprove, onRetire }: BodyProps) {
   const at = useAt();
   const code = useCode();
+  const heading = useRef<HTMLHeadingElement | null>(null);
+  const savedLine = useRef<HTMLParagraphElement | null>(null);
   const allowed = actionsFor(item.status);
   const hasAnswer = item.sentences.length > 0;
+
+  useEffect(() => {
+    heading.current?.focus(); // the item was just opened from the list
+  }, []);
+  useEffect(() => {
+    if (saved !== null) savedLine.current?.focus(); // the action's form may be gone now
+  }, [saved]);
+
   return (
     <article>
-      <h2 className="item-title">{item.question}</h2>
+      <h2 className="item-title" tabIndex={-1} ref={heading} lang={langTag(item.language)}>
+        {item.question}
+      </h2>
       <p className="item-meta">
         <span className={`status status-${item.status}`}>{at(`admin.status.${item.status}`)}</span>{' '}
         {at('admin.asked', { at: moment(item.created_at) })}
@@ -202,7 +268,7 @@ export function ItemBody({ item, saved, onApprove, onRetire }: BodyProps) {
         {item.decision !== null && ` · ${code(item.decision)}`}
       </p>
       {saved !== null && (
-        <p className="saved" role="status">
+        <p className="saved" role="status" tabIndex={-1} ref={savedLine}>
           {at(saved)}
         </p>
       )}
@@ -210,7 +276,17 @@ export function ItemBody({ item, saved, onApprove, onRetire }: BodyProps) {
       {hasAnswer ? (
         <AnswerCard view={itemToView(item)} onAsk={() => {}} onRetry={() => {}} />
       ) : (
-        <p className="hint">{at('admin.no_shown_answer')}</p>
+        <>
+          {typeof item.fixed_text === 'string' && item.fixed_text !== '' && (
+            <figure className="fixed-reply">
+              <figcaption>{at('admin.fixed_reply')}</figcaption>
+              <blockquote className="fixed" lang={langTag(item.language)}>
+                {item.fixed_text}
+              </blockquote>
+            </figure>
+          )}
+          <p className="hint">{at('admin.no_shown_answer')}</p>
+        </>
       )}
       {item.passages.length > 0 && (
         <section className="sources">

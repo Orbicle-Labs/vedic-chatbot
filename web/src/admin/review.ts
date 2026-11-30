@@ -87,3 +87,23 @@ export function summarise(numbers: Numbers): NumbersSummary {
     maxUsd: Math.max(0, ...numbers.per_day.map((day) => day.usd)),
   };
 }
+
+/** The chart's day after a key, for the keyboard: Left and Right move one day, Home and End go
+ *  to the first and the last. The first arrow from no day lands on the last, the newest. Null
+ *  for any other key, or when there is no day, so the key keeps its usual meaning. */
+export function stepDay(active: number | null, key: string, count: number): number | null {
+  if (count <= 0) return null;
+  const last = count - 1;
+  switch (key) {
+    case 'ArrowLeft':
+      return active === null ? last : Math.max(0, active - 1);
+    case 'ArrowRight':
+      return active === null ? last : Math.min(last, active + 1);
+    case 'Home':
+      return 0;
+    case 'End':
+      return last;
+    default:
+      return null;
+  }
+}

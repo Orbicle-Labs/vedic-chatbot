@@ -60,4 +60,21 @@ Four of the ten were declined on mini, which holds 1,012 mantras. Session D's `s
 - That embedding waits for the understand step, because it embeds the forms understand writes. Its first form, the question as typed, is known at once, so it could be embedded while understand runs (1.8 s) and the vector be ready when search starts. The Hindi and English forms would follow, or be embedded together with it. The arm is session B's; C would pass the question in as soon as it arrives. Told B.
 - Every other stage is where it was, so the conclusions above still hold for them.
 
+## Measured a third time, with the embedding started early (B3.3, #156)
+
+The same ten questions on mini after B's `retriever.prepare` and `embedding.query_forms: typed`. Session C's understand step starts the typed question's embedding just before its model call (8c62fb9).
+
+| Stage | Dense arm | Dense arm, embedding started early |
+|---|---|---|
+| Understand | 1.79 s | 2.12 s |
+| **Search** | **0.98 s** | **0.05 s** (0.04 to 0.23) |
+| Select | 1.84 s | 1.69 s |
+| Write, to the first sentence | 1.98 s | 1.76 s |
+| Support check, until shown | 1.57 s | 2.07 s |
+| **First sentence shown** | **8.48 s** (6 answers) | **7.95 s** (8 answers, 7.38 to 10.47) |
+
+- **The embedding is ready when search starts:** search is back to its keyword-only time.
+- The first sentence gained 0.5 s and not the whole 0.9 s, because understand and the support check ran slower in this run. Both are model calls that vary from run to run, and neither changed in code. With ten questions, a few tenths of a second is within the noise.
+- About 7.5 to 8 s is now the floor of this design, with four model calls in a row. Meeting 6 s at the median would need a faster selector, or a lead's decision.
+
 To measure again: session C keeps the script outside Git. It needs the library in Postgres, the keyword index, the scope's vectors in Qdrant and ten single questions.

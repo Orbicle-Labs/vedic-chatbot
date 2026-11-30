@@ -520,4 +520,23 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - a theme question, whose deep path searches its sub-questions instead.
     Each costs one Gemini embedding of one short text, a small fraction of a cent, to save up to about 0.9 s on every question that searches.
   - A retriever without `prepare`, such as a test fake or B's code before the sync, prefetches nothing. The third measure follows Brain's word that B's landing is synced.
+- **C4.1, a third measure, with the embedding started early** (B3.3, after the sync of #163). The ten questions on mini: search 0.05 s against 0.98 s, and the first sentence at 7.95 s against 8.48 s. The rest of the gap to 6 s is in the understand step and the support check. The file holds all three tables; posted on #156.
+- **#165 cross-checked** (D2.5, the approved store): OK.
+  - The exact match keys the typed question and never a follow-up; the usual match is cosine over the standalone question.
+  - The stored shown answer is folded from the page's own events, and the admin tokens hold all four of C's points.
+  - Notes: `nearest` caches approved rows for 60 s, so `retire` should clear it (D takes it, `store.forget()`); an approved deep answer is served without its part headings (C's, if the committee approves deep answers).
+- **The approved path checked end to end, live,** with D's store (D2.5) and an invented approved answer, retired after:
+  - the exact question, and the same words in another case and spacing: served by the exact match;
+  - a rephrasing: served by the usual match (embedding, then the strict check);
+  - a different question: the normal path;
+  - past the cap (`may_pay=False`): the exact match only.
+  - A first try with a question worded as a test was routed `out_of_scope` by the understand step, so it never reached the approved step. That is right for such a question.
+  - **An idea for later, not built:** in normal mode the exact match could run before the understand step's model call, keyed with the reply language by code. A repeated question would then skip that call (about 1.8 s and a Haiku call), and the approved answer would still be the one approved for those exact words.
 
+- **D-64, built: the exact approved match before the understand step's model call** (Brain's decision, written in `docs/DECISIONS.md`; the lead can reverse it).
+  - In normal mode, for a question with no earlier turn, after code's own routes (small talk, a question that is only references, a list), the store's `exact` is read with the typed question's key and code's `reply_language`. No model call, no `retriever.prepare`.
+  - A hit is served as approved. Its record says `approved_by` `exact_before_understand`, no route, no call IDs, and the stage `approved_exact` in place of `understand`.
+  - A miss falls through to the normal path. The exact match after understand runs again only when the model reads another language, so a language miss loses nothing.
+  - Two differences from the later match, each with a test (`tests/unit/answer/test_early_exact.py`): the approved answer is served even where the model would route the question `out_of_scope` or `clarify`, and a language miss falls through and is served after understand.
+  - The reference and list finders are read once per question, shared by the early match and the understand step.
+  - D: nothing in its store changes (ANSWER).

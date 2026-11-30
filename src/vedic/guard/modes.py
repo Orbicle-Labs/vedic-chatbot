@@ -5,13 +5,14 @@
     passages_only  no Claude call: the matching passages as they are stored
     off            the API refuses every question
 
-The mode is stored in ../vedic-local/work/ops/flags.json as {"mode": ...} until the table
-ops.flags exists. That table is a migration in the ops schema, which waits for the migration
-turn. `vedic ops mode` shows and sets the mode.
+The mode lives in the table ops.flags, under the key `mode` (migration 0001). `vedic ops mode`
+shows and sets it. Each set also writes ../vedic-local/work/ops/flags.json, a mirror read only
+when the database cannot be.
 
-- **No file** means normal.
-- **An unreadable file or an unknown mode** means approved_only. It costs nothing, so it is
-  the safe side, and the log names the cause.
+- **The database answers:** its value. A missing row means normal; an unknown value means
+  approved_only, and the log names the cause.
+- **The database cannot be read:** the mirror file's mode; with no file, approved_only. It
+  costs nothing, so it is the safe side.
 - **When the day's spend reaches the gateway's daily cap,** normal becomes approved_only
   (ARCHITECTURE 13), so a visitor gets the fixed reply and not an error from the cap.
 """
@@ -23,9 +24,11 @@ import time
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Literal, cast, get_args
+from typing import Any, Literal, cast, get_args
 
+import sqlalchemy as sa
 import structlog
+from sqlalchemy.dialects import postgresql
 
 from vedic.core.config import get_settings
 
@@ -35,35 +38,88 @@ Mode = Literal["normal", "approved_only", "passages_only", "off"]
 MODES: tuple[Mode, ...] = get_args(Mode)
 SAFE: Mode = "approved_only"
 CACHE_S = 10.0  # the mode and the day's spend are read at most this often
+KEY = "mode"
+
+flags = sa.Table(
+    "flags",
+    sa.MetaData(schema="ops"),
+    sa.Column("key", sa.Text, primary_key=True),
+    sa.Column("value", sa.Text),
+    sa.Column("updated_at", sa.DateTime(timezone=True)),
+)
 
 
 def flags_path() -> Path:
     return get_settings().work_dir / "ops" / "flags.json"
 
 
-def stored_mode(path: Path | None = None) -> Mode:
-    source = path or flags_path()
-    if not source.exists():
-        return "normal"
-    try:
-        value = json.loads(source.read_text(encoding="utf-8")).get("mode")
-    except (OSError, ValueError, AttributeError) as error:
-        log.warning("mode_unreadable", error=type(error).__name__)
-        return SAFE
+def _known(value: Any) -> Mode:
     if value not in MODES:
         log.warning("mode_unknown")
         return SAFE
     return cast(Mode, value)
 
 
+def file_mode(path: Path) -> Mode:
+    """The mirror file's mode. No file means normal; an unreadable one, approved_only."""
+    if not path.exists():
+        return "normal"
+    try:
+        value = json.loads(path.read_text(encoding="utf-8")).get("mode")
+    except (OSError, ValueError, AttributeError) as error:
+        log.warning("mode_unreadable", error=type(error).__name__)
+        return SAFE
+    return _known(value)
+
+
+def db_mode(engine: sa.Engine | None = None) -> Mode:
+    """ops.flags' mode. Raises when the database cannot be read."""
+    from vedic.core.database import get_engine
+
+    with (engine or get_engine()).connect() as conn:
+        value = conn.execute(sa.select(flags.c.value).where(flags.c.key == KEY)).scalar()
+    return "normal" if value is None else _known(value)
+
+
+def stored_mode(path: Path | None = None) -> Mode:
+    """The mode as set. With `path`, that file only (for tests and the mirror)."""
+    if path is not None:
+        return file_mode(path)
+    try:
+        return db_mode()
+    except Exception as error:  # the database is down: the mirror, else the safe side
+        log.warning("mode_db_unreadable", error=type(error).__name__)
+        mirror = flags_path()
+        return file_mode(mirror) if mirror.exists() else SAFE
+
+
+def write_file_mode(mode: str, path: Path) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    body = {"mode": mode, "set": datetime.now(UTC).isoformat()}
+    path.write_text(json.dumps(body) + "\n", encoding="utf-8", newline="\n")
+    return path
+
+
+def db_set_mode(mode: str, engine: sa.Engine | None = None) -> None:
+    from vedic.core.database import get_engine
+
+    row = postgresql.insert(flags).values(key=KEY, value=mode, updated_at=sa.func.now())
+    upsert = row.on_conflict_do_update(
+        index_elements=[flags.c.key], set_={"value": mode, "updated_at": sa.func.now()}
+    )
+    with (engine or get_engine()).begin() as conn:
+        conn.execute(upsert)
+
+
 def set_mode(mode: str, path: Path | None = None) -> Path:
+    """Set the mode in ops.flags and its mirror file. With `path`, that file only. Returns
+    the mirror's path."""
     if mode not in MODES:
         raise ValueError(f"mode must be one of {', '.join(MODES)}, not {mode!r}")
-    target = path or flags_path()
-    target.parent.mkdir(parents=True, exist_ok=True)
-    body = {"mode": mode, "set": datetime.now(UTC).isoformat()}
-    target.write_text(json.dumps(body) + "\n", encoding="utf-8", newline="\n")
-    return target
+    if path is not None:
+        return write_file_mode(mode, path)
+    db_set_mode(mode)
+    return write_file_mode(mode, flags_path())
 
 
 def effective_mode(stored: Mode, spent_today: float, daily_cap: float) -> Mode:

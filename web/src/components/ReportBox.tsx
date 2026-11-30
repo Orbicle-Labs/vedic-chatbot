@@ -1,7 +1,11 @@
 // "Report this answer": a small form under the answer. It sends the kind and an optional note
 // with the answer's request ID, and says thank you. The note carries a reminder: no personal details.
+//
+// Each step replaces the control the reader just used, so the keyboard focus moves with it: to
+// the chosen kind when the form opens, back to the button when it is cancelled, to the thanks
+// when the report is stored, and to the message when it is not. Never on the first draw.
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 
 import { useT } from '../i18n.tsx';
@@ -14,6 +18,7 @@ interface Props {
 }
 
 type State = 'closed' | 'open' | 'sending' | 'sent';
+type FocusTarget = 'opener' | 'choice' | 'thanks' | 'failure';
 
 export function ReportBox({ onSend }: Props) {
   const t = useT();
@@ -21,17 +26,35 @@ export function ReportBox({ onSend }: Props) {
   const [kind, setKind] = useState<ReportKind>('wrong');
   const [note, setNote] = useState('');
   const [failure, setFailure] = useState<string | null>(null);
+  const focusNext = useRef<FocusTarget | null>(null);
+  const opener = useRef<HTMLButtonElement | null>(null);
+  const choice = useRef<HTMLInputElement | null>(null);
+  const thanks = useRef<HTMLParagraphElement | null>(null);
+  const problem = useRef<HTMLParagraphElement | null>(null);
+
+  useEffect(() => {
+    const target = focusNext.current;
+    if (target === null) return;
+    focusNext.current = null;
+    const element = { opener, choice, thanks, failure: problem }[target].current;
+    element?.focus();
+  });
+
+  const go = (next: State, focus: FocusTarget) => {
+    focusNext.current = focus;
+    setState(next);
+  };
 
   if (state === 'sent') {
     return (
-      <p className="report-thanks" role="status">
+      <p className="report-thanks" role="status" tabIndex={-1} ref={thanks}>
         {t('ui.report_thanks')}
       </p>
     );
   }
   if (state === 'closed') {
     return (
-      <button type="button" className="link" onClick={() => setState('open')}>
+      <button type="button" className="link" ref={opener} onClick={() => go('open', 'choice')}>
         {t('ui.report')}
       </button>
     );
@@ -41,12 +64,12 @@ export function ReportBox({ onSend }: Props) {
     event.preventDefault();
     setState('sending');
     setFailure(null);
-    const problem = await onSend(kind, note);
-    if (problem === null) {
-      setState('sent');
+    const result = await onSend(kind, note);
+    if (result === null) {
+      go('sent', 'thanks');
     } else {
-      setFailure(problem);
-      setState('open');
+      setFailure(result);
+      go('open', 'failure');
     }
   };
 
@@ -61,6 +84,7 @@ export function ReportBox({ onSend }: Props) {
               name="kind"
               value={option}
               checked={kind === option}
+              ref={kind === option ? choice : undefined}
               onChange={() => setKind(option)}
             />
             {t(`ui.report_kind.${option}`)}
@@ -76,7 +100,7 @@ export function ReportBox({ onSend }: Props) {
         onChange={(event) => setNote(event.target.value)}
       />
       {failure !== null && (
-        <p className="report-failure" role="alert">
+        <p className="report-failure" role="alert" tabIndex={-1} ref={problem}>
           {t(failure)}
         </p>
       )}
@@ -84,7 +108,7 @@ export function ReportBox({ onSend }: Props) {
         <button type="submit" disabled={state === 'sending'}>
           {state === 'sending' ? t('ui.report_sending') : t('ui.report_send')}
         </button>
-        <button type="button" className="link" onClick={() => setState('closed')}>
+        <button type="button" className="link" onClick={() => go('closed', 'opener')}>
           {t('ui.cancel')}
         </button>
       </div>

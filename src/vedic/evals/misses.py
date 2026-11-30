@@ -1,0 +1,97 @@
+"""Which stage lost each answer the judge did not mark fully right (for session C's C4.2).
+
+One judged run: its traces, the judge's marks (marks.jsonl) and the record measures. No model
+call. Each miss gets the first stage on its path that failed:
+
+    search          the expected record was not in the pool
+    selector        it was in the pool and not selected
+    support check   the support check dropped sentences (a decline, or a partial answer)
+    decline rule    the record was selected and the answer still declined
+    writer          the judge found it unfaithful or incomplete, or the writer reported a gap
+    judge           every stage did its part: for a person to check the judge's mark
+
+The result holds IDs, stages and signals, never text, so it can be shared by its path.
+"""
+
+from __future__ import annotations
+
+from collections import Counter
+from collections.abc import Mapping, Sequence
+from typing import Any
+
+from vedic.evals.runner import Trace
+
+STAGES = (
+    "search",
+    "selector",
+    "support check",
+    "decline rule",
+    "writer (unfaithful, passed the support check)",
+    "writer (reported a gap)",
+    "writer (incomplete)",
+    "judge (for a person to check)",
+)
+
+
+def stage_of(
+    label: str, hits: Mapping[str, bool | None], trace: Trace, marks: Mapping[str, Any]
+) -> str:
+    """The first stage on the answer's path that failed."""
+    support = int((trace.dropped or {}).get("support", 0))
+    if not hits.get("record_in_pool"):
+        return "search"
+    if not hits.get("record_in_selected"):
+        return "selector"
+    if label == "declined_wrong":
+        return "support check" if support else "decline rule"
+    if marks.get("faithful") == "no" or marks.get("unsupported") == "major":
+        return "writer (unfaithful, passed the support check)"
+    if support:
+        return "support check"
+    if trace.gap_reported:
+        return "writer (reported a gap)"
+    if marks.get("answers") in ("partly", "no"):
+        return "writer (incomplete)"
+    return "judge (for a person to check)"
+
+
+def label_misses(
+    marked: Mapping[str, Mapping[str, Any]],
+    traces: Mapping[str, Trace],
+    hits: Mapping[str, Mapping[str, bool | None]],
+) -> dict[str, Any]:
+    """`marked`: qid -> the judge's row (label, marks); `hits`: qid -> the record measures."""
+    items: list[dict[str, Any]] = []
+    for qid, row in sorted(marked.items()):
+        label = row["label"]
+        if label == "fully_right" or qid not in traces:
+            continue
+        trace, measures, marks = traces[qid], hits[qid], row.get("marks") or {}
+        items.append(
+            {
+                "qid": qid,
+                "label": label,
+                "stage": stage_of(label, measures, trace, marks),
+                "decision": trace.decision,
+                "route": trace.route,
+                "mantra_recall_10": measures.get("mantra_recall_10"),
+                "record_in_pool": measures.get("record_in_pool"),
+                "record_in_selected": measures.get("record_in_selected"),
+                "dropped": dict(trace.dropped or {}),
+                "gap_reported": trace.gap_reported,
+                "judge": {k: marks.get(k) for k in ("faithful", "answers", "unsupported", "clear")},
+            }
+        )
+    counts = Counter(item["stage"] for item in items)
+    return {
+        "misses": len(items),
+        "by_stage": dict(counts.most_common()),
+        "ids_by_stage": {s: [i["qid"] for i in items if i["stage"] == s] for s in counts},
+        "items": items,
+    }
+
+
+def mantra_found(items: Sequence[Mapping[str, Any]], stage: str) -> tuple[int, int]:
+    """Of one stage's misses: how many still had the mantra in the top 10, of how many."""
+    rows = [i for i in items if i["stage"] == stage]
+    return sum(1 for i in rows if i["mantra_recall_10"]), len(rows)

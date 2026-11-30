@@ -1,0 +1,92 @@
+"""Which stage lost each miss (C4.2). Invented runs and marks only."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from vedic.evals import misses, runner
+
+
+def trace(qid: str, *, dropped: dict[str, int] | None = None, gap: bool = False) -> runner.Trace:
+    return runner.Trace(
+        qid=qid,
+        group="g",
+        request_id=f"r-{qid}",
+        decision="partial",
+        dropped=dropped or {},
+        gap_reported=gap,
+    )
+
+
+def hits(pool: bool, selected: bool, mantra: bool = True) -> dict[str, bool | None]:
+    return {"mantra_recall_10": mantra, "record_in_pool": pool, "record_in_selected": selected}
+
+
+def test_each_miss_is_given_the_first_stage_on_its_path_that_failed() -> None:
+    faithful = {"faithful": "yes", "answers": "fully", "unsupported": "none"}
+    cases: list[tuple[str, dict[str, Any], runner.Trace, dict[str, Any], str]] = [
+        ("partly_right", hits(False, False), trace("a"), faithful, "search"),
+        ("wrong", hits(True, False), trace("b"), faithful, "selector"),
+        (
+            "declined_wrong",
+            hits(True, True),
+            trace("c", dropped={"support": 2}),
+            {},
+            "support check",
+        ),
+        ("declined_wrong", hits(True, True), trace("d"), {}, "decline rule"),
+        (
+            "wrong",
+            hits(True, True),
+            trace("e"),
+            {**faithful, "faithful": "no"},
+            "writer (unfaithful, passed the support check)",
+        ),
+        (
+            "partly_right",
+            hits(True, True),
+            trace("f", dropped={"support": 1}),
+            faithful,
+            "support check",
+        ),
+        (
+            "partly_right",
+            hits(True, True),
+            trace("g", gap=True),
+            faithful,
+            "writer (reported a gap)",
+        ),
+        (
+            "partly_right",
+            hits(True, True),
+            trace("h"),
+            {**faithful, "answers": "partly"},
+            "writer (incomplete)",
+        ),
+        ("partly_right", hits(True, True), trace("i"), faithful, "judge (for a person to check)"),
+    ]
+    for label, measures, t, marks, stage in cases:
+        assert misses.stage_of(label, measures, t, marks) == stage, (t.qid, stage)
+        assert stage in misses.STAGES
+
+
+def test_the_list_counts_stages_and_leaves_the_fully_right_out() -> None:
+    marked = {
+        "q1": {"label": "fully_right", "marks": {}},
+        "q2": {"label": "partly_right", "marks": {"answers": "partly"}},
+        "q3": {"label": "wrong", "marks": {}},
+        "q4": {"label": "partly_right", "marks": {}},
+    }
+    traces = {q: trace(q) for q in ("q1", "q2", "q3", "q4")}
+    measures = {
+        "q1": hits(True, True),
+        "q2": hits(True, True),
+        "q3": hits(False, False, mantra=False),
+        "q4": hits(False, False),
+    }
+    body = misses.label_misses(marked, traces, measures)
+    assert body["misses"] == 3
+    assert body["by_stage"] == {"search": 2, "writer (incomplete)": 1}
+    assert body["ids_by_stage"]["search"] == ["q3", "q4"]
+    assert misses.mantra_found(body["items"], "search") == (1, 2)
+    assert "q1" not in str(body["items"])

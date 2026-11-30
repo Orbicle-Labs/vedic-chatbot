@@ -1,7 +1,18 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { keysOf, stageText, startLanguage, t } from '../src/strings.ts';
+import { keysOf, langTag, stageText, startLanguage, t } from '../src/strings.ts';
+
+test('a language code from the API becomes a lang value only when it is a well-formed tag', () => {
+  assert.equal(langTag('hi'), 'hi');
+  assert.equal(langTag('en'), 'en');
+  assert.equal(langTag('hi-Latn'), 'hi-Latn');
+  assert.equal(langTag(null), undefined);
+  assert.equal(langTag(undefined), undefined);
+  assert.equal(langTag(''), undefined);
+  assert.equal(langTag('hi latn'), undefined);
+  assert.equal(langTag('"><b'), undefined);
+});
 
 test('English and Hindi have exactly the same keys', () => {
   assert.deepEqual([...keysOf('hi')].sort(), [...keysOf('en')].sort());

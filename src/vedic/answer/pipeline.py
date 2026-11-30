@@ -18,7 +18,7 @@ from typing import Literal
 import structlog
 from pydantic import BaseModel, ConfigDict, Field
 
-from vedic.answer.approved import ApprovedStore, find_approved, find_exact
+from vedic.answer.approved import ApprovedAnswer, ApprovedStore, find_approved, find_exact
 from vedic.answer.checks import SentenceRules, check_sentence, decide
 from vedic.answer.collect import (
     DeepSettings,
@@ -51,7 +51,13 @@ from vedic.answer.references import (
 )
 from vedic.answer.replies import FixedKind, fixed_reply
 from vedic.answer.support import Supported, check_support, support_counts
-from vedic.answer.understand import ReferenceFinder, Turn, no_references, understand
+from vedic.answer.understand import (
+    ReferenceFinder,
+    Turn,
+    no_references,
+    only_references,
+    understand,
+)
 from vedic.answer.writer import documents_for, write
 from vedic.answer.writer import prompt_for as write_prompt_for
 from vedic.contracts.interfaces import Retriever, Selector
@@ -67,6 +73,7 @@ from vedic.contracts.models import (
     StageEvent,
     Understanding,
 )
+from vedic.core.text import clean_text
 from vedic.llm import CallEnded, Reply, Truncated
 from vedic.search.family import FamilySettings
 
@@ -162,7 +169,9 @@ class AskRecord(BaseModel):
     mode: str = "normal"  # the operating mode the question was answered in
     may_pay: bool = True  # False past the daily cap (D-62)
     detailed: bool = False  # asked with the page's detailed-answer button (X1.3)
-    approved_by: str | None = None  # exact or match, when an approved answer was served
+    # exact or match when an approved answer was served; exact_before_understand when it was
+    # served before the understand step, with no model call and no route (D-64)
+    approved_by: str | None = None
     route: Route | None = None
     language: str | None = None
     forms: tuple[str, ...] = ()
@@ -245,6 +254,8 @@ class _Run:
     detailed: bool = False
     approved_by: str | None = None
     understanding: Understanding | None = None
+    routed: bool = True  # False when an answer was served before any route was chosen (D-64)
+    tried_exact: str | None = None  # the language the early exact match has looked up (D-64)
     listing: Listing | None = None
     deep_mantras: tuple[str, ...] = ()
     deep_parts: int | None = None
@@ -305,7 +316,7 @@ class _Run:
             may_pay=self.may_pay,
             detailed=self.detailed,
             approved_by=self.approved_by,
-            route=u.route if u else None,
+            route=u.route if u and self.routed else None,
             language=u.user_language if u else None,
             forms=tuple(u.forms.all()) if u else (),
             standalone_question=u.standalone_question if u else None,
@@ -393,6 +404,69 @@ def _prefetch(services: Services) -> Callable[[str], None] | None:
     return prepare if callable(prepare) else None
 
 
+def _once[T](find: Callable[[str], T]) -> Callable[[str], T]:
+    """A finder that keeps its answer for each text, so the early exact match (D-64) and the
+    understand step do not parse or look up the same question twice."""
+    found: dict[str, T] = {}
+
+    def once(text: str) -> T:
+        if text not in found:
+            found[text] = find(text)
+        return found[text]
+
+    return once
+
+
+async def _early_exact(
+    run: _Run,
+    services: Services,
+    find_references: ReferenceFinder,
+    find_list: ListFinder,
+) -> AsyncIterator[Event]:
+    """D-64: the approved answer for exactly this question, before the understand step's model
+    call. Code's own routes come first: a question that is only references, or that asks for a
+    list, keeps its route and is never matched here. The key is the question as typed and the
+    language is the one code reads from it, so no model is called. On a hit the answer is
+    served and the record carries no route; on a miss nothing is yielded but the stage, and
+    the question goes the normal way, where the exact match runs again only if the model reads
+    another language."""
+    if services.approved is None:
+        return
+    question = clean_text(run.question)
+    found = find_references(question)
+    if only_references(question, found.spans):
+        return
+    if not found.spans and find_list(question) is not None:
+        return
+    language, script = reply_language(question)
+    yield run.stage("approved_exact", "start")
+    matched = await find_exact(question, services.approved, language=language)
+    run.tried_exact = language
+    yield run.stage("approved_exact", "done")
+    if matched is None:
+        return
+    run.understanding = _plain_understanding(question, language, script)
+    run.routed = False
+    run.approved_by = "exact_before_understand"
+    for event in _served(run, matched.answer):
+        yield event
+
+
+def _served(run: _Run, approved: ApprovedAnswer) -> list[Event]:
+    """An approved answer, served as the committee approved it."""
+    return [
+        *(Event(kind="sentence", sentence=sentence) for sentence in approved.sentences),
+        Event(kind="references", references=approved.references, related=approved.related),
+        run.done(
+            Decision.APPROVED,
+            shown=approved.sentences,
+            references=approved.references,
+            related=approved.related,
+            approved_answer_id=approved.approved_answer_id,
+        ),
+    ]
+
+
 def _works(sentence: Sentence, passages: Mapping[str, Passage]) -> tuple[str, ...]:
     """The works a sentence cites, in order, each once. The page starts a new commentator
     block when they change, so differing commentators are shown apart (C2.2)."""
@@ -478,11 +552,21 @@ async def _answer(
         )
         yield run.done(Decision.DECLINED, "greeting" if talk == "greeting" else "thanks")
         return
+    find_references = _once(services.find_references)
+    find_list = _once(services.find_list)
+    if mode == "normal" and not earlier:
+        # D-64: only the normal mode calls a model in the understand step. In the other modes
+        # code routes alone, and the exact match after it reads the same language. A follow-up
+        # is never matched by its words, which lean on earlier turns.
+        async for event in _early_exact(run, services, find_references, find_list):
+            yield event
+        if run.approved_by is not None:
+            return
     yield run.stage("understand", "start")
     understood = await understand(
         run.question,
-        find_references=services.find_references,
-        find_list=services.find_list,
+        find_references=find_references,
+        find_list=find_list,
         earlier=earlier,
         use_model=mode == "normal",
         prefetch=_prefetch(services) if mode == "normal" else None,
@@ -523,10 +607,11 @@ async def _answer(
         # An answer the committee approved for the same question is served as it was approved.
         yield run.stage("approved", "start")
         # The exact match reads the question as typed, so it is skipped for a follow-up: its
-        # words lean on earlier turns, and the same words could mean another question.
+        # words lean on earlier turns, and the same words could mean another question. It is
+        # also skipped when the early match (D-64) already looked in the same language.
         matched = (
             None
-            if earlier
+            if earlier or run.tried_exact == u.user_language
             else await find_exact(u.forms.original, services.approved, language=u.user_language)
         )
         run.approved_by = "exact" if matched is not None else None
@@ -538,17 +623,8 @@ async def _answer(
             run.approved_by = "match" if matched is not None else None
         yield run.stage("approved", "done")
         if matched is not None:
-            approved = matched.answer
-            for sentence in approved.sentences:
-                yield Event(kind="sentence", sentence=sentence)
-            yield Event(kind="references", references=approved.references, related=approved.related)
-            yield run.done(
-                Decision.APPROVED,
-                shown=approved.sentences,
-                references=approved.references,
-                related=approved.related,
-                approved_answer_id=approved.approved_answer_id,
-            )
+            for event in _served(run, matched.answer):
+                yield event
             return
 
     if mode == "approved_only":

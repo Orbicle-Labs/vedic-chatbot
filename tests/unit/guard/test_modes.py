@@ -65,11 +65,15 @@ def test_vedic_ops_mode_sets_and_shows_the_mode(
     from vedic.ops.cli import app
 
     path = tmp_path / "flags.json"
+    held: dict[str, str] = {}  # stands in for ops.flags
     monkeypatch.setattr(modes, "flags_path", lambda: path)
+    monkeypatch.setattr(modes, "db_set_mode", lambda mode, engine=None: held.update(mode=mode))
+    monkeypatch.setattr(modes, "db_mode", lambda engine=None: held.get("mode", "normal"))
     monkeypatch.setattr(modes, "_spent_today", lambda: 0.0)
     result = CliRunner().invoke(app, ["mode", "--set", "off"])
     assert result.exit_code == 0, result.output
-    assert "Stored mode: off" in result.output
+    assert "Stored mode: off" in result.output and "ops.flags" in result.output
+    assert held == {"mode": "off"} and modes.file_mode(path) == "off"  # the mirror too
     refused = CliRunner().invoke(app, ["mode", "--set", "turbo"])
     assert refused.exit_code == 2 and "Refused" in refused.output
 
@@ -87,3 +91,20 @@ def test_the_reader_tells_a_capped_mode_from_one_a_person_set() -> None:
     assert capped() == "approved_only" and capped.capped is True
     chosen = modes.ModeReader(stored=lambda: "approved_only", spent=lambda: 0.0, cap=lambda: 40.0)
     assert chosen() == "approved_only" and chosen.capped is False
+
+
+def test_with_the_database_down_the_mirror_answers_else_the_safe_side(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def down(engine: object = None) -> str:
+        raise OSError("the invented database is down")
+
+    mirror = tmp_path / "flags.json"
+    monkeypatch.setattr(modes, "flags_path", lambda: mirror)
+    monkeypatch.setattr(modes, "db_mode", down)
+    assert modes.stored_mode() == modes.SAFE  # no mirror: approved_only, which costs nothing
+    modes.write_file_mode("off", mirror)
+    assert modes.stored_mode() == "off"  # the last mode set still holds
+    monkeypatch.setattr(modes, "db_mode", lambda engine=None: "passages_only")
+    assert modes.stored_mode() == "passages_only"  # the database, when it answers
+    assert modes._known("turbo") == modes.SAFE
