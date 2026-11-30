@@ -13,7 +13,9 @@ import asyncio
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+import structlog
 from qdrant_client import AsyncQdrantClient
+from qdrant_client.http.exceptions import ApiException
 from sqlalchemy import Engine
 
 from vedic.answer.collect import DeepSettings
@@ -25,9 +27,11 @@ from vedic.contracts.models import Passage
 from vedic.core.config import get_settings, load_config
 from vedic.db import lib_read
 from vedic.db.lib_read import Scope
-from vedic.search.build import build_search, exact_index
+from vedic.search.build import SearchService, build_search, exact_index
 from vedic.search.family import family_settings
 from vedic.search.lists import ListKind, parse_list_request
+
+log = structlog.get_logger("vedic.answer")
 
 
 def _passage(row: lib_read.PassageRow) -> Passage:
@@ -108,14 +112,30 @@ def support_check_on(pipeline: Mapping[str, Any] | None = None) -> bool:
     return value
 
 
+async def _search(scope: Scope) -> SearchService:
+    """Session B's search with the dense arm when it is enabled. If Qdrant cannot be reached
+    while the service is built, the service starts without the arm, on B's weights measured
+    without it, and logs `dense_unavailable`: the exact and keyword arms can still answer. A
+    measured run still refuses, because the arm is enabled and not wired (`Services.arms`).
+    The client lives as long as the service; on the fallback it is closed at once."""
+    if not dense_on():
+        return await build_search(scope)
+    qdrant = AsyncQdrantClient(url=get_settings().qdrant_url)
+    try:
+        return await build_search(scope, dense=True, qdrant=qdrant)
+    except ApiException as error:  # Qdrant down or answering badly: start without the arm
+        log.warning("dense_unavailable", scope=scope, error=type(error).__name__)
+        await qdrant.close()
+        return await build_search(scope)
+
+
 async def build_services(scope: Scope) -> Services:
     """Session B's retriever and selector, the reference and list finders, the
     works table, the library, and the family and support-check settings of
     config/pipeline.yaml, for one scope ("mini" or "full")."""
     # The dense arm needs a Qdrant client and the scope's collection. It was never asked for
     # before 30 Nov, so every live run until then was keywords only (#144).
-    qdrant = AsyncQdrantClient(url=get_settings().qdrant_url) if dense_on() else None
-    search = await build_search(scope, dense=qdrant is not None, qdrant=qdrant)
+    search = await _search(scope)
     index = await asyncio.to_thread(exact_index, scope)
     return Services(
         retriever=search.retriever,

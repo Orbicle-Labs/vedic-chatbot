@@ -17,7 +17,7 @@ an overhead for each passage as a cited document, so the limit holds for the rea
 from __future__ import annotations
 
 import asyncio
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
@@ -84,6 +84,7 @@ class Collected(BaseModel):
     tagged: tuple[str, ...] = ()
     works: dict[str, frozenset[str]]
     candidate_ids: tuple[str, ...] = ()  # every passage search found, for the ask log
+    arms: dict[str, int] = {}  # search arm -> passages it found, over all the parts
 
 
 def _ranking(candidates: Sequence[Candidate]) -> tuple[str, ...]:
@@ -109,6 +110,7 @@ async def collect(
         tagged=tuple(dict.fromkeys(topic_mantras(topic_ids))) if topic_ids else (),
         works={mantra: frozenset(ids) for mantra, ids in works.items()},
         candidate_ids=tuple(passage_ids),
+        arms=dict(Counter(arm for cs in found for c in cs for arm in c.arms)),
     )
 
 

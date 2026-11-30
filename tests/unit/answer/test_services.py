@@ -185,3 +185,39 @@ async def test_every_arm_the_pipeline_enables_is_wired_when_its_store_exists(
     # Strict on purpose: an arm enabled in the file but not wired must fail here, not pass
     # unseen. If session B enables an arm its build cannot wire yet, this test says so.
     assert set(built.arms) == enabled
+
+
+async def test_with_qdrant_down_the_service_starts_without_the_dense_arm(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Brain's #151 note: Qdrant unreachable while the service is built must not stop the API.
+    It starts on the exact and keyword arms, closes the client, and says so in the log; a
+    measured run still refuses, since `arms` then lacks the enabled dense arm."""
+    from qdrant_client.http.exceptions import ResponseHandlingException
+
+    from vedic.search import build as search_build
+
+    closed: list[bool] = []
+
+    class Down:
+        def __init__(self, url: str) -> None:
+            self.url = url
+
+        async def collection_exists(self, alias: str) -> bool:
+            raise ResponseHandlingException(ConnectionError("invented: no server"))
+
+        async def close(self) -> None:
+            closed.append(True)
+
+    monkeypatch.setattr(services, "AsyncQdrantClient", Down)
+    monkeypatch.setattr(services, "dense_on", lambda pipeline=None: True)
+    monkeypatch.setattr(search_build, "exact_index", lambda scope: object())
+    monkeypatch.setattr(services, "exact_index", lambda scope: object())
+    monkeypatch.setattr(services, "reference_finder", lambda index: lambda text: None)
+    stores = {"deva": object(), "latn": object(), "roman": object()}
+    monkeypatch.setattr(search_build, "load_indexes", lambda root: stores)
+
+    built = await services.build_services("mini")
+    assert "dense_passage" not in built.arms
+    assert {"exact_mantra", "kw_passage"} <= set(built.arms)
+    assert closed == [True]

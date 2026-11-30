@@ -495,4 +495,9 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - So 33 of 38 have the right mantra and the same commentator. Told B on #148, with a suggestion: count the twin as a hit, or report both.
   - An idea for later, not built: a family scope `record_and_twin`, so the writer reads the original beside its translation. It needs a measure first.
 - **#145 is on `main`:** `fusion.without_dense`, so a pipeline with no vector collection (full, for now) uses the weights measured without vectors. #144 is answered.
+- **#151 cross-checked:** OK. `--left-out` is the only way past a missing arm, and a resume pays for no finished question twice. Two edge cases for D.
+- **From D's cross-check of c31f036:**
+  - **Qdrant down while the service is built no longer stops the API.** `ApiException` (Qdrant's base error, raised for "unreachable" too) is caught, `dense_unavailable` is logged with the error's type, the client is closed, and the service starts on the exact and keyword arms, on B's `without_dense` weights. A measured run still refuses, because `Services.arms` lacks the enabled arm. The client otherwise lives as long as the service.
+  - **The record says which arms answered:** `pool_arms` and `selected_arms` (arm to passages, in the pool and among those kept), on the normal, deep and passages-only paths, so D's runner can count questions that fell back.
+  - 3 tests.
 
