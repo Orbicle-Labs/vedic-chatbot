@@ -662,7 +662,8 @@ def exact_run(
     from vedic.search.build import exact_index  # session B's index of session A's table
 
     index = exact_index("full" if scope == "full" else "mini")
-    results = exact.run_items(items, index, reader=_list_reader(scope))
+    left_out = exact.shifted_ids(exact.read_facts())  # D-59, session A's rule
+    results = exact.run_items(items, index, reader=_list_reader(scope), left_out=left_out)
     kinds = exact.report(results)
     body: dict[str, Any] = {
         "set": exact.SET_NAME,

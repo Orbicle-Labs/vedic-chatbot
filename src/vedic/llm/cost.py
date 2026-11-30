@@ -1,9 +1,9 @@
 """Dollar cost of a call, from token counts and the prices in config/models.yaml.
 
 A cost is `complete` only when every billed token type has a price in config. A long prompt
-pays the model's long prices (Haiku above 100,000 tokens). The batch discount applies to
-input and output tokens; the pricing page gives no batch price for cache tokens, so they
-are charged in full, which can only overstate.
+pays the model's long prices (Haiku above 100,000 tokens). The batch discount applies to every
+token type, cache reads and writes too: the pricing page says the cache multipliers "stack
+with other pricing modifiers, including the Batch API discount" (read 30 Nov, #121).
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ def claude_cost(
     discount: float = 0.0,
 ) -> tuple[float, bool]:
     """Return (dollars, complete). Thinking tokens are part of output_tokens and billed as such.
-    `discount` is the batch discount, 0.5 for half price."""
+    `discount` is the batch discount, 0.5 for half price, on every token type."""
     prices = model.prices_for(input_tokens + cache_read_tokens + cache_write_tokens)
     cost = (input_tokens * prices.usd_in + output_tokens * prices.usd_out) * (1 - discount)
     complete = True
@@ -35,7 +35,7 @@ def claude_cost(
             if price is None:
                 complete = False
             else:
-                cost += tokens * price
+                cost += tokens * price * (1 - discount)
     return cost / PER_MILLION, complete
 
 

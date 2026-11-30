@@ -152,3 +152,6 @@ def test_a_damaged_index_counts_as_no_index(tmp_path: Path) -> None:
     for name in (guard_text.PASSAGE_FILE, guard_text.MANTRA_FILE):
         (tmp_path / name).write_bytes(b"not an index")
     assert guard_text.load_index(tmp_path) is None
+    for name in (guard_text.PASSAGE_FILE, guard_text.MANTRA_FILE):
+        (tmp_path / name).write_bytes(b"")  # an empty file, as a build that was cut off leaves
+    assert guard_text.load_index(tmp_path) is None

@@ -167,7 +167,7 @@ async def test_a_live_batch_is_submitted_polled_and_fetched_once(
     assert results[1].error == "invalid_request_error"
     haiku = model_book().claude["haiku"]
     half = (1000 * haiku.usd_in + 200 * haiku.usd_out) * 0.5 / 1_000_000
-    half += 3000 * (haiku.usd_cache_read or 0.0) / 1_000_000  # cache tokens at full price
+    half += 3000 * (haiku.usd_cache_read or 0.0) * 0.5 / 1_000_000  # the discount stacks
     lines = ledger.read(gateway_env.ledger)[0]
     assert [line.stop_reason for line in lines] == ["batch_submitted", "batch_fetched"]
     assert lines[1].cost_usd == pytest.approx(half)
