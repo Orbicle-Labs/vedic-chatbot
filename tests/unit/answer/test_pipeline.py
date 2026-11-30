@@ -700,6 +700,60 @@ async def test_by_default_a_sentence_pointing_to_another_work_is_dropped(
     assert record is not None and record.dropped == {"attribution": 1}
 
 
+def writer_replay(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, segments: list[CannedSegment]
+) -> None:
+    env = temp_gateway(tmp_path, monkeypatch.setenv)
+    register_reply(
+        env.recordings,
+        role=understand_step.ROLE,
+        prompt=understand_step.PROMPT,
+        user=understand_step.user_message(QUESTION),
+        text=model_out(),
+        schema=UnderstandOut,
+    )
+    register_reply(
+        env.recordings,
+        role=writer.ROLE,
+        prompt=writer.PROMPT,
+        user=writer.user_message(QUESTION, "en", "Latn"),
+        documents=writer.documents_for(SELECTED, document_titles(SELECTED, WORKS)),
+        segments=segments,
+    )
+
+
+async def test_a_pointing_sentence_after_only_dropped_sentences_is_dropped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A live answer opened with "It adds that ...": the sentence it pointed at had been
+    # dropped, so the reader saw nothing it could point to (C4.2).
+    writer_replay(
+        tmp_path,
+        monkeypatch,
+        [
+            ("An opening remark with no source.", []),
+            (" He also calls it a sign of care.", [("p2", 0, 1)]),
+            (" Another Invented Work calls the lamp a sign of care.", [("p2", 0, 1)]),
+        ],
+    )
+    events = await run(QUESTION, services())
+    shown = [e.sentence.text for e in events if e.sentence is not None]
+    assert shown == ["Another Invented Work calls the lamp a sign of care."]
+    record = events[-1].record
+    assert record is not None and record.dropped == {"source": 1, "attribution": 1}
+
+
+async def test_a_pointing_word_in_the_first_sentence_written_is_not_checked(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Nothing came before it: the word points at the question's own subject.
+    writer_replay(tmp_path, monkeypatch, [("He calls the lamp a sign of care.", [("p2", 0, 1)])])
+    events = await run(QUESTION, services())
+    assert [e.sentence.text for e in events if e.sentence is not None] == [
+        "He calls the lamp a sign of care."
+    ]
+
+
 async def test_name_and_check_asks_the_writer_with_the_naming_prompt_and_still_checks(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

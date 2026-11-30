@@ -105,7 +105,9 @@ def check(since: datetime, *, path: Path | None = None, engine: sa.Engine | None
 
         no_record = count(_empty(ask_log.c.record))
         no_versions = count(ask_log.c.versions["git"].astext.is_(None))  # NULL, null or no git
-        not_shown = count(ask_log.c.decision.in_(ANSWERED), _empty(ask_log.c.shown))
+        not_shown = count(  # a row whose text retention removed ("") lost its shown on purpose
+            ask_log.c.decision.in_(ANSWERED), _empty(ask_log.c.shown), ask_log.c.question != ""
+        )
         reports = conn.execute(
             sa.select(feedback.c.id, feedback.c.request_id).where(feedback.c.ts >= since)
         ).all()

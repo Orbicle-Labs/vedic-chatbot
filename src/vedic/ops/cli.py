@@ -149,6 +149,22 @@ def retention(
     typer.echo(f"Removed the text of {questions} questions, {notes} notes and {lines} file lines.")
 
 
+@app.command("load-calls")
+def load_calls() -> None:
+    """Bring the gateway's call log into ops.llm_calls and recount ops.spend_daily, and the
+    batch job files into ops.jobs. The numbers page reads its cost per day from there. Loading
+    twice adds nothing twice. Run each night before the report (infra/nightly.ps1). Free."""
+    from vedic.ops import audit
+
+    calls = audit.load_calls()
+    jobs = audit.load_jobs()
+    typer.echo(f"Loaded {calls} new call records into ops.llm_calls; ops.spend_daily recounted.")
+    typer.echo(f"Loaded {jobs} batch job files into ops.jobs.")
+    _, broken = ledger.read()
+    if broken:
+        typer.echo(f"Skipped {broken} broken line(s) in the call log.")
+
+
 @app.command()
 def backup(
     keep: int = typer.Option(7, min=1, help="Keep the newest N backups; older ones are removed."),

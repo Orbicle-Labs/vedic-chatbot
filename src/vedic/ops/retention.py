@@ -134,15 +134,13 @@ def count_file(before: datetime, path: Path | None = None) -> int:
         return sum(1 for line in handle if line.strip() and _due_line(json.loads(line), before))
 
 
-def apply_file(before: datetime, path: Path | None = None, *, tries: int = 3) -> int:
-    """Rewrite the question log file with the due lines scrubbed. The API appends to it only
-    when the database is down, so a line written during the rewrite is rare: when the file
-    grew meanwhile, the rewrite starts again, and after `tries` it stops loudly."""
+def apply_file(before: datetime, path: Path | None = None) -> int:
+    """Rewrite the question log file with the due lines scrubbed. It holds the lock the API's
+    append takes (vedic.ops.asklog), so no line is written while the file is rewritten."""
     target = path or asklog.ask_log_path()
     if not target.is_file():
         return 0
-    for _ in range(tries):
-        size = target.stat().st_size
+    with ledger.locked(target):
         rows = [
             json.loads(line) for line in target.read_text(encoding="utf-8").splitlines() if line
         ]
@@ -154,11 +152,8 @@ def apply_file(before: datetime, path: Path | None = None, *, tries: int = 3) ->
         temporary = target.with_suffix(".retention.tmp")
         text = "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows)
         temporary.write_text(text, encoding="utf-8", newline="\n")
-        if target.stat().st_size == size:
-            os.replace(temporary, target)
-            return len(due)
-        temporary.unlink()
-    raise RuntimeError(f"the question log file kept growing during {tries} rewrites")
+        os.replace(temporary, target)
+    return len(due)
 
 
 def count(before: datetime, *, engine: sa.Engine | None = None) -> Counts:
