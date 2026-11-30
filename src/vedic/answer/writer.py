@@ -59,6 +59,10 @@ _ABBREVIATIONS = frozenset(
         # Devanagari: Pandit, Doctor (two spellings), Shri, the late, Professor, edited or
         # Samvat, page, number
         "पं", "डॉ", "डा", "श्री", "स्व", "प्रो", "सं", "पृ", "क्र",
+        # the short forms of a reference, as commentaries write them: "ऋ. 1.1.1", "यजु. 40.1",
+        # "मं. 1 सू. 1"; and their Roman forms
+        "ऋ", "यजु", "य", "साम", "सा", "अथर्व", "अथ", "मं", "सू", "अ",
+        "rv", "rig", "yv", "vs", "sv", "av",
     }
 )  # fmt: skip
 _LAST_WORD = re.compile(r"(\S+)$")

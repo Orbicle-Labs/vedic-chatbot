@@ -14,6 +14,7 @@ from vedic.answer.lists import Listing, ListRow
 from vedic.answer.pipeline import PASSAGES_SHOWN, Event, Mode, Services, answer_question
 from vedic.answer.references import WorkNames
 from vedic.answer.replies import fixed_reply
+from vedic.answer.understand import Turn
 from vedic.contracts.models import (
     Candidate,
     Decision,
@@ -175,3 +176,23 @@ async def test_past_the_cap_a_similar_question_gets_the_limited_reply() -> None:
     events = await capped("Why is the invented lamp always burning?", store)
     assert events[-1].fixed_text == fixed_reply("limited", "en", "Latn")
     assert store.nearest_calls == 0  # no embedding past the cap
+
+
+async def test_a_follow_up_never_takes_the_exact_match_past_the_cap() -> None:
+    # Its words lean on the earlier turns, so the same words could be another question.
+    store = ExactStore()
+    svc = dataclasses.replace(services(), approved=store)
+    earlier = (Turn(question="An earlier invented question?", answer="An earlier answer."),)
+    events = [
+        e
+        async for e in answer_question(
+            STORED.question,
+            request_id="m",
+            services=svc,
+            earlier=earlier,
+            mode="approved_only",
+            may_pay=False,
+        )
+    ]
+    assert events[-1].fixed_text == fixed_reply("limited", "en", "Latn")
+    assert events[-1].record is not None and events[-1].record.approved_by is None

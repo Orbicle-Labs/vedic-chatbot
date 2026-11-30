@@ -215,3 +215,9 @@ def test_a_hindi_sentence_ending_in_a_full_stop_still_ends_there() -> None:
     assembler = SentenceAssembler()
     out = assembler.add("पं. कल्पित कहते हैं. दूसरा वाक्य है।", []) + assembler.finish()
     assert [s.text for s in out] == ["पं. कल्पित कहते हैं.", "दूसरा वाक्य है।"]
+
+
+def test_a_short_veda_reference_stays_inside_its_sentence() -> None:
+    # "ऋ. 1.1.1" is how commentaries write a reference; its full stop ends no block.
+    text = "इसका प्रमाण ऋ. 1.1.1 में है। Compare RV. 1.1.2 here."
+    assert split_sentences(text) == ("इसका प्रमाण ऋ. 1.1.1 में है। ", "Compare RV. 1.1.2 here.")

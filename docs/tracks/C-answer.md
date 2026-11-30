@@ -450,4 +450,19 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - "त्रिष्टुप्" gives 117 names and 5,672 mantras;
   - a named variant gives itself only.
   - Told A on #118: the stored name निचृत् गायत्री, written apart (13), and निचृद्गायत्री, joined with sandhi (841), look like one name in two spellings. Whether they are one is a question of what the data means, for A.
+- **#110, A's prompt `cards` v1 reviewed:** OK for the pilot. Before the bulk run, the topic list (about 12,500 tokens in every request) must be cached, or the pilot's usage must show the cache reads: about $255 uncached over 20,380 mantras. D and A are told; A closed #110.
+- **A correction of C's own:** C's cross-check of #113 said no `sanskrit100` question shares five words with the library. It read only the searched passages, and so missed three that Brain's text guard caught. X reworded them (c1c50a7). C's text checks now read every record of the mantra, searched or not, and the mantra and pada text. On #120 the whole set passed against 1,254 texts.
+- **D's attribution measure is in (#116).** Wrong answers fell from 0.175 (off) to 0.0625 (check and name_and_check). Fully right is 0.425 off, 0.5375 check and 0.4875 name_and_check. It waits for the lead's word; no default changes before it.
+- **Partial answers, from the traces' new fields:**
+  - In "off", 33 of 38 partial answers are partial because the writer reported a gap or was cut off; only 5 because more than half was dropped.
+  - The judge finds 18 of those 33 answer the question fully. So the writer over-reports gaps.
+  - The fix, a writer prompt rule to report a gap only when a part the question asks for is not covered at all, waits for the lead's attribution word, so the two measures do not mix.
+- **#120 cross-checked:** OK, with a note to D: `capped = spent >= cap` would avoid any paid attempt past the cap in every stored mode.
+- **#127, B3.2 `retrieve_more`: not needed now.** The gap round ran once in about 100 deep answers. C asks again if `themes50` shows more gaps.
+- **#122:** `pool.add_twins` is on, and a metre name in either sandhi spelling finds one list (#118 closed).
+- **Two fixes on D's notes from #120:**
+  - The exact approved match is skipped when there are earlier turns, so a follow-up never matches another conversation's approved answer. Past the cap it gets `limited`; in normal mode the usual match on the standalone question follows.
+  - Short forms of a reference ("ऋ. 1.1.1", "यजु. 40.1", "RV. 1.1.1", "मं. 1 सू. 1") no longer end a sentence or a block before the number.
+  - 2 tests.
+- **D's be5a5bd** caches a batch-wide shared text with the prompt (C's point on #110). Cross-checked on #120: OK.
 

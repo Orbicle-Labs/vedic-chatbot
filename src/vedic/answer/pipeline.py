@@ -495,7 +495,13 @@ async def _answer(
     if services.approved is not None:
         # An answer the committee approved for the same question is served as it was approved.
         yield run.stage("approved", "start")
-        matched = await find_exact(u.forms.original, services.approved, language=u.user_language)
+        # The exact match reads the question as typed, so it is skipped for a follow-up: its
+        # words lean on earlier turns, and the same words could mean another question.
+        matched = (
+            None
+            if earlier
+            else await find_exact(u.forms.original, services.approved, language=u.user_language)
+        )
         run.approved_by = "exact" if matched is not None else None
         if matched is None and may_pay:
             matched, replies = await find_approved(
