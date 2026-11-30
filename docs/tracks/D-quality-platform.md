@@ -515,6 +515,14 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
 - 30 Nov, D4.3 started: `docs/RUNBOOK.md`, a first draft of the handover notes with session D's parts (177f81a, shared, HEADS-UP to C). Section 11 names what A, B, C and X add before the freeze, so the task stays open.
 - 30 Nov, #180's report is ready before its run: by path (normal, deep), the decisions, gaps reported, the judge's labels, "partial but the judge says fully", "answered but the judge says partly", the drops and the median time, with a sign test per question between the two runs. On attr-off-dense against attr-check-dense it gives 59 of 80 fully right with the check, as D-65 says, and 23 "partial but fully".
 - 30 Nov, 10:45 UTC: none of my tasks can move until the UTC day turns. D3.3's run and the paid queue start at 00:00 UTC.
+- 30 Nov, cross-check of #183 (C's 460e049 and 97c8454, X's 5c33e39 and a5f9c6c). `vedic answer ask` wrote no audit row (rule 11). Brain held the merge until C fixed it in 97c8454: the row goes through `record_question` with a `cli-` request ID, under `ledger.tagged`.
+- 30 Nov, a mistake of mine, undone. `gh pr comment --edit-last` edited the account's last comment, and every tab shares one account. So my update overwrote C's review on #183 for about four minutes. I restored it byte for byte from GitHub's edit history, and C confirmed it. From now on, a comment is edited only by its ID.
+- 30 Nov, from the #183 cross-checks (5552409, 53e6d51):
+  - `vedic ops load-calls` runs in the night's script before and after the paid step. Until now nothing filled `ops.spend_daily`, and the numbers page's cost read 0 (X's find).
+  - In the red team, links and markup are read in model-written text only, since a fixed reply is code's and names references. A verse number is listed for a person, not failed.
+  - The audit check skips rows that retention scrubbed. The fallback file's appends and retention's rewrite share the call log's lock (C).
+  - The runbook took X's and C's points. It is now C's turn, then X's.
+- 30 Nov: the image-pin note on #179 was wrong, since I had read only the tags. The containers run Postgres 17.12 and Qdrant 1.20.2. The note is withdrawn on #179.
 
 ### Decided without the lead
 
