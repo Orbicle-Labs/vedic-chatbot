@@ -145,7 +145,7 @@ Write each paid command alone on its line, with its ceiling once. In a phase, th
 
 ## 11. Parts other sessions add
 
-- **Session A:** rebuilding the library from the Excel files, and the sets, cards and topics.
+- **Session A:** done, in section 15.
 - **Session B:** done, in section 14.
 - **Session C:** done, in section 12.
 - **Session X:** done, in section 13.
@@ -281,3 +281,77 @@ The full library's indexes are built on the server, not on a laptop (D-28: a lap
 **Checks after a rebuild** (they read the library and call no model):
 - `uv run pytest tests/integration/search -m data -k "exact or baseline_kw"`: the exact arm on the regression questions, and the unpaid baseline.
 - The nightly `exact-v0` (section 4): references must stay at 1.000 and pasted text at 0.95 or more.
+
+## 15. The library and its knowledge layers (session A)
+
+The library comes from the society's Excel export in `../vedic-local/data`: `samhitas/` holds the four Vedas' mantra tables and `bhashyas/` the commentaries. `config/tables.yaml` says how each file is read: its columns, its language, and which columns hold commentary. The loader reads every cell by its header name and never guesses a fix.
+
+### Rebuild the library
+
+Rebuild only when a new export arrives or a rule in `config/tables.yaml` changes. Tell session B first: the indexes and the vectors hang on the passage IDs. A passage keeps its ID as long as its text does not change.
+
+1. Put the new export in `../vedic-local/data`, in the same two folders.
+2. Build: `uv run vedic lib build --scope full`. It loads the export, cuts the passages, builds the pada word index and prints the fingerprint. It prints counts only. It takes about 5 minutes on an empty database. A second build over the same export changes nothing.
+3. Read the fingerprint line, `full library: <N> passages, fingerprint <hash>`. On 30 November it was 378,653 passages, `400e47a70f496f0de2ab`. Two laptops with the same line hold the same passages. `uv run vedic lib fingerprint --scope full` prints it again without building.
+4. Run the library's data tests: `uv run pytest -m data tests/integration/library tests/integration/db`.
+5. If the passages changed:
+   - session B rebuilds the indexes and embeds the new passages (section 14);
+   - rebuild the commit check's index: `uv run python scripts/guard_text.py build`;
+   - the exact-answer set runs the next night (section 4).
+
+The mini library is the same 1,012 mantras that the full build marks in `lib.mantras.in_mini`. `uv run vedic lib build --scope mini` builds only those, for tests.
+
+### The rows the loader could not read cleanly
+
+The build writes every such row to `lib.data_issues`, with its kind, and leaves the cell as it is.
+
+| Kind | What it means |
+|---|---|
+| `unreadable_reference` | the reference cell is not of the form n/n/n |
+| `unclear_veda` | an anthology row whose reference exists in two Vedas |
+| `verse_missing` | no mantra with this reference |
+| `duplicate_reference_in_work` | the same reference on two rows of one work |
+| `cell_cut_at_32767` | a cell of exactly Excel's longest length, probably cut |
+| `yajurveda_extra_row` | Yajurveda 25/47 and 25/48, probably one mantra split in two |
+| `filler_only` | every commentary cell holds filler, such as "missing" |
+| `shifted_details` | the seer, deity and metre cells hold another column's kind |
+
+On the full library: 1,540 rows, of which 663 are `shifted_details`, in Atharvaveda kands 14 to 19. Those 663 mantras stay in search and in answers, but are left out of the lists by deity, seer and metre until the society answers (D-59).
+
+The questions for the society are in `docs/DATA_SCOPE.md` section 8. When it answers, session A changes `config/tables.yaml` or the loader, rebuilds, and marks the rows `fixed`.
+
+### Lists by deity, seer, metre and word
+
+Code answers these from the stored names, with no model (D-54). A metre lists its family: every stored name that holds it (D-58). If the exact-answer set's report shows a list below its target:
+1. Run `uv run pytest -m data tests/integration/library/test_lists_data.py`.
+2. Tell session A, with the item IDs from the report.
+
+### The dictionary of word meanings
+
+- **Build it:** `uv run vedic lib meanings` builds `kb.word_meanings` from the parser profiles. Rules only, no model.
+- **Check it:** `uv run vedic lib meanings-sample` writes one sheet of 300 entries per profile to `../vedic-local/reports/a/dictionary/`. The sheets quote the commentaries, so they never leave `vedic-local`. A person marks each entry right or wrong. A profile is used only at 95 % right or better.
+
+### The paid layers: topics, question sets, study cards
+
+These run only on the Answer laptop (D-60). Each prints its estimate first and needs `--max-usd`. Each item is keyed by its input, prompt and model, so a second run pays for nothing already done. After a batch has ended, run the same command again to fetch it. With nothing left to send, it fetches at `--max-usd 0`.
+
+| Command | Makes | Seen on 30 November |
+|---|---|---|
+| `uv run vedic gen topics --max-usd 2` | the topic list draft, `config/taxonomy/v1-draft.yaml`, and the scholars' sheet in `../vedic-local/reports/a/topics/` | $1.40, 392 topics |
+| `uv run vedic gen sets --scope mini --pilot 0 --max-usd <estimate>` | the question-and-answer sets | $0.69 for the 2,000-passage pilot |
+| `uv run vedic gen cards --topics v1-draft --pilot 200 --max-usd 5` | the study cards | $2.41 for 200 mantras |
+
+Sets, cards, topic tags and translations are written by AI for search only. They are never shown and never cited (rule 7).
+
+- **Cards:** a point whose quote is not word for word in its passage stays in the file, marked, and search never uses it.
+- **Translations:** `vedic gen translations` exists, but test E7 dropped the translations from search (#150).
+- **The topic list:** the scholars edit the sheet, and their edited list becomes `v1`. The commit check may refuse a Hindi label that matches five words of the library by chance. Change one word of the label, never the check.
+
+### When something here looks wrong
+
+| It says | What to do |
+|---|---|
+| `vedic lib build` stops on a database check | The export holds a kind of row the loader does not know. Nothing was written, because the build rolls back. Tell session A, with the output. |
+| The two laptops print different fingerprints | They hold different exports or different table rules. Compare the export's files and `config/tables.yaml`, then build again on the side that is behind. |
+| `exact-v0 deity`, `seer`, `metre` or `word` is below its target | Run the lists' data test above, and tell session A with the item IDs. |
+| The commit hook refuses a file under `config/taxonomy` | A label matches the library by chance. Change one word of that label. |
