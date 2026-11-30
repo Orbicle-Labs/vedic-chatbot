@@ -417,6 +417,21 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - **Translations, #138:** the whole mini library, 14,759 passages, $1.00. None failed; 14,721 have every language.
   - **The cards pilot, #140:** $2.41. 185 of 200 pass, 72% of prompt tokens from the cache, 1,493 output tokens per card. All 20,380 would cost about $245; the rest of mini about $9.80.
 - 30 Nov, cross-checks posted: #120, #143, #151 (Qdrant down at build time stopped the API; C fixed it in a987b3a) and #153.
+- 30 Nov, D2.5 plan (the review API, X's shapes on #101):
+  1. **Migration 0007, ops and qa, under the migration turn:**
+     - `ops.ask_log.shown`: the answer as shown, with its sentences, references, related mantras and reference numbers, for approving a reported answer;
+     - `ops.feedback.handled_at` and `handled_by`;
+     - `qa.approved_answers`: the question in its standalone form, its `exact_key`, language, status draft/approved/retired, the answer, the question's vector, its source; at most one approved answer per key and language;
+     - `qa.review_log`: who did what, by the token's label.
+  2. **`vedic.ops.approved`, the store:**
+     - C's `ApprovedStore`: `exact(key, language)` with no call; `nearest(vector, k)` by cosine over the approved rows, which are few;
+     - approve a draft, approve a reported answer (one embedding through the gateway, as C's `question_text` and `EMBED_DIM` make it), retire, list, get.
+  3. **`vedic.api.review`:**
+     - `GET /v1/review/items`, `GET /v1/review/items/{id}`, `POST .../approve`, `POST .../retire`, `GET /v1/ops/numbers`, with #101's shapes and message keys;
+     - admin tokens `label:token` from the keys file, compared in constant time, rate-limited.
+     - The API keeps the shown answer for the audit row and wires the store into C's services. Measured runs do not use it.
+  4. **`Settings.admin_tokens`** in `src/vedic/core/config.py`, a shared file: HEADS-UP, saved by name.
+  5. **Parked for a person:** the real tokens in the keys file.
 
 ### Decided without the lead
 
