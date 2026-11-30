@@ -90,6 +90,22 @@ test('the numbers: three tiles, one column per day, the highest one labelled, an
   assert.match(html, /Only questions asked at least 3 times are shown\./);
 });
 
+test('in Hindi, the review screen and the numbers speak Hindi, while the answer stays as stored', () => {
+  const html = render.renderItem(item('reqinventedreported1'), null, 'hi');
+  assert.match(html, /<h3>स्रोत<\/h3>/);
+  assert.match(html, /<strong>गलत<\/strong>/);
+  assert.match(html, />अनुमोदित करें<\/button>/);
+  assert.match(html, /lamp is lit at dawn/, 'the answer text is never translated');
+  const numbers = render.renderNumbers(fakeNumbers(7), 'hi');
+  assert.match(numbers, /<h3>प्रतिदिन<\/h3>/);
+  assert.match(numbers, /केवल वे प्रश्न दिखाए गए हैं जो कम से कम 3 बार पूछे गए।/);
+});
+
+test('the admin page offers English and Hindi, on the token gate already', () => {
+  const html = render.renderAdmin();
+  assert.match(html, /<button type="button" lang="hi" aria-pressed="false">हिन्दी<\/button>/);
+});
+
 test('without top questions, the page shows no question text at all', () => {
   const { top_questions: _dropped, ...numbers } = fakeNumbers(7);
   const html = render.renderNumbers(numbers);

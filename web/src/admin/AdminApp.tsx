@@ -2,10 +2,14 @@
 // Its own entry, so none of it ships with the public chat page. The API checks every call;
 // the token is asked for once and kept in this tab only.
 
-import { useCallback, useState } from 'react';
-import type { FormEvent } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import type { FormEvent, ReactNode } from 'react';
 
+import { LANG_NAMES, LangContext, browserLanguages, saveLanguage, savedLanguage } from '../i18n.tsx';
+import { LANGS, startLanguage } from '../strings.ts';
+import type { Lang } from '../strings.ts';
 import { listItems } from './api.ts';
+import { useAt } from './lang.tsx';
 import { NumbersScreen } from './NumbersScreen.tsx';
 import { ReviewScreen } from './ReviewScreen.tsx';
 import { at } from './texts.ts';
@@ -35,6 +39,7 @@ function keepToken(token: string | null): void {
 type Tab = 'review' | 'numbers';
 
 export function AdminApp() {
+  const [lang, setLang] = useState<Lang>(() => startLanguage(savedLanguage(), browserLanguages()));
   const [token, setToken] = useState<string | null>(readToken);
   const [tab, setTab] = useState<Tab>('review');
   const [refused, setRefused] = useState<string | null>(null);
@@ -46,43 +51,78 @@ export function AdminApp() {
   }, []);
   const onUnauthorized = useCallback(() => close('admin.unauthorized'), [close]);
 
-  if (token === null) {
-    return (
-      <TokenGate
-        refused={refused}
-        onToken={(accepted) => {
-          keepToken(accepted);
-          setToken(accepted);
-          setRefused(null);
-        }}
-      />
-    );
-  }
-  return (
-    <div className="admin">
-      <header className="admin-top">
-        <h1>{at('admin.title')}</h1>
-        <nav className="admin-tabs">
-          {(['review', 'numbers'] as const).map((name) => (
-            <button type="button" key={name} aria-pressed={tab === name} onClick={() => setTab(name)}>
-              {at(`admin.tab.${name}`)}
-            </button>
-          ))}
-        </nav>
-        <button type="button" className="link" onClick={() => close()}>
-          {at('admin.close')}
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    document.title = at('admin.title', {}, lang);
+  }, [lang]);
+
+  const say = (key: string) => at(key, {}, lang);
+  const languages = (
+    <div className="languages" role="group" aria-label={lang === 'hi' ? 'भाषा' : 'Language'}>
+      {LANGS.map((option) => (
+        <button
+          type="button"
+          key={option}
+          lang={option}
+          aria-pressed={lang === option}
+          onClick={() => {
+            setLang(option);
+            saveLanguage(option);
+          }}
+        >
+          {LANG_NAMES[option]}
         </button>
-      </header>
-      {tab === 'review' ? (
-        <ReviewScreen token={token} onUnauthorized={onUnauthorized} />
-      ) : (
-        <NumbersScreen token={token} onUnauthorized={onUnauthorized} />
-      )}
+      ))}
     </div>
+  );
+
+  return (
+    <LangContext.Provider value={lang}>
+      {token === null ? (
+        <TokenGate
+          refused={refused}
+          languages={languages}
+          onToken={(accepted) => {
+            keepToken(accepted);
+            setToken(accepted);
+            setRefused(null);
+          }}
+        />
+      ) : (
+        <div className="admin">
+          <header className="admin-top">
+            <h1>{say('admin.title')}</h1>
+            <nav className="admin-tabs">
+              {(['review', 'numbers'] as const).map((name) => (
+                <button type="button" key={name} aria-pressed={tab === name} onClick={() => setTab(name)}>
+                  {say(`admin.tab.${name}`)}
+                </button>
+              ))}
+            </nav>
+            {languages}
+            <button type="button" className="link" onClick={() => close()}>
+              {say('admin.close')}
+            </button>
+          </header>
+          {tab === 'review' ? (
+            <ReviewScreen token={token} onUnauthorized={onUnauthorized} />
+          ) : (
+            <NumbersScreen token={token} onUnauthorized={onUnauthorized} />
+          )}
+        </div>
+      )}
+    </LangContext.Provider>
   );
 }
 
-function TokenGate({ refused, onToken }: { refused: string | null; onToken: (token: string) => void }) {
+interface GateProps {
+  refused: string | null;
+  languages: ReactNode;
+  onToken: (token: string) => void;
+}
+
+function TokenGate({ refused, languages, onToken }: GateProps) {
+  const at = useAt();
   const [text, setText] = useState('');
   const [checking, setChecking] = useState(false);
   const [problem, setProblem] = useState<string | null>(refused);
@@ -105,6 +145,7 @@ function TokenGate({ refused, onToken }: { refused: string | null; onToken: (tok
 
   return (
     <form className="admin gate" onSubmit={submit}>
+      {languages}
       <h1>{at('admin.title')}</h1>
       <label htmlFor="token">{at('admin.token_label')}</label>
       <input

@@ -6,7 +6,8 @@ import { useEffect, useState } from 'react';
 import { getNumbers } from './api.ts';
 import { summarise } from './review.ts';
 import type { DaySummary } from './review.ts';
-import { at, moment, percent, usd } from './texts.ts';
+import { useAt, useCode } from './lang.tsx';
+import { moment, percent, usd } from './texts.ts';
 import type { Numbers } from './types.ts';
 
 const WINDOWS = [7, 14, 30, 90];
@@ -17,6 +18,7 @@ interface Props {
 }
 
 export function NumbersScreen({ token, onUnauthorized }: Props) {
+  const at = useAt();
   const [days, setDays] = useState(14);
   const [numbers, setNumbers] = useState<Numbers | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -60,6 +62,8 @@ export function NumbersScreen({ token, onUnauthorized }: Props) {
 
 /** The page for one set of numbers. Exported for the view tests. */
 export function NumbersBody({ numbers }: { numbers: Numbers }) {
+  const at = useAt();
+  const code = useCode();
   const sums = summarise(numbers);
   return (
     <div className="numbers-body">
@@ -134,7 +138,7 @@ export function NumbersBody({ numbers }: { numbers: Numbers }) {
           <tbody>
             {numbers.decisions.map((row) => (
               <tr key={row.decision}>
-                <td>{row.decision}</td>
+                <td>{code(row.decision)}</td>
                 <td>{row.count.toLocaleString('en-IN')}</td>
                 <td>{percent(row.share)}</td>
               </tr>
@@ -195,6 +199,7 @@ function columnPath(x: number, y: number, width: number, height: number): string
 }
 
 export function CostChart({ days, maxUsd }: { days: DaySummary[]; maxUsd: number }) {
+  const at = useAt();
   const [active, setActive] = useState<number | null>(null);
   const width = Math.max(320, days.length * 26 + PAD.left + PAD.right);
   const plotW = width - PAD.left - PAD.right;

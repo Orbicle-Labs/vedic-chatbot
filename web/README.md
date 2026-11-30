@@ -32,6 +32,24 @@ npm run build        type check, then the static files in web/dist
 
 `npm test` needs no package, because Node 24 runs TypeScript files as they are. So the code in `src/stream`, `src/strings.ts` and `fake` uses only Node's and the browser's own modules, imports with the `.ts` extension, and keeps to TypeScript that only erases types: no `enum`, no `namespace`.
 
+## Serving it (X1.5, with session D's server)
+
+`npm ci && npm run build` writes everything to `web/dist`:
+
+| Path | What |
+|---|---|
+| `index.html` | The chat page |
+| `admin.html` | The review screen and the page of numbers |
+| `assets/` | Scripts and styles, with a hash in every file name |
+
+What the server needs:
+
+- **Static files** from `web/dist`. `index.html` and `admin.html` with `Cache-Control: no-cache`, and `assets/` with a long cache, because their names change with their content.
+- **`/v1/*` and `/healthz` passed on to the API** on the same address. The page then needs no CORS, and it can read the `X-Session-ID` and `X-Request-ID` headers.
+- **No buffering of the event stream.** `POST /v1/ask` answers `text/event-stream`, and each event must reach the visitor at once. In Caddy that means `flush_interval -1` on the route to `/v1/ask`. Compression must not hold the stream back either.
+- **A strict content security policy is possible.** The built pages hold no inline script and no inline style: `default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:`. `frame-ancestors` depends on where the page lives (ARCHITECTURE 15.6): `'none'` on its own address, or the society's site if the page is shown inside it.
+- **The admin page holds no secret.** The API checks the token on every review and numbers call. Hiding `admin.html` as well is the server's choice.
+
 ## Where things are
 
 | Path | What |
