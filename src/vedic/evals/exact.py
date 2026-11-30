@@ -275,10 +275,9 @@ _LIST_QUESTIONS = {
     ("metre", "en"): "Which mantras are in the {Roman} metre?",
     ("metre", "hi_roman"): "{roman} chhand ke mantra kaun se hain?",
     ("word", "hi"): "'{name}' शब्द किन मंत्रों में आता है?",
-    # A word in Roman letters is written in IAST with its marks, as a person who asks for an
-    # exact word would (C on #78): without the marks it is no exact form.
-    ("word", "en"): "Which mantras contain the word {iast}?",
-    ("word", "hi_roman"): "'{iast}' shabd kin mantron mein aata hai?",
+    # A word in a Roman-letter question: see `word_in_roman`.
+    ("word", "en"): "Which mantras contain the word {word}?",
+    ("word", "hi_roman"): "{word} shabd kin mantron mein aata hai?",
 }
 
 
@@ -349,6 +348,14 @@ def iast_name(name: str) -> str:
     return unicodedata.normalize("NFC", iast)
 
 
+def word_in_roman(name: str) -> str:
+    """How a person who asks for an exact word writes it in a Roman-letter question (C on #78):
+    in IAST with its marks, or, when its IAST has no mark and so reads as plain English, the
+    Devanagari word in quotes. A word in plain Roman letters is no exact form."""
+    iast = iast_name(name)
+    return iast if any(ord(char) > 127 for char in iast) else f"'{name}'"
+
+
 def roman_name(name: str) -> str:
     """A stored Devanagari name as people type it in Roman letters: IAST without its marks,
     such as "vasistha" for वसिष्ठ."""
@@ -362,11 +369,11 @@ def _questions(kind: str, name: str) -> list[tuple[str, str]]:
     """The question for a list in each language: (language, text). A word is asked for in its
     Devanagari form, which is how session A matches words."""
     roman = roman_name(name)
-    iast = iast_name(name) if kind == "word" else ""
+    word = word_in_roman(name) if kind == "word" else ""
     return [
         (
             language,
-            template.format(name=name, roman=roman, Roman=roman[:1].upper() + roman[1:], iast=iast),
+            template.format(name=name, roman=roman, Roman=roman[:1].upper() + roman[1:], word=word),
         )
         for (k, language), template in _LIST_QUESTIONS.items()
         if k == kind

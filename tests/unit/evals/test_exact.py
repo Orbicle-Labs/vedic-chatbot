@@ -171,10 +171,12 @@ def test_every_list_is_asked_in_hindi_english_and_roman_hindi() -> None:
     english = next(i for i in items if i.kind == "deity" and i.language == "en" and i.name == "कलप")
     assert english.text == "Which mantras have Kalapa as their deity?"
     assert exact.roman_name("खगम") == "khagama"
-    # a word in Roman letters keeps its IAST marks, so it is an exact form (C on #78)
-    assert exact.iast_name("खगीम्") == "khagīm"
+    # a word in Roman letters keeps its IAST marks, so it is an exact form (C on #78);
+    # a word whose IAST has no mark is asked in Devanagari, in quotes
+    assert exact.word_in_roman("खगीम्") == "khagīm"
+    assert exact.word_in_roman("कलप") == "'कलप'"
     word = next(i for i in items if i.kind == "word" and i.language == "en")
-    assert word.text == f"Which mantras contain the word {exact.iast_name(word.name)}?"
+    assert word.text == f"Which mantras contain the word {exact.word_in_roman(word.name)}?"
 
 
 def test_a_main_metre_expects_its_family_and_a_variant_itself_only() -> None:

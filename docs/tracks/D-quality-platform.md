@@ -45,7 +45,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 Added at PHASE-START 2 from the lead's decisions D-55 and D-56, and done first:
 
 - [x] **D2.8 `human-v0`.** The format and the loader for questions that people write without reading the passages first: language, question group, whether the library can answer it, and the expected mantras when the writer knows them. A held-out part that `vedic eval run` refuses unless a flag names it, with each use logged. A sheet and one page of instructions for the writers, outside Git. *Done when:* an invented sheet loads, the held-out part is refused without the flag, and the issue for the people's part is open with the label `to-l`.
-- [ ] **D2.9 `exact-v0`.** A set for the answers by code: references in the common styles, pasted mantra text, lists by deity, seer and metre, and where a word occurs. A command runs it with no model and no cost. Targets: a reference is parsed right 99% of the time, and pasted text finds its mantra first 95% of the time. What holds mantra text stays outside Git. *Done when:* the command runs the set on the full library and prints each kind's share against its target; the list kinds run when sessions A and C have built them.
+- [x] **D2.9 `exact-v0`.** A set for the answers by code: references in the common styles, pasted mantra text, lists by deity, seer and metre, and where a word occurs. A command runs it with no model and no cost. Targets: a reference is parsed right 99% of the time, and pasted text finds its mantra first 95% of the time. What holds mantra text stays outside Git. *Done when:* the command runs the set on the full library and prints each kind's share against its target; the list kinds run when sessions A and C have built them.
 - [x] **D2.10 `check-v0`.** Real answer points with their cited passages, some broken on purpose, and a command that reports how often C's support check passes the true ones and catches the broken ones (the mark is 90%). Outside Git. *Done when:* the builder and the command work on invented points; the paid part waits for a budget.
 - [x] **D2.11 `EVALUATION.md` for D-55.** The three sets in section 2, the gate rule in section 5 (every gate on the full library, people read 40 answers), and the noise limit by set size. A shared file: HEADS-UP first, saved by name.
 - [ ] PARKED #67 **D2.12 Measure D-56.** `smoke` before and after the setting "family: record", with the judge. Waits for a budget and for C's change on `main`.
@@ -376,6 +376,21 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - English fused is 0.744 against 0.889 dense alone. A fusion weight to measure.
   - Vector size, all four: 0.831 at 768, 0.842 at 1,536 and at 3,072, under the noise line.
 - 30 Nov, C's `Services.gap_rule` (f02fffb): the run command takes `--gap-rule any|missing_only` like `--attribution`, and `RunInfo.gap_rule` records it. The measure C asks for runs only after the lead has chosen the attribution default (#116), so the two measures do not mix: the same 80 questions both ways, judged; watch partial answers the judge marks as answering fully, and wrong answers.
+- 30 Nov, D2.9 done. exact-v0 follows session A (edd322f and the next save):
+  - names by `split_names`;
+  - word keys by `pada_forms` and `word_key`;
+  - D-59's 663 by `shifted_mantras`, both when drawing and when judging;
+  - word items in English and Roman Hindi: IAST with its marks, or the Devanagari word in quotes when its IAST has no mark (C on #78).
+  - Full library, 2,725 items, no model: reference 1.000 (target 0.99, met); pasted 0.998 (target 0.95, met; accented 0.970 kept outside, #65); deity 1.000; seer 1.000; metre 0.850; word 0.978.
+  - Left for A, on #78:
+    - three metre families (l0136-l0144), where A's family leaves out stored names that hold the main metre beside another word, and folds two nasal spellings;
+    - two words with IAST marks that are not routed (l0221/l0222, l0230/l0231).
+- 30 Nov, the paid runs for the Data laptop (D2.13):
+  - #109, the topic list: 392 topics, $1.40. A's draft was saved as a19fce8, with four labels reworded as A chose.
+  - #102: pool40 against pool80 on smoke, $2.67. `select` median 1,881 to 1,498 ms. The record in the pool fell, so B keeps 80.
+  - #100: sanskrit100 with the twins on, $2.76. Record among the selected 0.32, of 0.47 in the pool.
+  - #124 and #133 (E1, B1.6, E8): about $0.0075 together. E8's best setting: dense 2, keyword 0.25; English confirm 0.731 to 0.904.
+  - #121: the batch discount now applies to cache tokens too (38b836a), from the pricing page.
 
 ### Decided without the lead
 
