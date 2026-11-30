@@ -232,7 +232,7 @@ named A.
 
 #### Needs the lead
 
-- Nothing that only the lead can give. B's open tasks wait for session D's runs (#124, #102), session C (#127), the topic list (#109), the server (#46) and `human-v0` (#61).
+- Nothing that only the lead can give. B's open tasks wait for session D's runs (#124, #102), the topic list (#109), the server (#46) and `human-v0` (#61).
 
 #### Decided without the lead
 
