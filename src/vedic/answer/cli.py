@@ -6,8 +6,13 @@
 
 It builds the live services once (session B's search on the scope, session A's library) and
 prints the reply as the page shows it: the sentences as they are released, each part's heading
-on the deep path, the references, then the decision. With --record it also prints the ask
-record, which holds the question and IDs, never library text.
+on the deep path, the references, then the decision and the cost of all the question's calls.
+With --record it also prints the ask record, which holds the question and IDs, never library
+text.
+
+Like the API, it writes the question's audit row (rule 11), with a `cli-` request ID and the
+session `cli`, so the numbers page can leave these rows out. It does not wire the committee's
+approved answers: a question that has one is written fresh here.
 
 A question costs about two cents on the normal path and about 17 cents on the deep path, which
 stays within the gateway's daily cap (CLAUDE.md rule 4). It is never a bulk job.
@@ -34,6 +39,8 @@ from vedic.answer.pipeline import (
 app = typer.Typer(no_args_is_help=True)
 
 SCOPES = ("mini", "full")
+REQUEST_PREFIX = "cli-"  # the audit rows of this command, apart from visitors' questions
+SESSION_ID = "cli"
 
 
 def switches(attribution: str, gap_rule: str, selector_doubt: str) -> dict[str, str]:
@@ -109,19 +116,32 @@ async def _ask(
     show_record: bool,
 ) -> int:
     from vedic.answer.services import build_services  # the database and Qdrant: only here
+    from vedic.api.shown import ShownAnswer
+    from vedic.api.stream import client_event
+    from vedic.llm import ledger
+    from vedic.ops import audit
 
     services = dataclasses.replace(await build_services(scope), **changes)  # type: ignore[arg-type]
     typer.echo(f"Search arms: {', '.join(services.arms) or 'none'}")
-    request_id = f"cli-{uuid.uuid4().hex[:12]}"
+    # A cli- request ID, so these rows are told apart from visitors' questions.
+    request_id = f"{REQUEST_PREFIX}{uuid.uuid4().hex[:12]}"
+    drawn = ShownAnswer()  # the answer as the page would draw it, as the API keeps it
     last: Event | None = None
-    async for event in answer_question(
-        question, request_id=request_id, services=services, mode=mode, detailed=detailed
-    ):
-        for line in lines(event):
-            typer.echo(line)
-        last = event
-    if show_record and last is not None and last.record is not None:
-        typer.echo(last.record.model_dump_json(indent=2))
+    with ledger.tagged(request_id):  # every call of this question, B's selector included
+        async for event in answer_question(
+            question, request_id=request_id, services=services, mode=mode, detailed=detailed
+        ):
+            drawn.add(client_event(event, request_id))
+            for line in lines(event):
+                typer.echo(line)
+            last = event
+    if last is not None and last.record is not None:
+        # Every answer writes an audit row (rule 11): to ops.ask_log, or to the question log
+        # file when the database cannot take it, as the API does.
+        audit.record_question(request_id, SESSION_ID, (), last.record, drawn.body())
+        typer.echo(f"All calls, the selector's included: ${ledger.take_spent(request_id):.4f}")
+        if show_record:
+            typer.echo(last.record.model_dump_json(indent=2))
     return 1 if last is None or last.kind == "error" else 0
 
 
@@ -142,7 +162,9 @@ def ask(
     selector_doubt: Annotated[str, typer.Option(help="decline or write. Empty: C's default.")] = "",
     record: Annotated[bool, typer.Option(help="Print the ask record too.")] = False,
 ) -> None:
-    """Ask one question, live. About two cents; the deep path about 17 cents."""
+    """Ask one question, live. About two cents; the deep path about 17 cents. Writes its audit
+    row with a cli- request ID. The committee's approved answers are not wired: a question that
+    has one is written fresh here."""
     if scope not in SCOPES:
         raise typer.BadParameter(f"--scope must be one of {SCOPES}")
     if mode not in get_args(Mode):

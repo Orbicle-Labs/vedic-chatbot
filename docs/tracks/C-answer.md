@@ -588,3 +588,9 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - It prints the reply as the page draws it: stage lines, clarify, part headings, sentences, list, passages, references, then the decision and a line from the ask record (route, language, calls, cost, shown of written).
   - Options: `--scope mini|full`, `--mode`, `--detailed` (the deep path), the switches `--attribution`, `--gap-rule` and `--selector-doubt` (empty keeps C's defaults), and `--record` to print the ask record.
   - An unknown setting is refused before the database or Qdrant is touched. Tests use fakes and invented text.
+- **`vedic answer ask` writes its audit row (rule 11),** from D's cross-check of #183.
+  - It calls D's `record_question` with a `cli-` request ID and the session `cli`, and the answer as the page draws it (the API's `ShownAnswer`). The row goes to `ops.ask_log`, or to the question log file when the database is down.
+  - It runs the question inside `ledger.tagged`, so it prints the cost of every call, B's selector included.
+  - Its help says the committee's approved answers are not wired.
+  - The tests fake the audit writer, so no test writes to the real question log.
+  - The two live questions asked with 460e049 before this fix (one free, one about 1.3 cents) have no audit row.

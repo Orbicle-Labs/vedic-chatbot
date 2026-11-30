@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 import pytest
 from typer.testing import CliRunner
@@ -16,6 +17,7 @@ from vedic.cli import app as vedic_app
 from vedic.contracts.models import (
     Candidate,
     Clarify,
+    Decision,
     Reference,
     Selection,
     Sentence,
@@ -44,7 +46,27 @@ def works(ids: Sequence[str]) -> dict[str, WorkNames]:
 
 
 @pytest.fixture
-def fake_services(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[str]:
+def audit_rows(monkeypatch: pytest.MonkeyPatch) -> list[tuple[Any, ...]]:
+    """Session D's audit writer, faked: the rows it was given, and nothing written anywhere."""
+    rows: list[tuple[Any, ...]] = []
+
+    def record_question(
+        request_id: str,
+        session_id: str,
+        earlier: Sequence[Any],
+        record: Any,
+        shown: dict[str, Any] | None = None,
+    ) -> None:
+        rows.append((request_id, session_id, tuple(earlier), record, shown))
+
+    monkeypatch.setattr("vedic.ops.audit.record_question", record_question)
+    return rows
+
+
+@pytest.fixture
+def fake_services(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, audit_rows: list[tuple[Any, ...]]
+) -> list[str]:
     temp_gateway(tmp_path, monkeypatch.setenv)  # nothing recorded: any model call would fail
     built: list[str] = []
 
@@ -68,6 +90,30 @@ def test_one_question_is_answered_with_its_decision_and_record(fake_services: li
     assert fixed_reply("greeting", "hi", "Latn") in result.output
     assert "Decision: declined" in result.output
     assert '"request_id": "cli-' in result.output  # the record, with this command's request ID
+    assert "All calls, the selector's included: $0.0000" in result.output
+
+
+def test_each_question_writes_its_audit_row_with_a_cli_request_id(
+    fake_services: list[str], audit_rows: list[tuple[Any, ...]]
+) -> None:
+    # Rule 11: every answer writes an audit row, from the terminal as from the API.
+    result = runner.invoke(vedic_app, ["answer", "ask", "Namaste"])
+    assert result.exit_code == 0, result.output
+    [(request_id, session_id, earlier, record, shown)] = audit_rows
+    assert request_id.startswith("cli-") and record.request_id == request_id
+    assert (session_id, earlier) == ("cli", ())
+    assert record.decision is Decision.DECLINED and record.question == "Namaste"
+    assert shown is not None and shown["decision"] == "declined"  # as the page drew it
+
+
+def test_a_question_that_ends_in_an_error_still_writes_its_audit_row(
+    fake_services: list[str], audit_rows: list[tuple[Any, ...]]
+) -> None:
+    # Nothing is recorded in the gateway, so the understand step's call fails.
+    result = runner.invoke(vedic_app, ["answer", "ask", "Why is the invented lamp kept lit?"])
+    assert result.exit_code == 1
+    [(request_id, _, _, record, _)] = audit_rows
+    assert request_id.startswith("cli-") and record.error is not None
 
 
 @pytest.mark.parametrize(
