@@ -235,6 +235,11 @@ named B.
   - #78, exact-v0 metre (D): bf7f82b. A main metre's family also holds the names where sandhi joins it to the word before: a + u gives o, an a after o or e is elided, and t + ś gives cch. The main metres go from 39 to 28. uṣṇik gains 22 names (888 to 937 mantras), śakvarī 4, anuṣṭup 2 and aṣṭi 1. Names that misspell the main metre itself stay outside, as A does not guess them. The anusvara and the class nasal stay folded, as with #118, and D folds them too.
   - #138, A2.7: D's translation pilot cost $0.0127 against $0.0176. The mean output is 187 tokens, no reply failed the schema, and 199 of 200 have every language. The mini library is sent in four batches, $1.34 (phase budget). A2.7 is ticked when D posts their numbers.
   - #140, A2.4: the pilot's 200 mantras all lie in the mini library. They count toward a mini library run only on the same topic list (`v1-draft`), because the key holds the list's hash.
+- **The cards pilot (D on #140, 30 Nov), and landing #157:**
+  - 200 mantras for $2.41, against the estimate of $4.08. 199 of 200 requests read the cache, and 72 % of prompt tokens. The output is 1,493 tokens a card on average (the estimate took 1,500). No reply failed, and 185 of 200 cards pass both checks.
+  - At the pilot's cost a card, the rest of the mini library is about $9.80 and every mantra about $245, still above the $170 limit. Put to the lead on #139, with A's suggestion (the rest of the mini library, then E3) and the lead's reading of 20 cards.
+  - 41e2535: `cards.exact_points` gives search only the points whose quote is exact. Unknown topics were already kept apart. The estimate's cache share is now 0.90, from the pilot.
+  - A asked D on #140 what the 10 point failures and 5 unknown topics are, before any larger run.
 
 ### Decided without the lead
 
