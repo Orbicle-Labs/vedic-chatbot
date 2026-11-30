@@ -60,7 +60,7 @@ Added at PHASE-START 2 from the lead's decisions D-55 and D-56, and done first:
 - [ ] **D2.2 The theme, Sanskrit and unanswerable sets.** Session B needs `sanskrit100` by Wednesday 2 December for its test E4. Session X can draft it as task X6.1 if you ask.
 - [ ] **D2.3 CI gate.** Twenty recorded questions replayed with no paid call.
 - [ ] **D2.4 Guard.** Length cap, rate limits, operating modes, injection filter on questions and on AI-written sets and cards.
-- [ ] **D2.5 Review API.** List drafts, approve, retire, behind an admin token. Session X builds the review screen on it.
+- [x] **D2.5 Review API.** List drafts, approve, retire, behind an admin token. Session X builds the review screen on it.
 - [ ] **D2.6 Service on the server.** Session X builds the page of numbers as task X4.1 from your `ops` tables: cost, time per stage, declines.
 - [ ] **D2.7 Web chat page.** Session X builds it as tasks X1.1 to X1.4. You give X the event stream fixture and answer its questions on issues. *Done when:* X1.4 is merged.
 
@@ -432,6 +432,14 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
      - The API keeps the shown answer for the audit row and wires the store into C's services. Measured runs do not use it.
   4. **`Settings.admin_tokens`** in `src/vedic/core/config.py`, a shared file: HEADS-UP, saved by name.
   5. **Parked for a person:** the real tokens in the keys file.
+- 30 Nov, D2.5 done (3e48e96, a9da451, b28ee1d, d8814ce):
+  - Migrations 0007 and 0008 under turn #159, applied here after a HEADS-UP to every tab. 0008 makes the exact key nullable: C's exact match keys the question as typed and skips follow-ups, so an answer approved from a follow-up has only its standalone question, for the vector match.
+  - `vedic.ops.approved` is C's `ApprovedStore`; approve and retire write `qa.review_log`; the API keeps the shown answer in `ops.ask_log.shown`.
+  - The routes of #101 and `/v1/ops/numbers`: admin tokens compared in constant time; 10 wrong tokens per address in 10 minutes give 429.
+  - `vedic ops admin-tokens` prints the labels, never a token.
+  - 309 unit tests pass, and the review cycle passes on this laptop's database.
+  - **PARKED #161:** the tokens in the keys file, a person's step. Until then every review route answers 401.
+  - X runs the screens against it; C checks the served path end to end.
 
 ### Decided without the lead
 

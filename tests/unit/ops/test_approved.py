@@ -1,0 +1,116 @@
+"""The committee's answers (D2.5): the shapes, the store's match and the numbers. Invented text."""
+
+from __future__ import annotations
+
+from datetime import UTC, date, datetime
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+
+from vedic.ops import approved
+
+SENTENCE = {
+    "text": "An invented lamp is lit at dawn.",
+    "citations": [
+        {"passage_id": "p1", "cited_text": "invented lamp", "start_block": 0, "end_block": 0}
+    ],
+}
+REFERENCE = {"mantra_id": "rig/1/1/1", "work_id": "w1", "display": "Invented Veda 1.1.1"}
+ANSWER: dict[str, Any] = {
+    "sentences": [{"sentence": SENTENCE, "works": ["w1"], "part": None}],
+    "parts": [],
+    "references": [REFERENCE],
+    "related": [],
+    "reference_numbers": {"p1": 1, "p-gone": 2},
+    "language": "en",
+}
+
+
+def test_an_answer_is_drawn_in_the_review_screen_s_shapes() -> None:
+    [sentence] = approved.review_sentences(ANSWER)
+    assert sentence == {
+        "text": SENTENCE["text"],
+        "part": None,
+        "works": ["w1"],
+        "citations": [{"passage_id": "p1", "cited_text": "invented lamp"}],
+    }
+    read = lambda ids: {"p1": SimpleNamespace(text="An invented stored passage.")}  # noqa: E731
+    passages = approved.cited_passages(ANSWER, read)
+    # a number with no reference, or a passage the library no longer holds, is left out
+    assert passages == [
+        {"passage_id": "p1", "reference": REFERENCE, "text": "An invented stored passage."}
+    ]
+
+
+def test_a_stored_answer_is_session_c_s_approved_answer() -> None:
+    row = {
+        "approved_answer_id": "a1",
+        "question": "When is the invented lamp lit?",
+        "language": "en",
+        "answer": ANSWER,
+    }
+    answer = approved.approved_answer(row)
+    assert answer.approved_answer_id == "a1" and answer.language == "en"
+    assert answer.sentences[0].text == SENTENCE["text"]
+    assert answer.references[0].display == "Invented Veda 1.1.1"
+
+
+async def test_nearest_ranks_the_approved_answers_by_cosine() -> None:
+    store = approved.DbApprovedStore()
+    rows = [
+        {
+            "approved_answer_id": "near",
+            "question": "q",
+            "language": "en",
+            "answer": ANSWER,
+            "vector": [1.0, 0.0],
+        },
+        {
+            "approved_answer_id": "far",
+            "question": "q",
+            "language": "en",
+            "answer": ANSWER,
+            "vector": [0.0, 1.0],
+        },
+    ]
+    store._approved = lambda: rows  # type: ignore[method-assign]
+    found = await store.nearest([0.9, 0.1], 2)
+    assert [a.approved_answer_id for a, _ in found] == ["near", "far"]
+    assert found[0][1] == pytest.approx(approved.cosine([0.9, 0.1], [1.0, 0.0]))
+    assert approved.cosine([0.0, 0.0], [1.0, 0.0]) == 0.0
+
+
+def test_the_numbers_count_days_stages_decisions_and_only_questions_asked_often() -> None:
+    def asked(day: int, question: str, decision: str, ms: int) -> dict[str, Any]:
+        return {
+            "ts": datetime(2026, 11, day, 9, tzinfo=UTC),
+            "question": question,
+            "decision": decision,
+            "record": {"stage_ms": {"search": ms}},
+        }
+
+    rows = [
+        asked(30, "When is the invented lamp lit?", "answered", 100),
+        asked(30, "when is  the invented lamp lit?", "approved", 200),
+        asked(30, "When is the invented lamp lit?", "declined", 300),
+        asked(29, "An invented one-off question?", "partial", 400),
+        asked(20, "Outside the window?", "answered", 999),
+    ]
+    out = approved.summarise_numbers(rows, {date(2026, 11, 30): 0.5}, 2, date(2026, 11, 30))
+    assert [d["date"] for d in out["per_day"]] == ["2026-11-29", "2026-11-30"]
+    today = out["per_day"][1]
+    assert (today["questions"], today["answered"], today["declined"], today["usd"]) == (
+        3,
+        2,
+        1,
+        0.5,
+    )
+    assert out["per_day"][0]["partial"] == 1
+    assert out["stage_ms"] == [{"stage": "search", "count": 4, "p50": 250, "p90": 400}]
+    assert {d["decision"]: d["count"] for d in out["decisions"]}["answered"] == 1
+    # asked three times, in two spellings that fold together; the one-off stays out
+    assert out["top_questions"] == {
+        "min_count": 3,
+        "items": [{"question": "When is the invented lamp lit?", "count": 3}],
+    }

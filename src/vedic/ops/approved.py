@@ -1,0 +1,692 @@
+"""The committee's answers (task D2.5): qa.approved_answers, qa.review_log, and the review of
+reported answers in ops.ask_log and ops.feedback. Only session D's code writes these tables.
+
+    DbApprovedStore        session C's `ApprovedStore`: `exact(key, language)` with no call,
+                           `nearest(vector, k)` by cosine over the approved answers
+    list_items, get_item   the review screen's lists and items, in X's shapes (#101)
+    approve, retire        the committee's two decisions, each written to qa.review_log
+    add_draft              an answer waiting for a decision, such as a theme draft
+    numbers                the page of numbers (X4.1): questions, cost, stages, decisions
+
+An approved answer keeps its question twice (session C, D-62): `question` is the standalone
+form, which the usual match embeds with C's `question_text`; `question_key` is C's `exact_key`
+of the question as typed, and empty for an answer approved from a follow-up, which the exact
+match never serves. `language` is the reply language C compares with the user's.
+
+The tables hold library text (the answers and their quotes), so they stay in the database.
+Logs carry IDs, counts and the reviewer's label only.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import math
+import statistics
+import time
+import unicodedata
+import uuid
+from collections import Counter, defaultdict
+from collections.abc import Callable, Mapping, Sequence
+from datetime import UTC, date, datetime, timedelta
+from typing import Any, Literal
+
+import sqlalchemy as sa
+import structlog
+from sqlalchemy.dialects import postgresql
+
+from vedic.core.database import get_engine
+from vedic.ops.audit import ask_log, feedback, spend_daily
+
+log = structlog.get_logger("vedic.ops")
+
+qa = sa.MetaData(schema="qa")
+JSONB = postgresql.JSONB
+
+approved_answers = sa.Table(
+    "approved_answers",
+    qa,
+    sa.Column("approved_answer_id", sa.Text, primary_key=True),
+    sa.Column("status", sa.Text),
+    sa.Column("source", sa.Text),
+    sa.Column("source_request_id", sa.Text),
+    sa.Column("question", sa.Text),
+    sa.Column("question_key", sa.Text),
+    sa.Column("language", sa.Text),
+    sa.Column("decision", sa.Text),
+    sa.Column("answer", JSONB),
+    sa.Column("vector", postgresql.ARRAY(sa.REAL)),
+    sa.Column("created", sa.DateTime(timezone=True)),
+    sa.Column("decided", sa.DateTime(timezone=True)),
+)
+
+review_log = sa.Table(
+    "review_log",
+    qa,
+    sa.Column("id", sa.BigInteger, primary_key=True),
+    sa.Column("ts", sa.DateTime(timezone=True)),
+    sa.Column("item_id", sa.Text),
+    sa.Column("approved_answer_id", sa.Text),
+    sa.Column("action", sa.Text),
+    sa.Column("reviewer", sa.Text),
+    sa.Column("note", sa.Text),
+)
+
+Kind = Literal["draft", "reported", "approved", "retired"]
+KINDS: tuple[Kind, ...] = ("draft", "reported", "approved", "retired")
+MAX_PAGE = 50
+TOP_MIN_COUNT = 3
+TOP_QUESTIONS = 20
+ANSWERED = ("answered", "approved")
+
+
+class ReviewError(Exception):
+    """A refusal the API maps to its message key: not_found (404) or wrong_status (409)."""
+
+    def __init__(self, key: Literal["not_found", "wrong_status"], why: str = "") -> None:
+        super().__init__(key)
+        self.key = key
+        self.why = why  # for the log only: IDs and states, never text
+
+
+# ---------------------------------------------------------------- the answer in X's shapes
+
+
+def review_sentences(answer: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """The shown sentences as the review screen reads them: text, part, works, citations."""
+    out = []
+    for item in answer.get("sentences") or []:
+        sentence = item.get("sentence") or {}
+        out.append(
+            {
+                "text": sentence.get("text", ""),
+                "part": item.get("part"),
+                "works": list(item.get("works") or []),
+                "citations": [
+                    {"passage_id": c.get("passage_id"), "cited_text": c.get("cited_text")}
+                    for c in sentence.get("citations") or []
+                ],
+            }
+        )
+    return out
+
+
+def cited_passages(
+    answer: Mapping[str, Any],
+    read: Callable[[Sequence[str]], Mapping[str, Any]] | None = None,
+) -> list[dict[str, Any]]:
+    """Each numbered passage, whole as stored, with its reference: for the committee only."""
+    numbers: Mapping[str, int] = answer.get("reference_numbers") or {}
+    references = list(answer.get("references") or [])
+    if not numbers:
+        return []
+    if read is None:
+        from vedic.db.lib_read import passages_by_ids  # session A's read, read only
+
+        read = passages_by_ids
+    found = read(list(numbers))
+    out = []
+    for passage_id, number in sorted(numbers.items(), key=lambda pair: pair[1]):
+        row = found.get(passage_id)
+        if row is None or not 1 <= number <= len(references):
+            continue
+        out.append(
+            {"passage_id": passage_id, "reference": references[number - 1], "text": row.text}
+        )
+    return out
+
+
+def approved_answer(row: Mapping[str, Any]) -> Any:
+    """A stored approved answer as session C's `ApprovedAnswer`."""
+    from vedic.answer.approved import ApprovedAnswer  # session C's model
+
+    answer = row["answer"] or {}
+    return ApprovedAnswer(
+        approved_answer_id=row["approved_answer_id"],
+        question=row["question"],
+        language=row["language"],
+        sentences=tuple(item["sentence"] for item in answer.get("sentences") or []),
+        references=tuple(answer.get("references") or []),
+        related=tuple(answer.get("related") or []),
+    )
+
+
+# ---------------------------------------------------------------- session C's store
+
+
+def cosine(a: Sequence[float], b: Sequence[float]) -> float:
+    dot = sum(x * y for x, y in zip(a, b, strict=False))
+    norm = math.sqrt(sum(x * x for x in a)) * math.sqrt(sum(y * y for y in b))
+    return dot / norm if norm else 0.0
+
+
+class DbApprovedStore:
+    """Session C's `ApprovedStore` over qa.approved_answers. The approved answers are few,
+    so `nearest` compares the question's vector with each of them; their vectors are read
+    again at most once in `cache_s` seconds. `exact` reads the table each time and returns
+    None on a miss; a database error rises, and C's pipeline then answers the normal way."""
+
+    def __init__(self, engine: sa.Engine | None = None, cache_s: float = 60.0) -> None:
+        self._engine = engine
+        self._cache_s = cache_s
+        self._at: float | None = None
+        self._rows: list[dict[str, Any]] = []
+
+    def _connect(self) -> sa.Connection:
+        return (self._engine or get_engine()).connect()
+
+    def _approved(self) -> list[dict[str, Any]]:
+        now = time.monotonic()
+        if self._at is None or now - self._at >= self._cache_s:
+            stmt = sa.select(approved_answers).where(
+                approved_answers.c.status == "approved", approved_answers.c.vector.is_not(None)
+            )
+            with self._connect() as conn:
+                self._rows = [dict(row._mapping) for row in conn.execute(stmt)]
+            self._at = now
+        return self._rows
+
+    async def nearest(self, vector: Sequence[float], k: int) -> list[tuple[Any, float]]:
+        rows = await asyncio.to_thread(self._approved)
+        scored = sorted(
+            ((row, cosine(vector, row["vector"])) for row in rows),
+            key=lambda pair: -pair[1],
+        )
+        return [(approved_answer(row), score) for row, score in scored[:k]]
+
+    async def exact(self, key: str, language: str) -> Any:
+        def read() -> dict[str, Any] | None:
+            stmt = sa.select(approved_answers).where(
+                approved_answers.c.status == "approved",
+                approved_answers.c.question_key == key,
+                approved_answers.c.language == language,
+            )
+            with self._connect() as conn:
+                row = conn.execute(stmt).first()
+            return dict(row._mapping) if row is not None else None
+
+        row = await asyncio.to_thread(read)
+        return approved_answer(row) if row is not None else None
+
+
+# ---------------------------------------------------------------- the review
+
+
+def _iso(value: datetime | None) -> str | None:
+    return value.astimezone(UTC).isoformat().replace("+00:00", "Z") if value else None
+
+
+def _open_reports(conn: sa.Connection, request_ids: Sequence[str]) -> dict[str, int]:
+    if not request_ids:
+        return {}
+    stmt = (
+        sa.select(feedback.c.request_id, sa.func.count())
+        .where(feedback.c.request_id.in_(list(request_ids)), feedback.c.handled_at.is_(None))
+        .group_by(feedback.c.request_id)
+    )
+    return {rid: int(n) for rid, n in conn.execute(stmt)}
+
+
+def _summary_of_answer(row: Mapping[str, Any], reports: int) -> dict[str, Any]:
+    return {
+        "id": row["approved_answer_id"],
+        "kind": row["status"],
+        "question": row["question"],
+        "language": row["language"],
+        "decision": row["decision"],
+        "created_at": _iso(row["created"]),
+        "reports": reports,
+        "status": row["status"],
+        "has_answer": True,
+    }
+
+
+def list_items(
+    kind: str, limit: int = MAX_PAGE, cursor: str | None = None, *, engine: sa.Engine | None = None
+) -> tuple[list[dict[str, Any]], str | None]:
+    """One page of one kind, newest first. The cursor is the offset, as text."""
+    if kind not in KINDS:
+        raise ValueError("unknown kind")
+    limit = max(1, min(MAX_PAGE, limit))
+    offset = int(cursor) if cursor and cursor.isdigit() else 0
+    with (engine or get_engine()).connect() as conn:
+        if kind == "reported":
+            open_ = (
+                sa.select(feedback.c.request_id)
+                .where(feedback.c.handled_at.is_(None))
+                .distinct()
+                .scalar_subquery()
+            )
+            stmt = (
+                sa.select(ask_log)
+                .where(ask_log.c.request_id.in_(open_))
+                .order_by(ask_log.c.ts.desc(), ask_log.c.request_id)
+                .offset(offset)
+                .limit(limit + 1)
+            )
+            rows = [dict(row._mapping) for row in conn.execute(stmt)]
+            counts = _open_reports(conn, [r["request_id"] for r in rows[:limit]])
+            items = [
+                {
+                    "id": r["request_id"],
+                    "kind": "reported",
+                    "question": r["question"],
+                    "language": r["language"],
+                    "decision": r["decision"],
+                    "created_at": _iso(r["ts"]),
+                    "reports": counts.get(r["request_id"], 0),
+                    "status": "reported",
+                    "has_answer": r.get("shown") is not None,
+                }
+                for r in rows[:limit]
+            ]
+        else:
+            stmt = (
+                sa.select(approved_answers)
+                .where(approved_answers.c.status == kind)
+                .order_by(approved_answers.c.created.desc(), approved_answers.c.approved_answer_id)
+                .offset(offset)
+                .limit(limit + 1)
+            )
+            rows = [dict(row._mapping) for row in conn.execute(stmt)]
+            sources = [r["source_request_id"] for r in rows[:limit] if r["source_request_id"]]
+            counts = _open_reports(conn, sources)
+            items = [
+                _summary_of_answer(r, counts.get(r["source_request_id"] or "", 0))
+                for r in rows[:limit]
+            ]
+    following = str(offset + limit) if len(rows) > limit else None
+    return items, following
+
+
+def _history(conn: sa.Connection, ids: Sequence[str]) -> list[dict[str, Any]]:
+    stmt = (
+        sa.select(review_log)
+        .where(
+            sa.or_(review_log.c.item_id.in_(list(ids)), review_log.c.approved_answer_id.in_(ids))
+        )
+        .order_by(review_log.c.ts, review_log.c.id)
+    )
+    return [
+        {"action": r.action, "by": r.reviewer, "at": _iso(r.ts), "note": r.note}
+        for r in conn.execute(stmt)
+    ]
+
+
+def _reports(conn: sa.Connection, request_id: str | None) -> list[dict[str, Any]]:
+    if not request_id:
+        return []
+    stmt = sa.select(feedback).where(feedback.c.request_id == request_id).order_by(feedback.c.ts)
+    return [{"kind": r.kind, "note": r.note, "created_at": _iso(r.ts)} for r in conn.execute(stmt)]
+
+
+def _detail(
+    base: dict[str, Any],
+    answer: Mapping[str, Any],
+    reports: list[dict[str, Any]],
+    history: list[dict[str, Any]],
+    read: Callable[[Sequence[str]], Mapping[str, Any]] | None,
+) -> dict[str, Any]:
+    return {
+        **base,
+        "parts": list(answer.get("parts") or []),
+        "sentences": review_sentences(answer),
+        "references": list(answer.get("references") or []),
+        "reference_numbers": dict(answer.get("reference_numbers") or {}),
+        "passages": cited_passages(answer, read),
+        "related": list(answer.get("related") or []),
+        "reports": reports,
+        "history": history,
+    }
+
+
+def get_item(
+    item_id: str,
+    *,
+    engine: sa.Engine | None = None,
+    read: Callable[[Sequence[str]], Mapping[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """One item with its answer, its cited passages, its reports and its history."""
+    with (engine or get_engine()).connect() as conn:
+        row = conn.execute(
+            sa.select(approved_answers).where(approved_answers.c.approved_answer_id == item_id)
+        ).first()
+        if row is not None:
+            stored = dict(row._mapping)
+            source = stored["source_request_id"]
+            base = {
+                "id": item_id,
+                "kind": stored["status"],
+                "status": stored["status"],
+                "question": stored["question"],
+                "language": stored["language"],
+                "decision": stored["decision"],
+                "created_at": _iso(stored["created"]),
+                "approved_answer_id": item_id if stored["status"] != "draft" else None,
+            }
+            ids = [item_id, *([source] if source else [])]
+            return _detail(
+                base, stored["answer"] or {}, _reports(conn, source), _history(conn, ids), read
+            )
+        asked = conn.execute(sa.select(ask_log).where(ask_log.c.request_id == item_id)).first()
+        if asked is None:
+            raise ReviewError("not_found")
+        r = dict(asked._mapping)
+        reports = _reports(conn, item_id)
+        if not reports:
+            raise ReviewError("not_found", "no report on this answer")
+        history = _history(conn, [item_id])
+        status, approved_id = _reported_status(conn, item_id, history)
+    base = {
+        "id": item_id,
+        "kind": "reported",
+        "status": status,
+        "question": r["question"],
+        "language": r["language"],
+        "decision": r["decision"],
+        "created_at": _iso(r["ts"]),
+        "approved_answer_id": approved_id,
+    }
+    return _detail(base, r.get("shown") or {}, reports, history, read)
+
+
+def _reported_status(
+    conn: sa.Connection, request_id: str, history: list[dict[str, Any]]
+) -> tuple[str, str | None]:
+    """A reported answer is `reported` while a report is open; then as the committee decided."""
+    if _open_reports(conn, [request_id]).get(request_id):
+        return "reported", None
+    stmt = (
+        sa.select(review_log.c.action, review_log.c.approved_answer_id)
+        .where(review_log.c.item_id == request_id)
+        .order_by(review_log.c.ts.desc(), review_log.c.id.desc())
+    )
+    last = conn.execute(stmt).first()
+    if last is None:
+        return "reported", None
+    return ("approved" if last.action == "approved" else "retired"), last.approved_answer_id
+
+
+def _log(
+    conn: sa.Connection,
+    item_id: str,
+    action: str,
+    reviewer: str,
+    note: str | None,
+    answer_id: str | None,
+) -> None:
+    conn.execute(
+        sa.insert(review_log).values(
+            item_id=item_id,
+            approved_answer_id=answer_id,
+            action=action,
+            reviewer=reviewer,
+            note=note,
+        )
+    )
+
+
+def _handle_reports(conn: sa.Connection, request_id: str, reviewer: str) -> None:
+    conn.execute(
+        sa.update(feedback)
+        .where(feedback.c.request_id == request_id, feedback.c.handled_at.is_(None))
+        .values(handled_at=sa.func.now(), handled_by=reviewer, status="handled")
+    )
+
+
+Embed = Callable[[str], Any]  # the standalone question -> its vector, or None
+
+
+def approve(
+    item_id: str,
+    reviewer: str,
+    note: str | None = None,
+    *,
+    embed_question: Embed | None = None,
+    engine: sa.Engine | None = None,
+) -> str:
+    """Approve a draft, or store a reported answer as a new approved answer. Returns the
+    approved answer's ID. `embed_question` gives the standalone question's vector for the
+    usual match; without one the answer is served on the exact match only."""
+    db = engine or get_engine()
+    with db.begin() as conn:
+        row = conn.execute(
+            sa.select(approved_answers)
+            .where(approved_answers.c.approved_answer_id == item_id)
+            .with_for_update()
+        ).first()
+        if row is not None:
+            if row.status != "draft":
+                raise ReviewError("wrong_status", f"answer is {row.status}")
+            _set_status(conn, item_id, "approved")
+            _log(conn, item_id, "approved", reviewer, note, item_id)
+            return item_id
+        asked = conn.execute(sa.select(ask_log).where(ask_log.c.request_id == item_id)).first()
+        if asked is None:
+            raise ReviewError("not_found")
+        r = dict(asked._mapping)
+        if not _open_reports(conn, [item_id]).get(item_id):
+            raise ReviewError("wrong_status", "no open report")
+        shown = r.get("shown")
+        if not shown or not shown.get("sentences"):
+            raise ReviewError("wrong_status", "no shown answer kept")
+    record = r.get("record") or {}
+    typed = r["question"]
+    standalone = record.get("standalone_question") or typed
+    # C (D-62): the exact match keys the question as typed and skips follow-ups.
+    key = None if r.get("earlier") else _exact_key(typed)
+    vector = embed_question(standalone) if embed_question is not None else None
+    new_id = uuid.uuid4().hex
+    with db.begin() as conn:
+        _insert(
+            conn,
+            new_id,
+            status="approved",
+            source="reported",
+            source_request_id=item_id,
+            question=standalone,
+            question_key=key,
+            language=r["language"] or shown.get("language") or "",
+            decision=r["decision"],
+            answer=shown,
+            vector=vector,
+        )
+        _handle_reports(conn, item_id, reviewer)
+        _log(conn, item_id, "approved", reviewer, note, new_id)
+    return new_id
+
+
+def _exact_key(question: str) -> str:
+    from vedic.answer.approved import exact_key  # session C's key, D-62
+
+    return exact_key(question)
+
+
+def _set_status(conn: sa.Connection, answer_id: str, status: str) -> None:
+    try:
+        conn.execute(
+            sa.update(approved_answers)
+            .where(approved_answers.c.approved_answer_id == answer_id)
+            .values(status=status, decided=sa.func.now())
+        )
+    except sa.exc.IntegrityError as error:  # another approved answer holds the same key
+        raise ReviewError("wrong_status", "an approved answer has the same question") from error
+
+
+def _insert(conn: sa.Connection, answer_id: str, **values: Any) -> None:
+    try:
+        conn.execute(
+            sa.insert(approved_answers).values(
+                approved_answer_id=answer_id,
+                decided=sa.func.now() if values.get("status") != "draft" else None,
+                **values,
+            )
+        )
+    except sa.exc.IntegrityError as error:
+        raise ReviewError("wrong_status", "an approved answer has the same question") from error
+
+
+def retire(item_id: str, reviewer: str, reason: str, *, engine: sa.Engine | None = None) -> None:
+    """Retire an approved answer, turn a draft down, or close a reported answer's reports.
+    A reported answer that was served from an approved answer retires that answer too."""
+    with (engine or get_engine()).begin() as conn:
+        row = conn.execute(
+            sa.select(approved_answers)
+            .where(approved_answers.c.approved_answer_id == item_id)
+            .with_for_update()
+        ).first()
+        if row is not None:
+            if row.status == "retired":
+                raise ReviewError("wrong_status", "answer is retired")
+            _set_status(conn, item_id, "retired")
+            _log(conn, item_id, "retired", reviewer, reason, item_id)
+            return
+        asked = conn.execute(sa.select(ask_log).where(ask_log.c.request_id == item_id)).first()
+        if asked is None:
+            raise ReviewError("not_found")
+        if not _open_reports(conn, [item_id]).get(item_id):
+            raise ReviewError("wrong_status", "no open report")
+        served = (asked.shown or {}).get("approved_answer_id")
+        _handle_reports(conn, item_id, reviewer)
+        _log(conn, item_id, "retired", reviewer, reason, served)
+        if served:
+            current = conn.execute(
+                sa.select(approved_answers.c.status).where(
+                    approved_answers.c.approved_answer_id == served
+                )
+            ).scalar()
+            if current == "approved":
+                _set_status(conn, served, "retired")
+                _log(conn, served, "retired", reviewer, reason, served)
+
+
+def add_draft(
+    question: str,
+    language: str,
+    answer: Mapping[str, Any],
+    *,
+    typed: str | None = None,
+    vector: Sequence[float] | None = None,
+    engine: sa.Engine | None = None,
+) -> str:
+    """An answer waiting for the committee, such as a theme draft, in the shown shape."""
+    new_id = uuid.uuid4().hex
+    with (engine or get_engine()).begin() as conn:
+        _insert(
+            conn,
+            new_id,
+            status="draft",
+            source="draft",
+            source_request_id=None,
+            question=question,
+            question_key=_exact_key(typed) if typed else None,
+            language=language,
+            decision=answer.get("decision"),
+            answer=dict(answer),
+            vector=list(vector) if vector is not None else None,
+        )
+    return new_id
+
+
+# ---------------------------------------------------------------- the numbers (X4.1)
+
+
+def question_key(text: str) -> str:
+    """For the most-asked list: NFC, case folded, spaces joined."""
+    return " ".join(unicodedata.normalize("NFC", text).casefold().split())
+
+
+def _p(values: Sequence[int], q: float) -> int:
+    ordered = sorted(values)
+    return ordered[min(len(ordered) - 1, max(0, math.ceil(q * len(ordered)) - 1))]
+
+
+def summarise_numbers(
+    asked: Sequence[Mapping[str, Any]],
+    spend: Mapping[date, float],
+    days: int,
+    today: date,
+) -> dict[str, Any]:
+    """The page of numbers from the window's ask-log rows (ts, question, decision, record)."""
+    first = today - timedelta(days=days - 1)
+    per_day: dict[date, Counter[str]] = {first + timedelta(days=i): Counter() for i in range(days)}
+    stages: dict[str, list[int]] = defaultdict(list)
+    decisions: Counter[str] = Counter()
+    questions: dict[str, Counter[str]] = defaultdict(Counter)
+    for row in asked:
+        day = row["ts"].astimezone(UTC).date()
+        if day not in per_day:
+            continue
+        decision = row.get("decision") or "other"
+        bucket = (
+            "answered"
+            if decision in ANSWERED
+            else decision
+            if decision in ("partial", "declined")
+            else "other"
+        )
+        per_day[day]["questions"] += 1
+        per_day[day][bucket] += 1
+        decisions[decision] += 1
+        for stage, ms in ((row.get("record") or {}).get("stage_ms") or {}).items():
+            stages[stage].append(int(ms))
+        text = row.get("question") or ""
+        questions[question_key(text)][text] += 1
+    total = sum(decisions.values())
+    top = sorted(
+        ((sum(forms.values()), forms.most_common(1)[0][0]) for forms in questions.values()),
+        key=lambda pair: (-pair[0], pair[1]),
+    )
+    return {
+        "generated_at": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
+        "days": days,
+        "per_day": [
+            {
+                "date": day.isoformat(),
+                "questions": c["questions"],
+                "usd": round(spend.get(day, 0.0), 4),
+                "declined": c["declined"],
+                "answered": c["answered"],
+                "partial": c["partial"],
+                "other": c["other"],
+            }
+            for day, c in sorted(per_day.items())
+        ],
+        "stage_ms": [
+            {"stage": stage, "count": len(v), "p50": int(statistics.median(v)), "p90": _p(v, 0.9)}
+            for stage, v in sorted(stages.items())
+        ],
+        "decisions": [
+            {"decision": d, "count": n, "share": round(n / total, 3) if total else 0.0}
+            for d, n in decisions.most_common()
+        ],
+        "top_questions": {
+            "min_count": TOP_MIN_COUNT,
+            "items": [
+                {"question": text, "count": n}
+                for n, text in top[:TOP_QUESTIONS]
+                if n >= TOP_MIN_COUNT
+            ],
+        },
+    }
+
+
+def numbers(days: int, *, engine: sa.Engine | None = None) -> dict[str, Any]:
+    today = datetime.now(UTC).date()
+    since = datetime.combine(today - timedelta(days=days - 1), datetime.min.time(), tzinfo=UTC)
+    with (engine or get_engine()).connect() as conn:
+        asked = [
+            dict(row._mapping)
+            for row in conn.execute(
+                sa.select(
+                    ask_log.c.ts, ask_log.c.question, ask_log.c.decision, ask_log.c.record
+                ).where(ask_log.c.ts >= since)
+            )
+        ]
+        spend: dict[date, float] = defaultdict(float)
+        for day, usd in conn.execute(
+            sa.select(spend_daily.c.day, spend_daily.c.cost_usd).where(
+                spend_daily.c.day >= since.date()
+            )
+        ):
+            spend[day] += float(usd or 0)
+    return summarise_numbers(asked, spend, days, today)
