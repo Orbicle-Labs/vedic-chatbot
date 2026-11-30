@@ -13,6 +13,7 @@ from vedic.knowledge.cards import (
     card_row,
     estimate,
     item_key,
+    shared_text,
     topic_lines,
     user_message,
 )
@@ -37,16 +38,18 @@ TOPICS = [("t001", "Water", "जल"), ("t002", "Forest", "वन")]
 
 
 def test_the_key_changes_with_the_passages_prompt_model_and_topic_list() -> None:
-    key = item_key(MANTRA, "sha", "model", "v1")
-    assert key == item_key(MANTRA, "sha", "model", "v1")
-    assert key != item_key(MANTRA, "sha", "model", "v2")
+    key = item_key(MANTRA, "sha", "model", "topics-a")
+    assert key == item_key(MANTRA, "sha", "model", "topics-a")
+    assert key != item_key(MANTRA, "sha", "model", "topics-b")
+    assert key != item_key(MANTRA, "sha", "other-model", "topics-a")
     fewer = MantraForCard(**{**MANTRA.__dict__, "passages": MANTRA.passages[:1]})
-    assert key != item_key(fewer, "sha", "model", "v1")
+    assert key != item_key(fewer, "sha", "model", "topics-a")
 
 
-def test_the_request_gives_the_topics_first_then_the_numbered_passages() -> None:
-    text = user_message(MANTRA, topic_lines(TOPICS))
-    assert text.startswith("TOPICS\nt001\tWater\tजल\nt002\tForest\tवन")
+def test_the_topic_list_is_the_shared_text_and_each_request_starts_with_its_mantra() -> None:
+    assert shared_text(topic_lines(TOPICS)) == "TOPICS\nt001\tWater\tजल\nt002\tForest\tवन"
+    text = user_message(MANTRA)
+    assert text.startswith("MANTRA\n") and "TOPICS" not in text and "t001" not in text
     assert text.index("MANTRA") < text.index("[1] River Notes Hindi (hi)")
     assert "[2] River Notes English (en)\nThe river gives life to all." in text
     assert "Mantra reference: 1/1/1" in text and "Devata: कलशः" in text
@@ -92,13 +95,32 @@ def test_a_good_card_passes_both_checks() -> None:
     assert row["points_ok"] and row["topics_ok"]
 
 
+PRICES = {
+    "usd_in": 2.0,
+    "usd_out": 10.0,
+    "usd_cache_write": 2.5,
+    "usd_cache_read": 0.1,
+    "batch_discount": 0.5,
+    "max_tokens": 8000,
+}
+
+
 def test_the_estimate_counts_the_fixed_part_for_every_mantra() -> None:
-    prices = {"usd_in": 2.0, "usd_out": 10.0, "batch_discount": 0.5, "max_tokens": 8000}
-    one = estimate([MANTRA], fixed_chars=1000, **prices)
-    two = estimate([MANTRA, MANTRA], fixed_chars=1000, **prices)
+    one = estimate([MANTRA], fixed_chars=1000, **PRICES)
+    two = estimate([MANTRA, MANTRA], fixed_chars=1000, **PRICES)
     assert two.input_tokens == 2 * one.input_tokens and two.usd > one.usd > 0
-    assert one.usd_worst > one.usd
-    assert estimate([], fixed_chars=1000, **prices).usd == 0
+    assert one.usd_worst > one.usd_no_cache > one.usd
+    assert estimate([], fixed_chars=1000, **PRICES).usd == 0
+
+
+def test_the_fixed_part_costs_the_write_price_on_a_miss_and_the_read_price_on_a_hit() -> None:
+    # 1,600 characters at 1/1.6 a token are 1,000 fixed tokens; the mantra's own part is equal.
+    small = estimate([MANTRA], fixed_chars=0, cache_hit=0.0, **PRICES)
+    miss = estimate([MANTRA], fixed_chars=1600, cache_hit=0.0, **PRICES)
+    hit = estimate([MANTRA], fixed_chars=1600, cache_hit=1.0, **PRICES)
+    assert round(miss.usd - small.usd, 9) == round(1000 * 2.5 * 0.5 / 1_000_000, 9)
+    assert round(hit.usd - small.usd, 9) == round(1000 * 0.1 * 0.5 / 1_000_000, 9)
+    assert miss.usd == miss.usd_no_cache
 
 
 def test_the_schema_file_beside_the_prompt_matches_the_model_and_has_no_description() -> None:
