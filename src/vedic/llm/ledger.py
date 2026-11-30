@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import json
 import os
+import sys
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -77,6 +79,47 @@ def _ends_mid_line(path: Path) -> bool:
         return handle.read(1) != b"\n"
 
 
+LOCK_WAIT_S = 30.0  # how long an append waits for another process's append to end
+
+
+@contextmanager
+def _locked(target: Path) -> Iterator[None]:
+    """One process at a time appends to the call log. On Windows an append is not atomic
+    across processes: two writers can both seek to the same end, and the second overwrites
+    the first. Two runs at once lost a record that way on 30 Nov. The lock is a file beside
+    the log; it holds no data."""
+    lock = target.with_name(target.name + ".lock")
+    handle = os.open(lock, os.O_RDWR | os.O_CREAT, 0o644)
+    try:
+        if sys.platform == "win32":
+            import msvcrt
+
+            deadline = time.monotonic() + LOCK_WAIT_S
+            while True:
+                try:
+                    msvcrt.locking(handle, msvcrt.LK_NBLCK, 1)
+                    break
+                except OSError:
+                    if time.monotonic() > deadline:
+                        raise
+                    time.sleep(0.01)
+            try:
+                yield
+            finally:
+                os.lseek(handle, 0, os.SEEK_SET)
+                msvcrt.locking(handle, msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(handle, fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(handle, fcntl.LOCK_UN)
+    finally:
+        os.close(handle)
+
+
 _TAG: ContextVar[str | None] = ContextVar("vedic_llm_tag", default=None)
 _SPENT_BY_TAG: dict[str, float] = {}
 
@@ -111,14 +154,15 @@ def append(record: CallRecord, path: Path | None = None) -> None:
     target = path or ledger_path()
     target.parent.mkdir(parents=True, exist_ok=True)
     data = (record.model_dump_json() + "\n").encode("utf-8")
-    if _ends_mid_line(target):
-        data = b"\n" + data  # never glue a new record onto a broken line
-    flags = os.O_WRONLY | os.O_APPEND | os.O_CREAT | getattr(os, "O_BINARY", 0)
-    handle = os.open(target, flags, 0o644)
-    try:
-        written = os.write(handle, data)
-    finally:
-        os.close(handle)
+    with _locked(target):
+        if _ends_mid_line(target):
+            data = b"\n" + data  # never glue a new record onto a broken line
+        flags = os.O_WRONLY | os.O_APPEND | os.O_CREAT | getattr(os, "O_BINARY", 0)
+        handle = os.open(target, flags, 0o644)
+        try:
+            written = os.write(handle, data)
+        finally:
+            os.close(handle)
     if written != len(data):
         raise OSError(f"short write to the call log {target}")
 
