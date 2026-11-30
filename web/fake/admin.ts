@@ -69,7 +69,7 @@ function item(
       related: view?.related ?? [],
       reports,
       history: kind === 'retired' ? [{ action: 'retired', by: FAKE_REVIEWER, at: '2026-11-28T09:00:00Z', note: 'An invented reason.' }] : [],
-      approved_answer_id: kind === 'approved' || kind === 'retired' ? `${id}-answer` : null,
+      approved_answer_id: kind === 'approved' || kind === 'retired' ? id : null, // its own ID, as D's
     },
   };
 }
@@ -171,6 +171,54 @@ function refuse(res: ServerResponse, status: number, key: string): void {
   sendJson(res, status, { message_key: key });
 }
 
+// D's guessing guard (vedic.guard.admin): after 10 wrong tokens from one address in 10 minutes,
+// that address gets 429 until the window has passed, even with the right token.
+const FAILURES_PER_WINDOW = 10;
+const WINDOW_MS = 10 * 60 * 1000;
+const failures = new WeakMap<AdminStore, Map<string, number[]>>();
+
+function recentFailures(store: AdminStore, address: string, now: number): number[] {
+  let byAddress = failures.get(store);
+  if (byAddress === undefined) {
+    byAddress = new Map();
+    failures.set(store, byAddress);
+  }
+  const recent = (byAddress.get(address) ?? []).filter((t) => now - t < WINDOW_MS);
+  byAddress.set(address, recent);
+  return recent;
+}
+
+/** The action's change, as D's store makes it (#101). A draft or an approved answer keeps its ID
+ *  and its kind follows its status. A reported answer keeps `kind: "reported"`; approving it
+ *  stores a new approved answer with its own ID. Either action handles its reports, so it leaves
+ *  the reported list. (D's store also retires the approved answer a reported one was served
+ *  from; no invented item here was served from one.) */
+function act(store: AdminStore, stored: Stored, action: 'approve' | 'retire', text: unknown): ItemDetail {
+  const id = stored.detail.id;
+  const next: ItemKind = action === 'approve' ? 'approved' : 'retired';
+  const entry = {
+    action: next,
+    by: FAKE_REVIEWER,
+    at: new Date().toISOString(),
+    note: typeof text === 'string' && text.trim() !== '' ? text.trim() : null,
+  };
+  const history = [...stored.detail.history, entry];
+  if (stored.detail.kind !== 'reported') {
+    stored.detail = { ...stored.detail, kind: next, status: next, approved_answer_id: id, history };
+    return stored.detail;
+  }
+  let approvedId = stored.detail.approved_answer_id;
+  if (action === 'approve') {
+    approvedId = `${id}-approved`;
+    store.set(approvedId, {
+      hasAnswer: true,
+      detail: { ...stored.detail, id: approvedId, kind: 'approved', status: 'approved', approved_answer_id: approvedId, history },
+    });
+  }
+  stored.detail = { ...stored.detail, status: next, approved_answer_id: approvedId, history };
+  return stored.detail;
+}
+
 /** Handles /v1/review/* and /v1/ops/numbers. Returns false for any other path. */
 export async function handleAdmin(req: IncomingMessage, res: ServerResponse, store: AdminStore): Promise<boolean> {
   const url = new URL(req.url ?? '/', 'http://fake');
@@ -179,7 +227,14 @@ export async function handleAdmin(req: IncomingMessage, res: ServerResponse, sto
   if (!isReview && !isNumbers) {
     return false;
   }
+  const now = Date.now();
+  const recent = recentFailures(store, req.socket.remoteAddress ?? 'unknown', now);
+  if (recent.length >= FAILURES_PER_WINDOW) {
+    refuse(res, 429, 'admin.too_many');
+    return true;
+  }
   if (req.headers.authorization !== `Bearer ${FAKE_ADMIN_TOKEN}`) {
+    recent.push(now);
     refuse(res, 401, 'admin.unauthorized');
     return true;
   }
@@ -202,7 +257,7 @@ export async function handleAdmin(req: IncomingMessage, res: ServerResponse, sto
     const limit = Math.min(50, Math.max(1, Number(url.searchParams.get('limit') ?? '50') || 50));
     const offset = Number(url.searchParams.get('cursor') ?? '0') || 0;
     const all = [...store.values()]
-      .filter((row) => row.detail.status === kind)
+      .filter((row) => row.detail.kind === kind && row.detail.status === kind) // a handled report leaves its list
       .sort((a, b) => b.detail.created_at.localeCompare(a.detail.created_at));
     const page = all.slice(offset, offset + limit);
     sendJson(res, 200, {
@@ -244,21 +299,6 @@ export async function handleAdmin(req: IncomingMessage, res: ServerResponse, sto
     refuse(res, 409, 'admin.wrong_status');
     return true;
   }
-  const next: ItemKind = action === 'approve' ? 'approved' : 'retired';
-  stored.detail = {
-    ...stored.detail,
-    status: next,
-    approved_answer_id: action === 'approve' ? (stored.detail.approved_answer_id ?? `${id}-answer`) : stored.detail.approved_answer_id,
-    history: [
-      ...stored.detail.history,
-      {
-        action: next,
-        by: FAKE_REVIEWER,
-        at: new Date().toISOString(),
-        note: typeof text === 'string' && text.trim() !== '' ? text.trim() : null,
-      },
-    ],
-  };
-  sendJson(res, 200, stored.detail);
+  sendJson(res, 200, act(store, stored, action, text));
   return true;
 }

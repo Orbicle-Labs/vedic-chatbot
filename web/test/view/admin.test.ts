@@ -65,7 +65,16 @@ test('a reported answer shows its reports with their notes', () => {
 
 test('an answer from before answers were kept cannot be approved, only retired', () => {
   const html = render.renderItem(item('reqinventedreportedold'));
-  assert.match(html, /given before answers were kept/);
+  assert.match(html, /There is no written answer to show/);
+  assert.doesNotMatch(html, />Approve<\/button>/);
+  assert.match(html, />Retire<\/button>/);
+});
+
+test('a reported fixed reply, kept but without sentences, says so and cannot be approved either', () => {
+  // D's store keeps a "not found" reply too (has_answer true), but it has no sentence to serve.
+  const fixed: ItemDetail = { ...item('reqinventedreported1'), sentences: [], passages: [], parts: [], references: [], reference_numbers: {} };
+  const html = render.renderItem(fixed);
+  assert.match(html, /a fixed reply, such as &quot;not found&quot;, or a list/);
   assert.doesNotMatch(html, />Approve<\/button>/);
   assert.match(html, />Retire<\/button>/);
 });
@@ -104,6 +113,16 @@ test('in Hindi, the review screen and the numbers speak Hindi, while the answer 
 test('the admin page offers English and Hindi, on the token gate already', () => {
   const html = render.renderAdmin();
   assert.match(html, /<button type="button" lang="hi" aria-pressed="false">हिन्दी<\/button>/);
+});
+
+test('days with no cost loaded yet: no columns, a hint that says so, and every day still focusable', () => {
+  const numbers = fakeNumbers(7);
+  const html = render.renderNumbers({ ...numbers, per_day: numbers.per_day.map((d) => ({ ...d, usd: 0 })) });
+  assert.match(html, /No cost is recorded for these days yet\./);
+  assert.equal((html.match(/class="bar"/g) ?? []).length, 0);
+  assert.equal((html.match(/class="value"/g) ?? []).length, 0);
+  assert.equal((html.match(/class="hit" [^>]*tabindex="0"/gi) ?? []).length, 7);
+  assert.doesNotMatch(render.renderNumbers(numbers), /No cost is recorded/);
 });
 
 test('without top questions, the page shows no question text at all', () => {

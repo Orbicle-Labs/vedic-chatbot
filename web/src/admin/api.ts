@@ -16,7 +16,7 @@ const KEY_BY_STATUS: Record<number, string> = {
   404: 'admin.not_found',
   409: 'admin.wrong_status',
   422: 'admin.bad_request',
-  429: 'limits.address_minute',
+  429: 'admin.too_many', // 10 wrong tokens from one address in 10 minutes (D's guard, #101)
   503: 'admin.store_down',
 };
 

@@ -75,6 +75,7 @@ export function NumbersBody({ numbers }: { numbers: Numbers }) {
       </div>
 
       <h3>{at('numbers.cost_chart')}</h3>
+      {sums.days.length > 0 && sums.maxUsd === 0 && <p className="hint">{at('numbers.no_cost')}</p>}
       <CostChart days={sums.days} maxUsd={sums.maxUsd} />
 
       <h3>{at('numbers.per_day')}</h3>

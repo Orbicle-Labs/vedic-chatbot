@@ -90,7 +90,15 @@ test('approve a draft, then it cannot be approved again, and retire needs a reas
   const approved = await approveItem(token, id, '  An invented note.  ', { base });
   assert.ok(approved.ok);
   assert.equal(approved.data.status, 'approved');
+  assert.equal(approved.data.kind, 'approved', 'a draft becomes an approved answer, as in D’s store');
+  assert.equal(approved.data.approved_answer_id, id, 'it keeps its own ID');
   assert.equal(approved.data.history.at(-1)?.note, 'An invented note.');
+  const ids = async (kind: 'draft' | 'approved') => {
+    const list = await listItems(token, kind, null, { base });
+    return list.ok ? list.data.items.map((i) => i.id) : [];
+  };
+  assert.ok(!(await ids('draft')).includes(id));
+  assert.ok((await ids('approved')).includes(id));
   const again = await approveItem(token, id, '', { base });
   assert.equal(again.ok ? null : again.key, 'admin.wrong_status');
   const noReason = await retireItem(token, id, '   ', { base });
@@ -103,6 +111,55 @@ test('approve a draft, then it cannot be approved again, and retire needs a reas
 test('a reported answer from before answers were kept cannot be approved', async () => {
   const result = await approveItem(token, 'reqinventedreportedold', '', { base });
   assert.equal(result.ok ? null : result.key, 'admin.wrong_status');
+});
+
+test('an approved reported answer leaves the reported list and is stored as a new approved answer', async () => {
+  const id = 'reqinventedreported1';
+  const result = await approveItem(token, id, '', { base });
+  assert.ok(result.ok);
+  assert.equal(result.data.kind, 'reported', 'it keeps its ID and its kind');
+  assert.equal(result.data.status, 'approved');
+  const newId = result.data.approved_answer_id;
+  assert.ok(newId !== null && newId !== id, 'the approved answer has an ID of its own');
+  const reported = await listItems(token, 'reported', null, { base });
+  assert.ok(reported.ok);
+  assert.ok(!reported.data.items.some((i) => i.id === id), 'its reports are handled');
+  const approvedList = await listItems(token, 'approved', null, { base });
+  assert.ok(approvedList.ok);
+  assert.ok(approvedList.data.items.some((i) => i.id === newId));
+  const stored = await getItem(token, newId, { base });
+  assert.ok(stored.ok);
+  assert.deepEqual(stored.data.sentences, result.data.sentences, 'served as it was shown');
+});
+
+test('after 10 wrong tokens from one address, even the right token gets admin.too_many', async () => {
+  const guarded = createFakeServer({ streams: STREAMS, delayScale: 0 }); // its own, so the others stay open
+  await new Promise<void>((resolve) => guarded.listen(0, '127.0.0.1', resolve));
+  const at10 = `http://127.0.0.1:${(guarded.address() as AddressInfo).port}`;
+  try {
+    for (let i = 0; i < 10; i += 1) {
+      const miss = await getNumbers('wrong', 7, { base: at10 });
+      assert.equal(miss.ok ? null : miss.key, 'admin.unauthorized');
+    }
+    const blocked = await listItems(token, 'draft', null, { base: at10 });
+    assert.equal(blocked.ok ? null : blocked.status, 429);
+    assert.equal(blocked.ok ? null : blocked.key, 'admin.too_many');
+  } finally {
+    await new Promise<void>((resolve) => guarded.close(() => resolve()));
+  }
+});
+
+test('a refusal without a body still gets the admin key for its status', async () => {
+  const bare = (status: number): typeof fetch => async () => new Response('', { status });
+  for (const [status, key] of [
+    [401, 'admin.unauthorized'],
+    [429, 'admin.too_many'],
+    [503, 'admin.store_down'],
+  ] as const) {
+    const result = await getNumbers(token, 7, { base, fetchFn: bare(status) });
+    assert.equal(result.ok ? null : result.key, key);
+    assert.notEqual(at(key), at('error.generic'), `${key} has a text of its own`);
+  }
 });
 
 test('an unknown item answers 404, and a lost connection the network key', async () => {

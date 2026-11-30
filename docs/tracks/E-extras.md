@@ -34,8 +34,8 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 
 ### The review screen and the numbers (8 to 10 December)
 
-- [ ] **X2.1 Review screen.** On session D's review API, behind the admin login: list draft answers and reported answers, read a draft with its sources, approve it, retire it.
-- [ ] **X4.1 Page of numbers.** From an endpoint session D provides over the `ops` tables: cost per day, time per stage, share of declines, most asked questions.
+- [x] **X2.1 Review screen.** On session D's review API, behind the admin login: list draft answers and reported answers, read a draft with its sources, approve it, retire it.
+- [x] **X4.1 Page of numbers.** From an endpoint session D provides over the `ops` tables: cost per day, time per stage, share of declines, most asked questions.
 
 ### Smaller packages, each only when its owner asks
 
@@ -164,6 +164,21 @@ C and D, beside the lead's tab named Brain.
   - **No library text** in the pull request's files. 281 tests passed.
   - **One finding on 712d5e8:** an empty index file raised `EOFError` past the new `except`. Brain fixed it in fcbffa6, with a test.
   - Merged as fc0d2bc. The four taxonomy lines the scan named are known: D rewords them for A on #109.
+- 30 Nov, **X2.1 and X4.1 ticked, on D's real API** (d8814ce, on `main` as 1263b35). The run was in-process, as D agreed:
+  - D's app ran through TestClient with an invented token.
+  - D's real `list_items`, `get_item` and `numbers` read this laptop's database. D added five `invented-x-` items for the run and removed them after it.
+  - `approve` and `retire` were recorded instead of written. D's own data test covers the writes.
+  - **30 of 30 checks pass:** every call as `api.ts` builds it, 401, 404, 422, 429, the four lists, five items, the action bodies, and numbers for 7, 14 and 90 days.
+  - **X's screens drew every real answer in English and Hindi.** The JSON holds library text, so it stayed in the scratchpad.
+  - **No shape differs from #101.** It is the cross-check of #165.
+  - **A person's first run with a real token waits for #161,** the admin tokens in the keys file.
+- 30 Nov, **the page matched to D's four differences** (#101):
+  - **The guessing guard:** a 429 now shows `admin.too_many`, in English and Hindi, instead of the chat page's limit text.
+  - **A handled report:** a reported answer leaves its list once approved or retired. Approving it stores a new approved answer with its own ID, and an approved draft keeps its ID.
+  - **No sentences to show:** the no-answer note now covers a kept fixed reply or list as well as an answer from before answers were kept.
+  - **No cost yet:** when every day reads 0 dollars, a hint says so.
+  - The fake does all four, the guard included. 82 Node and 32 view tests pass.
+  - Notes for D on #165: `fixed_text` in the item detail, and the guard behind a proxy. Brain passed both on.
 
 #### Decided without the lead
 
