@@ -169,3 +169,20 @@ def test_the_question_log_file_keeps_what_the_answer_ran_on(tmp_path: Path) -> N
     asklog.append("r1", "s1", record, path, versions={"git": "abc", "config_sha": "x"})
     row = json.loads(path.read_text(encoding="utf-8"))
     assert row["versions"] == {"git": "abc", "config_sha": "x"}
+
+
+def test_a_question_holding_a_line_separator_stays_one_row(tmp_path: Path) -> None:
+    # C's point on #191: str.splitlines() also splits at U+2028, U+2029 and U+0085, which
+    # json.dumps(ensure_ascii=False) leaves raw; the good row became two broken lines for good.
+    path = tmp_path / "ask_log.jsonl"
+    write_file(path)
+    for mark in (" ", " ", "\u0085"):
+        record = AskRecord(request_id=f"r{ord(mark)}", question=f"An invented{mark}question?")
+        asklog.append(record.request_id, "s1", record, path)
+    before = retention.cutoff(90, NOW)
+    assert retention.count_file(before, path) == (1, 0)
+    assert retention.apply_file(before, path) == 1
+    assert retention.count_file(before, path) == (0, 0)
+    ids = [r["request_id"] for r in auditcheck.file_rows(path)]
+    assert ids == ["old", "new", "r8232", "r8233", "r133"]
+    assert auditcheck.file_rows(path)[2]["record"]["question"] == "An invented question?"
