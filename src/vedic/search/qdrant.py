@@ -15,10 +15,14 @@ A point's ID is the passage ID padded into a UUID; the passage ID is also in the
 
 from __future__ import annotations
 
+import asyncio
+import unicodedata
 import uuid
+from collections import OrderedDict
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import Literal
 
 from qdrant_client import AsyncQdrantClient
 from qdrant_client import models as qm
@@ -193,21 +197,64 @@ async def search(
     ]
 
 
+Forms = Literal["all", "typed"]
+PREPARED_MAX = 256  # prepared question vectors kept at once; the oldest goes first
+
+
+def _prepared_key(text: str) -> str:
+    return unicodedata.normalize("NFC", text).strip()
+
+
 class DensePassageArm:
-    """The `dense_passage` arm: every question form, embedded as a query, against `passages`."""
+    """The `dense_passage` arm: the question's forms, embedded as queries, against `passages`.
+
+    `forms="all"` embeds every form the understand step wrote. `forms="typed"` embeds only the
+    question as typed, which ranks as well (#158). So `prepare(question)` can start that
+    embedding as soon as a question arrives, in parallel with the understand step (#156). At
+    search time a prepared vector for the same text is used. Without one, the arm embeds then.
+    """
 
     name = "dense_passage"
 
     def __init__(
-        self, client: AsyncQdrantClient, embedder: Embedder, alias: str = "passages"
+        self,
+        client: AsyncQdrantClient,
+        embedder: Embedder,
+        alias: str = "passages",
+        forms: Forms = "all",
     ) -> None:
         self._client = client
         self._embedder = embedder
         self._alias = alias
+        self._forms: Forms = forms
+        self._prepared: OrderedDict[str, asyncio.Task[list[list[float]]]] = OrderedDict()
+
+    def prepare(self, question: str) -> None:
+        """Start embedding the question as typed, now. Only with `forms="typed"`."""
+        if self._forms != "typed":
+            return
+        key = _prepared_key(question)
+        if key in self._prepared:
+            return
+        self._prepared[key] = asyncio.ensure_future(self._embedder.embed_queries([question]))
+        while len(self._prepared) > PREPARED_MAX:
+            _, oldest = self._prepared.popitem(last=False)
+            oldest.cancel()
+
+    async def _vectors(self, understanding: Understanding) -> list[list[float]]:
+        if self._forms == "all":
+            return await self._embedder.embed_queries(understanding.forms.all())
+        typed = understanding.forms.original
+        task = self._prepared.pop(_prepared_key(typed), None)
+        if task is not None:
+            try:
+                return await task
+            except Exception:  # a prepared call that failed is made again, once, below
+                pass
+        return await self._embedder.embed_queries([typed])
 
     async def search(self, understanding: Understanding, k: int) -> list[Hit]:
-        forms = understanding.forms.all()
-        vectors = await self._embedder.embed_queries(forms)
+        vectors = await self._vectors(understanding)
         hits: list[Hit] = []
         for vector in vectors:
             found = await search(self._client, self._alias, vector, k)
