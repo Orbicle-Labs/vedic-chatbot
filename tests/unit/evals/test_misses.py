@@ -155,3 +155,23 @@ def test_a_partial_answer_whose_writer_was_cut_off_is_not_a_reported_gap() -> No
         "writer (reported a gap)"
     )
     assert misses.WRITER_CUT == "writer (cut off)"
+
+
+def test_a_deep_miss_carries_its_parts_planned_and_shown() -> None:
+    # C on #210: since 37bc0b9 an empty part sets gap_reported whether or not the writer named
+    # the gap, so each miss carries both counts for C4.2 to tell the two apart.
+    deep = runner.Trace(
+        qid="t1",
+        group="g",
+        request_id="r-t1",
+        decision="partial",
+        route="theme",
+        gap_reported=True,
+        deep_parts=3,
+        parts_shown=2,
+    )
+    marked = {"t1": {"label": "partly_right", "marks": {"faithful": "yes", "answers": "partly"}}}
+    out = misses.label_misses(marked, {"t1": deep}, {"t1": hits(True, False)}, {"t1": True})
+    item = out["items"][0]
+    assert item["stage"] == "writer (reported a gap)"
+    assert (item["deep_parts"], item["parts_shown"]) == (3, 2)

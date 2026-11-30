@@ -572,6 +572,7 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
     - it is kept and checked with g21;
     - a twin that ran the gap round, or never reached the deep path, is a problem.
     - It costs nothing.
+- 30 Nov, before the paid runs, from C on #210: since C's 37bc0b9, an empty part sets `gap_reported` whether or not the writer named the gap. A trace now keeps `deep_parts` (planned, from C's record) and `parts_shown` (the `part` events), and each item of `vedic eval misses` carries both, so C4.2 can tell the two apart in tonight's runs. It only adds two fields and changes no decision, cost, label or count. After it, `runner.py`, `judge.py`, `misses.py` and `results.py` rest until "runs done".
 
 ### Decided without the lead
 
