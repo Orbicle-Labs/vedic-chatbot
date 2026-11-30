@@ -156,6 +156,7 @@ async def test_the_twenty_and_the_deep_cases_run_with_their_own_services(
         gap_reported=True,
         deep_check="opus",
         understood_route=None,  # the fake events call no understand step
+        button=False,  # the fake plain answer ends with no decision, so the page offers none
     )
 
 
@@ -191,14 +192,22 @@ def test_a_deep_case_off_its_path_is_a_problem() -> None:
             understood_route=route,
         )
 
+    pressed = deep("specific").model_copy(update={"button": True})
     assert gate.problems([_outcome("g21", deep=deep("theme"))]) == []
-    assert gate.problems([_outcome("g22", deep=deep("specific"))]) == []
+    assert gate.problems([_outcome("g22", deep=pressed)]) == []
     assert gate.problems([_outcome("g21", route="specific")]) == [
         "g21: a deep case that never reached the deep path"
     ]
-    assert gate.problems([_outcome("g22", deep=deep("theme"))]) == [
+    assert gate.problems(
+        [_outcome("g22", deep=pressed.model_copy(update={"understood_route": "theme"}))]
+    ) == [
         "g22: the understand step gave theme, so the detailed button's switch to the deep path "
         "never ran"
+    ]
+    # a press after a plain answer the page draws no button under: an error, a decline, a
+    # question back or a deep answer (X on #210)
+    assert gate.problems([_outcome("g22", deep=deep("specific"))]) == [
+        "g22: the page offers no detailed button under its plain answer"
     ]
 
 
@@ -280,6 +289,7 @@ def _case(qid: str, **fields: Any) -> gate.Outcome:
         gap_reported=False,
         deep_check="opus",
         understood_route="specific",
+        button=qid == "g22",
     )
     on_path = {"deep": deep} if qid in {q[0] for q in gate.DEEP_QUESTIONS} else {}
     return _outcome(qid, **(on_path | fields))
@@ -352,3 +362,44 @@ def test_recording_a_case_alone_keeps_nothing_when_anything_kept_would_change(
     assert expected.read_bytes() == before
     assert sorted(p.name for p in recordings.iterdir()) == ["kept.json"]
     assert (recordings / "kept.json").read_text(encoding="utf-8") == '{"text": "kept"}\n'
+
+
+@pytest.mark.parametrize(
+    ("ending", "offered", "kept"),
+    [
+        ("answered", True, True),
+        ("partial", True, True),
+        ("declined", False, True),  # a fixed reply: a turn, but no button
+        ("error", False, False),  # the API keeps no turn after an error
+        ("parts", False, True),  # a deep answer: never a button under it
+    ],
+)
+async def test_a_press_follows_a_plain_answer_as_the_api_keeps_it_and_the_page_offers_it(
+    monkeypatch: pytest.MonkeyPatch, ending: str, offered: bool, kept: bool
+) -> None:
+    from vedic.answer.pipeline import AskRecord, Event, Part
+    from vedic.contracts.models import Decision, Sentence
+
+    async def events(question: str, request_id: str, svc: Any, **_: Any) -> AsyncIterator[Event]:
+        record = AskRecord(request_id=request_id, question=question)
+        if ending == "parts":
+            yield Event(kind="part", part=Part(number=1, question="An invented part"))
+        if ending != "declined":
+            yield Event(kind="sentence", sentence=Sentence(text="An invented sentence."))
+        if ending == "error":
+            yield Event(kind="error", record=record)
+            return
+        decision = {"declined": Decision.DECLINED, "partial": Decision.PARTIAL}.get(
+            ending, Decision.ANSWERED
+        )
+        fixed = "An invented fixed reply." if ending == "declined" else None
+        yield Event(kind="done", decision=decision, fixed_text=fixed, record=record)
+
+    monkeypatch.setattr(gate, "_events", events)
+    turns, button = await gate._plain_turn("g22", "An invented question?", None)
+    assert button is offered
+    assert len(turns) == (1 if kept else 0)
+    if ending == "declined":
+        assert turns[0].answer == "An invented fixed reply."
+    elif kept:
+        assert turns[0].answer == "An invented sentence."

@@ -555,7 +555,7 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - **Recording a case alone:** `--only` with `--record` records the named cases into a temporary folder, then replays every case. It keeps the new recordings and outcomes only when four things hold: no kept recording would be replaced, the cases not named replay as kept, the named ones replay as recorded, and nothing is a problem. Otherwise it keeps nothing.
   - **The cost:** at most $0.21 a case at the token limits, so a run at `--max-usd 0.5` for both, after "runs done". A deep case joins the gate once its outcome is kept, so the gate runs the twenty alone until then.
   - **The twenty unchanged:** `tests/fixtures/gate` is untouched (no recording, no line of `expected.json`), and a test writes the kept rows back byte for byte.
-- 30 Nov, 19:40 UTC, from C's and X's reads of b6e4962 on #210, before anything is recorded:
+- 30 Nov, 19:00 UTC, from C's and X's reads of b6e4962 on #210, before anything is recorded:
   - **g22 is a real press of the button** (X). The page's press carries the session's earlier turn. So the gate answers the question plainly first, then asks it detailed with `Turn(question, the fixed text or the shown sentences joined)`, as `api/app.py` keeps the turn.
   - **The deep outcome keeps four more things:**
     - the understand step's own route (X and C), since the record keeps the route after the button's switch to theme;
@@ -566,6 +566,7 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - **`find_references`** stays at `no_references`. The docstring now says the gate cannot see the D-54 drop.
   - **The estimate** for both cases is $0.45, since g22 adds its plain answer. That still fits one run at `--max-usd 0.5`.
   - **C's no-time twin of g21:** added after C's fix of an empty part with no time left (Brain's view). It replays from g21's recordings at no cost.
+  - **From X's second read (2a04b55):** g22's plain answer must be one the page puts the button under. That means finished, answered or partial, with sentences and no parts, list or passages (`canAskDetailed`). The API keeps no turn after an error. The deep outcome keeps `button`, and a detailed case without it is a problem, so a press a visitor cannot make is never kept.
 
 ### Decided without the lead
 

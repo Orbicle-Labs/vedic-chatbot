@@ -161,6 +161,9 @@ class DeepOutcome(BaseModel):
     # The route the understand step gave, before the detailed button's switch to theme. The
     # record keeps the route after it, so only this shows the switch ran (X and C on #210).
     understood_route: str | None
+    # For a detailed case: whether the plain answer before it gets the button on the page
+    # (canAskDetailed in web/src/stream/answer.ts), so the press is one a visitor can make.
+    button: bool | None = None
 
 
 class Outcome(BaseModel):
@@ -326,22 +329,41 @@ def _watch_routes(into: list[str]) -> Iterator[None]:
         setattr(pipeline, step, real)
 
 
-async def _plain_turn(qid: str, question: str, svc: Any) -> Any:
-    """The plain answer a detailed-answer button sits under, as the API keeps the turn for the
-    session (api/app.py): the fixed text, or the shown sentences joined, a question back
-    counting as shown."""
+async def _plain_turn(qid: str, question: str, svc: Any) -> tuple[tuple[Any, ...], bool]:
+    """The plain answer a detailed-answer button sits under: the earlier turns the API then
+    passes, and whether the page offers the button under it.
+
+    The API keeps the turn at `done` (api/app.py): the fixed text, or the shown sentences
+    joined, a question back counting as shown; after an error it keeps none. The page offers
+    the button only under a finished answer, answered or partial, with sentences and no parts,
+    list or passages (canAskDetailed, X on #210)."""
     from vedic.answer.understand import Turn
 
     shown: list[str] = []
-    answer = ""
+    sentences = parts = others = 0
+    turns: tuple[Any, ...] = ()
+    decision = None
     async for event in _events(question, f"gate-{qid}-plain", svc):
         if event.kind == "sentence" and event.sentence is not None:
             shown.append(event.sentence.text)
+            sentences += 1
         elif event.kind == "clarify" and event.clarify is not None:
             shown.append(event.clarify.question)
+        elif event.kind == "part":
+            parts += 1
+        elif event.kind in ("list", "passages"):
+            others += 1
         elif event.kind == "done":
-            answer = event.fixed_text or " ".join(shown)
-    return Turn(question=question, answer=answer)
+            turns = (Turn(question=question, answer=event.fixed_text or " ".join(shown)),)
+            decision = str(event.decision) if event.decision is not None else None
+    button = (
+        bool(turns)
+        and decision in ("answered", "partial")
+        and sentences > 0
+        and not parts
+        and not others
+    )
+    return turns, button
 
 
 async def _outcome(
@@ -351,6 +373,7 @@ async def _outcome(
     *,
     detailed: bool = False,
     earlier: Sequence[Any] = (),
+    button: bool | None = None,
 ) -> Outcome:
     shown = wrong = inexact = unchecked = 0
     gap_round = False
@@ -383,6 +406,7 @@ async def _outcome(
             gap_reported=bool(data.get("gap_reported")),
             deep_check=data.get("deep_check"),
             understood_route=routes[-1] if routes else None,
+            button=button,
         )
     return Outcome(
         qid=qid,
@@ -424,8 +448,13 @@ async def run_gate(
     if deep:
         svc = deep_services()
         for qid, question, detailed in deep:
-            earlier = (await _plain_turn(qid, question, svc),) if detailed else ()
-            out.append(await _outcome(qid, question, svc, detailed=detailed, earlier=earlier))
+            if not detailed:
+                out.append(await _outcome(qid, question, svc))
+                continue
+            earlier, button = await _plain_turn(qid, question, svc)
+            out.append(
+                await _outcome(qid, question, svc, detailed=True, earlier=earlier, button=button)
+            )
     return out
 
 
@@ -494,7 +523,10 @@ def problems(outcomes: Sequence[Outcome]) -> list[str]:
             continue
         if o.deep is None:
             out.append(f"{o.qid}: a deep case that never reached the deep path")
-        elif deep_cases[o.qid] and o.deep.understood_route != "specific":
+            continue
+        if deep_cases[o.qid] and not o.deep.button:
+            out.append(f"{o.qid}: the page offers no detailed button under its plain answer")
+        if deep_cases[o.qid] and o.deep.understood_route != "specific":
             out.append(
                 f"{o.qid}: the understand step gave {o.deep.understood_route}, so the detailed "
                 "button's switch to the deep path never ran"
