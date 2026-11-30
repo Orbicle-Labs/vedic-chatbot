@@ -117,7 +117,7 @@ def test_an_error_inside_the_pipeline_becomes_a_safe_event(
     secret = "an invented internal detail that must not leak"
 
     async def failing(
-        question: str, request_id: str, earlier: Any = (), mode: str = "normal"
+        question: str, request_id: str, earlier: Any = (), mode: str = "normal", **_: Any
     ) -> AsyncIterator[Any]:
         for event in demo.invented_events(request_id)[:2]:
             yield event
@@ -141,7 +141,7 @@ def test_the_pipelines_own_error_event_carries_its_fixed_text_and_is_audited(
     ending = demo.other_endings()["error"]
 
     async def erring(
-        question: str, request_id: str, earlier: Any = (), mode: str = "normal"
+        question: str, request_id: str, earlier: Any = (), mode: str = "normal", **_: Any
     ) -> AsyncIterator[Any]:
         for event in ending:
             yield event
@@ -171,7 +171,7 @@ def test_a_follow_up_gets_the_earlier_turns_of_its_session(wire: Any, ask_log: P
     seen: list[tuple[Any, ...]] = []
 
     async def remembering(
-        question: str, request_id: str, earlier: Any = (), mode: str = "normal"
+        question: str, request_id: str, earlier: Any = (), mode: str = "normal", **_: Any
     ) -> AsyncIterator[Any]:
         seen.append(tuple(earlier))
         async for event in demo.invented_pipeline(question, request_id):
@@ -191,7 +191,7 @@ def test_questions_over_a_rate_limit_get_429_before_the_pipeline(wire: Any) -> N
     asked: list[str] = []
 
     async def counting(
-        question: str, request_id: str, earlier: Any, mode: str = "normal"
+        question: str, request_id: str, earlier: Any, mode: str = "normal", **_: Any
     ) -> AsyncIterator[Any]:
         asked.append(question)
         async for event in demo.invented_pipeline(question, request_id):
@@ -214,7 +214,7 @@ def test_the_mode_reaches_the_pipeline_and_off_refuses_before_it(wire: Any) -> N
     modes_seen: list[str] = []
 
     async def noting(
-        question: str, request_id: str, earlier: Any = (), mode: str = "normal"
+        question: str, request_id: str, earlier: Any = (), mode: str = "normal", **_: Any
     ) -> AsyncIterator[Any]:
         modes_seen.append(mode)
         async for event in demo.invented_pipeline(question, request_id):
@@ -227,3 +227,29 @@ def test_the_mode_reaches_the_pipeline_and_off_refuses_before_it(wire: Any) -> N
     refused = client.post("/v1/ask", json={"question": "two"})
     assert refused.status_code == 503 and refused.json()["message_key"] == "mode.off"
     assert modes_seen == ["passages_only"]  # the refused question never reached the pipeline
+
+
+def test_the_cap_means_may_pay_false_and_detailed_reaches_the_pipeline(wire: Any) -> None:
+    from vedic.guard.modes import ModeReader
+
+    seen: list[tuple[str, bool, bool]] = []
+
+    async def noting(
+        question: str,
+        request_id: str,
+        earlier: Any = (),
+        mode: str = "normal",
+        may_pay: bool = True,
+        detailed: bool = False,
+    ) -> AsyncIterator[Any]:
+        seen.append((mode, may_pay, detailed))
+        async for event in demo.invented_pipeline(question, request_id):
+            yield event
+
+    client = wire(noting)
+    app.state.mode = ModeReader(stored=lambda: "normal", spent=lambda: 50.0, cap=lambda: 40.0)
+    assert client.post("/v1/ask", json={"question": "one"}).status_code == 200
+    app.state.mode = lambda: "normal"
+    body = {"question": "two", "detailed": True}
+    assert client.post("/v1/ask", json=body).status_code == 200
+    assert seen == [("approved_only", False, False), ("normal", True, True)]

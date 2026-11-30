@@ -100,10 +100,15 @@ class ModeReader:
         self._stored, self._spent, self._cap, self._clock = stored, spent, cap, clock
         self._at: float | None = None
         self._mode: Mode = "normal"
+        # True when the daily cap, not a person, brought approved_only (D-62): the pipeline then
+        # serves only an exact approved match, with no paid call (`may_pay=False`).
+        self.capped = False
 
     def __call__(self) -> Mode:
         now = self._clock()
         if self._at is None or now - self._at >= CACHE_S:
-            self._mode = effective_mode(self._stored(), self._spent(), self._cap())
+            stored = self._stored()
+            self._mode = effective_mode(stored, self._spent(), self._cap())
+            self.capped = stored == "normal" and self._mode == SAFE
             self._at = now
         return self._mode

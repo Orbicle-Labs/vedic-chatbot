@@ -3,16 +3,25 @@ Fakes and invented text only; the gateway has nothing recorded, so any model cal
 
 from __future__ import annotations
 
+import dataclasses
 from collections.abc import Sequence
 from pathlib import Path
 
 import pytest
 
+from vedic.answer.approved import ApprovedAnswer, exact_key
 from vedic.answer.lists import Listing, ListRow
 from vedic.answer.pipeline import PASSAGES_SHOWN, Event, Mode, Services, answer_question
 from vedic.answer.references import WorkNames
 from vedic.answer.replies import fixed_reply
-from vedic.contracts.models import Candidate, Decision, Passage, Selection, Understanding
+from vedic.contracts.models import (
+    Candidate,
+    Decision,
+    Passage,
+    Selection,
+    Sentence,
+    Understanding,
+)
 from vedic.llm.testing import temp_gateway
 
 QUESTION = "Why is the invented lamp kept burning?"
@@ -116,3 +125,53 @@ async def test_passages_only_with_nothing_found_is_not_found() -> None:
 
     events = await run(QUESTION, services(Empty()), "passages_only")
     assert events[-1].fixed_text == fixed_reply("not_found", "en", "Latn")
+
+
+# D-62: past the daily cap (may_pay False), the exact question is still served, at no cost.
+
+STORED = ApprovedAnswer(
+    approved_answer_id="aa-invented",
+    question=QUESTION,
+    language="en",
+    sentences=(Sentence(text="An invented approved sentence."),),
+)
+
+
+class ExactStore:
+    def __init__(self) -> None:
+        self.nearest_calls = 0
+
+    async def nearest(self, vector: Sequence[float], k: int) -> list[tuple[ApprovedAnswer, float]]:
+        self.nearest_calls += 1
+        return [(STORED, 0.99)]
+
+    async def exact(self, key: str, language: str) -> ApprovedAnswer | None:
+        return STORED if key == exact_key(STORED.question) and language == "en" else None
+
+
+async def capped(question: str, store: ExactStore) -> list[Event]:
+    svc = dataclasses.replace(services(), approved=store)
+    return [
+        e
+        async for e in answer_question(
+            question, request_id="m", services=svc, mode="approved_only", may_pay=False
+        )
+    ]
+
+
+async def test_past_the_cap_the_exact_question_is_served_with_no_call() -> None:
+    store = ExactStore()
+    events = await capped("why is the invented lamp kept   burning?", store)
+    done = events[-1]
+    assert done.decision is Decision.APPROVED
+    assert store.nearest_calls == 0
+    assert done.record is not None
+    assert done.record.approved_by == "exact" and done.record.may_pay is False
+    assert done.record.call_ids == ()
+
+
+async def test_past_the_cap_a_similar_question_gets_the_limited_reply() -> None:
+    store = ExactStore()
+    events = await capped("Why is the invented lamp always burning?", store)
+    assert events[-1].fixed_text == fixed_reply("limited", "en", "Latn")
+    assert store.nearest_calls == 0  # no embedding past the cap

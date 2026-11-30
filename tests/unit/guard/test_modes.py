@@ -80,3 +80,10 @@ def test_the_guard_s_modes_equal_the_pipeline_s() -> None:
     from vedic.answer import pipeline
 
     assert get_args(modes.Mode) == get_args(pipeline.Mode)
+
+
+def test_the_reader_tells_a_capped_mode_from_one_a_person_set() -> None:
+    capped = modes.ModeReader(stored=lambda: "normal", spent=lambda: 41.0, cap=lambda: 40.0)
+    assert capped() == "approved_only" and capped.capped is True
+    chosen = modes.ModeReader(stored=lambda: "approved_only", spent=lambda: 0.0, cap=lambda: 40.0)
+    assert chosen() == "approved_only" and chosen.capped is False

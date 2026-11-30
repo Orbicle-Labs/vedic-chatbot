@@ -20,5 +20,5 @@ def gateway_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> GatewayEnv:
     (prompts / "test").mkdir(parents=True)
     (prompts / "test" / "v1.md").write_text(TEST_PROMPT, encoding="utf-8")
     monkeypatch.setenv("VEDIC_PROMPTS_DIR", str(prompts))
-    monkeypatch.setattr(retry, "backoff_s", lambda attempt, failure: 0.0)
+    monkeypatch.setattr(retry, "backoff_s", lambda attempt, failure, patience=None: 0.0)
     return temp_gateway(tmp_path, monkeypatch.setenv)

@@ -37,11 +37,12 @@ from vedic.llm.errors import (
 from vedic.llm.ledger import CallRecord, Status
 from vedic.llm.prompts import Prompt, PromptRef, load_prompt
 from vedic.llm.recording import Mode
-from vedic.llm.retry import Failure, elapsed_ms, with_retries
+from vedic.llm.retry import BULK, Failure, elapsed_ms, with_retries
 
 log = structlog.get_logger("vedic.llm")
 
 CLAUDE_TIMEOUT_S = 60.0
+BULK_TEXTS = 8  # an embed call with more texts than this waits out rate limits (retry.BULK)
 EMBED_TIMEOUT_S = 30.0
 MAX_TEXTS_PER_EMBED = 100
 MIN_EMBED_DIM = 128
@@ -135,6 +136,7 @@ class ClaudeCall:
     prompt: Prompt
     request: dict[str, Any]
     documents: tuple[Document, ...] = ()
+    shared: str = ""  # text the same in every request of a batch, cached with the prompt
 
     @property
     def key(self) -> str:
@@ -149,6 +151,7 @@ def claude_call(
     documents: Sequence[Document] = (),
     *,
     for_batch: bool = False,
+    shared: str = "",
 ) -> ClaudeCall:
     """Everything one call is made of. A batch role is refused outside a batch; inside a
     batch every role is allowed, for example to run a test set at half price."""
@@ -169,9 +172,15 @@ def claude_call(
         schema=schema,
         documents=documents,
         thinking=model.thinking_off if spec.no_thinking else None,
+        shared=shared,
     )
     return ClaudeCall(
-        role=spec, model=model, prompt=loaded, request=request, documents=tuple(documents)
+        role=spec,
+        model=model,
+        prompt=loaded,
+        request=request,
+        documents=tuple(documents),
+        shared=shared,
     )
 
 
@@ -268,7 +277,7 @@ def _claude_base(call: ClaudeCall, call_id: str) -> dict[str, Any]:
 
 
 def _claude_worst(call: ClaudeCall, user: str) -> float:
-    chars = len(call.prompt.text) + len(user)
+    chars = len(call.prompt.text) + len(call.shared) + len(user)
     chars += sum(len(block) for doc in call.documents for block in doc.blocks)
     max_tokens = call.request["max_tokens"]
     return cost.claude_worst_case(call.model, prompt_chars=chars, max_tokens=max_tokens)
@@ -555,6 +564,9 @@ async def embed(
                 classify=gemini.classify,
                 before_attempt=_cap_check(base, worst),
                 log_failure=_failure_logger(base),
+                # Many texts in one call is a bulk job, which waits out a per-minute quota. A
+                # visitor's question (one to three forms) keeps the short tries.
+                patience=BULK if len(items) > BULK_TEXTS else None,
             )
         finally:
             await gemini.close(client)

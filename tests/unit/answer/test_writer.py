@@ -208,3 +208,10 @@ def test_a_passages_blocks_never_hold_a_title_alone_and_still_join_back() -> Non
     blocks = split_sentences(text)
     assert blocks == ("डॉ. कल्पित कहते हैं। ", "Pt. Invent writes so. ", "Then it ends.")
     assert "".join(blocks) == text
+
+
+def test_a_hindi_sentence_ending_in_a_full_stop_still_ends_there() -> None:
+    # Only known titles keep their full stop inside a sentence (D's note on the C4.2 fix).
+    assembler = SentenceAssembler()
+    out = assembler.add("पं. कल्पित कहते हैं. दूसरा वाक्य है।", []) + assembler.finish()
+    assert [s.text for s in out] == ["पं. कल्पित कहते हैं.", "दूसरा वाक्य है।"]

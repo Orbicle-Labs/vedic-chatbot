@@ -32,6 +32,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 import guard_repo
+import guard_text
 from owners import LAPTOPS, LEAD, SESSIONS, SHARED, clean, needs_approval, owned_paths, owner_of
 
 MAIN = "main"
@@ -224,6 +225,7 @@ def file_problems(root: Path, names: list[str]) -> list[str]:
     present = [name for name in names if (root / name).is_file()]
     for name in present:
         problems += guard_repo.check_file(root / name, name)
+    problems += guard_text.commit_problems(root, present)
     python = [name for name in present if name.endswith(".py")]
     if python:
         for label, command in (

@@ -57,6 +57,12 @@ class ClaudeResult(BaseModel):
     segments: list[RawSegment] = []  # the text blocks of the reply, each with its citations
 
 
+# The 5-minute cache. In a batch, hits are best effort (30 to 98 percent, the provider's
+# batch page). The 1-hour cache writes at twice the input price, so it loses money at a low
+# hit rate, and the ledger prices only 5-minute writes.
+EPHEMERAL: dict[str, str] = {"type": "ephemeral"}
+
+
 def make_client(settings: Settings, timeout_s: float) -> anthropic.AsyncAnthropic:
     key = settings.anthropic_api_key.get_secret_value() if settings.anthropic_api_key else ""
     if not key:
@@ -76,6 +82,7 @@ def build_request(
     schema: type[BaseModel] | None,
     documents: Sequence[Document] = (),
     thinking: dict[str, str] | None = None,
+    shared: str = "",
 ) -> dict[str, Any]:
     """The request as plain data. The recording key is a hash of it.
 
@@ -89,6 +96,15 @@ def build_request(
     if documents:
         content = [doc.as_request_block() for doc in documents]
         content.append({"type": "text", "text": user})
+    # The shared text is the same in every request of a batch, such as a topic list. It opens
+    # the user turn and carries the one cache mark, so the prompt file and the shared text are
+    # read from the cache together. Without it, the mark sits after the prompt file.
+    fixed: dict[str, Any] = {"type": "text", "text": system}
+    if shared:
+        rest = content if isinstance(content, list) else [{"type": "text", "text": user}]
+        content = [{"type": "text", "text": shared, "cache_control": EPHEMERAL}, *rest]
+    else:
+        fixed["cache_control"] = EPHEMERAL
     output_config: dict[str, Any] = {}
     if effort is not None:
         output_config["effort"] = effort
@@ -103,7 +119,7 @@ def build_request(
     request: dict[str, Any] = {
         "model": model_id,
         "max_tokens": max_tokens,
-        "system": [{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
+        "system": [fixed],
         "messages": [{"role": "user", "content": content}],
     }
     if output_config:

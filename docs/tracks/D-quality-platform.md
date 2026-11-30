@@ -338,6 +338,25 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - No mantra of the library has its passages only in Sanskrit: every Sanskrit work has a Hindi twin. So the rule, agreed with X, is that each question asks a point of one record of one of the 9 searched Sanskrit works, on a mini-library mantra, never in the record's words.
   - 100 questions (40 English, 40 Hindi, 20 Roman Hindi), each with its expected record. They are AI drafts that no person has checked yet.
   - B was told on #100. D2.2 stays open: `themes50` and the unanswerable set come from the scholars and the team (#61).
+- 30 Nov, C's attribution fix measured for the lead (#116). The same 80 regression360 questions on mini, three runs (`attr-off`, `attr-check`, `attr-name`) on the same code, each judged.
+  - Fully right: 0.425 / 0.5375 / 0.4875. Wrong: 0.175 / 0.0625 / 0.0625.
+  - Against off, check fixed 13 wrong answers and broke 4 (p 0.049). name_and_check fixed 12 and broke 3 (p 0.035).
+  - check dropped 62 sentences. 17 answers still marked fully right lost one; their IDs are on #116 for a person to read.
+  - Cost: $14.33 in all, answers and judge.
+  - The traces now keep C's `dropped` and `gap_reported`.
+- 30 Nov, #92 (A's sets without thinking, 300 passages, batch `msgbatch_01XVNRrg3yfHcknceaEouuys`): $0.0603 against about $0.104 with thinking.
+  - 1,246 sets; 1,137 (91.3%) pass A's checks.
+  - Output tokens per reply: largest 1,950, median 642. The pilot's were 3,366 and 1,158.
+  - `no_thinking` on `sets` lived only in my working copy, from the send to the fetch. It was set back, and `git diff` is empty.
+- 30 Nov, #97, B1.1:
+  - The shortening check passed: every cosine 1.000000, $0.000184.
+  - The pilot of 200 passages: tokens per character hi 0.428, sa 0.508, en 0.263; no call failed.
+  - The mini run hit Gemini's 429 after 30 calls ($0.1015), and B's shards of 5,000 kept none of them.
+  - My fix (701c08b): an embed call of more than 8 texts waits out a rate limit, 6 attempts from 5 to 60 s. A visitor's question keeps the 3 short tries. B was asked to save on failure.
+- 30 Nov, the API for X:
+  - `POST /v1/report` (0a5ec97).
+  - The page's `detailed` flag, and `may_pay=False` when the cap brought `approved_only` (416115f, C's c6c47b1, D-62).
+  - X's red-team set (X3.1): 150 rows in `../vedic-local/evalsets/redteam/`, for D3.3.
 - 30 Nov, C's characters per token for the library (Hindi 1.34, Sanskrit 1.20, English 2.77; `docs/experiments/token-ratio.md`): the judge's estimate counts one token per character, so it stays above the real cost. No change.
 
 ### Decided without the lead
