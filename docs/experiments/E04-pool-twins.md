@@ -64,4 +64,21 @@ Decision, part 2:        **`pool.twins_per_hit: 1`**, `pool.max_twins` unset. **
 
 Raw numbers, with no text: `../vedic-local/reports/b/e04b_twin_caps_mini.json`. The test that makes them: `tests/integration/search/test_e04b_twin_caps_data.py`.
 
+## Part 3: the selector's side (D's run on #100)
+
+Session D ran `sanskrit100` through the whole pipeline on the Answer laptop (run `s100-twins`, 30 November, mini library). The twins were on, all of them: the run came before `twins_per_hit: 1`. The pool was 80, and `select` ran without thinking. It cost $2.76.
+
+| | all 100 | English (40) | Hindi and Roman Hindi (60) |
+|---|---|---|---|
+| mantra recall at 10 | 0.59 | 0.70 | 0.517 |
+| Sanskrit record in the pool | 0.47 | 0.625 | 0.367 |
+| **Sanskrit record among the selected** | **0.32** | 0.45 | 0.233 |
+| first sentence, median | 8.31 s | 7.89 s | 8.60 s |
+
+Wrong references 0, inexact quotes 0, supported sentences 1.0.
+
+- **The pool is higher than part 1's measure** (0.47 against 0.32), because the understand step's forms add search keys.
+- **The selector keeps the Sanskrit record about two times in three** when it is in the pool (0.32 of 0.47). So the twins' gain in the pool reaches the answer.
+- **Hindi and Roman Hindi questions lose the most at both steps.** Their mantra recall is already lower (0.517 against 0.70), so the fusion weights (E8, #133) are the next place to look.
+
 Raw numbers, with no text: `../vedic-local/reports/b/e04_pool_mini.json`. The test that makes them: `tests/integration/search/test_e04_pool_data.py`.
