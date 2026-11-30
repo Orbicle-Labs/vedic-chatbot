@@ -1,0 +1,144 @@
+# A guide for the review committee
+
+*A draft by session X (task X7.1), for session D to finish. Places marked **D:** are still to fill.*
+
+This guide is for the members of the review committee. It tells you how to ask the chatbot a question, how to read its answer, how to report an answer, and how to use the review screen to approve or retire answers. It also explains the page of numbers.
+
+## 1. What the chatbot does
+
+- It answers questions about the Vedas **only from the commentaries in the library** of vedicscriptures.in. It adds no outside knowledge and no opinion.
+- Every answer comes with its **references**. The system builds each reference from the passage it used. The writing model never writes one.
+- If no passage in the library supports an answer, it says so with a fixed reply: the answer was **not found in the library**. It does not guess.
+- It answers **in the language of the question**: Hindi, English, or Hindi in Roman letters. The page's own buttons can be in English or Hindi, whatever language the question is in.
+- An answer the committee has approved is served again, as approved, when someone asks the same thing. It carries the mark **"Approved by the review committee"**.
+
+## 2. How to ask
+
+- Open the chat page (**D:** its address). Type the question in the box and press **Ask**.
+- Ask one thing at a time. You can name a mantra by its reference, a commentator, or a teaching. For example: "What do the commentaries say on Rigveda 1.1.1?" or "What does Swami Dayanand say about this mantra?"
+- You can ask a **follow-up**, such as "and what about the next mantra?" The chatbot reads it with the questions before it in the same conversation.
+- If the question could mean more than one thing, the chatbot asks you to **choose**. Tap the choice you meant.
+- For a broad question, press **Detailed answer** under the answer. The question is then answered part by part, from more commentaries. It takes longer.
+- While it works, the page shows what it is doing: "Understanding the question", "Searching the library", "Writing", "Checking".
+- Questions are stored to improve the service. **Do not type personal details.**
+
+## 3. How to read an answer
+
+- **Numbers in brackets**, such as [1], follow each sentence. Tap one to see the **quoted text**: the exact words of the passage that the sentence rests on. The system shows a quote only after it has matched the stored passage word for word.
+- **References** are listed under the answer, numbered as in the text.
+- **Related mantras** may follow. Tap one to ask about it.
+- A **partial answer** covers only part of the question; the library had nothing for the rest.
+- A **list answer**, such as all the mantras of one metre, shows its first group open and the others closed.
+
+## 4. How to report an answer
+
+Every answer has a **Report this answer** button. Use it when an answer is wrong, unclear or offensive.
+
+1. Press **Report this answer**.
+2. Choose what is wrong: **It is wrong**, **It is unclear**, **It is offensive** or **Something else**.
+3. Add a few words if you wish, up to 500 characters. Say which point is wrong and why. Write no personal details.
+4. Press **Send report**. The page says: "Thank you. This answer is marked for review."
+
+The answer, as it was shown, then appears under **Reported** on the review screen, with every report sent about it.
+
+## 5. The review screen
+
+### Opening it
+
+1. Open the admin page (**D:** its address, ending in `/admin.html`).
+2. Paste your **admin token** into the box and press **Open**. **D:** who gives out tokens, and how a member receives one.
+3. The token stays in that browser tab only. Closing the tab, or pressing **Close the session**, forgets it. Never send your token to anyone.
+4. After 10 wrong tokens from one network address within 10 minutes, that address must wait 10 minutes, even with the right token. Anyone else who reaches the internet through the same address, such as an office network, waits too.
+
+The page has two tabs, **Review** and **Numbers**, and a switch for English or Hindi.
+
+### The four lists
+
+| List | What is in it |
+|---|---|
+| **Drafts** | Answers the team prepared ahead, for questions many people are likely to ask. They wait for your decision. |
+| **Reported** | Answers that visitors or members reported. Each stays here while a report about it is open. |
+| **Approved** | Answers the committee approved. These are served to visitors. |
+| **Retired** | Approved answers that were taken out of service. |
+
+Each list shows the newest first. Press **Load more** to see older items. "Asked before answers were kept" marks a reported answer from the first weeks: only its question was stored, so there is nothing to read or approve.
+
+### Reading an item
+
+Choose an item to open it. You see, from top to bottom:
+
+- the **question**, its status, when it was asked, its language and what the chatbot decided;
+- **the answer**, drawn exactly as the visitor saw it, with its numbers in brackets;
+- **Sources**: every passage the answer cites, whole as it is stored in the library, under its reference number. Read the answer against these;
+- **Reports**: what kind of problem each report names, when it was sent, and its note;
+- **History**: who approved or retired it, when, and with what note or reason.
+
+If the visitor saw a fixed reply, such as "not found", or a list, the item has no written answer. The screen says so, and the item cannot be approved.
+
+### Before you approve
+
+An approved answer is served to **everyone** who asks the same thing, so approve only what you would sign. Check each point:
+
+1. **Each sentence matches its sources.** Tap its numbers and read the quoted text and the whole passage under **Sources**. The passage must say what the sentence says.
+2. **The right commentator.** Each view is given to the commentator and work it comes from.
+3. **Nothing from outside.** No point is missing from the passages, and no opinion is added.
+4. **Views kept apart.** Where commentators differ, each view is given on its own, not blended.
+5. **It answers the question as asked,** not a nearby one.
+6. **The language fits** the question.
+7. **Nothing personal** is in the question, since the question is stored with the answer.
+
+If any point fails, do not approve. Retire the item with a reason, or leave it for another member. **D:** how the committee shares items, and whether two members must agree.
+
+### Approving
+
+1. Open the item and write a note if you wish.
+2. Press **Approve**. The screen says: "Approved. It is now served to visitors."
+
+What happens next:
+
+- The answer is served, exactly as approved, when a visitor asks the same question. A question worded differently is served the same answer only if the system judges it to ask the same thing: first by closeness of meaning, then by a strict check. Otherwise the visitor gets a newly written answer.
+- Approving a **reported** answer stores it as a new approved answer and closes its reports. It moves from **Reported** to **Approved**.
+- You cannot change the wording of an answer here. To correct one, retire it with the reason. **D:** how a corrected draft is then prepared.
+
+### Retiring
+
+1. Open the item and write the **reason**. A reason is required.
+2. Press **Retire**.
+
+What it does:
+
+- A **draft** is never served.
+- An **approved** answer stops being served at once and moves to **Retired**.
+- A **reported** answer has its reports closed. If the visitor had been served an approved answer, that approved answer is retired too.
+
+A retired answer cannot be approved again.
+
+### Messages you may see
+
+| Message | What to do |
+|---|---|
+| "The token was not accepted." | Check the token and paste it again. |
+| "Too many wrong tokens from this address." | Wait ten minutes. |
+| "This action does not fit the item as it is now." | Someone else acted on it first. Go back to the list and open it again. |
+| "This item no longer exists." | Go back to the list. |
+| "The review store cannot be reached just now." | Try again later. **D:** whom to tell if it lasts. |
+
+## 6. The page of numbers
+
+Choose a window of 7, 14, 30 or 90 days. The page shows:
+
+- **Three figures:** the questions asked, the cost in US dollars, and the share of questions the library could not answer (**Declined**).
+- **Cost per day.** One column per day. Point at a column, or move to it with the Tab key, to see its date and amount. Cost is counted once the day's records are loaded. Until then a day reads 0, and the page says "No cost is recorded for these days yet."
+- **Per day:** for each day, the questions, the cost, and how many were answered, partial, declined or other.
+- **Time per stage**, in milliseconds: the median and the slowest tenth of questions (the 90th percentile), for each step from understanding the question to checking the answer.
+- **Decisions:** how often the chatbot answered, gave a partial answer, declined, served an approved answer, asked the visitor to choose, or refused.
+- **Most asked questions:** only questions asked at least 3 times are shown, so no single visitor's question appears here.
+
+## 7. Good to know
+
+- **Approved answers keep the service useful on busy days.** When the day's spending limit is reached, the chatbot serves only approved answers. Every other question gets a short reply: right now the service can give only answers the committee has approved, so please try again later. Approving the common questions first helps most.
+- **Visitors' questions are private.** Do not copy them out of the review screen.
+- **The review screen shows whole passages** from the library, for review only.
+- The Hindi of the chat page and of the review screen is still a draft, for the society to check.
+
+**D:** whom to contact about the chatbot, how often the committee meets to review, and whether a Hindi version of this guide is wanted.
