@@ -85,7 +85,12 @@ def picked_numbers(out: SelectOut, count: int) -> list[int]:
 
 
 class HaikuSelector:
-    """The `Selector` contract, through the gateway's role `select`."""
+    """The `Selector` contract, through the gateway's role `select`. `prompt_version` picks
+    `prompts/select/v<N>.md`. The pipeline's `select.prompt_version` names the one in use; a
+    measured run may build a selector with another (#170)."""
+
+    def __init__(self, prompt_version: int = PROMPT[1]) -> None:
+        self.prompt = (PROMPT[0], prompt_version)
 
     async def select(
         self, understanding: Understanding, candidates: Sequence[Candidate]
@@ -95,7 +100,7 @@ class HaikuSelector:
         passages = [candidate.passage for candidate in candidates]
         user = user_message(understanding.standalone_question, passages)
         try:
-            out = (await complete_structured("select", PROMPT, user, SelectOut)).value
+            out = (await complete_structured("select", self.prompt, user, SelectOut)).value
         except (BadOutput, CallEnded) as error:  # CallEnded: refused or cut off (#81)
             log.warning("selector_fallback", error=type(error).__name__, pool=len(passages))
             ids = [passage.passage_id for passage in passages[:MAX_PICKS]]
