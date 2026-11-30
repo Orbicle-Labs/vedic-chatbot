@@ -60,7 +60,7 @@ def understanding(text: str, language: str) -> Understanding:
 
 
 def regression_cases(path: Path) -> list[dict[str, str]]:
-    lines = path.read_text(encoding="utf-8").splitlines()
+    lines = path.read_text(encoding="utf-8").split("\n")
     rows = [json.loads(line) for line in lines if line.strip()]
     return [
         {"text": r["question"], "language": r["q_lang"], "group": r["group"],
@@ -70,7 +70,7 @@ def regression_cases(path: Path) -> list[dict[str, str]]:
 
 
 def sanskrit_cases(path: Path) -> list[dict[str, str]]:
-    lines = path.read_text(encoding="utf-8").splitlines()
+    lines = path.read_text(encoding="utf-8").split("\n")
     rows = [json.loads(line) for line in lines if line.strip()]
     cases = []
     for r in rows:

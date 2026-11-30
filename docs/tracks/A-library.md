@@ -241,6 +241,15 @@ named B.
   - 41e2535: `cards.exact_points` gives search only the points whose quote is exact. Unknown topics were already kept apart. The estimate's cache share is now 0.90, from the pilot.
   - A asked D on #140 what the 10 point failures and 5 unknown topics are, before any larger run.
 - **A2.7 ticked (30 Nov):** D translated the whole mini library on #138. 14,759 passages cost $1.0045 in all, against the $3 limit. No reply failed, and 14,721 (99.74 %) have every language asked for. B's E7 then dropped the search-only translations: cross-language recall rose by 0.005, below the 0.03 bar (#150). So the 38 passages that lack one language are not sent again. #138 is closed.
+- **`docs/RUNBOOK.md` section 15 (7dada26, on `main` in #187, #186):** A's part of the handover runbook. It covers:
+  - rebuilding the library and its fingerprint;
+  - the kinds of `data_issues` and the 663 rows left out of the lists;
+  - the list checks;
+  - the dictionary and its marking;
+  - the paid layers (topics, sets, cards) with the costs seen on 30 Nov;
+  - a table for when something looks wrong.
+
+  B's section 14 holds the index rebuild after `vedic lib build`. A's open questions for the lead are listed on #182.
 - **#78, exact-v0 after bf7f82b:** D now draws the metre items with A's `metre_fold`, `name_key` and `metre_families`, and the metre row is 1.000. Reference 1.000, pasted 0.998, deity 1.000, seer 1.000, word 0.978; the four word misses are C's.
 
 ### Decided without the lead

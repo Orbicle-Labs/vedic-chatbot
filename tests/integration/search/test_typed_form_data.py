@@ -77,7 +77,7 @@ def test_the_dense_arm_on_the_typed_question_only_against_all_forms() -> None:
     keyword = load_indexes(indexes_root("mini"))
     if "roman" not in keyword:
         pytest.skip("no Roman copy: run uv run vedic index keyword --scope mini")
-    lines = QUESTIONS.read_text(encoding="utf-8").splitlines()
+    lines = QUESTIONS.read_text(encoding="utf-8").split("\n")
     questions = chosen([json.loads(line) for line in lines if line.strip()])
     settings = RetrieverSettings.from_pipeline()
     index = exact_index("mini")

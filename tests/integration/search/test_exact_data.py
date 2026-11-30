@@ -106,7 +106,7 @@ def test_exact_lookup_recall_on_questions_that_quote_sanskrit() -> None:
     assert len(index) == EXPECTED_MANTRAS
     assert not left_out
 
-    lines = QUESTIONS.read_text(encoding="utf-8").splitlines()
+    lines = QUESTIONS.read_text(encoding="utf-8").split("\n")
     questions = [json.loads(line) for line in lines if line.strip()]
     gold_missing = sum(1 for q in questions if q["verse_id"] not in index)
     groups = sorted({q["group"] for q in questions})

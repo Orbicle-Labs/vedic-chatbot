@@ -70,7 +70,7 @@ def test_e06_light_hindi_stemming_on_the_mini_library() -> None:
     settings = RetrieverSettings.from_pipeline()
     exact, roman = ExactMantraArm(index), KeywordRomanArm(keyword["roman"])
     plain_kw, stem_kw = KeywordPassageArm(keyword), KeywordPassageArm(stemmed, stem=True)
-    lines = QUESTIONS.read_text(encoding="utf-8").splitlines()
+    lines = QUESTIONS.read_text(encoding="utf-8").split("\n")
     questions = [json.loads(line) for line in lines if line.strip()]
 
     async def hits(u: Understanding) -> tuple[list[Hit], list[Hit], list[Hit], list[Hit]]:

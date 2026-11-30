@@ -63,7 +63,7 @@ def test_e05_the_roman_copy_on_the_mini_library() -> None:
         KeywordPassageArm(keyword),
         KeywordRomanArm(keyword["roman"]),
     ]
-    lines = QUESTIONS.read_text(encoding="utf-8").splitlines()
+    lines = QUESTIONS.read_text(encoding="utf-8").split("\n")
     questions = [json.loads(line) for line in lines if line.strip()]
     hits = [(q, *asyncio.run(_hits(arms, understanding(q), k))) for q in questions]
 
