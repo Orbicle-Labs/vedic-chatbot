@@ -35,7 +35,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 - [x] **B1.3 Keyword indexes.** One for Devanagari text, one for English, routed by the script of each question form. *Done when:* a Devanagari form never searches the English index.
 - [x] **B1.4 Exact lookup.** A reference parser for all four Vedas in Hindi, English and Roman forms, with Devanagari digits. Then pasted mantra text: exact key match, then near match over mantra and pada text. *Done when:* 200 invented reference strings parse correctly, and mantra recall is reported for the questions that quote Sanskrit words.
 - [x] **B1.5 Retriever and selector.** Arms run in parallel on the three forms. Fusion at mantra level. The pool. The Haiku selector with a fixed output shape. *Done when:* it is on `main`, and session C calls `retrieve` and `select` on the Answer laptop's mini library.
-- [ ] PARKED #124 **B1.6 Baseline numbers.** Run the regression set on the mini library, then on the full library. *Done when:* the numbers are in `docs/experiments/baseline.md` next to the C2 figures for bge-m3 (mantra recall at 10 of 0.74 on the test corpus, and 0.50 to 0.52 on the full library).
+- [ ] PARKED #46 **B1.6 Baseline numbers.** Run the regression set on the mini library, then on the full library. *Done when:* the numbers are in `docs/experiments/baseline.md` next to the C2 figures for bge-m3 (mantra recall at 10 of 0.74 on the test corpus, and 0.50 to 0.52 on the full library).
 
 ## Phase 2. Layers and experiments (1 to 5 Dec)
 
@@ -47,8 +47,8 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 - [x] **B2.4 Roman copy.** A simplified Roman form of every Devanagari passage, and the `kw_roman` arm.
 - [x] **B2.5 Hindi stemming test.**
 - [ ] PARKED #111 **B2.6 Translations test** on the mini library.
-- [ ] PARKED #124 **B2.7 Experiments E1 to E9** from `BUILD_PLAN.md` section 5. *Done when:* each has a file in `docs/experiments` with its numbers and a keep or drop.
-- [ ] PARKED #124 **B2.8 Freeze pipeline version 1.**
+- [ ] PARKED #133 **B2.7 Experiments E1 to E9** from `BUILD_PLAN.md` section 5. *Done when:* each has a file in `docs/experiments` with its numbers and a keep or drop.
+- [ ] PARKED #133 **B2.8 Freeze pipeline version 1.**
 - [ ] PARKED #61 **B2.10 Search numbers on `human-v0` (D-55, #55).** When session D's `human-v0` exists, report B's search numbers on it too, by question group and on the full library, next to `regression360`.
 
 ## Phase 3. Themes and speed (6 to 10 Dec)
@@ -230,9 +230,19 @@ named A.
 
 - **B3.2 ticked on C's answer (#127):** the deep path's gap round ran once in about 100 live deep answers, and `deep.py` (`gap_parts`, `next_mantras`) takes the next mantras of the part's own search. If `themes50` shows gaps more often, C asks for `retrieve_more(understanding, exclude_mantras, k)` on a new issue.
 
+- **Landing #130 merged** as 7e0af5c (the four-hour rule; B's track file). #120 was synced in, and the commit check's index for library text (#128) is built here: 378,653 passages, 20,380 mantras.
+- **D's numbers on #124** (mini library, 360 questions as typed):
+  - B1.6: the dense arm alone 0.878, all four fused 0.839, the unpaid arms 0.594. Fusion costs English 0.145 (0.889 → 0.744). C2's bge-m3 had 0.74 on its test corpus. `docs/experiments/baseline.md`. B1.6's full-library half waits for the server (#46).
+  - E1: 1,536 kept (fused 0.842, the same as 3,072; 768 has 0.831). `docs/experiments/E01-vector-size.md`.
+- **E4 part 2** (#129: twins took up to 36 of 80 places, none picked): `pool.twins_per_hit: 1` keeps the whole Sanskrit gain (0.32) with a mean of 3.4 twins instead of 8.3.
+- **#102: the pool stays at 80.** At 40, records in the pool fall: `sanskrit100` 0.32 → 0.22, regression360 0.464 → 0.406. The selector's 380 ms does not pay for records it cannot pick.
+- E4's test read its "off" from the config once the twins were on, and now sets both switches in every variant. On the reworded `sanskrit100`: 0.21 → 0.32 (12 won, 1 lost).
+- **Landing #131 merged** as 2c44304, notice #132. **E8 interim handed to D (#133):** 72 weight settings, tuned on one half of `regression360` and confirmed on the other, from one embedding of the 360 questions.
+- A's nits on #131 are fixed for the next landing: a reached limit ends the twin step for every later hit too, and a YAML boolean is refused as a pool limit.
+
 #### Needs the lead
 
-- Nothing that only the lead can give. B's open tasks wait for session D's runs (#124, #102), the topic list (#109), the server (#46) and `human-v0` (#61).
+- Nothing that only the lead can give. B's open tasks wait for session D's E8 run (#133), the topic list (#109), the server (#46) and `human-v0` (#61).
 
 #### Decided without the lead
 
