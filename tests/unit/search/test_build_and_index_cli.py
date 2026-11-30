@@ -193,3 +193,15 @@ def test_a_disabled_arm_is_wired_but_not_listed(
     settings = build.RetrieverSettings.from_pipeline(config)
     monkeypatch.setattr(build.RetrieverSettings, "from_pipeline", lambda: settings)
     assert asyncio.run(build.build_search("full")).arms == ("exact_mantra", "kw_passage")
+
+
+def test_the_service_starts_without_the_dense_arms_when_qdrant_is_down(
+    fake_library: Path,
+) -> None:
+    class DownQdrant:
+        async def collection_exists(self, name: str) -> bool:
+            raise ConnectionError("invented: Qdrant is down")
+
+    runner.invoke(cli.app, ["keyword", "--scope", "full"])
+    service = asyncio.run(build.build_search("full", qdrant=DownQdrant(), dense=True))  # type: ignore[arg-type]
+    assert service.arms == ("exact_mantra", "kw_passage", "kw_roman")  # #152

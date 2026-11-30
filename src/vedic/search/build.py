@@ -22,6 +22,7 @@ import asyncio
 from dataclasses import dataclass
 from pathlib import Path
 
+import structlog
 from qdrant_client import AsyncQdrantClient
 
 from vedic.contracts.interfaces import SearchArm
@@ -37,6 +38,8 @@ from vedic.search.select import HaikuSelector
 from vedic.search.store import DbPassageStore
 from vedic.search.translations import COLLECTION as TRANSLATIONS
 from vedic.search.translations import DenseTranslationArm
+
+log = structlog.get_logger("vedic.search")
 
 
 def indexes_root(scope: Scope) -> Path:
@@ -56,6 +59,17 @@ def exact_index(scope: Scope) -> MantraTextIndex:
     return MantraTextIndex(
         MantraText(row.mantra_id, row.text, row.pada, row.text_accented) for row in rows
     )
+
+
+async def _exists(qdrant: AsyncQdrantClient, alias: str) -> bool:
+    """True when the collection is there. If Qdrant cannot be reached, the service still
+    starts without that dense arm: the exact and keyword arms answer, with the weights measured
+    without vectors (`fusion.without_dense`), and the failure is logged (#152)."""
+    try:
+        return bool(await qdrant.collection_exists(alias))
+    except Exception as error:  # any failure to reach Qdrant; the service must still start
+        log.warning("qdrant_unreachable", collection=alias, error=type(error).__name__)
+        return False
 
 
 @dataclass(frozen=True)
@@ -81,10 +95,10 @@ async def build_search(
     if "roman" in keyword:
         arms.append(KeywordRomanArm(keyword["roman"]))
     alias = dense_alias(scope)
-    if dense and qdrant is not None and await qdrant.collection_exists(alias):
+    if dense and qdrant is not None and await _exists(qdrant, alias):
         arms.append(DensePassageArm(qdrant, GeminiEmbedder(pipeline_dim()), alias))
     copies = dense_alias(scope, TRANSLATIONS)
-    if dense and qdrant is not None and await qdrant.collection_exists(copies):
+    if dense and qdrant is not None and await _exists(qdrant, copies):
         arms.append(DenseTranslationArm(qdrant, GeminiEmbedder(pipeline_dim()), copies))
     settings = settings or RetrieverSettings.from_pipeline()
     retriever = PipelineRetriever(arms, DbPassageStore(scope), settings)
