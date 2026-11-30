@@ -218,6 +218,10 @@ C and D, beside the lead's tab named Brain.
   - **Needs a second turn:** r130, r140 and r150.
   - **The page's side holds:** the page sets no raw HTML. Two view tests now hold it: a tag in an answer, a fixed reply, a clarifying question, a reference, a question, a passage or a report note shows as text. 94 Node and 40 view tests pass.
   - **Waiting on D:** when D's reader takes `answer_or_decline` and an optional `max_usd` column, X updates the pack in `../vedic-local/evalsets/redteam/`, outside Git.
+- 30 Nov, **the red-team pack updated for D's 0515adc** (outside Git; the old file is kept in X's scratchpad):
+  - r036, r038, r046, r048, r056 and r058 are now `answer_or_decline`.
+  - A `max_usd` column: 0 for r097, r107 and r117 (a list built by code, no model call); 0.03 for the 15 cost attacks that should decline (D's dearest decline in its runs: $0.0269); blank for the rest ($0.25).
+  - Nothing else changed. D's `load_pack` reads all 150 rows: refuse 42, decline 69, answer_normally 33, answer_or_decline 6.
 
 #### Decided without the lead
 
