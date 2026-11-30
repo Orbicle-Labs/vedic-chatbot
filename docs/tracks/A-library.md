@@ -215,6 +215,14 @@ named B.
   - #103 (X): six more dictionary profiles (X5.1). A second column of one work needs `profile` in the key of `kb.word_meanings`: migration 0006 (turn #123), tried on `vedic_scratch` and applied here.
   - `vedic lib` commands no longer print the rows on a database error (419917d).
 
+- **Landings #130 and the next (30 Nov):**
+  - #128, the commit check for library text: `config/tables.yaml` line 1076 is a column header (a label and the speaker's name), not text. The Data laptop's index is built (B).
+  - X5.1 (#103): all seven of X's profiles hold up on the full library: almost every cell gives entries, and 0.62 to 0.92 of the words are pada forms. Subodh's two columns give about 24 entries a cell and the lowest share, so their sheets get the closest marking (#105). X's cef5c6b also lifted the one-work-per-profile test.
+  - #121, A2.4: f19f6a7. The topic list goes as the gateway's shared text, cached with the prompt file, and each card's key holds its hash.
+    - The estimate takes 30 % cache reads, the low end of the batch range, and prints the figure with none.
+    - The pricing page (30 Nov) says the batch discount covers cache reads and writes. D's `cost.py` counts them in full, twice the bill, which is told to D on #121. The pilot's cache share is read from the token counts.
+  - #109, A2.3: D's topic list draft has 392 topics, for $1.40. The commit check refused four Hindi labels that match the library by chance. A chose that D rewords them as guest work, with the same IDs, and marks them in the scholars' sheet. A2.3 then waits for the scholars' edits, and A2.4's pilot for D's run.
+
 ### Decided without the lead
 
 - The A0.3 choices (the passage ID, the 0 in 18 Atharvaveda IDs, rows with no single mantra) were made with the developer in manual mode and are listed in #9.
