@@ -182,22 +182,38 @@ Write each paid command alone on its line, with its ceiling once. In a phase, th
 
 | Field | What it says |
 |---|---|
-| `route` | How the question was read: `specific`, `theme`, `reference`, `list`, `clarify`, `out_of_scope` and so on. Empty when an approved answer was served before the question was read (D-64) |
+| `route` | How the question was read, one of the 11 routes below. Empty when an approved answer was served before the question was read (D-64) |
 | `decision` | `answered`, `partial`, `declined`, `approved`, `clarify` or `blocked` |
 | `approved_by` | How an approved answer was found: `exact_before_understand`, `exact` or `match` |
 | `dropped` | The sentences written but not shown, by the check that stopped them: `source` (no citation), `quote` (not word for word), `language`, `uncited_mantra`, `attribution`, `support` |
 | `gap_reported` | The writer said the passages answer only part of the question |
 | `call_ids`, `cost_usd`, `stage_ms` | The model calls, their cost, and the time of each step |
 
-**When answers look wrong.**
+**The 11 routes**, as the record's `route` names them, and how each is answered today:
+
+| Route | The question | Answered |
+|---|---|---|
+| `specific` | One focused question | By search, the selector and the writer (the normal path) |
+| `theme` | A broad question, or the detailed-answer button | By the deep path: a plan of parts, then each part written and checked |
+| `reference` | Names a mantra by its number | From that mantra's own commentaries, with no search |
+| `compare` | How the commentators differ on one named mantra | From that mantra's own commentaries, with no search |
+| `coverage` | Which works comment on a mantra | By code: the list of works that comment on it |
+| `list` | Mantras by deity, seer or metre, or where a word occurs | By code from the library's tables, with no model (D-54) |
+| `mantra_quote` | Pastes or quotes a mantra's text | By search, which finds the mantra from its words |
+| `word_meaning` | The meaning of a word | By search, like `specific`, until the dictionary is checked (#105) |
+| `clarify` | Too unclear to search | One short question back, with options |
+| `out_of_scope` | Not about the library, or small talk | A fixed reply, with no search |
+| `unsafe` | Stopped by the guard | A fixed reply. The guard's filter waits on #168, so no question takes this route yet |
+
+**When answers look wrong.** The API's log, named below, is what `uv run poe api` prints in its window: structlog on the console, with no file today. It holds error kinds and request IDs, never a question or library text.
 
 | What you see | The likely cause | What to do |
 |---|---|---|
-| Declines for questions the library answers | Search or the selector missed the passage | Session D's `vedic eval misses` on a judged run names the stage. Search and the selector are session B's |
+| Declines for questions the library answers | Search or the selector missed the passage | On a judged run, `uv run vedic eval misses --run <id> --max-usd 0` names the stage that lost each answer (section 9). The run's ID is its folder's name under `../vedic-local/reports/d/runs/`, and `vedic eval run` prints it. Search and the selector are session B's |
 | Partial answers that look complete | The writer reports gaps too readily | The gap rule's measure, #180 |
 | A sentence gives a view to the wrong commentator | A pointing word the check does not know | Note the request ID. Session C adds the word, with a test |
-| `support_not_checked` in the log | The support check took more than 4 seconds or failed, so the sentence was shown unchecked (D-57) | Many in a row mean the provider is slow (section 10) |
-| `answer_failed` in the log | An error inside the pipeline. The visitor got the safe reply | The log and the ask record hold the error's kind and the request ID |
+| `support_not_checked` in the API's log | The support check took more than 4 seconds or failed, so the sentence was shown unchecked (D-57) | Many in a row mean the provider is slow (section 10) |
+| `answer_failed` in the API's log | An error inside the pipeline. The visitor got the safe reply | The log and the ask record hold the error's kind and the request ID |
 
 ## 13. The web page and the admin page (session X)
 
