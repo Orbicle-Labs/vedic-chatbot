@@ -56,7 +56,7 @@ def understanding(text: str, language: str) -> Understanding:
 
 def cases() -> dict[str, list[dict[str, str]]]:
     def read(name: str) -> list[dict[str, Any]]:
-        lines = (SETS / name).read_text(encoding="utf-8").splitlines()
+        lines = (SETS / name).read_text(encoding="utf-8").split("\n")
         return [json.loads(line) for line in lines if line.strip()]
 
     regression = [

@@ -83,7 +83,7 @@ def test_e01_vector_size_on_the_mini_library() -> None:
     if any(key not in archive for key in keys):
         pytest.skip("the mini library is not fully in this laptop's archive (#97)")
     documents = archive.get(keys)
-    lines = QUESTIONS.read_text(encoding="utf-8").splitlines()
+    lines = QUESTIONS.read_text(encoding="utf-8").split("\n")
     questions = [json.loads(line) for line in lines if line.strip()]
     texts = list(dict.fromkeys(q["question"] for q in questions))
     made = asyncio.run(GeminiEmbedder(FULL_DIM).embed_queries(texts))  # the paid part

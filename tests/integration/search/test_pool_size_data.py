@@ -66,7 +66,7 @@ def test_the_pool_at_40_60_and_80_passages_on_the_mini_library() -> None:
     settings = RetrieverSettings.from_pipeline()
     assert settings.max_passages >= max(SIZES)
     retriever = PipelineRetriever(arms, DbPassageStore("mini"), settings)
-    lines = QUESTIONS.read_text(encoding="utf-8").splitlines()
+    lines = QUESTIONS.read_text(encoding="utf-8").split("\n")
     questions = [json.loads(line) for line in lines if line.strip()]
 
     async def run_all() -> list[tuple[str, int | None, int]]:

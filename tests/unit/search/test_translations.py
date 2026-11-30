@@ -116,3 +116,18 @@ def test_loading_the_copies_without_archived_vectors_loads_nothing(library: Path
 def test_an_unknown_collection_is_refused(library: Path) -> None:
     result = runner.invoke(index_cli.app, ["load", "--collection", "cards", "--scope", "mini"])
     assert result.exit_code == 2 and "Unknown collection" in result.output
+
+
+LINE_SEPARATOR = chr(0x2028)  # U+2028, which str.splitlines() treats as a line end
+
+
+def test_a_copy_holding_a_unicode_line_separator_stays_one_row(library: Path) -> None:
+    # A writes rows with json.dumps(ensure_ascii=False), which leaves U+2028 raw. Only a line
+    # feed ends a row (D on #193).
+    text = f"one{LINE_SEPARATOR}two"
+    row = json.dumps(copy(PID_HI, "hi", text, ""), ensure_ascii=False)
+    assert LINE_SEPARATOR in row  # raw in the file, not escaped
+    path = library / "translations_u2028.jsonl"
+    path.write_text(row + chr(10), encoding="utf-8")
+    copies = read_copies("mini", path)
+    assert [(c.passage_id, c.text) for c in copies] == [(PID_HI, text)]
