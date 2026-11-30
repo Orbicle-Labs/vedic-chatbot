@@ -47,6 +47,7 @@ def test_each_gap_in_the_trail_is_named_with_its_count() -> None:
 def test_the_file_rows_are_read_line_by_line(tmp_path: Path) -> None:
     path = tmp_path / "ask_log.jsonl"
     rows = [{"request_id": "r1", "ts": "2026-11-30T10:00:00+00:00"}, {"request_id": "r2"}]
-    path.write_text("".join(json.dumps(r) + "\n" for r in rows) + "\n", encoding="utf-8")
-    assert [r["request_id"] for r in auditcheck.file_rows(path)] == ["r1", "r2"]
+    text = "".join(json.dumps(r) + "\n" for r in rows) + "\n" + '{"request_id": "cut\n'
+    path.write_text(text, encoding="utf-8")
+    assert [r["request_id"] for r in auditcheck.file_rows(path)] == ["r1", "r2"]  # cut skipped
     assert auditcheck.file_rows(tmp_path / "none.jsonl") == []

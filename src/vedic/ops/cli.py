@@ -141,6 +141,11 @@ def retention(
     )
     typer.echo(f"  ops.feedback        {counts.notes} notes due")
     typer.echo(f"  question log file   {counts.file_rows} lines due")
+    if counts.file_broken:
+        typer.echo(
+            f"  {counts.file_broken} broken lines in the question log file are kept as they "
+            "are: a person reads and removes them, since retention cannot."
+        )
     if not apply:
         typer.echo("Nothing removed. Add --apply to remove it.")
         return
