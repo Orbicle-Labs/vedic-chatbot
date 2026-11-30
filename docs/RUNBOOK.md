@@ -23,6 +23,12 @@ The keys the app reads are `VEDIC_ANTHROPIC_API_KEY`, `VEDIC_GEMINI_API_KEY` and
 4. Start the API with the live pipeline. In PowerShell: `$env:VEDIC_API_SCOPE = "mini"; uv run poe api` (or `"full"`). Without the variable, `/v1/ask` answers 501. It is up when http://127.0.0.1:8000/healthz answers `{"status": "ok", ...}`.
 5. Stop Postgres and Qdrant: `uv run poe down`. Only a person runs this. The data stays in the Docker volumes.
 
+**The API's log** is what `uv run poe api` prints in its own window. There is no log file today: copy the lines you need before you close that window.
+- Each line names the event, such as `answer_failed` or `dense_unavailable`, with the request ID and the error's kind.
+- It never holds a key, library text or a visitor's address: an address appears only as a salted hash.
+- On the server (#46), the API's container keeps this output, and section 1's server notes will say how to read it.
+- Behind a proxy that is not on the same machine (127.0.0.1), start uvicorn with `--forwarded-allow-ips <the proxy's address>`. Otherwise every visitor shares the proxy's address in the rate limits and the admin lockout.
+
 ## 3. Every day
 
 **Spend.** `uv run vedic ops spend` shows today's model spend (UTC day) against the daily cap. The cap is 40 US dollars, in `config/app.yaml`. The gateway refuses any paid call beyond it.
@@ -135,8 +141,8 @@ Write each paid command alone on its line, with its ceiling once. In a phase, th
 | What failed | What the service does | What to do |
 |---|---|---|
 | Postgres is down | Visitors get the safe error reply: the writer's reading of the library and the approved answers need the database. The audit rows go to the fallback file | Start it (section 2), then `uv run vedic ops audit --load` |
-| Qdrant is down | The API starts without the dense (meaning) search arm and logs `dense_unavailable` | Start Qdrant (section 2), then restart the API. The nightly report shows the arms that were wired |
-| A model provider fails or is slow | The safe error reply; the log holds the error's kind and the request ID | Wait, or set `passages_only` (section 3) |
+| Qdrant is down | The API starts without the dense (meaning) search arm and writes `dense_unavailable` to its log (section 2) | Start Qdrant (section 2), then restart the API. The nightly report shows the arms that were wired |
+| A model provider fails or is slow | The safe error reply; the API's log (section 2) holds the error's kind and the request ID | Wait, or set `passages_only` (section 3) |
 | The daily cap is reached | Approved answers on an exact match, otherwise the fixed reply | Nothing until 00:00 UTC (section 3) |
 | A key stops working | Every paid call fails | A person checks the key and its account; never paste a key into a message or an issue |
 | The gate fails in CI after a prompt change | The pull request is red | Session D records the gate again (section 9) |
