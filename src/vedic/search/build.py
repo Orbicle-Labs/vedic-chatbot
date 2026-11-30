@@ -94,9 +94,9 @@ async def build_search(
         arms.append(KeywordRomanArm(keyword["roman"]))
     alias = dense_alias(scope)
     if dense and qdrant is not None and await _exists(qdrant, alias):
-        forms = load_config("pipeline")["arms"]["dense_passage"].get("forms", "all")
+        forms = load_config("pipeline")["embedding"].get("query_forms", "all")
         if forms not in ("all", "typed"):
-            raise ValueError(f"arms.dense_passage.forms is 'all' or 'typed', not {forms!r}")
+            raise ValueError(f"embedding.query_forms is 'all' or 'typed', not {forms!r}")
         embedder = GeminiEmbedder(pipeline_dim())
         arms.append(DensePassageArm(qdrant, embedder, alias, cast(Forms, forms)))
     copies = dense_alias(scope, TRANSLATIONS)

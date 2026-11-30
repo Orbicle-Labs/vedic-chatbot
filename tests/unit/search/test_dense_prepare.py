@@ -115,4 +115,4 @@ def test_the_retriever_prepares_every_arm_that_can() -> None:
 
 
 def test_the_pipeline_runs_the_dense_arm_on_the_typed_question() -> None:
-    assert load_config("pipeline")["arms"]["dense_passage"]["forms"] == "typed"
+    assert load_config("pipeline")["embedding"]["query_forms"] == "typed"
