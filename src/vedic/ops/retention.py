@@ -57,6 +57,7 @@ class Counts:
     kept_open: int  # ... of which a report is still open: kept
     notes: int  # ops.feedback notes due
     file_rows: int  # lines of the question log file due
+    file_broken: int = 0  # lines that do not read: kept as they are, for a person to look at
 
 
 def _open_reports() -> sa.Select[tuple[str]]:
@@ -126,36 +127,57 @@ def _due_line(row: Mapping[str, Any], before: datetime) -> bool:
     return written < before and not row.get("text_removed")
 
 
-def count_file(before: datetime, path: Path | None = None) -> int:
+def _lines(target: Path) -> list[tuple[str, dict[str, Any] | None]]:
+    """Each line of the file with its row, or None for a line that does not read as one. A
+    broken line never stops retention: it is kept as it is and reported for a person."""
+    out: list[tuple[str, dict[str, Any] | None]] = []
+    # A write cut inside a multi-byte letter is not UTF-8: surrogateescape keeps its bytes.
+    for line in target.read_text(encoding="utf-8", errors="surrogateescape").splitlines():
+        if not line.strip():
+            continue
+        try:
+            row = json.loads(line)
+        except ValueError:
+            row = None
+        out.append((line, row if isinstance(row, dict) else None))
+    return out
+
+
+def count_file(before: datetime, path: Path | None = None) -> tuple[int, int]:
+    """(lines due, broken lines)."""
     target = path or asklog.ask_log_path()
     if not target.is_file():
-        return 0
-    with target.open(encoding="utf-8") as handle:
-        return sum(1 for line in handle if line.strip() and _due_line(json.loads(line), before))
+        return 0, 0
+    lines = _lines(target)
+    due = sum(1 for _, row in lines if row is not None and _due_line(row, before))
+    return due, sum(1 for _, row in lines if row is None)
 
 
 def apply_file(before: datetime, path: Path | None = None) -> int:
-    """Rewrite the question log file with the due lines scrubbed. It holds the lock the API's
-    append takes (vedic.ops.asklog), so no line is written while the file is rewritten."""
+    """Rewrite the question log file with the due lines scrubbed; every other line, a broken
+    one included, stays byte for byte. It holds the lock the API's append takes
+    (vedic.ops.asklog), so no line is written while the file is rewritten."""
     target = path or asklog.ask_log_path()
     if not target.is_file():
         return 0
     with ledger.locked(target):
-        rows = [
-            json.loads(line) for line in target.read_text(encoding="utf-8").splitlines() if line
-        ]
-        due = [i for i, row in enumerate(rows) if _due_line(row, before)]
+        lines = _lines(target)
+        due = {i for i, (_, row) in enumerate(lines) if row is not None and _due_line(row, before)}
         if not due:
             return 0
-        for i in due:
-            rows[i] = _scrubbed(rows[i])
+        text = "".join(
+            (json.dumps(_scrubbed(row), ensure_ascii=False) if i in due and row else line) + "\n"
+            for i, (line, row) in enumerate(lines)
+        )
         temporary = target.with_suffix(".retention.tmp")
-        text = "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows)
-        temporary.write_text(text, encoding="utf-8", newline="\n")
+        temporary.write_text(text, encoding="utf-8", errors="surrogateescape", newline="\n")
         os.replace(temporary, target)
     return len(due)
 
 
 def count(before: datetime, *, engine: sa.Engine | None = None) -> Counts:
     questions, kept, notes = count_db(before, engine=engine)
-    return Counts(questions=questions, kept_open=kept, notes=notes, file_rows=count_file(before))
+    due, broken = count_file(before)
+    return Counts(
+        questions=questions, kept_open=kept, notes=notes, file_rows=due, file_broken=broken
+    )

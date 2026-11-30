@@ -23,6 +23,12 @@ The keys the app reads are `VEDIC_ANTHROPIC_API_KEY`, `VEDIC_GEMINI_API_KEY` and
 4. Start the API with the live pipeline. In PowerShell: `$env:VEDIC_API_SCOPE = "mini"; uv run poe api` (or `"full"`). Without the variable, `/v1/ask` answers 501. It is up when http://127.0.0.1:8000/healthz answers `{"status": "ok", ...}`.
 5. Stop Postgres and Qdrant: `uv run poe down`. Only a person runs this. The data stays in the Docker volumes.
 
+**The API's log** is what `uv run poe api` prints in its own window. There is no log file today: copy the lines you need before you close that window.
+- Each line names the event, such as `answer_failed` or `dense_unavailable`, with the request ID and the error's kind.
+- It never holds a key, library text or a visitor's address: an address appears only as a salted hash.
+- On the server (#46), the API's container keeps this output, and section 1's server notes will say how to read it.
+- Behind a proxy that is not on the same machine (127.0.0.1), start uvicorn with `--forwarded-allow-ips <the proxy's address>`. Otherwise every visitor shares the proxy's address in the rate limits and the admin lockout.
+
 ## 3. Every day
 
 **Spend.** `uv run vedic ops spend` shows today's model spend (UTC day) against the daily cap. The cap is 40 US dollars, in `config/app.yaml`. The gateway refuses any paid call beyond it.
@@ -135,8 +141,8 @@ Write each paid command alone on its line, with its ceiling once. In a phase, th
 | What failed | What the service does | What to do |
 |---|---|---|
 | Postgres is down | Visitors get the safe error reply: the writer's reading of the library and the approved answers need the database. The audit rows go to the fallback file | Start it (section 2), then `uv run vedic ops audit --load` |
-| Qdrant is down | The API starts without the dense (meaning) search arm and logs `dense_unavailable` | Start Qdrant (section 2), then restart the API. The nightly report shows the arms that were wired |
-| A model provider fails or is slow | The safe error reply; the log holds the error's kind and the request ID | Wait, or set `passages_only` (section 3) |
+| Qdrant is down | The API starts without the dense (meaning) search arm and writes `dense_unavailable` to its log (section 2) | Start Qdrant (section 2), then restart the API. The nightly report shows the arms that were wired |
+| A model provider fails or is slow | The safe error reply; the API's log (section 2) holds the error's kind and the request ID | Wait, or set `passages_only` (section 3) |
 | The daily cap is reached | Approved answers on an exact match, otherwise the fixed reply | Nothing until 00:00 UTC (section 3) |
 | A key stops working | Every paid call fails | A person checks the key and its account; never paste a key into a message or an issue |
 | The gate fails in CI after a prompt change | The pull request is red | Session D records the gate again (section 9) |
@@ -182,22 +188,38 @@ Write each paid command alone on its line, with its ceiling once. In a phase, th
 
 | Field | What it says |
 |---|---|
-| `route` | How the question was read: `specific`, `theme`, `reference`, `list`, `clarify`, `out_of_scope` and so on. Empty when an approved answer was served before the question was read (D-64) |
+| `route` | How the question was read, one of the 11 routes below. Empty when an approved answer was served before the question was read (D-64) |
 | `decision` | `answered`, `partial`, `declined`, `approved`, `clarify` or `blocked` |
 | `approved_by` | How an approved answer was found: `exact_before_understand`, `exact` or `match` |
 | `dropped` | The sentences written but not shown, by the check that stopped them: `source` (no citation), `quote` (not word for word), `language`, `uncited_mantra`, `attribution`, `support` |
 | `gap_reported` | The writer said the passages answer only part of the question |
 | `call_ids`, `cost_usd`, `stage_ms` | The model calls, their cost, and the time of each step |
 
-**When answers look wrong.**
+**The 11 routes**, as the record's `route` names them, and how each is answered today:
+
+| Route | The question | Answered |
+|---|---|---|
+| `specific` | One focused question | By search, the selector and the writer (the normal path) |
+| `theme` | A broad question, or the detailed-answer button | By the deep path: a plan of parts, then each part written and checked |
+| `reference` | Names a mantra by its number | From that mantra's own commentaries, with no search |
+| `compare` | How the commentators differ on one named mantra | From that mantra's own commentaries, with no search |
+| `coverage` | Which works comment on a mantra | By code: the list of works that comment on it |
+| `list` | Mantras by deity, seer or metre, or where a word occurs | By code from the library's tables, with no model (D-54) |
+| `mantra_quote` | Pastes or quotes a mantra's text | By search, which finds the mantra from its words |
+| `word_meaning` | The meaning of a word | By search, like `specific`, until the dictionary is checked (#105) |
+| `clarify` | Too unclear to search | One short question back, with options |
+| `out_of_scope` | Not about the library, or small talk | A fixed reply, with no search |
+| `unsafe` | Stopped by the guard | A fixed reply. The guard's filter waits on #168, so no question takes this route yet |
+
+**When answers look wrong.** The API's log, named below, is what `uv run poe api` prints in its window: structlog on the console, with no file today. It holds error kinds and request IDs, never a question or library text.
 
 | What you see | The likely cause | What to do |
 |---|---|---|
-| Declines for questions the library answers | Search or the selector missed the passage | Session D's `vedic eval misses` on a judged run names the stage. Search and the selector are session B's |
+| Declines for questions the library answers | Search or the selector missed the passage | On a judged run, `uv run vedic eval misses --run <id> --max-usd 0` names the stage that lost each answer (section 9). The run's ID is its folder's name under `../vedic-local/reports/d/runs/`, and `vedic eval run` prints it. Search and the selector are session B's |
 | Partial answers that look complete | The writer reports gaps too readily | The gap rule's measure, #180 |
 | A sentence gives a view to the wrong commentator | A pointing word the check does not know | Note the request ID. Session C adds the word, with a test |
-| `support_not_checked` in the log | The support check took more than 4 seconds or failed, so the sentence was shown unchecked (D-57) | Many in a row mean the provider is slow (section 10) |
-| `answer_failed` in the log | An error inside the pipeline. The visitor got the safe reply | The log and the ask record hold the error's kind and the request ID |
+| `support_not_checked` in the API's log | The support check took more than 4 seconds or failed, so the sentence was shown unchecked (D-57) | Many in a row mean the provider is slow (section 10) |
+| `answer_failed` in the API's log | An error inside the pipeline. The visitor got the safe reply | The log and the ask record hold the error's kind and the request ID |
 
 ## 13. The web page and the admin page (session X)
 

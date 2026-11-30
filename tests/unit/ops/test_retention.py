@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from vedic.answer.pipeline import AskRecord
-from vedic.ops import asklog, retention
+from vedic.ops import asklog, auditcheck, retention
 
 # Every field of session C's AskRecord, placed: removed after the days, or kept. A new field
 # fails this test until it is placed here and, if it holds what a visitor typed, in
@@ -102,7 +102,7 @@ def test_the_file_loses_old_text_and_keeps_numbers_ids_and_new_rows(tmp_path: Pa
     path = tmp_path / "ask_log.jsonl"
     write_file(path)
     before = retention.cutoff(90, NOW)
-    assert retention.count_file(before, path) == 1
+    assert retention.count_file(before, path) == (1, 0)
     assert retention.apply_file(before, path) == 1
     old, new = (json.loads(line) for line in path.read_text(encoding="utf-8").splitlines())
     assert old["earlier"] == [] and old["text_removed"] is True
@@ -111,12 +111,55 @@ def test_the_file_loses_old_text_and_keeps_numbers_ids_and_new_rows(tmp_path: Pa
     assert old["record"]["selected_ids"] == ["p1"] and old["versions"] == {"git": "abc"}
     assert "invented question" not in json.dumps(old)
     assert new["record"]["question"] == "An invented question new?" and new["earlier"]
-    assert retention.count_file(before, path) == 0
+    assert retention.count_file(before, path) == (0, 0)
     assert retention.apply_file(before, path) == 0  # twice removes nothing more
 
 
+def test_a_broken_line_is_kept_and_reported_and_never_stops_retention(tmp_path: Path) -> None:
+    # C's point on #185: a line cut off mid-write must not keep the other lines' text alive.
+    path = tmp_path / "ask_log.jsonl"
+    write_file(path)
+    lines = path.read_text(encoding="utf-8").splitlines()
+    broken = '{"ts": "2026-08-01T10:00:00.000+00:00", "request_id": "cut", "record": {"quest'
+    path.write_text("\n".join([lines[0], broken, lines[1]]) + "\n", encoding="utf-8")
+    before = retention.cutoff(90, NOW)
+    assert retention.count_file(before, path) == (1, 1)
+    assert retention.apply_file(before, path) == 1
+    old, kept, new = path.read_text(encoding="utf-8").splitlines()
+    assert json.loads(old)["text_removed"] is True
+    assert kept == broken  # byte for byte, for a person to read
+    assert json.loads(new)["request_id"] == "new"
+    assert retention.count_file(before, path) == (0, 1)
+
+
+def test_a_write_cut_inside_a_hindi_letter_is_kept_byte_for_byte(tmp_path: Path) -> None:
+    # C's point on #189: the cut leaves bytes that are not UTF-8; retention must go on.
+    path = tmp_path / "ask_log.jsonl"
+    write_file(path)
+    old, new = path.read_bytes().splitlines()
+    cut = '{"ts": "2026-08-01T10:00:00.000+00:00", "q": "प्रश्न'.encode()[:-1]  # half a letter
+    path.write_bytes(b"\n".join([old, cut, new]) + b"\n")
+    before = retention.cutoff(90, NOW)
+    assert retention.count_file(before, path) == (1, 1)
+    assert retention.apply_file(before, path) == 1
+    scrubbed, kept, untouched = path.read_bytes().splitlines()
+    assert kept == cut and untouched == new
+    assert json.loads(scrubbed)["text_removed"] is True
+    assert [r["request_id"] for r in auditcheck.file_rows(path)] == ["old", "new"]
+
+
+def test_a_row_after_a_cut_line_starts_on_its_own_line(tmp_path: Path) -> None:
+    # C's point on #189: without it the next row is glued onto the cut one and lost.
+    path = tmp_path / "ask_log.jsonl"
+    path.write_bytes(b'{"ts": "2026-08-01T10:00:00.000+00:00", "request_id": "cut", "rec')
+    record = AskRecord(request_id="r1", question="An invented question?")
+    asklog.append("r1", "s1", record, path)
+    cut, row = path.read_bytes().splitlines()
+    assert cut.endswith(b'"rec') and json.loads(row)["request_id"] == "r1"
+
+
 def test_a_missing_file_has_nothing_due(tmp_path: Path) -> None:
-    assert retention.count_file(NOW, tmp_path / "none.jsonl") == 0
+    assert retention.count_file(NOW, tmp_path / "none.jsonl") == (0, 0)
     assert retention.apply_file(NOW, tmp_path / "none.jsonl") == 0
 
 

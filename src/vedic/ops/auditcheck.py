@@ -79,11 +79,20 @@ def _since(row: dict[str, Any], since: datetime) -> bool:
 
 
 def file_rows(path: Path | None = None) -> list[dict[str, Any]]:
+    """The file's rows. A line that does not read is skipped here; retention reports it."""
     target = path or asklog.ask_log_path()
     if not target.is_file():
         return []
-    with target.open(encoding="utf-8") as handle:
-        return [json.loads(line) for line in handle if line.strip()]
+    rows: list[dict[str, Any]] = []
+    with target.open(encoding="utf-8", errors="surrogateescape") as handle:  # a cut letter
+        for line in handle:
+            try:
+                row = json.loads(line) if line.strip() else None
+            except ValueError:
+                continue
+            if isinstance(row, dict):
+                rows.append(row)
+    return rows
 
 
 def check(since: datetime, *, path: Path | None = None, engine: sa.Engine | None = None) -> Report:

@@ -76,6 +76,9 @@ def test_an_answer_streams_as_server_sent_events(client: TestClient, ask_log: Pa
     response = client.post("/v1/ask", json={"question": demo.QUESTION})
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/event-stream")
+    # Nothing between the API and the page may hold the events back (RUNBOOK section 13).
+    assert response.headers["cache-control"] == "no-cache"
+    assert response.headers["x-accel-buffering"] == "no"
     request_id = response.headers["x-request-id"]
     assert len(request_id) == 32 and response.headers["x-session-id"]
 

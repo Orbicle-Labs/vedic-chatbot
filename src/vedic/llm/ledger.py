@@ -71,7 +71,8 @@ def ledger_path() -> Path:
     return get_settings().work_dir / "ops" / "llm_calls.jsonl"
 
 
-def _ends_mid_line(path: Path) -> bool:
+def ends_mid_line(path: Path) -> bool:
+    """The file's last write was cut off: the next record must start on a new line."""
     if not path.exists() or path.stat().st_size == 0:
         return False
     with path.open("rb") as handle:
@@ -156,7 +157,7 @@ def append(record: CallRecord, path: Path | None = None) -> None:
     target.parent.mkdir(parents=True, exist_ok=True)
     data = (record.model_dump_json() + "\n").encode("utf-8")
     with locked(target):
-        if _ends_mid_line(target):
+        if ends_mid_line(target):
             data = b"\n" + data  # never glue a new record onto a broken line
         flags = os.O_WRONLY | os.O_APPEND | os.O_CREAT | getattr(os, "O_BINARY", 0)
         handle = os.open(target, flags, 0o644)

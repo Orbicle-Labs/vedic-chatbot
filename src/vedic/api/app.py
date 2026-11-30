@@ -19,6 +19,15 @@ In `off` every question gets HTTP 503 with a message key, before any model call.
 Questions over the rate limits of config/app.yaml get HTTP 429 with a message key and a
 Retry-After header, before any model call (vedic.guard.limits). The log holds a salted hash of
 the address, never the address.
+
+Behind a proxy (Caddy on the server, #46) the address is the visitor's only when uvicorn trusts
+the proxy's X-Forwarded-For: it does by default for a proxy on 127.0.0.1. For a proxy in its own
+container, start uvicorn with `--forwarded-allow-ips <the proxy's address>`. Otherwise every
+visitor shares the proxy's address in the rate limits and the admin lockout. The stream carries
+`X-Accel-Buffering: no` and `Cache-Control: no-cache`, so no proxy holds its events back.
+
+The log is structlog on the console of the process (the window of `uv run poe api`). There is
+no log file.
 """
 
 from __future__ import annotations
@@ -204,6 +213,8 @@ async def ask(request: Request, body: AskRequest | None = None) -> JSONResponse 
         "X-Request-ID": request_id,
         "X-Session-ID": session_id,
         "Cache-Control": "no-cache",
+        # A proxy such as nginx would otherwise hold the events back and send them at the end.
+        "X-Accel-Buffering": "no",
     }
     return StreamingResponse(events(), media_type="text/event-stream", headers=headers)
 

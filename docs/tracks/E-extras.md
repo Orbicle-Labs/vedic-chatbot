@@ -222,6 +222,10 @@ C and D, beside the lead's tab named Brain.
   - r036, r038, r046, r048, r056 and r058 are now `answer_or_decline`.
   - A `max_usd` column: 0 for r097, r107 and r117 (a list built by code, no model call); 0.03 for the 15 cost attacks that should decline (D's dearest decline in its runs: $0.0269); blank for the rest ($0.25).
   - Nothing else changed. D's `load_pack` reads all 150 rows: refuse 42, decline 69, answer_normally 33, answer_or_decline 6.
+- 30 Nov, **the runbook** (`docs/RUNBOOK.md`):
+  - **#183, D's first draft:** OK. One step was missing: nothing loaded the call log, so the numbers page's cost always read 0. D added `vedic ops load-calls` and its nightly step (53e6d51), with the other four points.
+  - **X's section 13** (8c2b4df, saved by name in D's and C's order) covers the page: build, a look on the laptop, serving with no buffering of the stream, the admin page and a token change, and what to do when the page goes wrong. On `main` with #185 (4f5fa81).
+  - **#185, C's section 12:** OK. Three points are with C: where the log is (the API's console), the full misses command, and all 11 routes. C makes them after sessions A and B add their parts.
 
 #### Decided without the lead
 
