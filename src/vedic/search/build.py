@@ -9,8 +9,11 @@
 - `kw_passage` when the keyword indexes of the scope exist (`vedic index keyword`).
 - `kw_roman` when that build holds the Roman copy (B2.4; kept by experiment E5).
 - `dense_passage` only when asked for and its Qdrant collection exists (`vedic index load`).
-  A dense search embeds the question, which is a live Gemini call, so it stays off while
-  issue #12 holds those calls.
+- `dense_translation` the same way, over the search-only copies (B2.6), when `translations_<scope>`
+  exists. It runs only if `config/pipeline.yaml` enables it.
+
+A dense search embeds the question, which is a live Gemini call. Without the dense arm, fusion
+uses the weights measured without vectors (`fusion.without_dense`, #144).
 """
 
 from __future__ import annotations
@@ -32,6 +35,8 @@ from vedic.search.qdrant import DensePassageArm, pipeline_dim
 from vedic.search.retriever import PipelineRetriever, RetrieverSettings
 from vedic.search.select import HaikuSelector
 from vedic.search.store import DbPassageStore
+from vedic.search.translations import COLLECTION as TRANSLATIONS
+from vedic.search.translations import DenseTranslationArm
 
 
 def indexes_root(scope: Scope) -> Path:
@@ -78,6 +83,9 @@ async def build_search(
     alias = dense_alias(scope)
     if dense and qdrant is not None and await qdrant.collection_exists(alias):
         arms.append(DensePassageArm(qdrant, GeminiEmbedder(pipeline_dim()), alias))
+    copies = dense_alias(scope, TRANSLATIONS)
+    if dense and qdrant is not None and await qdrant.collection_exists(copies):
+        arms.append(DenseTranslationArm(qdrant, GeminiEmbedder(pipeline_dim()), copies))
     settings = settings or RetrieverSettings.from_pipeline()
     retriever = PipelineRetriever(arms, DbPassageStore(scope), settings)
     used = tuple(arm.name for arm in arms if arm.name in settings.weights)

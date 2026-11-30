@@ -36,6 +36,8 @@ from vedic.search.embed import (
     passage_title,
     shorten,
 )
+from vedic.search.qdrant import DensePassage
+from vedic.search.translations import read_copies, translations_file
 from vedic.search.vectors import FULL_DIM, VectorArchive
 
 app = typer.Typer(no_args_is_help=True)
@@ -208,4 +210,41 @@ def passages(
         f"Embedded {done.embedded} in {done.calls} calls. Tokens: "
         f"{'not reported' if done.input_tokens is None else done.input_tokens}{per_char}. "
         f"Paid: ${done.cost_usd:.6f}. Archive: {archive.root}"
+    )
+
+
+@app.command("translations")
+def translations(
+    scope: Annotated[str, typer.Option("--scope", help="mini or full")] = "mini",
+    limit: Annotated[
+        int | None, typer.Option("--limit", min=1, help="Only the first N copies, for a pilot.")
+    ] = None,
+    max_usd: MaxUsd = None,
+) -> None:
+    """Embed the search-only translation copies of a scope (A2.7, #138) into the archive, at
+    full size, each with its original passage's title. Archived keys cost nothing (rule 10)."""
+    if scope not in SCOPES:
+        typer.echo(f"--scope must be one of {', '.join(SCOPES)}, not {scope!r}")
+        raise typer.Exit(2)
+    copies: list[DensePassage] = read_copies(cast(Scope, scope))[:limit]
+    if not copies:
+        typer.echo(f"No translation copies for scope {scope} in {translations_file()}.")
+        raise typer.Exit(1)
+    model = model_book().embedding
+    items = [document_item(c.text, passage_title(c.mantra_id, c.work_id)) for c in copies]
+    archive = VectorArchive(vectors_root(model.id), model_id=model.id)
+    plan = estimate(items, archive, model)
+    typer.echo(
+        f"Items: {len(items)} copies of scope {scope}; {plan.already_archived} archived "
+        f"already, {plan.items} to embed. Tokens: at most {plan.chars}, one per character."
+    )
+    if not may_spend(plan.usd_upper, max_usd):
+        return
+    if plan.items == 0:
+        typer.echo("Every copy is archived already. Nothing was sent.")
+        return
+    done = asyncio.run(embed_into_archive(items, archive, model_id=model.id))
+    typer.echo(
+        f"Embedded {done.embedded} in {done.calls} calls. Paid: ${done.cost_usd:.6f}. "
+        f"Archive: {archive.root}"
     )
