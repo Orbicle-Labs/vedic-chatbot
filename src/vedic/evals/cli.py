@@ -865,6 +865,61 @@ async def _support_verdict(sentence: Sentence, titles: Mapping[str, str]) -> Sup
     return checked.sentence.checks.support
 
 
+GATE_USD_PER_QUESTION = 0.03  # a recorded question: understand, select, write, support checks
+
+
+@app.command("gate")
+def gate_command(
+    max_usd: MaxUsd = None,
+    record: Annotated[
+        bool,
+        typer.Option(help="Ask the real models once and keep their replies and the outcomes."),
+    ] = False,
+    update: Annotated[
+        bool, typer.Option(help="Keep the replayed outcomes as the new expected ones.")
+    ] = False,
+) -> None:
+    """The CI gate (D2.3): twenty invented questions through session C's pipeline, replayed from
+    tests/fixtures/gate with no paid call, and compared with the kept outcomes. --record asks
+    the real models once (about half a US dollar) after a prompt changed."""
+    import os
+
+    from vedic.evals import gate
+    from vedic.llm.recording import MODE_ENV, RECORDINGS_ENV
+
+    n = len(gate.QUESTIONS)
+    estimate = n * GATE_USD_PER_QUESTION if record else 0.0
+    how = "the real models, kept as recordings" if record else "replayed, no model call"
+    _estimate(n, n * 8_000 if record else 0, estimate, how)
+    approve(estimate, max_usd, cannot_spend=not record)
+    os.environ[MODE_ENV] = "record" if record else "replay"
+    os.environ[RECORDINGS_ENV] = str(gate.RECORDINGS)
+    outcomes = asyncio.run(gate.run_gate())
+    trouble = gate.problems(outcomes)
+    for line in trouble:
+        typer.echo(f"  {line}")
+    if record or update:
+        path = gate.write_expected(outcomes)
+        kinds = ", ".join(
+            f"{d} {sum(o.decision == d for o in outcomes)}"
+            for d in sorted({str(o.decision) for o in outcomes})
+        )
+        typer.echo(f"Kept {len(outcomes)} outcomes in {path}: {kinds}")
+        if trouble:
+            raise typer.Exit(1)
+        return
+    changed = gate.differences(gate.load_expected(), outcomes)
+    for line in changed:
+        typer.echo(f"  {line}")
+    if changed or trouble:
+        typer.echo(
+            f"The gate failed: {len(changed)} outcomes changed, {len(trouble)} problems. If a "
+            "prompt changed, record again: uv run vedic eval gate --record --max-usd 1"
+        )
+        raise typer.Exit(1)
+    typer.echo(f"The gate passed: {len(outcomes)} questions replayed, every outcome as kept.")
+
+
 @app.command("misses")
 def misses_command(
     run: Annotated[str, typer.Option(help="A judged run's ID.")],
