@@ -46,7 +46,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 - [x] **B2.3 The pool.** Add twin works and same-text mantras. Test E4 needs the `sanskrit100` set from session D by Wednesday 2 December.
 - [x] **B2.4 Roman copy.** A simplified Roman form of every Devanagari passage, and the `kw_roman` arm.
 - [x] **B2.5 Hindi stemming test.**
-- [ ] PARKED #150 **B2.6 Translations test** on the mini library. *If E7 keeps it:* both dense arms should share one query embedding per question form, not two (A on #149).
+- [x] **B2.6 Translations test** on the mini library. *If E7 keeps it:* both dense arms should share one query embedding per question form, not two (A on #149).
 - [ ] PARKED #133 **B2.7 Experiments E1 to E9** from `BUILD_PLAN.md` section 5. *Done when:* each has a file in `docs/experiments` with its numbers and a keep or drop.
 - [ ] PARKED #133 **B2.8 Freeze pipeline version 1.**
 - [ ] PARKED #61 **B2.10 Search numbers on `human-v0` (D-55, #55).** When session D's `human-v0` exists, report B's search numbers on it too, by question group and on the full library, next to `regression360`.
@@ -252,6 +252,15 @@ named A.
 
   D's steps are on #150: estimate, embed, load, measure.
 - **#148 (C):** with the dense arm, `sanskrit100`'s Sanskrit record is in the pool 0.978 of the time. 33 of 38 selections keep the right mantra and commentator, 13 of them through the Hindi twin. D is asked to count the twin beside the record in the selected measure.
+
+- **B2.6 ticked: E7 drops the search-only translations** (#150).
+  - Cross-language recall is 0.896 with today's four arms, and at most 0.901 with the copies. The rule asked for +0.03, and the Sanskrit quotes fall at every weight.
+  - The dense arm already crosses languages. The four arms reach 0.900 on all 360 questions.
+  - `docs/experiments/E07-translations.md`.
+- **#102 closed: the pool stays at 80.** With the dense arm, `select` is 1.7 s of a 9.3 s first sentence (D's `smoke80-dense`).
+- **#152 and #155:** B's Qdrant-down catch is held back until C's close of an unused client is on `main`. With both on, C's test found the client left open. C's catch covers Qdrant being down meanwhile.
+- **#156 (C):** to embed the typed question while understand runs, B measures first whether the typed question alone ranks as well as all forms. That is #158, run by D.
+- **Landing #157 merged** as 129e82b.
 
 #### Needs the lead
 
