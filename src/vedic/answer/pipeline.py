@@ -919,6 +919,9 @@ async def _deep(
             again = renumbered(again, missing)
             run.calls.extend(again.replies)
             run.end("write", *again.ended)  # by kind, as the first round's: "gap" names no call
+            # As in the first round: a second-round writer that was cut off, or named a gap,
+            # makes the answer partial even when every part now has a sentence to show.
+            gap = gap or again.gap_reported
             rules = SentenceRules(
                 script=u.user_script, passages=by_id, find=services.find_references
             )

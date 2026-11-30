@@ -622,3 +622,8 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
 - **#203 cross-checked** (D's 91dc587, which places `calls_ended`, and a8a9633): OK. D reads every key as C means it.
   - **Fixed after it:** the deep path's second round filed its writer and check calls both under `gap`, so a cut-off writer there was not seen as one. They are now `write` and `check`, as in the first round. The `gap` entry in `stage_ms` still shows the round ran. Tested with a cut-off second-round writer and a refused second-round check.
   - **The record's comment is exact now:** a decline with a `write.` key had its writer cut off after nothing it wrote was shown. That covers sentences written and dropped before the cut, which "before its first sentence" did not (D's nit on #203).
+- **#205 cross-checked** (D's 455ab95, X's 92746ea): OK. D names a cut-off writer `writer (cut off)` on a partial answer too, and the numbers page keeps such a decline out of the share of declines.
+- **The deep path's second round counts its writer's gap as the first round does** (found while cross-checking #205).
+  - **The fault:** the second round ignored `again.gap_reported`. A second-round writer cut off after it had written the missing part left the answer `answered`, though what it wrote last was thrown away. The first round, and the normal path, make that partial.
+  - **Fixed:** `gap = gap or again.gap_reported`.
+  - **Tested:** with fakes for the writer and the check, the old code gives `answered` and the new code `partial`. Saved before D's paid runs start at 00:00 UTC, so #174's and #180's pairs each run on one code state.

@@ -13,6 +13,7 @@ import pytest
 from vedic.answer import deep_check, deep_writer, planner
 from vedic.answer import understand as understand_step
 from vedic.answer.collect import DeepSettings
+from vedic.answer.deep import PartSentence, Written
 from vedic.answer.deep_check import CheckOut, VerdictOut
 from vedic.answer.pipeline import Event, Services, answer_question
 from vedic.answer.planner import PlanOut, SubQuestionOut
@@ -28,8 +29,10 @@ from vedic.contracts.models import (
     Selection,
     Sentence,
     SentenceChecks,
+    Support,
     Understanding,
 )
+from vedic.llm.errors import CallEnded, Refused, Truncated
 from vedic.llm.testing import CannedSegment, register_reply, temp_gateway
 
 QUESTION = "What do the commentaries teach about the invented lamp?"
@@ -344,17 +347,20 @@ async def test_without_detailed_a_specific_question_takes_the_normal_path(
     assert events[-1].record is not None and events[-1].record.route is Route.SPECIFIC
 
 
-# The second round's paid calls that end without their answer are named by their kind, as the
-# first round's are, so session D's misses sees a cut-off writer in either round (C on #203).
+# The deep path's second round (D7), on fakes for the writer and the check: the first round
+# answers part 1 only, and one mantra read leaves part 2's mantra for the second round.
+
+PART_1 = checked("The commentary says the lamp always burns.", LIBRARY[0], "The lamp always burns.")
+PART_2 = checked("It calls the lamp a sign of care.", LIBRARY[2], "The lamp is a sign of care.")
 
 
-async def test_the_gap_rounds_cut_off_calls_are_named_write_and_check_like_the_first(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+async def run_with_a_gap_round(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    second: Written,
+    second_check_ended: tuple[CallEnded, ...] = (),
+) -> list[Event]:
     from vedic.answer import pipeline
-    from vedic.answer.deep import PartSentence, Written
-    from vedic.contracts.models import Support
-    from vedic.llm.errors import Refused, Truncated
 
     env = temp_gateway(tmp_path, monkeypatch.setenv)
     register_reply(
@@ -375,42 +381,59 @@ async def test_the_gap_rounds_cut_off_calls_are_named_write_and_check_like_the_f
         ).model_dump_json(),
         schema=PlanOut,
     )
-    first = PartSentence(
-        part=1,
-        sentence=checked(
-            "The commentary says the lamp always burns.", LIBRARY[0], "The lamp always burns."
-        ),
-    )
-    writes: list[Written] = [
-        Written(sentences=(first,)),  # part 2 has nothing: the gap round reads one more mantra
-        Written(ended=(Truncated("x", call_id="c-w2", cost_usd=0.02),), gap_reported=True),
-    ]
-    checks = iter([(), (Refused("x", call_id="c-c2", cost_usd=0.01),)])
+    writes = [Written(sentences=(PartSentence(part=1, sentence=PART_1),)), second]
+    checks = iter([(), second_check_ended])
 
     async def write(*args: object, **kwargs: object) -> Written:
         return writes.pop(0)
 
-    async def check(written: Sequence[PartSentence], titles: object, rules: object) -> object:
-        support = Support.SUPPORTED
+    async def check(
+        written: Sequence[PartSentence], titles: object, rules: object
+    ) -> tuple[list[PartSentence], tuple[()], tuple[CallEnded, ...]]:
         out = [
-            w.model_copy(
-                update={
-                    "sentence": w.sentence.model_copy(
-                        update={"checks": w.sentence.checks.model_copy(update={"support": support})}
-                    )
-                }
-            )
+            w.model_copy(update={"sentence": w.sentence.model_copy(update={"checks": SUPPORTED})})
             for w in written
         ]
         return out, (), next(checks)
 
     monkeypatch.setattr(pipeline, "write_parts", write)
     monkeypatch.setattr(pipeline, "check_parts", check)
-    # One mantra in the first round leaves the second part's mantra for the gap round.
     deep = DeepSettings(max_mantras=1, max_read_tokens=10_000, time_limit_s=40)
     events = await run(dataclasses.replace(services(), deep=deep))
+    assert writes == []  # both rounds wrote
+    return events
+
+
+SUPPORTED = SentenceChecks(id_ok=True, span_ok=True, support=Support.SUPPORTED)
+
+
+async def test_the_gap_rounds_cut_off_calls_are_named_write_and_check_like_the_first(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Named by their kind, as the first round's are, so session D's misses sees a cut-off
+    # writer in either round (C on #203).
+    second = Written(ended=(Truncated("x", call_id="c-w2", cost_usd=0.02),), gap_reported=True)
+    refused = Refused("x", call_id="c-c2", cost_usd=0.01)
+    events = await run_with_a_gap_round(tmp_path, monkeypatch, second, (refused,))
     record = events[-1].record
     assert record is not None and "gap" in record.stage_ms  # the round ran
-    assert writes == []  # both rounds wrote
     assert record.calls_ended == {"write.Truncated": 1, "check.Refused": 1}
     assert {"c-w2", "c-c2"} <= set(record.call_ids)
+
+
+async def test_a_gap_round_writer_cut_off_after_the_missing_part_makes_the_answer_partial(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # As in the first round (C on #205): every part has a sentence to show now, but the writer
+    # was cut off, so what it wrote last was thrown away. It was "answered" before.
+    cut = Truncated("x", call_id="c-w2", cost_usd=0.02)
+    second = Written(
+        sentences=(PartSentence(part=1, sentence=PART_2),), ended=(cut,), gap_reported=True
+    )
+    events = await run_with_a_gap_round(tmp_path, monkeypatch, second)
+    shown = [e.sentence.text for e in events if e.sentence is not None]
+    assert shown == [PART_1.text, PART_2.text]  # part 2 came from the second round
+    done = events[-1]
+    assert done.decision is Decision.PARTIAL
+    assert done.record is not None and done.record.gap_reported is True
+    assert done.record.calls_ended == {"write.Truncated": 1}
