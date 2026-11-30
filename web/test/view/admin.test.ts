@@ -83,7 +83,11 @@ test('a reported fixed reply shows the reply the visitor saw, and cannot be appr
     fixed_text: 'An invented fixed reply: nothing was found.',
   };
   const html = render.renderItem(fixed);
-  assert.match(html, /<figcaption>The visitor saw this reply:<\/figcaption><blockquote class="fixed">An invented fixed reply: nothing was found\.<\/blockquote>/);
+  assert.match(
+    html,
+    /<figcaption>The visitor saw this reply:<\/figcaption><blockquote class="fixed" lang="en">An invented fixed reply: nothing was found\.<\/blockquote>/,
+    'the reply in the language it was given in',
+  );
   assert.match(html, /a fixed reply, such as &quot;not found&quot;, or a list/);
   assert.doesNotMatch(html, />Approve<\/button>/);
   assert.match(html, />Retire<\/button>/);
@@ -106,7 +110,14 @@ test('the numbers: three tiles, one column per day, the highest one labelled, an
   assert.equal((html.match(/class="tile"/g) ?? []).length, 3);
   assert.equal((html.match(/class="bar"/g) ?? []).length, 14);
   assert.equal((html.match(/class="value"/g) ?? []).length, 1, 'one direct label, on the highest day');
-  assert.equal((html.match(/class="hit" [^>]*tabindex="0"/gi) ?? []).length, 14, 'every column can be focused');
+  assert.equal((html.match(/tabindex="0"/g) ?? []).length, 4, 'one stop for the chart and one per table, not one per day');
+  assert.match(
+    html,
+    /<div class="chart" tabindex="0" role="group" aria-label="Cost per day, US dollars\. Use the left and right arrow keys to read each day\.">/,
+  );
+  for (const name of ['Per day', 'Time per stage, milliseconds', 'Decisions']) {
+    assert.match(html, new RegExp(`<div class="table-wrap" role="region" aria-label="${name}" tabindex="0">`), name);
+  }
   assert.match(html, /<h3>Per day<\/h3>[\s\S]*<td>2026-11-30<\/td>/);
   assert.match(html, /Only questions asked at least 3 times are shown\./);
 });
@@ -127,14 +138,33 @@ test('the admin page offers English and Hindi, on the token gate already', () =>
   assert.match(html, /<button type="button" lang="hi" aria-pressed="false">हिन्दी<\/button>/);
 });
 
-test('days with no cost loaded yet: no columns, a hint that says so, and every day still focusable', () => {
+test('days with no cost loaded yet: no columns, a hint that says so, and the chart still reachable', () => {
   const numbers = fakeNumbers(7);
   const html = render.renderNumbers({ ...numbers, per_day: numbers.per_day.map((d) => ({ ...d, usd: 0 })) });
   assert.match(html, /No cost is recorded for these days yet\./);
   assert.equal((html.match(/class="bar"/g) ?? []).length, 0);
   assert.equal((html.match(/class="value"/g) ?? []).length, 0);
-  assert.equal((html.match(/class="hit" [^>]*tabindex="0"/gi) ?? []).length, 7);
+  assert.equal((html.match(/class="hit"/g) ?? []).length, 7, 'every day can still be pointed at');
+  assert.match(html, /<div class="chart" tabindex="0"/);
   assert.doesNotMatch(render.renderNumbers(numbers), /No cost is recorded/);
+});
+
+test('the review lists are a group of pressed buttons, not half a tab widget, in both languages', () => {
+  const html = render.renderReview();
+  assert.doesNotMatch(html, /role="tab/);
+  assert.match(html, /<div class="kinds" role="group" aria-label="Lists">/);
+  assert.equal((html.match(/aria-pressed="true"/g) ?? []).length, 1);
+  assert.equal((html.match(/aria-pressed="false"/g) ?? []).length, 3);
+  assert.match(render.renderReview('hi'), /<div class="kinds" role="group" aria-label="सूचियाँ">/);
+});
+
+test('an opened item’s question can take the focus, and carries the language it was asked in', () => {
+  const draft = item('draft-invented-deep');
+  assert.ok(draft.language !== null);
+  const html = render.renderItem(draft);
+  assert.match(html, new RegExp(`<h2 class="item-title" tabindex="-1" lang="${draft.language}">`));
+  const unknown = render.renderItem({ ...draft, language: null });
+  assert.match(unknown, /<h2 class="item-title" tabindex="-1">/);
 });
 
 test('without top questions, the page shows no question text at all', () => {

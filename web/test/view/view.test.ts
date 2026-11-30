@@ -185,3 +185,16 @@ test('a refusal with a key shows the page own text for it', () => {
   );
   assert.match(html, /The service is paused\. Please try later\./);
 });
+
+test('the answer carries its own language, so a Hindi answer is read with a Hindi voice', () => {
+  const view = foldEvents(recordedStream('answer'));
+  assert.match(card({ ...view, language: 'hi' }), /<div class="body" lang="hi">/);
+  assert.match(card({ ...view, language: null }), /<div class="body">/);
+  assert.doesNotMatch(card({ ...view, language: 'not a tag' }), /lang="not a tag"/);
+  assert.doesNotMatch(card({ ...view, language: 'hi' }), /<p class="approved" lang=/, 'the page’s own labels keep the page’s language');
+});
+
+test('the source marker is a button that says what it opens', () => {
+  const html = shown('answer');
+  assert.match(html, /<button type="button" class="marker" aria-expanded="false" aria-label="Quoted text [\d, ]+">/);
+});

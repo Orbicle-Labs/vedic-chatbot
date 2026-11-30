@@ -2,9 +2,10 @@
 // share of declines, the most asked questions. Numbers only, except questions asked 3+ times.
 
 import { useEffect, useState } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 
 import { getNumbers } from './api.ts';
-import { summarise } from './review.ts';
+import { stepDay, summarise } from './review.ts';
 import type { DaySummary } from './review.ts';
 import { useAt, useCode } from './lang.tsx';
 import { moment, percent, usd } from './texts.ts';
@@ -79,7 +80,7 @@ export function NumbersBody({ numbers }: { numbers: Numbers }) {
       <CostChart days={sums.days} maxUsd={sums.maxUsd} />
 
       <h3>{at('numbers.per_day')}</h3>
-      <div className="table-wrap">
+      <TableWrap label={at('numbers.per_day')}>
         <table>
           <thead>
             <tr>
@@ -100,10 +101,10 @@ export function NumbersBody({ numbers }: { numbers: Numbers }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </TableWrap>
 
       <h3>{at('numbers.stages')}</h3>
-      <div className="table-wrap">
+      <TableWrap label={at('numbers.stages')}>
         <table>
           <thead>
             <tr>
@@ -124,10 +125,10 @@ export function NumbersBody({ numbers }: { numbers: Numbers }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </TableWrap>
 
       <h3>{at('numbers.decisions')}</h3>
-      <div className="table-wrap">
+      <TableWrap label={at('numbers.decisions')}>
         <table>
           <thead>
             <tr>
@@ -146,7 +147,7 @@ export function NumbersBody({ numbers }: { numbers: Numbers }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </TableWrap>
 
       {numbers.top_questions !== undefined && (
         <section className="top-questions">
@@ -169,6 +170,16 @@ export function NumbersBody({ numbers }: { numbers: Numbers }) {
   );
 }
 
+/** A table that may scroll sideways on a phone: the keyboard can reach it and scroll it, and
+ *  a screen reader hears its name. */
+function TableWrap({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="table-wrap" role="region" aria-label={label} tabIndex={0}>
+      {children}
+    </div>
+  );
+}
+
 function Tile({ label, value }: { label: string; value: string }) {
   return (
     <div className="tile">
@@ -180,7 +191,8 @@ function Tile({ label, value }: { label: string; value: string }) {
 
 // One series, one hue: no legend (the heading names it). Columns at most 24px wide with a 4px
 // rounded top, square at the baseline. A hairline grid. The highest day is labelled; every
-// column shows its date and value on hover or focus. The per-day table is the table view.
+// column shows its date and value on hover, and the keyboard reads the days with the arrow keys
+// from one tab stop (not 90). The per-day table is the table view.
 const CHART_H = 180;
 const PAD = { top: 22, right: 8, bottom: 24, left: 44 };
 
@@ -214,9 +226,29 @@ export function CostChart({ days, maxUsd }: { days: DaySummary[]; maxUsd: number
   const labelEvery = Math.ceil(days.length / 6);
   const shown = active === null ? null : days[active];
 
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const next = stepDay(active, event.key, days.length);
+    if (next !== null) {
+      event.preventDefault();
+      setActive(next);
+    }
+  };
+
   return (
-    <div className="chart">
+    <div
+      className="chart"
+      tabIndex={days.length > 0 ? 0 : undefined}
+      role="group"
+      aria-label={`${at('numbers.cost_chart')}. ${at('numbers.chart_keys')}`}
+      onKeyDown={onKeyDown}
+      onFocus={() => setActive((now) => now ?? (days.length > 0 ? days.length - 1 : null))}
+      onBlur={() => setActive(null)}
+    >
       <svg viewBox={`0 0 ${width} ${CHART_H}`} role="img" aria-label={at('numbers.cost_chart')} onPointerLeave={() => setActive(null)}>
+        {shown !== null && shown !== undefined && active !== null && (
+          // The active day, visible even when it cost nothing and has no column.
+          <rect className="band" x={PAD.left + active * band} y={PAD.top} width={band} height={plotH} />
+        )}
         {ticks.map((tick) => (
           <g key={tick}>
             <line className="grid" x1={PAD.left} x2={width - PAD.right} y1={y(tick)} y2={y(tick)} />
@@ -247,11 +279,8 @@ export function CostChart({ days, maxUsd }: { days: DaySummary[]; maxUsd: number
                 y={PAD.top}
                 width={band}
                 height={plotH}
-                tabIndex={0}
                 aria-label={`${d.date}: ${usd(d.usd)}`}
                 onPointerEnter={() => setActive(i)}
-                onFocus={() => setActive(i)}
-                onBlur={() => setActive(null)}
               />
             </g>
           );

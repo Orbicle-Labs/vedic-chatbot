@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { after, before, test } from 'node:test';
 
 import { approveItem, getItem, getNumbers, listItems, retireItem } from '../src/admin/api.ts';
-import { actionsFor, canSubmit, itemToView, numberedPassages, summarise } from '../src/admin/review.ts';
+import { actionsFor, canSubmit, itemToView, numberedPassages, stepDay, summarise } from '../src/admin/review.ts';
 import { adminKeys, at, code } from '../src/admin/texts.ts';
 import { markers } from '../src/stream/answer.ts';
 import { KEY_NETWORK } from '../src/stream/events.ts';
@@ -206,6 +206,19 @@ test('a code the API sends is shown by its name, and an unknown code as it came'
   assert.equal(code('wrong', 'hi'), 'गलत');
   assert.equal(code('declined', 'en'), 'declined');
   assert.equal(code('something_new', 'hi'), 'something_new');
+});
+
+test('the chart’s keys: the arrows move one day, Home and End jump, any other key is left alone', () => {
+  assert.equal(stepDay(null, 'ArrowLeft', 14), 13, 'the first arrow lands on the newest day');
+  assert.equal(stepDay(null, 'ArrowRight', 14), 13);
+  assert.equal(stepDay(5, 'ArrowLeft', 14), 4);
+  assert.equal(stepDay(5, 'ArrowRight', 14), 6);
+  assert.equal(stepDay(0, 'ArrowLeft', 14), 0, 'no step before the first day');
+  assert.equal(stepDay(13, 'ArrowRight', 14), 13, 'no step after the last day');
+  assert.equal(stepDay(5, 'Home', 14), 0);
+  assert.equal(stepDay(5, 'End', 14), 13);
+  assert.equal(stepDay(5, 'Tab', 14), null, 'Tab still leaves the chart');
+  assert.equal(stepDay(null, 'ArrowLeft', 0), null);
 });
 
 test('the sums of the page of numbers', () => {

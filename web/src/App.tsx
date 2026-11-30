@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnswerCard } from './components/AnswerCard.tsx';
 import { QuestionBox } from './components/QuestionBox.tsx';
 import { LANG_NAMES, LangContext, browserLanguages, saveLanguage, savedLanguage } from './i18n.tsx';
-import { LANGS, startLanguage, t } from './strings.ts';
+import { LANGS, langTag, startLanguage, t } from './strings.ts';
 import type { Lang } from './strings.ts';
 import { EMPTY_VIEW, foldEvent } from './stream/answer.ts';
 import type { AnswerView } from './stream/answer.ts';
@@ -111,7 +111,7 @@ export function App() {
             <section className="turn" key={turn.id}>
               <p className="question">
                 <span className="visually-hidden">{say('ui.you')}: </span>
-                {turn.question}
+                <span lang={langTag(turn.view.language)}>{turn.question}</span>
                 {turn.detailed && <span className="tag">{say('ui.detailed_tag')}</span>}
               </p>
               <AnswerCard

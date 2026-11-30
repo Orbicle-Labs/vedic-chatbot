@@ -151,6 +151,13 @@ export function stageText(line: StageLine, lang: Lang = 'en'): string {
   return hasText(key, lang) ? t(key, {}, lang) : t('stage.unknown', {}, lang);
 }
 
+/** A language code from the API as an HTML `lang` value, so a screen reader reads a Hindi answer
+ *  with a Hindi voice under the English interface. Undefined for nothing, or for anything that
+ *  is not a well-formed tag such as "hi", "en" or "hi-Latn". */
+export function langTag(code: string | null | undefined): string | undefined {
+  return typeof code === 'string' && /^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$/.test(code) ? code : undefined;
+}
+
 /** The interface language a visitor starts with: Hindi when the browser prefers it. */
 export function startLanguage(saved: string | null, browser: readonly string[]): Lang {
   if (saved === 'en' || saved === 'hi') {

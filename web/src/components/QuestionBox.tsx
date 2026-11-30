@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent } from 'react';
 
 import { useT } from '../i18n.tsx';
@@ -13,6 +13,7 @@ interface Props {
 export function QuestionBox({ busy, onAsk }: Props) {
   const t = useT();
   const [text, setText] = useState('');
+  const field = useRef<HTMLTextAreaElement | null>(null);
   const left = MAX_QUESTION_CHARS - text.length;
   const ready = !busy && text.trim() !== '';
 
@@ -21,6 +22,8 @@ export function QuestionBox({ busy, onAsk }: Props) {
     if (ready) {
       onAsk(text);
       setText('');
+      // Asked with the button, which is now disabled: the keyboard goes back to the question.
+      field.current?.focus();
     }
   };
 
@@ -37,6 +40,7 @@ export function QuestionBox({ busy, onAsk }: Props) {
         {t('ui.placeholder')}
       </label>
       <textarea
+        ref={field}
         id="question"
         name="question"
         rows={2}

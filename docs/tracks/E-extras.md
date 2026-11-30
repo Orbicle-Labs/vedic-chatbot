@@ -189,6 +189,15 @@ C and D, beside the lead's tab named Brain.
   - Every fact was checked against the code: the labels in `strings.ts` and `texts.ts`, D's routes and guard, C's approved match and the "limited" reply.
   - Places only D can fill are marked "D:": the addresses, who gives out tokens, whether two members must agree, how a corrected draft is made, and contacts.
   - The box is ticked for X's part. D finishes the guide.
+- 30 Nov, after PHASE-DONE, on Brain's suggestion: **the chat page and the admin pages at phone width and by keyboard only,** in English and Hindi. There is no browser in the tests and no new package, so the check read every component and stylesheet. What it found and fixed:
+  - **Focus that was lost.** Several actions remove the control just used, which left the keyboard focus nowhere: the report box (open, cancel, sent, failed), "Ask" by its button, opening an item, Back, approve or retire, "Load more", and the token gate. Focus now moves to what replaces the control: the chosen kind, the button again, the thanks, the message, the question box, the item's question, the item in the list again, the first new item, the page's title, or the token field.
+  - **Half a tab widget.** The review lists were `role="tab"` buttons without the arrow keys or the panels that role promises. They are now a group of pressed buttons, as the page's other groups are.
+  - **90 tab stops.** Every day of the cost chart was its own tab stop, with its focus ring hidden. The chart is now one tab stop with a visible ring: Left and Right read the days, Home and End jump, and a band shows the active day, even a day with no cost.
+  - **Tables a keyboard could not scroll.** The three tables of numbers scroll sideways on a phone. Each is now a focusable region named by its heading.
+  - **The answer's language.** An answer, a fixed reply, the clarifying choices and the question carry `lang` once the stream gives the language, so a screen reader reads a Hindi answer with a Hindi voice under the English interface. The page's own labels keep the page's language. Questions on the review screen carry their language too.
+  - **A small target.** The source marker was about 16 by 15 pixels. It now has a 24-pixel tap area without changing the line.
+  - **Already fine:** the 16px gutter, long words that break, headers that wrap, inputs at the body's size, the other buttons at 27 to 31 pixels tall, Enter and Shift+Enter in the question box, and the native list rows.
+  - 86 Node and 36 view tests pass. The focus moves themselves run only in a browser, so they are checked by reading the code, not by a test.
 
 #### Decided without the lead
 
