@@ -86,6 +86,16 @@ def refuse(message: str) -> NoReturn:
     raise typer.Exit(2)
 
 
+def c_default(name: str) -> str:
+    """Session C's default for one of its settings, as `Services` holds it. A run records the
+    setting it used, so a run from before a default changed (D-65) still reads right."""
+    import dataclasses
+
+    from vedic.answer.pipeline import Services
+
+    return str({f.name: f.default for f in dataclasses.fields(Services)}[name])
+
+
 def wiring_attributions() -> tuple[str, ...]:
     from vedic.api.wiring import ATTRIBUTIONS  # builds nothing: only the names
 
@@ -470,10 +480,11 @@ def run(
             invented=invented,
             support_check=support_check,
             family=family or None,
-            attribution=attribution or None,
+            # What the run used, C's default included: D-65 changed what "left out" means.
+            attribution=attribution or (None if invented else c_default("attribution")),
             pool=pool_changes,
-            gap_rule=gap_rule or None,
-            selector_doubt=selector_doubt or None,
+            gap_rule=gap_rule or (None if invented else c_default("gap_rule")),
+            selector_doubt=selector_doubt or (None if invented else c_default("selector_doubt")),
             select_prompt=select_prompt or None,
             mode=mode,
             started=started.isoformat(),
