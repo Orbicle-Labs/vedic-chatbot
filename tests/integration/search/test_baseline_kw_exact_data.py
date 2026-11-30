@@ -65,7 +65,7 @@ def test_keyword_and_exact_arms_on_the_mini_library() -> None:
     settings = RetrieverSettings.from_pipeline()
     arms: list[SearchArm] = [ExactMantraArm(index), KeywordPassageArm(keyword)]
 
-    lines = QUESTIONS.read_text(encoding="utf-8").splitlines()
+    lines = QUESTIONS.read_text(encoding="utf-8").split("\n")
     questions = [json.loads(line) for line in lines if line.strip()]
     rows: dict[str, dict[str, list[bool]]] = {}
     times: list[float] = []

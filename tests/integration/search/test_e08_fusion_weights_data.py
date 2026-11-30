@@ -86,7 +86,7 @@ def test_e08_fusion_weights_tuned_on_one_half_confirmed_on_the_other() -> None:
     keyword = load_indexes(indexes_root("mini"))
     if "roman" not in keyword:
         pytest.skip("no Roman copy: run uv run vedic index keyword --scope mini")
-    lines = QUESTIONS.read_text(encoding="utf-8").splitlines()
+    lines = QUESTIONS.read_text(encoding="utf-8").split("\n")
     questions = [json.loads(line) for line in lines if line.strip()]
     texts = list(dict.fromkeys(q["question"] for q in questions))
     settings = RetrieverSettings.from_pipeline()

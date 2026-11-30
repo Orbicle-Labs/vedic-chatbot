@@ -44,7 +44,9 @@ def read_copies(scope: Scope, path: Path | None = None) -> list[DensePassage]:
     if not source.exists():
         return []
     rows: dict[str, dict[str, str]] = {}
-    for line in source.read_text(encoding="utf-8").splitlines():
+    # Rows end at a line feed only: splitlines() would also cut a row at U+2028, U+2029 or U+0085,
+    # which json.dumps(ensure_ascii=False) leaves raw inside a string (D on #193).
+    for line in source.read_text(encoding="utf-8").split("\n"):
         if line.strip():
             row = json.loads(line)
             rows[row["passage_id"]] = row
