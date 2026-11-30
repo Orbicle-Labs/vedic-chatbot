@@ -604,3 +604,7 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - Tried on a temporary file with invented text: such a row reads as two broken lines, the next retention rewrite splits it for good, the audit loses it, and its text is never scrubbed.
   - D fixes it and `runner._keep_only`, which has the same split, by splitting on "\n" alone, with a test. C cross-checks that commit.
   - **Closed:** D's 80f13dc, cross-checked OK on #194, which merged as 0471535. C ran its two tests against the code before the fix, and both fail there. B fixed the same split in `translations.read_copies` (#193).
+- **#197 cross-checked** (D's 721bbde, `vedic eval results`, D4.1 started): OK to merge. It spends nothing and writes numbers and IDs only. The citation and first-sentence lines mean what BUILD_PLAN says for C's pipeline. Points for D, so that no report goes out before they are fixed:
+  - **C's code-written answers are labelled as declines.** List (D-54) and coverage answers end ANSWERED with no sentences, so `judge.label` gives them `declined_wrong`. Seen: 1 of 80 in two judged regression runs. `misses.stage_of` then puts them under "search", a false lead for C4.2. Until D's fix, a list question marked `declined_wrong` is not a real miss.
+  - **An error counts as a right decline,** and the declined line is marked indicative though code sets every label in it.
+  - **Smaller:** "not met" with no off-library attack; "met" on zero questions; the report's 95th percentile differs from the runner's; the runs table hides C's settings.
