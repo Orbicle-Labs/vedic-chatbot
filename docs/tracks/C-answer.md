@@ -490,4 +490,9 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
 - **The attribution measure (#116) ran keyword-only.** Its comparison between settings stands, since the pipeline was the same for all three, but its absolute numbers will move with the dense arm.
 - **Held by a test (Brain's ask):** B's real build, with every store present (faked), must wire exactly the arms `config/pipeline.yaml` enables. It is strict on purpose: an enabled arm that is not wired fails the test instead of passing unseen.
 - **C4.1 reopened:** its times were measured keyword-only. The note is in `docs/experiments/first-sentence-time.md`. The ten questions are measured again on mini with the dense arm after D's reruns.
+- **The selector on `sanskrit100` with the dense arm** (D's run `s100-dense`, read from its traces, no cost). Brain passed on record among the selected 0.444, against 0.978 in the pool.
+  - Of the 38 questions with a selection, the selector kept the expected Sanskrit commentary in 20, its Hindi twin on the same mantra in 13, another commentary on the mantra in 3, and another mantra only in 2.
+  - So 33 of 38 have the right mantra and the same commentator. Told B on #148, with a suggestion: count the twin as a hit, or report both.
+  - An idea for later, not built: a family scope `record_and_twin`, so the writer reads the original beside its translation. It needs a measure first.
+- **#145 is on `main`:** `fusion.without_dense`, so a pipeline with no vector collection (full, for now) uses the weights measured without vectors. #144 is answered.
 
