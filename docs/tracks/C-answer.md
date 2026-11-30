@@ -664,3 +664,7 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - **The trace:**
     - `deep_parts` (from C's record) and `parts_shown` (the `part` events) change nothing the runs decide, cost or count; only `misses` shows them.
     - For C4.2, an empty part is `0 < parts_shown < deep_parts`, since a deep decline also shows fewer than planned.
+  - Merged as c9439ca, the code state for the paid runs. `src/vedic/answer` rests until D sends "runs done".
+- **For after the runs, from the lead tab:**
+  - **C4.3, the second round's time rule:** in D's count, 14 of 16 recorded deep answers spent over 20 s in the first round, and none ran a gap round. At 40 s the round almost never runs.
+  - **The approved deep answer** (X's note): it is served flat, without its parts and its partial line.
