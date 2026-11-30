@@ -398,7 +398,8 @@ async def _complete(
         result = claude.ClaudeResult.model_validate(recording.load(call.key))
         attempt, took_ms = 1, 0
     else:
-        client = claude.make_client(get_settings(), timeout_s)
+        wait_s = claude.timeout_for(call.request["max_tokens"], timeout_s)
+        client = claude.make_client(get_settings(), wait_s)
         try:
             done = await with_retries(
                 lambda: claude.send(client, call.request),

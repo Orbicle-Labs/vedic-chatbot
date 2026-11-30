@@ -61,6 +61,10 @@ class ClaudeResult(BaseModel):
 # batch page). The 1-hour cache writes at twice the input price, so it loses money at a low
 # hit rate, and the ledger prices only 5-minute writes.
 EPHEMERAL: dict[str, str] = {"type": "ephemeral"}
+# Above this many output tokens a call streams (the provider's advice for long replies), and
+# its client waits up to LONG_REPLY_TIMEOUT_S between two events.
+LONG_REPLY_TOKENS = 16_000
+LONG_REPLY_TIMEOUT_S = 600.0
 
 
 def make_client(settings: Settings, timeout_s: float) -> anthropic.AsyncAnthropic:
@@ -162,15 +166,29 @@ def result_from_message(message: Message) -> ClaudeResult:
     )
 
 
+def timeout_for(max_tokens: int, timeout_s: float) -> float:
+    """The client's timeout. A long reply streams, and the timeout counts between two events,
+    so it only has to outlast a long stretch of thinking with no text."""
+    return max(timeout_s, LONG_REPLY_TIMEOUT_S) if max_tokens > LONG_REPLY_TOKENS else timeout_s
+
+
 async def send(client: anthropic.AsyncAnthropic, request: dict[str, Any]) -> ClaudeResult:
-    message = await client.messages.create(
-        model=request["model"],
-        max_tokens=request["max_tokens"],
-        system=request["system"],
-        messages=request["messages"],
-        output_config=request.get("output_config", anthropic.omit),
-        thinking=request.get("thinking", anthropic.omit),
-    )
+    """One call. A reply that may run past LONG_REPLY_TOKENS goes by streaming and is read
+    whole at its end: the same request and the same message, without the HTTP timeout that a
+    plain request of many minutes meets."""
+    params: dict[str, Any] = {
+        "model": request["model"],
+        "max_tokens": request["max_tokens"],
+        "system": request["system"],
+        "messages": request["messages"],
+        "output_config": request.get("output_config", anthropic.omit),
+        "thinking": request.get("thinking", anthropic.omit),
+    }
+    if request["max_tokens"] > LONG_REPLY_TOKENS:
+        async with client.messages.stream(**params) as live:
+            message = await live.get_final_message()
+    else:
+        message = await client.messages.create(**params)
     return result_from_message(message)
 
 
