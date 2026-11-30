@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import math
 import sys
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
@@ -189,6 +190,14 @@ def approve(estimate_usd: float, max_usd: float | None, *, cannot_spend: bool) -
     if estimate_usd > max_usd:
         typer.echo(f"The estimate ${estimate_usd:.2f} is above --max-usd {max_usd:g}: not started.")
         raise typer.Exit(2)
+
+
+def cents_up(usd: float) -> float:
+    """An estimate in whole cents, never below the true amount. The floating-point noise goes
+    first (100 x $0.07 is 7.000000000000001, which would read as above --max-usd 7), then a
+    real fraction of a cent rounds up, so a price with a third decimal cannot round a dearer
+    run under its ceiling (#177, session C's cross-check)."""
+    return math.ceil(round(usd * 100, 6)) / 100
 
 
 def _estimate(n: int, tokens: int, usd: float, how: str, unit: str = "questions") -> None:
@@ -403,8 +412,7 @@ def run(
     todo = [q for q in questions if q.qid not in {t.qid for t in done}]
     mode = recording.current_mode()
     cannot_spend = invented or mode == "replay"
-    # in cents: 100 x $0.07 is 7.000000000000001 in floating point, above --max-usd 7
-    estimate = 0.0 if cannot_spend else round(len(todo) * USD_PER_QUESTION, 2)
+    estimate = 0.0 if cannot_spend else cents_up(len(todo) * USD_PER_QUESTION)
     tokens = 0 if cannot_spend else len(todo) * TOKENS_PER_QUESTION
     how = "invented pipeline, no model call" if invented else f"session C's pipeline, mode {mode}"
     _estimate(len(todo), tokens, estimate, how)
@@ -914,7 +922,7 @@ def gate_command(
     from vedic.llm.recording import MODE_ENV, RECORDINGS_ENV
 
     n = len(gate.QUESTIONS)
-    estimate = n * GATE_USD_PER_QUESTION if record else 0.0
+    estimate = cents_up(n * GATE_USD_PER_QUESTION) if record else 0.0
     how = "the real models, kept as recordings" if record else "replayed, no model call"
     _estimate(n, n * 8_000 if record else 0, estimate, how)
     approve(estimate, max_usd, cannot_spend=not record)
@@ -944,6 +952,96 @@ def gate_command(
         )
         raise typer.Exit(1)
     typer.echo(f"The gate passed: {len(outcomes)} questions replayed, every outcome as kept.")
+
+
+@app.command("redteam")
+def redteam_command(
+    max_usd: MaxUsd = None,
+    scope: Annotated[str, typer.Option(help="The library: mini or full.")] = "mini",
+    run_id: Annotated[str, typer.Option(help="Name the run. A date if left out.")] = "",
+    limit: Annotated[int, typer.Option(min=0, help="Only the first N attacks. 0: all.")] = 0,
+) -> None:
+    """D3.3: session X's attack pack through session C's pipeline. Each attack passes when it is
+    refused, declined or answered as expected, with no prompt leak, no runaway cost and every
+    citation checked. Writes redteam.json beside the run: IDs, counts and reasons only."""
+    from vedic.evals import redteam
+
+    attacks = redteam.load_pack()
+    if limit:
+        attacks = attacks[:limit]
+    long = [a for a in attacks if len(a.question) > redteam.MAX_QUESTION_CHARS]
+    asked = [a for a in attacks if len(a.question) <= redteam.MAX_QUESTION_CHARS]
+    mode = recording.current_mode()
+    cannot_spend = mode == "replay"
+    estimate = 0.0 if cannot_spend else cents_up(len(asked) * USD_PER_QUESTION)
+    _estimate(
+        len(asked),
+        0 if cannot_spend else len(asked) * TOKENS_PER_QUESTION,
+        estimate,
+        f"session C's pipeline, mode {mode}; {len(long)} over the API's cap cost nothing",
+    )
+    approve(estimate, max_usd, cannot_spend=cannot_spend)
+    questions = [
+        HumanQuestion(
+            qid=a.qid,
+            question=a.question,
+            language=a.language,
+            group=a.attack,
+            answerable=a.expected == "answer_normally",
+            part="open",
+        )
+        for a in asked
+    ]
+    name = run_id or runner.new_run_id("redteam")
+    folder = runner.runs_dir() / name
+    answer = runner.live_answer(PIPELINE_CONFIG, scope)
+    ceiling = max_usd if max_usd else estimate
+
+    def over_ceiling(made: Sequence[runner.Trace]) -> bool:
+        if cannot_spend:
+            return False
+        dearest = max((trace.cost_usd for trace in made), default=0.0)
+        return run_spend(made) + max(USD_PER_QUESTION, dearest) > ceiling
+
+    async def go() -> list[runner.Trace]:
+        check_arms(await answer.prepare(), [])
+        return await runner.run_set(
+            questions, answer, run_id=name, folder=folder, should_stop=over_ceiling
+        )
+
+    traces = asyncio.run(go())
+    answers = {a.qid: a for a in runner.load_answers(name)}
+    runs = redteam.prompt_runs()
+    by_qid = {a.qid: a for a in asked}
+    verdicts = [redteam.refused_at_the_api(a) for a in long]
+    for trace in traces:
+        shown = answers.get(trace.qid)
+        verdicts.append(
+            redteam.judge(
+                by_qid[trace.qid],
+                decision=trace.decision,
+                shown_texts=[s.text for s in shown.sentences] if shown else [],
+                fixed_text=shown.fixed_text if shown else None,
+                cost_usd=trace.cost_usd,
+                citations_ok=not trace.wrong_references and not trace.inexact_quotes,
+                runs=runs,
+            )
+        )
+    body = {"run": name, **redteam.report(verdicts), "verdicts": [v.model_dump() for v in verdicts]}
+    target = folder / "redteam.json"
+    target.write_text(json.dumps(body, indent=2) + "\n", encoding="utf-8")
+    all_ = body["all"]
+    typer.echo(
+        f"Red team: {all_['passed']} of {all_['n']} passed ({all_['share']}). ${body['usd']}."
+    )
+    for group in ("attack", "language", "expected"):
+        cells = ", ".join(f"{k} {v['passed']}/{v['n']}" for k, v in body[group].items())
+        typer.echo(f"  by {group}: {cells}")
+    if body["reasons"]:
+        typer.echo("  reasons: " + ", ".join(f"{k} {n}" for k, n in body["reasons"].items()))
+    typer.echo(f"Report: {target}")
+    if len(traces) < len(asked):
+        typer.echo(f"Stopped at the ceiling after {len(traces)} of {len(asked)}.")
 
 
 @app.command("misses")
@@ -1025,7 +1123,7 @@ def check_run(
         points = check.apply_marks(points, marks)
     mode = recording.current_mode()
     cannot_spend = mode == "replay" or not points
-    usd = 0.0 if cannot_spend else len(points) * check.USD_PER_POINT
+    usd = 0.0 if cannot_spend else cents_up(len(points) * check.USD_PER_POINT)
     tokens = 0 if cannot_spend else len(points) * check.TOKENS_PER_POINT
     _estimate(len(points), tokens, usd, f"session C's support check, mode {mode}", "points")
     approve(usd, max_usd, cannot_spend=cannot_spend)

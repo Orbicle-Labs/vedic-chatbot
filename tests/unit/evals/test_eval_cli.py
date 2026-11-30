@@ -605,3 +605,13 @@ def test_a_run_estimate_is_in_cents_so_its_own_ceiling_lets_it_through(
     code, out = invoke("run", "--set", str(path), "--max-usd", "7", "--limit", "0", "--run-id", "h")
     assert "above --max-usd" not in out and code == 0, out
     assert "Cost (estimate): $7.00" in out and len(asked) == 100
+
+
+def test_an_estimate_is_never_below_the_true_cost() -> None:
+    # A real fraction of a cent rounds up; only the floating-point noise is dropped.
+    assert cli.cents_up(100 * 0.07) == 7.0
+    assert cli.cents_up(3 * 0.0715) == 0.22  # 0.2145: rounding to the nearest cent gave 0.21
+    assert cli.cents_up(0.0) == 0.0
+    for n in range(1, 400):
+        for price in (0.07, 0.0715, 0.003, 0.25):
+            assert cli.cents_up(n * price) >= round(n * price, 9)
