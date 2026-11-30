@@ -137,24 +137,29 @@ def test_a_list_holds_every_mantra_whose_field_names_it_exactly() -> None:
     items = exact.list_items(facts())
     deity = {i.name: i for i in items if i.kind == "deity"}
     assert set(deity) == {"कलप", "खगम"}
-    assert len(deity["कलप"].expected) == 12  # all but atharva/15/1/1/1: kanda 15 is shifted
+    assert len(deity["कलप"].expected) == 13  # every mantra: none is shifted by A's rule
     assert deity["खगम"].expected[0] == "rig/1/1/2"
     seer = {i.name: i.expected for i in items if i.kind == "seer"}
     assert seer["तथद"] == ("rig/1/1/1", "rig/1/1/2", "rig/1/1/3", "rig/1/2/1")
     assert all(2 <= len(i.expected) <= exact.WORD_MAX_MANTRAS for i in items if i.kind == "word")
 
 
-def test_lists_leave_out_the_atharvaveda_kandas_whose_name_cells_are_shifted() -> None:
+def test_lists_leave_out_the_mantras_session_a_finds_shifted() -> None:
+    # D-59 by session A's rule: a deity cell holding a metre name, or a metre cell holding a
+    # seer name, marks the mantra shifted. "मयर" is a metre 13 times, "तथद" a seer 4 times.
     rows = [
         *facts(),
-        MantraFacts(mantra_id="atharva/14/1/1", deity="कलप", seer="घङच", metre="मयर"),
+        MantraFacts(mantra_id="atharva/14/1/1", deity="मयर", seer="घङच", metre="तथद"),
+        MantraFacts(mantra_id="atharva/14/1/2", deity="मयर", seer="घङच", metre="तथद"),
         MantraFacts(mantra_id="atharva/20/1/1", deity="कलप"),
     ]
+    assert exact.shifted_ids(rows) == {"atharva/14/1/1", "atharva/14/1/2"}
     items = exact.list_items(rows)
     deity = {i.name: i.expected for i in items if i.kind == "deity"}
-    assert "atharva/14/1/1" not in deity["कलप"]
+    assert "मयर" not in deity  # its only deity mantras are the shifted ones
     assert "atharva/20/1/1" in deity["कलप"]
     assert "घङच" not in {i.name for i in items if i.kind == "seer"}
+    assert "atharva/14/1/1" not in {m for i in items if i.kind != "word" for m in i.expected}
 
 
 def test_every_list_is_asked_in_hindi_english_and_roman_hindi() -> None:
@@ -162,10 +167,14 @@ def test_every_list_is_asked_in_hindi_english_and_roman_hindi() -> None:
     asked = {(i.kind, i.language) for i in items}
     for kind in ("deity", "seer", "metre"):
         assert {lang for k, lang in asked if k == kind} == {"hi", "en", "hi_roman"}
-    assert {lang for k, lang in asked if k == "word"} == {"hi", "en"}
+    assert {lang for k, lang in asked if k == "word"} == {"hi", "en", "hi_roman"}
     english = next(i for i in items if i.kind == "deity" and i.language == "en" and i.name == "कलप")
     assert english.text == "Which mantras have Kalapa as their deity?"
     assert exact.roman_name("खगम") == "khagama"
+    # a word in Roman letters keeps its IAST marks, so it is an exact form (C on #78)
+    assert exact.iast_name("खगीम्") == "khagīm"
+    word = next(i for i in items if i.kind == "word" and i.language == "en")
+    assert word.text == f"Which mantras contain the word {exact.iast_name(word.name)}?"
 
 
 def test_a_main_metre_expects_its_family_and_a_variant_itself_only() -> None:
@@ -176,7 +185,6 @@ def test_a_main_metre_expects_its_family_and_a_variant_itself_only() -> None:
         MantraFacts(mantra_id="rig/1/1/2", metre="चछकख"),
         MantraFacts(mantra_id="rig/1/1/3", metre="चछकख"),
         MantraFacts(mantra_id="sama/4", metre="कख"),
-        MantraFacts(mantra_id="atharva/14/2/3", metre="कख"),  # shifted: left out (D-59)
     ]
     items = [i for i in exact.list_items(rows) if i.kind == "metre"]
     main = {i.expected for i in items if i.style == "main_family"}
@@ -219,11 +227,11 @@ def test_a_family_may_come_row_by_row_but_never_with_a_shifted_mantra() -> None:
     left_out = {"atharva/15/1/1"}  # session A's set of the 663 (D-59)
     shifted = exact.check_list(item_of(), lambda i: held, left_out)
     assert not shifted.right and shifted.left_in == 1
-    # Without A's set, the kanda range only counts: it is wider than the 663.
+    # Without A's set nothing is counted.
     counted = exact.check_list(item_of(), lambda i: held)
-    assert counted.right and counted.left_in == 1
+    assert counted.right and counted.left_in == 0
     word = exact.check_list(
-        item_of(kind="word"), lambda i: ["rig/1/1/1", "sama/2", "atharva/15/1/1"]
+        item_of(kind="word"), lambda i: ["rig/1/1/1", "sama/2", "atharva/15/1/1"], left_out
     )
     assert word.right and word.left_in == 0  # D-59 does not touch the pada words
 

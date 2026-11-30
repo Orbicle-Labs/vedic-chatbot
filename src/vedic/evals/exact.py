@@ -36,7 +36,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import re
 import unicodedata
 from collections import defaultdict
 from collections.abc import Callable, Container, Iterable, Mapping, Sequence
@@ -47,6 +46,8 @@ from pydantic import BaseModel, ConfigDict
 
 from vedic.core.config import REPO_ROOT, get_settings
 from vedic.core.ids import VEDAS, parse_mantra_id
+from vedic.library.lists import pada_forms, split_names, word_key
+from vedic.library.shifted import DetailCells, shifted_mantras
 
 SET_NAME = "exact-v0"
 REFERENCES_FILE = REPO_ROOT / "evals" / "sets" / "exact_v0_references.jsonl"
@@ -72,7 +73,6 @@ WORDS = 60
 MAX_HYMN = 120  # session B's exact index returns no hymn longer than this
 WORD_MIN_LETTERS = 3
 WORD_MAX_MANTRAS = 100
-SHIFTED_KANDAS = (14, 19)  # Atharvaveda kandas with shifted name cells (#62)
 SEED = "exact-v0"
 
 Kind = Literal["reference", "pasted", "deity", "seer", "metre", "word"]
@@ -275,10 +275,11 @@ _LIST_QUESTIONS = {
     ("metre", "en"): "Which mantras are in the {Roman} metre?",
     ("metre", "hi_roman"): "{roman} chhand ke mantra kaun se hain?",
     ("word", "hi"): "'{name}' शब्द किन मंत्रों में आता है?",
-    ("word", "en"): "Which mantras contain the word {name}?",
+    # A word in Roman letters is written in IAST with its marks, as a person who asks for an
+    # exact word would (C on #78): without the marks it is no exact form.
+    ("word", "en"): "Which mantras contain the word {iast}?",
+    ("word", "hi_roman"): "'{iast}' shabd kin mantron mein aata hai?",
 }
-_SPLIT_NAMES = re.compile(r"\s*[,;|]\s*")
-_NOT_WORD = re.compile(r"[\s।॥|.,;:!?()\[\]\"'0-9०-९]+")
 
 
 def pasted_items(facts: Sequence[MantraFacts]) -> list[ExactItem]:
@@ -318,30 +319,40 @@ def pasted_items(facts: Sequence[MantraFacts]) -> list[ExactItem]:
 
 
 def names_of(value: str | None) -> list[str]:
-    """The names in a stored field: its comma-separated parts, NFC, trimmed."""
-    if not value:
-        return []
-    clean = unicodedata.normalize("NFC", value)
-    return [part for part in _SPLIT_NAMES.split(clean) if part.strip()]
+    """The names in a stored field as session A's lists read them (`split_names`): split at
+    commas and semicolons, NFC, a joined word for "deity" cut."""
+    return split_names(unicodedata.normalize("NFC", value)) if value else []
 
 
 def pada_words(pada: str) -> set[str]:
-    """The exact word forms of a pada text: its whole tokens, without punctuation or digits."""
-    clean = unicodedata.normalize("NFC", pada)
-    return {w for w in _NOT_WORD.split(clean) if len(w) >= WORD_MIN_LETTERS}
+    """The word keys of a pada text as session A's word lists match them: each stored pada
+    form (`pada_forms`) by its key (`word_key`, no accents, no avagraha), at least
+    WORD_MIN_LETTERS long. A question asks for the key, so the expected list is every mantra
+    with a form of that key."""
+    keys = (word_key(form) for form in pada_forms(unicodedata.normalize("NFC", pada)))
+    return {key for key in keys if len(key) >= WORD_MIN_LETTERS}
 
 
-def shifted_fields(mantra_id: str) -> bool:
-    """True for the Atharvaveda kandas 14 to 19, whose seer, deity and metre cells are shifted
-    in the export (#62, with the lead as #63). Their names stay out of the lists until then."""
-    veda, parts = parse_mantra_id(mantra_id)
-    return veda == "atharva" and SHIFTED_KANDAS[0] <= parts[0] <= SHIFTED_KANDAS[1]
+def shifted_ids(facts: Sequence[MantraFacts]) -> set[str]:
+    """D-59: the mantras whose seer, deity and metre cells are shifted, by session A's rule
+    over the whole library (`shifted_mantras`, the 663 of #62). Their names stay out of the
+    lists, and a list that holds one is wrong."""
+    cells = [DetailCells(f.mantra_id, f.seer, f.deity, f.metre) for f in facts]
+    return set(shifted_mantras(cells))
+
+
+def iast_name(name: str) -> str:
+    """A stored Devanagari word in IAST with its marks, such as "agnīm"."""
+    from indic_transliteration import sanscript  # type: ignore[import-untyped]  # no types
+
+    iast = str(sanscript.transliterate(name, sanscript.DEVANAGARI, sanscript.IAST))
+    return unicodedata.normalize("NFC", iast)
 
 
 def roman_name(name: str) -> str:
     """A stored Devanagari name as people type it in Roman letters: IAST without its marks,
     such as "vasistha" for वसिष्ठ."""
-    from indic_transliteration import sanscript  # type: ignore[import-untyped]  # no types
+    from indic_transliteration import sanscript  # untyped: the ignore sits on the first import
 
     iast = str(sanscript.transliterate(name, sanscript.DEVANAGARI, sanscript.IAST))
     return "".join(c for c in unicodedata.normalize("NFD", iast) if not unicodedata.combining(c))
@@ -351,19 +362,25 @@ def _questions(kind: str, name: str) -> list[tuple[str, str]]:
     """The question for a list in each language: (language, text). A word is asked for in its
     Devanagari form, which is how session A matches words."""
     roman = roman_name(name)
+    iast = iast_name(name) if kind == "word" else ""
     return [
-        (language, template.format(name=name, roman=roman, Roman=roman[:1].upper() + roman[1:]))
+        (
+            language,
+            template.format(name=name, roman=roman, Roman=roman[:1].upper() + roman[1:], iast=iast),
+        )
         for (k, language), template in _LIST_QUESTIONS.items()
         if k == kind
     ]
 
 
-def name_index(facts: Sequence[MantraFacts], kind: str) -> dict[str, list[str]]:
+def name_index(
+    facts: Sequence[MantraFacts], kind: str, shifted: Container[str] = frozenset()
+) -> dict[str, list[str]]:
     """Each stored name of a field -> its mantras, in the order of `facts`. The shifted
-    Atharvaveda kandas are left out (D-59)."""
+    mantras are left out (D-59)."""
     index: dict[str, list[str]] = defaultdict(list)
     for fact in facts:
-        if shifted_fields(fact.mantra_id):
+        if fact.mantra_id in shifted:
             continue
         for name in dict.fromkeys(names_of(getattr(fact, kind))):
             index[name].append(fact.mantra_id)
@@ -389,19 +406,20 @@ def list_items(facts: Sequence[MantraFacts]) -> list[ExactItem]:
     names are exact. A metre (D-58): a main metre's question expects its whole family, and a
     variant's question expects that variant only."""
     items: list[ExactItem] = []
+    shifted = shifted_ids(facts)
 
     def add(kind: Kind, style: str, name: str, expected: tuple[str, ...]) -> None:
         for language, text in _questions(kind, name):
             items.append(_item(kind, style, language, text, expected, name))
 
     for kind in ("deity", "seer"):
-        index = name_index(facts, kind)
+        index = name_index(facts, kind, shifted)
         frequent = sorted(index, key=lambda n: (-len(index[n]), n))[: NAMES_PER_FIELD // 2]
         others = [n for n in _ranked(index, kind) if len(index[n]) >= 2 and n not in frequent]
         for name in [*frequent, *others[: NAMES_PER_FIELD - len(frequent)]]:
             add(kind, "stored_name", name, _ids(index, [name]))
 
-    index = name_index(facts, "metre")
+    index = name_index(facts, "metre", shifted)
     families = metre_families(index)
     half = NAMES_PER_FIELD // 2
     by_size = sorted(families, key=lambda m: (-len(_ids(index, families[m])), m))
@@ -532,11 +550,10 @@ def check_list(
     missing = len(wanted - set(got))
     ordered = item.style == "main_family" or [m for m in got if m in wanted] == list(item.expected)
     # D-59: with session A's set of the left-out mantras, a deity, seer or metre list that
-    # holds one is wrong. Without it, the kanda range only counts them: the range is wider.
-    named = item.kind != "word"
-    left_in = sum(m in left_out if left_out is not None else shifted_fields(m) for m in got)
-    left_in = left_in if named else 0
-    judged = left_out is not None and named
+    # holds one is wrong. Without the set nothing is counted.
+    named = item.kind != "word" and left_out is not None
+    left_in = sum(m in left_out for m in got) if named and left_out is not None else 0
+    judged = named
     return Result(
         iid=item.iid,
         kind=item.kind,
