@@ -148,7 +148,7 @@ Write each paid command alone on its line, with its ceiling once. In a phase, th
 - **Session A:** rebuilding the library from the Excel files, and the sets, cards and topics.
 - **Session B:** rebuilding the indexes and the embeddings.
 - **Session C:** done, in section 12.
-- **Session X:** building and serving the web page, and the review screen.
+- **Session X:** done, in section 13.
 
 ## 12. The answer pipeline (session C)
 
@@ -198,3 +198,47 @@ Write each paid command alone on its line, with its ceiling once. In a phase, th
 | A sentence gives a view to the wrong commentator | A pointing word the check does not know | Note the request ID. Session C adds the word, with a test |
 | `support_not_checked` in the log | The support check took more than 4 seconds or failed, so the sentence was shown unchecked (D-57) | Many in a row mean the provider is slow (section 10) |
 | `answer_failed` in the log | An error inside the pipeline. The visitor got the safe reply | The log and the ask record hold the error's kind and the request ID |
+
+## 13. The web page and the admin page (session X)
+
+The chat page and the admin page are static files built from `web/`. They hold no key and no setting: everything they show comes from the API on the same address. `web/README.md` has the details.
+
+**Build them.** Node 24 and npm 10, in PowerShell, from the repo folder:
+
+1. `cd web`
+2. `npm ci`. It installs the exact versions in `package-lock.json`. A new or changed package is the lead's decision.
+3. `npm run build`. It checks the types first, then writes `web/dist`:
+   - `index.html`, the chat page;
+   - `admin.html`, the review screen and the page of numbers;
+   - `assets/`, scripts and styles with a hash in each file name.
+
+CI's `web` job runs the same build and the page's tests on every pull request.
+
+**Look at them on the laptop.**
+- With invented answers: `npm run fake` in one window and `npm run dev` in another, then open http://127.0.0.1:5173. The admin page is http://127.0.0.1:5173/admin.html, with the fake's token `fake-admin-token`.
+- With the real API (section 2): `$env:VEDIC_WEB_API = "http://127.0.0.1:8000"; npm run dev`.
+
+**Serve them (on the server, #46).**
+- Serve the files in `web/dist`: `index.html` and `admin.html` with `Cache-Control: no-cache`, and `assets/` with a long cache.
+- Pass `/v1/*` and `/healthz` to the API on the same address. The page needs no other setting.
+- **Never buffer the answer stream.** `POST /v1/ask` answers as a stream of events. In Caddy, put `flush_interval -1` on that route, and let no compression hold it back. The sign of a buffering proxy: the progress lines never show, and the whole answer appears at once at the end.
+- Use HTTPS and the strict content security policy in `web/README.md`. The pages need no inline script or style.
+- **After a change to the page:** build again and copy the new `web/dist`. The API needs no restart, and visitors get the new page on their next visit.
+
+**The admin page.**
+- Its address is the service's address followed by `/admin.html`. The address comes with the server (#46). Send it to the reviewers with `docs/COMMITTEE_GUIDE.md`.
+- A reviewer opens it and pastes a token. Tokens are added only by a person, in the keys file (section 8).
+- A token stays in that browser tab only. Closing the tab, or "Close the session", forgets it.
+- **After a token change**, restart the API (section 8). Nothing on the page changes. A reviewer whose token was replaced or removed gets "The token was not accepted" on the next step. The page then closes the session and asks for a token again. Give the reviewer the new token.
+- Ten wrong tokens from one address in ten minutes lock that address for ten minutes, and every reviewer behind it too.
+- Hiding `admin.html` is optional: the API checks the token on every call.
+
+**When the page goes wrong.**
+
+| What a person sees | What to do |
+|---|---|
+| A blank page | Check that `web/dist` was copied whole and that `index.html` is served. The browser's console names a missing file |
+| "The connection was lost" on every question | The API is down, or `/v1` is not passed on. Check `/healthz` (section 2) |
+| The answer appears only at the end, all at once | A proxy buffers the stream: see "Never buffer the answer stream" above |
+| The review screen says "Too many wrong tokens" | Wait ten minutes. If it comes back, someone at that address is guessing: tell the lead |
+| The numbers page shows no cost | The day's calls are not loaded yet. The night's task loads them (section 4), or run `uv run vedic ops load-calls` |
