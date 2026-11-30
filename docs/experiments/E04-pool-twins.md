@@ -81,4 +81,19 @@ Wrong references 0, inexact quotes 0, supported sentences 1.0.
 - **The selector keeps the Sanskrit record about two times in three** when it is in the pool (0.32 of 0.47). So the twins' gain in the pool reaches the answer.
 - **Hindi and Roman Hindi questions lose the most at both steps.** Their mantra recall is already lower (0.517 against 0.70), so the fusion weights (E8, #133) are the next place to look.
 
+## Part 4: with the dense arm (D's run `s100-dense2` on #148)
+
+The runs in part 3 had no dense arm (#152). This run had all four arms wired, with #141's weights and `twins_per_hit: 1`. It is `sanskrit100` on the mini library, through the whole pipeline. It cost $2.62.
+
+| | all 100 | English (40) | Hindi and Roman Hindi (60) |
+|---|---|---|---|
+| mantra recall at 10 | 0.94 | 0.95 | 0.933 |
+| Sanskrit record in the pool | 0.94 | 0.95 | 0.933 |
+| Sanskrit record among the selected | 0.53 | 0.625 | 0.467 |
+| **the record or its twin among the selected** | **0.77** | 0.775 | 0.767 |
+
+- **Against keywords only (part 3):** mantra recall 0.59 → 0.94, the record in the pool 0.47 → 0.94, and the record among the selected 0.32 → 0.53.
+- **The selector often keeps the twin.** For a Hindi or English question it picks the same commentator's Hindi rendering on the same mantra (C on #148), so the record or its twin is the fair measure. That is 0.77 of all 100, and 0.846 of the 91 with a selection.
+- **Hindi and Roman Hindi questions nearly match English now** (0.767 against 0.775). Without the dense arm they trailed by about 0.25.
+
 Raw numbers, with no text: `../vedic-local/reports/b/e04_pool_mini.json`. The test that makes them: `tests/integration/search/test_e04_pool_data.py`.
