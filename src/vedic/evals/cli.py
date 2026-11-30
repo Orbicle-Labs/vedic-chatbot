@@ -968,9 +968,10 @@ def gate_command(
     else:
         normal, deep = list(gate.QUESTIONS), list(gate.kept_deep())
     n = len(normal) + len(deep)
-    usd = len(normal) * GATE_USD_PER_QUESTION + len(deep) * GATE_USD_PER_DEEP
+    plain = len(normal) + sum(detailed for _, _, detailed in deep)  # a press follows a plain answer
+    usd = plain * GATE_USD_PER_QUESTION + len(deep) * GATE_USD_PER_DEEP
     estimate = cents_up(usd) if record else 0.0
-    tokens = len(normal) * 8_000 + len(deep) * 16_000 if record else 0
+    tokens = plain * 8_000 + len(deep) * 16_000 if record else 0
     how = "the real models, kept as recordings" if record else "replayed, no model call"
     _estimate(n, tokens, estimate, how)
     approve(estimate, max_usd, cannot_spend=not record)

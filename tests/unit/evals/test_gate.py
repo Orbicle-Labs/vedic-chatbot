@@ -101,39 +101,105 @@ def test_the_invented_library_gives_a_mantras_commentaries_in_work_and_record_or
 async def test_the_twenty_and_the_deep_cases_run_with_their_own_services(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from vedic.answer.pipeline import AskRecord, Event
-    from vedic.contracts.models import StageEvent
+    from vedic.answer.pipeline import AskRecord, Event, Part
+    from vedic.answer.understand import Turn
+    from vedic.contracts.models import Sentence, StageEvent
 
-    seen: list[tuple[str, bool, bool]] = []
+    seen: list[tuple[str, bool, bool, tuple[Any, ...]]] = []
 
     async def events(
-        question: str, request_id: str, svc: Any, *, detailed: bool = False
+        question: str,
+        request_id: str,
+        svc: Any,
+        *,
+        detailed: bool = False,
+        earlier: Sequence[Any] = (),
     ) -> AsyncIterator[Event]:
-        seen.append((request_id, detailed, svc.deep is not None))
+        seen.append((request_id, detailed, svc.deep is not None, tuple(earlier)))
         record = AskRecord(request_id=request_id, question=question)
+        if request_id.endswith("-plain"):
+            for text in ("An invented first sentence.", "An invented second one."):
+                yield Event(kind="sentence", sentence=Sentence(text=text))
         if detailed:
             stage = StageEvent(request_id=request_id, stage="gap", status="start")
             yield Event(kind="stage", stage=stage)
+            for number in (1, 3):  # part 2 has nothing to show
+                yield Event(kind="part", part=Part(number=number, question="An invented part"))
             record = record.model_copy(
                 update={
                     "deep_parts": 3,
                     "deep_mantras": ("rig/90/1/1", "rig/90/3/1"),
                     "gap_reported": True,
+                    "deep_check": "opus",
                 }
             )
         yield Event(kind="done", record=record)
 
     monkeypatch.setattr(gate, "_events", events)
     out = await gate.run_gate(gate.QUESTIONS[:1], gate.DEEP_QUESTIONS)
+    question = gate.DEEP_QUESTIONS[1][1]
+    # the press follows the plain answer, which comes back as its earlier turn, as the API keeps it
+    plain = Turn(question=question, answer="An invented first sentence. An invented second one.")
     assert seen == [
-        ("gate-g01", False, False),
-        ("gate-g21", False, True),
-        ("gate-g22", True, True),
+        ("gate-g01", False, False, ()),
+        ("gate-g21", False, True, ()),
+        ("gate-g22-plain", False, True, ()),
+        ("gate-g22", True, True, (plain,)),
     ]
+    assert [o.qid for o in out] == ["g01", "g21", "g22"]
     assert out[0].deep is None and out[1].deep is None  # g21 here never reached the deep path
     assert out[2].deep == gate.DeepOutcome(
-        parts=3, mantras=("rig/90/1/1", "rig/90/3/1"), gap_round=True, gap_reported=True
+        parts=3,
+        shown_parts=2,
+        mantras=("rig/90/1/1", "rig/90/3/1"),
+        gap_round=True,
+        gap_reported=True,
+        deep_check="opus",
+        understood_route=None,  # the fake events call no understand step
     )
+
+
+async def test_the_gate_notes_the_understand_steps_own_route_and_passes_its_result_on(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from types import SimpleNamespace
+
+    from vedic.answer import pipeline
+
+    understood = SimpleNamespace(understanding=SimpleNamespace(route="specific"))
+
+    async def understand(*args: Any, **kwargs: Any) -> Any:
+        return understood
+
+    monkeypatch.setattr(pipeline, "understand", understand)
+    routes: list[str] = []
+    with gate._watch_routes(routes):
+        assert await vars(pipeline)["understand"]("an invented question") is understood
+    assert routes == ["specific"]
+    assert vars(pipeline)["understand"] is understand  # put back as it was
+
+
+def test_a_deep_case_off_its_path_is_a_problem() -> None:
+    def deep(route: str | None) -> gate.DeepOutcome:
+        return gate.DeepOutcome(
+            parts=2,
+            shown_parts=2,
+            mantras=("rig/90/1/1",),
+            gap_round=False,
+            gap_reported=False,
+            deep_check="opus",
+            understood_route=route,
+        )
+
+    assert gate.problems([_outcome("g21", deep=deep("theme"))]) == []
+    assert gate.problems([_outcome("g22", deep=deep("specific"))]) == []
+    assert gate.problems([_outcome("g21", route="specific")]) == [
+        "g21: a deep case that never reached the deep path"
+    ]
+    assert gate.problems([_outcome("g22", deep=deep("theme"))]) == [
+        "g22: the understand step gave theme, so the detailed button's switch to the deep path "
+        "never ran"
+    ]
 
 
 def _outcome(qid: str, **fields: Any) -> gate.Outcome:
@@ -152,7 +218,15 @@ def _outcome(qid: str, **fields: Any) -> gate.Outcome:
 def test_a_deep_row_keeps_its_deep_fields_and_a_change_in_them_fails_the_gate(
     tmp_path: Path,
 ) -> None:
-    deep = gate.DeepOutcome(parts=3, mantras=("rig/90/1/1",), gap_round=True, gap_reported=False)
+    deep = gate.DeepOutcome(
+        parts=3,
+        shown_parts=2,
+        mantras=("rig/90/1/1",),
+        gap_round=True,
+        gap_reported=False,
+        deep_check="opus",
+        understood_route="theme",
+    )
     rows = [_outcome("g01", route="specific"), _outcome("g21", deep=deep)]
     path = gate.write_expected(rows, tmp_path / "expected.json")
     assert path.read_text(encoding="utf-8").count('"deep"') == 1
@@ -168,10 +242,18 @@ def test_a_deep_case_joins_the_gate_once_its_outcome_is_kept(tmp_path: Path) -> 
     assert gate.kept_deep(path) == (gate.DEEP_QUESTIONS[1],)
 
 
-def test_naming_a_case_the_gate_lacks_is_an_error() -> None:
-    assert gate.chosen(["g22", "g02"]) == ([gate.QUESTIONS[1]], [gate.DEEP_QUESTIONS[1]])
+def test_naming_a_case_the_gate_lacks_or_keeps_already_is_an_error(tmp_path: Path) -> None:
+    expected = tmp_path / "expected.json"
+    gate.write_expected([_outcome("g05", route="specific")], expected)
+    named = gate.chosen(["g22", "g02"], expected)
+    assert named == ([gate.QUESTIONS[1]], [gate.DEEP_QUESTIONS[1]])
     with pytest.raises(ValueError, match="g99"):
-        gate.chosen(["g99"])
+        gate.chosen(["g99"], expected)
+    # a kept row must never move as a side effect of recording a case alone (X on #210)
+    with pytest.raises(ValueError, match="kept already: g05"):
+        gate.chosen(["g22", "g05"], expected)
+    with pytest.raises(ValueError, match="kept already: g01"):
+        gate.chosen(["g01"])  # the twenty, as kept in tests/fixtures/gate
 
 
 def test_new_recordings_are_added_and_a_kept_one_is_never_replaced(tmp_path: Path) -> None:
@@ -188,6 +270,21 @@ def test_new_recordings_are_added_and_a_kept_one_is_never_replaced(tmp_path: Pat
     assert (kept / "other.json").read_text(encoding="utf-8") == '{"text": "kept"}\n'
 
 
+def _case(qid: str, **fields: Any) -> gate.Outcome:
+    """A case's outcome: a deep case's on the path it stands for."""
+    deep = gate.DeepOutcome(
+        parts=2,
+        shown_parts=2,
+        mantras=("rig/90/1/1",),
+        gap_round=False,
+        gap_reported=False,
+        deep_check="opus",
+        understood_route="specific",
+    )
+    on_path = {"deep": deep} if qid in {q[0] for q in gate.DEEP_QUESTIONS} else {}
+    return _outcome(qid, **(on_path | fields))
+
+
 def _fake_gate(
     monkeypatch: pytest.MonkeyPatch, *, recorded: str, replayed: dict[str, gate.Outcome]
 ) -> None:
@@ -202,7 +299,7 @@ def _fake_gate(
         if os.environ[MODE_ENV] == "record":
             folder = Path(os.environ[RECORDINGS_ENV])
             (folder / recorded).write_text('{"text": "new"}\n', encoding="utf-8")
-            return [_outcome(qid) for qid in qids]
+            return [_case(qid) for qid in qids]
         return [replayed[qid] for qid in qids]
 
     monkeypatch.setattr(gate, "run_gate", run_gate)
@@ -222,7 +319,7 @@ def test_recording_a_new_case_alone_adds_it_and_keeps_every_kept_row(
 ) -> None:
     recordings, expected, twenty = _kept_gate(tmp_path)
     before = expected.read_text(encoding="utf-8")
-    _fake_gate(monkeypatch, recorded="new.json", replayed=twenty | {"g21": _outcome("g21")})
+    _fake_gate(monkeypatch, recorded="new.json", replayed=twenty | {"g21": _case("g21")})
     done = gate.record_only(["g21"], recordings=recordings, expected=expected)
     assert done.trouble == [] and done.added == ["new.json"]
     assert sorted(p.name for p in recordings.iterdir()) == ["kept.json", "new.json"]
@@ -236,7 +333,7 @@ def test_recording_a_new_case_alone_adds_it_and_keeps_every_kept_row(
     [
         ("kept.json", {}, "kept.json: a kept recording, not replaced"),
         ("new.json", {"g05": _outcome("g05", decision="declined")}, "not named, g05: "),
-        ("new.json", {"g21": _outcome("g21", sentences=1)}, "replayed, g21: sentences changed"),
+        ("new.json", {"g21": _case("g21", sentences=1)}, "replayed, g21: sentences changed"),
     ],
 )
 def test_recording_a_case_alone_keeps_nothing_when_anything_kept_would_change(
@@ -248,9 +345,7 @@ def test_recording_a_case_alone_keeps_nothing_when_anything_kept_would_change(
 ) -> None:
     recordings, expected, twenty = _kept_gate(tmp_path)
     before = expected.read_bytes()
-    _fake_gate(
-        monkeypatch, recorded=recorded, replayed=twenty | {"g21": _outcome("g21")} | replayed
-    )
+    _fake_gate(monkeypatch, recorded=recorded, replayed=twenty | {"g21": _case("g21")} | replayed)
     done = gate.record_only(["g21"], recordings=recordings, expected=expected)
     assert any(line.startswith(trouble) for line in done.trouble), done.trouble
     assert done.added == []

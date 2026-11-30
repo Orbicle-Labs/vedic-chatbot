@@ -676,8 +676,9 @@ def test_the_gate_records_new_cases_alone_at_their_own_estimate(
     code, out = invoke("gate", "--record", "--only", "g21", "--only", "g22", "--max-usd", "0")
     assert code == 0, out
     assert "Items: 2 questions" in out
-    assert "Tokens (estimate): 32,000" in out
-    assert "Cost (estimate): $0.42" in out  # two deep cases at $0.21, at their token limits
+    assert "Tokens (estimate): 40,000" in out
+    # two deep cases at $0.21, at their token limits, and g22's plain answer before its press
+    assert "Cost (estimate): $0.45" in out
     assert "estimate only" in out
     assert recorded == []
     code, out = invoke("gate", "--record", "--max-usd", "0")  # everything, the kept deep cases too
