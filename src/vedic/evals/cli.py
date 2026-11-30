@@ -38,7 +38,6 @@ import asyncio
 import json
 import sys
 from collections.abc import Callable, Mapping, Sequence
-from datetime import datetime
 from pathlib import Path
 from typing import Annotated, Any, NoReturn
 
@@ -63,8 +62,9 @@ PIPELINE_CONFIG = CONFIG_DIR / "pipeline.yaml"
 # Ceilings per question, from the first live smoke run on the mini library (30 Nov): a
 # normal question cost $0.012 with every call, a theme question on the deep path about
 # $0.17, and about one question in four was a theme. A run also stops itself before the
-# question that could pass its --max-usd.
-USD_PER_QUESTION = 0.05
+# question that could pass its --max-usd. With the dense arm on (#144) the regression runs
+# cost $0.058 to $0.060 a question (30 Nov), above the old $0.05, and stopped at 75 of 80.
+USD_PER_QUESTION = 0.07
 TOKENS_PER_QUESTION = 40_000
 
 MaxUsd = Annotated[
@@ -115,6 +115,19 @@ def load_set(path: Path, part: human.Part | None = None) -> list[runner.SetQuest
     if human.is_human_set(path):
         return list(human.load_set(path, part))
     return list(load_questions(path))
+
+
+def _with_twins(
+    questions: Sequence[runner.SetQuestion], invented: bool
+) -> list[runner.SetQuestion]:
+    """Questions that name their works get the twin works, for record_or_twin_in_selected."""
+    if invented or not any(isinstance(q, HumanQuestion) and q.work_ids for q in questions):
+        return list(questions)
+    try:
+        return runner.with_twin_works(questions, runner.library_twin_works())
+    except Exception as error:  # session A's table is not there: no twins
+        typer.echo(f"Twin works lookup failed ({type(error).__name__}): twins count as misses.")
+        return list(questions)
 
 
 def _same_text(questions: Sequence[runner.SetQuestion], invented: bool) -> runner.SameText:
@@ -177,11 +190,61 @@ def _estimate(n: int, tokens: int, usd: float, how: str, unit: str = "questions"
     typer.echo(f"How: {how}")
 
 
-def spent_since(start: datetime) -> float:
-    """Every model call in the call log since `start`, this run's and any other tab's, so the
-    ceiling can only stop a run early, never late."""
-    records, _ = ledger.read()
-    return sum(r.cost_usd for r in records if datetime.fromisoformat(r.ts) >= start)
+def run_spend(traces: Sequence[runner.Trace]) -> float:
+    """What this run's own questions cost: each trace holds every call of its question,
+    tagged in the call log (#144: counting every tab's calls stopped runs that a batch
+    fetch had crossed)."""
+    return sum(trace.cost_usd for trace in traces)
+
+
+def _arms_note(info: runner.RunInfo) -> str:
+    """The arms for the history row's notes, which has no column of its own for them."""
+    if info.invented:
+        return ""
+    arms = "arms " + ("+".join(info.arms) if info.arms else "unknown")
+    return arms + (f", left out {'+'.join(info.left_out)}" if info.left_out else "")
+
+
+def _resumable(
+    name: str, path: Path, part: str, scope: str, invented: bool, left_out: Sequence[str]
+) -> runner.RunInfo:
+    """The stopped run's info, when going on with it measures the same thing."""
+    try:
+        info = runner.load_info(name)
+    except FileNotFoundError:
+        refuse(f"there is no run {name} to resume")
+    same = {
+        "set": Path(info.set_path).name == path.name,
+        "part": info.part == part,
+        "scope": info.scope == ("none" if invented else scope),
+        "invented": info.invented == invented,
+        "left out": sorted(info.left_out) == sorted(left_out),
+        "config": info.config_sha == versions()["config_sha"],
+    }
+    differ = [what for what, equal in same.items() if not equal]
+    if differ:
+        refuse(f"run {name} began with another {', '.join(differ)}: start a new run instead")
+    return info
+
+
+def check_arms(wired: list[str] | None, left_out: Sequence[str]) -> None:
+    """Show the arms the services wired, and refuse a run that is missing an arm
+    config/pipeline.yaml enables, unless --left-out names it (#144)."""
+    enabled = runner.enabled_arms()
+    typer.echo(f"Search arms wired: {', '.join(wired) if wired else 'none reported'}")
+    unknown = [arm for arm in left_out if arm not in enabled]
+    if unknown:
+        refuse(f"--left-out names {', '.join(unknown)}, which config/pipeline.yaml does not enable")
+    named = [arm for arm in left_out if wired is not None and arm in wired]
+    if named:
+        refuse(f"--left-out names {', '.join(named)}, but the services wired it")
+    missing = [arm for arm in runner.arms_missing(enabled, wired) if arm not in left_out]
+    if missing:
+        refuse(
+            f"config/pipeline.yaml enables {', '.join(missing)}, but session C's services did "
+            "not wire it, so this run would measure another pipeline. Fix the wiring, or name "
+            f"each arm left out on purpose: --left-out {' --left-out '.join(missing)}"
+        )
 
 
 def _lookup(invented: bool) -> Callable[[Sequence[str]], Mapping[str, Ranked]]:
@@ -269,6 +332,18 @@ def run(
         str,
         typer.Option(help="Session C's gap rule: any or missing_only. Empty: C's default."),
     ] = "",
+    left_out: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--left-out",
+            help="An arm config/pipeline.yaml enables that this run leaves out on purpose, "
+            "such as dense_passage on the full library before its vectors exist (D-28).",
+        ),
+    ] = None,
+    resume: Annotated[
+        bool,
+        typer.Option(help="Go on with the stopped run named by --run-id: its questions are kept."),
+    ] = False,
 ) -> None:
     """Run a question set through the pipeline: a trace per question and the measures."""
     if history and invented:
@@ -292,12 +367,25 @@ def run(
     questions, part = _pick_part(path, set_name, held_out)
     if limit:
         questions = questions[:limit]
+    questions = _with_twins(questions, invented)
+    left_out = list(left_out or [])
+    name = run_id or runner.new_run_id(set_name)
+    folder = runner.runs_dir() / name
+    earlier: runner.RunInfo | None = None
+    done: list[runner.Trace] = []
+    if resume:
+        if not run_id:
+            refuse("--resume needs the --run-id of the stopped run")
+        earlier = _resumable(name, path, part, scope, invented, left_out)
+        done = runner.load_traces(name)
+        typer.echo(f"Resuming run {name}: {len(done)} questions done, kept as they are.")
+    todo = [q for q in questions if q.qid not in {t.qid for t in done}]
     mode = recording.current_mode()
     cannot_spend = invented or mode == "replay"
-    estimate = 0.0 if cannot_spend else len(questions) * USD_PER_QUESTION
-    tokens = 0 if cannot_spend else len(questions) * TOKENS_PER_QUESTION
+    estimate = 0.0 if cannot_spend else len(todo) * USD_PER_QUESTION
+    tokens = 0 if cannot_spend else len(todo) * TOKENS_PER_QUESTION
     how = "invented pipeline, no model call" if invented else f"session C's pipeline, mode {mode}"
-    _estimate(len(questions), tokens, estimate, how)
+    _estimate(len(todo), tokens, estimate, how)
     approve(estimate, max_usd, cannot_spend=cannot_spend)
 
     if invented:
@@ -317,57 +405,78 @@ def run(
             typer.echo(f"Not started: {error}.")
             raise typer.Exit(2) from error
 
-    name = run_id or runner.new_run_id(set_name)
-    folder = runner.runs_dir() / name
     version = versions()
     started = ledger.now_utc()
-    if part == "held_out":
-        before = human.uses(path.parent)
-        if before:
-            typer.echo(f"The held-out part was used {len(before)} times before this run:")
-            for use in before:
-                typer.echo(f"  {use.get('logged')}  run {use.get('run_id')}")
-        logged = human.log_use(
-            path.parent,
-            {
-                "run_id": name,
-                "set": set_name,
-                "n_questions": len(questions),
-                "invented": invented,
-                "mode": mode,
-                "git": version["git"],
-            },
-        )
-        typer.echo(f"This use of the held-out part is logged in {logged}")
-    info = runner.RunInfo(
-        run_id=name,
-        question_set=set_name,
-        set_path=str(path.resolve()),
-        part=part,
-        pipeline="invented" if invented else str(pipeline),
-        scope="none" if invented else scope,
-        invented=invented,
-        support_check=support_check,
-        family=family or None,
-        attribution=attribution or None,
-        pool=pool_changes,
-        gap_rule=gap_rule or None,
-        mode=mode,
-        started=started.isoformat(),
-        git=version["git"],
-        config_sha=version["config_sha"],
-        n_questions=len(questions),
-    )
-    runner.write_info(info, folder)
     ceiling = max_usd if max_usd else estimate
 
-    def over_ceiling() -> bool:
-        """Asked before each question: would one more question pass the ceiling?"""
-        return not cannot_spend and spent_since(started) + USD_PER_QUESTION > ceiling
+    def first_start(arms: list[str] | None) -> runner.RunInfo:
+        if part == "held_out":
+            before = human.uses(path.parent)
+            if before:
+                typer.echo(f"The held-out part was used {len(before)} times before this run:")
+                for use in before:
+                    typer.echo(f"  {use.get('logged')}  run {use.get('run_id')}")
+            logged = human.log_use(
+                path.parent,
+                {
+                    "run_id": name,
+                    "set": set_name,
+                    "n_questions": len(questions),
+                    "invented": invented,
+                    "mode": mode,
+                    "git": version["git"],
+                },
+            )
+            typer.echo(f"This use of the held-out part is logged in {logged}")
+        return runner.RunInfo(
+            run_id=name,
+            question_set=set_name,
+            set_path=str(path.resolve()),
+            part=part,
+            pipeline="invented" if invented else str(pipeline),
+            scope="none" if invented else scope,
+            invented=invented,
+            support_check=support_check,
+            family=family or None,
+            attribution=attribution or None,
+            pool=pool_changes,
+            gap_rule=gap_rule or None,
+            mode=mode,
+            started=started.isoformat(),
+            git=version["git"],
+            config_sha=version["config_sha"],
+            n_questions=len(questions),
+            arms=arms,
+            left_out=left_out,
+        )
 
-    traces = asyncio.run(
-        runner.run_set(questions, answer, run_id=name, folder=folder, should_stop=over_ceiling)
-    )
+    def resumed(info: runner.RunInfo, arms: list[str] | None) -> runner.RunInfo:
+        if not invented and info.arms is not None and info.arms != arms:
+            refuse(f"the run began with the arms {', '.join(info.arms)}, now they differ")
+        part_started = f"{started.isoformat()} {version['git']}"
+        return info.model_copy(update={"arms": arms, "resumed": [*info.resumed, part_started]})
+
+    def over_ceiling(made: Sequence[runner.Trace]) -> bool:
+        """Asked before each question: would one more question pass the ceiling? It counts this
+        run's own calls only, and takes the dearest question so far as the next one's cost."""
+        if cannot_spend:
+            return False
+        dearest = max((trace.cost_usd for trace in made), default=0.0)
+        return run_spend(made) + max(USD_PER_QUESTION, dearest) > ceiling
+
+    async def go() -> tuple[runner.RunInfo, list[runner.Trace]]:
+        arms: list[str] | None = None
+        if isinstance(answer, runner.LiveAnswer):
+            arms = await answer.prepare()
+            check_arms(arms, left_out)
+        info = resumed(earlier, arms) if earlier is not None else first_start(arms)
+        runner.write_info(info, folder)
+        traces = await runner.run_set(
+            questions, answer, run_id=name, folder=folder, should_stop=over_ceiling, done=done
+        )
+        return info, traces
+
+    info, traces = asyncio.run(go())
     stopped = len(traces) < len(questions)
     note = f"stopped at the ceiling after {len(traces)} of {len(questions)}" if stopped else ""
     found = _found(traces, invented, folder)
@@ -379,12 +488,27 @@ def run(
         run_id=name,
         set_name=set_name if part != "held_out" else f"{set_name}:held_out",
         library=library,
-        notes="; ".join(piece for piece in (notes, note) if piece),
+        notes="; ".join(piece for piece in (notes, note, _arms_note(info)) if piece),
         same_text=same_text,
     )
+    row["arms"] = info.arms  # in summary.json; the history row carries them in its notes
+    row["left_out"] = info.left_out
+    gaps = runner.arm_gaps(traces, info.arms or [])
+    row["arm_gaps"] = gaps
+    searched = sum(1 for t in traces if t.candidate_ids and t.pool_arms)
+    empty = {arm: n for arm, n in gaps.items() if n}
+    if empty:
+        listed = ", ".join(f"{arm} {n}" for arm, n in empty.items())
+        row["notes"] = "; ".join(p for p in (row["notes"], f"no pool from {listed}") if p)
     split = runner.breakdown(questions, traces, found, same_text)
     runner.write_summary(row, split, folder)
     typer.echo(f"Run {name}: {len(traces)} traces in {folder}")
+    if not invented:
+        wired = ", ".join(info.arms) if info.arms else "not reported by session C's services"
+        typer.echo(f"Search arms wired: {wired}")
+        if searched:
+            listed = ", ".join(f"{arm} {n}" for arm, n in gaps.items()) or "none"
+            typer.echo(f"Searched questions an arm gave nothing to (of {searched}): {listed}")
     if stopped:
         typer.echo(f"Stopped: one more question could pass the ceiling ${ceiling:.2f}.")
     _show(row)
@@ -405,11 +529,11 @@ def compare(
         refuse("the two runs answered different question sets")
     if old_info.part != new_info.part:
         refuse("the two runs used different parts of the set")
-    questions = load_set(Path(new_info.set_path))
+    invented = old_info.invented or new_info.invented
+    questions = _with_twins(load_set(Path(new_info.set_path)), invented)
     _estimate(len(questions), 0, 0.0, "reads two runs' traces, no model call")
     approve(0.0, max_usd, cannot_spend=True)
     old, now = runner.load_traces(base), runner.load_traces(new)
-    invented = old_info.invented or new_info.invented
     found = _found([*old, *now], invented, runner.runs_dir() / new)
     rows = runner.compare_runs(questions, old, now, found, _same_text(questions, invented))
     typer.echo(f"Base {base}  ->  new {new}")

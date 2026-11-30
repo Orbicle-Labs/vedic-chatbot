@@ -214,7 +214,8 @@ def commit_problems(root: Path, names: Sequence[str], index: Index | None = None
     if index is None:
         print(
             "Note: this commit adds Indic text, and the library text check is off on this "
-            "machine. Build it once with: uv run python scripts/guard_text.py build",
+            "machine: its index is missing or damaged. Build it with: "
+            "uv run python scripts/guard_text.py build",
             file=sys.stderr,
         )
         return []
@@ -277,7 +278,7 @@ def status(folder: Path = INDEX_DIR) -> int:
     except (OSError, ValueError):
         raw = None
     if load_index(folder) is None or not isinstance(raw, dict):
-        print("No index on this machine. The library text check is off for commits here.")
+        print("The index is missing or damaged. The library text check is off for commits here.")
         print("Build it with: uv run python scripts/guard_text.py build")
         return 1
     print(

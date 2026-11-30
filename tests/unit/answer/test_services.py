@@ -120,3 +120,104 @@ def test_the_list_finder_reads_a_rows_answer_in_either_shape(
     monkeypatch.setattr(lib_read, "mantras_listed", family)
     rows = services.db_list_finder("full")("Which mantras are in the Fakachhanda metre?")
     assert rows is not None and [r.name for r in rows.rows] == ["Fakachhanda"]  # empty row left out
+
+
+# #144: the live service asks session B's build for the dense arm, with a Qdrant client.
+
+
+class _Search:
+    retriever = object()
+    selector = object()
+    arms = ("exact_mantra", "dense_passage")
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+async def test_the_service_asks_for_the_dense_arm_when_the_pipeline_enables_it(
+    monkeypatch: pytest.MonkeyPatch, enabled: bool
+) -> None:
+    seen: dict[str, Any] = {}
+
+    async def build(scope: str, *, dense: bool = False, qdrant: Any = None) -> _Search:
+        seen.update(scope=scope, dense=dense, qdrant=qdrant)
+        return _Search()
+
+    monkeypatch.setattr(services, "build_search", build)
+    monkeypatch.setattr(services, "exact_index", lambda scope: None)
+    monkeypatch.setattr(services, "reference_finder", lambda index: lambda text: None)
+    monkeypatch.setattr(services, "dense_on", lambda pipeline=None: enabled)
+    built = await services.build_services("mini")
+    assert built.arms == ("exact_mantra", "dense_passage")  # kept for every run to show
+    assert seen["dense"] is enabled
+    assert (seen["qdrant"] is not None) is enabled
+
+
+def test_the_dense_switch_is_read_from_the_pipeline_file() -> None:
+    assert services.dense_on({"arms": {"dense_passage": {"enabled": True}}}) is True
+    assert services.dense_on({"arms": {"dense_passage": {"enabled": False}}}) is False
+    services.dense_on()  # config/pipeline.yaml as it is: the key exists
+
+
+async def test_every_arm_the_pipeline_enables_is_wired_when_its_store_exists(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Holds the #144 fix: session B's real build, with every store present (faked), wires
+    every arm that config/pipeline.yaml enables. A missing client or flag fails this test."""
+    from vedic.core.config import load_config
+    from vedic.search import build as search_build
+
+    class Qdrant:  # a client whose collection exists, for any scope
+        def __init__(self, url: str) -> None:
+            self.url = url
+
+        async def collection_exists(self, alias: str) -> bool:
+            return True
+
+    monkeypatch.setattr(services, "AsyncQdrantClient", Qdrant)
+    monkeypatch.setattr(search_build, "exact_index", lambda scope: object())
+    monkeypatch.setattr(services, "exact_index", lambda scope: object())
+    monkeypatch.setattr(services, "reference_finder", lambda index: lambda text: None)
+    stores = {"deva": object(), "latn": object(), "roman": object()}
+    monkeypatch.setattr(search_build, "load_indexes", lambda root: stores)
+
+    built = await services.build_services("mini")
+    arms = load_config("pipeline")["arms"]
+    enabled = {name for name, spec in arms.items() if spec.get("enabled")}
+    # Strict on purpose: an arm enabled in the file but not wired must fail here, not pass
+    # unseen. If session B enables an arm its build cannot wire yet, this test says so.
+    assert set(built.arms) == enabled
+
+
+async def test_with_qdrant_down_the_service_starts_without_the_dense_arm(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Brain's #151 note: Qdrant unreachable while the service is built must not stop the API.
+    It starts on the exact and keyword arms, closes the client, and says so in the log; a
+    measured run still refuses, since `arms` then lacks the enabled dense arm."""
+    from qdrant_client.http.exceptions import ResponseHandlingException
+
+    from vedic.search import build as search_build
+
+    closed: list[bool] = []
+
+    class Down:
+        def __init__(self, url: str) -> None:
+            self.url = url
+
+        async def collection_exists(self, alias: str) -> bool:
+            raise ResponseHandlingException(ConnectionError("invented: no server"))
+
+        async def close(self) -> None:
+            closed.append(True)
+
+    monkeypatch.setattr(services, "AsyncQdrantClient", Down)
+    monkeypatch.setattr(services, "dense_on", lambda pipeline=None: True)
+    monkeypatch.setattr(search_build, "exact_index", lambda scope: object())
+    monkeypatch.setattr(services, "exact_index", lambda scope: object())
+    monkeypatch.setattr(services, "reference_finder", lambda index: lambda text: None)
+    stores = {"deva": object(), "latn": object(), "roman": object()}
+    monkeypatch.setattr(search_build, "load_indexes", lambda root: stores)
+
+    built = await services.build_services("mini")
+    assert "dense_passage" not in built.arms
+    assert {"exact_mantra", "kw_passage"} <= set(built.arms)
+    assert closed == [True]

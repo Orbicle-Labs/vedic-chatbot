@@ -78,6 +78,34 @@ async def test_a_measuring_run_sets_c_s_gap_rule_and_refuses_an_unknown_one(
         await wiring.live_pipeline("mini", gap_rule="some")
 
 
+async def test_the_service_log_names_the_wired_arms(monkeypatch: pytest.MonkeyPatch) -> None:
+    from structlog.testing import capture_logs
+
+    @dataclasses.dataclass(frozen=True)
+    class Wired:
+        arms: tuple[str, ...] = ("exact_mantra", "kw_passage")
+
+    async def build(scope: str) -> Wired:
+        return Wired()
+
+    monkeypatch.setattr(wiring, "build_services", build)
+    with capture_logs() as logs:
+        await wiring.live_pipeline("full")
+    [line] = [entry for entry in logs if entry["event"] == "services_wired"]
+    assert line["scope"] == "full" and line["arms"] == ["exact_mantra", "kw_passage"]
+
+
+async def test_a_measured_run_sees_the_services_it_built(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list[Any] = []
+
+    async def build(scope: str) -> InventedServices:
+        return InventedServices()
+
+    monkeypatch.setattr(wiring, "build_services", build)
+    await wiring.live_pipeline("mini", gap_rule="missing_only", on_services=seen.append)
+    assert [s.gap_rule for s in seen] == ["missing_only"]  # after every change of the run
+
+
 async def test_a_measuring_run_turns_the_support_check_off_on_its_own_services(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

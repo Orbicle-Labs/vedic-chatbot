@@ -391,6 +391,11 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - #100: sanskrit100 with the twins on, $2.76. Record among the selected 0.32, of 0.47 in the pool.
   - #124 and #133 (E1, B1.6, E8): about $0.0075 together. E8's best setting: dense 2, keyword 0.25; English confirm 0.731 to 0.904.
   - #121: the batch discount now applies to cache tokens too (38b836a), from the pricing page.
+- 30 Nov, #144, found by C: the live pipeline never wired the dense arm, because `build_services` called `build_search(scope)` without `dense=True` or a Qdrant client. `passages_mini` was loaded all along.
+  - So every full-pipeline run of mine before C's c31f036 was exact, keyword and Roman arms only: #102, #100, #116 and the earlier ones.
+  - Comparisons within a run pair hold, since both sides ran the same pipeline. The levels do not. The isolated search tests (#124, #133) used the vectors.
+  - Corrected on #100 and #102. I stopped `sanskrit100` with #141's weights at 24 of 100 ($0.70).
+  - From now on each run records the arms C's services wired (`RunInfo.arms`, from `Services.arms`) and prints them at its end.
 
 ### Decided without the lead
 

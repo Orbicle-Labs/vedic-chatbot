@@ -35,7 +35,8 @@ import json
 import math
 import statistics
 import time
-from collections.abc import AsyncIterator, Callable, Mapping, Sequence
+from collections import defaultdict
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -79,7 +80,15 @@ COLUMNS = [
     "judge",
     "notes",
 ]
-SEARCH_MEASURES = ("mantra_recall_10", "record_in_pool", "record_in_selected")
+# record_or_twin_in_selected: the expected record or its twin work's record on the same
+# mantra (#148). Only for sets that name their works; a regression question's record measure
+# counts C2's twins already.
+SEARCH_MEASURES = (
+    "mantra_recall_10",
+    "record_in_pool",
+    "record_in_selected",
+    "record_or_twin_in_selected",
+)
 ANSWER_MEASURES = ("answered", "clean_citations")  # until the judge marks answers
 ANSWERED = ("answered", "partial", "approved")
 REAL_P = 0.05  # a sign test below this counts a gap as real
@@ -119,6 +128,10 @@ class Trace(BaseModel):
     stage_ms: dict[str, int] = Field(default_factory=dict)
     dropped: dict[str, int] = Field(default_factory=dict)  # session C's record: check -> sentences
     gap_reported: bool | None = None  # session C's record: the writer named a gap, or was cut off
+    # Session C's record: each arm -> how many passages it found in the pool, and among the
+    # kept ones (a987b3a). Empty in a trace made before.
+    pool_arms: dict[str, int] = Field(default_factory=dict)
+    selected_arms: dict[str, int] = Field(default_factory=dict)
     cost_usd: float = 0.0
     error: str | None = None
 
@@ -140,6 +153,13 @@ class RunInfo(BaseModel):
     attribution: str | None = None  # off, check or name_and_check; None: session C's default
     pool: dict[str, int | bool] = Field(default_factory=dict)  # B's pool settings changed
     gap_rule: str | None = None  # any or missing_only; None: session C's default
+    # The search arms session C's services wired, as session B names them. None: not reported.
+    # A run before 30 Nov 13:00 has none here, and was keywords only (#144).
+    arms: list[str] | None = None
+    # Arms config/pipeline.yaml enables that this run left out on purpose, such as the dense
+    # arm on the full library before its vectors exist (D-28).
+    left_out: list[str] = Field(default_factory=list)
+    resumed: list[str] = Field(default_factory=list)  # "<time> <git>" of each resumed part
     mode: str
     started: str
     git: str
@@ -159,6 +179,54 @@ def runs_dir() -> Path:
 PIPELINE_SETTINGS = REPO_ROOT / "config" / "pipeline.yaml"
 
 
+def arm_gaps(traces: Sequence[Trace], arms: Sequence[str]) -> dict[str, int]:
+    """For each wired arm, the searched questions whose pool it gave nothing to, such as a
+    dense arm that failed mid-run and was fused without (#151). Only traces that carry the
+    arms of their pool count."""
+    searched = [t for t in traces if t.candidate_ids and t.pool_arms]
+    return {arm: sum(1 for t in searched if not t.pool_arms.get(arm)) for arm in arms}
+
+
+def enabled_arms(pipeline: Mapping[str, Any] | None = None) -> list[str]:
+    """The search arms config/pipeline.yaml turns on, in its order."""
+    from vedic.core.config import load_config
+
+    config = load_config("pipeline") if pipeline is None else pipeline
+    return [name for name, arm in config["arms"].items() if arm.get("enabled")]
+
+
+def arms_missing(enabled: Sequence[str], wired: Sequence[str] | None) -> list[str]:
+    """The enabled arms the services did not wire. Every one when they report none (#144)."""
+    return [arm for arm in enabled if wired is None or arm not in wired]
+
+
+class LiveAnswer:
+    """Session C's pipeline on live services, built once by `prepare`, in the run's own event
+    loop, so the run can show and check the wired arms before its first question."""
+
+    def __init__(self, build: Callable[[], Awaitable[tuple[Any, list[str] | None]]]) -> None:
+        self._build = build
+        self._pipeline: Any = None
+        self.arms: list[str] | None = None
+
+    async def prepare(self) -> list[str] | None:
+        if self._pipeline is None:
+            self._pipeline, self.arms = await self._build()
+        return self.arms
+
+    async def __call__(self, question: str, request_id: str) -> AsyncIterator[Any]:
+        await self.prepare()
+        async for event in self._pipeline(question, request_id, ()):
+            yield event
+
+
+def arms_of(services: Any) -> list[str] | None:
+    """The arm names session C's services report (`Services.arms`, from session B's
+    SearchService), or None while they report none."""
+    arms = getattr(services, "arms", None)
+    return list(arms) if arms else None
+
+
 def live_answer(
     pipeline: Path,
     scope: str = "mini",
@@ -168,7 +236,7 @@ def live_answer(
     attribution: str | None = None,
     pool: dict[str, int | bool] | None = None,
     gap_rule: str | None = None,
-) -> AnswerFn:
+) -> LiveAnswer:
     """Session C's pipeline on live services (vedic.api.wiring), built once, at the first
     question. Session B's search reads its settings from config/pipeline.yaml only, so another
     settings file is refused until B's build takes one. `support_check=False` gives check-v0's
@@ -181,24 +249,21 @@ def live_answer(
     from vedic.api import wiring  # builds session B's search: only when a live run starts
 
     chosen = wiring.scope_from(scope)
-    built: list[wiring.LivePipeline] = []
 
-    async def answer(question: str, request_id: str) -> AsyncIterator[Any]:
-        if not built:
-            built.append(
-                await wiring.live_pipeline(
-                    chosen,
-                    support_check=support_check,
-                    family=family,
-                    attribution=attribution,
-                    pool=pool,
-                    gap_rule=gap_rule,
-                )
-            )
-        async for event in built[0](question, request_id, ()):
-            yield event
+    async def build() -> tuple[Any, list[str] | None]:
+        seen: dict[str, list[str] | None] = {}
+        pipeline = await wiring.live_pipeline(
+            chosen,
+            support_check=support_check,
+            family=family,
+            attribution=attribution,
+            pool=pool,
+            gap_rule=gap_rule,
+            on_services=lambda services: seen.update(arms=arms_of(services)),
+        )
+        return pipeline, seen.get("arms")
 
-    return answer
+    return LiveAnswer(build)
 
 
 class Answered(BaseModel):
@@ -267,6 +332,8 @@ async def run_question(question: SetQuestion, answer: AnswerFn, run_id: str) -> 
         stage_ms=data.get("stage_ms", {}),
         dropped=data.get("dropped", {}),
         gap_reported=data.get("gap_reported"),
+        pool_arms=data.get("pool_arms", {}),
+        selected_arms=data.get("selected_arms", {}),
         # The call log's sum covers every call; the record's covers session C's calls only.
         cost_usd=max(logged, float(data.get("cost_usd", 0.0))),
         error=data.get("error") if record is not None else "no_record",
@@ -287,27 +354,57 @@ async def run_set(
     *,
     run_id: str,
     folder: Path,
-    should_stop: Callable[[], bool] | None = None,
+    should_stop: Callable[[Sequence[Trace]], bool] | None = None,
+    done: Sequence[Trace] = (),
 ) -> list[Trace]:
     """One question at a time, in order. Each trace (numbers and IDs) and each answer (with
     its text, for the judge) is written as soon as it is done. `should_stop` is asked before
-    each question, so a run stops before the question that could take it past its ceiling."""
+    each question with the traces of this call so far, so a run stops before the question
+    that could take it past its ceiling, counting only its own calls. With `done`, a stopped
+    run goes on: its questions are skipped and the new ones are added to its files.
+
+    The answer line is written before the trace line, so every trace has its answer. On going
+    on, both files are first cut back to exactly the done questions: a question that a stop
+    cut off mid-flight left no trace, and it runs again without a second answer line."""
     folder.mkdir(parents=True, exist_ok=True)
+    skip = {trace.qid for trace in done}
+    if done:
+        _keep_only(folder, done)
     traces: list[Trace] = []
+    how = "a" if done else "w"
     with (
-        (folder / "traces.jsonl").open("w", encoding="utf-8") as trace_file,
-        (folder / "answers.jsonl").open("w", encoding="utf-8") as answer_file,
+        (folder / "traces.jsonl").open(how, encoding="utf-8") as trace_file,
+        (folder / "answers.jsonl").open(how, encoding="utf-8") as answer_file,
     ):
         for question in questions:
-            if should_stop is not None and should_stop():
+            if question.qid in skip:
+                continue
+            if should_stop is not None and should_stop(traces):
                 break
             outcome = await run_question(question, answer, run_id)
-            trace_file.write(outcome.trace.model_dump_json() + "\n")
             answer_file.write(outcome.answered.model_dump_json() + "\n")
-            trace_file.flush()
             answer_file.flush()
+            trace_file.write(outcome.trace.model_dump_json() + "\n")
+            trace_file.flush()
             traces.append(outcome.trace)
-    return traces
+    return [*done, *traces]
+
+
+def _keep_only(folder: Path, done: Sequence[Trace]) -> None:
+    """Rewrite a run's two files with the done questions only, each answer once."""
+    keep = {trace.qid for trace in done}
+    answers: dict[str, str] = {}
+    path = folder / "answers.jsonl"
+    if path.is_file():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                qid = Answered.model_validate_json(line).qid
+                if qid in keep:
+                    answers.setdefault(qid, line)
+    lines = [answers[t.qid] for t in done if t.qid in answers]
+    path.write_text("".join(line + "\n" for line in lines), encoding="utf-8")
+    traces = "".join(trace.model_dump_json() + "\n" for trace in done)
+    (folder / "traces.jsonl").write_text(traces, encoding="utf-8")
 
 
 def load_answers(run_id: str, base: Path | None = None) -> list[Answered]:
@@ -349,6 +446,38 @@ def library_lookup(ids: Sequence[str], *, engine: sa.Engine | None = None) -> di
             for passage_id, mantra, record in rows:
                 found[passage_id] = Ranked(mantra_id=mantra, record_id=record)
     return found
+
+
+def twin_works(pairs: Iterable[tuple[str, str | None]]) -> dict[str, set[str]]:
+    """work -> its twin works, either way, from (work_id, twin_work_id) rows."""
+    twins: dict[str, set[str]] = defaultdict(set)
+    for work, twin in pairs:
+        if twin:
+            twins[work].add(twin)
+            twins[twin].add(work)
+    return twins
+
+
+def with_twin_works(
+    questions: Sequence[SetQuestion], twins: Mapping[str, set[str]]
+) -> list[SetQuestion]:
+    """Each question that names its works gets their twin works (#148)."""
+    out: list[SetQuestion] = []
+    for q in questions:
+        if isinstance(q, HumanQuestion) and q.work_ids:
+            kin = sorted({t for w in q.work_ids for t in twins.get(w, set())} - set(q.work_ids))
+            q = q.model_copy(update={"twin_work_ids": tuple(kin)})
+        out.append(q)
+    return out
+
+
+def library_twin_works(engine: sa.Engine | None = None) -> dict[str, set[str]]:
+    """Session A's works.twin_work_id, read only."""
+    from vedic.db.lib_tables import works
+
+    with (engine or get_engine()).connect() as conn:
+        rows = conn.execute(sa.select(works.c.work_id, works.c.twin_work_id)).all()
+    return twin_works((work, twin) for work, twin in rows)
 
 
 def same_text_for(questions: Sequence[SetQuestion]) -> dict[str, list[str]]:
@@ -410,16 +539,18 @@ def question_hits(
             else None
         )
         records = question.expected_records()  # empty unless the set names the works
-        in_pool = in_selected = None
+        in_pool = in_selected = or_twin = None
         if records and counts_for_search(question):
+            picked = [found[p].record_id for p in trace.selected_ids if p in found]
             in_pool = any(found[p].record_id in records for p in trace.candidate_ids if p in found)
-            in_selected = any(
-                found[p].record_id in records for p in trace.selected_ids if p in found
-            )
+            in_selected = any(record in records for record in picked)
+            kin = records | question.twin_records()
+            or_twin = any(record in kin for record in picked)
         return {
             "mantra_recall_10": recall,
             "record_in_pool": in_pool,
             "record_in_selected": in_selected,
+            "record_or_twin_in_selected": or_twin,
             **answer,
         }
     if not counts_for_search(question):
@@ -432,6 +563,7 @@ def question_hits(
         "record_in_pool": first_rank(question, pool, "record", twins, len(pool)) is not None,
         "record_in_selected": first_rank(question, chosen, "record", twins, len(chosen))
         is not None,
+        "record_or_twin_in_selected": None,
         **answer,
     }
 

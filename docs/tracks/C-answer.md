@@ -72,7 +72,7 @@ Added by `PHASE-START 3` from the tab `Brain`, after the lead's decision on the 
 
 Added by the tab `Brain` after PHASE-DONE 3, inside session C's own files, until the lead decides on more.
 
-- [x] **C4.1 Time to the first sentence on the normal path.** The target is 6 seconds; the live runs gave 8.8 s on the full library and 6.9 s on mini. Measure each stage on about ten single questions, write the numbers in one file in `docs/experiments`, and make the changes the numbers support, each with before and after. Every shown sentence still passes its checks.
+- [ ] **C4.1 Time to the first sentence on the normal path.** The target is 6 seconds; the live runs gave 8.8 s on the full library and 6.9 s on mini. Measure each stage on about ten single questions, write the numbers in one file in `docs/experiments`, and make the changes the numbers support, each with before and after. Every shown sentence still passes its checks.
 - [ ] **C4.2 Fixes from D's judged runs.** The misses that D labels as faults of the answer path, in ranked order, each fix with a test.
 - [ ] **C4.3 The deep path's done line** (theme questions inside 40 seconds) on the theme questions D can run before the scholars' set arrives: a small run, asked of D.
 
@@ -478,4 +478,26 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - A long reply streams only above 16,000 tokens, so the answer path is unchanged, and a cut-off is still counted and raised.
   - A note for D: a long stream that breaks halfway may be retried with lost usage.
   - The budget gate refused C's first post, a here-document whose text named the eval command. C wrote the body with the file tool and posted it by file (WORKFLOW 11); no paid command ran.
+- **#143 cross-checked:** OK. C read the provider's pages itself: the cache multipliers stack with the batch discount, so the ledger now counts what is billed. Note: the 1-hour cache for batches with shared context, D's call from the cards pilot.
+- **A fault of C's own, found on B's request after #141's weights (#144): the live service never had a dense arm.**
+  - `build_services` called `build_search(scope)` with neither `dense=True` nor a Qdrant client, so every live run on this laptop until now was keywords only, on mini too. That includes D's attribution runs, pool runs and twin runs.
+  - The mini library's vectors are in this laptop's Qdrant. The full library has none yet (D-28, on the server).
+  - With #141's weights (kw_passage 0.25, kw_roman 1.0) and no dense arm, `kw_roman` decided the pool, and English questions were declined. On full, "Why is Agni called a priest?" and "What is rita in the Vedas?" both drew pools of 80 out of 80 from `kw_roman`.
+  - **Fixed:** `build_services` now passes a Qdrant client and `dense=True` when `config/pipeline.yaml` enables `dense_passage`, and keeps B's wired arms on `Services.arms` (D's ask), so every run can show them.
+  - Live on mini, the three test questions now draw pools of 61 to 75 dense passages and all answer.
+  - Full stays keyword-only until its vectors exist, and B is asked on #144 for weights that hold without the dense arm.
+  - 4 tests.
+- **The attribution measure (#116) ran keyword-only.** Its comparison between settings stands, since the pipeline was the same for all three, but its absolute numbers will move with the dense arm.
+- **Held by a test (Brain's ask):** B's real build, with every store present (faked), must wire exactly the arms `config/pipeline.yaml` enables. It is strict on purpose: an enabled arm that is not wired fails the test instead of passing unseen.
+- **C4.1 reopened:** its times were measured keyword-only. The note is in `docs/experiments/first-sentence-time.md`. The ten questions are measured again on mini with the dense arm after D's reruns.
+- **The selector on `sanskrit100` with the dense arm** (D's run `s100-dense`, read from its traces, no cost). Brain passed on record among the selected 0.444, against 0.978 in the pool.
+  - Of the 38 questions with a selection, the selector kept the expected Sanskrit commentary in 20, its Hindi twin on the same mantra in 13, another commentary on the mantra in 3, and another mantra only in 2.
+  - So 33 of 38 have the right mantra and the same commentator. Told B on #148, with a suggestion: count the twin as a hit, or report both.
+  - An idea for later, not built: a family scope `record_and_twin`, so the writer reads the original beside its translation. It needs a measure first.
+- **#145 is on `main`:** `fusion.without_dense`, so a pipeline with no vector collection (full, for now) uses the weights measured without vectors. #144 is answered.
+- **#151 cross-checked:** OK. `--left-out` is the only way past a missing arm, and a resume pays for no finished question twice. Two edge cases for D.
+- **From D's cross-check of c31f036:**
+  - **Qdrant down while the service is built no longer stops the API.** `ApiException` (Qdrant's base error, raised for "unreachable" too) is caught, `dense_unavailable` is logged with the error's type, the client is closed, and the service starts on the exact and keyword arms, on B's `without_dense` weights. A measured run still refuses, because `Services.arms` lacks the enabled arm. The client otherwise lives as long as the service.
+  - **The record says which arms answered:** `pool_arms` and `selected_arms` (arm to passages, in the pool and among those kept), on the normal, deep and passages-only paths, so D's runner can count questions that fell back.
+  - 3 tests.
 

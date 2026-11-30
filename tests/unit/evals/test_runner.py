@@ -188,7 +188,7 @@ async def test_a_run_writes_each_trace_and_stops_when_asked(tmp_path: Path) -> N
     plan = {q.question: ((), {"decision": Decision.DECLINED}) for q in questions}
     asked: list[int] = []
 
-    def stop() -> bool:  # asked before each question: the third is never started
+    def stop(made: object) -> bool:  # asked before each question: the third never starts
         asked.append(1)
         return len(asked) == 3
 
@@ -198,6 +198,23 @@ async def test_a_run_writes_each_trace_and_stops_when_asked(tmp_path: Path) -> N
     assert [t.qid for t in traces] == ["q0", "q1"]
     assert runner.load_traces("run1", tmp_path) == traces
     assert [a.qid for a in runner.load_answers("run1", tmp_path)] == ["q0", "q1"]
+    # a stop cut q2 off after its answer line: on going on, that line goes, and q2 runs once
+    with (tmp_path / "run1" / "answers.jsonl").open("a", encoding="utf-8") as handle:
+        handle.write('{"qid": "q2", "request_id": "r", "decision": "declined"}\n')
+    more = await runner.run_set(
+        questions, fake_answer(plan), run_id="run1", folder=tmp_path / "run1", done=traces
+    )
+    assert [t.qid for t in more] == ["q0", "q1", "q2"]
+    assert [t.qid for t in runner.load_traces("run1", tmp_path)] == ["q0", "q1", "q2"]
+    assert [a.qid for a in runner.load_answers("run1", tmp_path)] == ["q0", "q1", "q2"]
+
+
+def test_the_arms_config_enables_are_missing_when_not_wired() -> None:
+    config = {"arms": {"a": {"enabled": True}, "b": {"enabled": True}, "c": {"enabled": False}}}
+    assert runner.enabled_arms(config) == ["a", "b"]
+    assert runner.arms_missing(["a", "b"], ["a"]) == ["b"]
+    assert runner.arms_missing(["a", "b"], ["a", "b", "x"]) == []
+    assert runner.arms_missing(["a", "b"], None) == ["a", "b"]  # services that report none
 
 
 def test_the_live_pipeline_takes_only_the_settings_session_b_reads(tmp_path: Path) -> None:
@@ -223,6 +240,7 @@ async def test_the_live_pipeline_is_built_once_for_a_whole_run(
         attribution: str | None = None,
         pool: dict[str, int | bool] | None = None,
         gap_rule: str | None = None,
+        on_services: Any = None,
     ) -> Any:
         built.append(scope)
         fake = fake_answer(plan)
@@ -473,3 +491,33 @@ def test_a_group_too_small_for_its_share_is_refused() -> None:
 def test_the_committed_smoke_set_is_the_pick_from_regression360() -> None:
     committed = load_questions(SMOKE_FILE)
     assert [q.qid for q in committed] == [q.qid for q in pick_smoke(load_questions(MAPPED_FILE))]
+
+
+def test_a_run_records_the_arms_session_c_s_services_report() -> None:
+    from types import SimpleNamespace
+
+    wired = SimpleNamespace(arms=("exact_mantra", "kw_passage", "dense_passage"))
+    assert runner.arms_of(wired) == ["exact_mantra", "kw_passage", "dense_passage"]
+    assert runner.arms_of(SimpleNamespace()) is None  # services that report no arms
+    assert runner.arms_of(SimpleNamespace(arms=())) is None
+
+
+def test_an_arm_that_gave_a_searched_question_nothing_is_counted() -> None:
+    def made(qid: str, pool: dict[str, int], ids: tuple[str, ...] = ("p1",)) -> runner.Trace:
+        return runner.Trace(
+            qid=qid,
+            group="g",
+            request_id=f"r-{qid}",
+            decision="answered",
+            candidate_ids=ids,
+            pool_arms=pool,
+        )
+
+    traces = [
+        made("q1", {"kw_passage": 3, "dense_passage": 5}),
+        made("q2", {"kw_passage": 8}),  # the dense arm failed for this question
+        made("q3", {}, ()),  # no search at all: not counted
+        made("q4", {}),  # a trace from before the record had arms: not counted
+    ]
+    gaps = runner.arm_gaps(traces, ["kw_passage", "dense_passage"])
+    assert gaps == {"kw_passage": 0, "dense_passage": 1}

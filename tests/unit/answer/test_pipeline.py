@@ -691,3 +691,23 @@ async def test_with_the_strict_gap_rule_the_writer_is_asked_with_its_own_prompt(
     record = events[-1].record
     assert record is not None and record.error is None
     assert record.sentences_written == 2
+
+
+async def test_the_record_says_which_search_arms_found_the_pool_and_the_kept_passages(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class ArmRetriever:
+        async def retrieve(self, understanding: Understanding) -> list[Candidate]:
+            return [
+                Candidate(passage=P1, fused_score=1.0, arms=["dense_passage", "kw_passage"]),
+                Candidate(passage=P2, fused_score=0.5, arms=["kw_passage"]),
+                Candidate(passage=P3, fused_score=0.3, arms=["dense_passage"]),
+            ]
+
+    replay(tmp_path, monkeypatch, segments=GOOD)
+    svc = dataclasses.replace(services(), retriever=ArmRetriever())
+    events = await run(QUESTION, svc)
+    record = events[-1].record
+    assert record is not None
+    assert record.pool_arms == {"dense_passage": 2, "kw_passage": 2}
+    assert record.selected_arms == {"dense_passage": 1, "kw_passage": 2}  # p1 and p2 kept
