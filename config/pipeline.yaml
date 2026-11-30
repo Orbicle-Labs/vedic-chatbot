@@ -27,7 +27,7 @@ arms:
   # Phase 1 baseline
   exact_mantra: { enabled: true, weight: 2.0, k: 10 }
   kw_passage: { enabled: true, weight: 0.25, k: 50 } # E8 interim (#133): 1.0 cost English 0.17
-  dense_passage: { enabled: true, weight: 2.0, k: 50 } # E8 interim (#133)
+  dense_passage: { enabled: true, weight: 2.0, k: 50, forms: typed } # E8 (#133); typed: #158
   # Phase 2, each switched on only after it beats the baseline
   dense_question: { enabled: false, weight: 1.0, k: 50 } # question-and-answer sets
   dense_card: { enabled: false, weight: 1.0, k: 30 } # study cards

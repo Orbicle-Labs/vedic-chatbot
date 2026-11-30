@@ -29,4 +29,10 @@ def test_the_unused_whole_record_setting_is_gone() -> None:
 
 def test_every_arm_has_a_switch_a_weight_and_a_k() -> None:
     for name, spec in load_config("pipeline")["arms"].items():
-        assert set(spec) == {"enabled", "weight", "k"}, name
+        extra = {"forms"} if name == "dense_passage" else set()  # #158: all or typed
+        assert {"enabled", "weight", "k"} <= set(spec) <= {"enabled", "weight", "k", *extra}, name
+
+
+def test_the_dense_arm_runs_on_all_forms_or_on_the_typed_question() -> None:
+    spec = load_config("pipeline")["arms"]["dense_passage"]
+    assert spec.get("forms", "all") in ("all", "typed")
