@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from vedic.answer.deep_writer import prompt_for as deep_prompt_for
 from vedic.answer.writer import (
     PROMPT,
     ROLE,
@@ -13,6 +14,7 @@ from vedic.answer.writer import (
     WriterEvent,
     blocks_text,
     documents_for,
+    prompt_for,
     split_sentences,
     user_message,
     write,
@@ -221,3 +223,41 @@ def test_a_short_veda_reference_stays_inside_its_sentence() -> None:
     # "ऋ. 1.1.1" is how commentaries write a reference; its full stop ends no block.
     text = "इसका प्रमाण ऋ. 1.1.1 में है। Compare RV. 1.1.2 here."
     assert split_sentences(text) == ("इसका प्रमाण ऋ. 1.1.1 में है। ", "Compare RV. 1.1.2 here.")
+
+
+# C4.2: the prompt for each setting of attribution and gap_rule, and that each file exists.
+
+ROOT = Path(__file__).resolve().parents[3]
+
+
+@pytest.mark.parametrize(
+    ("naming", "strict", "version"),
+    [(False, False, 2), (True, False, 3), (False, True, 4), (True, True, 5)],
+)
+def test_the_writer_prompt_follows_the_two_settings(
+    naming: bool, strict: bool, version: int
+) -> None:
+    name, chosen = prompt_for(naming=naming, strict_gap=strict)
+    assert (name, chosen) == ("write_normal", version)
+    assert (ROOT / "prompts" / name / f"v{chosen}.md").exists()
+
+
+@pytest.mark.parametrize(
+    ("naming", "strict", "version"),
+    [(False, False, 1), (True, False, 2), (False, True, 3), (True, True, 4)],
+)
+def test_the_deep_writer_prompt_follows_the_two_settings(
+    naming: bool, strict: bool, version: int
+) -> None:
+    name, chosen = deep_prompt_for(naming=naming, strict_gap=strict)
+    assert (name, chosen) == ("write_deep", version)
+    assert (ROOT / "prompts" / name / f"v{chosen}.md").exists()
+
+
+def test_a_strict_gap_prompt_changes_only_the_gap_rule() -> None:
+    def lines(version: int) -> list[str]:
+        text = (ROOT / "prompts" / "write_normal" / f"v{version}.md").read_text(encoding="utf-8")
+        return text.splitlines()
+
+    changed = [a for a, b in zip(lines(2), lines(4), strict=True) if a != b]
+    assert len(changed) == 1 and "PARTLY_IN_PASSAGES" in changed[0]

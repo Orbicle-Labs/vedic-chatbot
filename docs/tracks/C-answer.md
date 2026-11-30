@@ -465,4 +465,8 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - Short forms of a reference ("ऋ. 1.1.1", "यजु. 40.1", "RV. 1.1.1", "मं. 1 सू. 1") no longer end a sentence or a block before the number.
   - 2 tests.
 - **D's be5a5bd** caches a batch-wide shared text with the prompt (C's point on #110). Cross-checked on #120: OK.
+- **The gap fix built behind `Services.gap_rule`, off by default** ("any" is as measured). It is not measured yet, so the attribution measure stays clean.
+  - With "missing_only", the writers report a gap only for a part that no document covers: `write_normal` v4 (from v2) and v5 (from v3), `write_deep` v3 (from v1) and v4 (from v2). Each is its base plus one changed rule; `prompt_for` in each writer picks the version from the two settings.
+  - It is to be measured with D's 80 questions after the lead's word on #116. Expected: fewer partial answers that the judge finds complete (18 of 33 in "off"). 11 tests.
+- **Twins after `add_twins` (#122), five live questions on full:** twins take up to 36 of the pool's 80 places for a Devanagari question, and the selector picked none. Told B on #129, for its test E4.
 

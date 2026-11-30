@@ -36,8 +36,7 @@ from vedic.answer.deep import (
     renumbered,
     write_parts,
 )
-from vedic.answer.deep_writer import PROMPT as DEEP_PROMPT
-from vedic.answer.deep_writer import PROMPT_NAMING as DEEP_NAMING
+from vedic.answer.deep_writer import prompt_for as deep_prompt_for
 from vedic.answer.family import DEFAULT_SETTINGS, with_family
 from vedic.answer.language import reply_language, small_talk, talk_language
 from vedic.answer.lists import ListFinder, Listing, ShownList, list_text, no_lists, shown_list
@@ -53,9 +52,8 @@ from vedic.answer.references import (
 from vedic.answer.replies import FixedKind, fixed_reply
 from vedic.answer.support import Supported, check_support, support_counts
 from vedic.answer.understand import ReferenceFinder, Turn, no_references, understand
-from vedic.answer.writer import PROMPT as WRITE_PROMPT
-from vedic.answer.writer import PROMPT_NAMING as WRITE_NAMING
 from vedic.answer.writer import documents_for, write
+from vedic.answer.writer import prompt_for as write_prompt_for
 from vedic.contracts.interfaces import Retriever, Selector
 from vedic.contracts.models import (
     Answer,
@@ -101,6 +99,10 @@ class Services:
     # sentence that points back (he, there, this commentary) but cites a source the sentence
     # before did not. name_and_check: the writers name a new source too, and code checks.
     attribution: Attribution = "off"
+    # C4.2: when the writer may report a gap. any: as measured (v2). missing_only: only when
+    # a part the question asks for is covered by no document (the judge found the writer
+    # reports gaps in answers that are complete). Off by default until measured.
+    gap_rule: GapRule = "any"
 
 
 def _list_fields(listing: Listing | None) -> dict[str, object]:
@@ -128,6 +130,7 @@ class Part(BaseModel):
 # The service's operating modes (ARCHITECTURE 11 and 13), as in config/app.yaml.
 Mode = Literal["normal", "approved_only", "passages_only", "off"]
 Attribution = Literal["off", "check", "name_and_check"]
+GapRule = Literal["any", "missing_only"]
 PASSAGES_SHOWN = 8  # passages_only: as many as the selector would keep
 
 
@@ -615,7 +618,7 @@ async def _answer(
         return out
 
     naming = services.attribution == "name_and_check"
-    writer_prompt = WRITE_NAMING if naming else WRITE_PROMPT
+    writer_prompt = write_prompt_for(naming=naming, strict_gap=services.gap_rule == "missing_only")
     yield run.stage("write", "start")
     try:
         try:
@@ -728,7 +731,10 @@ async def _deep(
     works = dict(services.works(sorted({p.work_id for p in read})))
     titles = document_titles(read, works)
     yield run.stage("write", "start")
-    deep_prompt = DEEP_NAMING if services.attribution == "name_and_check" else DEEP_PROMPT
+    deep_prompt = deep_prompt_for(
+        naming=services.attribution == "name_and_check",
+        strict_gap=services.gap_rule == "missing_only",
+    )
     written = await write_parts(
         u.standalone_question,
         parts,
