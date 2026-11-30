@@ -59,6 +59,7 @@ app = typer.Typer(no_args_is_help=True)
 SANSKRIT_FILE = MAPPED_FILE.parent / "sanskrit100.jsonl"  # questions only, no library text
 SETS = {"smoke": SMOKE_FILE, "regression360": MAPPED_FILE, "sanskrit100": SANSKRIT_FILE}
 PIPELINE_CONFIG = CONFIG_DIR / "pipeline.yaml"
+PROMPTS_DIR = CONFIG_DIR.parent / "prompts"
 # Ceilings per question, from the first live smoke run on the mini library (30 Nov): a
 # normal question cost $0.012 with every call, a theme question on the deep path about
 # $0.17, and about one question in four was a theme. A run also stops itself before the
@@ -342,6 +343,12 @@ def run(
         str,
         typer.Option(help="Session C's selector doubt: decline or write. Empty: C's default."),
     ] = "",
+    select_prompt: Annotated[
+        int,
+        typer.Option(
+            min=0, help="Session B's select prompt version for this run (#174). 0: as set."
+        ),
+    ] = 0,
     left_out: Annotated[
         list[str] | None,
         typer.Option(
@@ -368,6 +375,8 @@ def run(
         refuse(f"--gap-rule must be one of {', '.join(wiring_gap_rules())}")
     if selector_doubt and selector_doubt not in wiring_selector_doubts():
         refuse(f"--selector-doubt must be one of {', '.join(wiring_selector_doubts())}")
+    if select_prompt and not (PROMPTS_DIR / "select" / f"v{select_prompt}.md").is_file():
+        refuse(f"there is no prompt select/v{select_prompt}.md")
     pool_changes: dict[str, int | bool] = {}
     if pool:
         pool_changes["max_passages"] = pool
@@ -413,6 +422,7 @@ def run(
                 pool=pool_changes or None,
                 gap_rule=gap_rule or None,
                 selector_doubt=selector_doubt or None,
+                select_prompt=select_prompt or None,
             )
         except (runner.NotReady, ValueError) as error:
             typer.echo(f"Not started: {error}.")
@@ -455,6 +465,7 @@ def run(
             pool=pool_changes,
             gap_rule=gap_rule or None,
             selector_doubt=selector_doubt or None,
+            select_prompt=select_prompt or None,
             mode=mode,
             started=started.isoformat(),
             git=version["git"],
