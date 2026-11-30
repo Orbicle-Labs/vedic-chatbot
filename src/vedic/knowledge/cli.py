@@ -313,11 +313,15 @@ def cards(
     except FileNotFoundError as error:
         typer.echo(f"Refused: {error}.")
         raise typer.Exit(2) from error
-    topics_text = card_rules.topic_lines(topic_list)
+    shared = card_rules.shared_text(card_rules.topic_lines(topic_list))
+    shared_sha = content_hash(shared)
     topic_ids = frozenset(tid for tid, _, _ in topic_list)
     book = model_book()
     spec = book.role(card_rules.ROLE)
     model = book.claude_model(spec)
+    if model.usd_cache_write is None or model.usd_cache_read is None:
+        typer.echo(f"Refused: config/models.yaml gives {model.id} no cache prices.")
+        raise typer.Exit(2)
     prompt = load_prompt(card_rules.PROMPT)
     root = cards_run.store_dir()
     with get_engine().connect() as conn:
@@ -334,7 +338,7 @@ def cards(
     done = sets_run.done_keys(root)
     todo = {}
     for mantra in mantras:
-        key = card_rules.item_key(mantra, prompt.sha, model.id, topics_version)
+        key = card_rules.item_key(mantra, prompt.sha, model.id, shared_sha)
         if key not in done and key not in waiting:
             todo[key] = mantra
     typer.echo(
@@ -343,15 +347,19 @@ def cards(
     )
     est = card_rules.estimate(
         list(todo.values()),
-        fixed_chars=len(prompt.text) + len(topics_text),
+        fixed_chars=len(prompt.text) + len(shared),
         usd_in=model.usd_in,
         usd_out=model.usd_out,
+        usd_cache_write=model.usd_cache_write,
+        usd_cache_read=model.usd_cache_read,
         batch_discount=book.batch_discount,
         max_tokens=spec.max_tokens or 0,
     )
     typer.echo(
         f"Items: {est.items:,}. Tokens: about {est.input_tokens:,} in and {est.output_tokens:,} "
-        f"out. If every reply used max_tokens: at most ${est.usd_worst:.2f}."
+        f"out. The estimate takes {card_rules.CACHE_HIT:.0%} of the requests as cache reads; "
+        f"with none: ${est.usd_no_cache:.2f}. If every reply used max_tokens: at most "
+        f"${est.usd_worst:.2f}."
     )
     if todo and not may_spend(est.usd, max_usd):
         return
@@ -361,11 +369,15 @@ def cards(
     pending = list(todo.items())
     for start in range(0, len(pending), batch_items):
         part = pending[start : start + batch_items]
-        items = [
-            BatchItem(key=key, user=card_rules.user_message(m, topics_text)) for key, m in part
-        ]
+        items = [BatchItem(key=key, user=card_rules.user_message(m)) for key, m in part]
         job = asyncio.run(
-            submit_batch(card_rules.ROLE, card_rules.PROMPT, items, schema=card_rules.CardOutput)
+            submit_batch(
+                card_rules.ROLE,
+                card_rules.PROMPT,
+                items,
+                schema=card_rules.CardOutput,
+                shared=shared,
+            )
         )
         jobs.append({"job_id": job.job_id, "keys": {key: m.mantra_id for key, m in part}})
         sets_run.save_job_keys({j["job_id"]: j["keys"] for j in jobs}, root)

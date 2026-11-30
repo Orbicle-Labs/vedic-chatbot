@@ -1,5 +1,5 @@
-"""The --max-usd contract of `vedic gen sets` (CLAUDE.md rule 4). No database and no paid call:
-the passage reads and the batch calls are replaced."""
+"""The --max-usd contract of `vedic gen sets` (CLAUDE.md rule 4), and what `vedic gen cards`
+sends. No database and no paid call: the reads and the batch calls are replaced."""
 
 from __future__ import annotations
 
@@ -10,7 +10,8 @@ from typing import Any
 import pytest
 from typer.testing import CliRunner
 
-from vedic.knowledge import cli, sets_run
+from vedic.knowledge import cards_run, cli, sets_run
+from vedic.knowledge.cards import CardPassage, MantraForCard
 from vedic.knowledge.sets import PassageForSets, item_key
 
 PASSAGES = [
@@ -140,3 +141,39 @@ def test_the_mini_scope_reaches_the_passage_read(monkeypatch: pytest.MonkeyPatch
     result = _run("--max-usd", "0", "--pilot", "0", "--scope", "mini")
     assert result.exit_code == 0, result.output
     assert scopes == ["mini"] and "Items: 1" in result.output
+
+
+def test_cards_send_the_topic_list_as_shared_text_and_each_mantra_on_its_own(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Any
+) -> None:
+    # #121: the gateway caches the shared text with the prompt file, so the topic list is not
+    # paid in full in every request.
+    mantra = MantraForCard(
+        mantra_id="rig/1/1/1",
+        mantra_text="कखगा चछजा",
+        pada="कखगा । चछजा ॥",
+        deity="",
+        seer="",
+        metre="",
+        passages=(CardPassage("a" * 20, "River Notes English", "en", "The river runs."),),
+    )
+    monkeypatch.setattr(cards_run, "load_topics", lambda version: [("t001", "Water", "जल")])
+    monkeypatch.setattr(cards_run, "mantra_ids", lambda conn, scope="full": [mantra.mantra_id])
+    monkeypatch.setattr(cards_run, "load_mantras", lambda conn, ids: [mantra])
+    monkeypatch.setattr(cards_run, "store_dir", lambda: tmp_path)
+    monkeypatch.setattr(sets_run, "save_job_keys", lambda jobs, root=None: None)
+    sent: list[tuple[Any, str]] = []
+
+    class _Job:
+        job_id = "msgbatch_test"
+
+    async def submit(role: str, prompt: Any, items: Any, **kwargs: Any) -> _Job:
+        sent.append((items, kwargs.get("shared", "")))
+        return _Job()
+
+    monkeypatch.setattr(cli, "submit_batch", submit)
+    result = CliRunner().invoke(cli.app, ["cards", "--max-usd", "5", "--pilot", "1"])
+    assert result.exit_code == 0, result.output
+    [(items, shared)] = sent
+    assert shared == "TOPICS\nt001\tWater\tजल"
+    assert items[0].user.startswith("MANTRA\n") and "t001" not in items[0].user

@@ -9,6 +9,7 @@ from dataclasses import replace
 import pytest
 
 from vedic.contracts.models import Hit, Passage, QuestionForms, Route, Understanding
+from vedic.core.config import load_config
 from vedic.search.retriever import PipelineRetriever, RetrieverSettings
 
 
@@ -287,3 +288,41 @@ def test_twins_and_groups_stop_at_the_pool_limit() -> None:
     kw = FakeArm("kw_passage", [("rig/1/1/1", "m1-hi-2", 1), ("rig/1/1/3", "m3-hi-1", 2)])
     pool, _ = pool_with([kw], small)
     assert [c.reason for c in pool] == ["hit", "hit"]
+
+
+# ---------------------------------------------------------------- caps on the twins (#129)
+
+MORE_TWIN = passage("m1-sa-2", "rig/1/1/1", "sa", "WorkC")  # a second passage of the twin work
+
+
+def pool_with_more(settings: RetrieverSettings) -> list:  # type: ignore[type-arg]
+    store = MemoryStore([*PASSAGES, MORE_TWIN])
+    kw = FakeArm("kw_passage", [("rig/1/1/1", "m1-hi-2", 1)])
+    retriever = PipelineRetriever([kw], store, settings)  # type: ignore[list-item]
+    return asyncio.run(retriever.retrieve(QUESTION))
+
+
+def test_without_a_cap_every_twin_passage_of_a_hit_comes_in() -> None:
+    reasons = [(c.passage.passage_id, c.reason) for c in pool_with_more(TWINS_ON)]
+    assert reasons[1:3] == [("m1-sa-1", "twin"), ("m1-sa-2", "twin")]
+
+
+def test_twins_per_hit_keeps_only_the_first_twin_passages_of_each_hit() -> None:
+    pool = pool_with_more(replace(TWINS_ON, twins_per_hit=1))
+    twins = [c.passage.passage_id for c in pool if c.reason == "twin"]
+    assert twins == ["m1-sa-1"]
+    assert "m1-sa-2" in {c.passage.passage_id for c in pool}  # it may still come as same_mantra
+
+
+def test_max_twins_caps_the_twins_in_the_whole_pool() -> None:
+    pool = pool_with_more(replace(TWINS_ON, max_twins=0))
+    assert [c for c in pool if c.reason == "twin"] == []
+
+
+def test_the_caps_are_read_from_the_pipeline_and_a_negative_one_is_refused() -> None:
+    settings = RetrieverSettings.from_pipeline()
+    assert (settings.twins_per_hit, settings.max_twins) == (1, None)  # E4 part 2
+    config = load_config("pipeline")
+    config["pool"]["max_twins"] = -1
+    with pytest.raises(ValueError, match="cannot be negative"):
+        RetrieverSettings.from_pipeline(config)
