@@ -147,5 +147,54 @@ Write each paid command alone on its line, with its ceiling once. In a phase, th
 
 - **Session A:** rebuilding the library from the Excel files, and the sets, cards and topics.
 - **Session B:** rebuilding the indexes and the embeddings.
-- **Session C:** the pipeline's settings (`attribution`, `gap_rule`, `selector_doubt`), and asking one question with `vedic answer`.
+- **Session C:** done, in section 12.
 - **Session X:** building and serving the web page, and the review screen.
+
+## 12. The answer pipeline (session C)
+
+**Ask one question from the terminal.**
+- `uv run vedic answer ask "<question>"` runs one question through the live pipeline, as the API does.
+- It prints the reply as the page shows it, then the decision, one line of numbers (route, language, calls, cost, and sentences shown of those written), and the cost of every call the question made, the selector's included.
+- It costs about 2 US cents, or about 17 cents for a theme question, which takes the deep path. Postgres and Qdrant must be running (section 2).
+- **Like the API, it writes the question's audit row** (section 7), with a request ID that begins `cli-` and the session `cli`, so these rows can be told apart from visitors' questions.
+- **It does not use the committee's approved answers.** A question that has one gets a fresh answer here.
+
+| Option | What it does |
+|---|---|
+| `--scope mini` or `full` | The library to search. `mini` if left out |
+| `--detailed` | The page's "detailed answer" button: a specific question takes the deep path |
+| `--mode` | `normal` if left out, or another mode of section 3, for this question only |
+| `--attribution`, `--gap-rule`, `--selector-doubt` | Try another value of a setting below, for this question only |
+| `--record` | Also print the ask record: the question, IDs and numbers, never library text |
+
+**The settings.**
+- They live in `Services` in `src/vedic/answer/pipeline.py`. Changing a default is a code change by session C, with tests, after session D's judged run has measured it.
+- Other settings that change answers are in config files, each changed with the other developer's approval: the model roles in `config/models.yaml` (session D), and the reading of whole records and the deep path's limits in `config/pipeline.yaml` (session B).
+
+| Setting | Default | The other values |
+|---|---|---|
+| `attribution` | `check`: a sentence that points back ("he", "there", "this commentary") while citing another commentator than the sentence before is not shown (D-65) | `off`. `name_and_check`: the writer is also asked to name every new commentator |
+| `gap_rule` | `any`: the writer may say the answer is partial whenever it finds a gap | `missing_only`: only when no passage covers a part the question asks for. Being measured on #180 |
+| `selector_doubt` | `decline`: when the selector keeps passages but says they cannot answer, the question is declined | `write`: the answer is written from those passages and is partial at most. Waits for a set of questions the library cannot answer |
+| The deep path | On (`DEEP_PATH_ON` in `src/vedic/answer/services.py`) | Off sends theme questions down the normal path |
+
+**Reading the ask record.** The question log keeps one per question, and `--record` prints it.
+
+| Field | What it says |
+|---|---|
+| `route` | How the question was read: `specific`, `theme`, `reference`, `list`, `clarify`, `out_of_scope` and so on. Empty when an approved answer was served before the question was read (D-64) |
+| `decision` | `answered`, `partial`, `declined`, `approved`, `clarify` or `blocked` |
+| `approved_by` | How an approved answer was found: `exact_before_understand`, `exact` or `match` |
+| `dropped` | The sentences written but not shown, by the check that stopped them: `source` (no citation), `quote` (not word for word), `language`, `uncited_mantra`, `attribution`, `support` |
+| `gap_reported` | The writer said the passages answer only part of the question |
+| `call_ids`, `cost_usd`, `stage_ms` | The model calls, their cost, and the time of each step |
+
+**When answers look wrong.**
+
+| What you see | The likely cause | What to do |
+|---|---|---|
+| Declines for questions the library answers | Search or the selector missed the passage | Session D's `vedic eval misses` on a judged run names the stage. Search and the selector are session B's |
+| Partial answers that look complete | The writer reports gaps too readily | The gap rule's measure, #180 |
+| A sentence gives a view to the wrong commentator | A pointing word the check does not know | Note the request ID. Session C adds the word, with a test |
+| `support_not_checked` in the log | The support check took more than 4 seconds or failed, so the sentence was shown unchecked (D-57) | Many in a row mean the provider is slow (section 10) |
+| `answer_failed` in the log | An error inside the pipeline. The visitor got the safe reply | The log and the ask record hold the error's kind and the request ID |
