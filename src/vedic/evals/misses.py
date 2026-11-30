@@ -24,8 +24,10 @@ from vedic.evals.runner import Trace
 
 CODE_DECISION = "answered"  # how session C's list and coverage routes end (pipeline.py)
 
+ERROR = "error (the pipeline failed)"
 CODE_ROUTE = "code route (a list or the works on a mantra, for a person)"
 STAGES = (
+    ERROR,
     CODE_ROUTE,
     "search",
     "selector",
@@ -59,6 +61,8 @@ def stage_of(
 ) -> str:
     """The first stage on the answer's path that failed. `deep_read`: for a deep-path
     question, whether the expected record was among what the deep path read or cited."""
+    if trace.error is not None:
+        return ERROR  # whatever search found, the answer never came (C on #199)
     if by_code(trace):
         return CODE_ROUTE  # no search or selector ran: code answered from the tables
     support = int((trace.dropped or {}).get("support", 0))

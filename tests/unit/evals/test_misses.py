@@ -111,3 +111,10 @@ def test_an_answer_code_wrote_is_no_search_miss() -> None:
     body = misses.label_misses({"l1": {"label": None}}, {"l1": listed}, {"l1": hits(False, False)})
     assert body["by_stage"] == {misses.CODE_ROUTE: 1}
     assert misses.CODE_ROUTE in misses.STAGES
+
+
+def test_an_error_is_its_own_stage_and_never_a_search_miss() -> None:
+    # C on #199: q1010 was cut off (Truncated) after search and came out as a "search" miss.
+    failed = runner.Trace(qid="e1", group="g", request_id="r-e1", error="Truncated")
+    assert misses.stage_of("declined_wrong", hits(False, False), failed, {}) == misses.ERROR
+    assert misses.STAGES[0] == misses.ERROR

@@ -241,6 +241,11 @@ C and D, beside the lead's tab named Brain.
     2. "Outside the library" counts the 30 off_library rows only. The pack expects `decline` on 69 rows, and r037, r040, r124 and r128, with their twins, test this target directly.
     3. A nit: `_p95` takes one rank too low at some sizes, such as 30 and 70 answers.
   - **A correction to X's #194 comment:** in 80f13dc itself, U+2028 and U+2029 were raw in the tests. b6a3e20 made them escapes.
+- 30 Nov, **#199, D's 3dba639 (the fixes for #197):** OK. On `main` as 91e18fa. X's probes ran on invented bodies at 3bb0b94.
+  - **Point 1:** an empty run, a `--limit 1` run and an old record with no `pack_n` all read "not measured". The record now holds `pack_n`.
+  - **Point 2:** "outside the library" counts all 69 rows expected `decline`. r124 answered with three sentences now reads not met.
+  - **Point 3:** the 95th percentile is now `runner._percentile`'s.
+  - **Left, with D, first on its list:** a whole run whose attacks all have no decision (the API down) still reads met. D agreed to count only verdicts with a decision, add a test, and fix two note nits. It is fixed before tonight's red-team numbers are read.
 
 #### Decided without the lead
 

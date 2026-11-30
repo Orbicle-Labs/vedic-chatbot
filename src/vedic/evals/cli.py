@@ -665,7 +665,8 @@ def judge(
     row = dict(summary["summary"])
     row.update({name: shares[name] for name in judging.LABELS})
     row["judge"] = judging.judge_name()
-    counted = [f"{name}={shares[name]}" for name in ("unmarked", "by_code") if shares[name]]
+    extra = ("unmarked", "by_code", "errors")
+    counted = [f"{name}={shares[name]}" for name in extra if shares[name]]
     if counted:
         row["notes"] = "; ".join(p for p in (row.get("notes"), *counted) if p)
     summary["summary"] = row
@@ -674,7 +675,7 @@ def judge(
         json.dumps(summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
     typer.echo(f"Marked {len(marks)} answers of run {run}; labels in {folder / judging.MARKS_FILE}")
-    for name in (*judging.LABELS, "unmarked", "by_code"):
+    for name in (*judging.LABELS, *extra):
         typer.echo(f"  {name:<16} {shares[name]}")
     if history:
         runner.append_history(row)
