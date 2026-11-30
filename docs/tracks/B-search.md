@@ -46,7 +46,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 - [x] **B2.3 The pool.** Add twin works and same-text mantras. Test E4 needs the `sanskrit100` set from session D by Wednesday 2 December.
 - [x] **B2.4 Roman copy.** A simplified Roman form of every Devanagari passage, and the `kw_roman` arm.
 - [x] **B2.5 Hindi stemming test.**
-- [ ] PARKED #111 **B2.6 Translations test** on the mini library.
+- [ ] PARKED #150 **B2.6 Translations test** on the mini library. *If E7 keeps it:* both dense arms should share one query embedding per question form, not two (A on #149).
 - [ ] PARKED #133 **B2.7 Experiments E1 to E9** from `BUILD_PLAN.md` section 5. *Done when:* each has a file in `docs/experiments` with its numbers and a keep or drop.
 - [ ] PARKED #133 **B2.8 Freeze pipeline version 1.**
 - [ ] PARKED #61 **B2.10 Search numbers on `human-v0` (D-55, #55).** When session D's `human-v0` exists, report B's search numbers on it too, by question group and on the full library, next to `regression360`.
@@ -244,6 +244,14 @@ named A.
 - **#144 (C): those weights hurt a pipeline without the dense arm.** The Answer laptop's live runs never wired it, so English pools filled with `kw_roman` hits. Fixed in #145: `fusion.without_dense` gives the weights measured without vectors for any question whose dense arm did not answer. D's full-pipeline runs before then (#102, #100, #116) were keyword-only, as D corrected on #102.
 - **#100 closed (E4 part 3):** with twins on, the selector keeps the Sanskrit record two times in three when it is in the pool.
 - **Landings #141 (367419d) and #145 (a96e72a)**, notices #142 and #146.
+
+- **B2.6 built** (3f22f23, landing #149 as 45554e3):
+  - the translation copies' embed command, the `translations_<scope>` collection, and the `dense_translation` arm, which is off;
+  - a copy's point names its original passage, so a copy is never shown (rule 7);
+  - E7's paid test.
+
+  D's steps are on #150: estimate, embed, load, measure.
+- **#148 (C):** with the dense arm, `sanskrit100`'s Sanskrit record is in the pool 0.978 of the time. 33 of 38 selections keep the right mantra and commentator, 13 of them through the Hindi twin. D is asked to count the twin beside the record in the selected measure.
 
 #### Needs the lead
 

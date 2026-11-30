@@ -24,6 +24,11 @@ The median pool is full at 80 passages. The median position of the first passage
 
 Cost and time: nothing paid. One retrieval per question on the laptop, about a minute.
 
-Decision:                Pending #102. `pool.max_passages` stays at 80 until the selector's numbers are in.
+Decision:                **`pool.max_passages` stays at 80** (#102, 30 November).
+
+Why:
+- Without the dense arm, a pool of 40 loses records before the selector sees them: `sanskrit100` 0.32 → 0.22 and regression360 0.464 → 0.406, with the twins on (`E04-pool-twins.md`, part 2).
+- With the dense arm (D's `smoke80-dense`), the selector is not the slow step. Of a 9.3 s median first sentence, search takes about 1 s with the query embedding, `select` 1.7 s and writing 7.4 s. So 40 would save little, and D's 380 ms at 40 (keywords only) is small against the writer.
+- If the selector's time matters again, the twin cap (`twins_per_hit: 1`) already took places out of the pool.
 
 Raw numbers, with no text: `../vedic-local/reports/b/pool_size_mini.json`. The test that makes them: `tests/integration/search/test_pool_size_data.py`.

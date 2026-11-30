@@ -12,6 +12,7 @@ from vedic.knowledge.cards import (
     MantraForCard,
     card_row,
     estimate,
+    exact_points,
     item_key,
     shared_text,
     topic_lines,
@@ -77,6 +78,9 @@ def test_a_card_maps_passage_numbers_to_ids_and_checks_each_quote() -> None:
     assert [p["quote_ok"] for p in row["points"]] == [True, False, False]
     assert row["topics"] == ["t001"] and row["topics_unknown"] == ["t999"]
     assert row["points_ok"] is False and row["topics_ok"] is False
+    # search gets only the exact point; the two failing ones stay in the row for the record
+    assert [p["passage_id"] for p in exact_points(row)] == ["a" * 20]
+    assert len(row["points"]) == 3
 
 
 def test_a_good_card_passes_both_checks() -> None:

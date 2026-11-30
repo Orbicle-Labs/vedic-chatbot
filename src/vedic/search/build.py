@@ -22,6 +22,7 @@ import asyncio
 from dataclasses import dataclass
 from pathlib import Path
 
+import structlog
 from qdrant_client import AsyncQdrantClient
 
 from vedic.contracts.interfaces import SearchArm
@@ -37,6 +38,8 @@ from vedic.search.select import HaikuSelector
 from vedic.search.store import DbPassageStore
 from vedic.search.translations import COLLECTION as TRANSLATIONS
 from vedic.search.translations import DenseTranslationArm
+
+log = structlog.get_logger("vedic.search")
 
 
 def indexes_root(scope: Scope) -> Path:
@@ -56,6 +59,14 @@ def exact_index(scope: Scope) -> MantraTextIndex:
     return MantraTextIndex(
         MantraText(row.mantra_id, row.text, row.pada, row.text_accented) for row in rows
     )
+
+
+async def _exists(qdrant: AsyncQdrantClient, alias: str) -> bool:
+    """True when the collection is there. If Qdrant cannot be reached, this raises, and session
+    C's `build_services` catches it, logs `dense_unavailable`, closes the client and starts the
+    service without the dense arm (#152). B's own catch here waits until C's close of an unused
+    client is on `main` (#155), so the two never leave a client open."""
+    return bool(await qdrant.collection_exists(alias))
 
 
 @dataclass(frozen=True)
@@ -81,10 +92,10 @@ async def build_search(
     if "roman" in keyword:
         arms.append(KeywordRomanArm(keyword["roman"]))
     alias = dense_alias(scope)
-    if dense and qdrant is not None and await qdrant.collection_exists(alias):
+    if dense and qdrant is not None and await _exists(qdrant, alias):
         arms.append(DensePassageArm(qdrant, GeminiEmbedder(pipeline_dim()), alias))
     copies = dense_alias(scope, TRANSLATIONS)
-    if dense and qdrant is not None and await qdrant.collection_exists(copies):
+    if dense and qdrant is not None and await _exists(qdrant, copies):
         arms.append(DenseTranslationArm(qdrant, GeminiEmbedder(pipeline_dim()), copies))
     settings = settings or RetrieverSettings.from_pipeline()
     retriever = PipelineRetriever(arms, DbPassageStore(scope), settings)

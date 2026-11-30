@@ -33,9 +33,9 @@ TOKENS_PER_CHAR = {"en": 1 / 2.77, "hi": 1 / 1.34, "sa": 1 / 1.20}
 TOKENS_PER_CHAR_OTHER = 1 / 1.6
 OUT_TOKENS = 1_500  # a card, with room for thinking; to be measured by the pilot
 # The share of requests that read the prompt file and the topic list from the cache. In a batch
-# hits are best effort, 30 to 98 % by the provider's batch page (D on #121), so the estimate takes
-# the low end. The pilot's `vedic ops batch-usage` report gives the measured share for the bulk.
-CACHE_HIT = 0.30
+# hits are best effort, 30 to 98 % by the provider's batch page (D on #121). The pilot of 200
+# cards read it in 199 requests (D on #140); the estimate takes a little less, to err high.
+CACHE_HIT = 0.90
 
 
 class CardPoint(BaseModel):
@@ -152,6 +152,13 @@ def card_row(
         "points_ok": all(p["quote_ok"] for p in points) and bool(points),
         "topics_ok": not unknown,
     }
+
+
+def exact_points(row: dict[str, Any]) -> list[dict[str, Any]]:
+    """The points of a stored card that search may use: each with its passage and its quote
+    found word for word there (rule 6, A2.4's "done when"). A failing point stays in the file
+    for the record and is left out here. The card's `topics` hold only topics in the list."""
+    return [point for point in row["points"] if point["quote_ok"] and point["passage_id"]]
 
 
 @dataclass(frozen=True)
