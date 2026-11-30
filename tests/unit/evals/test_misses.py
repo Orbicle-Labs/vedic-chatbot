@@ -135,3 +135,23 @@ def test_a_decline_whose_writer_was_cut_off_is_not_the_decline_rule() -> None:
     assert misses.stage_of("declined_wrong", hits(False, False), cut, {}) == "search"
     other = cut.model_copy(update={"calls_ended": {"support.Refused": 1}})
     assert misses.stage_of("declined_wrong", hits(True, True), other, {}) == "support check"
+
+
+def test_a_partial_answer_whose_writer_was_cut_off_is_not_a_reported_gap() -> None:
+    # C on #203: a cut-off writer also sets gap_reported, so calls_ended goes first.
+    faithful = {"faithful": "yes", "answers": "partly", "unsupported": "none"}
+    cut = runner.Trace(
+        qid="w2",
+        group="g",
+        request_id="r-w2",
+        decision="partial",
+        shown=2,
+        gap_reported=True,
+        calls_ended={"write.Truncated": 1},
+    )
+    assert misses.stage_of("partly_right", hits(True, True), cut, faithful) == misses.WRITER_CUT
+    gap = cut.model_copy(update={"calls_ended": {}})
+    assert misses.stage_of("partly_right", hits(True, True), gap, faithful) == (
+        "writer (reported a gap)"
+    )
+    assert misses.WRITER_CUT == "writer (cut off)"

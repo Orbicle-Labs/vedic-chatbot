@@ -175,6 +175,13 @@ test('the time per stage names each stage, in the page language, never by its co
   assert.match(render.renderNumbers(fakeNumbers(7), 'hi'), /<td>प्रश्न समझना<\/td>/);
 });
 
+test('a cut-off writer has its own named row among the decisions, never the raw code', () => {
+  const html = render.renderNumbers(fakeNumbers(14));
+  assert.match(html, /<h3>Decisions<\/h3>[\s\S]*<td>cut off while writing<\/td>/);
+  assert.doesNotMatch(html, /writer_cut_off/);
+  assert.match(render.renderNumbers(fakeNumbers(14), 'hi'), /<td>लिखते समय कट गया<\/td>/);
+});
+
 test('on the review screen a tag in a question, a passage or a report note shows as text and never runs', () => {
   // Red-team r122, r132 and r142: what a visitor typed reaches the committee as text.
   const tag = '<script>alert("invented")</script><img src=x onerror=alert(1)>';

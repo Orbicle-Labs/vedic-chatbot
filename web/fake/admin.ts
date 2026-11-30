@@ -134,13 +134,17 @@ export function fakeNumbers(days: number): Numbers {
     };
   });
   const total = perDay.reduce((sum, d) => sum + d.questions, 0);
-  const sums = { answered: 0, partial: 0, declined: 0, other: 0 };
-  for (const d of perDay) {
+  // As D's API (455ab95): a decline whose writer was cut off counts under the day's "other"
+  // and has its own decision code, so it never enters the share of declines.
+  const sums = { answered: 0, partial: 0, declined: 0, writer_cut_off: 0, other: 0 };
+  perDay.forEach((d, k) => {
+    const cut = (days - 1 - k) % 6 === 0 ? d.other : 0;
     sums.answered += d.answered;
     sums.partial += d.partial;
     sums.declined += d.declined;
-    sums.other += d.other;
-  }
+    sums.writer_cut_off += cut;
+    sums.other += d.other - cut;
+  });
   return {
     generated_at: `${TODAY}T12:00:00Z`,
     days,

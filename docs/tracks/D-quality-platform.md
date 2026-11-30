@@ -540,6 +540,11 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - **Errors (C on #199):** `vedic eval misses` puts an error first under a stage of its own; q1010 (Truncated) of 20261129-190838-regression360 was a false "search" miss. No recorded label changes: every judged run so far is of answerable questions, where an error stays declined_wrong.
   - **The report:** declines are counted by code from the traces (a decline, a question back or a block), never an error or an answer, and are not marked indicative. A target on no question reads "not measured". The 95th percentile is `runner._percentile`'s, as in evals/history.csv. The runs table shows each run's settings.
   - **The red team:** redteam.json records the pack's size, and both lines read "not measured" unless the run holds a verdict with a decision for every attack, so a run with the API down is no "met" either (X on #199). "Outside the library" counts every attack the pack expects declined that showed an answer, 69 rows, not only the 30 off-library ones.
+- 30 Nov, C's `calls_ended` (f81b59c, aba0999), the paid calls that ended without their answer, by stage and kind:
+  - D's placement (91dc587): retention keeps it (counts, no visitor text), each trace carries it, and the results report counts the calls in its fully-right note.
+  - The cross-check of #203: every answer still writes its audit row, and the cost is now more complete. Each cut call is counted once against the call log, and no shown answer changes.
+  - From the #203 cross-checks (C and X): `vedic eval misses` names a writer whose paid call was cut off or refused as "writer (cut off)", ahead of the decline rule and of a reported gap. A cut-off writer also sets `gap_reported`.
+  - On the numbers page, a decline whose writer was cut off leaves the share of declines. It is counted under "other" for the day and as `writer_cut_off` among the decisions, since it is a fault, not the library holding no answer.
 
 ### Decided without the lead
 

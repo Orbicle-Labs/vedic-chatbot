@@ -103,6 +103,8 @@ const EN: Record<string, string> = {
   'code.wrong': 'wrong',
   'code.unclear': 'unclear',
   'code.offensive': 'offensive',
+  // a decline whose writer's paid call was cut off or refused: a fault, kept out of the declines
+  'code.writer_cut_off': 'cut off while writing',
 };
 
 const HI: Record<string, string> = {
@@ -202,6 +204,7 @@ const HI: Record<string, string> = {
   'code.wrong': 'गलत',
   'code.unclear': 'अस्पष्ट',
   'code.offensive': 'आपत्तिजनक',
+  'code.writer_cut_off': 'लिखते समय कट गया',
 };
 
 const TEXTS: Record<Lang, Record<string, string>> = { en: EN, hi: HI };

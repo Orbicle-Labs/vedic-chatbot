@@ -77,6 +77,10 @@ MAX_PAGE = 50
 TOP_MIN_COUNT = 3
 TOP_QUESTIONS = 20
 ANSWERED = ("answered", "approved")
+# A decline whose writer's paid call was cut off or refused (session C's calls_ended, "write.")
+# is a fault, not the library holding no answer: the numbers page keeps it out of the share of
+# declines (X on #203) and names it on its own in the decisions.
+WRITER_CUT_OFF = "writer_cut_off"
 
 
 class ReviewError(Exception):
@@ -607,6 +611,11 @@ def _p(values: Sequence[int], q: float) -> int:
     return ordered[min(len(ordered) - 1, max(0, math.ceil(q * len(ordered)) - 1))]
 
 
+def _writer_cut(record: Mapping[str, Any]) -> bool:
+    ended = record.get("calls_ended") or {}
+    return any(str(key).startswith("write.") for key in ended)
+
+
 def summarise_numbers(
     asked: Sequence[Mapping[str, Any]],
     spend: Mapping[date, float],
@@ -624,6 +633,8 @@ def summarise_numbers(
         if day not in per_day:
             continue
         decision = row.get("decision") or "other"
+        if decision == "declined" and _writer_cut(row.get("record") or {}):
+            decision = WRITER_CUT_OFF  # counted under "other" for the day
         bucket = (
             "answered"
             if decision in ANSWERED

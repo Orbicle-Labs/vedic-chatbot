@@ -203,9 +203,11 @@ class AskRecord(BaseModel):
     references: tuple[str, ...] = ()  # "mantra_id|work_id"
     call_ids: tuple[str, ...] = ()
     cost_usd: float = 0.0  # session C's calls; the selector's are in the call log
-    # Paid calls that ended without their answer, "<stage>.<kind>" -> calls, kind Truncated or
-    # Refused. A decline with a "write." key is a writer cut off before its first sentence,
-    # not the writer's own "not in the passages". On an error, the stage that was open.
+    # Paid calls that ended without their answer, "<call>.<kind>" -> calls, kind Truncated or
+    # Refused. The call is write, support, check (the deep check) or approved, in either deep
+    # round. A decline with a "write." key had its writer cut off, after nothing it wrote was
+    # shown: not the writer's own "not in the passages". A call that failed the answer is
+    # named by the stage left open, such as "select.Truncated", and `error` is set.
     calls_ended: dict[str, int] = Field(default_factory=dict)
     stage_ms: dict[str, int] = Field(default_factory=dict)
     error: str | None = None
@@ -916,13 +918,13 @@ async def _deep(
             )
             again = renumbered(again, missing)
             run.calls.extend(again.replies)
-            run.end("gap", *again.ended)
+            run.end("write", *again.ended)  # by kind, as the first round's: "gap" names no call
             rules = SentenceRules(
                 script=u.user_script, passages=by_id, find=services.find_references
             )
             checked, replies, ended = await check_parts(again.sentences, titles, rules)
             run.calls.extend(replies)
-            run.end("gap", *ended)
+            run.end("check", *ended)
             sentences.extend(checked)
             read = [*read, *more]
             yield run.stage("gap", "done", len(checked))
