@@ -3,12 +3,15 @@
 One judged run: its traces, the judge's marks (marks.jsonl) and the record measures. No model
 call. Each miss gets the first stage on its path that failed:
 
+    error           the pipeline failed: whatever search found, no answer came
+    code route      a list or the works on a mantra: code answered, for a person to read
     search          the expected record was not in the pool
     selector        it was in the pool and not selected
     deep path       a theme question: the deep path, which has no selector, did not read it
     support check   the support check dropped sentences (a decline, or a partial answer)
     decline rule    the record was selected and the answer still declined
-    writer          the judge found it unfaithful or incomplete, or the writer reported a gap
+    writer          the judge found it unfaithful or incomplete, the writer's paid call was cut
+                    off or refused (calls_ended), or the writer reported a gap
     judge           every stage did its part: for a person to check the judge's mark
 
 The result holds IDs, stages and signals, never text, so it can be shared by its path.
@@ -25,7 +28,7 @@ from vedic.evals.runner import Trace
 CODE_DECISION = "answered"  # how session C's list and coverage routes end (pipeline.py)
 
 ERROR = "error (the pipeline failed)"
-WRITER_CUT = "writer (cut off before its first sentence)"
+WRITER_CUT = "writer (cut off)"  # what it wrote before the cut may have been dropped
 CODE_ROUTE = "code route (a list or the works on a mantra, for a person)"
 STAGES = (
     ERROR,
@@ -88,6 +91,8 @@ def stage_of(
         return "writer (unfaithful, passed the support check)"
     if support:
         return "support check"
+    if writer_cut(trace):
+        return WRITER_CUT  # C's gap_reported also means "was cut off" (C on #203)
     if trace.gap_reported:
         return "writer (reported a gap)"
     if marks.get("answers") in ("partly", "no"):
