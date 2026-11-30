@@ -1,0 +1,16 @@
+{
+  "cache_read_tokens": 1616,
+  "cache_write_tokens": 0,
+  "input_tokens": 32,
+  "output_tokens": 165,
+  "request_id": "req_011ChYrCGQeQb2cd3rM9YCty",
+  "segments": [
+    {
+      "citations": [],
+      "text": "{\"route\":\"specific\",\"user_language\":\"en\",\"standalone_question\":\"What do these commentaries say about Varuna's ropes?\",\"devanagari\":\"इन टीकाओं में वरुण की पाशों के बारे में क्या कहा गया है?\",\"english\":\"What do these commentaries say about Varuna's ropes (pāśa)?\",\"sanskrit_terms\":[\"वरुण\",\"पाश\"],\"commentators\":[],\"word_asked\":null,\"clarify_question\":null,\"clarify_options\":[]}"
+    }
+  ],
+  "stop_reason": "end_turn",
+  "text": "{\"route\":\"specific\",\"user_language\":\"en\",\"standalone_question\":\"What do these commentaries say about Varuna's ropes?\",\"devanagari\":\"इन टीकाओं में वरुण की पाशों के बारे में क्या कहा गया है?\",\"english\":\"What do these commentaries say about Varuna's ropes (pāśa)?\",\"sanskrit_terms\":[\"वरुण\",\"पाश\"],\"commentators\":[],\"word_asked\":null,\"clarify_question\":null,\"clarify_options\":[]}",
+  "thinking_tokens": 0
+}

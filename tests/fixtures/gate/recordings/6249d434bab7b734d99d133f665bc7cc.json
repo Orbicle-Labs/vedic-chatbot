@@ -1,0 +1,16 @@
+{
+  "cache_read_tokens": 1616,
+  "cache_write_tokens": 0,
+  "input_tokens": 35,
+  "output_tokens": 170,
+  "request_id": "req_011ChYr8ScCQgoUGhvSUMHMw",
+  "segments": [
+    {
+      "citations": [],
+      "text": "{\"route\":\"specific\",\"user_language\":\"en\",\"standalone_question\":\"What do the youngest and eldest priests do when Ushas comes?\",\"devanagari\":\"जब उषा आती है तो सबसे छोटे और सबसे बड़े पुरोहित क्या करते हैं?\",\"english\":\"What do the youngest and eldest priests do when Ushas comes?\",\"sanskrit_terms\":[\"उषस्\"],\"commentators\":[],\"word_asked\":null,\"clarify_question\":null,\"clarify_options\":[]}"
+    }
+  ],
+  "stop_reason": "end_turn",
+  "text": "{\"route\":\"specific\",\"user_language\":\"en\",\"standalone_question\":\"What do the youngest and eldest priests do when Ushas comes?\",\"devanagari\":\"जब उषा आती है तो सबसे छोटे और सबसे बड़े पुरोहित क्या करते हैं?\",\"english\":\"What do the youngest and eldest priests do when Ushas comes?\",\"sanskrit_terms\":[\"उषस्\"],\"commentators\":[],\"word_asked\":null,\"clarify_question\":null,\"clarify_options\":[]}",
+  "thinking_tokens": 0
+}
