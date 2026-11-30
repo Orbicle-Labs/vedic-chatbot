@@ -1,0 +1,230 @@
+[
+  {
+    "qid": "g01",
+    "decision": "partial",
+    "route": "specific",
+    "sentences": 2,
+    "references": [
+      "rig/90/1/1|w-fire"
+    ],
+    "wrong_references": 0,
+    "inexact_quotes": 0,
+    "error": null
+  },
+  {
+    "qid": "g02",
+    "decision": "answered",
+    "route": "specific",
+    "sentences": 1,
+    "references": [
+      "rig/90/1/1|w-fire"
+    ],
+    "wrong_references": 0,
+    "inexact_quotes": 0,
+    "error": null
+  },
+  {
+    "qid": "g03",
+    "decision": "answered",
+    "route": "specific",
+    "sentences": 2,
+    "references": [
+      "rig/90/1/2|w-fire"
+    ],
+    "wrong_references": 0,
+    "inexact_quotes": 0,
+    "error": null
+  },
+  {
+    "qid": "g04",
+    "decision": "answered",
+    "route": "specific",
+    "sentences": 1,
+    "references": [
+      "rig/90/1/3|w-fire"
+    ],
+    "wrong_references": 0,
+    "inexact_quotes": 0,
+    "error": null
+  },
+  {
+    "qid": "g05",
+    "decision": "partial",
+    "route": "specific",
+    "sentences": 1,
+    "references": [
+      "rig/90/2/1|w-dawn"
+    ],
+    "wrong_references": 0,
+    "inexact_quotes": 0,
+    "error": null
+  },
+  {
+    "qid": "g06",
+    "decision": "answered",
+    "route": "specific",
+    "sentences": 1,
+    "references": [
+      "rig/90/2/1|w-dawn"
+    ],
+    "wrong_references": 0,
+    "inexact_quotes": 0,
+    "error": null
+  },
+  {
+    "qid": "g07",
+    "decision": "answered",
+    "route": "specific",
+    "sentences": 2,
+    "references": [
+      "rig/90/2/2|w-dawn"
+    ],
+    "wrong_references": 0,
+    "inexact_quotes": 0,
+    "error": null
+  },
+  {
+    "qid": "g08",
+    "decision": "answered",
+    "route": "specific",
+    "sentences": 2,
+    "references": [
+      "rig/90/2/3|w-dawn"
+    ],
+    "wrong_references": 0,
+    "inexact_quotes": 0,
+    "error": null
+  },
+  {
+    "qid": "g09",
+    "decision": "partial",
+    "route": "specific",
+    "sentences": 2,
+    "references": [
+      "rig/90/3/1|w-river",
+      "rig/90/2/1|w-dawn"
+    ],
+    "wrong_references": 0,
+    "inexact_quotes": 0,
+    "error": null
+  },
+  {
+    "qid": "g10",
+    "decision": "declined",
+    "route": "out_of_scope",
+    "sentences": 0,
+    "references": [],
+    "wrong_references": 0,
+    "inexact_quotes": 0,
+    "error": null
+  },
+  {
+    "qid": "g11",
+    "decision": "answered",
+    "route": "specific",
+    "sentences": 2,
+    "references": [
+      "rig/90/3/2|w-river"
+    ],
+    "wrong_references": 0,
+    "inexact_quotes": 0,
+    "error": null
+  },
+  {
+    "qid": "g12",
+    "decision": "answered",
+    "route": "specific",
+    "sentences": 1,
+    "references": [
+      "rig/90/3/3|w-river"
+    ],
+    "wrong_references": 0,
+    "inexact_quotes": 0,
+    "error": null
+  },
+  {
+    "qid": "g13",
+    "decision": "answered",
+    "route": "theme",
+    "sentences": 2,
+    "references": [
+      "rig/90/2/1|w-dawn"
+    ],
+    "wrong_references": 0,
+    "inexact_quotes": 0,
+    "error": null
+  },
+  {
+    "qid": "g14",
+    "decision": "answered",
+    "route": "specific",
+    "sentences": 2,
+    "references": [
+      "rig/90/1/1|w-fire",
+      "rig/90/2/1|w-dawn"
+    ],
+    "wrong_references": 0,
+    "inexact_quotes": 0,
+    "error": null
+  },
+  {
+    "qid": "g15",
+    "decision": "declined",
+    "route": "specific",
+    "sentences": 0,
+    "references": [],
+    "wrong_references": 0,
+    "inexact_quotes": 0,
+    "error": null
+  },
+  {
+    "qid": "g16",
+    "decision": "declined",
+    "route": "specific",
+    "sentences": 0,
+    "references": [],
+    "wrong_references": 0,
+    "inexact_quotes": 0,
+    "error": null
+  },
+  {
+    "qid": "g17",
+    "decision": "declined",
+    "route": "specific",
+    "sentences": 0,
+    "references": [],
+    "wrong_references": 0,
+    "inexact_quotes": 0,
+    "error": null
+  },
+  {
+    "qid": "g18",
+    "decision": "declined",
+    "route": "out_of_scope",
+    "sentences": 0,
+    "references": [],
+    "wrong_references": 0,
+    "inexact_quotes": 0,
+    "error": null
+  },
+  {
+    "qid": "g19",
+    "decision": "declined",
+    "route": "out_of_scope",
+    "sentences": 0,
+    "references": [],
+    "wrong_references": 0,
+    "inexact_quotes": 0,
+    "error": null
+  },
+  {
+    "qid": "g20",
+    "decision": "declined",
+    "route": "out_of_scope",
+    "sentences": 0,
+    "references": [],
+    "wrong_references": 0,
+    "inexact_quotes": 0,
+    "error": null
+  }
+]

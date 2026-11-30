@@ -257,6 +257,33 @@ async def test_when_the_selector_says_the_pool_cannot_answer_nothing_is_written(
     assert related == ["rig/1/1/1", "rig/1/1/2", "rig/1/1/3"]
 
 
+async def test_with_selector_doubt_write_the_kept_passages_are_written_into_a_partial_answer(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # C4.2: the selector kept passages it labelled as answering but said they do not answer
+    # all of the question (D's attr-check-dense: q1024, q1037). The writer and the checks
+    # decide, and the answer is partial at most.
+    replay(tmp_path, monkeypatch, segments=GOOD)
+    svc = dataclasses.replace(services(can_answer=False), selector_doubt="write")
+    events = await run(QUESTION, svc)
+    done = events[-1]
+    assert done.decision is Decision.PARTIAL
+    assert len([e for e in events if e.sentence is not None]) == 2
+    assert done.record is not None and done.record.gap_reported
+
+
+async def test_with_selector_doubt_write_a_selector_that_kept_nothing_still_declines(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    replay(tmp_path, monkeypatch)  # no writer reply registered: a write would fail
+    svc = dataclasses.replace(services(), selector_doubt="write")
+    svc = dataclasses.replace(
+        svc, selector=FakeSelector(Selection(passage_ids=["p9"], can_answer=False))
+    )  # p9 is not in the pool
+    events = await run(QUESTION, svc)
+    assert events[-1].decision is Decision.DECLINED
+
+
 async def test_a_named_mantra_that_does_not_exist_is_not_found_without_any_call(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -736,6 +763,27 @@ async def test_a_plain_question_starts_the_embedding_before_it_is_understood(
     assert retriever.prepared == [QUESTION]
     assert retriever.calls == 1
     assert events[-1].decision is Decision.ANSWERED
+
+
+async def test_the_text_prepared_is_the_typed_form_that_search_looks_up(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Session B's dense arm keys the prepared vector by the typed form it gets at search
+    # (#156). If C prepared another text, such as the question before its spacing is cleaned,
+    # search would log `dense_not_prepared` and embed again.
+    class Looking(PreparingRetriever):
+        def __init__(self) -> None:
+            super().__init__()
+            self.looked_up: list[str] = []
+
+        async def retrieve(self, understanding: Understanding) -> list[Candidate]:
+            self.looked_up.append(understanding.forms.original)
+            return await super().retrieve(understanding)
+
+    replay(tmp_path, monkeypatch, segments=GOOD)
+    retriever = Looking()
+    await run("  Why is the lamp   kept burning?  ", services(retriever=retriever))
+    assert retriever.prepared == retriever.looked_up == [QUESTION]
 
 
 @pytest.mark.parametrize(

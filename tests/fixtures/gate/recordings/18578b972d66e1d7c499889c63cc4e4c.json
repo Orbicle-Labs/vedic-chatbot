@@ -1,0 +1,46 @@
+{
+  "cache_read_tokens": 1278,
+  "cache_write_tokens": 0,
+  "input_tokens": 313,
+  "output_tokens": 231,
+  "request_id": null,
+  "segments": [
+    {
+      "citations": [],
+      "text": "According to An Invented Commentary on the Rivers, Invented Commentator Three, "
+    },
+    {
+      "citations": [
+        {
+          "cited_text": "The commentator writes that the river is greeted at first light with seven pebbles, thrown one by one into its northern bend, one for each of the seven seers.",
+          "document_index": 0,
+          "end_block_index": 1,
+          "start_block_index": 0
+        }
+      ],
+      "text": "the river is greeted at first light with seven pebbles, thrown one by one into its northern bend, one for each of the seven seers."
+    },
+    {
+      "citations": [],
+      "text": "\n\nAn Invented Commentary on Ushas, Invented Commentator Two, speaks of the greeting differently. It says that "
+    },
+    {
+      "citations": [
+        {
+          "cited_text": "At the coming of Ushas, this commentary says, the youngest priest lets the fire rest and the eldest greets the river, so that night and day are both honoured.",
+          "document_index": 1,
+          "end_block_index": 1,
+          "start_block_index": 0
+        }
+      ],
+      "text": "at the coming of Ushas the youngest priest lets the fire rest and the eldest greets the river, so that night and day are both honoured."
+    },
+    {
+      "citations": [],
+      "text": " This commentary names who greets the river, but it does not describe the manner of the greeting.\n\nPARTLY_IN_PASSAGES"
+    }
+  ],
+  "stop_reason": "end_turn",
+  "text": "According to An Invented Commentary on the Rivers, Invented Commentator Three, the river is greeted at first light with seven pebbles, thrown one by one into its northern bend, one for each of the seven seers.\n\nAn Invented Commentary on Ushas, Invented Commentator Two, speaks of the greeting differently. It says that at the coming of Ushas the youngest priest lets the fire rest and the eldest greets the river, so that night and day are both honoured. This commentary names who greets the river, but it does not describe the manner of the greeting.\n\nPARTLY_IN_PASSAGES",
+  "thinking_tokens": 0
+}

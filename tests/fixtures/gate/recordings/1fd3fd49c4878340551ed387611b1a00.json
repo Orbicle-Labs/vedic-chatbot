@@ -1,0 +1,38 @@
+{
+  "cache_read_tokens": 1278,
+  "cache_write_tokens": 0,
+  "input_tokens": 185,
+  "output_tokens": 113,
+  "request_id": null,
+  "segments": [
+    {
+      "citations": [
+        {
+          "cited_text": "This commentary holds that Ushas comes sooner to a house whose fire was kindled with care and later to a house that forgot its morning hymn.",
+          "document_index": 0,
+          "end_block_index": 1,
+          "start_block_index": 0
+        }
+      ],
+      "text": "According to An Invented Commentary on Ushas, Invented Commentator Two, Ushas comes sooner to a house whose fire was kindled with care."
+    },
+    {
+      "citations": [],
+      "text": " "
+    },
+    {
+      "citations": [
+        {
+          "cited_text": "This commentary holds that Ushas comes sooner to a house whose fire was kindled with care and later to a house that forgot its morning hymn.",
+          "document_index": 0,
+          "end_block_index": 1,
+          "start_block_index": 0
+        }
+      ],
+      "text": "The same commentary says she comes later to a house that forgot its morning hymn."
+    }
+  ],
+  "stop_reason": "end_turn",
+  "text": "According to An Invented Commentary on Ushas, Invented Commentator Two, Ushas comes sooner to a house whose fire was kindled with care. The same commentary says she comes later to a house that forgot its morning hymn.",
+  "thinking_tokens": 0
+}

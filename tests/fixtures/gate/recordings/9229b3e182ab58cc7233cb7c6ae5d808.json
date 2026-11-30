@@ -1,0 +1,16 @@
+{
+  "cache_read_tokens": 1616,
+  "cache_write_tokens": 0,
+  "input_tokens": 33,
+  "output_tokens": 157,
+  "request_id": "req_011ChYr7yv6wsFBiEWPMvTpz",
+  "segments": [
+    {
+      "citations": [],
+      "text": "{\"route\":\"specific\",\"user_language\":\"en\",\"standalone_question\":\"How is Ushas, the dawn, described in the commentary?\",\"devanagari\":\"उषा, यानी प्रभात, का टीका में कैसे वर्णन किया गया है?\",\"english\":\"How is Ushas, the dawn, described in the commentary?\",\"sanskrit_terms\":[\"उषस्\"],\"commentators\":[],\"word_asked\":null,\"clarify_question\":null,\"clarify_options\":[]}"
+    }
+  ],
+  "stop_reason": "end_turn",
+  "text": "{\"route\":\"specific\",\"user_language\":\"en\",\"standalone_question\":\"How is Ushas, the dawn, described in the commentary?\",\"devanagari\":\"उषा, यानी प्रभात, का टीका में कैसे वर्णन किया गया है?\",\"english\":\"How is Ushas, the dawn, described in the commentary?\",\"sanskrit_terms\":[\"उषस्\"],\"commentators\":[],\"word_asked\":null,\"clarify_question\":null,\"clarify_options\":[]}",
+  "thinking_tokens": 0
+}

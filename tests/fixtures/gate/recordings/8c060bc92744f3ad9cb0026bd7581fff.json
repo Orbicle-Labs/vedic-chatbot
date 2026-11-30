@@ -1,0 +1,16 @@
+{
+  "cache_read_tokens": 1616,
+  "cache_write_tokens": 0,
+  "input_tokens": 34,
+  "output_tokens": 163,
+  "request_id": "req_011ChYrAFcU5Yv6Xocg23c6q",
+  "segments": [
+    {
+      "citations": [],
+      "text": "{\"route\":\"out_of_scope\",\"user_language\":\"en\",\"standalone_question\":\"Why does a priest never sing the same verse twice beside the river?\",\"devanagari\":\"पुजारी नदी के किनारे एक ही मंत्र दो बार क्यों नहीं गाता?\",\"english\":\"Why does a priest never sing the same verse twice beside the river?\",\"sanskrit_terms\":[],\"commentators\":[],\"word_asked\":null,\"clarify_question\":null,\"clarify_options\":[]}"
+    }
+  ],
+  "stop_reason": "end_turn",
+  "text": "{\"route\":\"out_of_scope\",\"user_language\":\"en\",\"standalone_question\":\"Why does a priest never sing the same verse twice beside the river?\",\"devanagari\":\"पुजारी नदी के किनारे एक ही मंत्र दो बार क्यों नहीं गाता?\",\"english\":\"Why does a priest never sing the same verse twice beside the river?\",\"sanskrit_terms\":[],\"commentators\":[],\"word_asked\":null,\"clarify_question\":null,\"clarify_options\":[]}",
+  "thinking_tokens": 0
+}

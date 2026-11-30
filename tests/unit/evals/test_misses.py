@@ -90,3 +90,13 @@ def test_the_list_counts_stages_and_leaves_the_fully_right_out() -> None:
     assert body["ids_by_stage"]["search"] == ["q3", "q4"]
     assert misses.mantra_found(body["items"], "search") == (1, 2)
     assert "q1" not in str(body["items"])
+
+
+def test_a_deep_path_question_is_judged_by_what_the_deep_path_read() -> None:
+    deep = runner.Trace(qid="t1", group="g", request_id="r-t1", decision="partial", route="theme")
+    faithful = {"faithful": "yes", "answers": "partly", "unsupported": "none"}
+    no_selection = hits(True, False)  # no selector ran, so nothing was "selected"
+    assert misses.stage_of("partly_right", no_selection, deep, faithful, False) == "deep path"
+    read = misses.stage_of("partly_right", no_selection, deep, faithful, True)
+    assert read == "writer (incomplete)"  # it read the record: the selector is not to blame
+    assert "deep path" in misses.STAGES

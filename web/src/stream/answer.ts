@@ -68,6 +68,11 @@ export const EMPTY_VIEW: AnswerView = {
   messageKey: null,
 };
 
+/** Stages that are only a lookup of the committee's approved answers: they take a few
+ *  milliseconds and tell the reader nothing, so they get no progress line. An approved answer
+ *  shows its own mark when it is served (C's D-64 and the approved step). */
+export const SILENT_STAGES: ReadonlySet<string> = new Set(['approved_exact', 'approved']);
+
 function withStage(stages: StageLine[], next: StageLine): StageLine[] {
   const index = stages.findIndex((line) => line.stage === next.stage);
   if (index === -1) {
@@ -93,7 +98,7 @@ export function foldEvent(view: AnswerView, event: StreamEvent): AnswerView {
       return {
         ...view,
         requestId: view.requestId ?? data.request_id,
-        stages: withStage(view.stages, line),
+        stages: SILENT_STAGES.has(line.stage) ? view.stages : withStage(view.stages, line),
       };
     }
     case 'clarify':

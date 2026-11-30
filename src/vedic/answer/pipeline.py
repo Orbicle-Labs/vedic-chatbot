@@ -113,6 +113,11 @@ class Services:
     # a part the question asks for is covered by no document (the judge found the writer
     # reports gaps in answers that are complete). Off by default until measured.
     gap_rule: GapRule = "any"
+    # C4.2: what a selector's "cannot answer" does when it still kept passages it labelled as
+    # answering. decline: the whole question is declined, as measured. write: the writer
+    # writes from them, its own NOT_IN_PASSAGES and the checks decide, and the answer is
+    # partial at most. With no passage kept, the question is declined either way.
+    selector_doubt: SelectorDoubt = "decline"
 
 
 def _list_fields(listing: Listing | None) -> dict[str, object]:
@@ -141,6 +146,7 @@ class Part(BaseModel):
 Mode = Literal["normal", "approved_only", "passages_only", "off"]
 Attribution = Literal["off", "check", "name_and_check"]
 GapRule = Literal["any", "missing_only"]
+SelectorDoubt = Literal["decline", "write"]
 PASSAGES_SHOWN = 8  # passages_only: as many as the selector would keep
 
 
@@ -670,7 +676,8 @@ async def _answer(
     run.selected_arms = dict(
         Counter(arm for p in selected for arm in found_by.get(p.passage_id, []))
     )
-    if not selection.can_answer or not selected:
+    doubted = not selection.can_answer and services.selector_doubt == "write"
+    if not selected or not (selection.can_answer or doubted):
         # D-54: the mantras search found nearest are offered as related, best first.
         for event in run.declined(_related((c.passage.mantra_id for c in candidates), u)):
             yield event
@@ -757,6 +764,7 @@ async def _answer(
             task.cancel()
     yield run.stage("write", "done", len(run.written))
 
+    gap = gap or doubted  # the selector said the kept passages do not answer all of it
     run.gap_reported = gap
     outcome = decide(
         can_answer=True,

@@ -92,6 +92,43 @@ _POINTERS = re.compile(
     r")(?![\wऀ-ॿ])",
     re.IGNORECASE,
 )
+# The same fault when a person is pointed at a little later, after an opening phrase such as
+# "in the context of God, he says". It counts only when nothing before the pointing word names
+# a work or a view, as "in the invented commentary, they ..." does. In D's judged runs on mini,
+# 4 of the 5 such sentences gave a view to the wrong commentator (C4.2, q1005).
+_PERSONS = re.compile(
+    r"(?<![\wऀ-ॿ])(?:"
+    r"वे|उन्होंने|उनके|उनका|उनकी|उनमें|उन्हीं|इन्होंने|"
+    r"he|she|they|ve|unhone|unke|unka|unki"
+    r")(?![\wऀ-ॿ])",
+    re.IGNORECASE,
+)
+_NAMES_A_SOURCE = re.compile(
+    r"भाष्य|टीका|अनुवाद|अनुसार|commentar|translat|according|bhashya|anusar", re.IGNORECASE
+)
+_WORD = re.compile(r"[\wऀ-ॿ]+")
+OPENING_WORDS = 6
+# Pointing words that point at a commentator or a work, not at a place in it: "he says",
+# "this translation". The same work is then the same source, whatever its mantra. In D's runs
+# with the check off, 7 of 41 such sentences went on with the same work on another mantra.
+_AT_A_PERSON_OR_WORK = re.compile(
+    r"^\W*(?:"
+    r"वे|उन्होंने|उनके|उनका|उनकी|उनमें|उन्हीं|इन्होंने|(?:इस|इसी|यह|उस|उसी)\s+(?:भाष्य|टीका|अनुवाद)|"
+    r"he|she|they|according\s+to\s+(?:him|her|them)|this\s+(?:commentary|translation|work|bhashya)|"
+    r"ve|unke|unka|unki|unhone"
+    r")(?![\wऀ-ॿ])",
+    re.IGNORECASE,
+)
+
+
+def _points_later(text: str) -> bool:
+    """A person pointed at within the opening words, after a phrase that names no source."""
+    words = list(_WORD.finditer(text))[:OPENING_WORDS]
+    if not words:
+        return False
+    opening = text[: words[-1].end()]
+    person = _PERSONS.search(opening)
+    return person is not None and not _NAMES_A_SOURCE.search(opening[: person.start()])
 
 
 def sources(sentence: Sentence, passages: Mapping[str, Passage]) -> frozenset[tuple[str, str]]:
@@ -106,10 +143,18 @@ def sources(sentence: Sentence, passages: Mapping[str, Passage]) -> frozenset[tu
 def points_elsewhere(
     sentence: Sentence, previous: Sentence, passages: Mapping[str, Passage]
 ) -> bool:
-    """C4.2: the sentence opens with a pointing word, but cites a source the sentence before it
-    did not. Read in order, it would give its view to the wrong commentator or mantra."""
-    if not _POINTERS.match(sentence.text):
+    """C4.2: the sentence opens with a pointing word, or points at a person a little later, but
+    cites a source the sentence before it did not. Read in order, it would give its view to the
+    wrong commentator or mantra. A word that points at a person or a work ("he", "this
+    translation") needs only the same work; one that points at a place ("there", "in the same
+    context") needs the same work on the same mantra."""
+    text = sentence.text
+    later = _points_later(text)
+    if not (later or _POINTERS.match(text)):
         return False
+    if later or _AT_A_PERSON_OR_WORK.match(text):
+        cited = {work for work, _ in sources(sentence, passages)}
+        return not cited <= {work for work, _ in sources(previous, passages)}
     return not sources(sentence, passages) <= sources(previous, passages)
 
 

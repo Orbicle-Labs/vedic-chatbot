@@ -1,0 +1,42 @@
+{
+  "cache_read_tokens": 1278,
+  "cache_write_tokens": 0,
+  "input_tokens": 197,
+  "output_tokens": 112,
+  "request_id": null,
+  "segments": [
+    {
+      "citations": [],
+      "text": "According to An Invented Commentary on Agni, Invented Commentator One, "
+    },
+    {
+      "citations": [
+        {
+          "cited_text": "The commentator says that if the sacred fire goes out before the hymn ends, the priests begin again from the first verse and nobody speaks until Agni burns once more.",
+          "document_index": 0,
+          "end_block_index": 1,
+          "start_block_index": 0
+        }
+      ],
+      "text": "if the sacred fire goes out before the hymn ends, the priests begin again from the first verse."
+    },
+    {
+      "citations": [],
+      "text": " "
+    },
+    {
+      "citations": [
+        {
+          "cited_text": "The commentator says that if the sacred fire goes out before the hymn ends, the priests begin again from the first verse and nobody speaks until Agni burns once more.",
+          "document_index": 0,
+          "end_block_index": 1,
+          "start_block_index": 0
+        }
+      ],
+      "text": "During this time nobody speaks until Agni burns once more."
+    }
+  ],
+  "stop_reason": "end_turn",
+  "text": "According to An Invented Commentary on Agni, Invented Commentator One, if the sacred fire goes out before the hymn ends, the priests begin again from the first verse. During this time nobody speaks until Agni burns once more.",
+  "thinking_tokens": 0
+}

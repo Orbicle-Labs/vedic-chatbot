@@ -540,3 +540,40 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - Two differences from the later match, each with a test (`tests/unit/answer/test_early_exact.py`): the approved answer is served even where the model would route the question `out_of_scope` or `clarify`, and a language miss falls through and is served after understand.
   - The reference and list finders are read once per question, shared by the early match and the understand step.
   - D: nothing in its store changes (ANSWER).
+  - **Measured, live on mini:** the same exact question asked 5 times. Before: the first sentence at 1.91 s at the median, with one understand call (Haiku, about $0.0001) and the search embedding started for nothing. After: 0.004 s, with no call. Sent to Brain.
+- **#171 cross-checked** (D: `forget()`, the mode in `ops.flags`, `vedic eval misses`, the replay gate): OK.
+  - For D: the mode read is now a Postgres query on the event loop, so a thread or a `connect_timeout` is needed.
+  - C's own fault, reached more easily now: with the database down the mode is `approved_only` with `may_pay` true, and `find_approved` did not survive a failing store.
+- **C4.2, D's 21 misses of `attr-check-dense` (80 Hindi questions on mini), read stage by stage** (`misses.json`, IDs only):
+  - **Selector, 9: 6 are B's, 3 are the deep path's.** q1035, q1042 and q1075 took the route `theme`, where no selector runs. D now labels them by what the deep path read. Two of the three cited the expected record and are marked "partly".
+  - **The six selector misses went to B (#170).** When the expected record is in the pool, a Hindi question keeps it 93% of the time when the passage is Hindi, 65% when English, and 43% when Sanskrit. B proposes a select v2 that says a passage's language counts neither way. C gave its OK on the wording and asked that the measure carry the judge's marks and the writer's drops by language.
+  - **The four declines with picks are C's:** q1024, q1037, q1055 and q1073. Each time the selector kept 2 or 3 passages and said `can_answer` false, and the pipeline declined the whole question. In q1024 and q1037 the expected record was among the picks. Across D's other judged runs the same thing happens 3 to 8 times in 80, every one a wrong decline, since every question in these sets has an answer.
+    - **Built behind a switch:** `Services.selector_doubt`, `decline` (as before, the default) or `write`. With `write`, the writer writes from the kept passages, its own NOT_IN_PASSAGES and the checks decide, and the answer is partial at most. With nothing kept, the question is declined either way.
+    - What `write` would cost is unmeasured, because no set has questions the library cannot answer. D measures it; the lead chooses.
+  - **The writer, 1 (q1005): a misattribution the check missed.** The pointing word came after an opening phrase ("in the context of God, they say ..."), so the check, which reads only the first word, did not see it.
+    - Across D's three judged runs, 5 sentences put a personal pronoun (वे, उन्होंने, उनके, he, they ...) within the first six words, after a phrase that names no work, while citing another source than the sentence before. 4 of the 5 gave a view to the wrong commentator; the fifth named its own commentary first.
+    - **Built:** the attribution check also drops such a sentence, unless the words before the pronoun name a work or a view (भाष्य, टीका, अनुवाद, अनुसार, commentary, according ...). It sits behind the same `attribution` switch (#116).
+  - **The support check, 1 (q1038):** two sentences dropped as unsupported, judged faithful and partly answering. Not yet read.
+  - **The deep path's "partly":** two of its three answers cited the expected record (q1035, q1042), so the judge marked what they left out. This is for C4.3 with the theme questions.
+- **The approved match survives a failing store:** `find_approved` gives no match when `nearest` raises, as `find_exact` already did. Test added.
+- **B's refinements are synced (#167):** a test checks that the text C prepares is exactly the typed form that search looks up, also when spacing is cleaned. So `dense_not_prepared` cannot fire for that reason.
+- **C's Qdrant fallback in `build_services` stays.** B's own catch still waits (its note in `search/build.py`), so C's is the one that fires today.
+- **C4.2, the attribution check made narrower where it was too strict.**
+  - In D's runs with the check off (`attr-off-dense`, `attr-off`), 41 and 43 shown sentences point back while citing another source than the sentence before.
+  - 7 and 4 of them point at a person or a work ("he says", "this translation") and go on with the same work on another mantra. Their attribution is right, but the check dropped them.
+  - **Built:** a word that points at a person or a work now needs only the same work. A word that points at a place ("there", "in the same context") still needs the same work on the same mantra. Tests for both.
+- **q1038 and seven more questions with source and attribution drops, run again live** (about 15 cents, read on this laptop only):
+  - **What the uncited sentences are:**
+    - the question restated;
+    - a gap said in words ("the passages do not say ...");
+    - a gloss or a closing summary ("thus, according to A ..., whereas B ...").
+    - Dropping them is right: the gap is the partial decision's to show.
+  - **Once, in one of three runs of q1038, a cascade:**
+    - The writer introduced a commentator in an uncited sentence ("B's commentary gives another meaning."), which was dropped.
+    - Its cited follow-up began "according to him", so read after the sentence still shown, it gave the view to the wrong commentator, and the check dropped it too.
+    - The prompt's "Where the commentators differ, say so" invites such a sentence. A prompt version that says to name the commentator in the cited sentence itself is the fix, if D's numbers show the cascade is common. **Not built.**
+  - **q1038's support drops:** a sentence that contrasts its commentator with the others ("it is not taken as a prayer here, but ...") was marked `partly`. The cited passage does not make the contrast, so the support check is right.
+- **C4.3, a second early reading** from D's judged Hindi runs on mini (no paid call).
+  - **Time:** `attr-check-dense` routed 23 questions to `theme`. They took 25.6 s at the median, and 1 of 23 went over 40 s (q1051, 44.4 s, with slow understand and plan calls, 4.4 s and 5.7 s). `attr-off-dense`: 28.3 s at the median, none over 40 s.
+  - **Where the time goes:** writing takes 20 to 26 s in the slowest. The first sentence comes with the last, because the one deep check reads every part before anything is shown. Checking each part as soon as it is written would show the first part sooner. That is a design change, and it waits for the lead.
+  - **Quality:** the judge marked 18 of 23 fully right and found 20 of 23 answering fully. But the deep path said "partial" for 15 of 23, and the writer reported a gap in 14. It reports gaps too often, which is what `gap_rule` `missing_only` (write_deep v3/v4) is for, measured after #116.

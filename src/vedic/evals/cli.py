@@ -59,6 +59,7 @@ app = typer.Typer(no_args_is_help=True)
 SANSKRIT_FILE = MAPPED_FILE.parent / "sanskrit100.jsonl"  # questions only, no library text
 SETS = {"smoke": SMOKE_FILE, "regression360": MAPPED_FILE, "sanskrit100": SANSKRIT_FILE}
 PIPELINE_CONFIG = CONFIG_DIR / "pipeline.yaml"
+PROMPTS_DIR = CONFIG_DIR.parent / "prompts"
 # Ceilings per question, from the first live smoke run on the mini library (30 Nov): a
 # normal question cost $0.012 with every call, a theme question on the deep path about
 # $0.17, and about one question in four was a theme. A run also stops itself before the
@@ -94,6 +95,12 @@ def wiring_gap_rules() -> tuple[str, ...]:
     from vedic.api.wiring import GAP_RULES  # builds nothing: only the names
 
     return GAP_RULES
+
+
+def wiring_selector_doubts() -> tuple[str, ...]:
+    from vedic.api.wiring import SELECTOR_DOUBTS  # builds nothing: only the names
+
+    return SELECTOR_DOUBTS
 
 
 def wiring_families() -> tuple[str, ...]:
@@ -332,6 +339,16 @@ def run(
         str,
         typer.Option(help="Session C's gap rule: any or missing_only. Empty: C's default."),
     ] = "",
+    selector_doubt: Annotated[
+        str,
+        typer.Option(help="Session C's selector doubt: decline or write. Empty: C's default."),
+    ] = "",
+    select_prompt: Annotated[
+        int,
+        typer.Option(
+            min=0, help="Session B's select prompt version for this run (#174). 0: as set."
+        ),
+    ] = 0,
     left_out: Annotated[
         list[str] | None,
         typer.Option(
@@ -356,6 +373,10 @@ def run(
         refuse(f"--attribution must be one of {', '.join(wiring_attributions())}")
     if gap_rule and gap_rule not in wiring_gap_rules():
         refuse(f"--gap-rule must be one of {', '.join(wiring_gap_rules())}")
+    if selector_doubt and selector_doubt not in wiring_selector_doubts():
+        refuse(f"--selector-doubt must be one of {', '.join(wiring_selector_doubts())}")
+    if select_prompt and not (PROMPTS_DIR / "select" / f"v{select_prompt}.md").is_file():
+        refuse(f"there is no prompt select/v{select_prompt}.md")
     pool_changes: dict[str, int | bool] = {}
     if pool:
         pool_changes["max_passages"] = pool
@@ -400,6 +421,8 @@ def run(
                 attribution=attribution or None,
                 pool=pool_changes or None,
                 gap_rule=gap_rule or None,
+                selector_doubt=selector_doubt or None,
+                select_prompt=select_prompt or None,
             )
         except (runner.NotReady, ValueError) as error:
             typer.echo(f"Not started: {error}.")
@@ -441,6 +464,8 @@ def run(
             attribution=attribution or None,
             pool=pool_changes,
             gap_rule=gap_rule or None,
+            selector_doubt=selector_doubt or None,
+            select_prompt=select_prompt or None,
             mode=mode,
             started=started.isoformat(),
             git=version["git"],
@@ -951,7 +976,25 @@ def misses_command(
             row.qid: row.model_dump(mode="json")
             for row in (judging.Marked.model_validate_json(line) for line in handle if line.strip())
         }
-    body = misses.label_misses(marked, traces, hits)
+    # The deep path runs no selector: judge it by what it read, or, in a trace from before
+    # the record's read_ids were kept, by what the answer cited (C on C4.2).
+    answers = {a.qid: a for a in runner.load_answers(run)}
+    read: dict[str, list[str]] = {}
+    for qid, trace in traces.items():
+        if misses.on_deep_path(trace) and qid in questions:
+            cited = [
+                c.passage_id
+                for s in (answers[qid].sentences if qid in answers else ())
+                for c in s.citations
+            ]
+            read[qid] = list(trace.read_ids) or cited
+    extra = [p for ids in read.values() for p in ids if p not in found]
+    if extra and not info.invented:
+        found = {**found, **runner.library_lookup(extra)}
+    deep_read = {
+        qid: runner.record_among(questions[qid], ids, found, twins) for qid, ids in read.items()
+    }
+    body = misses.label_misses(marked, traces, hits, deep_read)
     target = folder / "misses.json"
     target.write_text(json.dumps({"run": run, **body}, indent=2) + "\n", encoding="utf-8")
     typer.echo(f"{body['misses']} answers not fully right in run {run}. Written: {target}")

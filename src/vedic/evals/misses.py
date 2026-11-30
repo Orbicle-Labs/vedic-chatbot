@@ -5,6 +5,7 @@ call. Each miss gets the first stage on its path that failed:
 
     search          the expected record was not in the pool
     selector        it was in the pool and not selected
+    deep path       a theme question: the deep path, which has no selector, did not read it
     support check   the support check dropped sentences (a decline, or a partial answer)
     decline rule    the record was selected and the answer still declined
     writer          the judge found it unfaithful or incomplete, or the writer reported a gap
@@ -24,6 +25,7 @@ from vedic.evals.runner import Trace
 STAGES = (
     "search",
     "selector",
+    "deep path",
     "support check",
     "decline rule",
     "writer (unfaithful, passed the support check)",
@@ -33,14 +35,27 @@ STAGES = (
 )
 
 
+def on_deep_path(trace: Trace) -> bool:
+    """The deep path runs no selector: a theme question, or one that read deep mantras."""
+    return trace.route == "theme" or bool(trace.deep_mantras)
+
+
 def stage_of(
-    label: str, hits: Mapping[str, bool | None], trace: Trace, marks: Mapping[str, Any]
+    label: str,
+    hits: Mapping[str, bool | None],
+    trace: Trace,
+    marks: Mapping[str, Any],
+    deep_read: bool | None = None,
 ) -> str:
-    """The first stage on the answer's path that failed."""
+    """The first stage on the answer's path that failed. `deep_read`: for a deep-path
+    question, whether the expected record was among what the deep path read or cited."""
     support = int((trace.dropped or {}).get("support", 0))
-    if not hits.get("record_in_pool"):
+    if on_deep_path(trace):
+        if not deep_read:
+            return "deep path"
+    elif not hits.get("record_in_pool"):
         return "search"
-    if not hits.get("record_in_selected"):
+    elif not hits.get("record_in_selected"):
         return "selector"
     if label == "declined_wrong":
         return "support check" if support else "decline rule"
@@ -59,8 +74,10 @@ def label_misses(
     marked: Mapping[str, Mapping[str, Any]],
     traces: Mapping[str, Trace],
     hits: Mapping[str, Mapping[str, bool | None]],
+    deep_read: Mapping[str, bool | None] | None = None,
 ) -> dict[str, Any]:
-    """`marked`: qid -> the judge's row (label, marks); `hits`: qid -> the record measures."""
+    """`marked`: qid -> the judge's row (label, marks); `hits`: qid -> the record measures;
+    `deep_read`: qid -> whether the deep path read the expected record."""
     items: list[dict[str, Any]] = []
     for qid, row in sorted(marked.items()):
         label = row["label"]
@@ -71,7 +88,8 @@ def label_misses(
             {
                 "qid": qid,
                 "label": label,
-                "stage": stage_of(label, measures, trace, marks),
+                "stage": stage_of(label, measures, trace, marks, (deep_read or {}).get(qid)),
+                "deep_path": on_deep_path(trace),
                 "decision": trace.decision,
                 "route": trace.route,
                 "mantra_recall_10": measures.get("mantra_recall_10"),

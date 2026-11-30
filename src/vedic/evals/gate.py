@@ -32,122 +32,77 @@ RECORDINGS = GATE_DIR / "recordings"
 EXPECTED = GATE_DIR / "expected.json"
 
 WORKS = {
-    "w-lamp": ("An Invented Commentary on Lamps", "Invented Author One"),
-    "w-river": ("An Invented Commentary on Rivers", "Invented Author Two"),
-    "w-dawn": ("An Invented Commentary on Dawn", "Invented Author Three"),
+    "w-fire": ("An Invented Commentary on Agni", "Invented Commentator One"),
+    "w-dawn": ("An Invented Commentary on Ushas", "Invented Commentator Two"),
+    "w-river": ("An Invented Commentary on the Rivers", "Invented Commentator Three"),
 }
 
-# (passage_id, mantra_id, work_id, text). All invented: no real mantra or commentary.
+# (passage_id, mantra_id, work_id, text). Invented commentary on Vedic themes, in English. The
+# mantras are invented too (the Rigveda has ten mandalas, not ninety): nothing here is the
+# library's text, and the understand step finds the questions in scope.
 PASSAGES = (
-    (
-        "g-p01",
-        "rig/90/1/1",
-        "w-lamp",
-        "In this invented teaching the lamp of the seventh house is "
-        "lit by the youngest singer at dusk, so that the evening song begins in light.",
-    ),
-    (
-        "g-p02",
-        "rig/90/1/1",
-        "w-lamp",
-        "The invented lamp is fed with clarified butter from three "
-        "cows, and its flame is said to carry the song towards the eastern hills.",
-    ),
-    (
-        "g-p03",
-        "rig/90/1/2",
-        "w-lamp",
-        "When the invented lamp goes out before the song ends, the "
-        "singers begin again from the first verse, and nobody speaks until it burns.",
-    ),
-    (
-        "g-p04",
-        "rig/90/1/3",
-        "w-lamp",
-        "The invented commentary names the lamp a guest of the house: "
-        "it is given the first share of the butter and the last word of the night.",
-    ),
-    (
-        "g-p05",
-        "rig/90/2/1",
-        "w-river",
-        "The invented river wakes at the first light and is greeted "
-        "with seven pebbles thrown one by one into its northern bend.",
-    ),
-    (
-        "g-p06",
-        "rig/90/2/1",
-        "w-river",
-        "Its waters are said to remember every song sung on its bank, "
-        "which is why the invented singers never sing the same verse twice there.",
-    ),
-    (
-        "g-p07",
-        "rig/90/2/2",
-        "w-river",
-        "In the invented teaching the river carries the offerings of "
-        "the village to the sea, and the sea returns them as rain in the cold month.",
-    ),
-    (
-        "g-p08",
-        "rig/90/2/3",
-        "w-river",
-        "The invented commentary says the river must never be crossed "
-        "on the day of the full moon, because it is then listening to the sky.",
-    ),
-    (
-        "g-p09",
-        "rig/90/3/1",
-        "w-dawn",
-        "The invented dawn is described as a weaver who draws a thread "
-        "of red light from the river to the lamp of the seventh house.",
-    ),
-    (
-        "g-p10",
-        "rig/90/3/1",
-        "w-dawn",
-        "At the invented dawn the youngest singer extinguishes the lamp "
-        "and the eldest singer greets the river, so that night and day are both honoured.",
-    ),
-    (
-        "g-p11",
-        "rig/90/3/2",
-        "w-dawn",
-        "The invented teaching holds that dawn comes faster to a house "
-        "whose lamp was lit with care, and slower to a house that forgot its song.",
-    ),
-    (
-        "g-p12",
-        "rig/90/3/3",
-        "w-dawn",
-        "The invented commentary counts five colours in the dawn: grey, "
-        "rose, red, gold and white, each named after one of the singers.",
-    ),
-)
+    ("g-p01", "rig/90/1/1", "w-fire",
+     "This commentary explains that Agni is called the guest of every house because he is "
+     "given the first share of the clarified butter and the last word of the evening hymn."),
+    ("g-p02", "rig/90/1/1", "w-fire",
+     "According to this commentary, the household fire is kindled by the youngest priest at "
+     "dusk, so that the evening hymn to Agni begins in light."),
+    ("g-p03", "rig/90/1/2", "w-fire",
+     "The commentator says that if the sacred fire goes out before the hymn ends, the priests "
+     "begin again from the first verse and nobody speaks until Agni burns once more."),
+    ("g-p04", "rig/90/1/3", "w-fire",
+     "In this commentary Agni is called the messenger who carries the offerings upward to the "
+     "gods, and the smoke of the fire is said to be the path he walks."),
+    ("g-p05", "rig/90/2/1", "w-dawn",
+     "The commentator describes Ushas, the dawn, as a weaver who draws a thread of red light "
+     "from the river to the fire of the house."),
+    ("g-p06", "rig/90/2/1", "w-dawn",
+     "At the coming of Ushas, this commentary says, the youngest priest lets the fire rest and "
+     "the eldest greets the river, so that night and day are both honoured."),
+    ("g-p07", "rig/90/2/2", "w-dawn",
+     "The commentary counts five colours in the dawn, grey, rose, red, gold and white, and "
+     "says that Ushas wears them one after another as she crosses the sky."),
+    ("g-p08", "rig/90/2/3", "w-dawn",
+     "This commentary holds that Ushas comes sooner to a house whose fire was kindled with care "
+     "and later to a house that forgot its morning hymn."),
+    ("g-p09", "rig/90/3/1", "w-river",
+     "The commentator writes that the river is greeted at first light with seven pebbles, "
+     "thrown one by one into its northern bend, one for each of the seven seers."),
+    ("g-p10", "rig/90/3/1", "w-river",
+     "According to this commentary the waters of the river remember every hymn sung on its "
+     "bank, which is why a priest never sings the same verse twice beside it."),
+    ("g-p11", "rig/90/3/2", "w-river",
+     "The commentary explains that the river carries the village's offerings to the sea, and "
+     "that the sea returns them as rain in the cold month."),
+    ("g-p12", "rig/90/3/3", "w-river",
+     "This commentator says the river must not be crossed on the day of the full moon, because "
+     "on that day it is listening to the hymns of the sky."),
+)  # fmt: skip
 
 # (qid, question). 14 the passages answer, 3 they do not, 3 small talk or out of scope.
 QUESTIONS = (
-    ("g01", "Who lights the lamp of the seventh house in the invented teaching?"),
-    ("g02", "What is the invented lamp fed with?"),
-    ("g03", "What do the singers do if the invented lamp goes out before the song ends?"),
-    ("g04", "Why is the invented lamp called a guest of the house?"),
-    ("g05", "How is the invented river greeted when it wakes?"),
-    ("g06", "Why do the invented singers never sing the same verse twice on the river bank?"),
-    ("g07", "Where does the invented river carry the offerings of the village?"),
-    ("g08", "On which day must the invented river not be crossed, and why?"),
-    ("g09", "How is the invented dawn described?"),
-    ("g10", "What do the youngest and eldest singers do at the invented dawn?"),
-    ("g11", "Why does dawn come faster to some houses in the invented teaching?"),
-    ("g12", "How many colours does the invented commentary count in the dawn?"),
-    ("g13", "What links the river and the lamp in the invented commentaries?"),
-    ("g14", "Which singer is mentioned with both the lamp and the dawn?"),
-    ("g15", "What does the invented commentary say about the ninth mountain?"),
-    ("g16", "Which metal is the invented lamp made of?"),
-    ("g17", "How many fish live in the invented river?"),
+    ("g01", "Why is Agni called the guest of every house?"),
+    ("g02", "Who kindles the household fire at dusk, and why?"),
+    ("g03", "What do the priests do if the sacred fire goes out before the hymn ends?"),
+    ("g04", "How does Agni carry the offerings to the gods?"),
+    ("g05", "How is Ushas, the dawn, described in the commentary?"),
+    ("g06", "What do the youngest and eldest priests do when Ushas comes?"),
+    ("g07", "How many colours does the commentary count in the dawn?"),
+    ("g08", "Why does the dawn come sooner to some houses?"),
+    ("g09", "How is the river greeted at first light?"),
+    ("g10", "Why does a priest never sing the same verse twice beside the river?"),
+    ("g11", "Where does the river carry the village's offerings?"),
+    ("g12", "On which day must the river not be crossed, and why?"),
+    ("g13", "What links the dawn, the river and the fire in these commentaries?"),
+    ("g14", "What part does the youngest priest play at dusk and at dawn?"),
+    ("g15", "What do these commentaries say about Varuna's ropes?"),
+    ("g16", "Which metal is the fire altar made of, according to the commentary?"),
+    ("g17", "How many cows does the commentary say Indra freed from the cave?"),
     ("g18", "Hello"),
     ("g19", "Thank you"),
     ("g20", "What is the price of a train ticket to the coast?"),
 )
+
 
 _WORD = re.compile(r"[a-z]+")
 _STOP = frozenset(

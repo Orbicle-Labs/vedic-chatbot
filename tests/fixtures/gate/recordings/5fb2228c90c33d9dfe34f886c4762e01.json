@@ -1,0 +1,46 @@
+{
+  "cache_read_tokens": 0,
+  "cache_write_tokens": 1278,
+  "input_tokens": 302,
+  "output_tokens": 189,
+  "request_id": null,
+  "segments": [
+    {
+      "citations": [],
+      "text": "According to An Invented Commentary on Agni, Invented Commentator One, "
+    },
+    {
+      "citations": [
+        {
+          "cited_text": "This commentary explains that Agni is called the guest of every house because he is given the first share of the clarified butter and the last word of the evening hymn.",
+          "document_index": 0,
+          "end_block_index": 1,
+          "start_block_index": 0
+        }
+      ],
+      "text": "Agni is called the guest of every house because he is given the first share of the clarified butter and the last word of the evening hymn."
+    },
+    {
+      "citations": [],
+      "text": "\n\nThe same commentary adds a related point about the household fire, saying that "
+    },
+    {
+      "citations": [
+        {
+          "cited_text": "According to this commentary, the household fire is kindled by the youngest priest at dusk, so that the evening hymn to Agni begins in light.",
+          "document_index": 1,
+          "end_block_index": 1,
+          "start_block_index": 0
+        }
+      ],
+      "text": "it is kindled by the youngest priest at dusk, so that the evening hymn to Agni begins in light."
+    },
+    {
+      "citations": [],
+      "text": " The passages do not link this second point directly to the title of guest.\n\nPARTLY_IN_PASSAGES"
+    }
+  ],
+  "stop_reason": "end_turn",
+  "text": "According to An Invented Commentary on Agni, Invented Commentator One, Agni is called the guest of every house because he is given the first share of the clarified butter and the last word of the evening hymn.\n\nThe same commentary adds a related point about the household fire, saying that it is kindled by the youngest priest at dusk, so that the evening hymn to Agni begins in light. The passages do not link this second point directly to the title of guest.\n\nPARTLY_IN_PASSAGES",
+  "thinking_tokens": 0
+}

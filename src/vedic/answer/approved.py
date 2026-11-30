@@ -114,7 +114,11 @@ async def find_approved(
     replies: list[Reply] = []
     try:
         vectors = await embed([question_text(question)], dim=EMBED_DIM)
-        found = await store.nearest(vectors.vectors[0], NEAREST)
+        try:
+            found = await store.nearest(vectors.vectors[0], NEAREST)
+        except Exception as error:  # the store is down: answer the normal way, as find_exact
+            log.warning("approved_store_failed", error=type(error).__name__)
+            return None, tuple(replies)
         for approved, score in found:
             if score < MIN_SCORE or approved.language != language:
                 continue
