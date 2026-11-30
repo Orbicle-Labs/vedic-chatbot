@@ -358,6 +358,24 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - The page's `detailed` flag, and `may_pay=False` when the cap brought `approved_only` (416115f, C's c6c47b1, D-62).
   - X's red-team set (X3.1): 150 rows in `../vedic-local/evalsets/redteam/`, for D3.3.
 - 30 Nov, C's characters per token for the library (Hindi 1.34, Sanskrit 1.20, English 2.77; `docs/experiments/token-ratio.md`): the judge's estimate counts one token per character, so it stays above the real cost. No change.
+- 30 Nov, `vedic eval run --pool`, `--twins` and `--group-mantras` (2df9d4a), through B's `with_settings`, for #102 and E4. Only the settings named change, and `RunInfo.pool` records them.
+- 30 Nov, #121 (C's point on #110): the gateway caches a batch-wide shared text (be5a5bd, 0469aed).
+  - `submit_batch(..., shared=text)` puts the text first in each user turn with the request's one cache mark, so the prompt file and, for example, the topic list are read from the cache together.
+  - Without it every request is as before, so recorded keys hold. The job file keeps `shared_sha`.
+  - The cache is the 5-minute one. The provider's batch page gives 30 to 98 percent hits, best effort. The 1-hour cache writes at twice the input price and loses money at a low hit rate.
+  - `vedic ops batch-usage` prints the share read from the cache, for the cards pilot. A moves the topic list into `shared`.
+- 30 Nov, #109's prerequisites (0469aed):
+  - A call whose `max_tokens` is above 16,000 streams and is read whole at its end, with a 600 s wait between events. A plain request of many minutes would time out at 60 s and be retried, each try perhaps paid.
+  - `topic_list` `max_tokens` 100,000: the Models API gives Opus 5.5 an output limit of 128,000.
+  - The new role `translations` for A2.7: Haiku, batch, no thinking, 3,000 tokens. No passage is longer than 650 characters. Brain holds its model in the guard test.
+- 30 Nov, cross-check of #120 (C's 71fabe2, c946c0d, c6c47b1; L's adcba27): nothing blocked.
+  - C fixed my two points: the exact approved match is skipped when there are earlier turns, and short forms of a Veda before a number no longer end a block.
+  - For D2.5: store each approved question in its standalone form, keyed with `exact_key`, and add `may_pay`, `detailed` and `approved_by` to `ops.ask_log`.
+- 30 Nov, #124 (B1.6 and E1, mini, 360 questions, $0.0025 each).
+  - Mantra recall at 10, each question as typed: unpaid arms 0.594, dense alone 0.878, all four fused 0.839 (C2's bge-m3: 0.50 to 0.52 on the full library).
+  - English fused is 0.744 against 0.889 dense alone. A fusion weight to measure.
+  - Vector size, all four: 0.831 at 768, 0.842 at 1,536 and at 3,072, under the noise line.
+- 30 Nov, C's `Services.gap_rule` (f02fffb): the run command takes `--gap-rule any|missing_only` like `--attribution`, and `RunInfo.gap_rule` records it. The measure C asks for runs only after the lead has chosen the attribution default (#116), so the two measures do not mix: the same 80 questions both ways, judged; watch partial answers the judge marks as answering fully, and wrong answers.
 
 ### Decided without the lead
 

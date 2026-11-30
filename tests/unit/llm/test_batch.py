@@ -192,6 +192,7 @@ async def test_a_shared_text_goes_into_every_request_and_into_the_worst_case(
         assert rest["type"] == "text"
     assert with_list.worst_usd > plain.worst_usd
     assert with_list.request_keys != plain.request_keys  # a different request, another key
+    assert plain.shared_sha == "" and len(with_list.shared_sha) == 12  # a hash, never the text
 
 
 async def test_a_batch_not_yet_fetched_holds_its_worst_case_against_the_cap(

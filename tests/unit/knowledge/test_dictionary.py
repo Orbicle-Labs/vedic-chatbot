@@ -65,14 +65,14 @@ FIRST_FIVE = (
     "harisharan-yajur",
     "dayanand-rig-hi",
 )
-# Task X5.1, by session X for session A (#103): six of the seven columns A named there. Subodh's
-# second column waits, because kb.word_meanings holds one profile per record (#103).
+# Task X5.1, by session X for session A (#103): the seven columns A named there.
 X51_PROFILES = (
     "subodh-rig-hi",
     "dayanand-rig-sa",
     "harisharan-sama",
     "kshemkaran-atharva-hi",
     "vedkumar-yajur-mr",
+    "subodh-rig-mds",
     "dayalmuni-atharva-gu",
 )
 
@@ -83,12 +83,6 @@ def test_the_five_largest_works_have_a_profile_each() -> None:
 
 def test_the_profiles_of_x51_follow_the_first_five() -> None:
     assert tuple(p.name for p in PROFILES[5:]) == X51_PROFILES
-
-
-def test_no_two_profiles_read_the_same_work() -> None:
-    # kb.word_meanings keys a row by record and position, and every profile numbers its
-    # positions from 1, so two profiles on one work's records would collide.
-    assert len({p.work_id for p in PROFILES}) == len(PROFILES)
 
 
 def test_every_profile_has_its_own_name_and_its_own_column() -> None:

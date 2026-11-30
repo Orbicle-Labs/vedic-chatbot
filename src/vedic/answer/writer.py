@@ -24,6 +24,19 @@ ROLE = "write_normal"
 PROMPT = ("write_normal", 2)
 # v2 plus one rule: a sentence that changes source names it (C4.2, setting `attribution`).
 PROMPT_NAMING = ("write_normal", 3)
+
+
+def prompt_for(*, naming: bool, strict_gap: bool) -> tuple[str, int]:
+    """The writer's prompt for the settings: v2 as measured; v3 names a new source (C4.2,
+    `attribution`); v4 and v5 report a gap only for a part nothing covers (`gap_rule`)."""
+    return {
+        (False, False): PROMPT,
+        (True, False): PROMPT_NAMING,
+        (False, True): ("write_normal", 4),
+        (True, True): ("write_normal", 5),
+    }[(naming, strict_gap)]
+
+
 # The prompt's words for "the passages do not answer" and "they answer only part of it".
 NOT_IN_PASSAGES = "NOT_IN_PASSAGES"
 PARTLY_IN_PASSAGES = "PARTLY_IN_PASSAGES"
@@ -59,6 +72,10 @@ _ABBREVIATIONS = frozenset(
         # Devanagari: Pandit, Doctor (two spellings), Shri, the late, Professor, edited or
         # Samvat, page, number
         "पं", "डॉ", "डा", "श्री", "स्व", "प्रो", "सं", "पृ", "क्र",
+        # the short forms of a reference, as commentaries write them: "ऋ. 1.1.1", "यजु. 40.1",
+        # "मं. 1 सू. 1"; and their Roman forms
+        "ऋ", "यजु", "य", "साम", "सा", "अथर्व", "अथ", "मं", "सू", "अ",
+        "rv", "rig", "yv", "vs", "sv", "av",
     }
 )  # fmt: skip
 _LAST_WORD = re.compile(r"(\S+)$")

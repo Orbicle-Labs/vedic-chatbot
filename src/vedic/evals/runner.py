@@ -139,6 +139,7 @@ class RunInfo(BaseModel):
     family: str | None = None  # off, record or mantra for the D-56 measure; None: as configured
     attribution: str | None = None  # off, check or name_and_check; None: session C's default
     pool: dict[str, int | bool] = Field(default_factory=dict)  # B's pool settings changed
+    gap_rule: str | None = None  # any or missing_only; None: session C's default
     mode: str
     started: str
     git: str
@@ -166,6 +167,7 @@ def live_answer(
     family: str | None = None,
     attribution: str | None = None,
     pool: dict[str, int | bool] | None = None,
+    gap_rule: str | None = None,
 ) -> AnswerFn:
     """Session C's pipeline on live services (vedic.api.wiring), built once, at the first
     question. Session B's search reads its settings from config/pipeline.yaml only, so another
@@ -190,6 +192,7 @@ def live_answer(
                     family=family,
                     attribution=attribution,
                     pool=pool,
+                    gap_rule=gap_rule,
                 )
             )
         async for event in built[0](question, request_id, ()):

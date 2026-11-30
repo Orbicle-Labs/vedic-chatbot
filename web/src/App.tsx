@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { AnswerCard } from './components/AnswerCard.tsx';
 import { QuestionBox } from './components/QuestionBox.tsx';
-import { LangContext } from './i18n.tsx';
+import { LANG_NAMES, LangContext, browserLanguages, saveLanguage, savedLanguage } from './i18n.tsx';
 import { LANGS, startLanguage, t } from './strings.ts';
 import type { Lang } from './strings.ts';
 import { EMPTY_VIEW, foldEvent } from './stream/answer.ts';
@@ -19,29 +19,6 @@ export interface Turn {
   question: string;
   detailed: boolean; // asked again with the "detailed answer" button
   view: AnswerView;
-}
-
-const LANG_KEY = 'vedic.lang'; // the visitor's choice, in this browser only
-const LANG_NAMES: Record<Lang, string> = { en: 'English', hi: 'हिन्दी' };
-
-function savedLanguage(): string | null {
-  try {
-    return globalThis.localStorage?.getItem(LANG_KEY) ?? null;
-  } catch {
-    return null; // storage can be blocked; the page works without it
-  }
-}
-
-function saveLanguage(lang: Lang): void {
-  try {
-    globalThis.localStorage?.setItem(LANG_KEY, lang);
-  } catch {
-    // nothing to do: the choice holds for this visit
-  }
-}
-
-function browserLanguages(): readonly string[] {
-  return typeof navigator === 'undefined' ? [] : navigator.languages;
 }
 
 export function App() {

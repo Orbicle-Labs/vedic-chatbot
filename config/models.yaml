@@ -71,7 +71,13 @@ roles:
   # sets and cards as C2 measured them (legacy/c2/D/gen.py): effort low, max_tokens 8000
   sets: { model: haiku, effort: low, max_tokens: 8000, batch: true }
   cards: { model: sonnet, effort: low, max_tokens: 8000, batch: true }
-  topic_list: { model: opus, effort: medium }
+  # topic_list: 300 to 500 topics of 50 to 60 JSON tokens, plus medium thinking; A estimates
+  # 60,000 out (#109). Opus 5.5 allows 128,000 (Models API, 30 Nov). A reply this long streams.
+  topic_list: { model: opus, effort: medium, max_tokens: 100000 }
   theme_drafts: { model: opus, effort: medium, batch: true }
+  # translations (A2.7, C's prompt translations/v1): Haiku in batches, as ARCHITECTURE 8 says.
+  # A faithful copy needs no thinking. A passage is at most 650 characters (lib.passages,
+  # 30 Nov), so both languages together need about 1,500 tokens.
+  translations: { model: haiku, effort: low, no_thinking: true, max_tokens: 3000, batch: true }
   # judge: four marks and a short reason, about 150 tokens, with room for Opus's thinking
   judge: { model: opus, effort: medium, max_tokens: 3000, batch: true }

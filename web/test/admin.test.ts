@@ -4,6 +4,7 @@ import { after, before, test } from 'node:test';
 
 import { approveItem, getItem, getNumbers, listItems, retireItem } from '../src/admin/api.ts';
 import { actionsFor, canSubmit, itemToView, numberedPassages, summarise } from '../src/admin/review.ts';
+import { adminKeys, at, code } from '../src/admin/texts.ts';
 import { markers } from '../src/stream/answer.ts';
 import { KEY_NETWORK } from '../src/stream/events.ts';
 import { FAKE_ADMIN_TOKEN, fakeNumbers } from '../fake/admin.ts';
@@ -132,6 +133,22 @@ test('what each status allows, and when a note or a reason may be sent', () => {
   assert.equal(canSubmit('retire', '  '), false);
   assert.equal(canSubmit('retire', 'r'.repeat(501)), false);
   assert.equal(canSubmit('retire', 'An invented reason.'), true);
+});
+
+test('the admin texts have the same keys and placeholders in English and Hindi, the Hindi in Devanagari', () => {
+  assert.deepEqual([...adminKeys('hi')].sort(), [...adminKeys('en')].sort());
+  const places = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
+  for (const key of adminKeys('en')) {
+    assert.deepEqual(places(at(key, {}, 'hi')), places(at(key, {}, 'en')), key);
+    const hindi = at(key, {}, 'hi').replace(/\{\w+\}/g, '');
+    assert.doesNotMatch(hindi, /[A-Za-z]/, key);
+  }
+});
+
+test('a code the API sends is shown by its name, and an unknown code as it came', () => {
+  assert.equal(code('wrong', 'hi'), 'गलत');
+  assert.equal(code('declined', 'en'), 'declined');
+  assert.equal(code('something_new', 'hi'), 'something_new');
 });
 
 test('the sums of the page of numbers', () => {

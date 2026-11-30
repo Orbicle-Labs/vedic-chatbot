@@ -176,6 +176,7 @@ def fake_live(monkeypatch: pytest.MonkeyPatch) -> list[str]:
         family: str | None = None,
         attribution: str | None = None,
         pool: dict[str, int | bool] | None = None,
+        gap_rule: str | None = None,
     ) -> runner.AnswerFn:
         async def run(text: str, request_id: str) -> AsyncIterator[object]:
             asked.append(text)
@@ -225,6 +226,7 @@ def test_a_run_without_the_support_check_is_marked_and_never_goes_into_the_histo
         family: str | None = None,
         attribution: str | None = None,
         pool: dict[str, int | bool] | None = None,
+        gap_rule: str | None = None,
     ) -> runner.AnswerFn:
         switches.append(support_check)
         families.append(family)
@@ -272,6 +274,21 @@ def test_a_run_without_the_support_check_is_marked_and_never_goes_into_the_histo
     )
     assert code == 0, out
     assert runner.load_info("r5", tmp_path / "runs").pool == {"max_passages": 40, "add_twins": True}
+    code, out = invoke("run", "--set", str(set_file), "--gap-rule", "some", "--max-usd", "0")
+    assert code == 2 and "--gap-rule must be one of any, missing_only" in out
+    code, out = invoke(
+        "run",
+        "--set",
+        str(set_file),
+        "--gap-rule",
+        "missing_only",
+        "--max-usd",
+        "0",
+        "--run-id",
+        "r6",
+    )
+    assert code == 0, out
+    assert runner.load_info("r6", tmp_path / "runs").gap_rule == "missing_only"
 
 
 def test_a_paid_run_stops_before_a_question_that_could_pass_its_ceiling(

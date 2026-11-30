@@ -79,6 +79,7 @@ class BatchJob(BaseModel):
     model: str
     prompt: str
     prompt_sha: str
+    shared_sha: str = ""  # the hash of the text shared by every item, such as a topic list
     created: str
     status: Literal["submitted", "ended", "fetched"]
     keys: list[str]
@@ -165,6 +166,7 @@ async def submit_batch(
         model=first.model.id,
         prompt=first.prompt.ref.label,
         prompt_sha=first.prompt.sha,
+        shared_sha=content_hash(shared, length=12) if shared else "",
         created=ledger.now_utc().isoformat(timespec="seconds"),
         status="submitted",
         keys=keys,

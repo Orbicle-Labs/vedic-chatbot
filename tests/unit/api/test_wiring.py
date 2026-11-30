@@ -52,6 +52,30 @@ async def test_the_pipeline_uses_the_services_it_built_for_every_question(
 @dataclasses.dataclass(frozen=True)
 class InventedServices:
     support_check: bool = True
+    gap_rule: str = "any"
+
+
+async def test_a_measuring_run_sets_c_s_gap_rule_and_refuses_an_unknown_one(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seen: list[str] = []
+
+    async def build(scope: str) -> InventedServices:
+        return InventedServices()
+
+    async def answer(question: str, *, services: Any, **_: Any) -> AsyncIterator[str]:
+        seen.append(services.gap_rule)
+        yield "done"
+
+    monkeypatch.setattr(wiring, "build_services", build)
+    monkeypatch.setattr(wiring, "answer_question", answer)
+    strict = await wiring.live_pipeline("mini", gap_rule="missing_only")
+    usual = await wiring.live_pipeline("mini")
+    assert [e async for e in strict("q?", "r1", ())] == ["done"]
+    assert [e async for e in usual("q?", "r2", ())] == ["done"]
+    assert seen == ["missing_only", "any"]
+    with pytest.raises(ValueError, match="gap rule must be one of any, missing_only"):
+        await wiring.live_pipeline("mini", gap_rule="some")
 
 
 async def test_a_measuring_run_turns_the_support_check_off_on_its_own_services(
