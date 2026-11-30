@@ -545,6 +545,16 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - The cross-check of #203: every answer still writes its audit row, and the cost is now more complete. Each cut call is counted once against the call log, and no shown answer changes.
   - From the #203 cross-checks (C and X): `vedic eval misses` names a writer whose paid call was cut off or refused as "writer (cut off)", ahead of the decline rule and of a reported gap. A cut-off writer also sets `gap_reported`.
   - On the numbers page, a decline whose writer was cut off leaves the share of declines. It is counted under "other" for the day and as `writer_cut_off` among the decisions, since it is a fault, not the library holding no answer.
+- 30 Nov, 19:30 UTC, two deep-path cases for the replay gate (D2.3; the question from #207, built on the lead's OK by Brain). None of the twenty reaches C's deep path; g13 is a theme question, but the gate wired no deep path.
+  - **The cases:** g21 is a theme question over the three made-up works. g22 is a specific question sent by the page's "detailed answer" button. Both are new wording, so neither request shares a key with one of the twenty's.
+  - **Their own services:** a made-up library over the gate's twelve passages, and the gate's own deep settings: `time_limit_s` 600 and `max_mantras` 2.
+    - 600: a replay is always fast enough for the gap round, while a recording may not be. With 600 s, the recording and every replay go the same way.
+    - 2: the gap round is likely to run and get recorded.
+    - `config/pipeline.yaml` and the service's 40 s stay as they are.
+  - **What it keeps:** the outcome gets a `deep` field: the parts, the mantras read, whether the gap round ran, and whether a gap was reported. A row off the deep path is written without it.
+  - **Recording a case alone:** `--only` with `--record` records the named cases into a temporary folder, then replays every case. It keeps the new recordings and outcomes only when four things hold: no kept recording would be replaced, the cases not named replay as kept, the named ones replay as recorded, and nothing is a problem. Otherwise it keeps nothing.
+  - **The cost:** at most $0.21 a case at the token limits, so a run at `--max-usd 0.5` for both, after "runs done". A deep case joins the gate once its outcome is kept, so the gate runs the twenty alone until then.
+  - **The twenty unchanged:** `tests/fixtures/gate` is untouched (no recording, no line of `expected.json`), and a test writes the kept rows back byte for byte.
 
 ### Decided without the lead
 

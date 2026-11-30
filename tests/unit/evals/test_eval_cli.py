@@ -664,3 +664,30 @@ def test_the_results_report_reads_a_judged_run_and_writes_numbers_and_ids_only(
     rows = {r["key"]: r for r in json.loads(body.read_text(encoding="utf-8"))["rows"]}
     assert rows["fully_right"]["verdict"] == "not met, indicative"
     assert rows["theme_coverage"]["verdict"] == "not measured"
+
+
+def test_the_gate_records_new_cases_alone_at_their_own_estimate(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from vedic.evals import gate
+
+    recorded: list[Sequence[str]] = []
+    monkeypatch.setattr(gate, "record_only", recorded.append)
+    code, out = invoke("gate", "--record", "--only", "g21", "--only", "g22", "--max-usd", "0")
+    assert code == 0, out
+    assert "Items: 2 questions" in out
+    assert "Tokens (estimate): 32,000" in out
+    assert "Cost (estimate): $0.42" in out  # two deep cases at $0.21, at their token limits
+    assert "estimate only" in out
+    assert recorded == []
+    code, out = invoke("gate", "--record", "--max-usd", "0")  # everything, the kept deep cases too
+    deep = len(gate.kept_deep())
+    assert f"Items: {20 + deep} questions" in out
+    assert f"Cost (estimate): ${cli.cents_up(20 * 0.03 + deep * 0.21):.2f}" in out
+
+
+def test_the_gate_takes_only_with_record_and_only_its_own_cases() -> None:
+    code, out = invoke("gate", "--only", "g21", "--max-usd", "0")
+    assert code != 0 and "--record" in out
+    code, out = invoke("gate", "--record", "--only", "g99", "--max-usd", "0")
+    assert code != 0 and "g99" in out

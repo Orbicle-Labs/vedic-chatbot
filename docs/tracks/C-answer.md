@@ -629,3 +629,6 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - **Tested:** with fakes for the writer and the check, the old code gives `answered` and the new code `partial`. Saved before D's paid runs start at 00:00 UTC, so #174's and #180's pairs each run on one code state.
 - **#207 cross-checked** (X's db9316d): OK. The `writer_cut_off` comment names a cut-off only, since a refused writer is an error. Merged as 92d5d4f.
 - **`src/vedic/answer` rests** from 92d5d4f until D sends "runs done" for #174's pair, #180's pair, their judgings and the red team, from 00:00 UTC on 1 Dec. Next for C4.2: `vedic eval misses` on those runs, the v1 numbers (#174) and the gap-rule pair (#180).
+- **#209 cross-checked** (X's f01dfab, L's 82e9f18): OK. Merged as f3366cc, with nothing changed in `src`, so 92d5d4f stays the code state for the paid runs.
+  - X's two page tests override the two `done` fields that a deep answer made partial by fac1f1b changes: `decision` and `fixed_text`. They draw what the pipeline sends. All 96 Node and 42 view tests pass.
+  - L's log line was right on each claim. One note: it said there would be no night landing for a page test, and #209 was one. L's next log line records the change.
