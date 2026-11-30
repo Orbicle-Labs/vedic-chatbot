@@ -459,6 +459,14 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
 - 30 Nov, `--selector-doubt decline|write` on the run command, for C's ac14bd7.
   - The risk side of that measure needs questions the library cannot answer. D2.2's unanswerable set comes from people (#61), so the default waits for the lead.
 - 30 Nov, the committee guide (X7.1) is mine to finish: its seven open places are **PARKED #169**.
+- 30 Nov, the gate after C's review of #175 (212ea15, d48f172):
+  - Each kept outcome holds the record's support verdicts, drops and a not-checked count. Any shown sentence not support-checked is a problem, since in replay a missing support recording is caught by the check.
+  - For the next `--record` (after a prompt change): add Hindi questions over invented Hindi passages, and re-record only the questions that failed if a support check times out (C).
+- 30 Nov, the run estimate is rounded to cents (d0096b5): 100 x $0.07 was above `--max-usd 7` in floating point, which refused both sanskrit100 runs once before they started, at no cost.
+- 30 Nov, #174, select prompt v1 against v2:
+  - `--select-prompt N` (7811730).
+  - Plan and estimates posted before any paid step: about $17.50 real, about $40 in ceilings.
+  - The sanskrit100 pair runs today. The regression pair (with `--attribution check`, so its v1 run also measures C's ac14bd7 and 94d7d19) and the four judgings run after the UTC day turns, under the $40 cap.
 
 ### Decided without the lead
 
