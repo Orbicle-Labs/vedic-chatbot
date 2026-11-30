@@ -45,7 +45,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 - [x] **A2.1 Pada word index.** *Done when:* every mantra's words are in `pada_words` with a search key.
 - [ ] PARKED #105 **A2.2 Word-meaning dictionary.** One parser profile per work, starting with the five largest. *Done when:* for each accepted profile, a human has checked 300 sampled entries and at least 95% are right. Works that cannot be parsed reliably are listed and skipped. Session X takes the profiles after the first five, as task X5.1.
 - [ ] PARKED #109 **A2.3 Topic list version 1.** Opus drafts 300 to 500 topics in two or three levels from the subject lines. Export a sheet for the scholars and import their edits. *Done when:* the list is versioned in `config/taxonomy`.
-- [ ] PARKED #109 **A2.4 Study cards.** The command `vedic gen cards`. Pilot on 500 mantras, the lead reads 20, then all 20,380. *Done when:* every teaching point's quote is found word for word in the passage it names, and every topic is in the list.
+- [ ] PARKED #140 **A2.4 Study cards.** The command `vedic gen cards`. Pilot on 500 mantras, the lead reads 20, then all 20,380. *Done when:* every teaching point's quote is found word for word in the passage it names, and every topic is in the list.
 - [ ] PARKED #109 **A2.5 Topic tags.** *Done when:* `mantra_topics` is filled from cards and subject lines, with evidence passages.
 - [ ] PARKED #109 **A2.6 Graph queries.** `commentaries_for`, `twin_passages`, `same_text_mantras`, `series_for`, `mantras_for_topics`, `coverage`. *Done when:* B and C use them with no SQL of their own.
 - [ ] PARKED #138 **A2.7 Translation sample for test E7.** Hindi and English search-only copies of the mini library's passages.
@@ -226,6 +226,11 @@ named B.
   - A2.7: the role `translations` is on `main`. At `--max-usd 0`, the pilot of 200 passages is estimated at $0.0176 and the whole mini library at $1.36 (14,759 passages; $23.27 if every reply used `max_tokens`). Both are handed to D on #138, the pilot first. E7 itself is B's (B2.6, #111).
   - #136 (C): which stored form of a mantra a reader sees above an answer is a question about the material, so it is parked for the lead on #137, with the counts. Every Veda stores `text`, `text_accented` and `pada`. The Yajurveda's accented reading is with the society (#79).
   - #135: `subodh-rig-mds` is read (numbers on #105). A needs no new role.
+- **The topic draft and the cards (30 Nov):**
+  - #109: D saved `config/taxonomy/v1-draft.yaml` (a19fce8, on `answer`) with the four labels reworded. A checked it with `topics.problems`: 392 topics on three levels (19, 246, 127), no problem, all NFC, no repeated label. A2.3 waits for the scholars' edits.
+  - A2.4 estimate on the real library and the draft, read only, Sonnet 5.5 in batch, cache discount included. The pilot of 200 mantras is $4.08; 500 would be $10.31, above the pilot's $5 limit. The mini library is $13 to $25. All 20,380 mantras are $265 to $498 by cache share. Output at 1,500 tokens a card is $153, the mantras' own text $75, and the prompt with the topic list $14 (all cached) to $270 (none).
+  - The pilot of 200 is handed to D on #140, on `--topics v1-draft`.
+  - The bulk does not fit its $170 limit even fully cached, so it is put to the lead on #139: the mini library first for E3 (A's suggestion), a cheaper model, a smaller card, or a higher limit.
 
 ### Decided without the lead
 
