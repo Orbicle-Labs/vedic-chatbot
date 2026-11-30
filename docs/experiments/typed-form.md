@@ -19,7 +19,7 @@ Each difference is 1 to 4 questions of 25, under the noise line for 100 question
 
 Cost and time: $0.0159 for 103 calls (C's understand step and the embeddings), 3 min 45 s.
 
-Decision:                **The dense arm runs on the typed question:** `arms.dense_passage.forms: typed` in `config/pipeline.yaml`.
+Decision:                **The dense arm runs on the typed question:** `embedding.query_forms: typed` in `config/pipeline.yaml`.
 
 How it saves time:
 - `PipelineRetriever.prepare(question)` starts the typed question's embedding at once.
