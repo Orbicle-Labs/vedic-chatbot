@@ -296,10 +296,10 @@ def test_a_paid_run_stops_before_a_question_that_could_pass_its_ceiling(
 ) -> None:
     monkeypatch.setenv("VEDIC_LLM_MODE", "live")
     asked = fake_live(monkeypatch)
-    # The call log's spend before each question. With one question's estimate ($0.05) on top,
+    # The run's own spend before each question. With one question's estimate ($0.05) on top,
     # the second question would reach $0.53, above the ceiling of $0.50: it is never started.
     spend = iter([0.0, 0.48, 0.48])
-    monkeypatch.setattr(cli, "spent_since", lambda start: next(spend))
+    monkeypatch.setattr(cli, "run_spend", lambda traces: next(spend))
     code, out = invoke("run", "--set", str(set_file), "--max-usd", "0.5", "--run-id", "r1")
     assert code == 0, out
     assert len(asked) == 1
@@ -313,11 +313,102 @@ def test_a_paid_run_that_fits_its_ceiling_runs_every_question(
     monkeypatch.setenv("VEDIC_LLM_MODE", "live")
     asked = fake_live(monkeypatch)
     spend = iter([0.0, 0.03, 0.06])
-    monkeypatch.setattr(cli, "spent_since", lambda start: next(spend))
+    monkeypatch.setattr(cli, "run_spend", lambda traces: next(spend))
     code, out = invoke("run", "--set", str(set_file), "--max-usd", "0.2", "--run-id", "r1")
     assert code == 0, out
     assert len(asked) == 3
     assert "Stopped" not in out
+
+
+def wired_live(monkeypatch: pytest.MonkeyPatch, arms: list[str]) -> list[str]:
+    """A live answer as session C's services would wire it, with these arms."""
+    asked: list[str] = []
+
+    def answer(pipeline: Path, scope: str = "mini", **_: object) -> runner.LiveAnswer:
+        async def build() -> tuple[object, list[str] | None]:
+            async def pipe(text: str, request_id: str, earlier: object) -> AsyncIterator[object]:
+                asked.append(text)
+                async for event in invented_pipeline(text, request_id):
+                    yield event
+
+            return pipe, arms
+
+        return runner.LiveAnswer(build)
+
+    monkeypatch.setattr(runner, "live_answer", answer)
+    monkeypatch.setattr(runner, "library_lookup", lambda ids: {})
+    monkeypatch.setattr(
+        runner, "enabled_arms", lambda: ["exact_mantra", "kw_passage", "dense_passage"]
+    )
+    return asked
+
+
+def test_a_run_missing_an_enabled_arm_is_refused_unless_it_is_named_as_left_out(
+    set_file: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked = wired_live(monkeypatch, ["exact_mantra", "kw_passage"])
+    code, out = invoke("run", "--set", str(set_file), "--max-usd", "0", "--run-id", "r1")
+    assert code == 2 and asked == []
+    assert "Search arms wired: exact_mantra, kw_passage" in out
+    assert "enables dense_passage, but session C's services did not wire it" in out
+    assert not (tmp_path / "runs" / "r1").exists()  # nothing of a refused run is written
+    for bad, says in (("dictionary", "does not enable"), ("kw_passage", "wired it")):
+        code, out = invoke(
+            "run", "--set", str(set_file), "--left-out", bad, "--max-usd", "0", "--run-id", "r2"
+        )
+        assert code == 2 and says in out
+    code, out = invoke(
+        "run",
+        "--set",
+        str(set_file),
+        "--left-out",
+        "dense_passage",
+        "--max-usd",
+        "0",
+        "--run-id",
+        "r3",
+    )
+    assert code == 0, out
+    info = runner.load_info("r3", tmp_path / "runs")
+    assert info.arms == ["exact_mantra", "kw_passage"] and info.left_out == ["dense_passage"]
+    summary = json.loads((tmp_path / "runs" / "r3" / "summary.json").read_text(encoding="utf-8"))
+    assert summary["summary"]["arms"] == ["exact_mantra", "kw_passage"]
+    assert "arms exact_mantra+kw_passage, left out dense_passage" in summary["summary"]["notes"]
+
+
+def test_a_stopped_run_resumes_without_asking_its_done_questions_again(
+    set_file: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("VEDIC_LLM_MODE", "live")
+    asked = wired_live(monkeypatch, ["exact_mantra", "kw_passage", "dense_passage"])
+    spend = iter([0.0, 0.48])
+    monkeypatch.setattr(cli, "run_spend", lambda traces: next(spend))
+    code, out = invoke("run", "--set", str(set_file), "--max-usd", "0.5", "--run-id", "r1")
+    assert code == 0 and len(asked) == 1, out
+    code, out = invoke("run", "--set", str(set_file), "--resume", "--max-usd", "0.2")
+    assert code == 2 and "--resume needs the --run-id" in out
+    monkeypatch.setattr(cli, "run_spend", lambda traces: 0.0)
+    code, out = invoke(
+        "run", "--set", str(set_file), "--resume", "--run-id", "r1", "--max-usd", "0.2"
+    )
+    assert code == 0, out
+    assert "Resuming run r1: 1 questions done" in out
+    assert len(asked) == 3  # the first question was not asked again
+    assert [t.qid for t in runner.load_traces("r1", tmp_path / "runs")] == ["q0", "q1", "q2"]
+    assert len(runner.load_info("r1", tmp_path / "runs").resumed) == 1
+    code, out = invoke(
+        "run",
+        "--set",
+        str(set_file),
+        "--resume",
+        "--run-id",
+        "r1",
+        "--left-out",
+        "dense_passage",
+        "--max-usd",
+        "0.2",
+    )
+    assert code == 2 and "began with another left out" in out
 
 
 def test_compare_two_runs_of_the_same_set(set_file: Path) -> None:

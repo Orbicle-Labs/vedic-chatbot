@@ -95,6 +95,9 @@ class Services:
     # config/pipeline.yaml `normal.support_check`. Off only for a measuring run, such as
     # check-v0's: every sentence that passes the code checks is then shown, not checked.
     support_check: bool = True
+    # The search arms session B's build wired, such as dense_passage: shown by every run, so
+    # a keywords-only service cannot pass unseen (#144).
+    arms: tuple[str, ...] = ()
     # C4.2, the lead chooses (docs/experiments/attribution.md). off: as before. check: drop a
     # sentence that points back (he, there, this commentary) but cites a source the sentence
     # before did not. name_and_check: the writers name a new source too, and code checks.

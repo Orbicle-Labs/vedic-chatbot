@@ -2,6 +2,8 @@
 
 Session C, 30 November 2026, task C4.1. The target is 6 seconds at the median (`BUILD_PLAN.md` section 1).
 
+> **Measured without the dense arm.** The pipeline measured here searched with keywords only. Session C's `build_services` never asked for the dense arm until c31f036 (#144), and session D's run cited below had the same fault. Search itself took 0.07 s, and a dense search adds one Gemini embedding per question form, so the search stage will be slower. The pool, and with it the selector's input, will also differ. The ten questions are measured again on mini after D's reruns with the dense arm, and the numbers are added here.
+
 ## What was measured
 
 Ten single questions on the full library, live, with the deep path off so every question took the normal path. There were four in English, three in Hindi in Devanagari, one in Roman Hindi and two more in English. The times are from the question to each stage's end, taken from the pipeline's events; the writer's first sentence was timed before its support check. All the calls together cost under 30 cents.

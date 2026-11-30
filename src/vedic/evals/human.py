@@ -41,7 +41,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from vedic.core.config import REPO_ROOT, get_settings
 from vedic.core.ids import record_id
@@ -102,11 +102,22 @@ class HumanQuestion(BaseModel):
     # The works whose commentary answers it, from an optional `works` column, as for
     # `sanskrit100`. With them, the record measures apply.
     work_ids: tuple[str, ...] = ()
+    # The twin works of `work_ids` (session A's works.twin_work_id, either way), filled when a
+    # run loads the set and never written back: the same author's other-language record on the
+    # same mantra answers the question too (#148).
+    twin_work_ids: tuple[str, ...] = Field(default=(), exclude=True)
 
     def expected_records(self) -> set[str]:
         """The records that answer it: each named work on each mantra the writer named."""
+        return self._records(self.work_ids)
+
+    def twin_records(self) -> set[str]:
+        """The records of the twin works on the same mantras."""
+        return self._records(self.twin_work_ids)
+
+    def _records(self, works: Sequence[str]) -> set[str]:
         mantras = [k for k in self.mantra_keys if not k.endswith("/*")]
-        return {record_id(work, mantra) for work in self.work_ids for mantra in mantras}
+        return {record_id(work, mantra) for work in works for mantra in mantras}
 
 
 class SheetError(ValueError):

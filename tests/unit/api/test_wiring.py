@@ -78,6 +78,17 @@ async def test_a_measuring_run_sets_c_s_gap_rule_and_refuses_an_unknown_one(
         await wiring.live_pipeline("mini", gap_rule="some")
 
 
+async def test_a_measured_run_sees_the_services_it_built(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list[Any] = []
+
+    async def build(scope: str) -> InventedServices:
+        return InventedServices()
+
+    monkeypatch.setattr(wiring, "build_services", build)
+    await wiring.live_pipeline("mini", gap_rule="missing_only", on_services=seen.append)
+    assert [s.gap_rule for s in seen] == ["missing_only"]  # after every change of the run
+
+
 async def test_a_measuring_run_turns_the_support_check_off_on_its_own_services(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

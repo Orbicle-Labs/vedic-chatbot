@@ -13,6 +13,7 @@ import asyncio
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from qdrant_client import AsyncQdrantClient
 from sqlalchemy import Engine
 
 from vedic.answer.collect import DeepSettings
@@ -21,7 +22,7 @@ from vedic.answer.pipeline import Services
 from vedic.answer.references import WorkNames
 from vedic.answer.understand import reference_finder
 from vedic.contracts.models import Passage
-from vedic.core.config import load_config
+from vedic.core.config import get_settings, load_config
 from vedic.db import lib_read
 from vedic.db.lib_read import Scope
 from vedic.search.build import build_search, exact_index
@@ -91,6 +92,13 @@ def db_list_finder(scope: Scope) -> ListFinder:
 DEEP_PATH_ON = True
 
 
+def dense_on(pipeline: Mapping[str, Any] | None = None) -> bool:
+    """config/pipeline.yaml `arms.dense_passage.enabled`. Session B's build adds the arm only
+    when the scope's vector collection exists too, so a scope with no vectors runs without it."""
+    config = load_config("pipeline") if pipeline is None else pipeline
+    return bool(config["arms"]["dense_passage"]["enabled"])
+
+
 def support_check_on(pipeline: Mapping[str, Any] | None = None) -> bool:
     """config/pipeline.yaml `normal.support_check`, which must be true or false."""
     config = load_config("pipeline") if pipeline is None else pipeline
@@ -104,7 +112,10 @@ async def build_services(scope: Scope) -> Services:
     """Session B's retriever and selector, the reference and list finders, the
     works table, the library, and the family and support-check settings of
     config/pipeline.yaml, for one scope ("mini" or "full")."""
-    search = await build_search(scope)
+    # The dense arm needs a Qdrant client and the scope's collection. It was never asked for
+    # before 30 Nov, so every live run until then was keywords only (#144).
+    qdrant = AsyncQdrantClient(url=get_settings().qdrant_url) if dense_on() else None
+    search = await build_search(scope, dense=qdrant is not None, qdrant=qdrant)
     index = await asyncio.to_thread(exact_index, scope)
     return Services(
         retriever=search.retriever,
@@ -112,6 +123,7 @@ async def build_services(scope: Scope) -> Services:
         works=db_works,
         find_references=reference_finder(index),
         find_list=db_list_finder(scope),
+        arms=tuple(search.arms),
         deep=DeepSettings.from_pipeline() if DEEP_PATH_ON else None,
         library=DbLibrary(scope),
         family=family_settings(),
