@@ -261,6 +261,10 @@ C and D, beside the lead's tab named Brain.
   - **The day's `other` needs nothing on the page:** the per-day table shows questions, cost and the share declined, and never `other`. The tile and that column use `declined / questions`, so a cut-off now drops out of both.
   - **The fake** splits its `other` the same way, so `npm run fake` shows the row. One Node test checks the fake's sums. One view test checks that the decisions table names the row in both languages and never shows the raw code.
   - 95 Node and 41 view tests pass, the build passes, and the repo guard passes (texts.ts holds 1,541 Indic characters, within the 3,000 limit).
+- 30 Nov, **#205, D's 455ab95, the numbers part, from the page's side:** OK. On `main` as 8f45431 with X's 92746ea.
+  - On ten invented rows the day still adds up: answered + partial + declined + other = questions. The decisions list adds up too.
+  - `writer_cut_off` leaves the share of declines. A partial answer cut off after a shown sentence stays partial, and a cut-off support check stays declined. The page's types are unchanged.
+  - **X's label point was wrong, and is corrected on #205:** a refused writer never reaches `writer_cut_off`. Both writers catch only `Truncated`, and a refused writer ends as an error with no decision, so it counts as `other`. The label "cut off while writing" stays. C confirmed it, and X narrowed the code comment in `texts.ts` to match.
 
 #### Decided without the lead
 

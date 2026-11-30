@@ -103,7 +103,8 @@ const EN: Record<string, string> = {
   'code.wrong': 'wrong',
   'code.unclear': 'unclear',
   'code.offensive': 'offensive',
-  // a decline whose writer's paid call was cut off or refused: a fault, kept out of the declines
+  // a decline whose writer was cut off before anything could be shown: a fault, kept out of the
+  // declines (a refused writer is an error, never this code)
   'code.writer_cut_off': 'cut off while writing',
 };
 
