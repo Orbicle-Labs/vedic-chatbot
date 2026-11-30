@@ -185,6 +185,11 @@ class DbApprovedStore:
             self._at = now
         return self._rows
 
+    def forget(self) -> None:
+        """Read the approved answers again at the next nearest match: the review routes call
+        it after a decision, so a retired answer stops being served at once (C on #165)."""
+        self._at = None
+
     async def nearest(self, vector: Sequence[float], k: int) -> list[tuple[Any, float]]:
         rows = await asyncio.to_thread(self._approved)
         scored = sorted(
@@ -334,6 +339,8 @@ def _detail(
         "reference_numbers": dict(answer.get("reference_numbers") or {}),
         "passages": cited_passages(answer, read),
         "related": list(answer.get("related") or []),
+        # the fixed reply a visitor saw, such as "not found", when no sentence was shown (X)
+        "fixed_text": answer.get("fixed_text"),
         "reports": reports,
         "history": history,
     }

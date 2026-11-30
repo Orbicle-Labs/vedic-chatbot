@@ -90,6 +90,13 @@ def _reviewer(request: Request) -> str | JSONResponse:
     return who
 
 
+def _decided(request: Request) -> None:
+    """A decision takes effect at once: the served store reads its answers again."""
+    store = getattr(request.app.state, "approved_store", None)
+    if store is not None:
+        store.forget()
+
+
 async def _call(fn: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
     """Run a store call in a thread; map its refusals and failures to responses."""
     try:
@@ -164,6 +171,7 @@ async def approve(request: Request, item_id: str) -> JSONResponse | dict[str, An
     done = await _call(review.approve, item_id, who, note, embed_question=review.embed_question)
     if isinstance(done, JSONResponse):
         return done
+    _decided(request)
     log.info("review_approved", item_id=item_id, approved_answer_id=done, reviewer=who)
     found = await _call(review.get_item, item_id)
     return found if isinstance(found, JSONResponse) else dict(found)
@@ -181,6 +189,7 @@ async def retire(request: Request, item_id: str) -> JSONResponse | dict[str, Any
     done = await _call(review.retire, item_id, who, reason or "")
     if isinstance(done, JSONResponse):
         return done
+    _decided(request)
     log.info("review_retired", item_id=item_id, reviewer=who)
     found = await _call(review.get_item, item_id)
     return found if isinstance(found, JSONResponse) else dict(found)
