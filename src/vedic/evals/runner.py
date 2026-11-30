@@ -128,6 +128,10 @@ class Trace(BaseModel):
     stage_ms: dict[str, int] = Field(default_factory=dict)
     dropped: dict[str, int] = Field(default_factory=dict)  # session C's record: check -> sentences
     gap_reported: bool | None = None  # session C's record: the writer named a gap, or was cut off
+    # Session C's record: each arm -> how many passages it found in the pool, and among the
+    # kept ones (a987b3a). Empty in a trace made before.
+    pool_arms: dict[str, int] = Field(default_factory=dict)
+    selected_arms: dict[str, int] = Field(default_factory=dict)
     cost_usd: float = 0.0
     error: str | None = None
 
@@ -173,6 +177,14 @@ def runs_dir() -> Path:
 
 
 PIPELINE_SETTINGS = REPO_ROOT / "config" / "pipeline.yaml"
+
+
+def arm_gaps(traces: Sequence[Trace], arms: Sequence[str]) -> dict[str, int]:
+    """For each wired arm, the searched questions whose pool it gave nothing to, such as a
+    dense arm that failed mid-run and was fused without (#151). Only traces that carry the
+    arms of their pool count."""
+    searched = [t for t in traces if t.candidate_ids and t.pool_arms]
+    return {arm: sum(1 for t in searched if not t.pool_arms.get(arm)) for arm in arms}
 
 
 def enabled_arms(pipeline: Mapping[str, Any] | None = None) -> list[str]:
@@ -320,6 +332,8 @@ async def run_question(question: SetQuestion, answer: AnswerFn, run_id: str) -> 
         stage_ms=data.get("stage_ms", {}),
         dropped=data.get("dropped", {}),
         gap_reported=data.get("gap_reported"),
+        pool_arms=data.get("pool_arms", {}),
+        selected_arms=data.get("selected_arms", {}),
         # The call log's sum covers every call; the record's covers session C's calls only.
         cost_usd=max(logged, float(data.get("cost_usd", 0.0))),
         error=data.get("error") if record is not None else "no_record",
