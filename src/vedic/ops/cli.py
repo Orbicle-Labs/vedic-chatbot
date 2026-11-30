@@ -92,3 +92,12 @@ def batch_usage(
         f"median {statistics.median(outs):.0f}, all {sum(outs)}"
     )
     typer.echo("Stop reasons: " + ", ".join(f"{k} {v}" for k, v in sorted(stops.items())))
+    read = sum(u.cache_read_tokens for u in done)
+    written = sum(u.cache_write_tokens for u in done)
+    prompt = read + written + sum(u.input_tokens for u in done)
+    hits = sum(1 for u in done if u.cache_read_tokens)
+    typer.echo(
+        f"Cache: {hits} of {len(done)} replies read from it; prompt tokens read {read}, "
+        f"written {written}, uncached {prompt - read - written}"
+        + (f" ({read / prompt:.0%} read)" if prompt else "")
+    )

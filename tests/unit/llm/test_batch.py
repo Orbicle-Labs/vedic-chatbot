@@ -93,7 +93,12 @@ def _message(text: str) -> Message:
             "content": [{"type": "text", "text": text}],
             "stop_reason": "end_turn",
             "stop_sequence": None,
-            "usage": {"input_tokens": 1000, "output_tokens": 200},
+            "usage": {
+                "input_tokens": 1000,
+                "output_tokens": 200,
+                "cache_read_input_tokens": 3000,
+                "cache_creation_input_tokens": 0,
+            },
         }
     )
 
@@ -162,6 +167,7 @@ async def test_a_live_batch_is_submitted_polled_and_fetched_once(
     assert results[1].error == "invalid_request_error"
     haiku = model_book().claude["haiku"]
     half = (1000 * haiku.usd_in + 200 * haiku.usd_out) * 0.5 / 1_000_000
+    half += 3000 * (haiku.usd_cache_read or 0.0) / 1_000_000  # cache tokens at full price
     lines = ledger.read(gateway_env.ledger)[0]
     assert [line.stop_reason for line in lines] == ["batch_submitted", "batch_fetched"]
     assert lines[1].cost_usd == pytest.approx(half)
@@ -170,6 +176,22 @@ async def test_a_live_batch_is_submitted_polled_and_fetched_once(
     await fetch_batch(job.job_id)  # a second fetch reads the file and logs nothing
     assert len(ledger.read(gateway_env.ledger)[0]) == 2
     assert load_job(job.job_id).cost_usd == pytest.approx(half)
+
+
+async def test_a_shared_text_goes_into_every_request_and_into_the_worst_case(
+    jobs: Path, gateway_env: GatewayEnv, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    batches = _go_live(monkeypatch)
+    shared = "An invented topic list. " * 400
+    plain = await submit_batch("sets", PROMPT, ITEMS)
+    with_list = await submit_batch("sets", PROMPT, ITEMS, shared=shared)
+    _, requests = batches.created
+    for request in requests:
+        first, rest = request["params"]["messages"][0]["content"]
+        assert first == {"type": "text", "text": shared, "cache_control": {"type": "ephemeral"}}
+        assert rest["type"] == "text"
+    assert with_list.worst_usd > plain.worst_usd
+    assert with_list.request_keys != plain.request_keys  # a different request, another key
 
 
 async def test_a_batch_not_yet_fetched_holds_its_worst_case_against_the_cap(
@@ -233,6 +255,7 @@ async def test_a_batch_s_usage_is_read_again_with_no_job_file_and_no_cost_logged
         ("k2", "errored", 0),
     ]
     assert usage[0].stop_reason == "end_turn" and usage[0].input_tokens == 1000
+    assert (usage[0].cache_read_tokens, usage[0].cache_write_tokens) == (3000, 0)
     assert not gateway_env.ledger.exists()  # reading again is free: nothing is logged
     with pytest.raises(GatewayError, match="not a batch ID"):
         await batch_usage("../not a batch")

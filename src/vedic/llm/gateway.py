@@ -136,6 +136,7 @@ class ClaudeCall:
     prompt: Prompt
     request: dict[str, Any]
     documents: tuple[Document, ...] = ()
+    shared: str = ""  # text the same in every request of a batch, cached with the prompt
 
     @property
     def key(self) -> str:
@@ -150,6 +151,7 @@ def claude_call(
     documents: Sequence[Document] = (),
     *,
     for_batch: bool = False,
+    shared: str = "",
 ) -> ClaudeCall:
     """Everything one call is made of. A batch role is refused outside a batch; inside a
     batch every role is allowed, for example to run a test set at half price."""
@@ -170,9 +172,15 @@ def claude_call(
         schema=schema,
         documents=documents,
         thinking=model.thinking_off if spec.no_thinking else None,
+        shared=shared,
     )
     return ClaudeCall(
-        role=spec, model=model, prompt=loaded, request=request, documents=tuple(documents)
+        role=spec,
+        model=model,
+        prompt=loaded,
+        request=request,
+        documents=tuple(documents),
+        shared=shared,
     )
 
 
@@ -269,7 +277,7 @@ def _claude_base(call: ClaudeCall, call_id: str) -> dict[str, Any]:
 
 
 def _claude_worst(call: ClaudeCall, user: str) -> float:
-    chars = len(call.prompt.text) + len(user)
+    chars = len(call.prompt.text) + len(call.shared) + len(user)
     chars += sum(len(block) for doc in call.documents for block in doc.blocks)
     max_tokens = call.request["max_tokens"]
     return cost.claude_worst_case(call.model, prompt_chars=chars, max_tokens=max_tokens)

@@ -138,14 +138,19 @@ async def submit_batch(
     *,
     schema: type[BaseModel] | None = None,
     timeout_s: float = gateway.CLAUDE_TIMEOUT_S,
+    shared: str = "",
 ) -> BatchJob:
+    """`shared` is text the same in every item, such as a topic list. It goes first in each
+    user turn and is cached with the prompt file, so it is paid in full only on a cache write."""
     if not 1 <= len(items) <= MAX_ITEMS:
         raise GatewayError(f"a batch holds 1 to {MAX_ITEMS} items, got {len(items)}")
     keys = [item.key for item in items]
     if len(set(keys)) != len(keys):
         raise GatewayError("batch keys repeat")
     calls = {
-        item.key: gateway.claude_call(role, prompt, item.user, schema, for_batch=True)
+        item.key: gateway.claude_call(
+            role, prompt, item.user, schema, for_batch=True, shared=shared
+        )
         for item in items
     }
     first = calls[keys[0]]
@@ -220,6 +225,8 @@ class ItemUsage(BaseModel):
     status: str
     input_tokens: int = 0
     output_tokens: int = 0  # thinking included: max_tokens counts both
+    cache_read_tokens: int = 0
+    cache_write_tokens: int = 0
     stop_reason: str | None = None
 
 
@@ -248,6 +255,8 @@ async def batch_usage(
                         status="succeeded",
                         input_tokens=result.input_tokens,
                         output_tokens=result.output_tokens,
+                        cache_read_tokens=result.cache_read_tokens,
+                        cache_write_tokens=result.cache_write_tokens,
                         stop_reason=result.stop_reason,
                     )
                 )
