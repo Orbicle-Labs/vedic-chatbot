@@ -68,7 +68,7 @@ async def _exists(qdrant: AsyncQdrantClient, alias: str) -> bool:
     try:
         return bool(await qdrant.collection_exists(alias))
     except Exception as error:  # any failure to reach Qdrant; the service must still start
-        log.warning("qdrant_unreachable", collection=alias, error=type(error).__name__)
+        log.warning("dense_unavailable", collection=alias, error=type(error).__name__)
         return False
 
 
