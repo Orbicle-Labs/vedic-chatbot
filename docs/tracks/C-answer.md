@@ -583,3 +583,8 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - The line naming D-65 is in `docs/experiments/attribution.md`.
   - D's gate still replays as kept (`test_gate` passes with the new default): none of its twenty English answers has a pointing sentence on another source, and the check makes no call.
   - **C4.2 is open again.** Next: the gap rule, measured by D after #174's regression pair.
+- **`vedic answer ask` built** (`src/vedic/answer/cli.py`): one question through the live pipeline from the terminal.
+  - CLAUDE.md and WORKFLOW section 11 name it for single test questions, and `COMMAND_GROUPS` already listed its module, but the module did not exist until now. Found while drafting C's part of D's `docs/RUNBOOK.md`.
+  - It prints the reply as the page draws it: stage lines, clarify, part headings, sentences, list, passages, references, then the decision and a line from the ask record (route, language, calls, cost, shown of written).
+  - Options: `--scope mini|full`, `--mode`, `--detailed` (the deep path), the switches `--attribution`, `--gap-rule` and `--selector-doubt` (empty keeps C's defaults), and `--record` to print the ask record.
+  - An unknown setting is refused before the database or Qdrant is touched. Tests use fakes and invented text.
