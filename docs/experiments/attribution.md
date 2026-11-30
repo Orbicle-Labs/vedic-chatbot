@@ -62,3 +62,15 @@ A rule that a sentence must name its own commentator would need the commentators
 3. **The sentence cutter keeps abbreviations together**: a full stop after a Devanagari letter, or after a known short title such as Dr or Pt, does not end a sentence.
 
 Each is measured before and after. The 20 wrong and 20 fully right answers are asked again, and D's judge marks them.
+
+## Decided: the code check is the default (D-65)
+
+**On 30 November the lead chose the code check, `attribution` `check`, as the service's default** ("use the rule", on #116). It is recorded as D-65 in `docs/DECISIONS.md`.
+
+**What supported it:** D's judged runs of the 80 Hindi questions with the dense arm. With the check off, 0.5375 of the answers were fully right and 0.15 wrong. With the check, 0.7375 were fully right and 0.075 wrong (p 0.007).
+
+**Changed since that measure** (C4.2, measured in D's next judged run):
+- The check also catches a person pointed at after an opening phrase, when nothing before the pointing word names a work (q1005's form).
+- A word that points at a person or a work ("he", "this translation") needs only the same work; one that points at a place ("there", "in the same context") still needs the same work on the same mantra.
+
+**What stays for measured runs:** `off`, and `name_and_check`, whose writer prompts name every new source.

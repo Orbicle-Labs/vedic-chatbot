@@ -647,7 +647,7 @@ async def test_with_the_support_check_off_every_sentence_passing_the_code_checks
     assert calls == []
 
 
-# C4.2: the attribution setting, off by default; the lead chooses the way.
+# C4.2: the attribution setting. The check is the default (D-65); off stays for measured runs.
 
 POINTING: list[CannedSegment] = [
     ("An Invented Commentary says the lamp always burns.", [("p1", 0, 1)]),
@@ -677,20 +677,23 @@ def attribution_replay(
     )
 
 
-async def test_by_default_a_pointing_sentence_is_shown_as_before(
+def test_the_attribution_check_is_the_default() -> None:
+    assert services().attribution == "check"  # D-65, the lead's word on #116
+
+
+async def test_with_attribution_off_a_pointing_sentence_is_shown_as_before(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    attribution_replay(tmp_path, monkeypatch, writer.PROMPT)
+    events = await run(QUESTION, dataclasses.replace(services(), attribution="off"))
+    assert len([e for e in events if e.sentence is not None]) == 2
+
+
+async def test_by_default_a_sentence_pointing_to_another_work_is_dropped(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     attribution_replay(tmp_path, monkeypatch, writer.PROMPT)
     events = await run(QUESTION, services())
-    assert len([e for e in events if e.sentence is not None]) == 2
-
-
-async def test_with_the_check_a_sentence_pointing_to_another_work_is_dropped(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    attribution_replay(tmp_path, monkeypatch, writer.PROMPT)
-    svc = dataclasses.replace(services(), attribution="check")
-    events = await run(QUESTION, svc)
     shown = [e.sentence.text for e in events if e.sentence is not None]
     assert shown == ["An Invented Commentary says the lamp always burns."]
     record = events[-1].record

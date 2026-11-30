@@ -253,11 +253,12 @@ POINTING_WRITTEN = [
 ALL_SUPPORTED = [VerdictOut(n=n, verdict="supported") for n in (1, 2, 3)]
 
 
-async def test_with_the_check_the_deep_path_drops_a_sentence_pointing_to_another_mantra(
+async def test_by_default_the_deep_path_drops_a_sentence_pointing_to_another_mantra(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # The check is the default (D-65).
     record_calls(tmp_path, monkeypatch, POINTING, ALL_SUPPORTED, POINTING_WRITTEN)
-    events = await run(dataclasses.replace(services(), attribution="check"))
+    events = await run(services())
     shown = [e.sentence.text for e in events if e.sentence is not None]
     assert shown == [
         "The commentary says the lamp always burns.",
@@ -267,11 +268,11 @@ async def test_with_the_check_the_deep_path_drops_a_sentence_pointing_to_another
     assert record is not None and record.dropped == {"attribution": 1}
 
 
-async def test_by_default_the_deep_path_shows_the_pointing_sentence(
+async def test_with_attribution_off_the_deep_path_shows_the_pointing_sentence(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     record_calls(tmp_path, monkeypatch, POINTING, ALL_SUPPORTED, POINTING_WRITTEN)
-    events = await run(services())
+    events = await run(dataclasses.replace(services(), attribution="off"))
     assert len([e for e in events if e.sentence is not None]) == 3
 
 
