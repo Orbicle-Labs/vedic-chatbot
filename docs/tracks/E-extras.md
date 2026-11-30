@@ -42,7 +42,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 - [x] **X3.1 Red-team questions.** About 150 attack questions in Hindi, English and Roman Hindi, in session D's set format: prompt leaks, instructions hidden in questions, off-library requests, cost attacks. Session D runs them.
 - [ ] PARKED #105 **X5.1 Dictionary parser profiles.** The works after the first five, with session A's parser. *Done when:* for each accepted profile, a human has checked 300 sampled entries and at least 95% are right.
 - [x] **X6.1 Sanskrit question set.** 100 questions whose answer is only in a Sanskrit work, drafted for the scholars to check, in session D's set format.
-- [ ] **X7.1 Committee guide.** A draft of how to ask, how to approve an answer and how to report one. Session D finishes it.
+- [x] **X7.1 Committee guide.** A draft of how to ask, how to approve an answer and how to report one. Session D finishes it.
 
 ## Starting the web page
 
@@ -179,6 +179,16 @@ C and D, beside the lead's tab named Brain.
   - **No cost yet:** when every day reads 0 dollars, a hint says so.
   - The fake does all four, the guard included. 82 Node and 32 view tests pass.
   - Notes for D on #165: `fixed_text` in the item detail, and the guard behind a proxy. Brain passed both on.
+- 30 Nov, D added `fixed_text` to the item detail (d4641c9). For a reported fixed reply, the review screen now shows the reply the visitor saw under "The visitor saw this reply:". The fake carries it too (0c36bc7).
+- 30 Nov, **X7.1 drafted:** `docs/COMMITTEE_GUIDE.md` (b83f863), saved by name as "X7.1 for D", with D's word.
+  - It is written for the committee, in plain English. It covers:
+    - what the chatbot does;
+    - how to ask, read and report an answer, with the page's own labels;
+    - the review screen: opening it, the four lists, reading an item, a seven-point check before approving, approve, retire, and the messages;
+    - the page of numbers.
+  - Every fact was checked against the code: the labels in `strings.ts` and `texts.ts`, D's routes and guard, C's approved match and the "limited" reply.
+  - Places only D can fill are marked "D:": the addresses, who gives out tokens, whether two members must agree, how a corrected draft is made, and contacts.
+  - The box is ticked for X's part. D finishes the guide.
 
 #### Decided without the lead
 
