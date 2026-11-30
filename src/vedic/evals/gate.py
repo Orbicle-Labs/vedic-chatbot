@@ -550,6 +550,15 @@ def problems(outcomes: Sequence[Outcome]) -> list[str]:
             continue
         if o.qid in NO_TIME.values() and o.deep.gap_round:
             out.append(f"{o.qid}: a no-time twin that ran the gap round")
+        if 0 < o.deep.shown_parts < o.deep.parts and not (
+            o.decision == "partial" and o.deep.gap_reported
+        ):
+            # C's 37bc0b9: a part with nothing to show makes the answer partial and counts as a
+            # gap, checked on every recording, so a recording or an --update cannot keep it else
+            out.append(
+                f"{o.qid}: {o.deep.shown_parts} of {o.deep.parts} parts shown, yet {o.decision} "
+                f"with gap_reported {o.deep.gap_reported}"
+            )
         if deep_cases[o.qid] and not o.deep.button:
             out.append(f"{o.qid}: the page offers no detailed button under its plain answer")
         if deep_cases[o.qid] and o.deep.understood_route != "specific":

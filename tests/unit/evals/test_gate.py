@@ -223,6 +223,31 @@ def test_a_deep_case_off_its_path_is_a_problem() -> None:
     ]
 
 
+def test_a_deep_answer_showing_some_of_its_parts_must_be_partial_with_a_gap() -> None:
+    # C on #211: 37bc0b9's rule, checked on every recording and every --update.
+    def shown(parts: int, gap: bool) -> gate.DeepOutcome:
+        return gate.DeepOutcome(
+            parts=3,
+            shown_parts=parts,
+            mantras=("rig/90/1/1",),
+            gap_round=False,
+            gap_reported=gap,
+            deep_check="opus",
+            understood_route="theme",
+        )
+
+    assert gate.problems([_outcome("g21", decision="partial", deep=shown(2, True))]) == []
+    assert gate.problems([_outcome("g21", decision="answered", deep=shown(3, False))]) == []
+    # a decline shows no part: 0 of 3 is no gap to check here
+    assert gate.problems([_outcome("g21", decision="declined", deep=shown(0, True))]) == []
+    assert gate.problems([_outcome("g21", decision="answered", deep=shown(2, False))]) == [
+        "g21: 2 of 3 parts shown, yet answered with gap_reported False"
+    ]
+    assert gate.problems([_outcome("g21", decision="partial", deep=shown(1, False))]) == [
+        "g21: 1 of 3 parts shown, yet partial with gap_reported False"
+    ]
+
+
 def _outcome(qid: str, **fields: Any) -> gate.Outcome:
     base: dict[str, Any] = {
         "qid": qid,
