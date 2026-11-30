@@ -8,7 +8,10 @@ ID or a reference, rule 5) and checks the quote word for word (rule 6). Cards ar
 never shown, never cited (rule 7).
 
 A card is keyed by a hash of its mantra's passages, the prompt, the model and the topic list
-version (rule 10), so a mantra whose card is done is never paid for twice.
+(rule 10), so a mantra whose card is done is never paid for twice.
+
+The topic list goes to the gateway as the batch's shared text (#121): first in each request, as
+its own block, and cached with the prompt file. Each item's own text starts with the mantra.
 """
 
 from __future__ import annotations
@@ -29,6 +32,10 @@ PILOT_SEED = "7"
 TOKENS_PER_CHAR = {"en": 1 / 2.77, "hi": 1 / 1.34, "sa": 1 / 1.20}
 TOKENS_PER_CHAR_OTHER = 1 / 1.6
 OUT_TOKENS = 1_500  # a card, with room for thinking; to be measured by the pilot
+# The share of requests that read the prompt file and the topic list from the cache. In a batch
+# hits are best effort, 30 to 98 % by the provider's batch page (D on #121), so the estimate takes
+# the low end. The pilot's `vedic ops batch-usage` report gives the measured share for the bulk.
+CACHE_HIT = 0.30
 
 
 class CardPoint(BaseModel):
@@ -71,21 +78,26 @@ class MantraForCard:
     passages: tuple[CardPassage, ...] = field(default_factory=tuple)
 
 
-def item_key(mantra: MantraForCard, prompt_sha: str, model_id: str, topics_version: str) -> str:
-    """The batch key of one mantra: its passages, the prompt, the model and the topic list."""
+def item_key(mantra: MantraForCard, prompt_sha: str, model_id: str, shared_sha: str) -> str:
+    """The batch key of one mantra: its passages, the prompt, the model and the topic list, by
+    the hash of the shared text, so an edited list makes new keys even under the same version."""
     passages = "|".join(p.passage_id for p in mantra.passages)
-    return content_hash(mantra.mantra_id, passages, prompt_sha, model_id, topics_version)
+    return content_hash(mantra.mantra_id, passages, prompt_sha, model_id, shared_sha)
 
 
 def topic_lines(topics: Sequence[tuple[str, str, str]]) -> str:
-    """The topic list as the prompt's fixed part reads it: one `id<TAB>English<TAB>Hindi` line
-    per topic. It is the same for every mantra, so it can be cached."""
+    """The topic list as the prompt reads it: one `id<TAB>English<TAB>Hindi` line per topic."""
     return "\n".join(f"{tid}\t{label_en}\t{label_hi}" for tid, label_en, label_hi in topics)
 
 
-def user_message(mantra: MantraForCard, topics: str = "") -> str:
-    """The request: the topic list first, the same in every request, then the mantra and its
-    numbered passages."""
+def shared_text(topics: str) -> str:
+    """The batch's shared text: the TOPICS block, the same in every request of a topic list."""
+    return "TOPICS\n" + topics
+
+
+def user_message(mantra: MantraForCard) -> str:
+    """One mantra's own text: the mantra and its numbered passages. The TOPICS block comes
+    before it, as the batch's shared text."""
     veda, _, ref = mantra.mantra_id.partition("/")
     lines = [f"Mantra reference: {ref}", f"Veda: {veda}"]
     for label, value in (
@@ -97,8 +109,7 @@ def user_message(mantra: MantraForCard, topics: str = "") -> str:
     ):
         if value:
             lines.append(f"{label}: {value}")
-    parts = ["TOPICS\n" + topics] if topics else []
-    parts += ["MANTRA\n" + "\n".join(lines), "PASSAGES"]
+    parts = ["MANTRA\n" + "\n".join(lines), "PASSAGES"]
     for number, passage in enumerate(mantra.passages, 1):
         parts.append(f"[{number}] {passage.work_title} ({passage.lang})\n{passage.text}")
     return "\n\n".join(parts)
@@ -148,8 +159,9 @@ class Estimate:
     items: int
     input_tokens: int
     output_tokens: int
-    usd: float  # at the batch price, the topic list counted once per request
-    usd_worst: float  # every reply at max_tokens
+    usd: float  # at the batch price, CACHE_HIT of the fixed part read from the cache
+    usd_no_cache: float  # the same with every request a cache write
+    usd_worst: float  # every fixed token a cache write at full price, every reply at max_tokens
 
 
 def _tokens(text: str) -> int:
@@ -166,14 +178,26 @@ def estimate(
     fixed_chars: int,
     usd_in: float,
     usd_out: float,
+    usd_cache_write: float,
+    usd_cache_read: float,
     batch_discount: float,
     max_tokens: int,
+    cache_hit: float = CACHE_HIT,
 ) -> Estimate:
-    """The cost of the cards for these mantras. `fixed_chars` is the prompt with the topic
-    list, sent with every request; the estimate does not count on caching it."""
-    fixed = round(fixed_chars * TOKENS_PER_CHAR_OTHER)
-    tokens_in = sum(fixed + _tokens(user_message(m)) for m in mantras)
-    tokens_out = OUT_TOKENS * len(mantras)
-    usd = (tokens_in * usd_in + tokens_out * usd_out) * batch_discount / 1_000_000
-    worst = (tokens_in * usd_in + max_tokens * len(mantras) * usd_out) / 1_000_000
-    return Estimate(len(mantras), tokens_in, tokens_out, usd, worst)
+    """The cost of the cards for these mantras. `fixed_chars` is the prompt file with the topic
+    list, sent with every request and cached together. A request that reads them from the cache
+    pays the cache read price for them, any other one the 5-minute cache write price. The batch
+    discount covers cache reads and writes too (the provider's pricing page, 30 Nov 2026)."""
+    count = len(mantras)
+    fixed = round(fixed_chars * TOKENS_PER_CHAR_OTHER) * count
+    own = sum(_tokens(user_message(m)) for m in mantras)
+    tokens_out = OUT_TOKENS * count
+
+    def dollars(hit: float) -> float:
+        fixed_usd = fixed * (hit * usd_cache_read + (1 - hit) * usd_cache_write)
+        return (own * usd_in + fixed_usd + tokens_out * usd_out) * batch_discount / 1_000_000
+
+    worst = (
+        fixed * max(usd_in, usd_cache_write) + own * usd_in + max_tokens * count * usd_out
+    ) / 1_000_000
+    return Estimate(count, fixed + own, tokens_out, dollars(cache_hit), dollars(0.0), worst)

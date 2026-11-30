@@ -35,6 +35,8 @@ pool:
   max_passages: 80
   add_twins: true # same author's Sanskrit or Hindi work on the same mantra; kept by E4
   add_group_mantras: false # the same mantra in another Veda; E4: no effect, the pool is full
+  twins_per_hit: 1 # E4 part 2 (#129): the same gain, about half the twins
+  max_twins: null # no cap on the twins in all
 
 select:
   max_picks: 8

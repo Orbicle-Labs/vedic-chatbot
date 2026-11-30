@@ -65,6 +65,8 @@ class RetrieverSettings:
     max_passages: int = 80
     add_twins: bool = False
     add_group_mantras: bool = False
+    twins_per_hit: int | None = None  # at most this many twin passages per hit passage
+    max_twins: int | None = None  # at most this many twin passages in the pool
 
     @classmethod
     def from_pipeline(cls, pipeline: Mapping[str, Any] | None = None) -> RetrieverSettings:
@@ -79,6 +81,8 @@ class RetrieverSettings:
             max_passages=int(pool["max_passages"]),
             add_twins=bool(pool.get("add_twins", False)),
             add_group_mantras=bool(pool.get("add_group_mantras", False)),
+            twins_per_hit=_optional_int(pool.get("twins_per_hit")),
+            max_twins=_optional_int(pool.get("max_twins")),
         )
 
 
@@ -168,13 +172,22 @@ class PipelineRetriever:
         # 2. The twin work's passage on the same mantra, for each hit passage in pool order.
         if self._settings.add_twins and pool and len(pool) < limit:
             twins = await self._store.twins(list(pool))
+            per_hit, most = self._settings.twins_per_hit, self._settings.max_twins
+            added = 0
             for passage_id in list(pool):
+                taken = 0
                 for twin in twins.get(passage_id, []):
-                    if len(pool) < limit and twin.passage_id not in pool:
+                    if len(pool) >= limit or (most is not None and added >= most):
+                        break
+                    if per_hit is not None and taken >= per_hit:
+                        break
+                    if twin.passage_id not in pool:
                         entry = pool[passage_id]
                         pool[twin.passage_id] = _PoolEntry(
                             twin, "twin", set(entry.arms), entry.score
                         )
+                        added += 1
+                        taken += 1
 
         # 3. Other commentaries of the same mantras, one mantra at a time in turn.
         if len(pool) < limit:
@@ -233,6 +246,18 @@ def _take_in_turn(
                     pool[passage.passage_id] = _PoolEntry(
                         passage, "same_mantra", arms, score.get(origin, 0.0)
                     )
+
+
+def _optional_int(value: object) -> int | None:
+    """A setting that may be left out or null: None, or a whole number of at least 0."""
+    if value is None:
+        return None
+    if not isinstance(value, int | str):
+        raise ValueError(f"a pool limit must be a whole number, not {value!r}")
+    number = int(value)
+    if number < 0:
+        raise ValueError(f"a pool limit cannot be negative: {number}")
+    return number
 
 
 def _language_first(passages: Sequence[Passage], language: str) -> list[Passage]:

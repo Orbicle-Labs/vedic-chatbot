@@ -39,10 +39,12 @@ from vedic.search.store import DbPassageStore
 pytestmark = pytest.mark.data
 
 SETS = REPO_ROOT / "evals" / "sets"
+# Both switches are set in every variant, so the measure never depends on config/pipeline.yaml,
+# where E4 has since turned the twins on.
 VARIANTS = {
-    "off": {},
-    "twins": {"add_twins": True},
-    "groups": {"add_group_mantras": True},
+    "off": {"add_twins": False, "add_group_mantras": False},
+    "twins": {"add_twins": True, "add_group_mantras": False},
+    "groups": {"add_twins": False, "add_group_mantras": True},
     "both": {"add_twins": True, "add_group_mantras": True},
 }
 
