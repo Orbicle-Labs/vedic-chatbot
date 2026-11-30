@@ -535,3 +535,32 @@ def test_a_marking_sheet_is_written_once_and_agreement_is_counted(
     assert "of 2 answers" in out
     assert "judge/v1 indicative" in out  # 2 answers are far fewer than 100
     assert (tmp_path / "runs" / "r1" / "agreement.json").is_file()
+
+
+def test_misses_reads_a_judged_run_and_writes_ids_only(set_file: Path, tmp_path: Path) -> None:
+    code, out = invoke(
+        "run", "--set", str(set_file), "--invented", "--max-usd", "0", "--run-id", "judged"
+    )
+    assert code == 0, out
+    code, out = invoke("misses", "--run", "judged", "--max-usd", "0")
+    assert code == 2 and "has no marks: judge it first" in out
+    folder = tmp_path / "runs" / "judged"
+    rows = [
+        {"qid": "q0", "label": "fully_right", "marks": None},
+        {"qid": "q1", "label": "wrong", "marks": None},
+        {"qid": "q2", "label": "partly_right", "marks": None},
+    ]
+    (folder / "marks.jsonl").write_text(
+        "".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8"
+    )
+    code, out = invoke("misses", "--run", "judged", "--max-usd", "0")
+    assert code == 0, out
+    assert "2 answers not fully right in run judged" in out
+    body = json.loads((folder / "misses.json").read_text(encoding="utf-8"))
+    assert body["misses"] == 2 and set(body["by_stage"]) <= set(misses_stages())
+
+
+def misses_stages() -> tuple[str, ...]:
+    from vedic.evals.misses import STAGES
+
+    return STAGES

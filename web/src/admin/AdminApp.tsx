@@ -2,7 +2,7 @@
 // Its own entry, so none of it ships with the public chat page. The API checks every call;
 // the token is asked for once and kept in this tab only.
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 
 import { LANG_NAMES, LangContext, browserLanguages, saveLanguage, savedLanguage } from '../i18n.tsx';
@@ -43,6 +43,15 @@ export function AdminApp() {
   const [token, setToken] = useState<string | null>(readToken);
   const [tab, setTab] = useState<Tab>('review');
   const [refused, setRefused] = useState<string | null>(null);
+  const title = useRef<HTMLHeadingElement | null>(null);
+  const justOpened = useRef(false);
+
+  useEffect(() => {
+    if (token !== null && justOpened.current) {
+      justOpened.current = false;
+      title.current?.focus(); // the gate the keyboard was in is gone
+    }
+  }, [token]);
 
   const close = useCallback((reason: string | null = null) => {
     keepToken(null);
@@ -83,6 +92,7 @@ export function AdminApp() {
           refused={refused}
           languages={languages}
           onToken={(accepted) => {
+            justOpened.current = true;
             keepToken(accepted);
             setToken(accepted);
             setRefused(null);
@@ -91,7 +101,9 @@ export function AdminApp() {
       ) : (
         <div className="admin">
           <header className="admin-top">
-            <h1>{say('admin.title')}</h1>
+            <h1 tabIndex={-1} ref={title}>
+              {say('admin.title')}
+            </h1>
             <nav className="admin-tabs">
               {(['review', 'numbers'] as const).map((name) => (
                 <button type="button" key={name} aria-pressed={tab === name} onClick={() => setTab(name)}>
@@ -126,6 +138,13 @@ function TokenGate({ refused, languages, onToken }: GateProps) {
   const [text, setText] = useState('');
   const [checking, setChecking] = useState(false);
   const [problem, setProblem] = useState<string | null>(refused);
+  const field = useRef<HTMLInputElement | null>(null);
+
+  // The gate's one task is the token: it takes the focus when it appears, on the first visit
+  // and after the session was closed or refused.
+  useEffect(() => {
+    field.current?.focus();
+  }, []);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -149,6 +168,7 @@ function TokenGate({ refused, languages, onToken }: GateProps) {
       <h1>{at('admin.title')}</h1>
       <label htmlFor="token">{at('admin.token_label')}</label>
       <input
+        ref={field}
         id="token"
         type="password"
         autoComplete="off"

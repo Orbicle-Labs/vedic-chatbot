@@ -65,6 +65,7 @@ export interface ItemDetail {
   reports: ReportRow[];
   history: HistoryRow[];
   approved_answer_id: string | null;
+  fixed_text?: string | null; // the reply the visitor saw when no sentence was shown (D, d4641c9)
 }
 
 export interface DayRow {

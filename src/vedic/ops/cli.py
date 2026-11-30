@@ -60,7 +60,10 @@ def mode(
             typer.echo(f"Refused: the mode must be one of {', '.join(modes.MODES)}.")
             raise typer.Exit(2)
         path = modes.set_mode(set_to)
-        typer.echo(f"Set to {set_to} in {path}. The API takes it within {modes.CACHE_S:g} s.")
+        typer.echo(
+            f"Set to {set_to} in ops.flags (mirror {path}). "
+            f"The API takes it within {modes.CACHE_S:g} s."
+        )
     stored = modes.stored_mode()
     reader = modes.ModeReader()
     typer.echo(f"Stored mode: {stored}    Mode a question gets now: {reader()}")

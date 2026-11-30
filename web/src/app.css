@@ -196,6 +196,7 @@ button {
 }
 
 .marker {
+  position: relative;
   margin-left: 0.2rem;
   padding: 0 0.15rem;
   border: none;
@@ -203,6 +204,15 @@ button {
   color: var(--accent);
   font-size: 0.8rem;
   vertical-align: super;
+}
+
+/* A finger needs at least 24px: the tap area grows around the small number, the line does not. */
+.marker::after {
+  content: '';
+  position: absolute;
+  inset: -0.4rem -0.3rem;
+  min-width: 1.5rem;
+  min-height: 1.5rem;
 }
 
 .quotes {

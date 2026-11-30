@@ -114,3 +114,17 @@ def test_the_numbers_count_days_stages_decisions_and_only_questions_asked_often(
         "min_count": 3,
         "items": [{"question": "When is the invented lamp lit?", "count": 3}],
     }
+
+
+def test_forget_makes_the_next_nearest_match_read_the_table_again() -> None:
+    store = approved.DbApprovedStore(cache_s=3600)
+    store._at = 1.0  # as if read a moment ago
+    store.forget()
+    assert store._at is None
+
+
+def test_an_item_shows_the_fixed_reply_a_visitor_saw() -> None:
+    fixed = {"sentences": [], "references": [], "fixed_text": "Not found in the invented library."}
+    detail = approved._detail({"id": "r1"}, fixed, [], [], lambda ids: {})
+    assert detail["fixed_text"] == "Not found in the invented library."
+    assert detail["sentences"] == [] and detail["passages"] == []

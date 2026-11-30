@@ -4,6 +4,7 @@
 import { useState } from 'react';
 
 import { useStageText, useT } from '../i18n.tsx';
+import { langTag } from '../strings.ts';
 import { canAskDetailed, canReport, commentatorBlocks, markers, stillWorking } from '../stream/answer.ts';
 import type { AnswerView, ShownSentence, StageLine } from '../stream/answer.ts';
 import type { ListData, Reference, ShownPassage } from '../stream/events.ts';
@@ -54,13 +55,19 @@ export function AnswerCard({ view, onAsk, onRetry, onDetailed, onReport }: Props
   // A list's line, the passages-only line and a reply with no sentences go above; a partial
   // answer's line goes below the sentences it qualifies.
   const lineOnTop = view.list !== null || view.passages.length > 0 || view.sentences.length === 0;
+  // The reply's own language, once the stream has said it; the page's labels keep the page's.
+  const replyLang = langTag(view.language);
   return (
     <div className="answer" aria-live="polite" aria-busy={view.phase === 'waiting'}>
       {stillWorking(view) && <Progress stages={view.stages} />}
       {view.decision === 'approved' && <p className="approved">{t('ui.approved')}</p>}
-      {view.fixedText !== null && lineOnTop && <p className="fixed">{view.fixedText}</p>}
+      {view.fixedText !== null && lineOnTop && (
+        <p className="fixed" lang={replyLang}>
+          {view.fixedText}
+        </p>
+      )}
       {view.clarify !== null && (
-        <div className="clarify">
+        <div className="clarify" lang={replyLang}>
           <p>{view.clarify.question}</p>
           <div className="choices">
             {view.clarify.options.map((option) => (
@@ -73,8 +80,12 @@ export function AnswerCard({ view, onAsk, onRetry, onDetailed, onReport }: Props
       )}
       {view.list !== null && <ListAnswer list={view.list} onAsk={onAsk} />}
       {view.passages.length > 0 && <Passages passages={view.passages} />}
-      {view.sentences.length > 0 && <Body view={view} />}
-      {view.fixedText !== null && !lineOnTop && <p className="fixed partial">{view.fixedText}</p>}
+      {view.sentences.length > 0 && <Body view={view} lang={replyLang} />}
+      {view.fixedText !== null && !lineOnTop && (
+        <p className="fixed partial" lang={replyLang}>
+          {view.fixedText}
+        </p>
+      )}
       {view.references.length > 0 && view.passages.length === 0 && (
         <section className="references">
           <h2>{t('ui.references')}</h2>
@@ -106,11 +117,11 @@ function Progress({ stages }: { stages: StageLine[] }) {
   );
 }
 
-function Body({ view }: { view: AnswerView }) {
+function Body({ view, lang }: { view: AnswerView; lang: string | undefined }) {
   const parts = new Map(view.parts.map((part) => [part.number, part.question]));
   let shownPart: number | null = null;
   return (
-    <div className="body">
+    <div className="body" lang={lang}>
       {commentatorBlocks(view.sentences).map((block, index) => {
         const heading = block.part !== null && block.part !== shownPart ? parts.get(block.part) : undefined;
         shownPart = block.part;

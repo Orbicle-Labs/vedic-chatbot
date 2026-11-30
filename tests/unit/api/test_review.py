@@ -66,8 +66,21 @@ def store() -> Iterator[FakeStore]:
         tokens=lambda: {TOKEN: "Invented reviewer"},
     )
     app.state.admin_attempts = FailedAttempts()
+    saved_store = app.state.approved_store
+    app.state.approved_store = Forgetful()
     yield fake
     app.state.review, app.state.admin_attempts = before
+    app.state.approved_store = saved_store
+
+
+class Forgetful:
+    """Stands in for the served store: counts how often its cache was cleared."""
+
+    def __init__(self) -> None:
+        self.forgotten = 0
+
+    def forget(self) -> None:
+        self.forgotten += 1
 
 
 client = TestClient(app)
@@ -145,3 +158,15 @@ def test_the_numbers_take_days_from_1_to_90(store: FakeStore) -> None:
     for days in ("0", "91", "abc", "-3"):
         bad = client.get(f"/v1/ops/numbers?days={days}", headers=AUTH)
         assert bad.status_code == 422 and bad.json() == {"message_key": "admin.bad_request"}
+
+
+def test_a_decision_clears_the_served_store_s_cache_and_a_refusal_does_not(
+    store: FakeStore,
+) -> None:
+    served: Forgetful = app.state.approved_store
+    client.post("/v1/review/items/a1/approve", headers=AUTH, json={})
+    client.post("/v1/review/items/a1/retire", headers=AUTH, json={"reason": "outdated"})
+    assert served.forgotten == 2  # a retired answer is not served from a stale cache (C, #165)
+    client.post("/v1/review/items/done/approve", headers=AUTH, json={})  # 409
+    client.post("/v1/review/items/a1/retire", headers=AUTH, json={})  # 422
+    assert served.forgotten == 2

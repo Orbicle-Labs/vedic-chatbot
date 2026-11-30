@@ -7,7 +7,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 
 import { AdminApp } from '../../src/admin/AdminApp.tsx';
 import { NumbersBody } from '../../src/admin/NumbersScreen.tsx';
-import { ItemBody } from '../../src/admin/ReviewScreen.tsx';
+import { ItemBody, ReviewScreen } from '../../src/admin/ReviewScreen.tsx';
 import type { ItemDetail, Numbers } from '../../src/admin/types.ts';
 import { App } from '../../src/App.tsx';
 import { AnswerCard } from '../../src/components/AnswerCard.tsx';
@@ -44,6 +44,12 @@ export function renderAdmin(): string {
 export function renderItem(item: ItemDetail, saved: string | null = null, lang: Lang = 'en'): string {
   const body = createElement(ItemBody, { item, saved, onApprove: async () => {}, onRetire: async () => {} });
   return renderToStaticMarkup(createElement(LangContext.Provider, { value: lang }, body));
+}
+
+/** The review screen as first drawn: its lists' buttons, before any list has loaded. */
+export function renderReview(lang: Lang = 'en'): string {
+  const screen = createElement(ReviewScreen, { token: 'invented-token', onUnauthorized: () => {} });
+  return renderToStaticMarkup(createElement(LangContext.Provider, { value: lang }, screen));
 }
 
 export function renderNumbers(numbers: Numbers, lang: Lang = 'en'): string {

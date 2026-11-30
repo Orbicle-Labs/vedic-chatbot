@@ -440,6 +440,13 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - 309 unit tests pass, and the review cycle passes on this laptop's database.
   - **PARKED #161:** the tokens in the keys file, a person's step. Until then every review route answers 401.
   - X runs the screens against it; C checks the served path end to end.
+- 30 Nov, after #165 (1263b35):
+  - X ran 30 checks in-process on invented rows, which I seeded and then removed. No shape differs from #101.
+  - From C's cross-check: the review routes clear the served store's cache after approve and retire (`forget()`), so a retired answer is not served to a reworded question for up to a minute.
+  - From X's: the item detail carries `fixed_text`.
+  - **For D2.6 and #46:**
+    - The guessing guard and the rate limits count by `request.client.host`. Behind a proxy that is the proxy's address, unless uvicorn runs with `--proxy-headers` and `--forwarded-allow-ips` set to the proxy only.
+    - Each API worker keeps its own 60-second cache of approved answers. With several workers, a decision reaches the other workers within a minute.
 
 ### Decided without the lead
 
