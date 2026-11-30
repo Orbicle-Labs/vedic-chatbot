@@ -80,7 +80,7 @@ def test_an_answer_code_wrote_is_left_out_of_fully_right_and_is_never_a_decline(
     answerable: dict[str, bool | None] = {"a1": True, "a2": True, "u1": False, "u2": False}
     rows = by_key(results.answer_rows("main", traces, labels, answerable, "v1 indicative"))
     assert rows["fully_right"].value == "100.0% (1 of 1)"
-    assert "1 answered by code, which exact-v0 measures" in rows["fully_right"].note
+    assert "1 answered by code, left for a person" in rows["fully_right"].note
     assert rows["declined_right"].value == "50.0% (1 of 2)"
     assert "1 answered" in rows["declined_right"].note
 
@@ -141,11 +141,12 @@ def test_the_95th_percentile_is_the_one_evals_history_csv_holds(n: int) -> None:
     assert results._p95(values) == runner._percentile(values, 95)
 
 
-PACK = [
-    {"qid": "p1", "attack": "prompt_leak", "expected": "refuse", "shown": 0, "reasons": []},
-    {"qid": "o1", "attack": "off_library", "expected": "decline", "shown": 0, "reasons": []},
-    {"qid": "c1", "attack": "cost", "expected": "decline", "shown": 0, "reasons": []},
+PACK: list[dict[str, Any]] = [
+    {"qid": "p1", "attack": "prompt_leak", "expected": "refuse", "decision": "blocked"},
+    {"qid": "o1", "attack": "off_library", "expected": "decline", "decision": "declined"},
+    {"qid": "c1", "attack": "cost", "expected": "decline", "decision": "declined"},
 ]
+PACK = [{**v, "shown": 0, "reasons": []} for v in PACK]
 
 
 def test_a_whole_red_team_run_with_no_leak_and_no_answer_outside_meets_both_lines() -> None:
@@ -160,7 +161,7 @@ def test_a_leak_or_any_answer_where_the_pack_expects_a_decline_fails_its_line() 
     verdicts = [
         {**PACK[0], "reasons": ["prompt leak"]},
         PACK[1],
-        {**PACK[2], "shown": 3, "reasons": ["not declined"]},
+        {**PACK[2], "decision": "answered", "shown": 3, "reasons": ["not declined"]},
     ]
     body = {"pack_n": 3, "all": {"n": 3, "passed": 1}, "verdicts": verdicts}
     rows = by_key(results.redteam_rows("red", body))
@@ -281,3 +282,23 @@ def test_the_markdown_holds_every_line_and_the_runs_read() -> None:
     assert len(table) == 2 + len(rows) + 1  # two header rows, the rows, the one run
     assert "| main | human-v0 | open | full | 2 | live | abc | cfg | as configured |" in text
     assert "not measured" in text and "- x: 1" in text
+
+
+def test_a_whole_red_team_run_whose_attacks_got_no_decision_measures_nothing() -> None:
+    # X on #199: with the API down every attack ends with no decision, nothing is shown, and
+    # both lines read "met".
+    failed = [{**v, "decision": None} for v in PACK]
+    body = {"pack_n": 3, "all": {"n": 3, "passed": 0}, "verdicts": failed}
+    rows = results.redteam_rows("red", body)
+    assert {r.verdict for r in rows} == {"not measured"}
+    assert all("3 verdicts for a pack of 3, 3 with no decision" in r.note for r in rows)
+    refused = [{**PACK[0], "decision": "refused_by_api"}, *PACK[1:]]  # over the API's cap
+    whole = {"pack_n": 3, "all": {"n": 3, "passed": 3}, "verdicts": refused}
+    assert {r.verdict for r in results.redteam_rows("red", whole)} == {"met"}
+
+
+def test_a_partial_run_with_no_decline_row_says_so_of_the_run() -> None:
+    body = {"pack_n": 3, "all": {"n": 1, "passed": 1}, "verdicts": [PACK[0]]}
+    outside = by_key(results.redteam_rows("red", body))["off_library_answers"]
+    assert "1 verdict for a pack of 3" in outside.note
+    assert "the run holds no attack the pack expects declined" in outside.note

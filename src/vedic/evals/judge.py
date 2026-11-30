@@ -6,14 +6,16 @@ section 4, and code turns the marks into one of the five answer classes.
     partly_right    an answer that is neither fully right nor wrong
     wrong           misreads a cited passage, does not answer the question, or makes a major
                     claim its passages do not make; or answers where the library holds no answer
-    declined_right  no answer (declined, a question back, blocked or an error) where the
-                    library holds none
-    declined_wrong  no answer where the library holds one
+    declined_right  no answer (declined, a question back or blocked) where the library
+                    holds none
+    declined_wrong  no answer where the library holds one, an error included
 
 Code labels every question without an answer from the question set's `answerable`: no model
 call. An answer code wrote with no model sentence (a list, D-54, or the works on a mantra) is
 an answer, never a decline: "wrong" where the library holds none, and otherwise no label,
-since exact-v0 measures it by code (C on #197). Only answers to answerable questions go to
+left for a person; exact-v0 measures the list route on its own items (C on #197). An error
+where the library holds no answer is no right decline either: it gets no label and is counted
+as an error (C on #199). Only answers to answerable questions go to
 the judge, through the Message Batches API at half price (the role `judge` is batch only).
 The batch's job ID is kept in the run folder, so running the judge again resumes the same
 batch and never pays twice (rule 10).
@@ -94,8 +96,13 @@ class Case(BaseModel):
     @property
     def by_code(self) -> bool:
         """An answer code wrote with no model sentence: a list (D-54) or the works on a mantra.
-        It is an answer, never a decline. exact-v0 measures it, not the judge (C on #197)."""
+        It is an answer, never a decline, and not the judge's to mark (C on #197)."""
         return self.decision == "answered" and not self.sentences
+
+    @property
+    def errored(self) -> bool:
+        """The pipeline failed: an error ends with no decision (session C's pipeline)."""
+        return self.decision is None
 
     @property
     def checks_ok(self) -> bool:
@@ -111,6 +118,7 @@ class Marked(BaseModel):
     label: str | None
     marks: Marks | None = None
     by_code: bool = False  # answered by code (Case.by_code): no label but "wrong" can fit it
+    error: bool = False  # the pipeline failed (Case.errored)
 
 
 def needs_judge(case: Case) -> bool:
@@ -119,10 +127,13 @@ def needs_judge(case: Case) -> bool:
 
 def label(case: Case, marks: Marks | None) -> str | None:
     """The answer class. None: an answer that needs the judge has no marks yet, a decline of a
-    question whose writer was not sure the library answers it, which a person labels, or an
-    answer written by code to a question the library answers, which exact-v0 measures."""
+    question whose writer was not sure the library answers it, which a person labels, an
+    answer written by code to a question the library answers, left for a person, or an error
+    where the library holds no answer, which is no right decline."""
     if case.by_code:
         return "wrong" if case.answerable is False else None
+    if case.errored and case.answerable is False:
+        return None
     if not case.has_answer:
         if case.answerable is None:
             return None
@@ -271,7 +282,11 @@ async def judge_cases(
 def label_all(cases: Sequence[Case], marks: Mapping[str, Marks]) -> list[Marked]:
     return [
         Marked(
-            qid=c.qid, label=label(c, marks.get(c.qid)), marks=marks.get(c.qid), by_code=c.by_code
+            qid=c.qid,
+            label=label(c, marks.get(c.qid)),
+            marks=marks.get(c.qid),
+            by_code=c.by_code,
+            error=c.errored,
         )
         for c in cases
     ]
@@ -289,15 +304,18 @@ def write_marks(marked: Sequence[Marked], folder: Path) -> None:
 
 def label_shares(marked: Sequence[Marked]) -> dict[str, float | int | None]:
     """The five answer columns of evals/history.csv, as shares of all questions, how many
-    answers the judge left unmarked, and how many code answered with no label."""
+    answers the judge left unmarked, how many code answered, and how many errors on a question
+    the library cannot answer, all three with no label."""
     counts = Counter(m.label for m in marked)
     n = len(marked)
     shares: dict[str, float | int | None] = {
         name: round(counts[name] / n, 4) if n else None for name in LABELS
     }
     by_code = sum(1 for m in marked if m.by_code and m.label is None)
-    shares["unmarked"] = counts[None] - by_code
+    errors = sum(1 for m in marked if m.error and m.label is None and not m.by_code)
+    shares["unmarked"] = counts[None] - by_code - errors
     shares["by_code"] = by_code
+    shares["errors"] = errors
     return shares
 
 

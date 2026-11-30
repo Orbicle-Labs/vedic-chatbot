@@ -160,6 +160,17 @@ def test_an_answer_code_wrote_is_an_answer_and_never_a_decline(
     assert shares["unmarked"] == 1  # q2 only: the judge's own gap
 
 
+@pytest.mark.parametrize(("answerable", "expected"), [(True, "declined_wrong"), (False, None)])
+def test_an_error_is_never_a_right_decline(answerable: bool, expected: str | None) -> None:
+    # C on #199: an error where the library holds no answer was labelled declined_right.
+    failed = case(decision=None, sentences=(), answerable=answerable)
+    assert failed.errored and not judging.needs_judge(failed)
+    assert judging.label(failed, None) == expected
+    shares = judging.label_shares(judging.label_all([failed], {}))
+    assert shares["declined_right"] == 0.0
+    assert shares["errors"] == (0 if expected else 1) and shares["unmarked"] == 0
+
+
 # ---------------------------------------------------------------- the message
 
 
