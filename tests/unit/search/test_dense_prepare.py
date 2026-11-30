@@ -8,6 +8,7 @@ from collections.abc import Sequence
 from typing import Any
 
 import pytest
+import structlog.testing
 
 import vedic.search.qdrant as qdrant
 from vedic.contracts.models import QuestionForms, Route, Understanding
@@ -116,3 +117,26 @@ def test_the_retriever_prepares_every_arm_that_can() -> None:
 
 def test_the_pipeline_runs_the_dense_arm_on_the_typed_question() -> None:
     assert load_config("pipeline")["embedding"]["query_forms"] == "typed"
+
+
+def test_prepare_outside_a_running_loop_does_nothing_and_does_not_raise() -> None:
+    embedder = CountingEmbedder()
+    arm = DensePassageArm(object(), embedder, "passages_mini", forms="typed")  # type: ignore[arg-type]
+    arm.prepare(TYPED)  # no event loop is running here
+    asyncio.run(arm.search(question(), k=5))
+    assert embedder.calls == [[TYPED]]  # embedded at search time instead
+
+
+def test_a_search_without_a_prepared_vector_says_so_in_the_log() -> None:
+    embedder = CountingEmbedder()
+    arm = DensePassageArm(object(), embedder, "passages_mini", forms="typed")  # type: ignore[arg-type]
+
+    async def run() -> None:
+        arm.prepare("another invented text")  # prepared, but not for this question
+        await asyncio.sleep(0)
+        await arm.search(question(), k=5)
+
+    with structlog.testing.capture_logs() as logs:
+        asyncio.run(run())
+    missed = [entry for entry in logs if entry["event"] == "dense_not_prepared"]
+    assert missed == [{"event": "dense_not_prepared", "waiting": 1, "log_level": "info"}]
