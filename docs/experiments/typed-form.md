@@ -27,6 +27,15 @@ How it saves time:
 - At search time the dense arm uses that vector, with no wait, if the text is the same. Otherwise it embeds then.
 - The calls are fewer, not more: one text a question instead of three.
 
-What is still open: the time saved shows in D's next run with C's call to `prepare` in place. The scholars' set (B2.10) checks the recall again.
+**The time saved (C on #156, ten live questions on the mini library, with `prepare` called just before understand's model call):**
+
+| Stage, median | Before | Embedding started early |
+|---|---|---|
+| search | 0.98 s | **0.05 s** |
+| first sentence shown | 8.48 s | **7.95 s** |
+
+Search is back to its keyword-only time: the prepared vector is ready every time search starts. The first sentence gains less than 0.9 s because the two model calls around it ran slower in that run, which is noise at ten questions.
+
+What is still open: the scholars' set (B2.10) checks the recall again.
 
 Raw numbers, with no text: `../vedic-local/reports/b/typed_form_mini.json` on the Answer laptop. The test that makes them: `tests/integration/search/test_typed_form_data.py`.
