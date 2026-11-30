@@ -655,3 +655,12 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - **A decline still declines.** When nothing is shown at all, every part is empty and `gap` is set, but `decide()` declines first: no sentence kept. It never turns partial. Tested.
   - **--gap-rule:** the same as f6bb07f's line. It reads no writer report, so it acts the same under `any` and `missing_only`.
   - **Tested:** a part emptied by the attribution check alone now gives `partial`, with drops `{attribution: 1}`. It failed on f6bb07f's line. The no-time test still passes.
+- **#211 cross-checked** (landing 37: D's 2a04b55, 22df648, c795e17 and 6e74a30, and X's 5239e05): OK. Landing 37 is the code state for the paid runs, in place of 92d5d4f.
+  - **The gate:**
+    - The detailed case g22 is now a real press, and the gate watches the understand step's own route.
+    - `button` follows the page's `canAskDetailed` rule.
+    - The no-time twin g23 always skips the gap round and replays from g21's recordings.
+    - Suggested to D: `problems()` fails any deep outcome with `0 < shown_parts < parts` that is not partial with `gap_reported`. That checks 37bc0b9's rule on every recording.
+  - **The trace:**
+    - `deep_parts` (from C's record) and `parts_shown` (the `part` events) change nothing the runs decide, cost or count; only `misses` shows them.
+    - For C4.2, an empty part is `0 < parts_shown < deep_parts`, since a deep decline also shows fewer than planned.
