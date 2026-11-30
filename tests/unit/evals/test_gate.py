@@ -36,3 +36,21 @@ def test_the_kept_outcomes_cover_answers_declines_and_small_talk() -> None:
     assert all(not o.wrong_references and not o.inexact_quotes for o in kept.values())
     # the gate's library is invented: three works, twelve passages, all in English
     assert len(gate.PASSAGES) == 12 and len(gate.WORKS) == 3
+
+
+def test_a_sentence_shown_without_its_support_check_fails_the_gate() -> None:
+    # In replay a missing support recording is caught by the support check, so the sentence
+    # would be shown unchecked; the gate counts it (C on #175).
+    unchecked = gate.Outcome(
+        qid="g99",
+        decision="answered",
+        route="specific",
+        sentences=1,
+        references=(),
+        wrong_references=0,
+        inexact_quotes=0,
+        not_checked=1,
+    )
+    assert gate.problems([unchecked]) == ["g99: 1 shown sentences were not support-checked"]
+    kept = unchecked.model_copy(update={"not_checked": 0, "support": {"supported": 1}})
+    assert gate.differences([kept], [unchecked]) == ["g99: support, not_checked changed"]

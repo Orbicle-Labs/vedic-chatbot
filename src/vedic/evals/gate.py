@@ -80,6 +80,8 @@ PASSAGES = (
 )  # fmt: skip
 
 # (qid, question). 14 the passages answer, 3 they do not, 3 small talk or out of scope.
+# g10 is kept as the understand step routed it when recorded (out of scope), which is a miss of
+# that step and not the target: the gate guards the code against change, not the models.
 QUESTIONS = (
     ("g01", "Why is Agni called the guest of every house?"),
     ("g02", "Who kindles the household fire at dusk, and why?"),
@@ -127,6 +129,12 @@ class Outcome(BaseModel):
     wrong_references: int
     inexact_quotes: int
     error: str | None = None
+    # The record's support verdicts (verdict -> sentences) and drops (check -> sentences). In
+    # replay, a support request with no recording is caught by the support check, so its
+    # sentence would show as not checked: kept and counted, it fails the gate (C on #175).
+    support: dict[str, int] = {}
+    dropped: dict[str, int] = {}
+    not_checked: int = 0
 
 
 def _words(text: str) -> set[str]:
@@ -200,13 +208,14 @@ async def run_gate(questions: Sequence[tuple[str, str]] = QUESTIONS) -> list[Out
     svc = services()
     out: list[Outcome] = []
     for qid, question in questions:
-        shown = wrong = inexact = 0
+        shown = wrong = inexact = unchecked = 0
         record: Any = None
         async for event in _events(question, f"gate-{qid}", svc):
             if event.kind == "sentence" and event.sentence is not None:
                 shown += 1
                 wrong += not event.sentence.checks.id_ok
                 inexact += not event.sentence.checks.span_ok
+                unchecked += str(event.sentence.checks.support) == "not_checked"
             elif event.kind in ("done", "error"):
                 record = event.record
         data = record.model_dump(mode="json") if record is not None else {}
@@ -220,6 +229,9 @@ async def run_gate(questions: Sequence[tuple[str, str]] = QUESTIONS) -> list[Out
                 wrong_references=wrong,
                 inexact_quotes=inexact,
                 error=data.get("error") if record is not None else "no_record",
+                support=dict(data.get("support") or {}),
+                dropped=dict(data.get("dropped") or {}),
+                not_checked=unchecked,
             )
         )
     return out
@@ -255,6 +267,9 @@ def differences(expected: Sequence[Outcome], got: Sequence[Outcome]) -> list[str
                 "wrong_references",
                 "inexact_quotes",
                 "error",
+                "support",
+                "dropped",
+                "not_checked",
             )
             if getattr(before, name) != getattr(o, name)
         ]
@@ -271,4 +286,6 @@ def problems(outcomes: Sequence[Outcome]) -> list[str]:
             out.append(f"{o.qid}: a shown sentence failed the code's citation checks")
         if o.error:
             out.append(f"{o.qid}: the pipeline ended with an error ({o.error})")
+        if o.not_checked:
+            out.append(f"{o.qid}: {o.not_checked} shown sentences were not support-checked")
     return out
