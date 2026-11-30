@@ -61,6 +61,7 @@ class DensePassage:
 class DensePoint:
     passage: DensePassage
     vector: list[float]
+    point: str | None = None  # the Qdrant point ID; the passage's own when None
 
 
 class MissingVectors(Exception):
@@ -139,7 +140,9 @@ def _point(point: DensePoint) -> qm.PointStruct:
         "lang": passage.lang,
         "veda": passage.veda,
     }
-    return qm.PointStruct(id=point_id(passage.passage_id), vector=point.vector, payload=payload)
+    return qm.PointStruct(
+        id=point.point or point_id(passage.passage_id), vector=point.vector, payload=payload
+    )
 
 
 async def _move_alias(client: AsyncQdrantClient, alias: str, name: str) -> None:
