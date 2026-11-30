@@ -525,4 +525,11 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - The exact match keys the typed question and never a follow-up; the usual match is cosine over the standalone question.
   - The stored shown answer is folded from the page's own events, and the admin tokens hold all four of C's points.
   - Notes: `nearest` caches approved rows for 60 s, so `retire` should clear it (D takes it, `store.forget()`); an approved deep answer is served without its part headings (C's, if the committee approves deep answers).
+- **The approved path checked end to end, live,** with D's store (D2.5) and an invented approved answer, retired after:
+  - the exact question, and the same words in another case and spacing: served by the exact match;
+  - a rephrasing: served by the usual match (embedding, then the strict check);
+  - a different question: the normal path;
+  - past the cap (`may_pay=False`): the exact match only.
+  - A first try with a question worded as a test was routed `out_of_scope` by the understand step, so it never reached the approved step. That is right for such a question.
+  - **An idea for later, not built:** in normal mode the exact match could run before the understand step's model call, keyed with the reply language by code. A repeated question would then skip that call (about 1.8 s and a Haiku call), and the approved answer would still be the one approved for those exact words.
 
