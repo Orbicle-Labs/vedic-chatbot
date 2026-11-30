@@ -72,7 +72,7 @@ Added by `PHASE-START 3` from the tab `Brain`, after the lead's decision on the 
 
 Added by the tab `Brain` after PHASE-DONE 3, inside session C's own files, until the lead decides on more.
 
-- [ ] **C4.1 Time to the first sentence on the normal path.** The target is 6 seconds; the live runs gave 8.8 s on the full library and 6.9 s on mini. Measure each stage on about ten single questions, write the numbers in one file in `docs/experiments`, and make the changes the numbers support, each with before and after. Every shown sentence still passes its checks.
+- [x] **C4.1 Time to the first sentence on the normal path.** The target is 6 seconds; the live runs gave 8.8 s on the full library and 6.9 s on mini. Measure each stage on about ten single questions, write the numbers in one file in `docs/experiments`, and make the changes the numbers support, each with before and after. Every shown sentence still passes its checks.
 - [ ] **C4.2 Fixes from D's judged runs.** The misses that D labels as faults of the answer path, in ranked order, each fix with a test.
 - [ ] **C4.3 The deep path's done line** (theme questions inside 40 seconds) on the theme questions D can run before the scholars' set arrives: a small run, asked of D.
 
@@ -500,4 +500,15 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - **Qdrant down while the service is built no longer stops the API.** `ApiException` (Qdrant's base error, raised for "unreachable" too) is caught, `dense_unavailable` is logged with the error's type, the client is closed, and the service starts on the exact and keyword arms, on B's `without_dense` weights. A measured run still refuses, because `Services.arms` lacks the enabled arm. The client otherwise lives as long as the service.
   - **The record says which arms answered:** `pool_arms` and `selected_arms` (arm to passages, in the pool and among those kept), on the normal, deep and passages-only paths, so D's runner can count questions that fell back.
   - 3 tests.
+- **#153 cross-checked:** OK. Answers are now written before traces, and a resume cuts both files back to the done questions, which settles C's edge cases. The traces keep `pool_arms`, and the estimate is $0.07 a question.
+- **D's dense-arm attribution measure** (80 questions, judged; Brain passed it on):
+  - off: fully right 0.5375, wrong 0.15;
+  - check: fully right 0.7375, wrong 0.075;
+  - check is 24 better and 8 worse, p 0.007.
+  - Brain recommended "check" to the lead. C is ready with the one line and its test.
+- **The Qdrant client is closed whenever the dense arm was not wired:** no collection for the scope (full, for now), Qdrant down, or B's own guard. 1 test. The single log name for the case is to be agreed with B on its to-c issue.
+- **#155, agreed with B:** the log name is `dense_unavailable`, and C closes the client it owns. C's catch comes out after B's guard reaches `main`.
+- **C4.1 measured again with the dense arm** (mini, ten questions): the first sentence at 8.48 s at the median, against 6.96 s keyword-only on full.
+  - Search went from 0.07 s to 0.98 s, all of it the question's embedding; the other stages are unchanged. D's smoke gives 9.31 s.
+  - Suggested to B on #156: embed the typed question while understand runs, so the vector is ready at search time, for up to about 0.9 s back. The file holds both tables.
 

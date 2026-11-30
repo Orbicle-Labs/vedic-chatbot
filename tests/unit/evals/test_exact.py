@@ -180,8 +180,13 @@ def test_every_list_is_asked_in_hindi_english_and_roman_hindi() -> None:
 
 
 def test_a_main_metre_expects_its_family_and_a_variant_itself_only() -> None:
+    # D-58 by session A's keys: a main metre's family is every stored name that holds it
     families = exact.metre_families(["कखग", "चछकखग", "कखगजझ", "टठड", "कख"])
-    assert families == {"कख": ["कख", "कखग", "कखगजझ", "चछकखग"], "टठड": ["टठड"]}
+    assert set(families) == {"कख", "टठड"}
+    assert families["कख"][0] == "कख" and set(families["कख"]) == {"कख", "कखग", "कखगजझ", "चछकखग"}
+    assert families["टठड"] == ["टठड"]
+    # two stored spellings of one name, an anusvara and the nasal consonant, are one key
+    assert exact.metre_key("कंक") == exact.metre_key("कङ्क")
     rows = [
         MantraFacts(mantra_id="rig/1/1/1", metre="कख"),
         MantraFacts(mantra_id="rig/1/1/2", metre="चछकख"),

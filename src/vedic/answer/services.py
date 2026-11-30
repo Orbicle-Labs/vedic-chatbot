@@ -117,16 +117,21 @@ async def _search(scope: Scope) -> SearchService:
     while the service is built, the service starts without the arm, on B's weights measured
     without it, and logs `dense_unavailable`: the exact and keyword arms can still answer. A
     measured run still refuses, because the arm is enabled and not wired (`Services.arms`).
-    The client lives as long as the service; on the fallback it is closed at once."""
+    The client lives as long as the service when the dense arm uses it, and is closed at once
+    whenever the arm was not wired: no collection for the scope (full, for now), Qdrant down,
+    or session B's own guard leaving the arm out."""
     if not dense_on():
         return await build_search(scope)
     qdrant = AsyncQdrantClient(url=get_settings().qdrant_url)
     try:
-        return await build_search(scope, dense=True, qdrant=qdrant)
+        search = await build_search(scope, dense=True, qdrant=qdrant)
     except ApiException as error:  # Qdrant down or answering badly: start without the arm
         log.warning("dense_unavailable", scope=scope, error=type(error).__name__)
         await qdrant.close()
         return await build_search(scope)
+    if "dense_passage" not in search.arms:
+        await qdrant.close()  # nothing of the service uses it
+    return search
 
 
 async def build_services(scope: Scope) -> Services:

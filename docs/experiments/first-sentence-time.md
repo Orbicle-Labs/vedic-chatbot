@@ -40,4 +40,24 @@ Session D's `regression360` run on mini (20261129-190838-regression360) agrees: 
   2. A measure of `pool.max_passages` at 40 against 80, for selector time and picks.
 - **With four model calls in a row, about 7 seconds is the floor of this design today.** Meeting 6 s at the median needs a faster selector, or a lead's decision to accept about 7 s while the page shows its progress lines (C3.5).
 
-To measure again: session C keeps the script outside Git. It needs the full library, the keyword index and ten single questions.
+## Measured again with the dense arm (30 November, after #144)
+
+The same ten questions, live, on the **mini** library (the only scope with vectors on this laptop), with the four arms wired (`exact_mantra`, `kw_passage`, `kw_roman`, `dense_passage`) and the deep path off.
+
+| Stage | Keywords only, full (above) | With the dense arm, mini | Change |
+|---|---|---|---|
+| Understand | 1.73 s | 1.79 s | none |
+| **Search** | **0.07 s** | **0.98 s** (0.82 to 1.19) | **+0.9 s: the question's forms are embedded by one Gemini call** |
+| Select | 1.76 s | 1.84 s | none |
+| Write, to the first sentence | 1.81 s | 1.98 s | none |
+| Support check, until shown | 1.49 s | 1.57 s | none |
+| **First sentence shown** | **6.96 s** (9 answers) | **8.48 s** (6 answers, 7.46 to 10.18) | **+1.5 s** |
+
+Four of the ten were declined on mini, which holds 1,012 mantras. Session D's `smoke` run with the dense arm (30 questions, pool 80) gives a first-sentence median of 9.31 s, with search at 998 ms and select at 1,748 ms (#102).
+
+**What follows:**
+- **The dense arm costs about 0.9 s,** spent embedding the question before any search can run.
+- That embedding waits for the understand step, because it embeds the forms understand writes. Its first form, the question as typed, is known at once, so it could be embedded while understand runs (1.8 s) and the vector be ready when search starts. The Hindi and English forms would follow, or be embedded together with it. The arm is session B's; C would pass the question in as soon as it arrives. Told B.
+- Every other stage is where it was, so the conclusions above still hold for them.
+
+To measure again: session C keeps the script outside Git. It needs the library in Postgres, the keyword index, the scope's vectors in Qdrant and ten single questions.
