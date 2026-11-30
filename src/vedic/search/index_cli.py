@@ -33,12 +33,14 @@ from vedic.search.qdrant import (
     pipeline_dim,
     points_from_archive,
 )
+from vedic.search.translations import copy_point_id, read_copies
 from vedic.search.vectors import VectorArchive
 
 app = typer.Typer(no_args_is_help=True)
 
 ScopeOption = Annotated[str, typer.Option("--scope", help="mini or full")]
 SCOPES = ("mini", "full")
+COLLECTIONS = ("passages", "translations")
 
 
 def _scope(value: str) -> Scope:
@@ -77,26 +79,38 @@ def keyword(scope: ScopeOption = "mini") -> None:
 
 @app.command("load")
 def load(
-    collection: Annotated[str, typer.Option("--collection", help="passages")] = "passages",
+    collection: Annotated[
+        str, typer.Option("--collection", help="passages or translations")
+    ] = "passages",
     scope: ScopeOption = "mini",
 ) -> None:
-    """Load a Qdrant collection from the vector archive. Never embeds and never pays."""
+    """Load a Qdrant collection from the vector archive. Never embeds and never pays.
+
+    `passages`: the searched passages. `translations`: their search-only copies (B2.6)."""
     chosen = _scope(scope)
-    if collection != "passages":
-        typer.echo(f"Unknown collection {collection!r}. Only 'passages' exists in this version.")
+    if collection not in COLLECTIONS:
+        typer.echo(f"Unknown collection {collection!r}. One of: {', '.join(COLLECTIONS)}.")
         raise typer.Exit(2)
-    passages = [
-        DensePassage(row.passage_id, row.mantra_id, row.work_id, row.lang, row.veda, row.text)
-        for batch in lib_read.searched_passages(chosen)
-        for row in batch
-    ]
+    if collection == "translations":
+        passages = read_copies(chosen)
+    else:
+        passages = [
+            DensePassage(row.passage_id, row.mantra_id, row.work_id, row.lang, row.veda, row.text)
+            for batch in lib_read.searched_passages(chosen)
+            for row in batch
+        ]
     if not passages:
-        typer.echo(f"No searched passages in scope {chosen}. Nothing was loaded.")
+        typer.echo(f"No {collection} in scope {chosen}. Nothing was loaded.")
         raise typer.Exit(1)
     model_id = model_book().embedding.id
     archive = VectorArchive(vectors_root(model_id), model_id=model_id)
     try:
         points = list(points_from_archive(passages, archive, model_id=model_id, dim=pipeline_dim()))
+        if collection == "translations":  # two copies of one passage need two point IDs
+            points = [
+                DensePoint(p.passage, p.vector, copy_point_id(p.passage.passage_id, p.passage.lang))
+                for p in points
+            ]
     except MissingVectors as missing:
         typer.echo(
             f"{len(missing.passage_ids)} of {len(passages)} passages have no archived vector. "

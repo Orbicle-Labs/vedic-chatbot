@@ -42,7 +42,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 - [x] **B2.0 Family settings (D-56, #55).** Two settings in `config/pipeline.yaml`: the family the writer reads around each selected passage (`record` by default, or `mantra`), and the limit on what the writer reads. The names are agreed with session C on an issue with the label `to-c`. The pool and the selector stay as they are. *Done when:* the settings are in `config/pipeline.yaml` with C's written OK, and a test reads them.
 - [x] **B2.9 Who notices a list question (D-54, #55).** Agree with session C whether the understand step or a lookup of B's notices a question that asks for a list by a deity, seer or metre name, or by a word. *Done when:* C's written OK is on an issue, and B's side, if it is a lookup, is built and tested.
 - [ ] PARKED #38 **B2.1 Questions index.** Embed the questions of the sets in batch and add the `dense_question` arm. It compares a question with a question, so try the symmetric format against the query format.
-- [ ] PARKED #38 **B2.2 Cards index.** `dense_card` and `kw_card`.
+- [ ] PARKED #38 **B2.2 Cards index.** `dense_card` and `kw_card`. *When a dense arm of sets or cards comes on:* `fusion.without_dense` must look at every dense arm, not only `dense_passage` (A on #145), and each arm set gets its own measured weights.
 - [x] **B2.3 The pool.** Add twin works and same-text mantras. Test E4 needs the `sanskrit100` set from session D by Wednesday 2 December.
 - [x] **B2.4 Roman copy.** A simplified Roman form of every Devanagari passage, and the `kw_roman` arm.
 - [x] **B2.5 Hindi stemming test.**
@@ -239,6 +239,11 @@ named A.
 - E4's test read its "off" from the config once the twins were on, and now sets both switches in every variant. On the reworded `sanskrit100`: 0.21 → 0.32 (12 won, 1 lost).
 - **Landing #131 merged** as 2c44304, notice #132. **E8 interim handed to D (#133):** 72 weight settings, tuned on one half of `regression360` and confirmed on the other, from one embedding of the 360 questions.
 - A's nits on #131 are fixed for the next landing: a reached limit ends the twin step for every later hit too, and a YAML boolean is refused as a pool limit.
+
+- **D's E8 run (#133): new fusion weights, keyword 0.25 and dense 2** (#141). On the confirming half of `regression360`: 0.809 → 0.888, and English 0.731 → 0.904. The tie among five settings was broken by the fewest changes, then the confirming half, so its 0.888 is a best of three (A). `docs/experiments/E08-fusion-weights.md`.
+- **#144 (C): those weights hurt a pipeline without the dense arm.** The Answer laptop's live runs never wired it, so English pools filled with `kw_roman` hits. Fixed in #145: `fusion.without_dense` gives the weights measured without vectors for any question whose dense arm did not answer. D's full-pipeline runs before then (#102, #100, #116) were keyword-only, as D corrected on #102.
+- **#100 closed (E4 part 3):** with twins on, the selector keeps the Sanskrit record two times in three when it is in the pool.
+- **Landings #141 (367419d) and #145 (a96e72a)**, notices #142 and #146.
 
 #### Needs the lead
 

@@ -231,6 +231,10 @@ named B.
   - A2.4 estimate on the real library and the draft, read only, Sonnet 5.5 in batch, cache discount included. The pilot of 200 mantras is $4.08; 500 would be $10.31, above the pilot's $5 limit. The mini library is $13 to $25. All 20,380 mantras are $265 to $498 by cache share. Output at 1,500 tokens a card is $153, the mantras' own text $75, and the prompt with the topic list $14 (all cached) to $270 (none).
   - The pilot of 200 is handed to D on #140, on `--topics v1-draft`.
   - The bulk does not fit its $170 limit even fully cached, so it is put to the lead on #139: the mini library first for E3 (A's suggestion), a cheaper model, a smaller card, or a higher limit.
+- **Landing #145 (30 Nov):**
+  - #78, exact-v0 metre (D): bf7f82b. A main metre's family also holds the names where sandhi joins it to the word before: a + u gives o, an a after o or e is elided, and t + ś gives cch. The main metres go from 39 to 28. uṣṇik gains 22 names (888 to 937 mantras), śakvarī 4, anuṣṭup 2 and aṣṭi 1. Names that misspell the main metre itself stay outside, as A does not guess them. The anusvara and the class nasal stay folded, as with #118, and D folds them too.
+  - #138, A2.7: D's translation pilot cost $0.0127 against $0.0176. The mean output is 187 tokens, no reply failed the schema, and 199 of 200 have every language. The mini library is sent in four batches, $1.34 (phase budget). A2.7 is ticked when D posts their numbers.
+  - #140, A2.4: the pilot's 200 mantras all lie in the mini library. They count toward a mini library run only on the same topic list (`v1-draft`), because the key holds the list's hash.
 
 ### Decided without the lead
 
