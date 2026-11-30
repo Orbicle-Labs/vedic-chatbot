@@ -48,7 +48,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 - [ ] PARKED #109 **A2.4 Study cards.** The command `vedic gen cards`. Pilot on 500 mantras, the lead reads 20, then all 20,380. *Done when:* every teaching point's quote is found word for word in the passage it names, and every topic is in the list.
 - [ ] PARKED #109 **A2.5 Topic tags.** *Done when:* `mantra_topics` is filled from cards and subject lines, with evidence passages.
 - [ ] PARKED #109 **A2.6 Graph queries.** `commentaries_for`, `twin_passages`, `same_text_mantras`, `series_for`, `mantras_for_topics`, `coverage`. *Done when:* B and C use them with no SQL of their own.
-- [ ] PARKED #111 **A2.7 Translation sample for test E7.** Hindi and English search-only copies of the mini library's passages.
+- [ ] PARKED #138 **A2.7 Translation sample for test E7.** Hindi and English search-only copies of the mini library's passages.
 - [ ] PARKED #112 **A2.8 Fresh export**, if the data owner sends one.
 
 ## Phase 3. Deep path support and freeze (6 to 10 Dec)
@@ -222,6 +222,10 @@ named B.
     - The estimate takes 30 % cache reads, the low end of the batch range, and prints the figure with none.
     - The pricing page (30 Nov) says the batch discount covers cache reads and writes. D's `cost.py` counts them in full, twice the bill, which is told to D on #121. The pilot's cache share is read from the token counts.
   - #109, A2.3: D's topic list draft has 392 topics, for $1.40. The commit check refused four Hindi labels that match the library by chance. A chose that D rewords them as guest work, with the same IDs, and marks them in the scholars' sheet. A2.3 then waits for the scholars' edits, and A2.4's pilot for D's run.
+- **After the sync of #134 (30 Nov):**
+  - A2.7: the role `translations` is on `main`. At `--max-usd 0`, the pilot of 200 passages is estimated at $0.0176 and the whole mini library at $1.36 (14,759 passages; $23.27 if every reply used `max_tokens`). Both are handed to D on #138, the pilot first. E7 itself is B's (B2.6, #111).
+  - #136 (C): which stored form of a mantra a reader sees above an answer is a question about the material, so it is parked for the lead on #137, with the counts. Every Veda stores `text`, `text_accented` and `pada`. The Yajurveda's accented reading is with the society (#79).
+  - #135: `subodh-rig-mds` is read (numbers on #105). A needs no new role.
 
 ### Decided without the lead
 
