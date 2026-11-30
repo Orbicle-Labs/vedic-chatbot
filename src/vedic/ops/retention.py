@@ -131,7 +131,8 @@ def _lines(target: Path) -> list[tuple[str, dict[str, Any] | None]]:
     """Each line of the file with its row, or None for a line that does not read as one. A
     broken line never stops retention: it is kept as it is and reported for a person."""
     out: list[tuple[str, dict[str, Any] | None]] = []
-    for line in target.read_text(encoding="utf-8").splitlines():
+    # A write cut inside a multi-byte letter is not UTF-8: surrogateescape keeps its bytes.
+    for line in target.read_text(encoding="utf-8", errors="surrogateescape").splitlines():
         if not line.strip():
             continue
         try:
@@ -169,7 +170,7 @@ def apply_file(before: datetime, path: Path | None = None) -> int:
             for i, (line, row) in enumerate(lines)
         )
         temporary = target.with_suffix(".retention.tmp")
-        temporary.write_text(text, encoding="utf-8", newline="\n")
+        temporary.write_text(text, encoding="utf-8", errors="surrogateescape", newline="\n")
         os.replace(temporary, target)
     return len(due)
 

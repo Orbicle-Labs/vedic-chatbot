@@ -84,7 +84,7 @@ def file_rows(path: Path | None = None) -> list[dict[str, Any]]:
     if not target.is_file():
         return []
     rows: list[dict[str, Any]] = []
-    with target.open(encoding="utf-8") as handle:
+    with target.open(encoding="utf-8", errors="surrogateescape") as handle:  # a cut letter
         for line in handle:
             try:
                 row = json.loads(line) if line.strip() else None
