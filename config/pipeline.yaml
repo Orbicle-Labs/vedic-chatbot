@@ -46,6 +46,7 @@ pool:
 
 select:
   max_picks: 8
+  prompt_version: 1 # v2 says a passage's language counts for nothing (#170); kept at 1 until measured
 
 family: # D-56, father and children: what the writer reads besides the selected passages
   scope: record # record: the other passages of each selected passage's record. mantra: also
