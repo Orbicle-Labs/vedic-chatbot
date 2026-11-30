@@ -105,4 +105,5 @@ async def build_search(
     settings = settings or RetrieverSettings.from_pipeline()
     retriever = PipelineRetriever(arms, DbPassageStore(scope), settings)
     used = tuple(arm.name for arm in arms if arm.name in settings.weights)
-    return SearchService(retriever, HaikuSelector(), used)
+    version = int(load_config("pipeline")["select"].get("prompt_version", 1))
+    return SearchService(retriever, HaikuSelector(version), used)
