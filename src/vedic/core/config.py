@@ -64,6 +64,10 @@ class Settings(BaseSettings):
 
     qdrant_url: str = "http://127.0.0.1:6333"
 
+    # The review API's admin tokens (D2.5): "label:token,label:token" in the keys file. The
+    # label names a reviewer in the review log; the token is never logged or shown.
+    admin_tokens: SecretStr | None = None
+
     @property
     def data_dir(self) -> Path:
         """The Excel export. Read-only."""

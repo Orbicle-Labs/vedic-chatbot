@@ -396,6 +396,42 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - Comparisons within a run pair hold, since both sides ran the same pipeline. The levels do not. The isolated search tests (#124, #133) used the vectors.
   - Corrected on #100 and #102. I stopped `sanskrit100` with #141's weights at 24 of 100 ($0.70).
   - From now on each run records the arms C's services wired (`RunInfo.arms`, from `Services.arms`) and prints them at its end.
+- 30 Nov, the guard Brain asked for after #144 (7efbb34, 581f954, fe382f8, 11c9a84):
+  - A run prints the wired arms at its start. It refuses, writing nothing, when an arm that config/pipeline.yaml enables is not wired, unless `--left-out` names it.
+  - The arms go into run.json, summary.json and the history notes. Each trace keeps C's `pool_arms` and `selected_arms`, and a run prints per arm the searched questions it gave nothing to.
+  - The ceiling counts only the run's own questions, with the dearest question so far as the margin. A batch fetch from another job had stopped s100-dense at 45.
+  - `--resume` goes on with a stopped run. It refuses when the config changed since the run began, and cuts both files back to the done questions. Answers are written before traces.
+  - The service log names the wired arms at start. The estimate is now $0.07 a question.
+- 30 Nov, #148: `record_or_twin_in_selected` beside `record_in_selected`, for sets that name their works. A twin is `works.twin_work_id` either way, on the same mantra (9455e80).
+- 30 Nov, the reruns with the dense arm (mini, #141's weights, all four arms printed):
+  - **s100-dense2:** sanskrit100, $2.62. Recall at 10 0.94, record in pool 0.94, record among the selected 0.53, record or twin 0.77. Keywords only it was 0.59 / 0.47 / 0.32. On #148.
+  - **attr-off-dense and attr-check-dense:** regression80, each resumed from 75 and judged, $10.89 in all.
+    - Fully right: off 0.5375, check 0.7375. Wrong: off 0.15, check 0.075.
+    - Check gains 24 fully right and loses 8 (p 0.007). Wrong answers fixed 12, broken 6.
+    - Posted on #116 beside the keyword-only rows. The off row is the first true baseline of the whole pipeline.
+  - **smoke80-dense:** $1.52.
+    - First sentence median 9.31 s, 95th percentile 34.72 s (the deep path).
+    - `select` median 1,748 ms, search 998 ms. Recall at 10 0.833, record among the selected 0.50.
+    - On #102, for B and C's C4.1.
+- 30 Nov, for the Data laptop (D2.13):
+  - **Translations, #138:** the whole mini library, 14,759 passages, $1.00. None failed; 14,721 have every language.
+  - **The cards pilot, #140:** $2.41. 185 of 200 pass, 72% of prompt tokens from the cache, 1,493 output tokens per card. All 20,380 would cost about $245; the rest of mini about $9.80.
+- 30 Nov, cross-checks posted: #120, #143, #151 (Qdrant down at build time stopped the API; C fixed it in a987b3a) and #153.
+- 30 Nov, D2.5 plan (the review API, X's shapes on #101):
+  1. **Migration 0007, ops and qa, under the migration turn:**
+     - `ops.ask_log.shown`: the answer as shown, with its sentences, references, related mantras and reference numbers, for approving a reported answer;
+     - `ops.feedback.handled_at` and `handled_by`;
+     - `qa.approved_answers`: the question in its standalone form, its `exact_key`, language, status draft/approved/retired, the answer, the question's vector, its source; at most one approved answer per key and language;
+     - `qa.review_log`: who did what, by the token's label.
+  2. **`vedic.ops.approved`, the store:**
+     - C's `ApprovedStore`: `exact(key, language)` with no call; `nearest(vector, k)` by cosine over the approved rows, which are few;
+     - approve a draft, approve a reported answer (one embedding through the gateway, as C's `question_text` and `EMBED_DIM` make it), retire, list, get.
+  3. **`vedic.api.review`:**
+     - `GET /v1/review/items`, `GET /v1/review/items/{id}`, `POST .../approve`, `POST .../retire`, `GET /v1/ops/numbers`, with #101's shapes and message keys;
+     - admin tokens `label:token` from the keys file, compared in constant time, rate-limited.
+     - The API keeps the shown answer for the audit row and wires the store into C's services. Measured runs do not use it.
+  4. **`Settings.admin_tokens`** in `src/vedic/core/config.py`, a shared file: HEADS-UP, saved by name.
+  5. **Parked for a person:** the real tokens in the keys file.
 
 ### Decided without the lead
 
