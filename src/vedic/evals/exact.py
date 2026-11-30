@@ -46,7 +46,8 @@ from pydantic import BaseModel, ConfigDict
 
 from vedic.core.config import REPO_ROOT, get_settings
 from vedic.core.ids import VEDAS, parse_mantra_id
-from vedic.library.lists import pada_forms, split_names, word_key
+from vedic.library.lists import metre_families as metre_key_families
+from vedic.library.lists import metre_fold, name_key, pada_forms, split_names, word_key
 from vedic.library.shifted import DetailCells, shifted_mantras
 
 SET_NAME = "exact-v0"
@@ -394,13 +395,29 @@ def name_index(
     return index
 
 
+def metre_key(name: str) -> str:
+    """A metre name as session A's lists match it: its loose key, sandhi spellings folded."""
+    return metre_fold(name_key(name))
+
+
+def metre_keys(names: Iterable[str]) -> dict[str, list[str]]:
+    """Each key -> its stored spellings. Two spellings of one key are one name to A's lists,
+    such as an anusvara and the nasal consonant."""
+    keyed: dict[str, list[str]] = defaultdict(list)
+    for name in sorted(set(names)):
+        keyed[metre_key(name)].append(name)
+    return keyed
+
+
 def metre_families(names: Iterable[str]) -> dict[str, list[str]]:
-    """D-58: each main metre -> its family, the main name first. A stored name is a main metre
-    when no other stored metre name is a part of it; its family is every stored name that
-    holds it. The lead's rule on #57, applied to the stored names as they are."""
-    every = sorted(set(names))
-    mains = [n for n in every if not any(o != n and o in n for o in every)]
-    return {main: [main, *(n for n in every if n != main and main in n)] for main in mains}
+    """D-58 as session A's lists apply it (`metre_families` over `metre_key`, A's bf7f82b):
+    each main metre, by its first stored spelling -> every stored name of its family, its own
+    spellings first. A name that sandhi joined to the word before still holds the main."""
+    keyed = metre_keys(names)
+    return {
+        keyed[main][0]: [*keyed[main], *(n for key in members for n in keyed[key])]
+        for main, members in metre_key_families(keyed).items()
+    }
 
 
 def _ids(index: Mapping[str, Sequence[str]], names: Iterable[str]) -> tuple[str, ...]:
@@ -427,17 +444,22 @@ def list_items(facts: Sequence[MantraFacts]) -> list[ExactItem]:
             add(kind, "stored_name", name, _ids(index, [name]))
 
     index = name_index(facts, "metre", shifted)
-    families = metre_families(index)
+    keyed = metre_keys(index)
+    families = metre_key_families(keyed)  # main key -> the keys that hold it
+
+    def metre_ids(keys: Iterable[str]) -> tuple[str, ...]:
+        return _ids(index, [name for key in keys for name in keyed[key]])
+
     half = NAMES_PER_FIELD // 2
-    by_size = sorted(families, key=lambda m: (-len(_ids(index, families[m])), m))
-    grown = [m for m in _ranked(families, "family") if len(families[m]) >= 2]
+    by_size = sorted(families, key=lambda m: (-len(metre_ids([m, *families[m]])), m))
+    grown = [m for m in _ranked(families, "family") if families[m]]
     mains = list(dict.fromkeys([*by_size[: half // 2], *grown]))[:half]
     for main in mains:
-        add("metre", "main_family", main, _ids(index, families[main]))
-    variants = {n for family in families.values() for n in family[1:]}
-    chosen = [n for n in _ranked(variants, "variant") if len(index[n]) >= 2][:half]
-    for name in chosen:
-        add("metre", "variant", name, _ids(index, [name]))
+        add("metre", "main_family", keyed[main][0], metre_ids([main, *families[main]]))
+    variants = {key for members in families.values() for key in members}
+    chosen = [k for k in _ranked(variants, "variant") if len(metre_ids([k])) >= 2][:half]
+    for key in chosen:
+        add("metre", "variant", keyed[key][0], metre_ids([key]))
 
     words: dict[str, list[str]] = defaultdict(list)
     for fact in facts:
