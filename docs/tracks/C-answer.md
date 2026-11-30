@@ -632,3 +632,9 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
 - **#209 cross-checked** (X's f01dfab, L's 82e9f18): OK. Merged as f3366cc, with nothing changed in `src`, so 92d5d4f stays the code state for the paid runs.
   - X's two page tests override the two `done` fields that a deep answer made partial by fac1f1b changes: `decision` and `fixed_text`. They draw what the pipeline sends. All 96 Node and 42 view tests pass.
   - L's log line was right on each claim. One note: it said there would be no night landing for a page test, and #209 was one. L's next log line records the change.
+- **#210 cross-checked** (D's b6e4962, the gate's two deep cases): OK. `deep_services()` gives `_deep` what `build_services` gives it, except `find_references`: the gate's stand-in never fires the D-54 drop, which no invented mantra could trigger anyway. The outcome's deep fields read the record correctly, a second round included. The g22 route point and the `deep_check` suggestion went to D.
+  - **A fault in C's deep path, found on the way:** the line that marks an empty part as a gap, `gap = gap or bool(gap_parts(...))`, sits inside the gap round's `if`.
+    - With no time left for that round, a part with nothing to show does not make the answer partial: it reads `answered`.
+    - The gate's 600 s always leaves time, so it hides this. The product's 40 s skips the round whenever the first round takes over 20 s.
+    - A scratch test (not saved) shows `answered` at no time and `partial` at 600 s, for 1 of 2 parts shown.
+    - **Next:** the fix (move the line out of the `if`) and a test, after D sends "runs done" unless the lead tab takes it earlier. Then list the deep answers on 92d5d4f that were decided under it.
