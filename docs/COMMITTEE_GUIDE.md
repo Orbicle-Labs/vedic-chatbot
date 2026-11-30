@@ -73,7 +73,7 @@ Choose an item to open it. You see, from top to bottom:
 - **Reports**: what kind of problem each report names, when it was sent, and its note;
 - **History**: who approved or retired it, when, and with what note or reason.
 
-If the visitor saw a fixed reply, such as "not found", or a list, the item has no written answer. The screen says so, and the item cannot be approved.
+If the visitor saw a fixed reply, such as "not found", the screen shows that reply. A fixed reply or a list has no written answer, so it cannot be approved.
 
 ### Before you approve
 
