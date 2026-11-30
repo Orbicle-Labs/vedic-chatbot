@@ -226,6 +226,10 @@ C and D, beside the lead's tab named Brain.
   - **#183, D's first draft:** OK. One step was missing: nothing loaded the call log, so the numbers page's cost always read 0. D added `vedic ops load-calls` and its nightly step (53e6d51), with the other four points.
   - **X's section 13** (8c2b4df, saved by name in D's and C's order) covers the page: build, a look on the laptop, serving with no buffering of the stream, the admin page and a token change, and what to do when the page goes wrong. On `main` with #185 (4f5fa81).
   - **#185, C's section 12:** OK. Three points are with C: where the log is (the API's console), the full misses command, and all 11 routes. C makes them after sessions A and B add their parts.
+  - **#189:** OK. C's 6d69a4c makes all three points. D's dd0ae07 says where the API's log is and when uvicorn needs `--forwarded-allow-ips`. D's edefd53 adds the stream header `X-Accel-Buffering: no`, which changes nothing on the page. On `main` as d2e2bef.
+- 30 Nov, **#191, D's 4ca16a7 (the question log after a write cut mid-line):** OK. On `main` as d3b6115.
+  - **The fix holds:** the cut line is kept byte for byte, and the next row starts on its own line.
+  - **One older gap, now with D:** retention split the file on U+2028, U+2029 and U+0085 as well as on a newline. A row holding one of them could no longer be loaded after a rewrite, and its text would never be removed. Shown on invented rows. C found it too.
 
 #### Decided without the lead
 

@@ -429,7 +429,8 @@ def _keep_only(folder: Path, done: Sequence[Trace]) -> None:
     answers: dict[str, str] = {}
     path = folder / "answers.jsonl"
     if path.is_file():
-        for line in path.read_text(encoding="utf-8").splitlines():
+        # "\n" only: splitlines() also splits at U+2028, which model_dump_json leaves raw.
+        for line in path.read_text(encoding="utf-8").split("\n"):
             if line.strip():
                 qid = Answered.model_validate_json(line).qid
                 if qid in keep:
