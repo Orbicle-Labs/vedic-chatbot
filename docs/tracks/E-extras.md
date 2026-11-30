@@ -293,6 +293,13 @@ C and D, beside the lead's tab named Brain.
   - The understand step's own route is watched before the switch, and a detailed case not routed "specific" is a problem.
   - `--only` refuses a kept case, and the estimate counts the plain run.
   - One small point for D, not blocking: the page offers the button only under an answered or partial answer with sentences and no parts. So a plain run that ends otherwise should be a problem, not an earlier turn.
+- 1 Dec, **#211 (landing 37), C's f6bb07f and 37bc0b9, and D's 2a04b55, 22df648, c795e17 and 6e74a30, read up to 6e74a30:** OK to merge.
+  - **Nothing new reaches the page.** A deep partial sends only the parts with a shown sentence, then `done` partial.
+  - **X found a case f6bb07f missed:** a part emptied by the attribution check alone, which is on by default. `gap_parts` skips that check. A probe on invented text with no call showed part 1 of 2 shown and the decision answered. C's 37bc0b9 closes it with X's line, `gap = gap or len(shown) < len(parts)`, which counts parts as the page draws them.
+  - **No other way, in a live deep answer, leaves a part undrawn while the answer reads answered.** Headings are never empty, and the page drops no well-formed part.
+  - **Approved deep answers are served flat.** That goes to Brain, with C and D, after the runs.
+  - **D's commits close X's points.** g22 is a real press, with the plain run first and the button checked as `canAskDetailed` does. `--only` refuses a kept case. The g23 twin replays g21 with no gap round.
+  - **`parts_shown` and the gate's `shown_parts` equal the headings the page draws** for an answer that ends in `done`. On an error, the page clears them.
 
 #### Decided without the lead
 
