@@ -62,14 +62,11 @@ def exact_index(scope: Scope) -> MantraTextIndex:
 
 
 async def _exists(qdrant: AsyncQdrantClient, alias: str) -> bool:
-    """True when the collection is there. If Qdrant cannot be reached, the service still
-    starts without that dense arm: the exact and keyword arms answer, with the weights measured
-    without vectors (`fusion.without_dense`), and the failure is logged (#152)."""
-    try:
-        return bool(await qdrant.collection_exists(alias))
-    except Exception as error:  # any failure to reach Qdrant; the service must still start
-        log.warning("dense_unavailable", collection=alias, error=type(error).__name__)
-        return False
+    """True when the collection is there. If Qdrant cannot be reached, this raises, and session
+    C's `build_services` catches it, logs `dense_unavailable`, closes the client and starts the
+    service without the dense arm (#152). B's own catch here waits until C's close of an unused
+    client is on `main` (#155), so the two never leave a client open."""
+    return bool(await qdrant.collection_exists(alias))
 
 
 @dataclass(frozen=True)
