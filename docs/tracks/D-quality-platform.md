@@ -527,7 +527,13 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - the answer stream carries `X-Accel-Buffering: no`;
   - behind a proxy not on 127.0.0.1, uvicorn needs `--forwarded-allow-ips`, or every visitor shares the proxy's address in the rate limits and the admin lockout. It is in `vedic.api.app`'s docstring for now, and goes into D1.7.
 - 30 Nov, from C's cross-check of #185 (edefd53): a broken line in the question log file is kept byte for byte and reported. Before, it stopped retention, so the other lines' text could outlive the 90 days.
-- To do when the runbook is free again (after A's and B's MERGED): a line in section 2 on where the log is, which C's section 12 points to, and the proxy note.
+- To do when the runbook is free again (after A's and B's MERGED): a line in section 2 on where the log is, which C's section 12 points to, and the proxy note. Done in dd0ae07.
+- 30 Nov, from C's and X's cross-checks of #191 (80f13dc, b6a3e20): the question log file and a resumed run's answers split rows on "\n" only. `str.splitlines()` also split at U+2028, U+2029 and U+0085, which the writers leave raw, so such a question became two broken lines and its text was never removed. The same split in B's translations reader went to B on #193, and B fixed it.
+- 30 Nov, 14:40 UTC, D4.1 started early, since nothing paid can move before the UTC day turns ($38.16 of $40 spent).
+  - `vedic eval results` writes the results report for the society to `../vedic-local/reports/d/results/`, numbers and IDs only. It reads files only, so it costs nothing.
+  - It puts each target of BUILD_PLAN section 1 against the runs named: `--main` (the judged main set), `--run` (other answer runs), `--redteam`, and `--exact` (the newest by default). Each line gives its value, its verdict (met, not met, not measured, with "indicative" while the judge is not checked against people) and its runs.
+  - A first draft on attr-check-dense and the 29 Nov regression run: no wrong reference and no inexact quote in 160 questions. Fully right is 59 of 80 (73.8%, indicative). The first sentence takes 8.5 s at the median on the normal path (target 6). A deep answer takes 36.6 s at the 95th percentile (target 40). exact-v0 met both its targets. Declines, theme coverage and the red team are not measured yet.
+  - The task stays open until the freeze, when the final runs fill it.
 
 ### Decided without the lead
 
@@ -547,6 +553,7 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - A second use is logged and printed, not refused, so a run that broke can be repeated. The log shows how often the part was used.
 - D2.8, the writers' page `evals/human/INSTRUCTIONS.md` is in Git, with a copy in the pack outside Git. Reason: it holds no library text, and a reviewed page cannot drift from the loader's columns. The filled sheet and the set stay outside Git.
 - D2.9, what a list must hold: every mantra whose stored field, split at its commas, holds exactly the name. A reader that returns more is not marked wrong, because whether another spelling belongs is a question for a person. A pasted pada text expects every mantra with the same pada text, because nothing in the paste tells them apart. Asked A on #65 to object if a comma-split name should not count.
+- D4.1, the deep answer's target ("40 seconds or less") is read at the 95th percentile, and the first sentence's at the median, as its target says. Reason: the deep target names no median, so a median would let half the deep answers run over without the report saying so. The report shows both numbers.
 - D2.8, the question groups are C's route names plus `list`, so a run can set the route C chose beside the group the writer meant. `answerable` takes `unsure` too, because a person who has not read the passages cannot always know.
 
 ### Needs the lead

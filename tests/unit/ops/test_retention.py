@@ -176,7 +176,7 @@ def test_a_question_holding_a_line_separator_stays_one_row(tmp_path: Path) -> No
     # json.dumps(ensure_ascii=False) leaves raw; the good row became two broken lines for good.
     path = tmp_path / "ask_log.jsonl"
     write_file(path)
-    for mark in (" ", " ", "\u0085"):
+    for mark in ("\u2028", "\u2029", "\u0085"):
         record = AskRecord(request_id=f"r{ord(mark)}", question=f"An invented{mark}question?")
         asklog.append(record.request_id, "s1", record, path)
     before = retention.cutoff(90, NOW)
@@ -185,4 +185,4 @@ def test_a_question_holding_a_line_separator_stays_one_row(tmp_path: Path) -> No
     assert retention.count_file(before, path) == (0, 0)
     ids = [r["request_id"] for r in auditcheck.file_rows(path)]
     assert ids == ["old", "new", "r8232", "r8233", "r133"]
-    assert auditcheck.file_rows(path)[2]["record"]["question"] == "An invented question?"
+    assert auditcheck.file_rows(path)[2]["record"]["question"] == "An invented\u2028question?"

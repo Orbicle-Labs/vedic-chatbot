@@ -230,6 +230,10 @@ C and D, beside the lead's tab named Brain.
 - 30 Nov, **#191, D's 4ca16a7 (the question log after a write cut mid-line):** OK. On `main` as d3b6115.
   - **The fix holds:** the cut line is kept byte for byte, and the next row starts on its own line.
   - **One older gap, now with D:** retention split the file on U+2028, U+2029 and U+0085 as well as on a newline. A row holding one of them could no longer be loaded after a rewrite, and its text would never be removed. Shown on invented rows. C found it too.
+- 30 Nov, **#194, D's 80f13dc:** OK, and it closes the gap from #191. On `main` as 0471535.
+  - `retention._lines` and `runner._keep_only` now split rows on `"\n"` only. X's probe on invented rows finds no broken line, keeps both rows byte for byte, and the audit still finds them.
+  - Both new tests fail without the fix.
+  - B fixed the same split in `read_copies` (6a6c246, #193). The page's stream reader was never affected: it ends a line only at `\n`, `\r` or `\r\n`.
 
 #### Decided without the lead
 

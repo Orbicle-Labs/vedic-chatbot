@@ -528,10 +528,10 @@ def test_an_arm_that_gave_a_searched_question_nothing_is_counted() -> None:
 def test_a_resumed_run_keeps_an_answer_whose_text_holds_a_line_separator(tmp_path: Path) -> None:
     # C's point on #191: str.splitlines() also splits at U+2028, which model_dump_json leaves
     # raw, so the answer was cut in two and the resumed run stopped on it.
-    kept = runner.Answered(qid="q1", request_id="r1", fixed_text="An invented reply.")
+    kept = runner.Answered(qid="q1", request_id="r1", fixed_text="An invented\u2028reply.")
     cut = runner.Answered(qid="q2", request_id="r2", fixed_text="Asked again.")
     lines = [a.model_dump_json() for a in (kept, cut)]
-    assert " " in lines[0]  # raw, as the run's own file holds it
+    assert "\u2028" in lines[0]  # raw, as the run's own file holds it
     (tmp_path / "answers.jsonl").write_text("".join(f"{x}\n" for x in lines), encoding="utf-8")
     done = [runner.Trace(qid="q1", group="en", request_id="r1")]
     runner._keep_only(tmp_path, done)

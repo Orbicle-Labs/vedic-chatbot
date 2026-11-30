@@ -622,3 +622,45 @@ def test_an_estimate_is_never_below_the_true_cost() -> None:
     for n in range(1, 400):
         for price in (0.07, 0.0715, 0.003, 0.25):
             assert cli.cents_up(n * price) >= round(n * price, 9)
+
+
+def test_the_results_report_refuses_an_invented_run(set_file: Path) -> None:
+    code, out = invoke(
+        "run", "--set", str(set_file), "--invented", "--max-usd", "0", "--run-id", "i"
+    )
+    assert code == 0, out
+    code, out = invoke("results", "--main", "i", "--max-usd", "0")
+    assert code == 2 and "measures nothing for the society" in out
+
+
+def test_the_results_report_reads_a_judged_run_and_writes_numbers_and_ids_only(
+    set_file: Path, tmp_path: Path
+) -> None:
+    code, out = invoke(
+        "run", "--set", str(set_file), "--invented", "--max-usd", "0", "--run-id", "m"
+    )
+    assert code == 0, out
+    folder = tmp_path / "runs" / "m"
+    info = json.loads((folder / "run.json").read_text(encoding="utf-8"))
+    (folder / "run.json").write_text(json.dumps({**info, "invented": False}), encoding="utf-8")
+    code, out = invoke("results", "--main", "m", "--max-usd", "0")
+    assert code == 2 and "has no marks: judge it first" in out
+    labels = {"q0": "fully_right", "q1": "fully_right", "q2": "partly_right"}
+    (folder / "marks.jsonl").write_text(
+        "".join(json.dumps({"qid": q, "label": label}) + "\n" for q, label in labels.items()),
+        encoding="utf-8",
+    )
+    exact_file = tmp_path / "exact.json"
+    kinds = {"reference": {"target": 0.99, "share": 1.0, "checked": 5, "met": True}}
+    exact_file.write_text(json.dumps({"kinds": kinds}), encoding="utf-8")
+    code, out = invoke("results", "--main", "m", "--exact", str(exact_file), "--max-usd", "0")
+    assert code == 0, out
+    assert "66.7% (2 of 3)" in out and "not met, indicative" in out
+    [report] = (tmp_path / "results").glob("*.md")
+    text = report.read_text(encoding="utf-8")
+    assert "| m | " in text and "exact-v0, reference" in text
+    assert "Invented question" not in text  # IDs and numbers, never a question
+    [body] = (tmp_path / "results").glob("*.json")
+    rows = {r["key"]: r for r in json.loads(body.read_text(encoding="utf-8"))["rows"]}
+    assert rows["fully_right"]["verdict"] == "not met, indicative"
+    assert rows["theme_coverage"]["verdict"] == "not measured"
