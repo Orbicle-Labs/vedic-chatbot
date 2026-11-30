@@ -121,13 +121,21 @@ QUESTIONS = (
 
 # (qid, question, detailed). The deep cases, run with deep_services(): a theme question over the
 # three works, and a specific question sent down the deep path by the page's "detailed answer"
-# button (X1.3). New wording: a request that repeats one of the twenty's would share its key, and
-# recording the case would replace that question's recording.
+# button (X1.3). The button sits under the plain answer, and the API passes the session's earlier
+# turns, so a detailed case is asked plainly first and then again, detailed, with that answer as
+# its earlier turn (X on #210). New wording: a request that repeats one of the twenty's would
+# share its key, and recording the case would replace that question's recording.
 DEEP_QUESTIONS = (
     ("g21", "Give an overview of what these commentaries teach about the household fire, the "
             "dawn and the river.", False),
     ("g22", "What does the youngest priest do with the fire at dusk and at dawn?", True),
 )  # fmt: skip
+
+# The no-time twins (C on #210): a deep case's question again, with no time left for the gap
+# round, the branch the service takes when its first round is slow. The time limit enters no
+# request, so a twin replays from its case's recordings, also while that case is recorded, and
+# is never recorded itself. It is kept and checked with its case. case -> twin.
+NO_TIME = {"g21": "g23"}
 
 _WORD = re.compile(r"[a-z]+")
 _STOP = frozenset(
@@ -140,15 +148,28 @@ _STOP = frozenset(
 
 
 class DeepOutcome(BaseModel):
-    """What the gate keeps of a deep answer: its parts, the mantras it read, whether the gap
-    round ran, and whether a gap was reported (C's fac1f1b)."""
+    """What the gate keeps of a deep answer: its parts, planned and shown, the mantras it read,
+    whether the gap round ran, whether a gap was reported (C's fac1f1b), who checked it, and
+    the understand step's own route."""
 
     model_config = ConfigDict(frozen=True)
 
     parts: int
+    # The parts shown with a sentence. Fewer than planned with no gap round and no gap reported
+    # is the branch the gate's 600 s never takes in the service (C on #210).
+    shown_parts: int
     mantras: tuple[str, ...]
     gap_round: bool
     gap_reported: bool
+    # opus, or haiku when the Opus check failed: in a replay a missing Opus reply falls back to
+    # Haiku without a sound, so the kept "opus" fails the gate instead (C on #210)
+    deep_check: str | None
+    # The route the understand step gave, before the detailed button's switch to theme. The
+    # record keeps the route after it, so only this shows the switch ran (X and C on #210).
+    understood_route: str | None
+    # For a detailed case: whether the plain answer before it gets the button on the page
+    # (canAskDetailed in web/src/stream/answer.ts), so the press is one a visitor can make.
+    button: bool | None = None
 
 
 class Outcome(BaseModel):
@@ -245,6 +266,9 @@ class InventedLibrary:
 
 
 def services() -> Any:
+    """Session B's selector over the invented retriever. `find_references` stays at
+    `no_references`, so the gate cannot see a change to the D-54 drop of a sentence that names
+    a mantra it does not cite; on invented mantras the live finder would find none either."""
     from vedic.answer.pipeline import Services
     from vedic.search.select import HaikuSelector
 
@@ -267,46 +291,132 @@ def deep_settings() -> Any:
     return DeepSettings(max_mantras=2, time_limit_s=600.0)
 
 
-def deep_services() -> Any:
+def deep_services(*, no_time: bool = False) -> Any:
     """The twenty's services with a library and the deep path, for the deep cases only. With
     a library the twenty's writer would also read the D-56 families and g13 would go deep, so
-    their requests, recordings and outcomes would all change."""
-    return replace(services(), library=InventedLibrary(), deep=deep_settings())
+    their requests, recordings and outcomes would all change. `no_time`: for a twin, no time
+    left for the gap round."""
+    settings = deep_settings()
+    if no_time:
+        settings = settings.model_copy(update={"time_limit_s": 0.0})
+    return replace(services(), library=InventedLibrary(), deep=settings)
 
 
 async def _events(
-    question: str, request_id: str, svc: Any, *, detailed: bool = False
+    question: str,
+    request_id: str,
+    svc: Any,
+    *,
+    detailed: bool = False,
+    earlier: Sequence[Any] = (),
 ) -> AsyncIterator[Any]:
     from vedic.answer.pipeline import answer_question
 
     async for event in answer_question(
-        question, request_id=request_id, services=svc, detailed=detailed
+        question, request_id=request_id, services=svc, earlier=earlier, detailed=detailed
     ):
         yield event
 
 
-async def _outcome(qid: str, question: str, svc: Any, *, detailed: bool = False) -> Outcome:
+@contextmanager
+def _watch_routes(into: list[str]) -> Iterator[None]:
+    """Note the route of each understand step while it lasts, as the understand step gave it.
+    It only watches: the pipeline gets the understand step's result unchanged."""
+    from vedic.answer import pipeline
+
+    step = "understand"  # the name the pipeline calls the step by
+    real = vars(pipeline)[step]
+
+    async def watched(*args: Any, **kwargs: Any) -> Any:
+        understood = await real(*args, **kwargs)
+        into.append(str(understood.understanding.route))
+        return understood
+
+    setattr(pipeline, step, watched)
+    try:
+        yield
+    finally:
+        setattr(pipeline, step, real)
+
+
+async def _plain_turn(qid: str, question: str, svc: Any) -> tuple[tuple[Any, ...], bool]:
+    """The plain answer a detailed-answer button sits under: the earlier turns the API then
+    passes, and whether the page offers the button under it.
+
+    The API keeps the turn at `done` (api/app.py): the fixed text, or the shown sentences
+    joined, a question back counting as shown; after an error it keeps none. The page offers
+    the button only under a finished answer, answered or partial, with sentences and no parts,
+    list or passages (canAskDetailed, X on #210)."""
+    from vedic.answer.understand import Turn
+
+    shown: list[str] = []
+    sentences = parts = others = 0
+    turns: tuple[Any, ...] = ()
+    decision = None
+    async for event in _events(question, f"gate-{qid}-plain", svc):
+        if event.kind == "sentence" and event.sentence is not None:
+            shown.append(event.sentence.text)
+            sentences += 1
+        elif event.kind == "clarify" and event.clarify is not None:
+            shown.append(event.clarify.question)
+        elif event.kind == "part":
+            parts += 1
+        elif event.kind in ("list", "passages"):
+            others += 1
+        elif event.kind == "done":
+            turns = (Turn(question=question, answer=event.fixed_text or " ".join(shown)),)
+            decision = str(event.decision) if event.decision is not None else None
+    button = (
+        bool(turns)
+        and decision in ("answered", "partial")
+        and sentences > 0
+        and not parts
+        and not others
+    )
+    return turns, button
+
+
+async def _outcome(
+    qid: str,
+    question: str,
+    svc: Any,
+    *,
+    detailed: bool = False,
+    earlier: Sequence[Any] = (),
+    button: bool | None = None,
+) -> Outcome:
     shown = wrong = inexact = unchecked = 0
     gap_round = False
+    shown_parts = 0
     record: Any = None
-    async for event in _events(question, f"gate-{qid}", svc, detailed=detailed):
-        if event.kind == "sentence" and event.sentence is not None:
-            shown += 1
-            wrong += not event.sentence.checks.id_ok
-            inexact += not event.sentence.checks.span_ok
-            unchecked += str(event.sentence.checks.support) == "not_checked"
-        elif event.kind == "stage" and event.stage is not None and event.stage.stage == "gap":
-            gap_round = True
-        elif event.kind in ("done", "error"):
-            record = event.record
+    routes: list[str] = []
+    with _watch_routes(routes):
+        async for event in _events(
+            question, f"gate-{qid}", svc, detailed=detailed, earlier=earlier
+        ):
+            if event.kind == "sentence" and event.sentence is not None:
+                shown += 1
+                wrong += not event.sentence.checks.id_ok
+                inexact += not event.sentence.checks.span_ok
+                unchecked += str(event.sentence.checks.support) == "not_checked"
+            elif event.kind == "stage" and event.stage is not None and event.stage.stage == "gap":
+                gap_round = True
+            elif event.kind == "part":
+                shown_parts += 1
+            elif event.kind in ("done", "error"):
+                record = event.record
     data = record.model_dump(mode="json") if record is not None else {}
     deep = None
     if data.get("deep_parts") is not None:
         deep = DeepOutcome(
             parts=data["deep_parts"],
+            shown_parts=shown_parts,
             mantras=tuple(data.get("deep_mantras") or ()),
             gap_round=gap_round,
             gap_reported=bool(data.get("gap_reported")),
+            deep_check=data.get("deep_check"),
+            understood_route=routes[-1] if routes else None,
+            button=button,
         )
     return Outcome(
         qid=qid,
@@ -348,8 +458,27 @@ async def run_gate(
     if deep:
         svc = deep_services()
         for qid, question, detailed in deep:
-            out.append(await _outcome(qid, question, svc, detailed=detailed))
+            if not detailed:
+                out.append(await _outcome(qid, question, svc))
+            else:
+                earlier, button = await _plain_turn(qid, question, svc)
+                out.append(
+                    await _outcome(
+                        qid, question, svc, detailed=True, earlier=earlier, button=button
+                    )
+                )
+            if qid in NO_TIME:
+                out.append(await _twin(NO_TIME[qid], question))
     return out
+
+
+async def _twin(qid: str, question: str) -> Outcome:
+    """A no-time twin, always replayed from the recordings its case just used or kept: in
+    record mode its calls would ask the models again under the case's keys."""
+    from vedic.llm.recording import recordings_dir
+
+    with _gateway("replay", recordings_dir()):
+        return await _outcome(qid, question, deep_services(no_time=True))
 
 
 def write_expected(outcomes: Sequence[Outcome], path: Path = EXPECTED) -> Path:
@@ -402,7 +531,10 @@ def differences(expected: Sequence[Outcome], got: Sequence[Outcome]) -> list[str
 
 
 def problems(outcomes: Sequence[Outcome]) -> list[str]:
-    """What must hold whatever was recorded: no failed citation check and no error."""
+    """What must hold whatever was recorded: no failed citation check and no error, and each
+    deep case on the path it stands for."""
+    deep_cases = {qid: detailed for qid, _, detailed in DEEP_QUESTIONS}
+    deep_cases |= {twin: False for twin in NO_TIME.values()}
     out = []
     for o in outcomes:
         if o.wrong_references or o.inexact_quotes:
@@ -411,6 +543,20 @@ def problems(outcomes: Sequence[Outcome]) -> list[str]:
             out.append(f"{o.qid}: the pipeline ended with an error ({o.error})")
         if o.not_checked:
             out.append(f"{o.qid}: {o.not_checked} shown sentences were not support-checked")
+        if o.qid not in deep_cases:
+            continue
+        if o.deep is None:
+            out.append(f"{o.qid}: a deep case that never reached the deep path")
+            continue
+        if o.qid in NO_TIME.values() and o.deep.gap_round:
+            out.append(f"{o.qid}: a no-time twin that ran the gap round")
+        if deep_cases[o.qid] and not o.deep.button:
+            out.append(f"{o.qid}: the page offers no detailed button under its plain answer")
+        if deep_cases[o.qid] and o.deep.understood_route != "specific":
+            out.append(
+                f"{o.qid}: the understand step gave {o.deep.understood_route}, so the detailed "
+                "button's switch to the deep path never ran"
+            )
     return out
 
 
@@ -447,11 +593,29 @@ def _gateway(mode: str, directory: Path) -> Iterator[None]:
                 os.environ[name] = value
 
 
-def chosen(names: Sequence[str]) -> tuple[list[tuple[str, str]], list[DeepCase]]:
-    """The cases named, the twenty's and the deep ones, in the gate's order."""
+def chosen(
+    names: Sequence[str], expected: Path = EXPECTED
+) -> tuple[list[tuple[str, str]], list[DeepCase]]:
+    """The cases named, the twenty's and the deep ones, in the gate's order. A case whose
+    outcome is kept already is refused: recorded alone with new requests, its kept row would
+    move with nothing to stop it (X on #210). Recording a kept case again is plain --record's."""
+    twins = sorted(set(names) & set(NO_TIME.values()))
+    if twins:
+        cases = [case for case, twin in NO_TIME.items() if twin in twins]
+        raise ValueError(
+            f"{', '.join(twins)} replays from {', '.join(cases)}'s recordings and is never "
+            "recorded itself: name its case"
+        )
     unknown = sorted(set(names) - {q[0] for q in QUESTIONS} - {q[0] for q in DEEP_QUESTIONS})
     if unknown:
         raise ValueError(f"no such case in the gate: {', '.join(unknown)}")
+    kept = {o.qid for o in load_expected(expected)} if expected.is_file() else set()
+    again = sorted(set(names) & kept)
+    if again:
+        raise ValueError(
+            f"kept already: {', '.join(again)}; --only records a new case, and plain --record "
+            "records every case again"
+        )
     wanted = set(names)
     return [q for q in QUESTIONS if q[0] in wanted], [q for q in DEEP_QUESTIONS if q[0] in wanted]
 
@@ -473,9 +637,10 @@ def record_only(
     changes: their recordings are added beside the kept ones, never in their place, and every
     case is then replayed. The new recordings and outcomes are kept only when the cases not
     named replay as kept, the named ones replay as recorded, and nothing is a problem."""
-    normal, deep = chosen(names)
+    normal, deep = chosen(names, expected)
     kept = load_expected(expected) if expected.is_file() else []
     named = {q[0] for q in normal} | {q[0] for q in deep}
+    named |= {NO_TIME[qid] for qid in named if qid in NO_TIME}  # a twin goes with its case
     joined = [q for q in DEEP_QUESTIONS if q[0] in named or q[0] in {o.qid for o in kept}]
     with tempfile.TemporaryDirectory() as fresh_dir, tempfile.TemporaryDirectory() as both_dir:
         fresh, both = Path(fresh_dir), Path(both_dir)

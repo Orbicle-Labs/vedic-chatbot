@@ -136,6 +136,11 @@ class Trace(BaseModel):
     # the deep path's reading), and the mantras the deep path read. Empty in older traces.
     read_ids: tuple[str, ...] = ()
     deep_mantras: tuple[str, ...] = ()
+    # The deep path's parts: planned (session C's record) and shown with a sentence. Fewer shown
+    # than planned makes the answer partial, gap_reported or not by the writer (37bc0b9), so
+    # these tell C4.2's misses an empty part from a gap the writer named. None: not deep.
+    deep_parts: int | None = None
+    parts_shown: int = 0
     # Session C's record: "<stage>.<kind>" -> paid calls that ended without their answer
     # (Truncated or Refused), such as {"write.Truncated": 1}. Empty in older traces.
     calls_ended: dict[str, int] = Field(default_factory=dict)
@@ -367,6 +372,8 @@ async def run_question(question: SetQuestion, answer: AnswerFn, run_id: str) -> 
         selected_arms=data.get("selected_arms", {}),
         read_ids=tuple(data.get("read_ids", ())),
         deep_mantras=tuple(data.get("deep_mantras", ())),
+        deep_parts=data.get("deep_parts"),
+        parts_shown=len(parts),
         calls_ended=data.get("calls_ended", {}),
         # The call log's sum covers every call; the record's covers session C's calls only.
         cost_usd=max(logged, float(data.get("cost_usd", 0.0))),

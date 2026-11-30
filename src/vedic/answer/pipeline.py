@@ -931,13 +931,16 @@ async def _deep(
             sentences.extend(checked)
             read = [*read, *more]
             yield run.stage("gap", "done", len(checked))
-        gap = gap or bool(gap_parts(sentences, len(parts), rules))
     run.deep_mantras = tuple(dict.fromkeys(p.mantra_id for p in read))
     run.read_ids = tuple(p.passage_id for p in read)
 
     shown, reasons = _shown_by_part(
         sentences, rules, len(parts), attributing=services.attribution != "off"
     )
+    # A part with nothing to show makes the answer partial, counted as the page draws the
+    # parts: whether the gap round ran or its time had gone, and whatever check emptied the
+    # part, the attribution check too (C and X on #210). The writer may not have said so.
+    gap = gap or len(shown) < len(parts)
     shown_ids = {id(s) for _, in_part in shown for s in in_part}
     for item in sentences:
         run.written.append(item.sentence)

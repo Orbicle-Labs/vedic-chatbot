@@ -277,6 +277,22 @@ C and D, beside the lead's tab named Brain.
   - db9316d is one of #207's commits, and 92d5d4f is #207's merge.
   - No commit from 92d5d4f to ce76702 touches `src/vedic/answer`. The landing changes only logs and page tests.
   - What it waits for matches the lead's 82e9f18 entry: 92d5d4f is the code state for the paid runs until D sends "runs done".
+- 1 Dec, **#210, D's b6e4962 (two deep cases for the replay gate) and C's ae8a82a (phase log), read up to e0a9762:** OK to merge, with points for D.
+  - **g22 against the button:** the page sends `{question, session_id, detailed: true}`. The session ID makes the API pass the session's earlier turns, which always include the plain answer the button sits under. g22 runs with none, so it acts like a press after the server forgot the session.
+    - D has taken the fix: a plain run, then the detailed run with that turn as `earlier`.
+    - One check when it is recorded: the understand reply says "specific", since the kept route is the one after the switch.
+  - **`--record --only`:** it never replaces a kept recording, and it compares every case not named on every field. But a named case that is already kept is never compared with its kept row. A probe at no cost (g05 named, a new key, a moved outcome) kept the moved row with no trouble. Fix is D's call: refuse a name that is already kept, or compare it.
+  - The `--only g22` estimate should add one plain question once g22 gains its plain run.
+- 1 Dec, **a deep answer that shows fewer parts than its plan** (Brain, ahead of C's fix to the empty part with no time for the gap round): the page needs no change.
+  - The pipeline sends a `part` only for a part with a shown sentence, under the plan's own numbers (`_shown_by_part`). So a plan of 3 with part 2 empty reaches the page as parts 1 and 3.
+  - The page never shows a part's number. A part is a heading above its sentences, so there is no gap to see.
+  - "Split into 3 parts" is a progress line. It goes away once sentences show, so the finished answer shows no count.
+  - A view test holds it: the recorded deep stream with a plan of 3, its second part renumbered 3, and an invented partial ending. It checks two headings in order, each above its sentence, the partial line below, and no progress line. 96 Node and 43 view tests pass, and the build passes.
+- 1 Dec, **D's 2a04b55 (the gate after X's points on #210), second read by message:** OK.
+  - g22 asks plainly first and builds the turn as `api/app.py` does.
+  - The understand step's own route is watched before the switch, and a detailed case not routed "specific" is a problem.
+  - `--only` refuses a kept case, and the estimate counts the plain run.
+  - One small point for D, not blocking: the page offers the button only under an answered or partial answer with sentences and no parts. So a plain run that ends otherwise should be a problem, not an earlier turn.
 
 #### Decided without the lead
 

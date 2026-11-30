@@ -545,7 +545,7 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - The cross-check of #203: every answer still writes its audit row, and the cost is now more complete. Each cut call is counted once against the call log, and no shown answer changes.
   - From the #203 cross-checks (C and X): `vedic eval misses` names a writer whose paid call was cut off or refused as "writer (cut off)", ahead of the decline rule and of a reported gap. A cut-off writer also sets `gap_reported`.
   - On the numbers page, a decline whose writer was cut off leaves the share of declines. It is counted under "other" for the day and as `writer_cut_off` among the decisions, since it is a fault, not the library holding no answer.
-- 30 Nov, 19:30 UTC, two deep-path cases for the replay gate (D2.3; the question from #207, built on the lead's OK by Brain). None of the twenty reaches C's deep path; g13 is a theme question, but the gate wired no deep path.
+- 30 Nov, 18:50 UTC, two deep-path cases for the replay gate (D2.3; the question from #207, built on the lead's OK by Brain). None of the twenty reaches C's deep path; g13 is a theme question, but the gate wired no deep path.
   - **The cases:** g21 is a theme question over the three made-up works. g22 is a specific question sent by the page's "detailed answer" button. Both are new wording, so neither request shares a key with one of the twenty's.
   - **Their own services:** a made-up library over the gate's twelve passages, and the gate's own deep settings: `time_limit_s` 600 and `max_mantras` 2.
     - 600: a replay is always fast enough for the gap round, while a recording may not be. With 600 s, the recording and every replay go the same way.
@@ -555,6 +555,24 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - **Recording a case alone:** `--only` with `--record` records the named cases into a temporary folder, then replays every case. It keeps the new recordings and outcomes only when four things hold: no kept recording would be replaced, the cases not named replay as kept, the named ones replay as recorded, and nothing is a problem. Otherwise it keeps nothing.
   - **The cost:** at most $0.21 a case at the token limits, so a run at `--max-usd 0.5` for both, after "runs done". A deep case joins the gate once its outcome is kept, so the gate runs the twenty alone until then.
   - **The twenty unchanged:** `tests/fixtures/gate` is untouched (no recording, no line of `expected.json`), and a test writes the kept rows back byte for byte.
+- 30 Nov, 19:00 UTC, from C's and X's reads of b6e4962 on #210, before anything is recorded:
+  - **g22 is a real press of the button** (X). The page's press carries the session's earlier turn. So the gate answers the question plainly first, then asks it detailed with `Turn(question, the fixed text or the shown sentences joined)`, as `api/app.py` keeps the turn.
+  - **The deep outcome keeps four more things:**
+    - the understand step's own route (X and C), since the record keeps the route after the button's switch to theme;
+    - who checked the answer (C), since in a replay a missing Opus reply falls back to Haiku without notice;
+    - the parts shown beside the parts planned (C).
+  - **New problems:** a deep case that never reached the deep path, and a detailed case whose understand step did not say "specific".
+  - **`--only` refuses a case that is already kept** (X, and Brain's view). Before this, such a case recorded with new requests could move its kept row with nothing to stop it. Recording a kept case again is what plain `--record` is for.
+  - **`find_references`** stays at `no_references`. The docstring now says the gate cannot see the D-54 drop.
+  - **The estimate** for both cases is $0.45, since g22 adds its plain answer. That still fits one run at `--max-usd 0.5`.
+  - **C's no-time twin of g21:** added after C's fix of an empty part with no time left (Brain's view). It replays from g21's recordings at no cost.
+  - **From X's second read (2a04b55):** g22's plain answer must be one the page puts the button under. That means finished, answered or partial, with sentences and no parts, list or passages (`canAskDetailed`). The API keeps no turn after an error. The deep outcome keeps `button`, and a detailed case without it is a problem, so a press a visitor cannot make is never kept.
+  - **C's no-time twin of g21, g23,** after C's f6bb07f. It asks g21's question again with no time for the gap round, the branch the service takes when the first round is slow. The time limit enters no request, so g23 always replays from g21's recordings, even while g21 is being recorded, and is never recorded itself:
+    - `--only g23` is refused;
+    - it is kept and checked with g21;
+    - a twin that ran the gap round, or never reached the deep path, is a problem.
+    - It costs nothing.
+- 30 Nov, before the paid runs, from C on #210: since C's 37bc0b9, an empty part sets `gap_reported` whether or not the writer named the gap. A trace now keeps `deep_parts` (planned, from C's record) and `parts_shown` (the `part` events), and each item of `vedic eval misses` carries both, so C4.2 can tell the two apart in tonight's runs. It only adds two fields and changes no decision, cost, label or count. After it, `runner.py`, `judge.py`, `misses.py` and `results.py` rest until "runs done".
 
 ### Decided without the lead
 

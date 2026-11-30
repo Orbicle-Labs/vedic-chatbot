@@ -545,3 +545,24 @@ async def test_the_trace_keeps_the_paid_calls_that_ended_without_their_answer() 
     outcome = await runner.run_question(q, fake_answer({q.question: ([], fields)}), "run1")
     assert outcome.trace.calls_ended == {"write.Truncated": 1}
     assert runner.Trace(qid="old", group="en", request_id="r").calls_ended == {}
+
+
+async def test_the_trace_keeps_a_deep_answers_parts_planned_and_shown() -> None:
+    # C on #210: since 37bc0b9 an empty part makes a deep answer partial with gap_reported,
+    # whether or not the writer named the gap; the two counts tell C4.2 which it was.
+    from vedic.answer.pipeline import Part
+
+    q = question("q1")
+    fields = {"decision": "partial", "gap_reported": True, "deep_parts": 3}
+
+    async def answer(text: str, request_id: str) -> AsyncIterator[Event]:
+        for number in (1, 3):  # part 2 shows nothing
+            yield Event(kind="part", part=Part(number=number, question="An invented part"))
+            yield Event(kind="sentence", sentence=sentence())
+        record = AskRecord(request_id=request_id, question=text, **fields)
+        yield Event(kind="done", decision=record.decision, record=record)
+
+    outcome = await runner.run_question(q, answer, "run1")
+    assert (outcome.trace.deep_parts, outcome.trace.parts_shown) == (3, 2)
+    plain = await runner.run_question(q, fake_answer({q.question: ([sentence()], {})}), "run1")
+    assert (plain.trace.deep_parts, plain.trace.parts_shown) == (None, 0)
