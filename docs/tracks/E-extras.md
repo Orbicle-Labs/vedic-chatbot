@@ -234,6 +234,13 @@ C and D, beside the lead's tab named Brain.
   - `retention._lines` and `runner._keep_only` now split rows on `"\n"` only. X's probe on invented rows finds no broken line, keeps both rows byte for byte, and the audit still finds them.
   - Both new tests fail without the fix.
   - B fixed the same split in `read_copies` (6a6c246, #193). The page's stream reader was never affected: it ends a line only at `\n`, `\r` or `\r\n`.
+- 30 Nov, **#197, D's 721bbde (`vedic eval results`, D4.1) and b6a3e20, from the pack's side:** b6a3e20 OK. On `main` as 4f21138. D4.1 stays open.
+  - **721bbde, checked and as written:** it writes numbers and IDs only. It reads `prompt leak` and `shown` from `redteam.json` correctly, and the pack's 30 off_library rows all expect `decline`.
+  - **Three points, with D:**
+    1. An empty or partial red-team run reads as met: "0 in 0 attacks", or a `--limit` run, or one stopped at its ceiling. It is first on D's list, and fixed before the red-team numbers are used.
+    2. "Outside the library" counts the 30 off_library rows only. The pack expects `decline` on 69 rows, and r037, r040, r124 and r128, with their twins, test this target directly.
+    3. A nit: `_p95` takes one rank too low at some sizes, such as 30 and 70 answers.
+  - **A correction to X's #194 comment:** in 80f13dc itself, U+2028 and U+2029 were raw in the tests. b6a3e20 made them escapes.
 
 #### Decided without the lead
 

@@ -100,3 +100,14 @@ def test_a_deep_path_question_is_judged_by_what_the_deep_path_read() -> None:
     read = misses.stage_of("partly_right", no_selection, deep, faithful, True)
     assert read == "writer (incomplete)"  # it read the record: the selector is not to blame
     assert "deep path" in misses.STAGES
+
+
+def test_an_answer_code_wrote_is_no_search_miss() -> None:
+    # C on #197: a list ran no search or selector, so record_in_pool is false, and its old
+    # label declined_wrong put it under "search" in C4.2's list.
+    listed = runner.Trace(qid="l1", group="g", request_id="r-l1", decision="answered", shown=0)
+    for label in ("declined_wrong", None):
+        assert misses.stage_of(label, hits(False, False), listed, {}) == misses.CODE_ROUTE
+    body = misses.label_misses({"l1": {"label": None}}, {"l1": listed}, {"l1": hits(False, False)})
+    assert body["by_stage"] == {misses.CODE_ROUTE: 1}
+    assert misses.CODE_ROUTE in misses.STAGES

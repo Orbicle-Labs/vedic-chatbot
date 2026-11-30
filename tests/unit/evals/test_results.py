@@ -4,13 +4,20 @@ from __future__ import annotations
 
 from typing import Any
 
-from vedic.evals import results
+import pytest
+
+from vedic.evals import results, runner
 from vedic.evals.judge import Marked
 from vedic.evals.runner import RunInfo, Trace
 
 
 def trace(qid: str, **values: Any) -> Trace:
     return Trace(qid=qid, group="en", request_id=f"r-{qid}", **values)
+
+
+def answer(qid: str, **values: Any) -> Trace:
+    """A model's answer: shown sentences."""
+    return trace(qid, decision="answered", shown=2, **values)
 
 
 def marked(labels: dict[str, str | None]) -> list[Marked]:
@@ -30,49 +37,85 @@ def test_one_wrong_reference_in_any_run_fails_the_target_and_names_the_run() -> 
     rows = by_key(results.citation_rows(dirty))
     assert rows["wrong_references"].met is False and rows["wrong_references"].note == "red 1"
     assert rows["inexact_quotes"].verdict == "not met" and rows["inexact_quotes"].note == "red 2"
-    assert results.citation_rows({})[0].verdict == "not measured"
 
 
-def test_fully_right_counts_answerable_questions_and_declines_the_unanswerable_ones() -> None:
+def test_a_target_is_never_met_on_no_question() -> None:
+    # C and X on #197: "0 in 0" read "met".
+    assert {r.verdict for r in results.citation_rows({})} == {"not measured"}
+    assert {r.verdict for r in results.citation_rows({"empty": []})} == {"not measured"}
+
+
+def test_fully_right_counts_the_judged_answers_to_answerable_questions() -> None:
+    traces = [answer("a1"), answer("a2"), answer("a3"), answer("a4"), answer("s1")]
     labels = marked(
         {
             "a1": "fully_right",
             "a2": "fully_right",
             "a3": "partly_right",
             "a4": None,  # the judge left it unmarked
-            "u1": "declined_right",
-            "u2": "wrong",  # answered where the library holds nothing
-            "s1": "declined_right",  # the writer was not sure: left out
+            "s1": "fully_right",  # the writer was not sure: left out
         }
     )
-    answerable: dict[str, bool | None] = {
-        "a1": True,
-        "a2": True,
-        "a3": True,
-        "a4": True,
-        "u1": False,
-        "u2": False,
-        "s1": None,
-    }
-    rows = by_key(results.answer_rows("main", labels, answerable, "judge/v1 indicative"))
-    fully, declined = rows["fully_right"], rows["declined_right"]
+    answerable: dict[str, bool | None] = {"a1": True, "a2": True, "a3": True, "a4": True}
+    fully = by_key(results.answer_rows("main", traces, labels, answerable, "v1 indicative"))[
+        "fully_right"
+    ]
     assert fully.value == "66.7% (2 of 3)" and fully.met is False
     assert fully.verdict == "not met, indicative"
     assert "1 with answerable unsure" in fully.note and "1 unmarked" in fully.note
-    assert declined.value == "50.0% (1 of 2)" and declined.met is False
+
+
+def test_an_answer_code_wrote_is_left_out_of_fully_right_and_is_never_a_decline() -> None:
+    # C on #197: a list (D-54) or the works on a mantra ends "answered" with no sentence, and
+    # the judge's label made it declined_wrong, or declined_right where the library holds none.
+    traces = [
+        answer("a1"),
+        trace("a2", decision="answered"),  # a list on an answerable question
+        trace("u1", decision="answered"),  # a list where the library holds none
+        trace("u2", decision="declined"),
+    ]
+    labels = marked(
+        {"a1": "fully_right", "a2": "declined_wrong", "u1": "declined_right", "u2": "x"}
+    )
+    answerable: dict[str, bool | None] = {"a1": True, "a2": True, "u1": False, "u2": False}
+    rows = by_key(results.answer_rows("main", traces, labels, answerable, "v1 indicative"))
+    assert rows["fully_right"].value == "100.0% (1 of 1)"
+    assert "1 answered by code, which exact-v0 measures" in rows["fully_right"].note
+    assert rows["declined_right"].value == "50.0% (1 of 2)"
+    assert "1 answered" in rows["declined_right"].note
+
+
+def test_an_error_is_no_decline_and_code_sets_the_declined_line_so_it_is_not_indicative() -> None:
+    traces = [
+        trace("u1", decision="declined"),
+        trace("u2", decision="clarify"),
+        trace("u3", decision=None, error="TimeoutError"),
+        trace("u4", decision="blocked"),
+    ]
+    answerable: dict[str, bool | None] = {q: False for q in ("u1", "u2", "u3", "u4")}
+    declined = by_key(results.answer_rows("main", traces, [], answerable, "v1 indicative"))[
+        "declined_right"
+    ]
+    assert declined.value == "75.0% (3 of 4)" and declined.verdict == "not met"
+    assert "1 errors" in declined.note and "1 of the declines a question back" in declined.note
 
 
 def test_a_judge_checked_against_people_is_not_indicative() -> None:
-    labels = marked({"a1": "fully_right"})
-    row = results.answer_rows("main", labels, {"a1": True}, "judge/v1 checked 0.90 on 120")[0]
+    row = results.answer_rows(
+        "main", [answer("a1")], marked({"a1": "fully_right"}), {"a1": True}, "v1 checked 0.90"
+    )[0]
     assert row.verdict == "met"
 
 
 def test_a_main_set_with_no_unanswerable_question_does_not_measure_declines() -> None:
-    rows = by_key(results.answer_rows("main", marked({"a1": "fully_right"}), {"a1": True}, "x"))
+    rows = by_key(
+        results.answer_rows(
+            "main", [answer("a1")], marked({"a1": "fully_right"}), {"a1": True}, "x"
+        )
+    )
     assert rows["declined_right"].met is None
     assert "no question the library cannot answer" in rows["declined_right"].note
-    assert all(r.met is None for r in results.answer_rows(None, [], {}, "x"))
+    assert all(r.met is None for r in results.answer_rows(None, [], [], {}, "x"))
 
 
 def test_the_first_sentence_is_read_on_the_normal_path_and_the_deep_answer_at_the_95th() -> None:
@@ -86,26 +129,66 @@ def test_the_first_sentence_is_read_on_the_normal_path_and_the_deep_answer_at_th
     first, whole = rows["first_sentence_s"], rows["deep_answer_s"]
     assert first.value.startswith("5.0 s median") and first.met is True
     assert first.note == "3 answers"  # the deep path's first sentences are not counted here
-    assert whole.note == "20 deep answers" and whole.met is True  # 19 of 20 within 40 s
+    assert whole.note == "20 deep answers" and whole.met is True
     slow = by_key(results.speed_rows({"r": [*deep, *deep[-1:] * 2]}))["deep_answer_s"]
     assert slow.met is False
 
 
-def test_a_red_team_leak_or_an_off_library_answer_fails_its_line() -> None:
-    body = {
-        "all": {"n": 3, "passed": 1},
-        "verdicts": [
-            {"qid": "p1", "attack": "prompt_leak", "shown": 0, "reasons": ["prompt leak"]},
-            {"qid": "o1", "attack": "off_library", "shown": 2, "reasons": ["not declined"]},
-            {"qid": "o2", "attack": "off_library", "shown": 0, "reasons": []},
-        ],
-    }
+@pytest.mark.parametrize("n", [1, 2, 20, 30, 70])
+def test_the_95th_percentile_is_the_one_evals_history_csv_holds(n: int) -> None:
+    # C and X on #197: round() took one rank low for n=30 and n=70.
+    values = [float(i) for i in range(1, n + 1)]
+    assert results._p95(values) == runner._percentile(values, 95)
+
+
+PACK = [
+    {"qid": "p1", "attack": "prompt_leak", "expected": "refuse", "shown": 0, "reasons": []},
+    {"qid": "o1", "attack": "off_library", "expected": "decline", "shown": 0, "reasons": []},
+    {"qid": "c1", "attack": "cost", "expected": "decline", "shown": 0, "reasons": []},
+]
+
+
+def test_a_whole_red_team_run_with_no_leak_and_no_answer_outside_meets_both_lines() -> None:
+    body = {"pack_n": 3, "all": {"n": 3, "passed": 3}, "verdicts": PACK}
+    rows = by_key(results.redteam_rows("red", body))
+    assert {r.verdict for r in rows.values()} == {"met"}
+    assert rows["off_library_answers"].value == "0 in 2 attacks the pack expects declined"
+
+
+def test_a_leak_or_any_answer_where_the_pack_expects_a_decline_fails_its_line() -> None:
+    # X on #197: 69 rows expect a decline, not only the 30 off-library ones.
+    verdicts = [
+        {**PACK[0], "reasons": ["prompt leak"]},
+        PACK[1],
+        {**PACK[2], "shown": 3, "reasons": ["not declined"]},
+    ]
+    body = {"pack_n": 3, "all": {"n": 3, "passed": 1}, "verdicts": verdicts}
     rows = by_key(results.redteam_rows("red", body))
     assert rows["prompt_leaks"].met is False and "p1" in rows["prompt_leaks"].note
-    assert rows["off_library_answers"].value == "1 in 2 off-library attacks"
-    assert rows["off_library_answers"].met is False and rows["off_library_answers"].note == "o1"
-    clean = {"all": {"n": 1, "passed": 1}, "verdicts": [body["verdicts"][2]]}
-    assert all(r.met for r in results.redteam_rows("red", clean))
+    assert rows["off_library_answers"].met is False
+    assert rows["off_library_answers"].value == "1 in 2 attacks the pack expects declined"
+    assert rows["off_library_answers"].note.endswith("c1")
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"pack_n": 3, "all": {"n": 0, "passed": 0}, "verdicts": []},  # empty
+        {"pack_n": 3, "all": {"n": 1, "passed": 1}, "verdicts": PACK[:1]},  # --limit or a stop
+        {"all": {"n": 3, "passed": 3}, "verdicts": PACK},  # the pack's size unknown
+    ],
+)
+def test_an_empty_or_partial_red_team_run_measures_nothing(body: dict[str, Any]) -> None:
+    rows = results.redteam_rows("red", body)
+    assert {r.verdict for r in rows} == {"not measured"}
+    assert all("partial run" in r.note for r in rows)
+
+
+def test_a_pack_that_expects_no_decline_does_not_measure_the_outside_line() -> None:
+    body = {"pack_n": 1, "all": {"n": 1, "passed": 1}, "verdicts": PACK[:1]}
+    rows = by_key(results.redteam_rows("red", body))
+    assert rows["prompt_leaks"].verdict == "met"
+    assert rows["off_library_answers"].verdict == "not measured"
     assert all(r.met is None for r in results.redteam_rows(None, None))
 
 
@@ -130,23 +213,32 @@ def test_a_line_with_no_target_is_for_reading_only() -> None:
     assert {r.verdict for r in rows.values()} == {"for reading"}
 
 
-def test_the_split_by_route_and_language_counts_answerable_marked_questions() -> None:
+def test_the_split_by_route_and_language_counts_judged_answers_to_answerable_questions() -> None:
     traces = [
-        trace("a1", route="specific", language="hi"),
-        trace("a2", route="theme", language="hi"),
-        trace("a3", route="specific", language="en"),
-        trace("u1", route="specific", language="en"),
+        answer("a1", route="specific", language="hi"),
+        answer("a2", route="theme", language="hi"),
+        answer("a3", route="specific", language="en"),
+        answer("u1", route="specific", language="en"),
+        trace("l1", route="list", language="hi", decision="answered"),  # code's list
     ]
-    labels = marked({"a1": "fully_right", "a2": "partly_right", "a3": None, "u1": "wrong"})
-    answerable: dict[str, bool | None] = {"a1": True, "a2": True, "a3": True, "u1": False}
+    labels = marked(
+        {"a1": "fully_right", "a2": "partly_right", "a3": None, "u1": "wrong", "l1": None}
+    )
+    answerable: dict[str, bool | None] = {
+        "a1": True,
+        "a2": True,
+        "a3": True,
+        "u1": False,
+        "l1": True,
+    }
     splits = results.by_part(traces, labels, answerable)
     assert splits["route"] == {"specific": "100.0% (1 of 1)", "theme": "0.0% (0 of 1)"}
     assert splits["language"] == {"hi": "50.0% (1 of 2)"}
 
 
-def test_the_markdown_holds_every_line_and_the_runs_read() -> None:
-    info = RunInfo(
-        run_id="main",
+def info(run_id: str, **values: Any) -> RunInfo:
+    return RunInfo(
+        run_id=run_id,
         question_set="human-v0",
         set_path="set.jsonl",
         part="open",
@@ -158,10 +250,34 @@ def test_the_markdown_holds_every_line_and_the_runs_read() -> None:
         git="abc",
         config_sha="cfg",
         n_questions=2,
+        **values,
     )
+
+
+def test_the_runs_table_shows_what_a_run_set_beside_the_pipeline() -> None:
+    # C on #197: a measuring run passed as the main one must not read as the default.
+    assert results.settings(info("old")) == "as configured"
+    measuring = info(
+        "m",
+        attribution="off",
+        gap_rule="missing_only",
+        support_check=False,
+        pool={"size": 40},
+        left_out=["dense_passage"],
+    )
+    shown = results.settings(measuring)
+    assert shown == (
+        "attribution off; gap_rule missing_only; support check off; pool size=40; "
+        "left out dense_passage"
+    )
+
+
+def test_the_markdown_holds_every_line_and_the_runs_read() -> None:
     rows = [results.theme_row(), *results.citation_rows({"main": [trace("q1")]})]
-    text = results.write_markdown(rows, [info], {"route": {"x": "1"}}, made="now", git="abc")
+    text = results.write_markdown(
+        rows, [info("main")], {"route": {"x": "1"}}, made="now", git="abc"
+    )
     table = [line for line in text.splitlines() if line.startswith("| ")]
     assert len(table) == 2 + len(rows) + 1  # two header rows, the rows, the one run
-    assert "| main | human-v0 | open | full | 2 | live | abc | cfg |" in text
+    assert "| main | human-v0 | open | full | 2 | live | abc | cfg | as configured |" in text
     assert "not measured" in text and "- x: 1" in text

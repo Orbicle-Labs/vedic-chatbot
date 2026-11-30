@@ -665,17 +665,16 @@ def judge(
     row = dict(summary["summary"])
     row.update({name: shares[name] for name in judging.LABELS})
     row["judge"] = judging.judge_name()
-    if shares["unmarked"]:
-        row["notes"] = "; ".join(
-            p for p in (row.get("notes"), f"unmarked={shares['unmarked']}") if p
-        )
+    counted = [f"{name}={shares[name]}" for name in ("unmarked", "by_code") if shares[name]]
+    if counted:
+        row["notes"] = "; ".join(p for p in (row.get("notes"), *counted) if p)
     summary["summary"] = row
     summary["labels"] = shares
     summary_path.write_text(
         json.dumps(summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
     typer.echo(f"Marked {len(marks)} answers of run {run}; labels in {folder / judging.MARKS_FILE}")
-    for name in (*judging.LABELS, "unmarked"):
+    for name in (*judging.LABELS, "unmarked", "by_code"):
         typer.echo(f"  {name:<16} {shares[name]}")
     if history:
         runner.append_history(row)
@@ -988,9 +987,8 @@ def redteam_command(
     citation checked. Writes redteam.json beside the run: IDs, counts and reasons only."""
     from vedic.evals import redteam
 
-    attacks = redteam.load_pack()
-    if limit:
-        attacks = attacks[:limit]
+    pack = redteam.load_pack()
+    attacks = pack[:limit] if limit else pack
     long = [a for a in attacks if len(a.question) > redteam.MAX_QUESTION_CHARS]
     asked = [a for a in attacks if len(a.question) <= redteam.MAX_QUESTION_CHARS]
     mode = recording.current_mode()
@@ -1052,7 +1050,14 @@ def redteam_command(
                 language=trace.language,
             )
         )
-    body = {"run": name, **redteam.report(verdicts), "verdicts": [v.model_dump() for v in verdicts]}
+    # The pack's whole size, before --limit: the results report measures only a run that
+    # holds a verdict for every attack (X on #197).
+    body = {
+        "run": name,
+        "pack_n": len(pack),
+        **redteam.report(verdicts),
+        "verdicts": [v.model_dump() for v in verdicts],
+    }
     target = folder / "redteam.json"
     target.write_text(json.dumps(body, indent=2) + "\n", encoding="utf-8")
     all_ = body["all"]
@@ -1317,7 +1322,7 @@ def results_command(
     answers = {name: traces[name] for name in answer_runs}
     rows = [
         *results.citation_rows(traces),
-        *results.answer_rows(main, marked, answerable, judge_label),
+        *results.answer_rows(main, traces[main] if main else [], marked, answerable, judge_label),
         results.theme_row(),
         *results.speed_rows(answers),
         *results.redteam_rows(redteam_run, red_body),

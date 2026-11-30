@@ -22,7 +22,11 @@ from typing import Any
 
 from vedic.evals.runner import Trace
 
+CODE_DECISION = "answered"  # how session C's list and coverage routes end (pipeline.py)
+
+CODE_ROUTE = "code route (a list or the works on a mantra, for a person)"
 STAGES = (
+    CODE_ROUTE,
     "search",
     "selector",
     "deep path",
@@ -40,8 +44,14 @@ def on_deep_path(trace: Trace) -> bool:
     return trace.route == "theme" or bool(trace.deep_mantras)
 
 
+def by_code(trace: Trace) -> bool:
+    """Answered by code with no model sentence: a list (D-54) or the works on a mantra. Such a
+    question never reached search or the selector, so it is no search miss (C on #197)."""
+    return trace.decision == CODE_DECISION and trace.shown == 0
+
+
 def stage_of(
-    label: str,
+    label: str | None,
     hits: Mapping[str, bool | None],
     trace: Trace,
     marks: Mapping[str, Any],
@@ -49,6 +59,8 @@ def stage_of(
 ) -> str:
     """The first stage on the answer's path that failed. `deep_read`: for a deep-path
     question, whether the expected record was among what the deep path read or cited."""
+    if by_code(trace):
+        return CODE_ROUTE  # no search or selector ran: code answered from the tables
     support = int((trace.dropped or {}).get("support", 0))
     if on_deep_path(trace):
         if not deep_read:
