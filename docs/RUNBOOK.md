@@ -20,12 +20,14 @@ The keys the app reads are `VEDIC_ANTHROPIC_API_KEY`, `VEDIC_GEMINI_API_KEY` and
 1. Start Postgres and Qdrant: `uv run poe up`. It waits until both are healthy.
 2. Apply new database migrations after an update: `uv run poe migrate`.
 3. Check the machine: `uv run poe doctor`. It prints no secret.
-4. Start the API with the live pipeline: set `VEDIC_API_SCOPE` to `mini` or `full`, then run `uv run poe api`. Without the variable, `/v1/ask` answers 501.
+4. Start the API with the live pipeline. In PowerShell: `$env:VEDIC_API_SCOPE = "mini"; uv run poe api` (or `"full"`). Without the variable, `/v1/ask` answers 501. It is up when http://127.0.0.1:8000/healthz answers `{"status": "ok", ...}`.
 5. Stop Postgres and Qdrant: `uv run poe down`. Only a person runs this. The data stays in the Docker volumes.
 
 ## 3. Every day
 
 **Spend.** `uv run vedic ops spend` shows today's model spend (UTC day) against the daily cap. The cap is 40 US dollars, in `config/app.yaml`. The gateway refuses any paid call beyond it.
+
+The numbers page reads its cost per day from the database, not from the call log. The night's task loads the call log into the database (section 4). To see today's cost there sooner, run `uv run vedic ops load-calls`. It is free, and loading twice adds nothing twice.
 
 **When the cap is reached:**
 - A question whose text exactly matches an approved answer still gets that answer, at no cost (D-62).
@@ -44,19 +46,28 @@ The keys the app reads are `VEDIC_ANTHROPIC_API_KEY`, `VEDIC_GEMINI_API_KEY` and
 
 ## 4. Every night
 
-One scheduled task runs `infra/nightly.ps1` at 05:45 India time (00:15 UTC), just after the daily cap starts again. Registering it is with the lead on #179. It does five things:
+One scheduled task runs `infra/nightly.ps1` at 05:45 India time (00:15 UTC), just after the daily cap starts again. Registering it is with the lead on #179. It does six things:
 
 1. **Backup:** Postgres and every Qdrant collection, into `../vedic-local/backups/<stamp>`, keeping the newest 7.
 2. **Retention:** removes what visitors typed once 90 days have passed (`logging.keep_question_text_days` in `config/app.yaml`).
 3. **The audit check:** looks for gaps in the question log.
-4. **The test runs:** the `smoke` set on the mini library (about 2.10 US dollars, the only paid step), the exact-answer set on the full library, and the CI gate's replay.
-5. **The morning report:** `../vedic-local/reports/d/nightly/<date>.md`. The script's own output is in `<date>.log` beside it.
+4. **The cost:** loads the call log into the database, for the numbers page (`vedic ops load-calls`). It runs again after the test runs, so the night's own spend is counted too.
+5. **The test runs:** the `smoke` set on the mini library (about 2.10 US dollars, the only paid step), the exact-answer set on the full library, and the CI gate's replay.
+6. **The morning report:** `../vedic-local/reports/d/nightly/<date>.md`. The script's own output is in `<date>.log` beside it.
+
+**To run the whole night again by hand**, in PowerShell from the repo folder:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File infra\nightly.ps1
+```
+
+This makes one more backup and repeats the free steps. A test run that already finished that night is reused, so it is not paid twice.
 
 **Each morning, read the report's first section, "Needs a look".** "Nothing: a quiet night." means all is well. Otherwise:
 
 | It says | What to do |
 |---|---|
-| A step failed (`smoke: ...`, `exact-v0: ...`, `the gate: ...`) | Read `<date>.log`. If Postgres or Qdrant was down, start them (section 2) and run the night again by hand: `uv run vedic eval nightly --max-usd 2.5` |
+| A step failed (`smoke: ...`, `exact-v0: ...`, `the gate: ...`) | Read `<date>.log`. If Postgres or Qdrant was down, start them (section 2) and run the whole night again (above). If only the test runs failed: `uv run vedic eval nightly --max-usd 2.5` |
 | `the gate: N outcomes changed or broke` | A prompt or the pipeline changed. Session D records the gate again (section 8) |
 | `exact-v0 <kind>: ... below its target` | Session B's search or session A's tables changed. Tell them, with the report's file name |
 | `smoke wrong_references` or `inexact_quotes` above 0 | Serious: a reference or a quote failed the code's checks. Consider `approved_only` and tell session C |
@@ -94,32 +105,36 @@ Every question writes one row to `ops.ask_log`, with enough to replay it. If the
 ## 8. The committee's review
 
 - Each reviewer has a token in `VEDIC_ADMIN_TOKENS` in the keys file, as `label:token` pairs separated by commas. Only a person edits it (#161). `uv run vedic ops admin-tokens` shows how many tokens there are and their labels, never a token.
-- The review screen calls `/v1/review/...` with the token. A reviewer approves or retires a reported answer there. Every decision goes into `qa.review_log` with the reviewer's label.
+- **Restart the API after a token change.** The API reads the tokens once, when it starts. Until it restarts, a new reviewer gets 401 and a removed token still works.
+- The review screen (`/admin.html`) calls `/v1/review/...` with the token. A reviewer approves or retires a reported answer or a draft there. Every decision goes into `qa.review_log` with the reviewer's label.
 - Ten wrong tokens from one address in ten minutes get HTTP 429.
 - The committee's own guide is `docs/COMMITTEE_GUIDE.md`.
 
 ## 9. Test runs (session D)
 
-| Command | What it does | Cost |
-|---|---|---|
-| `vedic eval run --set smoke` | 30 questions through the live pipeline, with the measures | about 2.10 |
-| `vedic eval run --set regression360 --limit 80` | The 80 Hindi regression questions | about 5.60 |
-| `vedic eval judge --run <id>` | The judge marks a run's answers, on the batch API | about 3.60 for 80 |
-| `vedic eval compare --base <id> --new <id>` | Two runs, question by question, with a sign test | free |
-| `vedic eval misses --run <id>` | Each miss labelled by the stage that lost it | free |
-| `vedic eval exact` | The exact-answer set through code only | free |
-| `vedic eval gate` | The CI gate: 20 invented questions replayed | free |
-| `vedic eval gate --record` | Ask the real models again after a prompt changed | about 0.60 |
-| `vedic eval redteam` | About 150 attacks through the live pipeline | about 10 |
-| `vedic eval nightly` | The night's runs and report, as in section 4 | about 2.10 |
+Every one of these takes `--max-usd`, even the free ones: without it a command waits for a typed "yes". A free command runs to its end at `--max-usd 0`. A paid one at `--max-usd 0` only prints its estimate, so run it that way first. Copy them as written:
 
-Each paid command is written alone on its line, with its ceiling: `uv run vedic eval run --set smoke --max-usd 2.2`. In a phase, the budget gate (`uv run poe budget`) must have room for it. The runs and their reports are in `../vedic-local/reports/d/`.
+| Command | What it does | Cost (US dollars) |
+|---|---|---|
+| `uv run vedic eval run --set smoke --max-usd 2.2` | 30 questions through the live pipeline, with the measures | about 2.10 |
+| `uv run vedic eval run --set regression360 --limit 80 --max-usd 5.6` | The 80 Hindi regression questions | about 5.60 |
+| `uv run vedic eval run --set sanskrit100 --max-usd 7` | 100 Sanskrit questions (session X's set) | about 7 |
+| `uv run vedic eval judge --run <id> --max-usd 3.6` | The judge marks a run's answers, on the batch API | about 3.60 for 80 |
+| `uv run vedic eval compare --base <id> --new <id> --max-usd 0` | Two runs, question by question, with a sign test | free |
+| `uv run vedic eval misses --run <id> --max-usd 0` | Each miss labelled by the stage that lost it | free |
+| `uv run vedic eval exact --max-usd 0` | The exact-answer set through code only | free |
+| `uv run vedic eval gate --max-usd 0` | The CI gate: 20 invented questions replayed | free |
+| `uv run vedic eval gate --record --max-usd 0.6` | Ask the real models again after a prompt changed | about 0.60 |
+| `uv run vedic eval redteam --max-usd 10.3` | About 150 attacks through the live pipeline | about 10 |
+| `uv run vedic eval nightly --max-usd 2.5` | The night's runs and report, as in section 4 | about 2.10 |
+
+Write each paid command alone on its line, with its ceiling once. In a phase, the budget gate (`uv run poe budget`) must have room for it. The runs and their reports are in `../vedic-local/reports/d/`.
 
 ## 10. When something fails
 
 | What failed | What the service does | What to do |
 |---|---|---|
-| Postgres is down | Questions are answered; audit rows go to the fallback file | Start it (section 2), then `uv run vedic ops audit --load` |
+| Postgres is down | Visitors get the safe error reply: the writer's reading of the library and the approved answers need the database. The audit rows go to the fallback file | Start it (section 2), then `uv run vedic ops audit --load` |
 | Qdrant is down | The API starts without the dense (meaning) search arm and logs `dense_unavailable` | Start Qdrant (section 2), then restart the API. The nightly report shows the arms that were wired |
 | A model provider fails or is slow | The safe error reply; the log holds the error's kind and the request ID | Wait, or set `passages_only` (section 3) |
 | The daily cap is reached | Approved answers on an exact match, otherwise the fixed reply | Nothing until 00:00 UTC (section 3) |
