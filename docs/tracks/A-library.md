@@ -48,7 +48,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 - [ ] PARKED #140 **A2.4 Study cards.** The command `vedic gen cards`. Pilot on 500 mantras, the lead reads 20, then all 20,380. *Done when:* every teaching point's quote is found word for word in the passage it names, and every topic is in the list.
 - [ ] PARKED #109 **A2.5 Topic tags.** *Done when:* `mantra_topics` is filled from cards and subject lines, with evidence passages.
 - [ ] PARKED #109 **A2.6 Graph queries.** `commentaries_for`, `twin_passages`, `same_text_mantras`, `series_for`, `mantras_for_topics`, `coverage`. *Done when:* B and C use them with no SQL of their own.
-- [ ] PARKED #138 **A2.7 Translation sample for test E7.** Hindi and English search-only copies of the mini library's passages.
+- [x] **A2.7 Translation sample for test E7.** Hindi and English search-only copies of the mini library's passages.
 - [ ] PARKED #112 **A2.8 Fresh export**, if the data owner sends one.
 
 ## Phase 3. Deep path support and freeze (6 to 10 Dec)
@@ -240,6 +240,8 @@ named B.
   - At the pilot's cost a card, the rest of the mini library is about $9.80 and every mantra about $245, still above the $170 limit. Put to the lead on #139, with A's suggestion (the rest of the mini library, then E3) and the lead's reading of 20 cards.
   - 41e2535: `cards.exact_points` gives search only the points whose quote is exact. Unknown topics were already kept apart. The estimate's cache share is now 0.90, from the pilot.
   - A asked D on #140 what the 10 point failures and 5 unknown topics are, before any larger run.
+- **A2.7 ticked (30 Nov):** D translated the whole mini library on #138. 14,759 passages cost $1.0045 in all, against the $3 limit. No reply failed, and 14,721 (99.74 %) have every language asked for. B's E7 then dropped the search-only translations: cross-language recall rose by 0.005, below the 0.03 bar (#150). So the 38 passages that lack one language are not sent again. #138 is closed.
+- **#78, exact-v0 after bf7f82b:** D now draws the metre items with A's `metre_fold`, `name_key` and `metre_families`, and the metre row is 1.000. Reference 1.000, pasted 0.998, deity 1.000, seer 1.000, word 0.978; the four word misses are C's.
 
 ### Decided without the lead
 
