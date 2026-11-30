@@ -97,6 +97,29 @@ async def test_a_cut_off_opus_call_falls_back_to_haiku_and_is_counted(
     assert [e.call_id for e in checked.ended] == ["c1"]
 
 
+async def test_a_haiku_check_cut_off_in_the_fallback_is_counted_beside_opus(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Both cut-off calls were paid: the fallback's used to be dropped, and Opus's alone kept.
+    async def cut(*args: Any, **kwargs: Any) -> Any:
+        raise Truncated("cut off", call_id="c1", cost_usd=0.02)
+
+    async def haiku(s: Sentence, titles: Any, *, time_limit_s: float) -> Supported:
+        if s.text.startswith("The lamp is"):
+            return Supported(sentence=s, ended=Truncated("cut off", call_id="h2", cost_usd=0.001))
+        checks = s.checks.model_copy(update={"support": Support.SUPPORTED})
+        return Supported(sentence=s.model_copy(update={"checks": checks}))
+
+    monkeypatch.setattr(deep_check, "complete_structured", cut)
+    monkeypatch.setattr(deep_check, "check_support", haiku)
+    checked = await check_deep(SENTENCES, TITLES)
+    assert [e.call_id for e in checked.ended] == ["c1", "h2"]
+    assert [s.checks.support for s in checked.sentences] == [
+        Support.SUPPORTED,
+        Support.NOT_CHECKED,
+    ]
+
+
 async def test_nothing_to_check_makes_no_call() -> None:
     checked = await check_deep([], TITLES)
     assert checked.sentences == () and checked.by == "none"

@@ -535,6 +535,87 @@ async def test_a_cut_off_writer_keeps_its_checked_sentences_and_its_cost_is_coun
     assert len(done.record.call_ids) == 2  # understand, and the cut-off writer
     assert done.record.cost_usd > 0
     assert done.record.gap_reported is True  # partial because the writer was cut off
+    assert done.record.calls_ended == {"write.Truncated": 1}
+
+
+async def test_a_writer_cut_off_before_its_first_sentence_is_a_decline_the_record_tells_apart(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # C on #201: the visitor gets the not-found reply, as nothing passed the checks, but the
+    # record names the cut-off, so a run never counts it as the writer's own "not there".
+    env = temp_gateway(tmp_path, monkeypatch.setenv)
+    register_reply(
+        env.recordings,
+        role=understand_step.ROLE,
+        prompt=understand_step.PROMPT,
+        user=understand_step.user_message(QUESTION),
+        text=model_out(),
+        schema=UnderstandOut,
+    )
+    register_reply(
+        env.recordings,
+        role=writer.ROLE,
+        prompt=writer.PROMPT,
+        user=writer.user_message(QUESTION, "en", "Latn"),
+        documents=writer.documents_for(SELECTED, document_titles(SELECTED, WORKS)),
+        segments=[("The lamp is", [])],
+        stop_reason="max_tokens",
+        input_tokens=1000,
+        output_tokens=1200,
+    )
+    events = await run(QUESTION, services())
+    assert [e for e in events if e.sentence is not None] == []
+    done = events[-1]
+    assert done.decision is Decision.DECLINED
+    assert done.record is not None and done.record.sentences_written == 0
+    assert done.record.calls_ended == {"write.Truncated": 1}
+    assert len(done.record.call_ids) == 2 and done.record.error is None
+
+
+async def test_a_support_check_cut_off_is_counted_and_its_sentence_shown_not_checked(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from vedic.answer import pipeline
+    from vedic.answer.support import Supported
+    from vedic.contracts.models import Support
+    from vedic.llm.errors import Truncated
+
+    async def judge(sentence: Any, titles: Any) -> Supported:
+        if "sign" in sentence.text:
+            return Supported(sentence=sentence, ended=Truncated("x", call_id="c-s", cost_usd=0.5))
+        checks = sentence.checks.model_copy(update={"support": Support.SUPPORTED})
+        return Supported(sentence=sentence.model_copy(update={"checks": checks}))
+
+    monkeypatch.setattr(pipeline, "check_support", judge)
+    replay(tmp_path, monkeypatch, segments=GOOD)
+    events = await run(QUESTION, services())
+    shown = [e.sentence for e in events if e.sentence is not None]
+    assert [s.checks.support for s in shown] == [Support.SUPPORTED, Support.NOT_CHECKED]
+    done = events[-1]
+    assert done.record is not None
+    assert done.record.calls_ended == {"support.Truncated": 1}
+    assert "c-s" in done.record.call_ids and done.record.cost_usd >= 0.5
+
+
+async def test_a_cut_off_call_that_fails_the_answer_is_named_by_the_stage_left_open(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from vedic.llm.errors import Truncated
+
+    class CutSelector(FakeSelector):
+        async def select(
+            self, understanding: Understanding, candidates: Sequence[Candidate]
+        ) -> Selection:
+            raise Truncated("x", call_id="c-sel", cost_usd=0.01)
+
+    replay(tmp_path, monkeypatch)
+    unused = Selection(passage_ids=[], can_answer=False)
+    svc = dataclasses.replace(services(), selector=CutSelector(unused))
+    events = await run(QUESTION, svc)
+    last = events[-1]
+    assert last.kind == "error" and last.record is not None
+    assert last.record.error == "Truncated"
+    assert last.record.calls_ended == {"select.Truncated": 1}
 
 
 # D-54: a sentence that names a mantra it does not cite is dropped, and the record says why.
