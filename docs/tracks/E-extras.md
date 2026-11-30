@@ -300,6 +300,11 @@ C and D, beside the lead's tab named Brain.
   - **Approved deep answers are served flat.** That goes to Brain, with C and D, after the runs.
   - **D's commits close X's points.** g22 is a real press, with the plain run first and the button checked as `canAskDetailed` does. `--only` refuses a kept case. The g23 twin replays g21 with no gap round.
   - **`parts_shown` and the gate's `shown_parts` equal the headings the page draws** for an answer that ends in `done`. On an error, the page clears them.
+- 1 Dec, **#211 (landing 38), D's d6e7cb0 and C's 8a27771 and ff57694, read up to 2561774:** OK to merge (comment 7294028184).
+  - **The gate now holds every deep recording to 37bc0b9's rule.** If fewer headings show than the plan made, the answer must be partial with `gap_reported`, so the page shows the partial line. `0 <` leaves out a decline.
+  - **`problems()` runs everywhere a recording passes.** It runs in `record_only`, in the replay, in the nightly, and in the unit gate test over the kept deep cases. A full `--record` or `--update` writes `expected.json` before it exits 1, but the unit test refuses the bad row, so it cannot be saved. That is a reading note on existing behaviour, not a fault.
+  - **No deep case is kept yet.** The rule first bites on the paid run of g21, g22 and g23.
+  - **C's two commits are phase log only.** ff57694 lists the approved deep answer served flat for after the runs, as X noted.
 
 #### Decided without the lead
 
