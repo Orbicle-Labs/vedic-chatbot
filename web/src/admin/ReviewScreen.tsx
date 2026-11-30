@@ -8,7 +8,8 @@ import { AnswerCard } from '../components/AnswerCard.tsx';
 import { approveItem, getItem, listItems, retireItem } from './api.ts';
 import type { Result } from './api.ts';
 import { MAX_NOTE_CHARS, actionsFor, canSubmit, itemToView, numberedPassages } from './review.ts';
-import { at, moment } from './texts.ts';
+import { useAt, useCode } from './lang.tsx';
+import { moment } from './texts.ts';
 import { ITEM_KINDS } from './types.ts';
 import type { ItemDetail, ItemKind, ItemSummary } from './types.ts';
 
@@ -18,6 +19,7 @@ interface Props {
 }
 
 export function ReviewScreen({ token, onUnauthorized }: Props) {
+  const at = useAt();
   const [kind, setKind] = useState<ItemKind>('draft');
   const [items, setItems] = useState<ItemSummary[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -122,6 +124,7 @@ interface PanelProps {
 }
 
 function ItemPanel({ token, id, onBack, onChanged, onUnauthorized }: PanelProps) {
+  const at = useAt();
   const [item, setItem] = useState<ItemDetail | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
@@ -185,6 +188,8 @@ interface BodyProps {
 
 /** One item, read only apart from its actions. Exported for the view tests. */
 export function ItemBody({ item, saved, onApprove, onRetire }: BodyProps) {
+  const at = useAt();
+  const code = useCode();
   const allowed = actionsFor(item.status);
   const hasAnswer = item.sentences.length > 0;
   return (
@@ -194,7 +199,7 @@ export function ItemBody({ item, saved, onApprove, onRetire }: BodyProps) {
         <span className={`status status-${item.status}`}>{at(`admin.status.${item.status}`)}</span>{' '}
         {at('admin.asked', { at: moment(item.created_at) })}
         {item.language !== null && ` · ${item.language}`}
-        {item.decision !== null && ` · ${item.decision}`}
+        {item.decision !== null && ` · ${code(item.decision)}`}
       </p>
       {saved !== null && (
         <p className="saved" role="status">
@@ -228,7 +233,7 @@ export function ItemBody({ item, saved, onApprove, onRetire }: BodyProps) {
           <ul>
             {item.reports.map((row, i) => (
               <li key={i}>
-                <strong>{row.kind}</strong> · {moment(row.created_at)} · {row.note ?? at('admin.report_note_none')}
+                <strong>{code(row.kind)}</strong> · {moment(row.created_at)} · {row.note ?? at('admin.report_note_none')}
               </li>
             ))}
           </ul>
@@ -240,7 +245,7 @@ export function ItemBody({ item, saved, onApprove, onRetire }: BodyProps) {
           <ul>
             {item.history.map((row, i) => (
               <li key={i}>
-                {moment(row.at)} · {row.action} · {row.by}
+                {moment(row.at)} · {code(row.action)} · {row.by}
                 {row.note !== null && ` · ${row.note}`}
               </li>
             ))}
@@ -256,6 +261,7 @@ export function ItemBody({ item, saved, onApprove, onRetire }: BodyProps) {
 }
 
 function ActionForm({ action, onSubmit }: { action: 'approve' | 'retire'; onSubmit: (text: string) => Promise<void> }) {
+  const at = useAt();
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const label = action === 'approve' ? at('admin.note') : at('admin.reason');

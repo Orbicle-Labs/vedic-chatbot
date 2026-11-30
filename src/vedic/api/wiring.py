@@ -15,7 +15,7 @@ import dataclasses
 from collections.abc import AsyncIterator, Callable, Sequence
 from typing import Any, cast, get_args
 
-from vedic.answer.pipeline import Attribution, Mode, answer_question
+from vedic.answer.pipeline import Attribution, GapRule, Mode, answer_question
 from vedic.answer.services import build_services
 from vedic.answer.understand import Turn
 from vedic.db.lib_read import Scope
@@ -48,6 +48,9 @@ def family_for(choice: str, current: FamilySettings) -> FamilySettings:
 
 
 ATTRIBUTIONS = ("off", "check", "name_and_check")
+# Session C's gap rules (f02fffb): any, or missing_only, a gap only for a part no document
+# covers.
+GAP_RULES: tuple[str, ...] = get_args(GapRule)
 # Session B's pool settings for a measured run: max_passages (#102), add_twins and
 # add_group_mantras (E4). Only the settings named change.
 PoolChanges = dict[str, int | bool]
@@ -69,6 +72,7 @@ async def live_pipeline(
     family: str | None = None,
     attribution: str | None = None,
     pool: PoolChanges | None = None,
+    gap_rule: str | None = None,
 ) -> LivePipeline:
     """For measuring runs only; the API always takes the defaults. `support_check=False`, such
     as the run that gives check-v0 its points: session C's pipeline then makes no support call
@@ -85,6 +89,10 @@ async def live_pipeline(
         if attribution not in ATTRIBUTIONS:
             raise ValueError(f"attribution must be one of {', '.join(ATTRIBUTIONS)}")
         services = dataclasses.replace(services, attribution=cast(Attribution, attribution))
+    if gap_rule is not None:
+        if gap_rule not in GAP_RULES:
+            raise ValueError(f"gap rule must be one of {', '.join(GAP_RULES)}")
+        services = dataclasses.replace(services, gap_rule=cast(GapRule, gap_rule))
     if pool:
         services = dataclasses.replace(services, retriever=retriever_with(services.retriever, pool))
 

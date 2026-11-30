@@ -1,5 +1,8 @@
-// The admin screens' texts, by key. English for now: the screens serve a small committee, and a
-// Hindi column can join later in this same shape. Kept apart from the chat page's strings.ts.
+// The admin screens' texts in English and Hindi, by key. Kept apart from the chat page's
+// strings.ts, so each file stays well inside the repo guard's limit of Indic letters.
+// The Hindi is a draft for the society to check.
+
+import type { Lang } from '../strings.ts';
 
 const EN: Record<string, string> = {
   'admin.title': 'Review and numbers',
@@ -70,11 +73,119 @@ const EN: Record<string, string> = {
   'numbers.top': 'Most asked questions',
   'numbers.top_note': 'Only questions asked at least {count} times are shown.',
   'numbers.none': 'No question was asked that often.',
+
+  // codes the API sends, shown by name
+  'code.answered': 'answered',
+  'code.partial': 'partial',
+  'code.declined': 'declined',
+  'code.approved': 'approved',
+  'code.clarify': 'clarify',
+  'code.blocked': 'blocked',
+  'code.retired': 'retired',
+  'code.other': 'other',
+  'code.wrong': 'wrong',
+  'code.unclear': 'unclear',
+  'code.offensive': 'offensive',
 };
 
-export function at(key: string, values: Record<string, string | number> = {}): string {
-  const text = EN[key] ?? EN['error.generic'] ?? key;
+const HI: Record<string, string> = {
+  'admin.title': 'समीक्षा और आँकड़े',
+  'admin.token_label': 'व्यवस्थापक टोकन',
+  'admin.token_hint': 'आपको दिया गया टोकन यहाँ चिपकाएँ। यह केवल इसी टैब में रहता है और केवल समीक्षा सेवा को भेजा जाता है।',
+  'admin.open': 'खोलें',
+  'admin.checking': 'जाँच हो रही है',
+  'admin.close': 'सत्र बंद करें',
+  'admin.tab.review': 'समीक्षा',
+  'admin.tab.numbers': 'आँकड़े',
+  'admin.kind.draft': 'मसौदे',
+  'admin.kind.reported': 'शिकायत वाले',
+  'admin.kind.approved': 'अनुमोदित',
+  'admin.kind.retired': 'हटाए गए',
+  'admin.empty': 'यहाँ कुछ नहीं है।',
+  'admin.more': 'और दिखाएँ',
+  'admin.loading': 'लोड हो रहा है',
+  'admin.reports_count': '{count} शिकायतें',
+  'admin.no_answer': 'उत्तर सहेजे जाने से पहले पूछा गया',
+  'admin.pick': 'किसी उत्तर को उसके स्रोतों सहित पढ़ने के लिए चुनें।',
+  'admin.back': 'सूची पर लौटें',
+  'admin.status.draft': 'मसौदा',
+  'admin.status.reported': 'शिकायत मिली',
+  'admin.status.approved': 'अनुमोदित',
+  'admin.status.retired': 'हटाया गया',
+  'admin.asked': '{at} को पूछा गया',
+  'admin.answer': 'उत्तर',
+  'admin.no_shown_answer': 'यह उत्तर तब दिया गया था जब उत्तर सहेजे नहीं जाते थे, इसलिए इसे न दिखाया जा सकता है, न अनुमोदित किया जा सकता है।',
+  'admin.sources': 'स्रोत',
+  'admin.sources_hint': 'उत्तर जिन अंशों का हवाला देता है, हर अंश पूरा, जैसा सहेजा गया है, अपने संदर्भ के नीचे।',
+  'admin.reports': 'शिकायतें',
+  'admin.report_note_none': 'कोई टिप्पणी नहीं',
+  'admin.history': 'इतिहास',
+  'admin.approve': 'अनुमोदित करें',
+  'admin.retire': 'हटाएँ',
+  'admin.note': 'टिप्पणी, चाहें तो',
+  'admin.reason': 'कारण, आवश्यक',
+  'admin.saving': 'सहेजा जा रहा है',
+  'admin.saved.approved': 'अनुमोदित हो गया। अब यह आगंतुकों को दिखाया जाएगा।',
+  'admin.saved.retired': 'हटा दिया गया।',
+
+  'admin.unauthorized': 'टोकन स्वीकार नहीं हुआ।',
+  'admin.not_found': 'यह उत्तर अब मौजूद नहीं है।',
+  'admin.wrong_status': 'उत्तर की अभी की स्थिति में यह काम नहीं हो सकता। इसे फिर से खोलें।',
+  'admin.bad_request': 'अनुरोध स्वीकार नहीं हुआ। टिप्पणी या कारण देख लें।',
+  'admin.store_down': 'समीक्षा का भंडार अभी उपलब्ध नहीं है। थोड़ी देर बाद प्रयास करें।',
+  'limits.address_minute': 'एक साथ बहुत अधिक अनुरोध। कृपया एक मिनट रुकें।',
+  'error.network': 'संपर्क टूट गया। कृपया फिर से प्रयास करें।',
+  'error.generic': 'कुछ गड़बड़ हो गई। कृपया फिर से प्रयास करें।',
+
+  'numbers.window': 'अवधि',
+  'numbers.days': '{days} दिन',
+  'numbers.generated': '{at} तक',
+  'numbers.questions': 'प्रश्न',
+  'numbers.cost': 'खर्च',
+  'numbers.declined': 'उत्तर नहीं मिला',
+  'numbers.cost_chart': 'प्रतिदिन का खर्च, अमेरिकी डॉलर में',
+  'numbers.per_day': 'प्रतिदिन',
+  'numbers.date': 'तारीख',
+  'numbers.stages': 'हर चरण का समय, मिलीसेकंड में',
+  'numbers.stage': 'चरण',
+  'numbers.p50': 'माध्यिका',
+  'numbers.p90': '90वाँ प्रतिशतक',
+  'numbers.count': 'संख्या',
+  'numbers.decisions': 'निर्णय',
+  'numbers.decision': 'निर्णय',
+  'numbers.share': 'हिस्सा',
+  'numbers.top': 'सबसे अधिक पूछे गए प्रश्न',
+  'numbers.top_note': 'केवल वे प्रश्न दिखाए गए हैं जो कम से कम {count} बार पूछे गए।',
+  'numbers.none': 'कोई प्रश्न इतनी बार नहीं पूछा गया।',
+
+  'code.answered': 'उत्तर दिया',
+  'code.partial': 'आंशिक',
+  'code.declined': 'उत्तर नहीं मिला',
+  'code.approved': 'अनुमोदित',
+  'code.clarify': 'स्पष्टीकरण माँगा',
+  'code.blocked': 'रोका गया',
+  'code.retired': 'हटाया गया',
+  'code.other': 'अन्य',
+  'code.wrong': 'गलत',
+  'code.unclear': 'अस्पष्ट',
+  'code.offensive': 'आपत्तिजनक',
+};
+
+const TEXTS: Record<Lang, Record<string, string>> = { en: EN, hi: HI };
+
+export function adminKeys(lang: Lang): string[] {
+  return Object.keys(TEXTS[lang]);
+}
+
+export function at(key: string, values: Record<string, string | number> = {}, lang: Lang = 'en'): string {
+  const texts = TEXTS[lang];
+  const text = texts[key] ?? texts['error.generic'] ?? key;
   return text.replace(/\{(\w+)\}/g, (whole, name: string) => (name in values ? String(values[name]) : whole));
+}
+
+/** A code the API sends (a decision, a status, a report kind), by its name; an unknown code as is. */
+export function code(value: string, lang: Lang = 'en'): string {
+  return TEXTS[lang][`code.${value}`] ?? value;
 }
 
 export function usd(value: number): string {

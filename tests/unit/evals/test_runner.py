@@ -222,6 +222,7 @@ async def test_the_live_pipeline_is_built_once_for_a_whole_run(
         family: str | None = None,
         attribution: str | None = None,
         pool: dict[str, int | bool] | None = None,
+        gap_rule: str | None = None,
     ) -> Any:
         built.append(scope)
         fake = fake_answer(plan)

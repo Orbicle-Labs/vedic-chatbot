@@ -90,6 +90,12 @@ def wiring_attributions() -> tuple[str, ...]:
     return ATTRIBUTIONS
 
 
+def wiring_gap_rules() -> tuple[str, ...]:
+    from vedic.api.wiring import GAP_RULES  # builds nothing: only the names
+
+    return GAP_RULES
+
+
 def wiring_families() -> tuple[str, ...]:
     from vedic.api.wiring import FAMILIES  # builds nothing: only the names
 
@@ -259,6 +265,10 @@ def run(
         bool | None,
         typer.Option(help="Session B's add_group_mantras for this run (E4). Unset: as set."),
     ] = None,
+    gap_rule: Annotated[
+        str,
+        typer.Option(help="Session C's gap rule: any or missing_only. Empty: C's default."),
+    ] = "",
 ) -> None:
     """Run a question set through the pipeline: a trace per question and the measures."""
     if history and invented:
@@ -269,6 +279,8 @@ def run(
         refuse(f"--family must be one of {', '.join(wiring_families())}")
     if attribution and attribution not in wiring_attributions():
         refuse(f"--attribution must be one of {', '.join(wiring_attributions())}")
+    if gap_rule and gap_rule not in wiring_gap_rules():
+        refuse(f"--gap-rule must be one of {', '.join(wiring_gap_rules())}")
     pool_changes: dict[str, int | bool] = {}
     if pool:
         pool_changes["max_passages"] = pool
@@ -299,6 +311,7 @@ def run(
                 family=family or None,
                 attribution=attribution or None,
                 pool=pool_changes or None,
+                gap_rule=gap_rule or None,
             )
         except (runner.NotReady, ValueError) as error:
             typer.echo(f"Not started: {error}.")
@@ -338,6 +351,7 @@ def run(
         family=family or None,
         attribution=attribution or None,
         pool=pool_changes,
+        gap_rule=gap_rule or None,
         mode=mode,
         started=started.isoformat(),
         git=version["git"],

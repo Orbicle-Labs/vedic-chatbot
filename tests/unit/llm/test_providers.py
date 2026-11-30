@@ -107,6 +107,63 @@ def test_a_claude_request_carries_effort_and_schema_only_when_asked() -> None:
     assert full["messages"] == [{"role": "user", "content": "u"}]
 
 
+class _Live:
+    def __init__(self, message: Any) -> None:
+        self.message = message
+
+    async def __aenter__(self) -> _Live:
+        return self
+
+    async def __aexit__(self, *args: Any) -> None:
+        return None
+
+    async def get_final_message(self) -> Any:
+        return self.message
+
+
+class _Messages:
+    def __init__(self, message: Any) -> None:
+        self.message = message
+        self.used: list[str] = []
+
+    async def create(self, **params: Any) -> Any:
+        self.used.append(f"create {params['max_tokens']}")
+        return self.message
+
+    def stream(self, **params: Any) -> _Live:
+        self.used.append(f"stream {params['max_tokens']}")
+        return _Live(self.message)
+
+
+async def test_a_long_reply_streams_and_a_short_one_does_not() -> None:
+    from anthropic.types import Message
+
+    message = Message.model_validate(
+        {
+            "id": "msg_invented",
+            "type": "message",
+            "role": "assistant",
+            "model": "m",
+            "content": [{"type": "text", "text": "an invented reply"}],
+            "stop_reason": "end_turn",
+            "stop_sequence": None,
+            "usage": {"input_tokens": 10, "output_tokens": 5},
+        }
+    )
+    messages = _Messages(message)
+    client: Any = SimpleNamespace(messages=messages)
+    for max_tokens in (claude.LONG_REPLY_TOKENS, claude.LONG_REPLY_TOKENS + 1):
+        request = claude.build_request(
+            model_id="m", max_tokens=max_tokens, effort=None, system="s", user="u", schema=None
+        )
+        result = await claude.send(client, request)
+        assert result.text == "an invented reply" and result.output_tokens == 5
+    long = claude.LONG_REPLY_TOKENS + 1
+    assert messages.used == [f"create {claude.LONG_REPLY_TOKENS}", f"stream {long}"]
+    assert claude.timeout_for(claude.LONG_REPLY_TOKENS, 60.0) == 60.0
+    assert claude.timeout_for(long, 60.0) == claude.LONG_REPLY_TIMEOUT_S
+
+
 def test_a_shared_text_opens_the_user_turn_and_takes_the_one_cache_mark() -> None:
     request = claude.build_request(
         model_id="m",

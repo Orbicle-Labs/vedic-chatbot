@@ -679,3 +679,15 @@ async def test_name_and_check_asks_the_writer_with_the_naming_prompt_and_still_c
     record = events[-1].record
     assert record is not None and record.error is None
     assert record.dropped == {"attribution": 1}
+
+
+async def test_with_the_strict_gap_rule_the_writer_is_asked_with_its_own_prompt(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Recorded only for write_normal v4: any other version would fail the call.
+    attribution_replay(tmp_path, monkeypatch, ("write_normal", 4))
+    svc = dataclasses.replace(services(), gap_rule="missing_only")
+    events = await run(QUESTION, svc)
+    record = events[-1].record
+    assert record is not None and record.error is None
+    assert record.sentences_written == 2

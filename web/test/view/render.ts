@@ -41,10 +41,11 @@ export function renderAdmin(): string {
   return renderToStaticMarkup(createElement(AdminApp));
 }
 
-export function renderItem(item: ItemDetail, saved: string | null = null): string {
-  return renderToStaticMarkup(createElement(ItemBody, { item, saved, onApprove: async () => {}, onRetire: async () => {} }));
+export function renderItem(item: ItemDetail, saved: string | null = null, lang: Lang = 'en'): string {
+  const body = createElement(ItemBody, { item, saved, onApprove: async () => {}, onRetire: async () => {} });
+  return renderToStaticMarkup(createElement(LangContext.Provider, { value: lang }, body));
 }
 
-export function renderNumbers(numbers: Numbers): string {
-  return renderToStaticMarkup(createElement(NumbersBody, { numbers }));
+export function renderNumbers(numbers: Numbers, lang: Lang = 'en'): string {
+  return renderToStaticMarkup(createElement(LangContext.Provider, { value: lang }, createElement(NumbersBody, { numbers })));
 }

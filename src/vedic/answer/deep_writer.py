@@ -26,6 +26,19 @@ ROLE = "write_deep"
 PROMPT = ("write_deep", 1)
 # v1 plus one rule: a sentence that changes source names it (C4.2, setting `attribution`).
 PROMPT_NAMING = ("write_deep", 2)
+
+
+def prompt_for(*, naming: bool, strict_gap: bool) -> tuple[str, int]:
+    """The deep writer's prompt for the settings, as `writer.prompt_for`: v3 and v4 report a
+    gap only for a part left out."""
+    return {
+        (False, False): PROMPT,
+        (True, False): PROMPT_NAMING,
+        (False, True): ("write_deep", 3),
+        (True, True): ("write_deep", 4),
+    }[(naming, strict_gap)]
+
+
 _MARKER = re.compile(r"\[\[\s*PART\s+(\d+)\s*\]\]", re.IGNORECASE)
 _TAGS = re.compile(r"<\s*/?\s*(question|parts|part)\b[^>]*>", re.IGNORECASE)
 
