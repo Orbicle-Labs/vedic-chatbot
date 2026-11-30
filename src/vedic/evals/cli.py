@@ -865,6 +865,51 @@ async def _support_verdict(sentence: Sentence, titles: Mapping[str, str]) -> Sup
     return checked.sentence.checks.support
 
 
+@app.command("misses")
+def misses_command(
+    run: Annotated[str, typer.Option(help="A judged run's ID.")],
+    max_usd: MaxUsd = None,
+) -> None:
+    """Which stage lost each answer the judge did not mark fully right (C4.2). Costs nothing:
+    it reads the run's traces and marks. Writes misses.json beside the run: IDs only."""
+    from vedic.evals import misses
+
+    _estimate(0, 0, 0.0, "reads a judged run's traces and marks, no model call", "answers")
+    approve(0.0, max_usd, cannot_spend=True)
+    folder = runner.runs_dir() / run
+    marks_file = folder / judging.MARKS_FILE
+    if not marks_file.is_file():
+        refuse(f"run {run} has no marks: judge it first")
+    info = runner.load_info(run)
+    questions = {q.qid: q for q in load_set(Path(info.set_path))}
+    traces = {t.qid: t for t in runner.load_traces(run)}
+    found = _found(list(traces.values()), info.invented, folder)
+    twins = runner._twins(list(questions.values()))
+    same = _same_text(list(questions.values()), info.invented)
+    hits = {
+        qid: runner.question_hits(questions[qid], trace, found, twins, same)
+        for qid, trace in traces.items()
+        if qid in questions
+    }
+    with marks_file.open(encoding="utf-8") as handle:
+        marked = {
+            row.qid: row.model_dump(mode="json")
+            for row in (judging.Marked.model_validate_json(line) for line in handle if line.strip())
+        }
+    body = misses.label_misses(marked, traces, hits)
+    target = folder / "misses.json"
+    target.write_text(json.dumps({"run": run, **body}, indent=2) + "\n", encoding="utf-8")
+    typer.echo(f"{body['misses']} answers not fully right in run {run}. Written: {target}")
+    for stage, ids in body["ids_by_stage"].items():
+        typer.echo(f"  {stage:<46} {len(ids):>3}  {' '.join(ids)}")
+    for stage in ("search", "selector"):
+        found_n, of = misses.mantra_found(body["items"], stage)
+        if of:
+            typer.echo(
+                f"  of the {stage} misses, the mantra was in the top 10 in {found_n} of {of}"
+            )
+
+
 @app.command("check")
 def check_run(
     max_usd: MaxUsd = None,
