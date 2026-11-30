@@ -221,3 +221,33 @@ async def test_with_qdrant_down_the_service_starts_without_the_dense_arm(
     assert "dense_passage" not in built.arms
     assert {"exact_mantra", "kw_passage"} <= set(built.arms)
     assert closed == [True]
+
+
+async def test_the_client_is_closed_when_the_scope_has_no_vector_collection(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # As the full library today: dense enabled, Qdrant up, no collection for the scope.
+    from vedic.search import build as search_build
+
+    closed: list[bool] = []
+
+    class NoCollection:
+        def __init__(self, url: str) -> None:
+            self.url = url
+
+        async def collection_exists(self, alias: str) -> bool:
+            return False
+
+        async def close(self) -> None:
+            closed.append(True)
+
+    monkeypatch.setattr(services, "AsyncQdrantClient", NoCollection)
+    monkeypatch.setattr(services, "dense_on", lambda pipeline=None: True)
+    monkeypatch.setattr(search_build, "exact_index", lambda scope: object())
+    monkeypatch.setattr(services, "exact_index", lambda scope: object())
+    monkeypatch.setattr(services, "reference_finder", lambda index: lambda text: None)
+    monkeypatch.setattr(search_build, "load_indexes", lambda root: {"deva": object()})
+
+    built = await services.build_services("full")
+    assert "dense_passage" not in built.arms
+    assert closed == [True]

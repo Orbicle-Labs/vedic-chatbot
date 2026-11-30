@@ -500,4 +500,11 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - **Qdrant down while the service is built no longer stops the API.** `ApiException` (Qdrant's base error, raised for "unreachable" too) is caught, `dense_unavailable` is logged with the error's type, the client is closed, and the service starts on the exact and keyword arms, on B's `without_dense` weights. A measured run still refuses, because `Services.arms` lacks the enabled arm. The client otherwise lives as long as the service.
   - **The record says which arms answered:** `pool_arms` and `selected_arms` (arm to passages, in the pool and among those kept), on the normal, deep and passages-only paths, so D's runner can count questions that fell back.
   - 3 tests.
+- **#153 cross-checked:** OK. Answers are now written before traces, and a resume cuts both files back to the done questions, which settles C's edge cases. The traces keep `pool_arms`, and the estimate is $0.07 a question.
+- **D's dense-arm attribution measure** (80 questions, judged; Brain passed it on):
+  - off: fully right 0.5375, wrong 0.15;
+  - check: fully right 0.7375, wrong 0.075;
+  - check is 24 better and 8 worse, p 0.007.
+  - Brain recommended "check" to the lead. C is ready with the one line and its test.
+- **The Qdrant client is closed whenever the dense arm was not wired:** no collection for the scope (full, for now), Qdrant down, or B's own guard. 1 test. The single log name for the case is to be agreed with B on its to-c issue.
 
