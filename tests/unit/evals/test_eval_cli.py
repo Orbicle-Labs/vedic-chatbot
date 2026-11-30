@@ -103,7 +103,7 @@ def test_a_paid_run_at_max_usd_0_prints_its_estimate_only(
     assert code == 0, out
     assert "Items: 3 questions" in out
     assert "Tokens (estimate): 120,000" in out
-    assert "Cost (estimate): $0.15" in out
+    assert "Cost (estimate): $0.21" in out  # 3 questions at $0.07
     assert "estimate only" in out
     assert not (tmp_path / "runs").exists()
 
@@ -296,15 +296,15 @@ def test_a_paid_run_stops_before_a_question_that_could_pass_its_ceiling(
 ) -> None:
     monkeypatch.setenv("VEDIC_LLM_MODE", "live")
     asked = fake_live(monkeypatch)
-    # The run's own spend before each question. With one question's estimate ($0.05) on top,
-    # the second question would reach $0.53, above the ceiling of $0.50: it is never started.
+    # The run's own spend before each question. With one question's estimate ($0.07) on top,
+    # the second question would reach $0.55, above the ceiling of $0.50: it is never started.
     spend = iter([0.0, 0.48, 0.48])
     monkeypatch.setattr(cli, "run_spend", lambda traces: next(spend))
     code, out = invoke("run", "--set", str(set_file), "--max-usd", "0.5", "--run-id", "r1")
     assert code == 0, out
     assert len(asked) == 1
     assert "Stopped: one more question could pass the ceiling $0.50" in out
-    assert cli.USD_PER_QUESTION == 0.05
+    assert cli.USD_PER_QUESTION == 0.07
 
 
 def test_a_paid_run_that_fits_its_ceiling_runs_every_question(
@@ -314,7 +314,7 @@ def test_a_paid_run_that_fits_its_ceiling_runs_every_question(
     asked = fake_live(monkeypatch)
     spend = iter([0.0, 0.03, 0.06])
     monkeypatch.setattr(cli, "run_spend", lambda traces: next(spend))
-    code, out = invoke("run", "--set", str(set_file), "--max-usd", "0.2", "--run-id", "r1")
+    code, out = invoke("run", "--set", str(set_file), "--max-usd", "0.25", "--run-id", "r1")
     assert code == 0, out
     assert len(asked) == 3
     assert "Stopped" not in out

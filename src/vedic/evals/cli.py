@@ -62,8 +62,9 @@ PIPELINE_CONFIG = CONFIG_DIR / "pipeline.yaml"
 # Ceilings per question, from the first live smoke run on the mini library (30 Nov): a
 # normal question cost $0.012 with every call, a theme question on the deep path about
 # $0.17, and about one question in four was a theme. A run also stops itself before the
-# question that could pass its --max-usd.
-USD_PER_QUESTION = 0.05
+# question that could pass its --max-usd. With the dense arm on (#144) the regression runs
+# cost $0.058 to $0.060 a question (30 Nov), above the old $0.05, and stopped at 75 of 80.
+USD_PER_QUESTION = 0.07
 TOKENS_PER_QUESTION = 40_000
 
 MaxUsd = Annotated[
