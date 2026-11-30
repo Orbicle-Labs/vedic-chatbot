@@ -219,6 +219,7 @@ ROLE_MODELS = {
     "cards": "sonnet",
     "topic_list": "opus",
     "theme_drafts": "opus",
+    "translations": "haiku",
     "judge": "opus",
 }
 
@@ -230,6 +231,8 @@ def test_the_spend_cap_and_the_model_of_each_role_are_what_the_lead_set() -> Non
     models = yaml.safe_load((ROOT / "config" / "models.yaml").read_text(encoding="utf-8"))
     for role, model in ROLE_MODELS.items():
         assert models["roles"][role]["model"] == model, f"the role {role} moved to another model"
+    unheld = sorted(set(models["roles"]) - set(ROLE_MODELS))
+    assert not unheld, f"new roles with no model held here, ask the lead's tab: {unheld}"
 
 
 def test_the_three_git_hooks_call_the_laptop_script() -> None:

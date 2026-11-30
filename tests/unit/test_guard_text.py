@@ -146,3 +146,9 @@ def test_the_old_benchmark_files_are_not_checked_and_a_new_set_is(
         assert guard_text.commit_problems(repo, [name], index) == []
     _stage(repo, "evals/sets/another.jsonl", PASSAGE + "\n")
     assert len(guard_text.commit_problems(repo, ["evals/sets/another.jsonl"], index)) == 1
+
+
+def test_a_damaged_index_counts_as_no_index(tmp_path: Path) -> None:
+    for name in (guard_text.PASSAGE_FILE, guard_text.MANTRA_FILE):
+        (tmp_path / name).write_bytes(b"not an index")
+    assert guard_text.load_index(tmp_path) is None

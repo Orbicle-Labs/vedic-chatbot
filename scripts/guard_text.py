@@ -147,9 +147,10 @@ def load_index(folder: Path = INDEX_DIR) -> Index | None:
         return None
     try:
         import numpy
-    except ImportError:
-        return None
-    return Index(numpy.load(files[0], mmap_mode="r"), numpy.load(files[1], mmap_mode="r"))
+
+        return Index(numpy.load(files[0], mmap_mode="r"), numpy.load(files[1], mmap_mode="r"))
+    except (ImportError, OSError, ValueError):
+        return None  # no numpy, or a damaged index: the check is off until it is built again
 
 
 @dataclass(frozen=True)
