@@ -159,6 +159,11 @@ C and D, beside the lead's tab named Brain.
 - 30 Nov, while waiting: the admin screens got the Hindi and English switch (see "Decided without the lead"). 79 Node and 30 view tests. Type check, build, the repo guard and the text guard are clean for `web`.
 - 30 Nov, D's `/v1/ask` takes `"detailed": true` and passes it to C's pipeline. X read D's `AskRequest` and `ReportRequest`: their fields, limits and patterns match what the page sends and what the fake accepts. So "Detailed answer" and "Report this answer" both work against the real API with no change to the page.
 - 30 Nov, X7.1 is not wanted yet. D's word: draft it after X2.1 works on the real API, as `docs/COMMITTEE_GUIDE.md`, saved by name as "X7.1 for D". X5.1 waits for A's parser (A2.2). Asked on #103.
+- 30 Nov, X's first cross-check: #134, for Brain while D's tab waited for a person. It covered C's 3adb5c7, f02fffb and 048ea51 and L's 712d5e8 and 5d94eaf, and said OK.
+  - **C's gap rule changes no default.** The four new prompts are each their base plus the one gap line; X compared all four pairs.
+  - **No library text** in the pull request's files. 281 tests passed.
+  - **One finding on 712d5e8:** an empty index file raised `EOFError` past the new `except`. Brain fixed it in fcbffa6, with a test.
+  - Merged as fc0d2bc. The four taxonomy lines the scan named are known: D rewords them for A on #109.
 
 #### Decided without the lead
 
