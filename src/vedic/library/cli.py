@@ -7,9 +7,12 @@ Rules only. No model calls and no paid runs in this group.
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Annotated, Literal
 
 import typer
+from sqlalchemy.exc import DBAPIError
 
 from vedic.core.config import get_settings
 from vedic.core.database import get_engine
@@ -28,11 +31,32 @@ def main() -> None:
     """Library builds. Session A."""
 
 
+@contextmanager
+def quiet_database_errors() -> Iterator[None]:
+    """A database error names the rows it tried to write, library text included (X on #103).
+    Print only its kind and the constraint it broke, and stop."""
+    try:
+        yield
+    except DBAPIError as error:
+        diag = getattr(error.orig, "diag", None)
+        constraint = getattr(diag, "constraint_name", None)
+        where = f" on {constraint}" if constraint else ""
+        typer.echo(
+            f"Refused by the database: {type(error.orig).__name__}{where}. The rows are not "
+            "shown, because they hold library text.",
+            err=True,
+        )
+        raise typer.Exit(1) from None
+
+
 @app.command()
 def ingest() -> None:
     """Load the Excel export into the lib tables. A second run over the same export changes
     nothing. Prints counts only, never library text."""
-    summary = run_ingest(get_settings().data_dir, load_tables(), get_engine(), Scope.from_config())
+    with quiet_database_errors():
+        summary = run_ingest(
+            get_settings().data_dir, load_tables(), get_engine(), Scope.from_config()
+        )
     for line in summary.lines():
         typer.echo(line)
 
@@ -41,7 +65,8 @@ def ingest() -> None:
 def passages() -> None:
     """Cut every stored record into passages of about 500 characters. A second run changes
     nothing and keeps every passage ID. Prints counts only."""
-    counts = run_passages(get_engine(), Scope.from_config().searched_languages)
+    with quiet_database_errors():
+        counts = run_passages(get_engine(), Scope.from_config().searched_languages)
     typer.echo(
         f"passages {counts['passages']:,} from {counts['records']:,} records, "
         f"{counts['searched']:,} searched; {counts['records_changed']:,} records changed, "
@@ -53,7 +78,8 @@ def passages() -> None:
 def words() -> None:
     """Build the pada word index, `kb.pada_words`, from the mantras' pada text. A second run
     changes nothing. Prints counts only."""
-    counts = run_words(get_engine())
+    with quiet_database_errors():
+        counts = run_words(get_engine())
     typer.echo(
         f"pada words {counts['words']:,} of {counts['mantras']:,} mantras"
         f" ({counts['no_words']:,} without pada text); {counts['mantras_changed']:,} mantras"
@@ -65,7 +91,9 @@ def words() -> None:
 def meanings() -> None:
     """Build the word-meaning dictionary, `kb.word_meanings`, with the parser profiles of
     `vedic.knowledge.dictionary` (task A2.2). Rules only. Prints counts only."""
-    for counts in run_meanings(get_engine()):
+    with quiet_database_errors():
+        built = run_meanings(get_engine())
+    for counts in built:
         typer.echo(counts.line())
 
 
@@ -92,9 +120,10 @@ def build(
     and English records; the word index always holds every mantra."""
     library = _library(scope)
     search_scope = Scope.from_config()
-    summary = run_ingest(
-        get_settings().data_dir, load_tables(), get_engine(), search_scope, library
-    )
+    with quiet_database_errors():
+        summary = run_ingest(
+            get_settings().data_dir, load_tables(), get_engine(), search_scope, library
+        )
     for line in summary.lines():
         typer.echo(line)
     passages()

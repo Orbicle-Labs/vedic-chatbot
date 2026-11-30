@@ -30,12 +30,12 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 
 ## Phase 1. Baseline (26 to 30 Nov)
 
-- [ ] PARKED #97 **B1.1 Gemini embedder.** Single and batch calls through the gateway, run with the command `vedic embed`. Every vector is requested at 3,072 dimensions and archived in `../vedic-local/work/vectors`, keyed by text hash, model and format. *Done when:* embedding the mini library twice costs money once, and our own shortened vector matches the API's vector at that size on 20 texts.
-- [ ] PARKED #97 **B1.2 Qdrant.** Collections with aliases, cosine distance, 8-bit quantization with rescoring, payload indexes on mantra, work, language and Veda. *Done when:* `vedic index load --collection passages --scope mini` works from the archive with no paid call.
+- [x] **B1.1 Gemini embedder.** Single and batch calls through the gateway, run with the command `vedic embed`. Every vector is requested at 3,072 dimensions and archived in `../vedic-local/work/vectors`, keyed by text hash, model and format. *Done when:* embedding the mini library twice costs money once, and our own shortened vector matches the API's vector at that size on 20 texts.
+- [x] **B1.2 Qdrant.** Collections with aliases, cosine distance, 8-bit quantization with rescoring, payload indexes on mantra, work, language and Veda. *Done when:* `vedic index load --collection passages --scope mini` works from the archive with no paid call.
 - [x] **B1.3 Keyword indexes.** One for Devanagari text, one for English, routed by the script of each question form. *Done when:* a Devanagari form never searches the English index.
 - [x] **B1.4 Exact lookup.** A reference parser for all four Vedas in Hindi, English and Roman forms, with Devanagari digits. Then pasted mantra text: exact key match, then near match over mantra and pada text. *Done when:* 200 invented reference strings parse correctly, and mantra recall is reported for the questions that quote Sanskrit words.
 - [x] **B1.5 Retriever and selector.** Arms run in parallel on the three forms. Fusion at mantra level. The pool. The Haiku selector with a fixed output shape. *Done when:* it is on `main`, and session C calls `retrieve` and `select` on the Answer laptop's mini library.
-- [ ] PARKED #97 **B1.6 Baseline numbers.** Run the regression set on the mini library, then on the full library. *Done when:* the numbers are in `docs/experiments/baseline.md` next to the C2 figures for bge-m3 (mantra recall at 10 of 0.74 on the test corpus, and 0.50 to 0.52 on the full library).
+- [ ] PARKED #124 **B1.6 Baseline numbers.** Run the regression set on the mini library, then on the full library. *Done when:* the numbers are in `docs/experiments/baseline.md` next to the C2 figures for bge-m3 (mantra recall at 10 of 0.74 on the test corpus, and 0.50 to 0.52 on the full library).
 
 ## Phase 2. Layers and experiments (1 to 5 Dec)
 
@@ -43,7 +43,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 - [x] **B2.9 Who notices a list question (D-54, #55).** Agree with session C whether the understand step or a lookup of B's notices a question that asks for a list by a deity, seer or metre name, or by a word. *Done when:* C's written OK is on an issue, and B's side, if it is a lookup, is built and tested.
 - [ ] PARKED #38 **B2.1 Questions index.** Embed the questions of the sets in batch and add the `dense_question` arm. It compares a question with a question, so try the symmetric format against the query format.
 - [ ] PARKED #38 **B2.2 Cards index.** `dense_card` and `kw_card`.
-- [ ] **B2.3 The pool.** Add twin works and same-text mantras. Test E4 needs the `sanskrit100` set from session D by Wednesday 2 December.
+- [x] **B2.3 The pool.** Add twin works and same-text mantras. Test E4 needs the `sanskrit100` set from session D by Wednesday 2 December.
 - [x] **B2.4 Roman copy.** A simplified Roman form of every Devanagari passage, and the `kw_roman` arm.
 - [x] **B2.5 Hindi stemming test.**
 - [ ] **B2.6 Translations test** on the mini library.
@@ -204,6 +204,14 @@ named A.
   - Mini library, 360 questions as typed: 0.594 → 0.597 (5 won, 4 lost), under the rule's 0.02.
   - The stemmer (`vedic.search.stem`, the Ramanathan and Rao suffix lists) stays behind `KeywordPassageArm(stem=True)` and the `deva_stem` index, which is built only when asked for. B2.7's run with the understand step's Devanagari forms can measure it again.
   - Numbers: `docs/experiments/E06-hindi-stemming.md`.
+- **Landing #115 merged** as 673fc21, notice #117. It landed on A's NEED, because D waited for A's topic list code (#109). #113 (the chat page, `sanskrit100`) was synced in before the merge. A reported PHASE-DONE 2.
+- **B2.3 ticked: E4 keeps the twins, drops same-text mantras.**
+  - `sanskrit100`, expected Sanskrit record in the pool: 0.22 → 0.32 (11 won, 1 lost).
+  - regression360: 0.436 → 0.458. English loses one question.
+  - The same-text step changes nothing while the pool is full.
+  - `pool.add_twins: true` in `config/pipeline.yaml`. Numbers: `docs/experiments/E04-pool-twins.md`.
+  - The selector's side shows in D's next `sanskrit100` run.
+- **#97, D's first embedding run:** the shortening check passes (1.000000), and the pilot's tokens per character are 0.26 to 0.51. Step 3 stopped on Google's per-minute quota, and B's code threw away the paid vectors of the failing wave ($0.10). Fixed in 84b2734: the calls that came back are archived before the error, and shards are 1,000 vectors. D's gateway now waits out a rate limit (701c08b).
 
 #### Needs the lead
 

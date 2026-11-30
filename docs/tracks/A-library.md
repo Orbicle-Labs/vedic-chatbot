@@ -207,6 +207,14 @@ named B.
   - A3.4 freezes the library after those fixes.
 - Session A meanwhile answers the bus and cross-checks, and follows the runs handed to session D: #92 (sets without thinking), #109 (the topic list), and the mini library's sets after #92.
 
+- **After PHASE-DONE 2 (30 Nov), on the bus:**
+  - #92 is done by D. On #38 A set it beside the pilot's same 300 passages: without thinking, 42 % less cost and 26 % fewer good sets (3.79 against 5.11 a passage). The bulk would be about $60 against $102.5, and the mini library's sets $2.9 against $5.0. The lead names the setting for the mini step.
+  - #118 (C): metre names in their sandhi spellings are one name (nicṛt/nicṛd, virāṭ/virāḍ, bhurik/bhurig, svarāṭ/svarāḍ), metre keys only. This joins 56 pairs of spellings and nothing else. On `main` in #119.
+  - A2.7 code (ad658f2): `vedic gen translations` on C's prompt `translations/v1` (#111). It waits for the role `translations` in D's `config/models.yaml` and C's prompt on `main`.
+  - #110: C gave OK for `cards/v1` for the pilot. C's cost point: the topic list in each request is not cached, about 12,500 tokens per request, which is about $6 for the pilot and $255 for all mantras. Asked of D's gateway on #121, before the cards pilot.
+  - #103 (X): six more dictionary profiles (X5.1). A second column of one work needs `profile` in the key of `kb.word_meanings`: migration 0006 (turn #123), tried on `vedic_scratch` and applied here.
+  - `vedic lib` commands no longer print the rows on a database error (419917d).
+
 ### Decided without the lead
 
 - The A0.3 choices (the passage ID, the 0 in 18 Atharvaveda IDs, rows with no single mantra) were made with the developer in manual mode and are listed in #9.

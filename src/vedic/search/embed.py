@@ -31,7 +31,7 @@ FORMATS: dict[str, str] = {
 VEDA_NAMES = {"rig": "Rigveda", "sama": "Samaveda", "yajur": "Yajurveda", "atharva": "Atharvaveda"}
 TEXTS_PER_CALL = 100  # the gateway's limit
 CALLS_AT_ONCE = 4  # session D on #5, until the pilot measures the real rate
-VECTORS_PER_SHARD = 5000  # written to the archive in waves, so a failed call loses little
+VECTORS_PER_SHARD = 1000  # written to the archive in waves; a wave keeps its paid calls (#97)
 
 
 def format_text(format_id: str, text: str, title: str | None = None) -> str:
@@ -127,9 +127,10 @@ async def embed_into_archive(
 ) -> RunResult:
     """Embed every item that is not archived yet, at full size, and archive the vectors.
 
-    Keys already in the archive cost nothing. Vectors are written in waves, so when a call
-    fails, the waves before it are kept and a second run pays only for the rest. Errors are
-    not swallowed: a batch job fails loudly.
+    Keys already in the archive cost nothing. Vectors are written in waves. When a call fails
+    for good, the calls of its wave that came back are archived first, so no paid vector is
+    thrown away (#97). Then the error is raised: a batch job fails loudly, and a second run
+    pays only for the rest.
     """
     keyed = {item.key(model_id): item for item in items}
     missing = archive.missing(list(keyed))
@@ -145,13 +146,20 @@ async def embed_into_archive(
     for start in range(0, len(missing), VECTORS_PER_SHARD):
         wave = missing[start : start + VECTORS_PER_SHARD]
         chunks = [wave[i : i + TEXTS_PER_CALL] for i in range(0, len(wave), TEXTS_PER_CALL)]
-        done = await asyncio.gather(*(one_call(chunk) for chunk in chunks))
-        wave_keys = [key for keys, _, _ in done for key in keys]
-        wave_vectors = [vector for _, vectors, _ in done for vector in vectors]
-        wave_calls = [record for _, _, record in done]
-        formats = [keyed[key].format_id for key in wave_keys]
-        archive.add(wave_keys, formats, wave_vectors, wave_calls)
-        calls.extend(wave_calls)
+        results = await asyncio.gather(
+            *(one_call(chunk) for chunk in chunks), return_exceptions=True
+        )
+        done = [result for result in results if not isinstance(result, BaseException)]
+        failed = [result for result in results if isinstance(result, BaseException)]
+        if done:
+            wave_keys = [key for keys, _, _ in done for key in keys]
+            wave_vectors = [vector for _, vectors, _ in done for vector in vectors]
+            wave_calls = [record for _, _, record in done]
+            formats = [keyed[key].format_id for key in wave_keys]
+            archive.add(wave_keys, formats, wave_vectors, wave_calls)
+            calls.extend(wave_calls)
+        if failed:
+            raise failed[0]
 
     tokens = [call.input_tokens for call in calls]
     return RunResult(
