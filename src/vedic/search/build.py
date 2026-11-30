@@ -21,18 +21,19 @@ from __future__ import annotations
 import asyncio
 from dataclasses import dataclass
 from pathlib import Path
+from typing import cast
 
 import structlog
 from qdrant_client import AsyncQdrantClient
 
 from vedic.contracts.interfaces import SearchArm
-from vedic.core.config import get_settings
+from vedic.core.config import get_settings, load_config
 from vedic.db import lib_read
 from vedic.db.lib_read import Scope
 from vedic.search.embed import GeminiEmbedder
 from vedic.search.exact import ExactMantraArm, MantraText, MantraTextIndex
 from vedic.search.keyword import KeywordPassageArm, KeywordRomanArm, load_indexes
-from vedic.search.qdrant import DensePassageArm, pipeline_dim
+from vedic.search.qdrant import DensePassageArm, Forms, pipeline_dim
 from vedic.search.retriever import PipelineRetriever, RetrieverSettings
 from vedic.search.select import HaikuSelector
 from vedic.search.store import DbPassageStore
@@ -93,7 +94,11 @@ async def build_search(
         arms.append(KeywordRomanArm(keyword["roman"]))
     alias = dense_alias(scope)
     if dense and qdrant is not None and await _exists(qdrant, alias):
-        arms.append(DensePassageArm(qdrant, GeminiEmbedder(pipeline_dim()), alias))
+        forms = load_config("pipeline")["embedding"].get("query_forms", "all")
+        if forms not in ("all", "typed"):
+            raise ValueError(f"embedding.query_forms is 'all' or 'typed', not {forms!r}")
+        embedder = GeminiEmbedder(pipeline_dim())
+        arms.append(DensePassageArm(qdrant, embedder, alias, cast(Forms, forms)))
     copies = dense_alias(scope, TRANSLATIONS)
     if dense and qdrant is not None and await _exists(qdrant, copies):
         arms.append(DenseTranslationArm(qdrant, GeminiEmbedder(pipeline_dim()), copies))

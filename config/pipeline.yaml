@@ -11,6 +11,7 @@ forms:
 
 embedding:
   dim: 1536 # the full 3072 vector is archived, so this can change without paying again
+  query_forms: typed # the dense arm embeds the question as typed only (#158), so it can start early (#156)
 
 fusion:
   method: rrf

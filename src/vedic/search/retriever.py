@@ -129,6 +129,16 @@ class PipelineRetriever:
     def settings(self) -> RetrieverSettings:
         return self._settings
 
+    def prepare(self, question: str) -> None:
+        """Start the work that needs only the question as typed, now: the dense arm's query
+        embedding when it runs on the typed question (#156, #158). Session C calls it as a
+        question arrives, in parallel with the understand step. It never waits and never fails.
+        """
+        for arm in self._arms:
+            start = getattr(arm, "prepare", None)
+            if callable(start):
+                start(question)
+
     def with_settings(self, settings: RetrieverSettings) -> PipelineRetriever:
         """A copy over the same arms and store with other settings, for a measured run such
         as a smaller pool (#102) or the pool switches (E4). This retriever is unchanged."""
