@@ -520,4 +520,9 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - a theme question, whose deep path searches its sub-questions instead.
     Each costs one Gemini embedding of one short text, a small fraction of a cent, to save up to about 0.9 s on every question that searches.
   - A retriever without `prepare`, such as a test fake or B's code before the sync, prefetches nothing. The third measure follows Brain's word that B's landing is synced.
+- **C4.1, a third measure, with the embedding started early** (B3.3, after the sync of #163). The ten questions on mini: search 0.05 s against 0.98 s, and the first sentence at 7.95 s against 8.48 s. The rest of the gap to 6 s is in the understand step and the support check. The file holds all three tables; posted on #156.
+- **#165 cross-checked** (D2.5, the approved store): OK.
+  - The exact match keys the typed question and never a follow-up; the usual match is cosine over the standalone question.
+  - The stored shown answer is folded from the page's own events, and the admin tokens hold all four of C's points.
+  - Notes: `nearest` caches approved rows for 60 s, so `retire` should clear it (D takes it, `store.forget()`); an approved deep answer is served without its part headings (C's, if the committee approves deep answers).
 
