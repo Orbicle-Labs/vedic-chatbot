@@ -252,6 +252,10 @@ C and D, beside the lead's tab named Brain.
   - `refused_by_api` counts as a decision, so a whole run still reads met.
   - Both note nits are fixed.
   - **All of X's red-team points from #197 and #199 are now closed.** X did not check the judge and misses parts, which are C's points.
+- 30 Nov, **#203, C's f81b59c (`calls_ended` in the ask record), from the page's side:** OK. On `main` as 0b36ed8.
+  - The record never leaves the server, and the `done` and `error` events are unchanged. A writer cut off before its first sentence still ends in a `declined` done with no sentence, so the page shows the same not-found reply.
+  - Neither the review API nor `/v1/ops/numbers` returns the new field. The numbers endpoint reads only `record.stage_ms`.
+  - **With D, for later:** the numbers page's "share declined" still counts such a cut-off as a decline. If D changes what `/v1/ops/numbers` returns, D tells X before it saves, and X adds the page's side.
 
 #### Decided without the lead
 
