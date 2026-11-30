@@ -111,6 +111,25 @@ test('a partial answer puts its fixed line below the sentences', () => {
   assert.ok(html.indexOf('class="sentence"') < html.indexOf('class="fixed partial"'));
 });
 
+test('a deep answer that ends partial keeps its parts, puts the line below the last one, and offers no detailed answer', () => {
+  // C's fac1f1b: a second-round writer cut off makes a deep answer partial. No recorded stream
+  // ends so, so the recorded deep answer's done is made partial, with an invented line.
+  const events = recordedStream('deep');
+  const last = events.at(-1);
+  if (last?.event !== 'done') throw new Error('the recorded deep answer ends in done');
+  const ending: StreamEvent = {
+    event: 'done',
+    data: { ...last.data, decision: 'partial', fixed_text: 'An invented partial line.' },
+  };
+  const html = card(foldEvents([...events.slice(0, -1), ending]));
+  assert.equal(count(html, 'class="part"'), 2);
+  assert.equal(count(html, 'class="sentence"'), 2);
+  assert.ok(html.lastIndexOf('class="sentence"') < html.indexOf('class="fixed partial"'));
+  assert.match(html, /class="fixed partial"[^>]*>An invented partial line\.</);
+  assert.doesNotMatch(html, />Detailed answer<\/button>/);
+  assert.match(shown('answer'), />Detailed answer<\/button>/, 'the button is there under a normal answer');
+});
+
 test('a list: the line on top, the total, the first row open, and how many more', () => {
   const html = shown('list');
   assert.ok(html.indexOf('class="fixed"') < html.indexOf('class="list"'));

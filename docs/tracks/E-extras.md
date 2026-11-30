@@ -265,6 +265,13 @@ C and D, beside the lead's tab named Brain.
   - On ten invented rows the day still adds up: answered + partial + declined + other = questions. The decisions list adds up too.
   - `writer_cut_off` leaves the share of declines. A partial answer cut off after a shown sentence stays partial, and a cut-off support check stays declined. The page's types are unchanged.
   - **X's label point was wrong, and is corrected on #205:** a refused writer never reaches `writer_cut_off`. Both writers catch only `Truncated`, and a refused writer ends as an error with no decision, so it counts as `other`. The label "cut off while writing" stays. C confirmed it, and X narrowed the code comment in `texts.ts` to match.
+- 30 Nov, **#207, C's fac1f1b (the deep path's second round counts a reported gap), from the page's side:** OK. On `main` as 92d5d4f.
+  - Only the decision can change: answered becomes partial. The events and the `done` fields stay the same, from `run.done(PARTIAL, "partial")`.
+  - **Page tests added for it:** no recorded stream is a deep answer that ends partial. So one Node test and one view test take the recorded `deep` stream and make its `done` partial, with an invented line.
+    - The 2 parts and 2 sentences stay.
+    - The partial line comes below the last sentence.
+    - No "Detailed answer" button is offered.
+  - 96 Node and 42 view tests pass, and the type check and the build pass. Per Brain, this lands with the first paid results in the morning, with no landing of its own in the night.
 
 #### Decided without the lead
 

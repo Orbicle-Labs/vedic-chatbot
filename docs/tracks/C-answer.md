@@ -627,3 +627,5 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - **The fault:** the second round ignored `again.gap_reported`. A second-round writer cut off after it had written the missing part left the answer `answered`, though what it wrote last was thrown away. The first round, and the normal path, make that partial.
   - **Fixed:** `gap = gap or again.gap_reported`.
   - **Tested:** with fakes for the writer and the check, the old code gives `answered` and the new code `partial`. Saved before D's paid runs start at 00:00 UTC, so #174's and #180's pairs each run on one code state.
+- **#207 cross-checked** (X's db9316d): OK. The `writer_cut_off` comment names a cut-off only, since a refused writer is an error. Merged as 92d5d4f.
+- **`src/vedic/answer` rests** from 92d5d4f until D sends "runs done" for #174's pair, #180's pair, their judgings and the red team, from 00:00 UTC on 1 Dec. Next for C4.2: `vedic eval misses` on those runs, the v1 numbers (#174) and the gap-rule pair (#180).
