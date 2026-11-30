@@ -272,6 +272,11 @@ C and D, beside the lead's tab named Brain.
     - The partial line comes below the last sentence.
     - No "Detailed answer" button is offered.
   - 96 Node and 42 view tests pass, and the type check and the build pass. Per Brain, this lands with the first paid results in the morning, with no landing of its own in the night.
+  - It landed sooner, in landing 35 (#209), under the four-hour rule. CI's `web` job runs the two tests and passes.
+- 30 Nov, **#209, C's 5b3c454 (C's phase log: the #207 cross-check, and `src/vedic/answer` rests), read up to ce76702:** OK.
+  - db9316d is one of #207's commits, and 92d5d4f is #207's merge.
+  - No commit from 92d5d4f to ce76702 touches `src/vedic/answer`. The landing changes only logs and page tests.
+  - What it waits for matches the lead's 82e9f18 entry: 92d5d4f is the code state for the paid runs until D sends "runs done".
 
 #### Decided without the lead
 
