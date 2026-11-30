@@ -362,6 +362,8 @@ async def run_with_a_gap_round(
     *,
     time_limit_s: float = 40,
     gap_round: bool = True,
+    first: Written | None = None,
+    max_mantras: int = 1,
 ) -> list[Event]:
     from vedic.answer import pipeline
 
@@ -384,7 +386,8 @@ async def run_with_a_gap_round(
         ).model_dump_json(),
         schema=PlanOut,
     )
-    writes = [Written(sentences=(PartSentence(part=1, sentence=PART_1),)), second]
+    part_1_only = Written(sentences=(PartSentence(part=1, sentence=PART_1),))
+    writes = [first or part_1_only, second]
     checks = iter([(), second_check_ended])
 
     async def write(*args: object, **kwargs: object) -> Written:
@@ -401,7 +404,7 @@ async def run_with_a_gap_round(
 
     monkeypatch.setattr(pipeline, "write_parts", write)
     monkeypatch.setattr(pipeline, "check_parts", check)
-    deep = DeepSettings(max_mantras=1, max_read_tokens=10_000, time_limit_s=time_limit_s)
+    deep = DeepSettings(max_mantras=max_mantras, max_read_tokens=10_000, time_limit_s=time_limit_s)
     events = await run(dataclasses.replace(services(), deep=deep))
     assert len(writes) == (0 if gap_round else 1)  # the second round wrote only when it ran
     return events
@@ -456,3 +459,36 @@ async def test_an_empty_part_makes_the_answer_partial_with_no_time_for_the_gap_r
     assert done.decision is Decision.PARTIAL
     assert done.record is not None and "gap" not in done.record.stage_ms  # no round ran
     assert done.record.gap_reported is True
+
+
+async def test_a_part_emptied_by_the_attribution_check_alone_makes_the_answer_partial(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # X on #210: part 2's only sentence points at a place ("there") but cites another mantra
+    # than the sentence before it, so the attribution check (on by default, D-65) drops it.
+    # The gap round looks at the parts before that check, so none ran, and one sentence of two
+    # dropped is not over half: the answer showed part 1 of 2 and read "answered".
+    there = checked("There it says the lamp is a sign of care.", LIBRARY[2], LIBRARY[2].text)
+    first = Written(
+        sentences=(PartSentence(part=1, sentence=PART_1), PartSentence(part=2, sentence=there))
+    )
+    events = await run_with_a_gap_round(
+        tmp_path, monkeypatch, Written(), first=first, max_mantras=2, gap_round=False
+    )
+    assert [e.part.number for e in events if e.part is not None] == [1]
+    done = events[-1]
+    assert done.decision is Decision.PARTIAL
+    assert done.record is not None and done.record.dropped == {"attribution": 1}
+    assert done.record.gap_reported is True
+
+
+async def test_a_deep_answer_with_nothing_to_show_still_declines(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Every part is empty, so the empty-part count makes no answer partial: nothing is shown,
+    # and the decision table declines first.
+    events = await run_with_a_gap_round(
+        tmp_path, monkeypatch, Written(), first=Written(), time_limit_s=1e-9, gap_round=False
+    )
+    assert not [e for e in events if e.kind in ("part", "sentence")]
+    assert events[-1].decision is Decision.DECLINED

@@ -646,3 +646,12 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - Under `missing_only` the writer reports fewer gaps. A part that really ends empty is still `partial` by this line, with or without the round.
     - So #180's pair measures what it means to: the writer's reports on answers that are complete. A deep answer that drops a part never reads `answered` in either arm.
     - Before the fix, under `missing_only` with no time left, the same empty part read `answered`. That would have credited the stricter rule with fewer partials that were really missing parts.
+- **A second case, X's on #210, also fixed before the paid runs at the lead tab's word:** a part emptied by the attribution check alone (D-65, on by default, and in the paid runs).
+  - **Why it was missed:** `gap_parts` reads the checks without the sentence before, so it skips attribution. The parts shown apply it.
+  - **What happened:** no `part` event was sent and no gap round ran. One sentence of two dropped is not over half, so the answer read `answered` with part 1 of 2 shown.
+  - **The new line replaces f6bb07f's moved line:** `gap = gap or len(shown) < len(parts)`, just after `_shown_by_part`.
+    - It counts the parts as the page draws them, so it covers both cases: no time for the gap round, and any check that emptied a part.
+    - The gap round itself still starts from `gap_parts`, so an attribution-only empty part gets no second round. It is now `partial`, which is honest. Whether such a part should get the round is for after the runs.
+  - **A decline still declines.** When nothing is shown at all, every part is empty and `gap` is set, but `decide()` declines first: no sentence kept. It never turns partial. Tested.
+  - **--gap-rule:** the same as f6bb07f's line. It reads no writer report, so it acts the same under `any` and `missing_only`.
+  - **Tested:** a part emptied by the attribution check alone now gives `partial`, with drops `{attribution: 1}`. It failed on f6bb07f's line. The no-time test still passes.
