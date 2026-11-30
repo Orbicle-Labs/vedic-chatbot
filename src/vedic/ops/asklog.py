@@ -54,8 +54,9 @@ def append(
     target.parent.mkdir(parents=True, exist_ok=True)
     data = (json.dumps(row, ensure_ascii=False) + "\n").encode("utf-8")
     flags = os.O_WRONLY | os.O_APPEND | os.O_CREAT | getattr(os, "O_BINARY", 0)
-    handle = os.open(target, flags, 0o644)
-    try:
-        os.write(handle, data)
-    finally:
-        os.close(handle)
+    with ledger.locked(target):  # retention rewrites this file under the same lock
+        handle = os.open(target, flags, 0o644)
+        try:
+            os.write(handle, data)
+        finally:
+            os.close(handle)

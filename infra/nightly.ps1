@@ -4,8 +4,10 @@
 #   1. backs up Postgres and every Qdrant collection, keeping the newest 7 (free);
 #   2. removes what visitors typed after config/app.yaml's days (free);
 #   3. checks the audit trail (free);
-#   4. runs smoke on the mini library (the one paid step, at most 2.50 US dollars), exact-v0 on
-#      the full library and the gate's replay, and writes the morning report.
+#   4. loads the call log into ops.spend_daily, which the numbers page reads (free);
+#   5. runs smoke on the mini library (the one paid step, at most 2.50 US dollars), exact-v0 on
+#      the full library and the gate's replay, and writes the morning report;
+#   6. loads the call log again, so the night's own spend is on the numbers page (free).
 # The morning report goes to ../vedic-local/reports/d/nightly/<date>.md and this script's
 # output to <date>.log beside it. Numbers and IDs only.
 #
@@ -34,8 +36,10 @@ uv run poe up
 uv run vedic ops backup --keep 7
 uv run vedic ops retention --apply
 uv run vedic ops audit --days 1
+uv run vedic ops load-calls
 uv run vedic eval nightly --max-usd 2.5
 $code = $LASTEXITCODE
+uv run vedic ops load-calls
 
 Stop-Transcript | Out-Null
 exit $code

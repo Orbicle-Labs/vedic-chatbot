@@ -83,8 +83,9 @@ LOCK_WAIT_S = 30.0  # how long an append waits for another process's append to e
 
 
 @contextmanager
-def _locked(target: Path) -> Iterator[None]:
-    """One process at a time appends to the call log. On Windows an append is not atomic
+def locked(target: Path) -> Iterator[None]:
+    """One process at a time writes to a log file: the call log, and the question log file
+    (vedic.ops.asklog), which retention also rewrites. On Windows an append is not atomic
     across processes: two writers can both seek to the same end, and the second overwrites
     the first. Two runs at once lost a record that way on 30 Nov. The lock is a file beside
     the log; it holds no data."""
@@ -154,7 +155,7 @@ def append(record: CallRecord, path: Path | None = None) -> None:
     target = path or ledger_path()
     target.parent.mkdir(parents=True, exist_ok=True)
     data = (record.model_dump_json() + "\n").encode("utf-8")
-    with _locked(target):
+    with locked(target):
         if _ends_mid_line(target):
             data = b"\n" + data  # never glue a new record onto a broken line
         flags = os.O_WRONLY | os.O_APPEND | os.O_CREAT | getattr(os, "O_BINARY", 0)
