@@ -30,6 +30,8 @@ Decision:                **exact 2.0, keyword 0.25, Roman 1.0, dense 2.0** in `c
 
 Why: on the half it was not tuned on, mantra recall rises from 0.809 to 0.888, above the dense arm alone (0.872). English recovers from 0.731 to 0.904. Hindi gains 0.022, Roman Hindi 0.104, and the Sanskrit quotes stay at 1.0. Nothing falls.
 
+**Without vectors (C on #144).** These weights assume the dense arm. Where it is not wired (a laptop without the collection), or fails for a question, `kw_roman` at 1.0 would outrank `kw_passage` at 0.25 and fill an English question's pool with Roman-key matches. So `fusion.without_dense` in `config/pipeline.yaml` gives the weights measured without vectors (exact 2, keyword 1, Roman 1, E5). The retriever uses them for any question whose dense arm did not answer.
+
 What is still open:
 - **The scholars' set** (`human-v0`, #61) confirms or changes these weights (B2.10).
 - **The understand step's forms** add search keys (#100 showed that). A full-pipeline run with these weights is the check.
