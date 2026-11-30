@@ -26,8 +26,10 @@ def ask_log(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 @pytest.fixture
-def wire() -> Iterator[Any]:
-    """Wire a pipeline into the app for one test, and take it out again afterwards."""
+def wire(ask_log: Path) -> Iterator[Any]:
+    """Wire a pipeline into the app for one test, and take it out again afterwards. The audit
+    rows go to the test's own file: without `ask_log` they went to ../vedic-local's real
+    question log file, 6 rows a run (found by `vedic ops audit`, D3.4)."""
 
     def set_pipeline(pipeline: Any) -> TestClient:
         app.state.pipeline = pipeline

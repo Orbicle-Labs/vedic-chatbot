@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import json
 import os
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -38,14 +38,17 @@ def append(
     path: Path | None = None,
     *,
     earlier: Sequence[Any] = (),
+    versions: Mapping[str, str] | None = None,
 ) -> None:
-    """Write one row. `record` is the pipeline's audit record, a Pydantic model or a dict."""
+    """Write one row. `record` is the pipeline's audit record, a Pydantic model or a dict.
+    `versions` is what the answer ran on, as ops.ask_log keeps it (D3.4)."""
     row = {
         "ts": ledger.now_utc().isoformat(timespec="milliseconds"),
         "request_id": request_id,
         "session_id": session_id,
         "earlier": [_plain(turn) for turn in earlier],
         "record": _plain(record),
+        "versions": dict(versions) if versions else None,
     }
     target = path or ask_log_path()
     target.parent.mkdir(parents=True, exist_ok=True)

@@ -41,6 +41,7 @@ from vedic.api import review, wiring
 from vedic.api.sessions import SessionTurns
 from vedic.api.shown import ShownAnswer
 from vedic.api.stream import client_event, safe_error, sse
+from vedic.guard import accesslog
 from vedic.guard.admin import FailedAttempts
 from vedic.guard.limits import Limits, RateLimiter
 from vedic.guard.modes import Mode, ModeReader
@@ -81,6 +82,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     yield
 
 
+accesslog.install()  # uvicorn's access lines hold a hash of the address, never the address
 app = FastAPI(title="Vedic chatbot", version=__version__, lifespan=lifespan)
 app.state.pipeline = None
 app.state.turns = SessionTurns()
