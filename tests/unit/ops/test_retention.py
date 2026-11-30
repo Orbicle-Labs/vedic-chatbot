@@ -46,6 +46,7 @@ KEPT = {
     "list_count",
     "list_rows",
     "list_sha",
+    "calls_ended",  # "<stage>.<kind>" -> paid calls cut off: counts, no visitor text
 }
 
 

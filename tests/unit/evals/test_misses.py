@@ -118,3 +118,20 @@ def test_an_error_is_its_own_stage_and_never_a_search_miss() -> None:
     failed = runner.Trace(qid="e1", group="g", request_id="r-e1", error="Truncated")
     assert misses.stage_of("declined_wrong", hits(False, False), failed, {}) == misses.ERROR
     assert misses.STAGES[0] == misses.ERROR
+
+
+def test_a_decline_whose_writer_was_cut_off_is_not_the_decline_rule() -> None:
+    # C on #201: calls_ended tells a writer cut off before its first sentence apart from the
+    # writer's own "not in the passages".
+    cut = runner.Trace(
+        qid="w1",
+        group="g",
+        request_id="r-w1",
+        decision="declined",
+        calls_ended={"write.Truncated": 1},
+        dropped={"support": 1},
+    )
+    assert misses.stage_of("declined_wrong", hits(True, True), cut, {}) == misses.WRITER_CUT
+    assert misses.stage_of("declined_wrong", hits(False, False), cut, {}) == "search"
+    other = cut.model_copy(update={"calls_ended": {"support.Refused": 1}})
+    assert misses.stage_of("declined_wrong", hits(True, True), other, {}) == "support check"

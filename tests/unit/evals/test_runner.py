@@ -536,3 +536,12 @@ def test_a_resumed_run_keeps_an_answer_whose_text_holds_a_line_separator(tmp_pat
     done = [runner.Trace(qid="q1", group="en", request_id="r1")]
     runner._keep_only(tmp_path, done)
     assert runner.load_answers("", tmp_path) == [kept]
+
+
+async def test_the_trace_keeps_the_paid_calls_that_ended_without_their_answer() -> None:
+    # C on #201: a writer cut off before its first sentence reads like a plain decline.
+    q = question("q1")
+    fields = {"decision": "declined", "calls_ended": {"write.Truncated": 1}}
+    outcome = await runner.run_question(q, fake_answer({q.question: ([], fields)}), "run1")
+    assert outcome.trace.calls_ended == {"write.Truncated": 1}
+    assert runner.Trace(qid="old", group="en", request_id="r").calls_ended == {}

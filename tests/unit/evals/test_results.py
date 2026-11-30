@@ -85,6 +85,14 @@ def test_an_answer_code_wrote_is_left_out_of_fully_right_and_is_never_a_decline(
     assert "1 answered" in rows["declined_right"].note
 
 
+def test_the_fully_right_note_counts_paid_calls_that_ended_without_their_answer() -> None:
+    traces = [answer("a1"), trace("a2", decision="declined", calls_ended={"write.Truncated": 2})]
+    labels = marked({"a1": "fully_right", "a2": "declined_wrong"})
+    fully = results.answer_rows("main", traces, labels, {"a1": True, "a2": True}, "x")[0]
+    assert fully.value == "50.0% (1 of 2)"
+    assert "2 paid calls ended without their answer" in fully.note
+
+
 def test_an_error_is_no_decline_and_code_sets_the_declined_line_so_it_is_not_indicative() -> None:
     traces = [
         trace("u1", decision="declined"),

@@ -25,6 +25,7 @@ from vedic.evals.runner import Trace
 CODE_DECISION = "answered"  # how session C's list and coverage routes end (pipeline.py)
 
 ERROR = "error (the pipeline failed)"
+WRITER_CUT = "writer (cut off before its first sentence)"
 CODE_ROUTE = "code route (a list or the works on a mantra, for a person)"
 STAGES = (
     ERROR,
@@ -32,6 +33,7 @@ STAGES = (
     "search",
     "selector",
     "deep path",
+    WRITER_CUT,
     "support check",
     "decline rule",
     "writer (unfaithful, passed the support check)",
@@ -50,6 +52,11 @@ def by_code(trace: Trace) -> bool:
     """Answered by code with no model sentence: a list (D-54) or the works on a mantra. Such a
     question never reached search or the selector, so it is no search miss (C on #197)."""
     return trace.decision == CODE_DECISION and trace.shown == 0
+
+
+def writer_cut(trace: Trace) -> bool:
+    """A writer's paid call ended without its answer (C's calls_ended, "write.<kind>")."""
+    return any(key.startswith("write.") for key in trace.calls_ended)
 
 
 def stage_of(
@@ -74,6 +81,8 @@ def stage_of(
     elif not hits.get("record_in_selected"):
         return "selector"
     if label == "declined_wrong":
+        if writer_cut(trace):
+            return WRITER_CUT  # not the writer's own "not in the passages" (C on #201)
         return "support check" if support else "decline rule"
     if marks.get("faithful") == "no" or marks.get("unsupported") == "major":
         return "writer (unfaithful, passed the support check)"
@@ -112,6 +121,7 @@ def label_misses(
                 "record_in_pool": measures.get("record_in_pool"),
                 "record_in_selected": measures.get("record_in_selected"),
                 "dropped": dict(trace.dropped or {}),
+                "calls_ended": dict(trace.calls_ended),
                 "gap_reported": trace.gap_reported,
                 "judge": {k: marks.get(k) for k in ("faithful", "answers", "unsupported", "clear")},
             }
