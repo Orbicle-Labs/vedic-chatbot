@@ -15,11 +15,15 @@ import dataclasses
 from collections.abc import AsyncIterator, Callable, Sequence
 from typing import Any, cast, get_args
 
+import structlog
+
 from vedic.answer.pipeline import Attribution, GapRule, Mode, answer_question
 from vedic.answer.services import build_services
 from vedic.answer.understand import Turn
 from vedic.db.lib_read import Scope
 from vedic.search.family import FamilyScope, FamilySettings
+
+log = structlog.get_logger("vedic.api")
 
 SCOPE_ENV = "VEDIC_API_SCOPE"
 SCOPES: tuple[str, ...] = get_args(Scope)
@@ -82,6 +86,9 @@ async def live_pipeline(
     check or name_and_check, session C's ways against a sentence that points to the wrong
     source (docs/experiments/attribution.md), for the lead's choice."""
     services = await build_services(scope)
+    # The service log names the search arms that were wired, so a start without the dense
+    # arm shows in the log as plainly as in a measured run (#144).
+    log.info("services_wired", scope=scope, arms=list(getattr(services, "arms", ())))
     if not support_check:
         services = dataclasses.replace(services, support_check=False)
     if family is not None:

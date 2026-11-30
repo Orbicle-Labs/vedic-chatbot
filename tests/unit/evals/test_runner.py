@@ -198,12 +198,15 @@ async def test_a_run_writes_each_trace_and_stops_when_asked(tmp_path: Path) -> N
     assert [t.qid for t in traces] == ["q0", "q1"]
     assert runner.load_traces("run1", tmp_path) == traces
     assert [a.qid for a in runner.load_answers("run1", tmp_path)] == ["q0", "q1"]
-    # going on with the stopped run: its done questions are skipped and kept
+    # a stop cut q2 off after its answer line: on going on, that line goes, and q2 runs once
+    with (tmp_path / "run1" / "answers.jsonl").open("a", encoding="utf-8") as handle:
+        handle.write('{"qid": "q2", "request_id": "r", "decision": "declined"}\n')
     more = await runner.run_set(
         questions, fake_answer(plan), run_id="run1", folder=tmp_path / "run1", done=traces
     )
     assert [t.qid for t in more] == ["q0", "q1", "q2"]
     assert [t.qid for t in runner.load_traces("run1", tmp_path)] == ["q0", "q1", "q2"]
+    assert [a.qid for a in runner.load_answers("run1", tmp_path)] == ["q0", "q1", "q2"]
 
 
 def test_the_arms_config_enables_are_missing_when_not_wired() -> None:

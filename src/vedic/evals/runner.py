@@ -347,9 +347,15 @@ async def run_set(
     its text, for the judge) is written as soon as it is done. `should_stop` is asked before
     each question with the traces of this call so far, so a run stops before the question
     that could take it past its ceiling, counting only its own calls. With `done`, a stopped
-    run goes on: its questions are skipped and the new ones are added to its files."""
+    run goes on: its questions are skipped and the new ones are added to its files.
+
+    The answer line is written before the trace line, so every trace has its answer. On going
+    on, both files are first cut back to exactly the done questions: a question that a stop
+    cut off mid-flight left no trace, and it runs again without a second answer line."""
     folder.mkdir(parents=True, exist_ok=True)
     skip = {trace.qid for trace in done}
+    if done:
+        _keep_only(folder, done)
     traces: list[Trace] = []
     how = "a" if done else "w"
     with (
@@ -362,12 +368,29 @@ async def run_set(
             if should_stop is not None and should_stop(traces):
                 break
             outcome = await run_question(question, answer, run_id)
-            trace_file.write(outcome.trace.model_dump_json() + "\n")
             answer_file.write(outcome.answered.model_dump_json() + "\n")
-            trace_file.flush()
             answer_file.flush()
+            trace_file.write(outcome.trace.model_dump_json() + "\n")
+            trace_file.flush()
             traces.append(outcome.trace)
     return [*done, *traces]
+
+
+def _keep_only(folder: Path, done: Sequence[Trace]) -> None:
+    """Rewrite a run's two files with the done questions only, each answer once."""
+    keep = {trace.qid for trace in done}
+    answers: dict[str, str] = {}
+    path = folder / "answers.jsonl"
+    if path.is_file():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                qid = Answered.model_validate_json(line).qid
+                if qid in keep:
+                    answers.setdefault(qid, line)
+    lines = [answers[t.qid] for t in done if t.qid in answers]
+    path.write_text("".join(line + "\n" for line in lines), encoding="utf-8")
+    traces = "".join(trace.model_dump_json() + "\n" for trace in done)
+    (folder / "traces.jsonl").write_text(traces, encoding="utf-8")
 
 
 def load_answers(run_id: str, base: Path | None = None) -> list[Answered]:
