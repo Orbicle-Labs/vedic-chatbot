@@ -256,6 +256,11 @@ C and D, beside the lead's tab named Brain.
   - The record never leaves the server, and the `done` and `error` events are unchanged. A writer cut off before its first sentence still ends in a `declined` done with no sentence, so the page shows the same not-found reply.
   - Neither the review API nor `/v1/ops/numbers` returns the new field. The numbers endpoint reads only `record.stage_ms`.
   - **With D, for later:** the numbers page's "share declined" still counts such a cut-off as a decline. If D changes what `/v1/ops/numbers` returns, D tells X before it saves, and X adds the page's side.
+- 30 Nov, **the numbers page's side of D's 455ab95.** `/v1/ops/numbers` now keeps a decline whose writer was cut off out of the share of declines. It counts that answer under the day's `other` and names it `writer_cut_off` among the decisions.
+  - **Texts:** `code.writer_cut_off` is "cut off while writing", and in Hindi "लिखते समय कट गया" (not yet checked by a person, like the other Hindi texts).
+  - **The day's `other` needs nothing on the page:** the per-day table shows questions, cost and the share declined, and never `other`. The tile and that column use `declined / questions`, so a cut-off now drops out of both.
+  - **The fake** splits its `other` the same way, so `npm run fake` shows the row. One Node test checks the fake's sums. One view test checks that the decisions table names the row in both languages and never shows the raw code.
+  - 95 Node and 41 view tests pass, the build passes, and the repo guard passes (texts.ts holds 1,541 Indic characters, within the 3,000 limit).
 
 #### Decided without the lead
 
