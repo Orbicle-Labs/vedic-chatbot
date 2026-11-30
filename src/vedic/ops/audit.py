@@ -219,7 +219,7 @@ def record_question(
         write_ask(request_id, session_id, earlier, record, shown=shown)
     except Exception as error:
         log.error("ask_log_to_file", request_id=request_id, error=type(error).__name__)
-        asklog.append(request_id, session_id, record, earlier=earlier)
+        asklog.append(request_id, session_id, record, earlier=earlier, versions=versions())
 
 
 def load_calls(path: Path | None = None, *, engine: sa.Engine | None = None) -> int:

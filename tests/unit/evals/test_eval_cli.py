@@ -247,7 +247,14 @@ def test_a_run_without_the_support_check_is_marked_and_never_goes_into_the_histo
     )
     assert code == 0, out
     assert switches == [False]
-    assert runner.load_info("r2", tmp_path / "runs").support_check is False
+    left_out = runner.load_info("r2", tmp_path / "runs")
+    assert left_out.support_check is False
+    # Settings left out are recorded as session C's defaults, not as "none named" (D-65).
+    assert (left_out.attribution, left_out.gap_rule, left_out.selector_doubt) == (
+        "check",
+        "any",
+        "decline",
+    )
     code, out = invoke("run", "--set", str(set_file), "--family", "everyone", "--max-usd", "0")
     assert code == 2 and "--family must be one of off, record, mantra" in out
     code, out = invoke(

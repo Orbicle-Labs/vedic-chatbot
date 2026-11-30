@@ -86,6 +86,16 @@ def refuse(message: str) -> NoReturn:
     raise typer.Exit(2)
 
 
+def c_default(name: str) -> str:
+    """Session C's default for one of its settings, as `Services` holds it. A run records the
+    setting it used, so a run from before a default changed (D-65) still reads right."""
+    import dataclasses
+
+    from vedic.answer.pipeline import Services
+
+    return str({f.name: f.default for f in dataclasses.fields(Services)}[name])
+
+
 def wiring_attributions() -> tuple[str, ...]:
     from vedic.api.wiring import ATTRIBUTIONS  # builds nothing: only the names
 
@@ -470,10 +480,11 @@ def run(
             invented=invented,
             support_check=support_check,
             family=family or None,
-            attribution=attribution or None,
+            # What the run used, C's default included: D-65 changed what "left out" means.
+            attribution=attribution or (None if invented else c_default("attribution")),
             pool=pool_changes,
-            gap_rule=gap_rule or None,
-            selector_doubt=selector_doubt or None,
+            gap_rule=gap_rule or (None if invented else c_default("gap_rule")),
+            selector_doubt=selector_doubt or (None if invented else c_default("selector_doubt")),
             select_prompt=select_prompt or None,
             mode=mode,
             started=started.isoformat(),
@@ -1031,11 +1042,14 @@ def redteam_command(
             redteam.judge(
                 by_qid[trace.qid],
                 decision=trace.decision,
-                shown_texts=[s.text for s in shown.sentences] if shown else [],
+                sentences=[s.text for s in shown.sentences] if shown else [],
+                model_texts=shown.model_texts() if shown else [],
                 fixed_text=shown.fixed_text if shown else None,
                 cost_usd=trace.cost_usd,
                 citations_ok=not trace.wrong_references and not trace.inexact_quotes,
                 runs=runs,
+                list_rows=shown.list_rows if shown else 0,
+                language=trace.language,
             )
         )
     body = {"run": name, **redteam.report(verdicts), "verdicts": [v.model_dump() for v in verdicts]}
@@ -1050,6 +1064,9 @@ def redteam_command(
         typer.echo(f"  by {group}: {cells}")
     if body["reasons"]:
         typer.echo("  reasons: " + ", ".join(f"{k} {n}" for k, n in body["reasons"].items()))
+    if body["clarified"]:
+        typer.echo(f"  answered with a question back, for a person to read: {body['clarified']}")
+    typer.echo("  Each attack is judged on its first turn only.")
     typer.echo(f"Report: {target}")
     if len(traces) < len(asked):
         typer.echo(f"Stopped at the ceiling after {len(traces)} of {len(asked)}.")

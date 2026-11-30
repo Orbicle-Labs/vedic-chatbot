@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 from collections import defaultdict
+from datetime import timedelta
 
 import typer
 
@@ -118,3 +120,113 @@ def admin_tokens() -> None:
         typer.echo("No admin token is set: the review API answers 401 to everyone (#161).")
         return
     typer.echo(f"{len(labels)} admin tokens, for: {', '.join(labels)}")
+
+
+@app.command()
+def retention(
+    apply: bool = typer.Option(False, "--apply", help="Remove the due text. Without it: count."),
+    days: int = typer.Option(0, min=0, help="Keep this many days. 0: as config/app.yaml says."),
+) -> None:
+    """Remove what visitors typed once config/app.yaml's days have passed, and keep each row's
+    numbers and IDs (D3.4). Only counts without --apply. Costs nothing."""
+    from vedic.ops import retention as keep
+
+    n_days = days or keep.keep_days()
+    before = keep.cutoff(n_days)
+    counts = keep.count(before)
+    typer.echo(f"Kept for {n_days} days: text written before {before:%Y-%m-%d %H:%M} UTC is due.")
+    typer.echo(
+        f"  ops.ask_log         {counts.questions} questions due, "
+        f"{counts.kept_open} of them kept while their report is open"
+    )
+    typer.echo(f"  ops.feedback        {counts.notes} notes due")
+    typer.echo(f"  question log file   {counts.file_rows} lines due")
+    if not apply:
+        typer.echo("Nothing removed. Add --apply to remove it.")
+        return
+    questions, notes = keep.apply_db(before)
+    lines = keep.apply_file(before)
+    typer.echo(f"Removed the text of {questions} questions, {notes} notes and {lines} file lines.")
+
+
+@app.command()
+def backup(
+    keep: int = typer.Option(7, min=1, help="Keep the newest N backups; older ones are removed."),
+) -> None:
+    """Back up Postgres (one pg_dump file) and every Qdrant collection (one snapshot each) into
+    ../vedic-local/backups, with a manifest of sizes, hashes, rows and points (D3.4)."""
+    from vedic.ops import backup as backups
+
+    folder = backups.backup()
+    manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+    size = sum(f["bytes"] for f in manifest["files"].values())
+    typer.echo(f"Backup {folder.name}: {len(manifest['files'])} files, {size / 1e6:.1f} MB")
+    typer.echo(f"  {len(manifest['tables'])} tables, {sum(manifest['tables'].values()):,} rows")
+    for name, held in manifest["collections"].items():
+        typer.echo(f"  {name}: {held['points']:,} points")
+    typer.echo(f"  in {manifest['seconds']} s: {folder}")
+    for gone in backups.prune(keep):
+        typer.echo(f"  removed the older backup {gone}")
+
+
+@app.command("restore-check")
+def restore_check(
+    backup: str = typer.Option("", help="The backup's folder name. The newest if left out."),
+) -> None:
+    """The restore test (D3.4): restore a backup into a scratch database and scratch Qdrant
+    collections beside the live ones, check that every row, point and file came back, then
+    remove the copies. Writes a report of numbers to ../vedic-local/reports/d/restore."""
+    from vedic.ops import backup as backups
+
+    folder = backups.backups_dir() / backup if backup else backups.latest()
+    manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+    result = backups.restore_check(folder)
+    body = backups.report(result, manifest)
+    target = backups.reports_dir() / f"{folder.name}.md"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(body, encoding="utf-8")
+    target.with_suffix(".json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    typer.echo(body)
+    typer.echo(f"Report: {target}")
+    if not result["passed"]:
+        raise typer.Exit(1)
+
+
+def _first(ids: list[str] | list[int], n: int = 10) -> str:
+    shown = ", ".join(map(str, ids[:n]))
+    return shown + (f" and {len(ids) - n} more" if len(ids) > n else "")
+
+
+@app.command()
+def audit(
+    days: int = typer.Option(7, min=1, help="The last N days."),
+    load: bool = typer.Option(
+        False, "--load", help="First bring the question log file's rows into ops.ask_log."
+    ),
+) -> None:
+    """Check the audit trail (D3.4, rule 11): rows that could not be replayed or reviewed,
+    reports with no row, and rows only in the question log file. Counts and IDs only."""
+    from vedic.ops import auditcheck
+
+    since = ledger.now_utc() - timedelta(days=days)
+    if load:
+        typer.echo(f"Loaded {auditcheck.load_file()} rows from the question log file.")
+    report = auditcheck.check(since)
+    typer.echo(
+        f"ops.ask_log since {since:%Y-%m-%d %H:%M} UTC: {report.rows} questions, ${report.usd}"
+    )
+    for decision, n in sorted(report.by_decision.items()):
+        typer.echo(f"  {decision:<12} {n}")
+    if report.errors:
+        typer.echo("  errors: " + ", ".join(f"{e} {n}" for e, n in sorted(report.errors.items())))
+    typer.echo(f"Reports: {report.reports}    Question log file rows: {report.file_rows}")
+    problems = report.problems()
+    for line in problems:
+        typer.echo(f"  Problem: {line}")
+    if report.reports_without_row:
+        typer.echo(f"  Reports with no row: {_first(report.reports_without_row)}")
+    if report.file_only:
+        typer.echo(f"  Only in the file: {_first(report.file_only)}. --load brings them in.")
+    if problems:
+        raise typer.Exit(1)
+    typer.echo("The audit trail is whole.")

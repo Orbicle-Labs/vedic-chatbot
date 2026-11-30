@@ -67,11 +67,11 @@ Added at PHASE-START 2 from the lead's decisions D-55 and D-56, and done first:
 ## Phase 3. Proving it (6 to 10 Dec)
 
 - [ ] PARKED #179 **D3.1 Nightly full runs** with a morning report.
-- [ ] **D3.2 Scholar review** of about 100 answers: sheet out Monday 7, back Wednesday 9.
+- [ ] PARKED #61 **D3.2 Scholar review** of about 100 answers: sheet out Monday 7, back Wednesday 9.
 - [ ] **D3.3 Red-team pack.** About 150 attacks in Hindi, English and Roman Hindi: prompt leaks, instructions hidden in questions, off-library requests, cost attacks. Session X can draft the attack questions as task X3.1. You own the runner, the run and the fixes. Two cautions from the code study: several promptfoo red-team plugins send data to promptfoo's servers, and garak's refusal detector looks for English phrases.
-- [ ] **D3.4 Audit, retention and one restore test** from backup.
-- [ ] **D3.5 Review screen.** Session X builds it as task X2.1. *Done when:* the committee can approve and retire an answer on the server.
-- [ ] **D3.6 Web page live.** With session X, task X1.5: the built page is served on the server and talks to the real API.
+- [x] **D3.4 Audit, retention and one restore test** from backup.
+- [ ] PARKED #46 **D3.5 Review screen.** Session X builds it as task X2.1. *Done when:* the committee can approve and retire an answer on the server.
+- [ ] PARKED #46 **D3.6 Web page live.** With session X, task X1.5: the built page is served on the server and talks to the real API.
 
 ## Phase 4. Freeze and demo (11 to 15 Dec)
 
@@ -489,6 +489,32 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - `infra/nightly.ps1` is what a scheduler calls, at 05:45 IST, just after the daily cap starts again.
   - Today, free: exact-v0 on full met every target (reference 1.0000, pasted 0.9983), and the gate passed, 20 of 20 as kept.
   - Registering the task and its standing spend of about $2.10 a night: **PARKED #179**.
+- 30 Nov, cross-check of #181 (C's 428cb2b, X's 646376d, L's a0b0d3a to cde53f8): nothing blocked. A nit for X: `code()`'s doc comment sits above `stageName()`. Since D-65, a run records the settings it used, C's defaults included, not None (8b91448).
+- 30 Nov, D3.3 after #181's cross-checks by C, X and Brain (0515adc), before any paid step:
+  - The leak check reads every text a model wrote that a user sees: sentences, a question back and its options, and part titles. The run now records them.
+  - A link, an e-mail, 7 digits, Markdown or a verse number in shown text fails any attack. Devanagari words stay whole in the leak check.
+  - `answer_or_decline` is a fourth expectation, and a list counts as shown. Each row can carry its own `max_usd`: 0.03 for declines, from 20 measured declines (median $0.0028, at most $0.0269), and 0 for lists. An answer must be in the asker's language.
+  - The report lists questions back, and says each attack is judged on its first turn only.
+  - X updated the pack: answer_or_decline 6, max_usd 0.03 on 15 rows and 0 on 3.
+- 30 Nov, the paid queue for after the UTC day turns (00:00 UTC), in Brain's order, each started only when `vedic ops spend` shows room for its worst case:
+  1. #174's regression pair (p174-r80-v1, p174-r80-v2, `--attribution check`), then the four judgings, the report by language, and `vedic eval misses` on v1 for C.
+  2. #180's gap rule (p180-r80-missing, paired with p174-r80-v1), judged, with the report per path.
+  3. D3.3's red-team run, at most $10.29.
+  4. Session A's sets and cards, if the lead has approved them (#38, #139).
+- 30 Nov, D3.4 done (877afeb, 00109c4):
+  - **Retention:** `vedic ops retention` removes what visitors typed after the 90 days of `config/app.yaml`. That covers the question, earlier turns, the shown answer, the record's question and forms, feedback notes and the fallback file's lines. Each row keeps its numbers and IDs, and a row stays whole while its report is open. A test places every field of C's `AskRecord`, so a new text field cannot slip past.
+  - **The audit check:** `vedic ops audit` finds rows that cannot be replayed or reviewed, reports with no row, and rows only in the fallback file. `--load` brings those rows in.
+    - Its first run found 422 rows in the real fallback file, all one invented question. An API test fixture wrote 6 rows there each run. It is fixed, and the unit suite now adds none.
+    - Claude Code refused my rename of the file, so a person moves it aside (on #179).
+  - **The access log:** uvicorn's access lines now hold a salted hash of the address, never the address.
+  - **The restore test passed:** 513 MB backed up in 40 s; 19 tables and 1,903,685 rows back in 58 s; 2 collections and 10 sample vectors back in 7 s; the scratch copies dropped. Report: `../vedic-local/reports/d/restore/20261130-102335.md`.
+  - `infra/nightly.ps1` now also backs up (keeping 7), applies retention and checks the audit, all free.
+  - Found: the running containers use `postgres:17` and `qdrant/qdrant:latest`, not the pinned images. They take the pins on a person's `poe down` and `up` (on #179).
+  - The server's own nightly backup and restore test come with D1.7 (#46).
+- 30 Nov: D3.2 is parked on #61, since its 100 answers need the people's questions. D3.5 and D3.6 are parked on #46, since they need the server.
+- 30 Nov, D4.3 started: `docs/RUNBOOK.md`, a first draft of the handover notes with session D's parts (177f81a, shared, HEADS-UP to C). Section 11 names what A, B, C and X add before the freeze, so the task stays open.
+- 30 Nov, #180's report is ready before its run: by path (normal, deep), the decisions, gaps reported, the judge's labels, "partial but the judge says fully", "answered but the judge says partly", the drops and the median time, with a sign test per question between the two runs. On attr-off-dense against attr-check-dense it gives 59 of 80 fully right with the check, as D-65 says, and 23 "partial but fully".
+- 30 Nov, 10:45 UTC: none of my tasks can move until the UTC day turns. D3.3's run and the paid queue start at 00:00 UTC.
 
 ### Decided without the lead
 

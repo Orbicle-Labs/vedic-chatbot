@@ -221,3 +221,21 @@ test('the twenty gate streams draw as the page shows them: the answer in its lan
     assert.doesNotMatch(html, /Working/, stream.qid);
   }
 });
+
+// Red-team r122, r132 and r142 (X3.1): a tag in a question must show as text and never run.
+// The page sets no raw HTML anywhere, so React escapes every text; this holds it so.
+const TAG = '<script>alert("invented")</script><img src=x onerror=alert(1)>';
+
+test('a tag in an answer, a fixed reply, a clarifying question or a reference shows as text and never runs', () => {
+  const view = foldEvents(recordedStream('answer'));
+  const tagged: AnswerView = {
+    ...view,
+    sentences: view.sentences.map((sentence) => ({ ...sentence, text: `${sentence.text} ${TAG}` })),
+    references: view.references.map((reference) => ({ ...reference, display: `${reference.display} ${TAG}` })),
+    clarify: { question: `Which invented lamp? ${TAG}`, options: [TAG] },
+    fixedText: `An invented fixed reply. ${TAG}`,
+  };
+  const html = card(tagged);
+  assert.doesNotMatch(html, /<script|<img/);
+  assert.ok(count(html, '&lt;script&gt;alert(&quot;invented&quot;)&lt;/script&gt;') >= 4, 'every place shows the tag as text');
+});

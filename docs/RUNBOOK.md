@@ -1,0 +1,136 @@
+# Runbook
+
+How to run the chatbot day to day, and what to do when something goes wrong. This is the handover note (task D4.3). It is a first draft from session D, written on 30 November. Sessions A, B, C and X add their parts before the freeze.
+
+Every command runs from the repo folder. A command that can spend money (`vedic gen`, `vedic embed`, `vedic eval`) prints its estimate first and runs only with `--max-usd`. Run it with `--max-usd 0` first to see the estimate.
+
+## 1. Where things run
+
+| What | Where now | Where after the server exists (#46) |
+|---|---|---|
+| Postgres and Qdrant | Docker on the Answer laptop (`infra/docker-compose.yml`) | Docker on the server |
+| The API | `uv run poe api`, port 8000 | Behind Caddy, HTTPS |
+| Data, backups, reports | `../vedic-local` | The same folder on the server |
+| Keys | `../vedic-secrets/.env`, never opened by a tool or printed | The same, on the server |
+
+The keys the app reads are `VEDIC_ANTHROPIC_API_KEY`, `VEDIC_GEMINI_API_KEY` and `VEDIC_ADMIN_TOKENS`. Only a person edits that file.
+
+## 2. Start and stop
+
+1. Start Postgres and Qdrant: `uv run poe up`. It waits until both are healthy.
+2. Apply new database migrations after an update: `uv run poe migrate`.
+3. Check the machine: `uv run poe doctor`. It prints no secret.
+4. Start the API with the live pipeline: set `VEDIC_API_SCOPE` to `mini` or `full`, then run `uv run poe api`. Without the variable, `/v1/ask` answers 501.
+5. Stop Postgres and Qdrant: `uv run poe down`. Only a person runs this. The data stays in the Docker volumes.
+
+## 3. Every day
+
+**Spend.** `uv run vedic ops spend` shows today's model spend (UTC day) against the daily cap. The cap is 40 US dollars, in `config/app.yaml`. The gateway refuses any paid call beyond it.
+
+**When the cap is reached:**
+- A question whose text exactly matches an approved answer still gets that answer, at no cost (D-62).
+- Every other question gets a fixed reply chosen by code, with no model call.
+- The cap starts again at 00:00 UTC (05:30 India time).
+- Never raise the cap to get past a busy day. The lead decides the cap.
+
+**The operating mode.** `uv run vedic ops mode` shows it, and `uv run vedic ops mode --set <mode>` changes it. The API takes the change within a few seconds.
+
+| Mode | What visitors get | When to use it |
+|---|---|---|
+| `normal` | Answers from the library, with references | Always, unless something below applies |
+| `approved_only` | Only the committee's approved answers | A model gives wrong answers and the cause is not yet found |
+| `passages_only` | The library's passages for the question, no written answer | The writing model is down or too slow |
+| `off` | A fixed message, HTTP 503 | The service must stop answering at once |
+
+## 4. Every night
+
+One scheduled task runs `infra/nightly.ps1` at 05:45 India time (00:15 UTC), just after the daily cap starts again. Registering it is with the lead on #179. It does five things:
+
+1. **Backup:** Postgres and every Qdrant collection, into `../vedic-local/backups/<stamp>`, keeping the newest 7.
+2. **Retention:** removes what visitors typed once 90 days have passed (`logging.keep_question_text_days` in `config/app.yaml`).
+3. **The audit check:** looks for gaps in the question log.
+4. **The test runs:** the `smoke` set on the mini library (about 2.10 US dollars, the only paid step), the exact-answer set on the full library, and the CI gate's replay.
+5. **The morning report:** `../vedic-local/reports/d/nightly/<date>.md`. The script's own output is in `<date>.log` beside it.
+
+**Each morning, read the report's first section, "Needs a look".** "Nothing: a quiet night." means all is well. Otherwise:
+
+| It says | What to do |
+|---|---|
+| A step failed (`smoke: ...`, `exact-v0: ...`, `the gate: ...`) | Read `<date>.log`. If Postgres or Qdrant was down, start them (section 2) and run the night again by hand: `uv run vedic eval nightly --max-usd 2.5` |
+| `the gate: N outcomes changed or broke` | A prompt or the pipeline changed. Session D records the gate again (section 8) |
+| `exact-v0 <kind>: ... below its target` | Session B's search or session A's tables changed. Tell them, with the report's file name |
+| `smoke wrong_references` or `inexact_quotes` above 0 | Serious: a reference or a quote failed the code's checks. Consider `approved_only` and tell session C |
+| `smoke <measure>: down from ... to ...` | A real drop since the night before. Compare the `git` lines in the report's notes to find the change |
+
+## 5. Backups and the restore test
+
+- Make a backup by hand: `uv run vedic ops backup`. It holds library text, so it stays in `../vedic-local` and never goes into Git.
+- Test a backup: `uv run vedic ops restore-check` (the newest) or `--backup <stamp>`.
+  - It restores the backup into a scratch database and scratch Qdrant collections beside the live ones. Then it checks every file's hash, every table's rows, every collection's points and a few vectors, and drops the copies.
+  - The report goes to `../vedic-local/reports/d/restore/`.
+  - The first test passed on 30 November: 513 MB, 19 tables and 1,903,685 rows back in about 2 minutes.
+- Run the restore test after every change to the database's shape, and once a week.
+- **A real restore over the live data has not been rehearsed yet.** Do not try one without session D. The steps will be written and rehearsed on the server (#46).
+
+## 6. Privacy
+
+- Visitors' addresses are never stored or logged. The rate limits and the API's access log keep only a salted hash, and the salt is new each time the process starts.
+- What a visitor typed is kept for 90 days, then removed by the nightly retention step. Each row keeps its numbers and IDs.
+  - A question whose report is still open keeps its text until a reviewer handles it.
+  - An approved answer keeps its own copy of the question, because the committee chose to keep it.
+- Run it by hand: `uv run vedic ops retention` counts what is due. `--apply` removes it.
+
+## 7. The audit trail
+
+Every question writes one row to `ops.ask_log`, with enough to replay it. If the database cannot take the row, the API writes it to `../vedic-local/work/ops/ask_log.jsonl` instead, so no row is lost.
+
+- `uv run vedic ops audit --days 7` lists what would make a question impossible to replay or review, with counts and IDs only:
+  - rows without a record or versions;
+  - answers stored without the text as shown;
+  - reports about a question with no row;
+  - rows that are only in the file.
+- After the database was down, bring the file's rows in: `uv run vedic ops audit --load`.
+
+## 8. The committee's review
+
+- Each reviewer has a token in `VEDIC_ADMIN_TOKENS` in the keys file, as `label:token` pairs separated by commas. Only a person edits it (#161). `uv run vedic ops admin-tokens` shows how many tokens there are and their labels, never a token.
+- The review screen calls `/v1/review/...` with the token. A reviewer approves or retires a reported answer there. Every decision goes into `qa.review_log` with the reviewer's label.
+- Ten wrong tokens from one address in ten minutes get HTTP 429.
+- The committee's own guide is `docs/COMMITTEE_GUIDE.md`.
+
+## 9. Test runs (session D)
+
+| Command | What it does | Cost |
+|---|---|---|
+| `vedic eval run --set smoke` | 30 questions through the live pipeline, with the measures | about 2.10 |
+| `vedic eval run --set regression360 --limit 80` | The 80 Hindi regression questions | about 5.60 |
+| `vedic eval judge --run <id>` | The judge marks a run's answers, on the batch API | about 3.60 for 80 |
+| `vedic eval compare --base <id> --new <id>` | Two runs, question by question, with a sign test | free |
+| `vedic eval misses --run <id>` | Each miss labelled by the stage that lost it | free |
+| `vedic eval exact` | The exact-answer set through code only | free |
+| `vedic eval gate` | The CI gate: 20 invented questions replayed | free |
+| `vedic eval gate --record` | Ask the real models again after a prompt changed | about 0.60 |
+| `vedic eval redteam` | About 150 attacks through the live pipeline | about 10 |
+| `vedic eval nightly` | The night's runs and report, as in section 4 | about 2.10 |
+
+Each paid command is written alone on its line, with its ceiling: `uv run vedic eval run --set smoke --max-usd 2.2`. In a phase, the budget gate (`uv run poe budget`) must have room for it. The runs and their reports are in `../vedic-local/reports/d/`.
+
+## 10. When something fails
+
+| What failed | What the service does | What to do |
+|---|---|---|
+| Postgres is down | Questions are answered; audit rows go to the fallback file | Start it (section 2), then `uv run vedic ops audit --load` |
+| Qdrant is down | The API starts without the dense (meaning) search arm and logs `dense_unavailable` | Start Qdrant (section 2), then restart the API. The nightly report shows the arms that were wired |
+| A model provider fails or is slow | The safe error reply; the log holds the error's kind and the request ID | Wait, or set `passages_only` (section 3) |
+| The daily cap is reached | Approved answers on an exact match, otherwise the fixed reply | Nothing until 00:00 UTC (section 3) |
+| A key stops working | Every paid call fails | A person checks the key and its account; never paste a key into a message or an issue |
+| The gate fails in CI after a prompt change | The pull request is red | Session D records the gate again (section 9) |
+
+`docs/ARCHITECTURE.md` section 13 has the full list.
+
+## 11. Parts other sessions add
+
+- **Session A:** rebuilding the library from the Excel files, and the sets, cards and topics.
+- **Session B:** rebuilding the indexes and the embeddings.
+- **Session C:** the pipeline's settings (`attribution`, `gap_rule`, `selector_doubt`), and asking one question with `vedic answer`.
+- **Session X:** building and serving the web page, and the review screen.

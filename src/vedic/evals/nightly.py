@@ -163,4 +163,8 @@ def run_notes(base: RunInfo, new: RunInfo) -> list[str]:
         notes.append("the settings changed between the two nights (config_sha)")
     if base.arms != new.arms:
         notes.append(f"the arms changed: {base.arms} then {new.arms}")
+    for name in ("attribution", "gap_rule", "selector_doubt", "select_prompt"):
+        before, after = getattr(base, name), getattr(new, name)
+        if before != after:
+            notes.append(f"session C's or B's {name} changed: {before} then {after}")
     return notes
