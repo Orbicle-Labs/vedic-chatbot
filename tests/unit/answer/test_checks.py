@@ -211,6 +211,14 @@ BOOK = {"p1": PASSAGE, "p2": OTHER_WORK, "p3": OTHER_MANTRA}
         ("कल्पित टीकाकार के अनुसार वे दीपक जलाते हैं।", OTHER_WORK, False),  # names a view
         ("दीपक सदा जलता है और सब लोग उसे देखते हैं, वे कहते हैं।", OTHER_WORK, False),  # late
         ("दीपक के सन्दर्भ में वेदों का मत है।", OTHER_WORK, False),  # "वेदों" is not "वे"
+        # A person or a work pointed at: the same work on another mantra is the same source.
+        ("वे आगे कहते हैं कि दीपक जलता है।", OTHER_MANTRA, False),
+        ("इसी अनुवाद के दूसरे अंश में दीपक जलता है।", OTHER_MANTRA, False),
+        ("This commentary goes on: the lamp burns.", OTHER_MANTRA, False),
+        ("दीपक के सन्दर्भ में वे कहते हैं कि वह जलता है।", OTHER_MANTRA, False),
+        ("इसी अनुवाद के दूसरे अंश में दीपक जलता है।", OTHER_WORK, True),  # another work
+        # A place pointed at: the same work on another mantra is another place.
+        ("There it says the lamp burns.", OTHER_MANTRA, True),
     ],
 )
 def test_a_sentence_pointing_back_to_another_source_is_caught(

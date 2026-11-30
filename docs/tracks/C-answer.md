@@ -558,3 +558,18 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
 - **The approved match survives a failing store:** `find_approved` gives no match when `nearest` raises, as `find_exact` already did. Test added.
 - **B's refinements are synced (#167):** a test checks that the text C prepares is exactly the typed form that search looks up, also when spacing is cleaned. So `dense_not_prepared` cannot fire for that reason.
 - **C's Qdrant fallback in `build_services` stays.** B's own catch still waits (its note in `search/build.py`), so C's is the one that fires today.
+- **C4.2, the attribution check made narrower where it was too strict.**
+  - In D's runs with the check off (`attr-off-dense`, `attr-off`), 41 and 43 shown sentences point back while citing another source than the sentence before.
+  - 7 and 4 of them point at a person or a work ("he says", "this translation") and go on with the same work on another mantra. Their attribution is right, but the check dropped them.
+  - **Built:** a word that points at a person or a work now needs only the same work. A word that points at a place ("there", "in the same context") still needs the same work on the same mantra. Tests for both.
+- **q1038 and seven more questions with source and attribution drops, run again live** (about 15 cents, read on this laptop only):
+  - **What the uncited sentences are:**
+    - the question restated;
+    - a gap said in words ("the passages do not say ...");
+    - a gloss or a closing summary ("thus, according to A ..., whereas B ...").
+    - Dropping them is right: the gap is the partial decision's to show.
+  - **Once, in one of three runs of q1038, a cascade:**
+    - The writer introduced a commentator in an uncited sentence ("B's commentary gives another meaning."), which was dropped.
+    - Its cited follow-up began "according to him", so read after the sentence still shown, it gave the view to the wrong commentator, and the check dropped it too.
+    - The prompt's "Where the commentators differ, say so" invites such a sentence. A prompt version that says to name the commentator in the cited sentence itself is the fix, if D's numbers show the cascade is common. **Not built.**
+  - **q1038's support drops:** a sentence that contrasts its commentator with the others ("it is not taken as a prayer here, but ...") was marked `partly`. The cited passage does not make the contrast, so the support check is right.
