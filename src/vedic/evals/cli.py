@@ -922,6 +922,10 @@ async def _support_verdict(sentence: Sentence, titles: Mapping[str, str]) -> Sup
 
 
 GATE_USD_PER_QUESTION = 0.03  # a recorded question: understand, select, write, support checks
+# A recorded deep case at its token limits (config/models.yaml): understand, the plan (Sonnet,
+# 700 out), the writer (Sonnet, 3,000 out), the Opus check (3,000 out) and a gap round of one
+# more writer and check. The invented library keeps each input near 1,500 tokens.
+GATE_USD_PER_DEEP = 0.21
 
 
 @app.command("gate")
@@ -934,20 +938,56 @@ def gate_command(
     update: Annotated[
         bool, typer.Option(help="Keep the replayed outcomes as the new expected ones.")
     ] = False,
+    only: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--only",
+            help="With --record: record only this case, such as a new one (repeatable). Its "
+            "recordings are added and every kept one stays as it is.",
+        ),
+    ] = None,
 ) -> None:
-    """The CI gate (D2.3): twenty invented questions through session C's pipeline, replayed from
-    tests/fixtures/gate with no paid call, and compared with the kept outcomes. --record asks
-    the real models once (about half a US dollar) after a prompt changed."""
+    """The CI gate (D2.3): twenty invented questions through session C's pipeline, and the deep
+    cases kept so far through its deep path, replayed from tests/fixtures/gate with no paid
+    call and compared with the kept outcomes. --record asks the real models once (about a US
+    dollar) after a prompt changed; --record --only records a new case alone."""
     import os
 
     from vedic.evals import gate
     from vedic.llm.recording import MODE_ENV, RECORDINGS_ENV
 
-    n = len(gate.QUESTIONS)
-    estimate = cents_up(n * GATE_USD_PER_QUESTION) if record else 0.0
+    if only and not record:
+        typer.echo("--only goes with --record: it names the cases to record alone.")
+        raise typer.Exit(2)
+    if only:
+        try:
+            normal, deep = gate.chosen(only)
+        except ValueError as error:
+            typer.echo(f"--only: {error}.")
+            raise typer.Exit(2) from error
+    else:
+        normal, deep = list(gate.QUESTIONS), list(gate.kept_deep())
+    n = len(normal) + len(deep)
+    usd = len(normal) * GATE_USD_PER_QUESTION + len(deep) * GATE_USD_PER_DEEP
+    estimate = cents_up(usd) if record else 0.0
+    tokens = len(normal) * 8_000 + len(deep) * 16_000 if record else 0
     how = "the real models, kept as recordings" if record else "replayed, no model call"
-    _estimate(n, n * 8_000 if record else 0, estimate, how)
+    _estimate(n, tokens, estimate, how)
     approve(estimate, max_usd, cannot_spend=not record)
+    if only:
+        done = gate.record_only(only)
+        for line in done.trouble:
+            typer.echo(f"  {line}")
+        if done.trouble:
+            typer.echo(
+                "Kept nothing: every recording and outcome in tests/fixtures/gate is as it was."
+            )
+            raise typer.Exit(1)
+        typer.echo(
+            f"Added {len(done.added)} recordings and kept {len(done.outcomes)} outcomes; "
+            "every case not named replays as kept."
+        )
+        return
     os.environ[MODE_ENV] = "record" if record else "replay"
     os.environ[RECORDINGS_ENV] = str(gate.RECORDINGS)
     outcomes = asyncio.run(gate.run_gate())
@@ -970,7 +1010,7 @@ def gate_command(
     if changed or trouble:
         typer.echo(
             f"The gate failed: {len(changed)} outcomes changed, {len(trouble)} problems. If a "
-            "prompt changed, record again: uv run vedic eval gate --record --max-usd 1"
+            "prompt changed, record again: uv run vedic eval gate --record --max-usd 1.1"
         )
         raise typer.Exit(1)
     typer.echo(f"The gate passed: {len(outcomes)} questions replayed, every outcome as kept.")

@@ -3,7 +3,10 @@ tests/fixtures/gate with no paid call. A changed outcome fails it; see vedic.eva
 
 from __future__ import annotations
 
+import os
+from collections.abc import AsyncIterator, Sequence
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -18,12 +21,13 @@ async def test_the_gate_replays_twenty_questions_as_kept(
     monkeypatch.setenv(RECORDINGS_ENV, str(gate.RECORDINGS))
     monkeypatch.setenv("VEDIC_LLM_LEDGER", str(tmp_path / "llm_calls.jsonl"))
     outcomes = await gate.run_gate()
-    assert len(outcomes) == len(gate.QUESTIONS) == 20
+    assert len(gate.QUESTIONS) == 20
+    assert len(outcomes) == 20 + len(gate.kept_deep())
     assert gate.problems(outcomes) == []
     changed = gate.differences(gate.load_expected(), outcomes)
     assert changed == [], (
         "An outcome changed. If a prompt changed, record again: "
-        "uv run vedic eval gate --record --max-usd 1"
+        "uv run vedic eval gate --record --max-usd 1.1"
     )
 
 
@@ -54,3 +58,202 @@ def test_a_sentence_shown_without_its_support_check_fails_the_gate() -> None:
     assert gate.problems([unchecked]) == ["g99: 1 shown sentences were not support-checked"]
     kept = unchecked.model_copy(update={"not_checked": 0, "support": {"supported": 1}})
     assert gate.differences([kept], [unchecked]) == ["g99: support, not_checked changed"]
+
+
+# The deep cases (#207): C's deep path, which the twenty never reach.
+
+
+def test_the_twentys_kept_rows_are_written_back_byte_for_byte(tmp_path: Path) -> None:
+    # The deep field is left out of a row off the deep path, so the kept rows never change.
+    path = gate.write_expected(gate.load_expected(), tmp_path / "expected.json")
+    assert path.read_bytes() == gate.EXPECTED.read_bytes()
+
+
+def test_only_the_deep_cases_get_a_library_and_the_gates_own_deep_settings() -> None:
+    from vedic.answer.collect import DeepSettings
+
+    twenty = gate.services()
+    assert twenty.deep is None and twenty.library is None  # their requests stay as recorded
+    deep = gate.deep_services()
+    assert isinstance(deep.library, gate.InventedLibrary)
+    assert deep.deep is not None
+    assert (deep.deep.max_mantras, deep.deep.time_limit_s) == (2, 600.0)
+    # the service's own deep settings come from config/pipeline.yaml, untouched by the gate
+    assert DeepSettings.from_pipeline().time_limit_s == 40.0
+
+
+def test_the_deep_cases_use_new_wording_and_one_is_sent_by_the_detailed_button() -> None:
+    twenty = {question for _, question in gate.QUESTIONS}
+    qids = [qid for qid, _ in gate.QUESTIONS] + [qid for qid, _, _ in gate.DEEP_QUESTIONS]
+    assert len(qids) == len(set(qids))
+    assert all(question not in twenty for _, question, _ in gate.DEEP_QUESTIONS)
+    assert [detailed for _, _, detailed in gate.DEEP_QUESTIONS] == [False, True]
+
+
+def test_the_invented_library_gives_a_mantras_commentaries_in_work_and_record_order() -> None:
+    library = gate.InventedLibrary()
+    read = library.passages_of(["rig/90/2/1", "rig/90/1/1"])
+    assert [p.passage_id for p in read] == ["g-p05", "g-p06", "g-p01", "g-p02"]
+    assert [w.work_id for w in library.works_of("rig/90/3/1")] == ["w-river"]
+    assert library.passages_of(["rig/1/1/1"]) == []
+
+
+async def test_the_twenty_and_the_deep_cases_run_with_their_own_services(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from vedic.answer.pipeline import AskRecord, Event
+    from vedic.contracts.models import StageEvent
+
+    seen: list[tuple[str, bool, bool]] = []
+
+    async def events(
+        question: str, request_id: str, svc: Any, *, detailed: bool = False
+    ) -> AsyncIterator[Event]:
+        seen.append((request_id, detailed, svc.deep is not None))
+        record = AskRecord(request_id=request_id, question=question)
+        if detailed:
+            stage = StageEvent(request_id=request_id, stage="gap", status="start")
+            yield Event(kind="stage", stage=stage)
+            record = record.model_copy(
+                update={
+                    "deep_parts": 3,
+                    "deep_mantras": ("rig/90/1/1", "rig/90/3/1"),
+                    "gap_reported": True,
+                }
+            )
+        yield Event(kind="done", record=record)
+
+    monkeypatch.setattr(gate, "_events", events)
+    out = await gate.run_gate(gate.QUESTIONS[:1], gate.DEEP_QUESTIONS)
+    assert seen == [
+        ("gate-g01", False, False),
+        ("gate-g21", False, True),
+        ("gate-g22", True, True),
+    ]
+    assert out[0].deep is None and out[1].deep is None  # g21 here never reached the deep path
+    assert out[2].deep == gate.DeepOutcome(
+        parts=3, mantras=("rig/90/1/1", "rig/90/3/1"), gap_round=True, gap_reported=True
+    )
+
+
+def _outcome(qid: str, **fields: Any) -> gate.Outcome:
+    base: dict[str, Any] = {
+        "qid": qid,
+        "decision": "answered",
+        "route": "theme",
+        "sentences": 2,
+        "references": ("rig/90/1/1|w-fire",),
+        "wrong_references": 0,
+        "inexact_quotes": 0,
+    }
+    return gate.Outcome.model_validate(base | fields)
+
+
+def test_a_deep_row_keeps_its_deep_fields_and_a_change_in_them_fails_the_gate(
+    tmp_path: Path,
+) -> None:
+    deep = gate.DeepOutcome(parts=3, mantras=("rig/90/1/1",), gap_round=True, gap_reported=False)
+    rows = [_outcome("g01", route="specific"), _outcome("g21", deep=deep)]
+    path = gate.write_expected(rows, tmp_path / "expected.json")
+    assert path.read_text(encoding="utf-8").count('"deep"') == 1
+    assert gate.load_expected(path) == rows
+    partial = rows[1].model_copy(update={"deep": deep.model_copy(update={"gap_reported": True})})
+    assert gate.differences(rows, [rows[0], partial]) == ["g21: deep changed"]
+
+
+def test_a_deep_case_joins_the_gate_once_its_outcome_is_kept(tmp_path: Path) -> None:
+    path = tmp_path / "expected.json"
+    assert gate.kept_deep(path) == ()
+    gate.write_expected([_outcome("g01"), _outcome("g22")], path)
+    assert gate.kept_deep(path) == (gate.DEEP_QUESTIONS[1],)
+
+
+def test_naming_a_case_the_gate_lacks_is_an_error() -> None:
+    assert gate.chosen(["g22", "g02"]) == ([gate.QUESTIONS[1]], [gate.DEEP_QUESTIONS[1]])
+    with pytest.raises(ValueError, match="g99"):
+        gate.chosen(["g99"])
+
+
+def test_new_recordings_are_added_and_a_kept_one_is_never_replaced(tmp_path: Path) -> None:
+    fresh, kept = tmp_path / "fresh", tmp_path / "kept"
+    fresh.mkdir()
+    kept.mkdir()
+    (kept / "same.json").write_text("{}\n", encoding="utf-8")
+    (kept / "other.json").write_text('{"text": "kept"}\n', encoding="utf-8")
+    (fresh / "same.json").write_text("{}\n", encoding="utf-8")
+    (fresh / "other.json").write_text('{"text": "new"}\n', encoding="utf-8")
+    (fresh / "new.json").write_text('{"text": "new"}\n', encoding="utf-8")
+    added, refused = gate.adopt(fresh, kept)
+    assert (added, refused) == (["new.json"], ["other.json"])
+    assert (kept / "other.json").read_text(encoding="utf-8") == '{"text": "kept"}\n'
+
+
+def _fake_gate(
+    monkeypatch: pytest.MonkeyPatch, *, recorded: str, replayed: dict[str, gate.Outcome]
+) -> None:
+    """run_gate as the gateway's mode makes it: in record mode, one recording named `recorded`
+    in the mode's folder and the named cases' outcomes; in replay, `replayed` by qid."""
+
+    async def run_gate(
+        questions: Sequence[tuple[str, str]],
+        deep_questions: Sequence[gate.DeepCase] | None = None,
+    ) -> list[gate.Outcome]:
+        qids = [q[0] for q in questions] + [q[0] for q in deep_questions or ()]
+        if os.environ[MODE_ENV] == "record":
+            folder = Path(os.environ[RECORDINGS_ENV])
+            (folder / recorded).write_text('{"text": "new"}\n', encoding="utf-8")
+            return [_outcome(qid) for qid in qids]
+        return [replayed[qid] for qid in qids]
+
+    monkeypatch.setattr(gate, "run_gate", run_gate)
+
+
+def _kept_gate(tmp_path: Path) -> tuple[Path, Path, dict[str, gate.Outcome]]:
+    recordings, expected = tmp_path / "recordings", tmp_path / "expected.json"
+    recordings.mkdir()
+    (recordings / "kept.json").write_text('{"text": "kept"}\n', encoding="utf-8")
+    twenty = {qid: _outcome(qid, route="specific") for qid, _ in gate.QUESTIONS}
+    gate.write_expected(list(twenty.values()), expected)
+    return recordings, expected, twenty
+
+
+def test_recording_a_new_case_alone_adds_it_and_keeps_every_kept_row(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    recordings, expected, twenty = _kept_gate(tmp_path)
+    before = expected.read_text(encoding="utf-8")
+    _fake_gate(monkeypatch, recorded="new.json", replayed=twenty | {"g21": _outcome("g21")})
+    done = gate.record_only(["g21"], recordings=recordings, expected=expected)
+    assert done.trouble == [] and done.added == ["new.json"]
+    assert sorted(p.name for p in recordings.iterdir()) == ["kept.json", "new.json"]
+    after = expected.read_text(encoding="utf-8")
+    assert after.startswith(before.rstrip("\n").removesuffix("]").rstrip())  # the twenty as kept
+    assert gate.kept_deep(expected) == (gate.DEEP_QUESTIONS[0],)
+
+
+@pytest.mark.parametrize(
+    ("recorded", "replayed", "trouble"),
+    [
+        ("kept.json", {}, "kept.json: a kept recording, not replaced"),
+        ("new.json", {"g05": _outcome("g05", decision="declined")}, "not named, g05: "),
+        ("new.json", {"g21": _outcome("g21", sentences=1)}, "replayed, g21: sentences changed"),
+    ],
+)
+def test_recording_a_case_alone_keeps_nothing_when_anything_kept_would_change(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    recorded: str,
+    replayed: dict[str, gate.Outcome],
+    trouble: str,
+) -> None:
+    recordings, expected, twenty = _kept_gate(tmp_path)
+    before = expected.read_bytes()
+    _fake_gate(
+        monkeypatch, recorded=recorded, replayed=twenty | {"g21": _outcome("g21")} | replayed
+    )
+    done = gate.record_only(["g21"], recordings=recordings, expected=expected)
+    assert any(line.startswith(trouble) for line in done.trouble), done.trouble
+    assert done.added == []
+    assert expected.read_bytes() == before
+    assert sorted(p.name for p in recordings.iterdir()) == ["kept.json"]
+    assert (recordings / "kept.json").read_text(encoding="utf-8") == '{"text": "kept"}\n'
