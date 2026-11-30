@@ -533,3 +533,10 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - A first try with a question worded as a test was routed `out_of_scope` by the understand step, so it never reached the approved step. That is right for such a question.
   - **An idea for later, not built:** in normal mode the exact match could run before the understand step's model call, keyed with the reply language by code. A repeated question would then skip that call (about 1.8 s and a Haiku call), and the approved answer would still be the one approved for those exact words.
 
+- **D-64, built: the exact approved match before the understand step's model call** (Brain's decision, written in `docs/DECISIONS.md`; the lead can reverse it).
+  - In normal mode, for a question with no earlier turn, after code's own routes (small talk, a question that is only references, a list), the store's `exact` is read with the typed question's key and code's `reply_language`. No model call, no `retriever.prepare`.
+  - A hit is served as approved. Its record says `approved_by` `exact_before_understand`, no route, no call IDs, and the stage `approved_exact` in place of `understand`.
+  - A miss falls through to the normal path. The exact match after understand runs again only when the model reads another language, so a language miss loses nothing.
+  - Two differences from the later match, each with a test (`tests/unit/answer/test_early_exact.py`): the approved answer is served even where the model would route the question `out_of_scope` or `clarify`, and a language miss falls through and is served after understand.
+  - The reference and list finders are read once per question, shared by the early match and the understand step.
+  - D: nothing in its store changes (ANSWER).
