@@ -608,3 +608,7 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - **C's code-written answers are labelled as declines.** List (D-54) and coverage answers end ANSWERED with no sentences, so `judge.label` gives them `declined_wrong`. Seen: 1 of 80 in two judged regression runs. `misses.stage_of` then puts them under "search", a false lead for C4.2. Until D's fix, a list question marked `declined_wrong` is not a real miss.
   - **An error counts as a right decline,** and the declined line is marked indicative though code sets every label in it.
   - **Smaller:** "not met" with no off-library attack; "met" on zero questions; the report's 95th percentile differs from the runner's; the runs table hides C's settings.
+- **#199 cross-checked** (D's 3dba639): OK. It closes the six #197 points.
+  - **A list or coverage answer is right to leave the judged base:** code wrote it, with no sentence for the rubric, and a list always has at least one row.
+  - **No real answer escapes its label:** `decide` gives answered or partial only with a shown sentence on both paths.
+  - **Open for D's next save:** an error is kept apart in the results report, but `judge.label` still gives an error on an unanswerable question `declined_right`, and `misses.stage_of` has no error stage. q1010 (`Truncated`, 20261129-190838-regression360) shows as a "search" miss. Until D's fix, a miss whose trace has an error is no search or selector miss for C4.2.
