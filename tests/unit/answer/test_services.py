@@ -155,3 +155,33 @@ def test_the_dense_switch_is_read_from_the_pipeline_file() -> None:
     assert services.dense_on({"arms": {"dense_passage": {"enabled": True}}}) is True
     assert services.dense_on({"arms": {"dense_passage": {"enabled": False}}}) is False
     services.dense_on()  # config/pipeline.yaml as it is: the key exists
+
+
+async def test_every_arm_the_pipeline_enables_is_wired_when_its_store_exists(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Holds the #144 fix: session B's real build, with every store present (faked), wires
+    every arm that config/pipeline.yaml enables. A missing client or flag fails this test."""
+    from vedic.core.config import load_config
+    from vedic.search import build as search_build
+
+    class Qdrant:  # a client whose collection exists, for any scope
+        def __init__(self, url: str) -> None:
+            self.url = url
+
+        async def collection_exists(self, alias: str) -> bool:
+            return True
+
+    monkeypatch.setattr(services, "AsyncQdrantClient", Qdrant)
+    monkeypatch.setattr(search_build, "exact_index", lambda scope: object())
+    monkeypatch.setattr(services, "exact_index", lambda scope: object())
+    monkeypatch.setattr(services, "reference_finder", lambda index: lambda text: None)
+    stores = {"deva": object(), "latn": object(), "roman": object()}
+    monkeypatch.setattr(search_build, "load_indexes", lambda root: stores)
+
+    built = await services.build_services("mini")
+    arms = load_config("pipeline")["arms"]
+    enabled = {name for name, spec in arms.items() if spec.get("enabled")}
+    # Strict on purpose: an arm enabled in the file but not wired must fail here, not pass
+    # unseen. If session B enables an arm its build cannot wire yet, this test says so.
+    assert set(built.arms) == enabled

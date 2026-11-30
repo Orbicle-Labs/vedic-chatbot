@@ -72,7 +72,7 @@ Added by `PHASE-START 3` from the tab `Brain`, after the lead's decision on the 
 
 Added by the tab `Brain` after PHASE-DONE 3, inside session C's own files, until the lead decides on more.
 
-- [x] **C4.1 Time to the first sentence on the normal path.** The target is 6 seconds; the live runs gave 8.8 s on the full library and 6.9 s on mini. Measure each stage on about ten single questions, write the numbers in one file in `docs/experiments`, and make the changes the numbers support, each with before and after. Every shown sentence still passes its checks.
+- [ ] **C4.1 Time to the first sentence on the normal path.** The target is 6 seconds; the live runs gave 8.8 s on the full library and 6.9 s on mini. Measure each stage on about ten single questions, write the numbers in one file in `docs/experiments`, and make the changes the numbers support, each with before and after. Every shown sentence still passes its checks.
 - [ ] **C4.2 Fixes from D's judged runs.** The misses that D labels as faults of the answer path, in ranked order, each fix with a test.
 - [ ] **C4.3 The deep path's done line** (theme questions inside 40 seconds) on the theme questions D can run before the scholars' set arrives: a small run, asked of D.
 
@@ -488,4 +488,6 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - Full stays keyword-only until its vectors exist, and B is asked on #144 for weights that hold without the dense arm.
   - 4 tests.
 - **The attribution measure (#116) ran keyword-only.** Its comparison between settings stands, since the pipeline was the same for all three, but its absolute numbers will move with the dense arm.
+- **Held by a test (Brain's ask):** B's real build, with every store present (faked), must wire exactly the arms `config/pipeline.yaml` enables. It is strict on purpose: an enabled arm that is not wired fails the test instead of passing unseen.
+- **C4.1 reopened:** its times were measured keyword-only. The note is in `docs/experiments/first-sentence-time.md`. The ten questions are measured again on mini with the dense arm after D's reruns.
 
