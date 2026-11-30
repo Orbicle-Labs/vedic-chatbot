@@ -175,6 +175,8 @@ class PipelineRetriever:
             per_hit, most = self._settings.twins_per_hit, self._settings.max_twins
             added = 0
             for passage_id in list(pool):
+                if len(pool) >= limit or (most is not None and added >= most):
+                    break  # a limit reached ends the twin step for every later hit too
                 taken = 0
                 for twin in twins.get(passage_id, []):
                     if len(pool) >= limit or (most is not None and added >= most):
@@ -252,7 +254,7 @@ def _optional_int(value: object) -> int | None:
     """A setting that may be left out or null: None, or a whole number of at least 0."""
     if value is None:
         return None
-    if not isinstance(value, int | str):
+    if isinstance(value, bool) or not isinstance(value, int | str):  # YAML `true` is no number
         raise ValueError(f"a pool limit must be a whole number, not {value!r}")
     number = int(value)
     if number < 0:

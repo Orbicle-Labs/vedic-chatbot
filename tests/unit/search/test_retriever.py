@@ -326,3 +326,10 @@ def test_the_caps_are_read_from_the_pipeline_and_a_negative_one_is_refused() -> 
     config["pool"]["max_twins"] = -1
     with pytest.raises(ValueError, match="cannot be negative"):
         RetrieverSettings.from_pipeline(config)
+
+
+def test_a_yaml_boolean_is_not_taken_for_a_pool_limit() -> None:
+    config = load_config("pipeline")
+    config["pool"]["twins_per_hit"] = True  # a typo for 1 must not pass as 1 (A on #131)
+    with pytest.raises(ValueError, match="whole number"):
+        RetrieverSettings.from_pipeline(config)
