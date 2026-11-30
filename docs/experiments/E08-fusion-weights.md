@@ -22,7 +22,7 @@ Mantra recall at 10, same-text mantras count:
 
 The group columns are for the confirming half.
 
-**Choosing among ties.** The five best settings tie on the tuning half (0.913), and every one puts dense at 2. The tie is broken by a rule fixed before looking at the confirming half: the setting that changes the fewest weights from the old ones, and then the confirming half. Two of the tied settings change two weights; of those, keyword 0.25 with Roman unchanged confirms best (0.888, against 0.883).
+**Choosing among ties.** The five best settings tie on the tuning half (0.913), and every one puts dense at 2. The tie is broken by a rule fixed before looking at the confirming half: the setting that changes the fewest weights from the old ones, and then the confirming half. Three of the tied settings change two weights: (2, 0.25, 1, 2), (2, 0.5, 1, 2) and (2, 1, 0.5, 2). Of those, keyword 0.25 with Roman unchanged confirms best: 0.888, against 0.883 and 0.862. Because the confirming half broke that last tie, its 0.888 is the best of three and may be a little high. The scholars' set (B2.10) gives the unbiased number (session A on #141).
 
 Cost and time: about $0.0025 for one embedding of the 360 questions (D ran the test twice, $0.005 in all). The grid itself costs nothing.
 
