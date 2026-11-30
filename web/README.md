@@ -64,3 +64,4 @@ What the server needs:
 | `src/admin` | The admin page: the review screen (X2.1) and the page of numbers (X4.1), on the API agreed with D on #101 |
 | `fake` | The fake API: the recorded streams, `/v1/report`, and the review and numbers endpoints with invented items |
 | `test` | `*.test.ts`, run by Node. `test/view` renders the components through Vite |
+| `test/fixtures` | `gate_streams.json`: session D's twenty gate questions as the page receives them, with the gate's kept outcomes. Made again by `uv run python web/test/fixtures/gate_streams.py` after D records the gate again (no paid call) |

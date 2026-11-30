@@ -28,7 +28,9 @@ const EN: Texts = {
   'ui.more': 'and {count} more',
   'ui.quote': 'Quoted text',
   'ui.list_total': '{count} mantras in all',
+  'ui.list_total.one': '{count} mantra in all',
   'ui.chars_left': '{count} characters left',
+  'ui.chars_left.one': '{count} character left',
   'ui.detailed': 'Detailed answer',
   'ui.detailed_tag': 'detailed answer',
   'ui.report': 'Report this answer',
@@ -47,15 +49,20 @@ const EN: Texts = {
   'stage.understand': 'Understanding the question',
   'stage.search': 'Searching the library',
   'stage.search.done': 'Found {count} passages',
+  'stage.search.done.one': 'Found {count} passage',
   'stage.select': 'Choosing the passages',
   'stage.select.done': 'Chose {count} passages',
+  'stage.select.done.one': 'Chose {count} passage',
   'stage.plan': 'Splitting the question into parts',
   'stage.plan.done': 'Split into {count} parts',
+  'stage.plan.done.one': 'Kept as {count} part',
   'stage.read': 'Reading the commentaries',
   'stage.read.done': 'Read {count} commentaries',
+  'stage.read.done.one': 'Read {count} commentary',
   'stage.write': 'Writing',
   'stage.check': 'Checking',
   'stage.check.done': 'Checked {count} points',
+  'stage.check.done.one': 'Checked {count} point',
   'stage.gap': 'Looking once more',
   'stage.unknown': 'Working',
 
@@ -85,7 +92,9 @@ const HI: Texts = {
   'ui.more': 'और {count} मन्त्र',
   'ui.quote': 'उद्धृत पाठ',
   'ui.list_total': 'कुल {count} मन्त्र',
+  'ui.list_total.one': 'कुल {count} मन्त्र',
   'ui.chars_left': '{count} अक्षर बाकी',
+  'ui.chars_left.one': '{count} अक्षर बाकी',
   'ui.detailed': 'विस्तृत उत्तर',
   'ui.detailed_tag': 'विस्तृत उत्तर',
   'ui.report': 'इस उत्तर की शिकायत करें',
@@ -103,15 +112,20 @@ const HI: Texts = {
   'stage.understand': 'प्रश्न को समझा जा रहा है',
   'stage.search': 'पुस्तकालय में खोज हो रही है',
   'stage.search.done': '{count} अंश मिले',
+  'stage.search.done.one': '{count} अंश मिला',
   'stage.select': 'अंश चुने जा रहे हैं',
   'stage.select.done': '{count} अंश चुने गए',
+  'stage.select.done.one': '{count} अंश चुना गया',
   'stage.plan': 'प्रश्न को भागों में बाँटा जा रहा है',
   'stage.plan.done': '{count} भागों में बाँटा गया',
+  'stage.plan.done.one': '{count} भाग के रूप में रखा गया',
   'stage.read': 'भाष्य पढ़े जा रहे हैं',
   'stage.read.done': '{count} भाष्य पढ़े गए',
+  'stage.read.done.one': '{count} भाष्य पढ़ा गया',
   'stage.write': 'उत्तर लिखा जा रहा है',
   'stage.check': 'जाँच हो रही है',
   'stage.check.done': '{count} बिन्दुओं की जाँच हुई',
+  'stage.check.done.one': '{count} बिन्दु की जाँच हुई',
   'stage.gap': 'एक बार और देखा जा रहा है',
   'stage.unknown': 'काम चल रहा है',
 
@@ -135,10 +149,12 @@ export function hasText(key: string, lang: Lang = 'en'): boolean {
   return key in TEXTS[lang];
 }
 
-/** The text for a key, with {name} filled from `values`. An unknown key shows the generic error. */
+/** The text for a key, with {name} filled from `values`. An unknown key shows the generic error.
+ *  A count of exactly 1 takes the key's `.one` text where there is one: "Found 1 passage". */
 export function t(key: string, values: Values = {}, lang: Lang = 'en'): string {
   const texts = TEXTS[lang];
-  const text = texts[key] ?? texts['error.generic'] ?? key;
+  const one = values['count'] === 1 ? texts[`${key}.one`] : undefined;
+  const text = one ?? texts[key] ?? texts['error.generic'] ?? key;
   return text.replace(/\{(\w+)\}/g, (whole, name: string) => (name in values ? String(values[name]) : whole));
 }
 

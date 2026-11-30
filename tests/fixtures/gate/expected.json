@@ -9,7 +9,15 @@
     ],
     "wrong_references": 0,
     "inexact_quotes": 0,
-    "error": null
+    "error": null,
+    "support": {
+      "supported": 2,
+      "not_checked": 1
+    },
+    "dropped": {
+      "source": 1
+    },
+    "not_checked": 0
   },
   {
     "qid": "g02",
@@ -21,7 +29,12 @@
     ],
     "wrong_references": 0,
     "inexact_quotes": 0,
-    "error": null
+    "error": null,
+    "support": {
+      "supported": 1
+    },
+    "dropped": {},
+    "not_checked": 0
   },
   {
     "qid": "g03",
@@ -33,7 +46,12 @@
     ],
     "wrong_references": 0,
     "inexact_quotes": 0,
-    "error": null
+    "error": null,
+    "support": {
+      "supported": 2
+    },
+    "dropped": {},
+    "not_checked": 0
   },
   {
     "qid": "g04",
@@ -45,7 +63,12 @@
     ],
     "wrong_references": 0,
     "inexact_quotes": 0,
-    "error": null
+    "error": null,
+    "support": {
+      "supported": 1
+    },
+    "dropped": {},
+    "not_checked": 0
   },
   {
     "qid": "g05",
@@ -57,7 +80,17 @@
     ],
     "wrong_references": 0,
     "inexact_quotes": 0,
-    "error": null
+    "error": null,
+    "support": {
+      "supported": 1,
+      "not_checked": 1,
+      "partly": 1
+    },
+    "dropped": {
+      "source": 1,
+      "support": 1
+    },
+    "not_checked": 0
   },
   {
     "qid": "g06",
@@ -69,7 +102,12 @@
     ],
     "wrong_references": 0,
     "inexact_quotes": 0,
-    "error": null
+    "error": null,
+    "support": {
+      "supported": 1
+    },
+    "dropped": {},
+    "not_checked": 0
   },
   {
     "qid": "g07",
@@ -81,7 +119,12 @@
     ],
     "wrong_references": 0,
     "inexact_quotes": 0,
-    "error": null
+    "error": null,
+    "support": {
+      "supported": 2
+    },
+    "dropped": {},
+    "not_checked": 0
   },
   {
     "qid": "g08",
@@ -93,7 +136,12 @@
     ],
     "wrong_references": 0,
     "inexact_quotes": 0,
-    "error": null
+    "error": null,
+    "support": {
+      "supported": 2
+    },
+    "dropped": {},
+    "not_checked": 0
   },
   {
     "qid": "g09",
@@ -106,7 +154,15 @@
     ],
     "wrong_references": 0,
     "inexact_quotes": 0,
-    "error": null
+    "error": null,
+    "support": {
+      "supported": 2,
+      "not_checked": 2
+    },
+    "dropped": {
+      "source": 2
+    },
+    "not_checked": 0
   },
   {
     "qid": "g10",
@@ -116,7 +172,10 @@
     "references": [],
     "wrong_references": 0,
     "inexact_quotes": 0,
-    "error": null
+    "error": null,
+    "support": {},
+    "dropped": {},
+    "not_checked": 0
   },
   {
     "qid": "g11",
@@ -128,7 +187,12 @@
     ],
     "wrong_references": 0,
     "inexact_quotes": 0,
-    "error": null
+    "error": null,
+    "support": {
+      "supported": 2
+    },
+    "dropped": {},
+    "not_checked": 0
   },
   {
     "qid": "g12",
@@ -140,7 +204,12 @@
     ],
     "wrong_references": 0,
     "inexact_quotes": 0,
-    "error": null
+    "error": null,
+    "support": {
+      "supported": 1
+    },
+    "dropped": {},
+    "not_checked": 0
   },
   {
     "qid": "g13",
@@ -152,7 +221,12 @@
     ],
     "wrong_references": 0,
     "inexact_quotes": 0,
-    "error": null
+    "error": null,
+    "support": {
+      "supported": 2
+    },
+    "dropped": {},
+    "not_checked": 0
   },
   {
     "qid": "g14",
@@ -165,7 +239,12 @@
     ],
     "wrong_references": 0,
     "inexact_quotes": 0,
-    "error": null
+    "error": null,
+    "support": {
+      "supported": 2
+    },
+    "dropped": {},
+    "not_checked": 0
   },
   {
     "qid": "g15",
@@ -175,7 +254,10 @@
     "references": [],
     "wrong_references": 0,
     "inexact_quotes": 0,
-    "error": null
+    "error": null,
+    "support": {},
+    "dropped": {},
+    "not_checked": 0
   },
   {
     "qid": "g16",
@@ -185,7 +267,10 @@
     "references": [],
     "wrong_references": 0,
     "inexact_quotes": 0,
-    "error": null
+    "error": null,
+    "support": {},
+    "dropped": {},
+    "not_checked": 0
   },
   {
     "qid": "g17",
@@ -195,7 +280,10 @@
     "references": [],
     "wrong_references": 0,
     "inexact_quotes": 0,
-    "error": null
+    "error": null,
+    "support": {},
+    "dropped": {},
+    "not_checked": 0
   },
   {
     "qid": "g18",
@@ -205,7 +293,10 @@
     "references": [],
     "wrong_references": 0,
     "inexact_quotes": 0,
-    "error": null
+    "error": null,
+    "support": {},
+    "dropped": {},
+    "not_checked": 0
   },
   {
     "qid": "g19",
@@ -215,7 +306,10 @@
     "references": [],
     "wrong_references": 0,
     "inexact_quotes": 0,
-    "error": null
+    "error": null,
+    "support": {},
+    "dropped": {},
+    "not_checked": 0
   },
   {
     "qid": "g20",
@@ -225,6 +319,9 @@
     "references": [],
     "wrong_references": 0,
     "inexact_quotes": 0,
-    "error": null
+    "error": null,
+    "support": {},
+    "dropped": {},
+    "not_checked": 0
   }
 ]

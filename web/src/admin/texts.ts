@@ -22,6 +22,7 @@ const EN: Record<string, string> = {
   'admin.more': 'Load more',
   'admin.loading': 'Loading',
   'admin.reports_count': '{count} reports',
+  'admin.reports_count.one': '{count} report',
   'admin.no_answer': 'asked before answers were kept',
   'admin.pick': 'Choose an item to read it with its sources.',
   'admin.back': 'Back to the list',
@@ -110,6 +111,7 @@ const HI: Record<string, string> = {
   'admin.more': 'और दिखाएँ',
   'admin.loading': 'लोड हो रहा है',
   'admin.reports_count': '{count} शिकायतें',
+  'admin.reports_count.one': '{count} शिकायत',
   'admin.no_answer': 'उत्तर सहेजे जाने से पहले पूछा गया',
   'admin.pick': 'किसी उत्तर को उसके स्रोतों सहित पढ़ने के लिए चुनें।',
   'admin.back': 'सूची पर लौटें',
@@ -185,9 +187,11 @@ export function adminKeys(lang: Lang): string[] {
   return Object.keys(TEXTS[lang]);
 }
 
+/** As the chat page's `t`: a count of exactly 1 takes the key's `.one` text: "1 report". */
 export function at(key: string, values: Record<string, string | number> = {}, lang: Lang = 'en'): string {
   const texts = TEXTS[lang];
-  const text = texts[key] ?? texts['error.generic'] ?? key;
+  const one = values['count'] === 1 ? texts[`${key}.one`] : undefined;
+  const text = one ?? texts[key] ?? texts['error.generic'] ?? key;
   return text.replace(/\{(\w+)\}/g, (whole, name: string) => (name in values ? String(values[name]) : whole));
 }
 

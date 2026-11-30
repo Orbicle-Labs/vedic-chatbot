@@ -2,6 +2,7 @@
 // has) loads the .tsx components, so no test framework is needed: `npm run test:view`.
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -9,7 +10,9 @@ import { createServer } from 'vite';
 import type { ViteDevServer } from 'vite';
 
 import type { AnswerView } from '../../src/stream/answer.ts';
-import { foldEvents } from '../../src/stream/answer.ts';
+import { canAskDetailed, foldEvents } from '../../src/stream/answer.ts';
+import { toStreamEvent } from '../../src/stream/events.ts';
+import type { StreamEvent } from '../../src/stream/events.ts';
 import { STREAMS, recordedStream } from '../recorded.ts';
 import type * as Render from './render.ts';
 
@@ -197,4 +200,24 @@ test('the answer carries its own language, so a Hindi answer is read with a Hind
 test('the source marker is a button that says what it opens', () => {
   const html = shown('answer');
   assert.match(html, /<button type="button" class="marker" aria-expanded="false" aria-label="Quoted text [\d, ]+">/);
+});
+
+test('the twenty gate streams draw as the page shows them: the answer in its language, the right buttons', () => {
+  const gate = JSON.parse(readFileSync(new URL('../fixtures/gate_streams.json', import.meta.url), 'utf-8')) as {
+    streams: { qid: string; kept: { decision: string }; events: { event: string; data: unknown }[] }[];
+  };
+  assert.equal(gate.streams.length, 20);
+  for (const stream of gate.streams) {
+    const events = stream.events
+      .map((line) => toStreamEvent(line.event, JSON.stringify(line.data)))
+      .filter((event): event is StreamEvent => event !== null);
+    const view = foldEvents(events);
+    const html = card(view);
+    if (view.sentences.length > 0) assert.match(html, /<div class="body" lang="en">/, stream.qid);
+    if (stream.kept.decision === 'partial') assert.match(html, /class="fixed partial"/, stream.qid);
+    if (stream.kept.decision === 'declined') assert.match(html, /<p class="fixed" lang="en">/, stream.qid);
+    assert.equal(/>Detailed answer</.test(html), canAskDetailed(view), stream.qid);
+    assert.match(html, />Report this answer</, stream.qid);
+    assert.doesNotMatch(html, /Working/, stream.qid);
+  }
 });

@@ -202,6 +202,13 @@ test('the admin texts have the same keys and placeholders in English and Hindi, 
   }
 });
 
+test('one report reads in the singular, in English and in Hindi', () => {
+  assert.equal(at('admin.reports_count', { count: 1 }), '1 report');
+  assert.equal(at('admin.reports_count', { count: 2 }), '2 reports');
+  assert.equal(at('admin.reports_count', { count: 1 }, 'hi'), '1 शिकायत');
+  assert.equal(at('admin.reports_count', { count: 3 }, 'hi'), '3 शिकायतें');
+});
+
 test('a code the API sends is shown by its name, and an unknown code as it came', () => {
   assert.equal(code('wrong', 'hi'), 'गलत');
   assert.equal(code('declined', 'en'), 'declined');

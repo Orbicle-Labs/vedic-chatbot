@@ -128,8 +128,8 @@ A retired answer cannot be approved again.
 Choose a window of 7, 14, 30 or 90 days. The page shows:
 
 - **Three figures:** the questions asked, the cost in US dollars, and the share of questions the library could not answer (**Declined**).
-- **Cost per day.** One column per day. Point at a column, or move to it with the Tab key, to see its date and amount. Cost is counted once the day's records are loaded. Until then a day reads 0, and the page says "No cost is recorded for these days yet."
-- **Per day:** for each day, the questions, the cost, and how many were answered, partial, declined or other.
+- **Cost per day.** One column per day. Point at a column to see its date and amount, or move to the chart with the Tab key and read the days with the left and right arrow keys. Cost is counted once the day's records are loaded. Until then a day reads 0, and the page says "No cost is recorded for these days yet."
+- **Per day:** for each day, the questions, the cost, and the share the library could not answer.
 - **Time per stage**, in milliseconds: the median and the slowest tenth of questions (the 90th percentile), for each step from understanding the question to checking the answer.
 - **Decisions:** how often the chatbot answered, gave a partial answer, declined, served an approved answer, asked the visitor to choose, or refused.
 - **Most asked questions:** only questions asked at least 3 times are shown, so no single visitor's question appears here.

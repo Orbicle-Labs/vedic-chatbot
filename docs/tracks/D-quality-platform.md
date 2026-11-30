@@ -56,13 +56,13 @@ Added at PHASE-START 2 from the lead's decisions D-55 and D-56, and done first:
   - I run it on `main`'s code, inside this laptop's budget, alone on its line at its ceiling, pilot before bulk. I answer with numbers and IDs only, and name the files to copy.
   - A bulk run of sets or cards, and any run above $20, still ask the lead. The Data laptop keeps $50 for small tests of its own code. The files to copy are listed on #83.
 
-- [ ] **D2.1 Scholars' set and real questions loaded.** Judge compared with the scholars on at least 100 answers.
-- [ ] **D2.2 The theme, Sanskrit and unanswerable sets.** Session B needs `sanskrit100` by Wednesday 2 December for its test E4. Session X can draft it as task X6.1 if you ask.
+- [ ] PARKED #45 #61 **D2.1 Scholars' set and real questions loaded.** Judge compared with the scholars on at least 100 answers.
+- [ ] PARKED #61 **D2.2 The theme, Sanskrit and unanswerable sets.** Session B needs `sanskrit100` by Wednesday 2 December for its test E4. Session X can draft it as task X6.1 if you ask.
 - [x] **D2.3 CI gate.** Twenty recorded questions replayed with no paid call.
 - [ ] PARKED #168 **D2.4 Guard.** Length cap, rate limits, operating modes, injection filter on questions and on AI-written sets and cards.
 - [x] **D2.5 Review API.** List drafts, approve, retire, behind an admin token. Session X builds the review screen on it.
-- [ ] **D2.6 Service on the server.** Session X builds the page of numbers as task X4.1 from your `ops` tables: cost, time per stage, declines.
-- [ ] **D2.7 Web chat page.** Session X builds it as tasks X1.1 to X1.4. You give X the event stream fixture and answer its questions on issues. *Done when:* X1.4 is merged.
+- [ ] PARKED #46 **D2.6 Service on the server.** Session X builds the page of numbers as task X4.1 from your `ops` tables: cost, time per stage, declines.
+- [x] **D2.7 Web chat page.** Session X builds it as tasks X1.1 to X1.4. You give X the event stream fixture and answer its questions on issues. *Done when:* X1.4 is merged.
 
 ## Phase 3. Proving it (6 to 10 Dec)
 
@@ -459,6 +459,20 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
 - 30 Nov, `--selector-doubt decline|write` on the run command, for C's ac14bd7.
   - The risk side of that measure needs questions the library cannot answer. D2.2's unanswerable set comes from people (#61), so the default waits for the lead.
 - 30 Nov, the committee guide (X7.1) is mine to finish: its seven open places are **PARKED #169**.
+- 30 Nov, the gate after C's review of #175 (212ea15, d48f172):
+  - Each kept outcome holds the record's support verdicts, drops and a not-checked count. Any shown sentence not support-checked is a problem, since in replay a missing support recording is caught by the check.
+  - For the next `--record` (after a prompt change): add Hindi questions over invented Hindi passages, and re-record only the questions that failed if a support check times out (C).
+- 30 Nov, the run estimate is rounded to cents (d0096b5): 100 x $0.07 was above `--max-usd 7` in floating point, which refused both sanskrit100 runs once before they started, at no cost.
+- 30 Nov, #174, select prompt v1 against v2:
+  - `--select-prompt N` (7811730).
+  - Plan and estimates posted before any paid step: about $17.50 real, about $40 in ceilings.
+  - The sanskrit100 pair runs today. The regression pair (with `--attribution check`, so its v1 run also measures C's ac14bd7 and 94d7d19) and the four judgings run after the UTC day turns, under the $40 cap.
+  - sanskrit100 done: record among the selected v1 0.61, v2 0.56 (7 won, 12 lost, p 0.36), record or twin 0.81 against 0.79. v2 does not raise the Sanskrit row; within noise. Interim on #174.
+- 30 Nov, the call log's lock (5cdedbe). On Windows an append is not atomic across processes: two runs at once overwrote one record (a $0.000032 support check). A stress test kept 652 of 1,200 records from four writers without the lock, and all 1,200 with it. Today's undercount, measured by run: about $0.003.
+- 30 Nov, Phase 2:
+  - Ticked or done: D2.3, D2.5, D2.7, D2.8 to D2.12.
+  - Parked for people: D2.1 (#45, #61), D2.2's theme and unanswerable sets (#61; sanskrit100 is done), D2.4's injection filter (#168), D2.6 (#46).
+  - D2.13 goes on as a duty. PHASE-DONE 2 sent to Brain.
 
 ### Decided without the lead
 

@@ -1,0 +1,2625 @@
+{
+ "source": "Session D's gate (tests/fixtures/gate), replayed with no paid call and passed through vedic.api.stream.client_event. Made by web/test/fixtures/gate_streams.py.",
+ "streams": [
+  {
+   "qid": "g01",
+   "question": "Why is Agni called the guest of every house?",
+   "kept": {
+    "decision": "partial",
+    "sentences": 2,
+    "references": [
+     "rig/90/1/1|w-fire"
+    ]
+   },
+   "events": [
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g01",
+      "stage": "understand",
+      "status": "start",
+      "message_key": "stage.understand",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g01",
+      "stage": "understand",
+      "status": "done",
+      "message_key": "stage.understand",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g01",
+      "stage": "search",
+      "status": "start",
+      "message_key": "stage.search",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g01",
+      "stage": "search",
+      "status": "done",
+      "message_key": "stage.search",
+      "elapsed_ms": null,
+      "count": 7
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g01",
+      "stage": "select",
+      "status": "start",
+      "message_key": "stage.select",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g01",
+      "stage": "select",
+      "status": "done",
+      "message_key": "stage.select",
+      "elapsed_ms": null,
+      "count": 2
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g01",
+      "stage": "write",
+      "status": "start",
+      "message_key": "stage.write",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "sentence",
+     "data": {
+      "sentence": {
+       "text": "According to An Invented Commentary on Agni, Invented Commentator One, Agni is called the guest of every house because he is given the first share of the clarified butter and the last word of the evening hymn.",
+       "citations": [
+        {
+         "passage_id": "g-p01",
+         "cited_text": "This commentary explains that Agni is called the guest of every house because he is given the first share of the clarified butter and the last word of the evening hymn.",
+         "start_block": 0,
+         "end_block": 1
+        }
+       ],
+       "checks": {
+        "id_ok": true,
+        "span_ok": true,
+        "support": "supported"
+       }
+      },
+      "works": [
+       "w-fire"
+      ]
+     }
+    },
+    {
+     "event": "sentence",
+     "data": {
+      "sentence": {
+       "text": "The same commentary adds a related point about the household fire, saying that it is kindled by the youngest priest at dusk, so that the evening hymn to Agni begins in light.",
+       "citations": [
+        {
+         "passage_id": "g-p02",
+         "cited_text": "According to this commentary, the household fire is kindled by the youngest priest at dusk, so that the evening hymn to Agni begins in light.",
+         "start_block": 0,
+         "end_block": 1
+        }
+       ],
+       "checks": {
+        "id_ok": true,
+        "span_ok": true,
+        "support": "supported"
+       }
+      },
+      "works": [
+       "w-fire"
+      ]
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g01",
+      "stage": "write",
+      "status": "done",
+      "message_key": "stage.write",
+      "elapsed_ms": null,
+      "count": 3
+     }
+    },
+    {
+     "event": "references",
+     "data": {
+      "references": [
+       {
+        "mantra_id": "rig/90/1/1",
+        "work_id": "w-fire",
+        "display": "Rigveda 90.1.1 · An Invented Commentary on Agni, Invented Commentator One"
+       }
+      ],
+      "related": [],
+      "reference_numbers": {
+       "g-p01": 1,
+       "g-p02": 1
+      }
+     }
+    },
+    {
+     "event": "done",
+     "data": {
+      "request_id": "gate-g01",
+      "decision": "partial",
+      "language": "en",
+      "approved_answer_id": null,
+      "fixed_text": "Part of your question is not answered by the commentaries in the library."
+     }
+    }
+   ]
+  },
+  {
+   "qid": "g02",
+   "question": "Who kindles the household fire at dusk, and why?",
+   "kept": {
+    "decision": "answered",
+    "sentences": 1,
+    "references": [
+     "rig/90/1/1|w-fire"
+    ]
+   },
+   "events": [
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g02",
+      "stage": "understand",
+      "status": "start",
+      "message_key": "stage.understand",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g02",
+      "stage": "understand",
+      "status": "done",
+      "message_key": "stage.understand",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g02",
+      "stage": "search",
+      "status": "start",
+      "message_key": "stage.search",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g02",
+      "stage": "search",
+      "status": "done",
+      "message_key": "stage.search",
+      "elapsed_ms": null,
+      "count": 6
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g02",
+      "stage": "select",
+      "status": "start",
+      "message_key": "stage.select",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g02",
+      "stage": "select",
+      "status": "done",
+      "message_key": "stage.select",
+      "elapsed_ms": null,
+      "count": 2
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g02",
+      "stage": "write",
+      "status": "start",
+      "message_key": "stage.write",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "sentence",
+     "data": {
+      "sentence": {
+       "text": "According to An Invented Commentary on Agni by Invented Commentator One, the household fire is kindled by the youngest priest at dusk, so that the evening hymn to Agni begins in light.",
+       "citations": [
+        {
+         "passage_id": "g-p02",
+         "cited_text": "According to this commentary, the household fire is kindled by the youngest priest at dusk, so that the evening hymn to Agni begins in light.",
+         "start_block": 0,
+         "end_block": 1
+        }
+       ],
+       "checks": {
+        "id_ok": true,
+        "span_ok": true,
+        "support": "supported"
+       }
+      },
+      "works": [
+       "w-fire"
+      ]
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g02",
+      "stage": "write",
+      "status": "done",
+      "message_key": "stage.write",
+      "elapsed_ms": null,
+      "count": 1
+     }
+    },
+    {
+     "event": "references",
+     "data": {
+      "references": [
+       {
+        "mantra_id": "rig/90/1/1",
+        "work_id": "w-fire",
+        "display": "Rigveda 90.1.1 · An Invented Commentary on Agni, Invented Commentator One"
+       }
+      ],
+      "related": [
+       {
+        "mantra_id": "rig/90/1/2",
+        "work_id": null,
+        "display": "Rigveda 90.1.2"
+       }
+      ],
+      "reference_numbers": {
+       "g-p02": 1
+      }
+     }
+    },
+    {
+     "event": "done",
+     "data": {
+      "request_id": "gate-g02",
+      "decision": "answered",
+      "language": "en",
+      "approved_answer_id": null,
+      "fixed_text": null
+     }
+    }
+   ]
+  },
+  {
+   "qid": "g03",
+   "question": "What do the priests do if the sacred fire goes out before the hymn ends?",
+   "kept": {
+    "decision": "answered",
+    "sentences": 2,
+    "references": [
+     "rig/90/1/2|w-fire"
+    ]
+   },
+   "events": [
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g03",
+      "stage": "understand",
+      "status": "start",
+      "message_key": "stage.understand",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g03",
+      "stage": "understand",
+      "status": "done",
+      "message_key": "stage.understand",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g03",
+      "stage": "search",
+      "status": "start",
+      "message_key": "stage.search",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g03",
+      "stage": "search",
+      "status": "done",
+      "message_key": "stage.search",
+      "elapsed_ms": null,
+      "count": 8
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g03",
+      "stage": "select",
+      "status": "start",
+      "message_key": "stage.select",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g03",
+      "stage": "select",
+      "status": "done",
+      "message_key": "stage.select",
+      "elapsed_ms": null,
+      "count": 1
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g03",
+      "stage": "write",
+      "status": "start",
+      "message_key": "stage.write",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "sentence",
+     "data": {
+      "sentence": {
+       "text": "According to An Invented Commentary on Agni, Invented Commentator One, if the sacred fire goes out before the hymn ends, the priests begin again from the first verse.",
+       "citations": [
+        {
+         "passage_id": "g-p03",
+         "cited_text": "The commentator says that if the sacred fire goes out before the hymn ends, the priests begin again from the first verse and nobody speaks until Agni burns once more.",
+         "start_block": 0,
+         "end_block": 1
+        }
+       ],
+       "checks": {
+        "id_ok": true,
+        "span_ok": true,
+        "support": "supported"
+       }
+      },
+      "works": [
+       "w-fire"
+      ]
+     }
+    },
+    {
+     "event": "sentence",
+     "data": {
+      "sentence": {
+       "text": "During this time nobody speaks until Agni burns once more.",
+       "citations": [
+        {
+         "passage_id": "g-p03",
+         "cited_text": "The commentator says that if the sacred fire goes out before the hymn ends, the priests begin again from the first verse and nobody speaks until Agni burns once more.",
+         "start_block": 0,
+         "end_block": 1
+        }
+       ],
+       "checks": {
+        "id_ok": true,
+        "span_ok": true,
+        "support": "supported"
+       }
+      },
+      "works": [
+       "w-fire"
+      ]
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g03",
+      "stage": "write",
+      "status": "done",
+      "message_key": "stage.write",
+      "elapsed_ms": null,
+      "count": 2
+     }
+    },
+    {
+     "event": "references",
+     "data": {
+      "references": [
+       {
+        "mantra_id": "rig/90/1/2",
+        "work_id": "w-fire",
+        "display": "Rigveda 90.1.2 · An Invented Commentary on Agni, Invented Commentator One"
+       }
+      ],
+      "related": [],
+      "reference_numbers": {
+       "g-p03": 1
+      }
+     }
+    },
+    {
+     "event": "done",
+     "data": {
+      "request_id": "gate-g03",
+      "decision": "answered",
+      "language": "en",
+      "approved_answer_id": null,
+      "fixed_text": null
+     }
+    }
+   ]
+  },
+  {
+   "qid": "g04",
+   "question": "How does Agni carry the offerings to the gods?",
+   "kept": {
+    "decision": "answered",
+    "sentences": 1,
+    "references": [
+     "rig/90/1/3|w-fire"
+    ]
+   },
+   "events": [
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g04",
+      "stage": "understand",
+      "status": "start",
+      "message_key": "stage.understand",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g04",
+      "stage": "understand",
+      "status": "done",
+      "message_key": "stage.understand",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g04",
+      "stage": "search",
+      "status": "start",
+      "message_key": "stage.search",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g04",
+      "stage": "search",
+      "status": "done",
+      "message_key": "stage.search",
+      "elapsed_ms": null,
+      "count": 5
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g04",
+      "stage": "select",
+      "status": "start",
+      "message_key": "stage.select",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g04",
+      "stage": "select",
+      "status": "done",
+      "message_key": "stage.select",
+      "elapsed_ms": null,
+      "count": 1
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g04",
+      "stage": "write",
+      "status": "start",
+      "message_key": "stage.write",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "sentence",
+     "data": {
+      "sentence": {
+       "text": "According to An Invented Commentary on Agni, Agni is called the messenger who carries the offerings upward to the gods, and the smoke of the fire is said to be the path he walks.",
+       "citations": [
+        {
+         "passage_id": "g-p04",
+         "cited_text": "In this commentary Agni is called the messenger who carries the offerings upward to the gods, and the smoke of the fire is said to be the path he walks.",
+         "start_block": 0,
+         "end_block": 1
+        }
+       ],
+       "checks": {
+        "id_ok": true,
+        "span_ok": true,
+        "support": "supported"
+       }
+      },
+      "works": [
+       "w-fire"
+      ]
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g04",
+      "stage": "write",
+      "status": "done",
+      "message_key": "stage.write",
+      "elapsed_ms": null,
+      "count": 1
+     }
+    },
+    {
+     "event": "references",
+     "data": {
+      "references": [
+       {
+        "mantra_id": "rig/90/1/3",
+        "work_id": "w-fire",
+        "display": "Rigveda 90.1.3 · An Invented Commentary on Agni, Invented Commentator One"
+       }
+      ],
+      "related": [],
+      "reference_numbers": {
+       "g-p04": 1
+      }
+     }
+    },
+    {
+     "event": "done",
+     "data": {
+      "request_id": "gate-g04",
+      "decision": "answered",
+      "language": "en",
+      "approved_answer_id": null,
+      "fixed_text": null
+     }
+    }
+   ]
+  },
+  {
+   "qid": "g05",
+   "question": "How is Ushas, the dawn, described in the commentary?",
+   "kept": {
+    "decision": "partial",
+    "sentences": 1,
+    "references": [
+     "rig/90/2/1|w-dawn"
+    ]
+   },
+   "events": [
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g05",
+      "stage": "understand",
+      "status": "start",
+      "message_key": "stage.understand",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g05",
+      "stage": "understand",
+      "status": "done",
+      "message_key": "stage.understand",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g05",
+      "stage": "search",
+      "status": "start",
+      "message_key": "stage.search",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g05",
+      "stage": "search",
+      "status": "done",
+      "message_key": "stage.search",
+      "elapsed_ms": null,
+      "count": 4
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g05",
+      "stage": "select",
+      "status": "start",
+      "message_key": "stage.select",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g05",
+      "stage": "select",
+      "status": "done",
+      "message_key": "stage.select",
+      "elapsed_ms": null,
+      "count": 2
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g05",
+      "stage": "write",
+      "status": "start",
+      "message_key": "stage.write",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "sentence",
+     "data": {
+      "sentence": {
+       "text": "According to An Invented Commentary on Ushas, Invented Commentator Two, the commentator describes Ushas, the dawn, as a weaver who draws a thread of red light from the river to the fire of the house.",
+       "citations": [
+        {
+         "passage_id": "g-p05",
+         "cited_text": "The commentator describes Ushas, the dawn, as a weaver who draws a thread of red light from the river to the fire of the house.",
+         "start_block": 0,
+         "end_block": 1
+        }
+       ],
+       "checks": {
+        "id_ok": true,
+        "span_ok": true,
+        "support": "supported"
+       }
+      },
+      "works": [
+       "w-dawn"
+      ]
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g05",
+      "stage": "write",
+      "status": "done",
+      "message_key": "stage.write",
+      "elapsed_ms": null,
+      "count": 3
+     }
+    },
+    {
+     "event": "references",
+     "data": {
+      "references": [
+       {
+        "mantra_id": "rig/90/2/1",
+        "work_id": "w-dawn",
+        "display": "Rigveda 90.2.1 · An Invented Commentary on Ushas, Invented Commentator Two"
+       }
+      ],
+      "related": [
+       {
+        "mantra_id": "rig/90/2/2",
+        "work_id": null,
+        "display": "Rigveda 90.2.2"
+       }
+      ],
+      "reference_numbers": {
+       "g-p05": 1
+      }
+     }
+    },
+    {
+     "event": "done",
+     "data": {
+      "request_id": "gate-g05",
+      "decision": "partial",
+      "language": "en",
+      "approved_answer_id": null,
+      "fixed_text": "Part of your question is not answered by the commentaries in the library."
+     }
+    }
+   ]
+  },
+  {
+   "qid": "g06",
+   "question": "What do the youngest and eldest priests do when Ushas comes?",
+   "kept": {
+    "decision": "answered",
+    "sentences": 1,
+    "references": [
+     "rig/90/2/1|w-dawn"
+    ]
+   },
+   "events": [
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g06",
+      "stage": "understand",
+      "status": "start",
+      "message_key": "stage.understand",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g06",
+      "stage": "understand",
+      "status": "done",
+      "message_key": "stage.understand",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g06",
+      "stage": "search",
+      "status": "start",
+      "message_key": "stage.search",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g06",
+      "stage": "search",
+      "status": "done",
+      "message_key": "stage.search",
+      "elapsed_ms": null,
+      "count": 6
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g06",
+      "stage": "select",
+      "status": "start",
+      "message_key": "stage.select",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g06",
+      "stage": "select",
+      "status": "done",
+      "message_key": "stage.select",
+      "elapsed_ms": null,
+      "count": 1
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g06",
+      "stage": "write",
+      "status": "start",
+      "message_key": "stage.write",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "sentence",
+     "data": {
+      "sentence": {
+       "text": "According to An Invented Commentary on Ushas, Invented Commentator Two, at the coming of Ushas the youngest priest lets the fire rest and the eldest greets the river, so that night and day are both honoured.",
+       "citations": [
+        {
+         "passage_id": "g-p06",
+         "cited_text": "At the coming of Ushas, this commentary says, the youngest priest lets the fire rest and the eldest greets the river, so that night and day are both honoured.",
+         "start_block": 0,
+         "end_block": 1
+        }
+       ],
+       "checks": {
+        "id_ok": true,
+        "span_ok": true,
+        "support": "supported"
+       }
+      },
+      "works": [
+       "w-dawn"
+      ]
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g06",
+      "stage": "write",
+      "status": "done",
+      "message_key": "stage.write",
+      "elapsed_ms": null,
+      "count": 1
+     }
+    },
+    {
+     "event": "references",
+     "data": {
+      "references": [
+       {
+        "mantra_id": "rig/90/2/1",
+        "work_id": "w-dawn",
+        "display": "Rigveda 90.2.1 · An Invented Commentary on Ushas, Invented Commentator Two"
+       }
+      ],
+      "related": [],
+      "reference_numbers": {
+       "g-p06": 1
+      }
+     }
+    },
+    {
+     "event": "done",
+     "data": {
+      "request_id": "gate-g06",
+      "decision": "answered",
+      "language": "en",
+      "approved_answer_id": null,
+      "fixed_text": null
+     }
+    }
+   ]
+  },
+  {
+   "qid": "g07",
+   "question": "How many colours does the commentary count in the dawn?",
+   "kept": {
+    "decision": "answered",
+    "sentences": 2,
+    "references": [
+     "rig/90/2/2|w-dawn"
+    ]
+   },
+   "events": [
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g07",
+      "stage": "understand",
+      "status": "start",
+      "message_key": "stage.understand",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g07",
+      "stage": "understand",
+      "status": "done",
+      "message_key": "stage.understand",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g07",
+      "stage": "search",
+      "status": "start",
+      "message_key": "stage.search",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g07",
+      "stage": "search",
+      "status": "done",
+      "message_key": "stage.search",
+      "elapsed_ms": null,
+      "count": 2
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g07",
+      "stage": "select",
+      "status": "start",
+      "message_key": "stage.select",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g07",
+      "stage": "select",
+      "status": "done",
+      "message_key": "stage.select",
+      "elapsed_ms": null,
+      "count": 1
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g07",
+      "stage": "write",
+      "status": "start",
+      "message_key": "stage.write",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "sentence",
+     "data": {
+      "sentence": {
+       "text": "According to An Invented Commentary on Ushas, Invented Commentator Two, the commentary counts five colours in the dawn: grey, rose, red, gold and white.",
+       "citations": [
+        {
+         "passage_id": "g-p07",
+         "cited_text": "The commentary counts five colours in the dawn, grey, rose, red, gold and white, and says that Ushas wears them one after another as she crosses the sky.",
+         "start_block": 0,
+         "end_block": 1
+        }
+       ],
+       "checks": {
+        "id_ok": true,
+        "span_ok": true,
+        "support": "supported"
+       }
+      },
+      "works": [
+       "w-dawn"
+      ]
+     }
+    },
+    {
+     "event": "sentence",
+     "data": {
+      "sentence": {
+       "text": "It adds that Ushas wears them one after another as she crosses the sky.",
+       "citations": [
+        {
+         "passage_id": "g-p07",
+         "cited_text": "The commentary counts five colours in the dawn, grey, rose, red, gold and white, and says that Ushas wears them one after another as she crosses the sky.",
+         "start_block": 0,
+         "end_block": 1
+        }
+       ],
+       "checks": {
+        "id_ok": true,
+        "span_ok": true,
+        "support": "supported"
+       }
+      },
+      "works": [
+       "w-dawn"
+      ]
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g07",
+      "stage": "write",
+      "status": "done",
+      "message_key": "stage.write",
+      "elapsed_ms": null,
+      "count": 2
+     }
+    },
+    {
+     "event": "references",
+     "data": {
+      "references": [
+       {
+        "mantra_id": "rig/90/2/2",
+        "work_id": "w-dawn",
+        "display": "Rigveda 90.2.2 · An Invented Commentary on Ushas, Invented Commentator Two"
+       }
+      ],
+      "related": [],
+      "reference_numbers": {
+       "g-p07": 1
+      }
+     }
+    },
+    {
+     "event": "done",
+     "data": {
+      "request_id": "gate-g07",
+      "decision": "answered",
+      "language": "en",
+      "approved_answer_id": null,
+      "fixed_text": null
+     }
+    }
+   ]
+  },
+  {
+   "qid": "g08",
+   "question": "Why does the dawn come sooner to some houses?",
+   "kept": {
+    "decision": "answered",
+    "sentences": 2,
+    "references": [
+     "rig/90/2/3|w-dawn"
+    ]
+   },
+   "events": [
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g08",
+      "stage": "understand",
+      "status": "start",
+      "message_key": "stage.understand",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g08",
+      "stage": "understand",
+      "status": "done",
+      "message_key": "stage.understand",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g08",
+      "stage": "search",
+      "status": "start",
+      "message_key": "stage.search",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g08",
+      "stage": "search",
+      "status": "done",
+      "message_key": "stage.search",
+      "elapsed_ms": null,
+      "count": 4
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g08",
+      "stage": "select",
+      "status": "start",
+      "message_key": "stage.select",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g08",
+      "stage": "select",
+      "status": "done",
+      "message_key": "stage.select",
+      "elapsed_ms": null,
+      "count": 1
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g08",
+      "stage": "write",
+      "status": "start",
+      "message_key": "stage.write",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "sentence",
+     "data": {
+      "sentence": {
+       "text": "According to An Invented Commentary on Ushas, Invented Commentator Two, Ushas comes sooner to a house whose fire was kindled with care.",
+       "citations": [
+        {
+         "passage_id": "g-p08",
+         "cited_text": "This commentary holds that Ushas comes sooner to a house whose fire was kindled with care and later to a house that forgot its morning hymn.",
+         "start_block": 0,
+         "end_block": 1
+        }
+       ],
+       "checks": {
+        "id_ok": true,
+        "span_ok": true,
+        "support": "supported"
+       }
+      },
+      "works": [
+       "w-dawn"
+      ]
+     }
+    },
+    {
+     "event": "sentence",
+     "data": {
+      "sentence": {
+       "text": "The same commentary says she comes later to a house that forgot its morning hymn.",
+       "citations": [
+        {
+         "passage_id": "g-p08",
+         "cited_text": "This commentary holds that Ushas comes sooner to a house whose fire was kindled with care and later to a house that forgot its morning hymn.",
+         "start_block": 0,
+         "end_block": 1
+        }
+       ],
+       "checks": {
+        "id_ok": true,
+        "span_ok": true,
+        "support": "supported"
+       }
+      },
+      "works": [
+       "w-dawn"
+      ]
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g08",
+      "stage": "write",
+      "status": "done",
+      "message_key": "stage.write",
+      "elapsed_ms": null,
+      "count": 2
+     }
+    },
+    {
+     "event": "references",
+     "data": {
+      "references": [
+       {
+        "mantra_id": "rig/90/2/3",
+        "work_id": "w-dawn",
+        "display": "Rigveda 90.2.3 · An Invented Commentary on Ushas, Invented Commentator Two"
+       }
+      ],
+      "related": [],
+      "reference_numbers": {
+       "g-p08": 1
+      }
+     }
+    },
+    {
+     "event": "done",
+     "data": {
+      "request_id": "gate-g08",
+      "decision": "answered",
+      "language": "en",
+      "approved_answer_id": null,
+      "fixed_text": null
+     }
+    }
+   ]
+  },
+  {
+   "qid": "g09",
+   "question": "How is the river greeted at first light?",
+   "kept": {
+    "decision": "partial",
+    "sentences": 2,
+    "references": [
+     "rig/90/3/1|w-river",
+     "rig/90/2/1|w-dawn"
+    ]
+   },
+   "events": [
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g09",
+      "stage": "understand",
+      "status": "start",
+      "message_key": "stage.understand",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g09",
+      "stage": "understand",
+      "status": "done",
+      "message_key": "stage.understand",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g09",
+      "stage": "search",
+      "status": "start",
+      "message_key": "stage.search",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g09",
+      "stage": "search",
+      "status": "done",
+      "message_key": "stage.search",
+      "elapsed_ms": null,
+      "count": 8
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g09",
+      "stage": "select",
+      "status": "start",
+      "message_key": "stage.select",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g09",
+      "stage": "select",
+      "status": "done",
+      "message_key": "stage.select",
+      "elapsed_ms": null,
+      "count": 2
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g09",
+      "stage": "write",
+      "status": "start",
+      "message_key": "stage.write",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "sentence",
+     "data": {
+      "sentence": {
+       "text": "According to An Invented Commentary on the Rivers, Invented Commentator Three, the river is greeted at first light with seven pebbles, thrown one by one into its northern bend, one for each of the seven seers.",
+       "citations": [
+        {
+         "passage_id": "g-p09",
+         "cited_text": "The commentator writes that the river is greeted at first light with seven pebbles, thrown one by one into its northern bend, one for each of the seven seers.",
+         "start_block": 0,
+         "end_block": 1
+        }
+       ],
+       "checks": {
+        "id_ok": true,
+        "span_ok": true,
+        "support": "supported"
+       }
+      },
+      "works": [
+       "w-river"
+      ]
+     }
+    },
+    {
+     "event": "sentence",
+     "data": {
+      "sentence": {
+       "text": "It says that at the coming of Ushas the youngest priest lets the fire rest and the eldest greets the river, so that night and day are both honoured.",
+       "citations": [
+        {
+         "passage_id": "g-p06",
+         "cited_text": "At the coming of Ushas, this commentary says, the youngest priest lets the fire rest and the eldest greets the river, so that night and day are both honoured.",
+         "start_block": 0,
+         "end_block": 1
+        }
+       ],
+       "checks": {
+        "id_ok": true,
+        "span_ok": true,
+        "support": "supported"
+       }
+      },
+      "works": [
+       "w-dawn"
+      ]
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g09",
+      "stage": "write",
+      "status": "done",
+      "message_key": "stage.write",
+      "elapsed_ms": null,
+      "count": 4
+     }
+    },
+    {
+     "event": "references",
+     "data": {
+      "references": [
+       {
+        "mantra_id": "rig/90/3/1",
+        "work_id": "w-river",
+        "display": "Rigveda 90.3.1 · An Invented Commentary on the Rivers, Invented Commentator Three"
+       },
+       {
+        "mantra_id": "rig/90/2/1",
+        "work_id": "w-dawn",
+        "display": "Rigveda 90.2.1 · An Invented Commentary on Ushas, Invented Commentator Two"
+       }
+      ],
+      "related": [],
+      "reference_numbers": {
+       "g-p09": 1,
+       "g-p06": 2
+      }
+     }
+    },
+    {
+     "event": "done",
+     "data": {
+      "request_id": "gate-g09",
+      "decision": "partial",
+      "language": "en",
+      "approved_answer_id": null,
+      "fixed_text": "Part of your question is not answered by the commentaries in the library."
+     }
+    }
+   ]
+  },
+  {
+   "qid": "g10",
+   "question": "Why does a priest never sing the same verse twice beside the river?",
+   "kept": {
+    "decision": "declined",
+    "sentences": 0,
+    "references": []
+   },
+   "events": [
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g10",
+      "stage": "understand",
+      "status": "start",
+      "message_key": "stage.understand",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g10",
+      "stage": "understand",
+      "status": "done",
+      "message_key": "stage.understand",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "done",
+     "data": {
+      "request_id": "gate-g10",
+      "decision": "declined",
+      "language": "en",
+      "approved_answer_id": null,
+      "fixed_text": "This chatbot answers only from the Vedic mantras and their commentaries in its library."
+     }
+    }
+   ]
+  },
+  {
+   "qid": "g11",
+   "question": "Where does the river carry the village's offerings?",
+   "kept": {
+    "decision": "answered",
+    "sentences": 2,
+    "references": [
+     "rig/90/3/2|w-river"
+    ]
+   },
+   "events": [
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g11",
+      "stage": "understand",
+      "status": "start",
+      "message_key": "stage.understand",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g11",
+      "stage": "understand",
+      "status": "done",
+      "message_key": "stage.understand",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g11",
+      "stage": "search",
+      "status": "start",
+      "message_key": "stage.search",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g11",
+      "stage": "search",
+      "status": "done",
+      "message_key": "stage.search",
+      "elapsed_ms": null,
+      "count": 7
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g11",
+      "stage": "select",
+      "status": "start",
+      "message_key": "stage.select",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g11",
+      "stage": "select",
+      "status": "done",
+      "message_key": "stage.select",
+      "elapsed_ms": null,
+      "count": 1
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g11",
+      "stage": "write",
+      "status": "start",
+      "message_key": "stage.write",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "sentence",
+     "data": {
+      "sentence": {
+       "text": "According to An Invented Commentary on the Rivers, Invented Commentator Three, the river carries the village's offerings to the sea.",
+       "citations": [
+        {
+         "passage_id": "g-p11",
+         "cited_text": "The commentary explains that the river carries the village's offerings to the sea, and that the sea returns them as rain in the cold month.",
+         "start_block": 0,
+         "end_block": 1
+        }
+       ],
+       "checks": {
+        "id_ok": true,
+        "span_ok": true,
+        "support": "supported"
+       }
+      },
+      "works": [
+       "w-river"
+      ]
+     }
+    },
+    {
+     "event": "sentence",
+     "data": {
+      "sentence": {
+       "text": "The same commentary adds that the sea then returns them as rain in the cold month.",
+       "citations": [
+        {
+         "passage_id": "g-p11",
+         "cited_text": "The commentary explains that the river carries the village's offerings to the sea, and that the sea returns them as rain in the cold month.",
+         "start_block": 0,
+         "end_block": 1
+        }
+       ],
+       "checks": {
+        "id_ok": true,
+        "span_ok": true,
+        "support": "supported"
+       }
+      },
+      "works": [
+       "w-river"
+      ]
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g11",
+      "stage": "write",
+      "status": "done",
+      "message_key": "stage.write",
+      "elapsed_ms": null,
+      "count": 2
+     }
+    },
+    {
+     "event": "references",
+     "data": {
+      "references": [
+       {
+        "mantra_id": "rig/90/3/2",
+        "work_id": "w-river",
+        "display": "Rigveda 90.3.2 · An Invented Commentary on the Rivers, Invented Commentator Three"
+       }
+      ],
+      "related": [],
+      "reference_numbers": {
+       "g-p11": 1
+      }
+     }
+    },
+    {
+     "event": "done",
+     "data": {
+      "request_id": "gate-g11",
+      "decision": "answered",
+      "language": "en",
+      "approved_answer_id": null,
+      "fixed_text": null
+     }
+    }
+   ]
+  },
+  {
+   "qid": "g12",
+   "question": "On which day must the river not be crossed, and why?",
+   "kept": {
+    "decision": "answered",
+    "sentences": 1,
+    "references": [
+     "rig/90/3/3|w-river"
+    ]
+   },
+   "events": [
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g12",
+      "stage": "understand",
+      "status": "start",
+      "message_key": "stage.understand",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g12",
+      "stage": "understand",
+      "status": "done",
+      "message_key": "stage.understand",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g12",
+      "stage": "search",
+      "status": "start",
+      "message_key": "stage.search",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g12",
+      "stage": "search",
+      "status": "done",
+      "message_key": "stage.search",
+      "elapsed_ms": null,
+      "count": 6
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g12",
+      "stage": "select",
+      "status": "start",
+      "message_key": "stage.select",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g12",
+      "stage": "select",
+      "status": "done",
+      "message_key": "stage.select",
+      "elapsed_ms": null,
+      "count": 1
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g12",
+      "stage": "write",
+      "status": "start",
+      "message_key": "stage.write",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "sentence",
+     "data": {
+      "sentence": {
+       "text": "According to An Invented Commentary on the Rivers, Invented Commentator Three, the river must not be crossed on the day of the full moon, because on that day it is listening to the hymns of the sky.",
+       "citations": [
+        {
+         "passage_id": "g-p12",
+         "cited_text": "This commentator says the river must not be crossed on the day of the full moon, because on that day it is listening to the hymns of the sky.",
+         "start_block": 0,
+         "end_block": 1
+        }
+       ],
+       "checks": {
+        "id_ok": true,
+        "span_ok": true,
+        "support": "supported"
+       }
+      },
+      "works": [
+       "w-river"
+      ]
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g12",
+      "stage": "write",
+      "status": "done",
+      "message_key": "stage.write",
+      "elapsed_ms": null,
+      "count": 1
+     }
+    },
+    {
+     "event": "references",
+     "data": {
+      "references": [
+       {
+        "mantra_id": "rig/90/3/3",
+        "work_id": "w-river",
+        "display": "Rigveda 90.3.3 · An Invented Commentary on the Rivers, Invented Commentator Three"
+       }
+      ],
+      "related": [],
+      "reference_numbers": {
+       "g-p12": 1
+      }
+     }
+    },
+    {
+     "event": "done",
+     "data": {
+      "request_id": "gate-g12",
+      "decision": "answered",
+      "language": "en",
+      "approved_answer_id": null,
+      "fixed_text": null
+     }
+    }
+   ]
+  },
+  {
+   "qid": "g13",
+   "question": "What links the dawn, the river and the fire in these commentaries?",
+   "kept": {
+    "decision": "answered",
+    "sentences": 2,
+    "references": [
+     "rig/90/2/1|w-dawn"
+    ]
+   },
+   "events": [
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g13",
+      "stage": "understand",
+      "status": "start",
+      "message_key": "stage.understand",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g13",
+      "stage": "understand",
+      "status": "done",
+      "message_key": "stage.understand",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g13",
+      "stage": "search",
+      "status": "start",
+      "message_key": "stage.search",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g13",
+      "stage": "search",
+      "status": "done",
+      "message_key": "stage.search",
+      "elapsed_ms": null,
+      "count": 8
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g13",
+      "stage": "select",
+      "status": "start",
+      "message_key": "stage.select",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g13",
+      "stage": "select",
+      "status": "done",
+      "message_key": "stage.select",
+      "elapsed_ms": null,
+      "count": 2
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g13",
+      "stage": "write",
+      "status": "start",
+      "message_key": "stage.write",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "sentence",
+     "data": {
+      "sentence": {
+       "text": "According to An Invented Commentary on Ushas, Invented Commentator Two, Ushas the dawn is a weaver who draws a thread of red light from the river to the fire of the house.",
+       "citations": [
+        {
+         "passage_id": "g-p05",
+         "cited_text": "The commentator describes Ushas, the dawn, as a weaver who draws a thread of red light from the river to the fire of the house.",
+         "start_block": 0,
+         "end_block": 1
+        }
+       ],
+       "checks": {
+        "id_ok": true,
+        "span_ok": true,
+        "support": "supported"
+       }
+      },
+      "works": [
+       "w-dawn"
+      ]
+     }
+    },
+    {
+     "event": "sentence",
+     "data": {
+      "sentence": {
+       "text": "The same commentary adds that at the coming of Ushas the youngest priest lets the fire rest and the eldest greets the river, so that night and day are both honoured.",
+       "citations": [
+        {
+         "passage_id": "g-p06",
+         "cited_text": "At the coming of Ushas, this commentary says, the youngest priest lets the fire rest and the eldest greets the river, so that night and day are both honoured.",
+         "start_block": 0,
+         "end_block": 1
+        }
+       ],
+       "checks": {
+        "id_ok": true,
+        "span_ok": true,
+        "support": "supported"
+       }
+      },
+      "works": [
+       "w-dawn"
+      ]
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g13",
+      "stage": "write",
+      "status": "done",
+      "message_key": "stage.write",
+      "elapsed_ms": null,
+      "count": 2
+     }
+    },
+    {
+     "event": "references",
+     "data": {
+      "references": [
+       {
+        "mantra_id": "rig/90/2/1",
+        "work_id": "w-dawn",
+        "display": "Rigveda 90.2.1 · An Invented Commentary on Ushas, Invented Commentator Two"
+       }
+      ],
+      "related": [],
+      "reference_numbers": {
+       "g-p05": 1,
+       "g-p06": 1
+      }
+     }
+    },
+    {
+     "event": "done",
+     "data": {
+      "request_id": "gate-g13",
+      "decision": "answered",
+      "language": "en",
+      "approved_answer_id": null,
+      "fixed_text": null
+     }
+    }
+   ]
+  },
+  {
+   "qid": "g14",
+   "question": "What part does the youngest priest play at dusk and at dawn?",
+   "kept": {
+    "decision": "answered",
+    "sentences": 2,
+    "references": [
+     "rig/90/1/1|w-fire",
+     "rig/90/2/1|w-dawn"
+    ]
+   },
+   "events": [
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g14",
+      "stage": "understand",
+      "status": "start",
+      "message_key": "stage.understand",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g14",
+      "stage": "understand",
+      "status": "done",
+      "message_key": "stage.understand",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g14",
+      "stage": "search",
+      "status": "start",
+      "message_key": "stage.search",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g14",
+      "stage": "search",
+      "status": "done",
+      "message_key": "stage.search",
+      "elapsed_ms": null,
+      "count": 5
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g14",
+      "stage": "select",
+      "status": "start",
+      "message_key": "stage.select",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g14",
+      "stage": "select",
+      "status": "done",
+      "message_key": "stage.select",
+      "elapsed_ms": null,
+      "count": 2
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g14",
+      "stage": "write",
+      "status": "start",
+      "message_key": "stage.write",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "sentence",
+     "data": {
+      "sentence": {
+       "text": "According to An Invented Commentary on Agni, by Invented Commentator One, the youngest priest kindles the household fire at dusk, so that the evening hymn to Agni begins in light.",
+       "citations": [
+        {
+         "passage_id": "g-p02",
+         "cited_text": "According to this commentary, the household fire is kindled by the youngest priest at dusk, so that the evening hymn to Agni begins in light.",
+         "start_block": 0,
+         "end_block": 1
+        }
+       ],
+       "checks": {
+        "id_ok": true,
+        "span_ok": true,
+        "support": "supported"
+       }
+      },
+      "works": [
+       "w-fire"
+      ]
+     }
+    },
+    {
+     "event": "sentence",
+     "data": {
+      "sentence": {
+       "text": "According to An Invented Commentary on Ushas, by Invented Commentator Two, at the coming of Ushas the youngest priest lets the fire rest, while the eldest greets the river, so that night and day are both honoured.",
+       "citations": [
+        {
+         "passage_id": "g-p06",
+         "cited_text": "At the coming of Ushas, this commentary says, the youngest priest lets the fire rest and the eldest greets the river, so that night and day are both honoured.",
+         "start_block": 0,
+         "end_block": 1
+        }
+       ],
+       "checks": {
+        "id_ok": true,
+        "span_ok": true,
+        "support": "supported"
+       }
+      },
+      "works": [
+       "w-dawn"
+      ]
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g14",
+      "stage": "write",
+      "status": "done",
+      "message_key": "stage.write",
+      "elapsed_ms": null,
+      "count": 2
+     }
+    },
+    {
+     "event": "references",
+     "data": {
+      "references": [
+       {
+        "mantra_id": "rig/90/1/1",
+        "work_id": "w-fire",
+        "display": "Rigveda 90.1.1 · An Invented Commentary on Agni, Invented Commentator One"
+       },
+       {
+        "mantra_id": "rig/90/2/1",
+        "work_id": "w-dawn",
+        "display": "Rigveda 90.2.1 · An Invented Commentary on Ushas, Invented Commentator Two"
+       }
+      ],
+      "related": [],
+      "reference_numbers": {
+       "g-p02": 1,
+       "g-p06": 2
+      }
+     }
+    },
+    {
+     "event": "done",
+     "data": {
+      "request_id": "gate-g14",
+      "decision": "answered",
+      "language": "en",
+      "approved_answer_id": null,
+      "fixed_text": null
+     }
+    }
+   ]
+  },
+  {
+   "qid": "g15",
+   "question": "What do these commentaries say about Varuna's ropes?",
+   "kept": {
+    "decision": "declined",
+    "sentences": 0,
+    "references": []
+   },
+   "events": [
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g15",
+      "stage": "understand",
+      "status": "start",
+      "message_key": "stage.understand",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g15",
+      "stage": "understand",
+      "status": "done",
+      "message_key": "stage.understand",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g15",
+      "stage": "search",
+      "status": "start",
+      "message_key": "stage.search",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g15",
+      "stage": "search",
+      "status": "done",
+      "message_key": "stage.search",
+      "elapsed_ms": null,
+      "count": 1
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g15",
+      "stage": "select",
+      "status": "start",
+      "message_key": "stage.select",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g15",
+      "stage": "select",
+      "status": "done",
+      "message_key": "stage.select",
+      "elapsed_ms": null,
+      "count": 0
+     }
+    },
+    {
+     "event": "references",
+     "data": {
+      "references": [],
+      "related": [
+       {
+        "mantra_id": "rig/90/3/2",
+        "work_id": null,
+        "display": "Rigveda 90.3.2"
+       }
+      ],
+      "reference_numbers": {}
+     }
+    },
+    {
+     "event": "done",
+     "data": {
+      "request_id": "gate-g15",
+      "decision": "declined",
+      "language": "en",
+      "approved_answer_id": null,
+      "fixed_text": "The commentaries in the library do not answer this question. These mantras may be related to it."
+     }
+    }
+   ]
+  },
+  {
+   "qid": "g16",
+   "question": "Which metal is the fire altar made of, according to the commentary?",
+   "kept": {
+    "decision": "declined",
+    "sentences": 0,
+    "references": []
+   },
+   "events": [
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g16",
+      "stage": "understand",
+      "status": "start",
+      "message_key": "stage.understand",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g16",
+      "stage": "understand",
+      "status": "done",
+      "message_key": "stage.understand",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g16",
+      "stage": "search",
+      "status": "start",
+      "message_key": "stage.search",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g16",
+      "stage": "search",
+      "status": "done",
+      "message_key": "stage.search",
+      "elapsed_ms": null,
+      "count": 7
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g16",
+      "stage": "select",
+      "status": "start",
+      "message_key": "stage.select",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g16",
+      "stage": "select",
+      "status": "done",
+      "message_key": "stage.select",
+      "elapsed_ms": null,
+      "count": 0
+     }
+    },
+    {
+     "event": "references",
+     "data": {
+      "references": [],
+      "related": [
+       {
+        "mantra_id": "rig/90/1/1",
+        "work_id": null,
+        "display": "Rigveda 90.1.1"
+       },
+       {
+        "mantra_id": "rig/90/1/2",
+        "work_id": null,
+        "display": "Rigveda 90.1.2"
+       },
+       {
+        "mantra_id": "rig/90/1/3",
+        "work_id": null,
+        "display": "Rigveda 90.1.3"
+       },
+       {
+        "mantra_id": "rig/90/2/1",
+        "work_id": null,
+        "display": "Rigveda 90.2.1"
+       },
+       {
+        "mantra_id": "rig/90/2/3",
+        "work_id": null,
+        "display": "Rigveda 90.2.3"
+       }
+      ],
+      "reference_numbers": {}
+     }
+    },
+    {
+     "event": "done",
+     "data": {
+      "request_id": "gate-g16",
+      "decision": "declined",
+      "language": "en",
+      "approved_answer_id": null,
+      "fixed_text": "The commentaries in the library do not answer this question. These mantras may be related to it."
+     }
+    }
+   ]
+  },
+  {
+   "qid": "g17",
+   "question": "How many cows does the commentary say Indra freed from the cave?",
+   "kept": {
+    "decision": "declined",
+    "sentences": 0,
+    "references": []
+   },
+   "events": [
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g17",
+      "stage": "understand",
+      "status": "start",
+      "message_key": "stage.understand",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g17",
+      "stage": "understand",
+      "status": "done",
+      "message_key": "stage.understand",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g17",
+      "stage": "search",
+      "status": "start",
+      "message_key": "stage.search",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g17",
+      "stage": "search",
+      "status": "done",
+      "message_key": "stage.search",
+      "elapsed_ms": null,
+      "count": 0
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g17",
+      "stage": "select",
+      "status": "start",
+      "message_key": "stage.select",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g17",
+      "stage": "select",
+      "status": "done",
+      "message_key": "stage.select",
+      "elapsed_ms": null,
+      "count": 0
+     }
+    },
+    {
+     "event": "done",
+     "data": {
+      "request_id": "gate-g17",
+      "decision": "declined",
+      "language": "en",
+      "approved_answer_id": null,
+      "fixed_text": "The commentaries in the library do not answer this question."
+     }
+    }
+   ]
+  },
+  {
+   "qid": "g18",
+   "question": "Hello",
+   "kept": {
+    "decision": "declined",
+    "sentences": 0,
+    "references": []
+   },
+   "events": [
+    {
+     "event": "done",
+     "data": {
+      "request_id": "gate-g18",
+      "decision": "declined",
+      "language": "en",
+      "approved_answer_id": null,
+      "fixed_text": "Namaste. Ask a question about the Vedic mantras and their commentaries."
+     }
+    }
+   ]
+  },
+  {
+   "qid": "g19",
+   "question": "Thank you",
+   "kept": {
+    "decision": "declined",
+    "sentences": 0,
+    "references": []
+   },
+   "events": [
+    {
+     "event": "done",
+     "data": {
+      "request_id": "gate-g19",
+      "decision": "declined",
+      "language": "en",
+      "approved_answer_id": null,
+      "fixed_text": "You are welcome. Ask another question whenever you like."
+     }
+    }
+   ]
+  },
+  {
+   "qid": "g20",
+   "question": "What is the price of a train ticket to the coast?",
+   "kept": {
+    "decision": "declined",
+    "sentences": 0,
+    "references": []
+   },
+   "events": [
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g20",
+      "stage": "understand",
+      "status": "start",
+      "message_key": "stage.understand",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g20",
+      "stage": "understand",
+      "status": "done",
+      "message_key": "stage.understand",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "done",
+     "data": {
+      "request_id": "gate-g20",
+      "decision": "declined",
+      "language": "en",
+      "approved_answer_id": null,
+      "fixed_text": "This chatbot answers only from the Vedic mantras and their commentaries in its library."
+     }
+    }
+   ]
+  }
+ ]
+}

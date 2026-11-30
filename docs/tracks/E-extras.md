@@ -202,6 +202,11 @@ C and D, beside the lead's tab named Brain.
   - C's fakes were run through D's `client_event` and the page's own fold. On C's early exact match (D-64), a hit is the same stream as any approved answer, and the page draws it with the committee's mark and the reply's `lang`.
   - `approved_by` (`exact_before_understand`) stays in the audit record.
   - It also found that the page had no line for the stages `approved_exact` and `approved`: every normal question showed an extra "Working" line. Those two lookups now make no progress line (see "Decided without the lead"). 87 Node and 36 view tests pass.
+- 30 Nov, **#175 cross-checked** (D's gate, 5a480e6 and 1c2b28d): OK.
+  - All twenty gate questions were replayed with no paid call, passed through `client_event`, and folded and drawn by the page. All twenty match the kept outcomes.
+  - The check found "Found 1 passages" and "Chose 1 passages". Every counted text now has a singular form in English and Hindi: `.one` keys, read by `t` and `at` when the count is 1.
+  - The twenty streams are now page fixtures, `web/test/fixtures/gate_streams.json`, with the gate's kept outcomes. They are made again by `gate_streams.py` beside them after D records the gate again.
+  - The tests: each stream folds to its kept outcome, every marker is listed, no stage lacks a text, the right buttons show, and the singular forms. 93 Node and 37 view tests pass.
 
 #### Decided without the lead
 
