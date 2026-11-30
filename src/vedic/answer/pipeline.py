@@ -169,6 +169,10 @@ class AskRecord(BaseModel):
     candidate_ids: tuple[str, ...] = ()
     selected_ids: tuple[str, ...] = ()
     read_ids: tuple[str, ...] = ()  # what the writer read: the selected passages and brothers
+    # Search arm -> passages it found in the pool, and among those kept: shows which arms
+    # answered each question, so a run can count questions that fell back (#151).
+    pool_arms: dict[str, int] = Field(default_factory=dict)
+    selected_arms: dict[str, int] = Field(default_factory=dict)
     decision: Decision | None = None
     sentences_written: int = 0
     sentences_shown: int = 0
@@ -248,6 +252,8 @@ class _Run:
     candidate_ids: tuple[str, ...] = ()
     selected_ids: tuple[str, ...] = ()
     read_ids: tuple[str, ...] = ()
+    pool_arms: dict[str, int] = field(default_factory=dict)
+    selected_arms: dict[str, int] = field(default_factory=dict)
     written: list[Sentence] = field(default_factory=list)
     gap_reported: bool = False
     dropped: Counter[str] = field(default_factory=Counter)
@@ -302,6 +308,8 @@ class _Run:
             candidate_ids=self.candidate_ids,
             selected_ids=self.selected_ids,
             read_ids=self.read_ids,
+            pool_arms=dict(self.pool_arms),
+            selected_arms=dict(self.selected_arms),
             decision=decision,
             sentences_written=len(self.written),
             sentences_shown=len(shown),
@@ -568,6 +576,11 @@ async def _answer(
     yield run.stage("select", "done", len(selected))
     run.candidate_ids = tuple(pool)
     run.selected_ids = tuple(passage.passage_id for passage in selected)
+    run.pool_arms = dict(Counter(arm for c in candidates for arm in c.arms))
+    found_by = {c.passage.passage_id: c.arms for c in candidates}
+    run.selected_arms = dict(
+        Counter(arm for p in selected for arm in found_by.get(p.passage_id, []))
+    )
     if not selection.can_answer or not selected:
         # D-54: the mantras search found nearest are offered as related, best first.
         for event in run.declined(_related((c.passage.mantra_id for c in candidates), u)):
@@ -714,6 +727,7 @@ async def _deep(
         subs, planned.plan.topic_ids, services.retriever, topic_mantras=services.topic_mantras
     )
     run.candidate_ids = collected.candidate_ids
+    run.pool_arms = dict(collected.arms)
     chosen = choose_mantras(collected, limit=deep.max_mantras)
     yield run.stage("search", "done", len(collected.candidate_ids))
     if not chosen:
@@ -902,6 +916,7 @@ async def _passages_only(
     else:
         candidates = await services.retriever.retrieve(u)
     run.candidate_ids = tuple(c.passage.passage_id for c in candidates)
+    run.pool_arms = dict(Counter(arm for c in candidates for arm in c.arms))
     yield run.stage("search", "done", len(candidates))
     top = list({c.passage.passage_id: c.passage for c in candidates}.values())[:PASSAGES_SHOWN]
     if not top:

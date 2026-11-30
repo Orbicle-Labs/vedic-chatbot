@@ -62,8 +62,9 @@ PIPELINE_CONFIG = CONFIG_DIR / "pipeline.yaml"
 # Ceilings per question, from the first live smoke run on the mini library (30 Nov): a
 # normal question cost $0.012 with every call, a theme question on the deep path about
 # $0.17, and about one question in four was a theme. A run also stops itself before the
-# question that could pass its --max-usd.
-USD_PER_QUESTION = 0.05
+# question that could pass its --max-usd. With the dense arm on (#144) the regression runs
+# cost $0.058 to $0.060 a question (30 Nov), above the old $0.05, and stopped at 75 of 80.
+USD_PER_QUESTION = 0.07
 TOKENS_PER_QUESTION = 40_000
 
 MaxUsd = Annotated[
@@ -492,12 +493,22 @@ def run(
     )
     row["arms"] = info.arms  # in summary.json; the history row carries them in its notes
     row["left_out"] = info.left_out
+    gaps = runner.arm_gaps(traces, info.arms or [])
+    row["arm_gaps"] = gaps
+    searched = sum(1 for t in traces if t.candidate_ids and t.pool_arms)
+    empty = {arm: n for arm, n in gaps.items() if n}
+    if empty:
+        listed = ", ".join(f"{arm} {n}" for arm, n in empty.items())
+        row["notes"] = "; ".join(p for p in (row["notes"], f"no pool from {listed}") if p)
     split = runner.breakdown(questions, traces, found, same_text)
     runner.write_summary(row, split, folder)
     typer.echo(f"Run {name}: {len(traces)} traces in {folder}")
     if not invented:
         wired = ", ".join(info.arms) if info.arms else "not reported by session C's services"
         typer.echo(f"Search arms wired: {wired}")
+        if searched:
+            listed = ", ".join(f"{arm} {n}" for arm, n in gaps.items()) or "none"
+            typer.echo(f"Searched questions an arm gave nothing to (of {searched}): {listed}")
     if stopped:
         typer.echo(f"Stopped: one more question could pass the ceiling ${ceiling:.2f}.")
     _show(row)
