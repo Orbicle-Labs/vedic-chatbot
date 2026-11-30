@@ -1,9 +1,13 @@
-# The nightly run (task D3.1), for the Answer laptop until the server exists (#46).
+# The nightly run (tasks D3.1 and D3.4), for the Answer laptop until the server exists (#46).
 #
-# It starts Postgres and Qdrant if they are down, then runs smoke on the mini library (the one
-# paid step, at most 2.50 US dollars), exact-v0 on the full library and the gate's replay. The
-# morning report goes to ../vedic-local/reports/d/nightly/<date>.md and this script's output to
-# <date>.log beside it. Numbers and IDs only.
+# It starts Postgres and Qdrant if they are down, then:
+#   1. backs up Postgres and every Qdrant collection, keeping the newest 7 (free);
+#   2. removes what visitors typed after config/app.yaml's days (free);
+#   3. checks the audit trail (free);
+#   4. runs smoke on the mini library (the one paid step, at most 2.50 US dollars), exact-v0 on
+#      the full library and the gate's replay, and writes the morning report.
+# The morning report goes to ../vedic-local/reports/d/nightly/<date>.md and this script's
+# output to <date>.log beside it. Numbers and IDs only.
 #
 # When: 05:45 India time (00:15 UTC), just after the gateway's daily cap starts again, so the
 # night's run never meets a day's cap that the day's work has used up.
@@ -27,6 +31,9 @@ New-Item -ItemType Directory -Force -Path $folder | Out-Null
 Start-Transcript -Path (Join-Path $folder "$day.log") -Append | Out-Null
 
 uv run poe up
+uv run vedic ops backup --keep 7
+uv run vedic ops retention --apply
+uv run vedic ops audit --days 1
 uv run vedic eval nightly --max-usd 2.5
 $code = $LASTEXITCODE
 
