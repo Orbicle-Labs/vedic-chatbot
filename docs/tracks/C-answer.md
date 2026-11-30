@@ -474,4 +474,8 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - **C4.1:** B keeps the pool at 80. At 40, D measured the selector about 380 ms faster and the first sentence about 1.4 s sooner at the median (7.85 s against 9.21 s on smoke), but the record in the pool fell (0.464 to 0.406). B measures a pool of 60 next.
   - **The first vector baseline** (mini, mantra recall at 10): keywords 0.594, the dense arm 0.878, all fused 0.839. B tunes the fusion weights next (E8).
 - **D's `--gap-rule`** is in 5a4f7b2. The gap measure runs after the lead's word on #116.
+- **#134 cross-checked** (D's tab waited for a person, so C read D's and X's commits): OK.
+  - A long reply streams only above 16,000 tokens, so the answer path is unchanged, and a cut-off is still counted and raised.
+  - A note for D: a long stream that breaks halfway may be retried with lost usage.
+  - The budget gate refused C's first post, a here-document whose text named the eval command. C wrote the body with the file tool and posted it by file (WORKFLOW 11); no paid command ran.
 
