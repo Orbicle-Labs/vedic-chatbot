@@ -44,4 +44,24 @@ What is still open:
 - If #102 moves the pool to 40 passages, the twins compete for fewer places. Then this measure runs again at 40.
 - The same-text step may matter on the full library, where more mantras share a text. It is measured again there.
 
+## Part 2: caps on the twins, at a pool of 40 and 80 (#129, #102)
+
+Session C saw twins take up to 36 of 80 places for Devanagari questions, with none picked by the selector (#129). A twin record is in the pool if one of its passages is. So `pool.twins_per_hit` lets a hit passage bring at most that many passages of its twin, and `pool.max_twins` caps the twins in all. The same mini library, arms and questions as above.
+
+| Setting | `sanskrit100` record in pool, 80 / 40 | regression360 record in pool, 80 / 40 | regression360 mantra in pool, 40 | Twins in the pool at 80: mean / most |
+|---|---|---|---|---|
+| twins off | 0.21 / 0.04 | 0.436 / 0.372 | 0.608 | 0 / 0 |
+| all twins (part 1) | 0.32 / 0.22 | 0.458 / 0.400 | 0.600 | 8.3 / 45 |
+| **one per hit** | **0.32 / 0.22** | **0.464 / 0.406** | **0.608** | **3.4 / 16** |
+| at most 8 in all | 0.32 / 0.21 | 0.458 / 0.397 | 0.608 | 4.3 / 8 |
+| one per hit, at most 8 | 0.32 / 0.22 | 0.461 / 0.403 | 0.608 | 3.1 / 8 |
+
+**One twin passage per hit keeps the whole gain with far fewer twins:** the mean falls from 8.3 to 3.4 and the most from 45 to 16. Records in the pool rise a little on the regression set, because the places go back to the other commentaries of the same mantras. At 40 passages it also stops the twins from pushing a right mantra out of the pool (0.600 → 0.608).
+
+**The pool size (#102).** At 40 passages the pool loses records with every twin setting: `sanskrit100` 0.32 → 0.22, and regression360 0.464 → 0.406, while the mantra stays (0.608). D's paid run on 30 smoke questions showed the selector about 380 ms faster at 40, with the record in the pool falling on 3 questions and none gained. Records lost before the selector cannot be picked, so the pool stays at 80.
+
+Decision, part 2:        **`pool.twins_per_hit: 1`**, `pool.max_twins` unset. **`pool.max_passages` stays 80.**
+
+Raw numbers, with no text: `../vedic-local/reports/b/e04b_twin_caps_mini.json`. The test that makes them: `tests/integration/search/test_e04b_twin_caps_data.py`.
+
 Raw numbers, with no text: `../vedic-local/reports/b/e04_pool_mini.json`. The test that makes them: `tests/integration/search/test_e04_pool_data.py`.
