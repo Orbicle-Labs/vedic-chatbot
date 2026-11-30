@@ -449,7 +449,7 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
     - Each API worker keeps its own 60-second cache of approved answers. With several workers, a decision reaches the other workers within a minute.
 - 30 Nov, D2.12 done (#67): `smoke`, dense arm, judged, family off against record. Fully right 16 against 15, wrong 4 against 6; 4 gained and 5 lost (p 1.0). No difference 30 questions can show, so record stays. $3.68.
 - 30 Nov, D2.3 done (11dcedd, 1c2b28d):
-  - `vedic eval gate`: twenty invented questions through C's real pipeline and B's real selector, over an invented library of three works and twelve passages on Vedic themes, in English. The model replies were recorded once (68 files in tests/fixtures/gate, $0.10) and are replayed in CI by `test_gate` with no paid call. Kept outcomes: answered 10, partial 3, declined 7.
+  - `vedic eval gate`: twenty invented questions through C's real pipeline and B's real selector, over an invented library of three works and twelve passages on Vedic themes, in English. The model replies were recorded once (68 files in tests/fixtures/gate, $0.047; the removed first corpus cost $0.012) and are replayed in CI by `test_gate` with no paid call. Kept outcomes: answered 10, partial 3, declined 7.
   - A changed outcome fails the gate. A changed prompt needs `--record` again, about half a dollar.
   - The first corpus (lamps and rivers, not Vedic) sent 16 of 20 out of scope at understand. It was removed before saving.
 - 30 Nov, D2.4:
