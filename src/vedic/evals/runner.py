@@ -35,7 +35,7 @@ import json
 import math
 import statistics
 import time
-from collections.abc import AsyncIterator, Callable, Mapping, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -143,6 +143,10 @@ class RunInfo(BaseModel):
     # The search arms session C's services wired, as session B names them. None: not reported.
     # A run before 30 Nov 13:00 has none here, and was keywords only (#144).
     arms: list[str] | None = None
+    # Arms config/pipeline.yaml enables that this run left out on purpose, such as the dense
+    # arm on the full library before its vectors exist (D-28).
+    left_out: list[str] = Field(default_factory=list)
+    resumed: list[str] = Field(default_factory=list)  # "<time> <git>" of each resumed part
     mode: str
     started: str
     git: str
@@ -162,6 +166,39 @@ def runs_dir() -> Path:
 PIPELINE_SETTINGS = REPO_ROOT / "config" / "pipeline.yaml"
 
 
+def enabled_arms(pipeline: Mapping[str, Any] | None = None) -> list[str]:
+    """The search arms config/pipeline.yaml turns on, in its order."""
+    from vedic.core.config import load_config
+
+    config = load_config("pipeline") if pipeline is None else pipeline
+    return [name for name, arm in config["arms"].items() if arm.get("enabled")]
+
+
+def arms_missing(enabled: Sequence[str], wired: Sequence[str] | None) -> list[str]:
+    """The enabled arms the services did not wire. Every one when they report none (#144)."""
+    return [arm for arm in enabled if wired is None or arm not in wired]
+
+
+class LiveAnswer:
+    """Session C's pipeline on live services, built once by `prepare`, in the run's own event
+    loop, so the run can show and check the wired arms before its first question."""
+
+    def __init__(self, build: Callable[[], Awaitable[tuple[Any, list[str] | None]]]) -> None:
+        self._build = build
+        self._pipeline: Any = None
+        self.arms: list[str] | None = None
+
+    async def prepare(self) -> list[str] | None:
+        if self._pipeline is None:
+            self._pipeline, self.arms = await self._build()
+        return self.arms
+
+    async def __call__(self, question: str, request_id: str) -> AsyncIterator[Any]:
+        await self.prepare()
+        async for event in self._pipeline(question, request_id, ()):
+            yield event
+
+
 def arms_of(services: Any) -> list[str] | None:
     """The arm names session C's services report (`Services.arms`, from session B's
     SearchService), or None while they report none."""
@@ -178,8 +215,7 @@ def live_answer(
     attribution: str | None = None,
     pool: dict[str, int | bool] | None = None,
     gap_rule: str | None = None,
-    seen: dict[str, Any] | None = None,
-) -> AnswerFn:
+) -> LiveAnswer:
     """Session C's pipeline on live services (vedic.api.wiring), built once, at the first
     question. Session B's search reads its settings from config/pipeline.yaml only, so another
     settings file is refused until B's build takes one. `support_check=False` gives check-v0's
@@ -192,25 +228,21 @@ def live_answer(
     from vedic.api import wiring  # builds session B's search: only when a live run starts
 
     chosen = wiring.scope_from(scope)
-    built: list[wiring.LivePipeline] = []
 
-    async def answer(question: str, request_id: str) -> AsyncIterator[Any]:
-        if not built:
-            built.append(
-                await wiring.live_pipeline(
-                    chosen,
-                    support_check=support_check,
-                    family=family,
-                    attribution=attribution,
-                    pool=pool,
-                    gap_rule=gap_rule,
-                    on_services=None if seen is None else lambda s: seen.update(arms=arms_of(s)),
-                )
-            )
-        async for event in built[0](question, request_id, ()):
-            yield event
+    async def build() -> tuple[Any, list[str] | None]:
+        seen: dict[str, list[str] | None] = {}
+        pipeline = await wiring.live_pipeline(
+            chosen,
+            support_check=support_check,
+            family=family,
+            attribution=attribution,
+            pool=pool,
+            gap_rule=gap_rule,
+            on_services=lambda services: seen.update(arms=arms_of(services)),
+        )
+        return pipeline, seen.get("arms")
 
-    return answer
+    return LiveAnswer(build)
 
 
 class Answered(BaseModel):
@@ -299,19 +331,26 @@ async def run_set(
     *,
     run_id: str,
     folder: Path,
-    should_stop: Callable[[], bool] | None = None,
+    should_stop: Callable[[Sequence[Trace]], bool] | None = None,
+    done: Sequence[Trace] = (),
 ) -> list[Trace]:
     """One question at a time, in order. Each trace (numbers and IDs) and each answer (with
     its text, for the judge) is written as soon as it is done. `should_stop` is asked before
-    each question, so a run stops before the question that could take it past its ceiling."""
+    each question with the traces of this call so far, so a run stops before the question
+    that could take it past its ceiling, counting only its own calls. With `done`, a stopped
+    run goes on: its questions are skipped and the new ones are added to its files."""
     folder.mkdir(parents=True, exist_ok=True)
+    skip = {trace.qid for trace in done}
     traces: list[Trace] = []
+    how = "a" if done else "w"
     with (
-        (folder / "traces.jsonl").open("w", encoding="utf-8") as trace_file,
-        (folder / "answers.jsonl").open("w", encoding="utf-8") as answer_file,
+        (folder / "traces.jsonl").open(how, encoding="utf-8") as trace_file,
+        (folder / "answers.jsonl").open(how, encoding="utf-8") as answer_file,
     ):
         for question in questions:
-            if should_stop is not None and should_stop():
+            if question.qid in skip:
+                continue
+            if should_stop is not None and should_stop(traces):
                 break
             outcome = await run_question(question, answer, run_id)
             trace_file.write(outcome.trace.model_dump_json() + "\n")
@@ -319,7 +358,7 @@ async def run_set(
             trace_file.flush()
             answer_file.flush()
             traces.append(outcome.trace)
-    return traces
+    return [*done, *traces]
 
 
 def load_answers(run_id: str, base: Path | None = None) -> list[Answered]:
