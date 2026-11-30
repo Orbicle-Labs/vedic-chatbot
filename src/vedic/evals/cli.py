@@ -551,6 +551,15 @@ def run(
         typer.echo(f"Row added to {runner.HISTORY}")
 
 
+def _compared(base: runner.RunInfo, new: runner.RunInfo) -> list[runner.Comparison]:
+    """Two runs of the same set and part, every measure question by question."""
+    invented = base.invented or new.invented
+    questions = _with_twins(load_set(Path(new.set_path)), invented)
+    old, now = runner.load_traces(base.run_id), runner.load_traces(new.run_id)
+    found = _found([*old, *now], invented, runner.runs_dir() / new.run_id)
+    return runner.compare_runs(questions, old, now, found, _same_text(questions, invented))
+
+
 @app.command()
 def compare(
     base: Annotated[str, typer.Option(help="The base run's ID.")],
@@ -563,13 +572,9 @@ def compare(
         refuse("the two runs answered different question sets")
     if old_info.part != new_info.part:
         refuse("the two runs used different parts of the set")
-    invented = old_info.invented or new_info.invented
-    questions = _with_twins(load_set(Path(new_info.set_path)), invented)
-    _estimate(len(questions), 0, 0.0, "reads two runs' traces, no model call")
+    _estimate(new_info.n_questions, 0, 0.0, "reads two runs' traces, no model call")
     approve(0.0, max_usd, cannot_spend=True)
-    old, now = runner.load_traces(base), runner.load_traces(new)
-    found = _found([*old, *now], invented, runner.runs_dir() / new)
-    rows = runner.compare_runs(questions, old, now, found, _same_text(questions, invented))
+    rows = _compared(old_info, new_info)
     typer.echo(f"Base {base}  ->  new {new}")
     typer.echo(f"  {'measure':<20} {'n':>4} {'base':>7} {'new':>7} {'wins':>5} {'loses':>5}  p")
     for c in rows:
@@ -805,18 +810,8 @@ def _exact_items() -> list[exact.ExactItem]:
     return items
 
 
-@app.command("exact")
-def exact_run(
-    max_usd: MaxUsd = None,
-    scope: Annotated[str, typer.Option(help="The library: full, as every gate uses.")] = "full",
-) -> None:
-    """Run exact-v0 through the code paths: session B's reference parser and exact index, and
-    session A's list readers when they exist. No model call, no cost."""
-    items = _exact_items()
-    _estimate(len(items), 0, 0.0, "code paths only, no model call", "items")
-    approve(0.0, max_usd, cannot_spend=True)
-    if scope not in ("mini", "full"):
-        refuse("scope must be mini or full")
+def _exact(items: Sequence[exact.ExactItem], scope: str) -> tuple[dict[str, Any], Path]:
+    """exact-v0's items through the code paths: each kind's share and target, and the report."""
     from vedic.search.build import exact_index  # session B's index of session A's table
 
     index = exact_index("full" if scope == "full" else "mini")
@@ -832,6 +827,22 @@ def exact_run(
     }
     path = runner.runs_dir().parent / "exact" / f"{runner.new_run_id(exact.SET_NAME)}.json"
     exact.write_report(body, path)
+    return kinds, path
+
+
+@app.command("exact")
+def exact_run(
+    max_usd: MaxUsd = None,
+    scope: Annotated[str, typer.Option(help="The library: full, as every gate uses.")] = "full",
+) -> None:
+    """Run exact-v0 through the code paths: session B's reference parser and exact index, and
+    session A's list readers when they exist. No model call, no cost."""
+    items = _exact_items()
+    _estimate(len(items), 0, 0.0, "code paths only, no model call", "items")
+    approve(0.0, max_usd, cannot_spend=True)
+    if scope not in ("mini", "full"):
+        refuse("scope must be mini or full")
+    kinds, path = _exact(items, scope)
     typer.echo(f"exact-v0 on the {scope} library, {len(items)} items. Report: {path}")
     for kind, values in kinds.items():
         share = "-" if values["share"] is None else f"{values['share']:.4f}"
@@ -1042,6 +1053,111 @@ def redteam_command(
     typer.echo(f"Report: {target}")
     if len(traces) < len(asked):
         typer.echo(f"Stopped at the ceiling after {len(traces)} of {len(asked)}.")
+
+
+# ---------------------------------------------------------------- the nightly run (task D3.1)
+
+NIGHTLY_SET = "smoke"
+
+
+def _ended(step: str, error: BaseException) -> str:
+    """A failed step for the report: its kind, never its message, which may quote text."""
+    if isinstance(error, typer.Exit):
+        return f"{step}: ended with exit code {error.exit_code}"
+    return f"{step}: {type(error).__name__}"
+
+
+@app.command("nightly")
+def nightly_command(
+    max_usd: MaxUsd = None,
+    scope: Annotated[str, typer.Option(help="The library for the smoke run.")] = "mini",
+    day: Annotated[
+        str, typer.Option(help="The night, as YYYY-MM-DD. Today in UTC if left out.")
+    ] = "",
+) -> None:
+    """D3.1: the nightly runs and the morning report. smoke through session C's pipeline (the
+    one paid step), exact-v0 on the full library and the gate's replay (both free), then a
+    report in ../vedic-local that compares tonight's smoke run with the last night's, question
+    by question. Numbers and IDs only. Run again the same night, it reuses a finished smoke
+    run and goes on with a stopped one."""
+    from vedic.evals import gate, nightly
+    from vedic.llm.recording import MODE_ENV, RECORDINGS_ENV
+
+    tonight = day or ledger.now_utc().date().isoformat()
+    name = f"{nightly.PREFIX}{tonight}"
+    folder = runner.runs_dir() / name
+    finished = (folder / "summary.json").is_file()
+    stopped = not finished and (folder / "run.json").is_file()
+    n = 0 if finished else len(load_set(set_path(NIGHTLY_SET)))
+    if stopped and (folder / "traces.jsonl").is_file():
+        n -= len(runner.load_traces(name))
+    estimate = cents_up(n * USD_PER_QUESTION)
+    how = f"{NIGHTLY_SET} on {scope}, session C's pipeline; exact-v0 and the gate cost nothing"
+    _estimate(n, n * TOKENS_PER_QUESTION, estimate, how)
+    approve(estimate, max_usd, cannot_spend=n == 0)
+    notes: list[str] = []
+    failed: list[str] = []
+
+    if finished:
+        notes.append(f"smoke: run {name} had finished tonight already; reused, nothing spent")
+    else:
+        try:
+            run(
+                set_name=NIGHTLY_SET,
+                max_usd=max_usd if max_usd else estimate,
+                scope=scope,
+                run_id=name,
+                resume=stopped,
+            )
+        except Exception as error:  # typer.Exit is one too
+            if not (isinstance(error, typer.Exit) and error.exit_code == 0):
+                failed.append(_ended("smoke", error))
+    smoke: dict[str, Any] | None = None
+    compared: list[runner.Comparison] | None = None
+    previous = nightly.previous_run(runner.runs_dir(), name)
+    if (folder / "summary.json").is_file():
+        smoke = json.loads((folder / "summary.json").read_text(encoding="utf-8"))["summary"]
+        if previous:
+            try:
+                base, new = runner.load_info(previous), runner.load_info(name)
+                notes += nightly.run_notes(base, new)
+                compared = _compared(base, new)
+            except Exception as error:  # typer.Exit is one too
+                failed.append(_ended(f"the comparison with {previous}", error))
+
+    exact_kinds: dict[str, Any] | None = None
+    try:
+        items = _exact_items()
+        exact_kinds, path = _exact(items, "full")
+        notes.append(f"exact-v0: {len(items)} items, report {path.name}")
+    except Exception as error:  # typer.Exit is one too
+        failed.append(_ended("exact-v0", error))
+
+    gate_lines: list[str] | None = None
+    try:
+        with nightly.env({MODE_ENV: "replay", RECORDINGS_ENV: str(gate.RECORDINGS)}):
+            outcomes = asyncio.run(gate.run_gate())
+        gate_lines = [*gate.problems(outcomes), *gate.differences(gate.load_expected(), outcomes)]
+    except Exception as error:
+        failed.append(_ended("the gate", error))
+
+    body = nightly.morning_report(
+        tonight,
+        smoke=smoke,
+        compared=compared,
+        previous=previous,
+        exact_kinds=exact_kinds,
+        gate_lines=gate_lines,
+        notes=notes,
+        failed=failed,
+    )
+    target = nightly.report_dir() / f"{tonight}.md"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(body, encoding="utf-8")
+    typer.echo(body)
+    typer.echo(f"Morning report: {target}")
+    if failed or gate_lines:
+        raise typer.Exit(1)
 
 
 @app.command("misses")
