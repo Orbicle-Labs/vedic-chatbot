@@ -34,7 +34,8 @@ def wire() -> Iterator[Any]:
         return TestClient(app)
 
     # Unit tests write the audit row to the file (VEDIC_ASK_LOG), never to the database.
-    app.state.audit = lambda request_id, session_id, earlier, record: asklog.append(
+    # The shown answer (D2.5) goes with the row to the database only; the file keeps none.
+    app.state.audit = lambda request_id, session_id, earlier, record, shown=None: asklog.append(
         request_id, session_id, record, earlier=earlier
     )
     # A limiter of its own for each test, so the tests' questions never add up across tests.
@@ -253,3 +254,19 @@ def test_the_cap_means_may_pay_false_and_detailed_reaches_the_pipeline(wire: Any
     body = {"question": "two", "detailed": True}
     assert client.post("/v1/ask", json=body).status_code == 200
     assert seen == [("approved_only", False, False), ("normal", True, True)]
+
+
+def test_the_audit_row_gets_the_answer_as_the_page_drew_it(client: TestClient) -> None:
+    # D2.5: the shown answer goes with the audit row, so a reported answer can be approved.
+    seen: list[dict[str, Any] | None] = []
+    app.state.audit = lambda request_id, session_id, earlier, record, shown=None: seen.append(shown)
+    response = client.post("/v1/ask", json={"question": demo.QUESTION})
+    assert response.status_code == 200
+    [shown] = seen
+    assert shown is not None
+    assert [s["works"] for s in shown["sentences"]] == [
+        ["InventedWorkEnglish"],
+        ["AnotherInventedWorkHindi"],
+    ]
+    assert shown["reference_numbers"] == {"p-invented-lamp": 1, "p-invented-river": 2}
+    assert shown["decision"] == "answered"

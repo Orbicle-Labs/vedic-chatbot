@@ -101,3 +101,17 @@ def batch_usage(
         f"written {written}, uncached {prompt - read - written}"
         + (f" ({read / prompt:.0%} read)" if prompt else "")
     )
+
+
+@app.command("admin-tokens")
+def admin_tokens() -> None:
+    """How many review tokens the keys file holds, and their labels. Never a token (D2.5)."""
+    from vedic.core.config import get_settings
+    from vedic.guard.admin import parse_tokens
+
+    secret = get_settings().admin_tokens
+    labels = sorted(parse_tokens(secret.get_secret_value() if secret else None).values())
+    if not labels:
+        typer.echo("No admin token is set: the review API answers 401 to everyone (#161).")
+        return
+    typer.echo(f"{len(labels)} admin tokens, for: {', '.join(labels)}")

@@ -78,6 +78,7 @@ async def live_pipeline(
     pool: PoolChanges | None = None,
     gap_rule: str | None = None,
     on_services: Callable[[Any], None] | None = None,
+    approved: Any = None,
 ) -> LivePipeline:
     """For measuring runs only; the API always takes the defaults. `support_check=False`, such
     as the run that gives check-v0 its points: session C's pipeline then makes no support call
@@ -101,6 +102,8 @@ async def live_pipeline(
         if gap_rule not in GAP_RULES:
             raise ValueError(f"gap rule must be one of {', '.join(GAP_RULES)}")
         services = dataclasses.replace(services, gap_rule=cast(GapRule, gap_rule))
+    if approved is not None:  # the API serves the committee's answers (D2.5)
+        services = dataclasses.replace(services, approved=approved)
     if on_services is not None:  # a measured run records what was wired, such as the arms
         on_services(services)
     if pool:

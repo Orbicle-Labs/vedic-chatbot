@@ -36,9 +36,11 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from vedic import __version__
 from vedic.answer.understand import Turn
-from vedic.api import wiring
+from vedic.api import review, wiring
 from vedic.api.sessions import SessionTurns
+from vedic.api.shown import ShownAnswer
 from vedic.api.stream import client_event, safe_error, sse
+from vedic.guard.admin import FailedAttempts
 from vedic.guard.limits import Limits, RateLimiter
 from vedic.guard.modes import Mode, ModeReader
 from vedic.ops.audit import add_feedback, record_question
@@ -68,7 +70,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Wire the live pipeline in at start, when VEDIC_API_SCOPE names a scope."""
     scope = os.environ.get(wiring.SCOPE_ENV, "").strip()
     if scope and app.state.pipeline is None:
-        app.state.pipeline = await wiring.live_pipeline(wiring.scope_from(scope))
+        # The committee's approved answers are served too (D2.5); measured runs never use them.
+        from vedic.ops.approved import DbApprovedStore
+
+        app.state.pipeline = await wiring.live_pipeline(
+            wiring.scope_from(scope), approved=DbApprovedStore()
+        )
         log.info("pipeline_wired", scope=scope)
     yield
 
@@ -82,8 +89,12 @@ app.state.mode = ModeReader()  # the operating mode, read on every request (vedi
 app.state.report_limits = RateLimiter(Limits.from_config())
 # (request_id, kind, session_id, note) -> the report's ID: ops.feedback
 app.state.feedback = add_feedback
-# (request_id, session_id, earlier turns, record): ops.ask_log, with the file as fallback
+# (request_id, session_id, earlier turns, record, shown): ops.ask_log, the file as fallback
 app.state.audit = record_question
+# The review API and the page of numbers (D2.5, X4.1), behind the admin tokens
+app.state.review = review.Review()
+app.state.admin_attempts = FailedAttempts()
+app.include_router(review.router)
 
 
 class AskRequest(BaseModel):
@@ -157,15 +168,20 @@ async def ask(request: Request, body: AskRequest | None = None) -> JSONResponse 
 
     async def events() -> AsyncIterator[str]:
         shown: list[str] = []
+        drawn = ShownAnswer()  # the answer as the page draws it, for the review (D2.5)
         try:
             async for event in pipeline(
                 question, request_id, earlier, mode=mode, may_pay=may_pay, detailed=detailed
             ):
                 kind = getattr(event, "kind", None)
+                out = client_event(event, request_id)
+                drawn.add(out)
                 if kind in ("done", "error"):
                     record = getattr(event, "record", None)
                     if record is not None:  # every answer writes an audit row (rule 11)
-                        request.app.state.audit(request_id, session_id, earlier, record)
+                        request.app.state.audit(
+                            request_id, session_id, earlier, record, drawn.body()
+                        )
                 if kind == "sentence" and event.sentence is not None:
                     shown.append(event.sentence.text)
                 elif kind == "clarify" and event.clarify is not None:
@@ -173,7 +189,7 @@ async def ask(request: Request, body: AskRequest | None = None) -> JSONResponse 
                 elif kind == "done":  # the turn as the user saw it, for a follow-up
                     answer = event.fixed_text or " ".join(shown)
                     turns.remember(session_id, question, answer)
-                yield sse(client_event(event, request_id))
+                yield sse(out)
         except Exception as error:  # the API returns the safe reply and logs the error
             log.error("ask_failed", request_id=request_id, error=type(error).__name__)
             yield sse(safe_error(request_id))
