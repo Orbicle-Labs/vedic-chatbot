@@ -166,6 +166,9 @@ class AskRecord(BaseModel):
     route: Route | None = None
     language: str | None = None
     forms: tuple[str, ...] = ()
+    # The question rewritten to stand alone (the understand step's), for session D's approved
+    # answers (D2.5): what the usual match embeds. The exact match keys the typed question.
+    standalone_question: str | None = None
     candidate_ids: tuple[str, ...] = ()
     selected_ids: tuple[str, ...] = ()
     read_ids: tuple[str, ...] = ()  # what the writer read: the selected passages and brothers
@@ -305,6 +308,7 @@ class _Run:
             route=u.route if u else None,
             language=u.user_language if u else None,
             forms=tuple(u.forms.all()) if u else (),
+            standalone_question=u.standalone_question if u else None,
             candidate_ids=self.candidate_ids,
             selected_ids=self.selected_ids,
             read_ids=self.read_ids,
@@ -379,6 +383,14 @@ def _related(mantra_ids: Iterable[str], u: Understanding) -> list[str]:
     Mantras the question named are left out: the user knows them already."""
     named = set(u.mantra_ids)
     return [m for m in dict.fromkeys(mantra_ids) if m not in named][:RELATED_SHOWN]
+
+
+def _prefetch(services: Services) -> Callable[[str], None] | None:
+    """Session B's `retriever.prepare(question)`, when the retriever has it: it starts the dense
+    arm's query embedding at once and never raises (B3.3, #156). A retriever without it, such as
+    a test's fake, prefetches nothing."""
+    prepare = getattr(services.retriever, "prepare", None)
+    return prepare if callable(prepare) else None
 
 
 def _works(sentence: Sentence, passages: Mapping[str, Passage]) -> tuple[str, ...]:
@@ -473,6 +485,7 @@ async def _answer(
         find_list=services.find_list,
         earlier=earlier,
         use_model=mode == "normal",
+        prefetch=_prefetch(services) if mode == "normal" else None,
     )
     u = run.understanding = understood.understanding
     if understood.reply is not None:

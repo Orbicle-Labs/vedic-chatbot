@@ -166,9 +166,11 @@ def test_the_api_wires_the_pipeline_at_start_only_when_a_scope_is_named(
     unwired: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     asked: list[str] = []
+    stores: list[str] = []
 
-    async def fake(scope: str) -> str:
+    async def fake(scope: str, approved: Any = None) -> str:
         asked.append(scope)
+        stores.append(type(approved).__name__)
         return "a live pipeline"
 
     monkeypatch.setattr(wiring, "live_pipeline", fake)
@@ -179,6 +181,7 @@ def test_the_api_wires_the_pipeline_at_start_only_when_a_scope_is_named(
     with TestClient(unwired):
         assert unwired.state.pipeline == "a live pipeline"
     assert asked == ["mini"]
+    assert stores == ["DbApprovedStore"]  # the service serves the committee's answers (D2.5)
 
 
 def test_a_measured_run_changes_only_the_named_pool_settings() -> None:

@@ -267,6 +267,7 @@ async def understand(
     find_list: ListFinder = no_lists,
     earlier: Sequence[Turn] = (),
     use_model: bool = True,
+    prefetch: Callable[[str], None] | None = None,
 ) -> Understood:
     """Route and rewrite one question: rules first, then one model call with a fixed shape.
 
@@ -321,6 +322,11 @@ async def understand(
             mantra_ids=list(found.mantra_ids),
         )
         return Understood(understanding=by_code, reply=None)
+    if prefetch is not None and not found.spans:
+        # Search is likely now: no mantra is named (that path reads the mantra's own
+        # commentaries), and code has answered nothing. So search's query embedding can start
+        # while the model routes the question (B3.3, #156).
+        prefetch(question)
     structured = await complete_structured(
         ROLE, PROMPT, user_message(question, earlier), UnderstandOut
     )

@@ -56,6 +56,7 @@ ask_log = sa.Table(
     sa.Column("earlier", JSONB),
     sa.Column("record", JSONB),
     sa.Column("versions", JSONB),
+    sa.Column("shown", JSONB),  # the answer as the visitor saw it (0007, D2.5)
 )
 
 llm_calls = sa.Table(
@@ -137,6 +138,8 @@ feedback = sa.Table(
     sa.Column("kind", sa.Text),
     sa.Column("note", sa.Text),
     sa.Column("status", sa.Text),
+    sa.Column("handled_at", sa.DateTime(timezone=True)),  # 0007: a reviewer acted on it
+    sa.Column("handled_by", sa.Text),  # the reviewer's label
 )
 
 FEEDBACK_KINDS = ("wrong", "unclear", "offensive", "other")
@@ -175,9 +178,11 @@ def write_ask(
     earlier: Sequence[Any],
     record: Any,
     *,
+    shown: dict[str, Any] | None = None,
     engine: sa.Engine | None = None,
 ) -> None:
-    """One row per question. Writing the same request twice adds nothing."""
+    """One row per question. Writing the same request twice adds nothing. `shown` is the
+    answer as the page drew it (vedic.api.shown), so a reported answer can be approved."""
     body = _as_dict(record)
     stage_ms = body.get("stage_ms") or {}
     row = {
@@ -193,18 +198,25 @@ def write_ask(
         "earlier": [_as_dict(turn) for turn in earlier],
         "record": body,
         "versions": versions(),
+        "shown": shown,
     }
     insert = postgresql.insert(ask_log).values(**row).on_conflict_do_nothing()
     with (engine or get_engine()).begin() as conn:
         conn.execute(insert)
 
 
-def record_question(request_id: str, session_id: str, earlier: Sequence[Any], record: Any) -> None:
+def record_question(
+    request_id: str,
+    session_id: str,
+    earlier: Sequence[Any],
+    record: Any,
+    shown: dict[str, Any] | None = None,
+) -> None:
     """The API's audit writer. The row goes to ops.ask_log. If the database cannot take it,
     it goes to the question log file instead, so that no row is lost, and the error's class
-    name is logged."""
+    name is logged. The file keeps no shown answer: such a question cannot be approved."""
     try:
-        write_ask(request_id, session_id, earlier, record)
+        write_ask(request_id, session_id, earlier, record, shown=shown)
     except Exception as error:
         log.error("ask_log_to_file", request_id=request_id, error=type(error).__name__)
         asklog.append(request_id, session_id, record, earlier=earlier)
