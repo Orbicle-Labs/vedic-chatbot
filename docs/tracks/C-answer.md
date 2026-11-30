@@ -599,3 +599,7 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - **Built (`_before` in the pipeline, both paths):** when no sentence is shown yet but sentences were written and dropped before, a pointing word is checked against nothing, so a sentence that points back is dropped.
   - The first sentence written is still not checked: a pointing word there means the question's own subject.
   - Tests: the normal path, the deep path's reading order, and the first sentence written.
+- **#191 cross-checked** (D's 4ca16a7): OK. It closes C's two notes from #189: a write cut inside a letter is kept byte for byte, and the next row starts on its own line.
+  - **Found, on `main` since #189 (C missed it there):** `retention._lines` splits the question log file with `str.splitlines()`, which also splits on U+2028, U+2029 and U+0085. JSON leaves those raw, and a visitor's question can hold one.
+  - Tried on a temporary file with invented text: such a row reads as two broken lines, the next retention rewrite splits it for good, the audit loses it, and its text is never scrubbed.
+  - D fixes it and `runner._keep_only`, which has the same split, by splitting on "\n" alone, with a test. C cross-checks that commit.
