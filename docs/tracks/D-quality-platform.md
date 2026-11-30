@@ -512,6 +512,9 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - Found: the running containers use `postgres:17` and `qdrant/qdrant:latest`, not the pinned images. They take the pins on a person's `poe down` and `up` (on #179).
   - The server's own nightly backup and restore test come with D1.7 (#46).
 - 30 Nov: D3.2 is parked on #61, since its 100 answers need the people's questions. D3.5 and D3.6 are parked on #46, since they need the server.
+- 30 Nov, D4.3 started: `docs/RUNBOOK.md`, a first draft of the handover notes with session D's parts (177f81a, shared, HEADS-UP to C). Section 11 names what A, B, C and X add before the freeze, so the task stays open.
+- 30 Nov, #180's report is ready before its run: by path (normal, deep), the decisions, gaps reported, the judge's labels, "partial but the judge says fully", "answered but the judge says partly", the drops and the median time, with a sign test per question between the two runs. On attr-off-dense against attr-check-dense it gives 59 of 80 fully right with the check, as D-65 says, and 23 "partial but fully".
+- 30 Nov, 10:45 UTC: none of my tasks can move until the UTC day turns. D3.3's run and the paid queue start at 00:00 UTC.
 
 ### Decided without the lead
 
