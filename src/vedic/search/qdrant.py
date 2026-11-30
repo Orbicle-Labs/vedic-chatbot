@@ -24,6 +24,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Literal
 
+import structlog
 from qdrant_client import AsyncQdrantClient
 from qdrant_client import models as qm
 
@@ -197,6 +198,8 @@ async def search(
     ]
 
 
+log = structlog.get_logger("vedic.search")
+
 Forms = Literal["all", "typed"]
 PREPARED_MAX = 256  # prepared question vectors kept at once; the oldest goes first
 
@@ -230,8 +233,13 @@ class DensePassageArm:
         self._prepared: OrderedDict[str, asyncio.Task[list[list[float]]]] = OrderedDict()
 
     def prepare(self, question: str) -> None:
-        """Start embedding the question as typed, now. Only with `forms="typed"`."""
+        """Start embedding the question as typed, now. Only with `forms="typed"`, and only
+        inside a running event loop: outside one it does nothing, and search embeds later."""
         if self._forms != "typed":
+            return
+        try:
+            asyncio.get_running_loop()
+        except RuntimeError:
             return
         key = _prepared_key(question)
         if key in self._prepared:
@@ -246,11 +254,15 @@ class DensePassageArm:
             return await self._embedder.embed_queries(understanding.forms.all())
         typed = understanding.forms.original
         task = self._prepared.pop(_prepared_key(typed), None)
-        if task is not None:
+        if task is None:
+            # No prepared vector: `prepare` was not called, or with another text. Counts only,
+            # never the question (A on #163).
+            log.info("dense_not_prepared", waiting=len(self._prepared))
+        else:
             try:
                 return await task
             except Exception:  # a prepared call that failed is made again, once, below
-                pass
+                log.info("dense_prepared_failed")
         return await self._embedder.embed_queries([typed])
 
     async def search(self, understanding: Understanding, k: int) -> list[Hit]:
