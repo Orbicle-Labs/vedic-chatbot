@@ -575,6 +575,11 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
 - 30 Nov, before the paid runs, from C on #210: since C's 37bc0b9, an empty part sets `gap_reported` whether or not the writer named the gap. A trace now keeps `deep_parts` (planned, from C's record) and `parts_shown` (the `part` events), and each item of `vedic eval misses` carries both, so C4.2 can tell the two apart in tonight's runs. It only adds two fields and changes no decision, cost, label or count. After it, `runner.py`, `judge.py`, `misses.py` and `results.py` rest until "runs done".
   - To do after "runs done" (C on #211): the trace's comment says "fewer shown than planned makes the answer partial". That holds only when something is shown, since a deep decline shows 0 of N. Read an empty part as `0 < parts_shown < deep_parts`.
 - 30 Nov, from C on #211: the gate checks 37bc0b9's rule on every deep recording and every `--update`. A deep outcome with `0 < shown_parts < parts` that is not partial with `gap_reported` is a problem, so a wrong outcome is never kept.
+- 30 Nov, 22:40 UTC, **#211 cross-checked** (landing 38, read up to 2561774): OK.
+  - It holds C's phase logs 8a27771 and ff57694, X's phase log 9087af3, and L's sync 2561774.
+  - The sync changes no file.
+  - The held paths are unchanged against c9439ca, so the paid runs from 00:00 UTC keep that code state.
+  - Each claim in the logs holds. One example: an approved deep answer is served flat, because `_served` sends no `part` event.
 
 ### Decided without the lead
 
