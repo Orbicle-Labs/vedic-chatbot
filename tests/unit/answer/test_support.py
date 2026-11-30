@@ -21,6 +21,7 @@ from vedic.answer.support import (
     user_message,
 )
 from vedic.contracts.models import Citation, Sentence, SentenceChecks, Support
+from vedic.llm.errors import CallEnded, Refused, Truncated
 from vedic.llm.gateway import claude_call
 from vedic.llm.testing import register_reply, temp_gateway
 
@@ -102,6 +103,24 @@ async def test_a_check_past_its_time_limit_leaves_the_sentence_not_checked(
     assert result.reply is None
     assert result.sentence.checks.support is Support.NOT_CHECKED
     assert passes(result.sentence)  # the code checks passed, so it is shown
+
+
+@pytest.mark.parametrize("kind", [Truncated, Refused])
+async def test_a_check_cut_off_or_refused_is_returned_so_its_cost_is_counted(
+    monkeypatch: pytest.MonkeyPatch, kind: type[CallEnded]
+) -> None:
+    # The call was paid for: it used to be caught as a plain GatewayError and lost from the
+    # ask record's cost. The sentence is still shown as not checked.
+    ended = kind("no answer", call_id="c-sup", cost_usd=0.001)
+
+    async def cut(*args: Any, **kwargs: Any) -> Any:
+        raise ended
+
+    monkeypatch.setattr(support, "complete_structured", cut)
+    result = await check_support(sentence(), TITLES)
+    assert result.ended is ended and result.reply is None
+    assert result.sentence.checks.support is Support.NOT_CHECKED
+    assert passes(result.sentence)
 
 
 async def test_the_verifier_follows_the_contract(

@@ -136,6 +136,9 @@ class Trace(BaseModel):
     # the deep path's reading), and the mantras the deep path read. Empty in older traces.
     read_ids: tuple[str, ...] = ()
     deep_mantras: tuple[str, ...] = ()
+    # Session C's record: "<stage>.<kind>" -> paid calls that ended without their answer
+    # (Truncated or Refused), such as {"write.Truncated": 1}. Empty in older traces.
+    calls_ended: dict[str, int] = Field(default_factory=dict)
     cost_usd: float = 0.0
     error: str | None = None
 
@@ -364,6 +367,7 @@ async def run_question(question: SetQuestion, answer: AnswerFn, run_id: str) -> 
         selected_arms=data.get("selected_arms", {}),
         read_ids=tuple(data.get("read_ids", ())),
         deep_mantras=tuple(data.get("deep_mantras", ())),
+        calls_ended=data.get("calls_ended", {}),
         # The call log's sum covers every call; the record's covers session C's calls only.
         cost_usd=max(logged, float(data.get("cost_usd", 0.0))),
         error=data.get("error") if record is not None else "no_record",

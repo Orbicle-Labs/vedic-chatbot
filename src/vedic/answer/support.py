@@ -17,7 +17,7 @@ import structlog
 from pydantic import BaseModel, ConfigDict
 
 from vedic.contracts.models import Passage, Sentence, Support
-from vedic.llm import GatewayError, Reply, complete_structured
+from vedic.llm import CallEnded, GatewayError, Reply, complete_structured
 
 log = structlog.get_logger("vedic.answer")
 
@@ -53,10 +53,11 @@ def user_message(sentence: Sentence, titles: Mapping[str, str]) -> str:
 class Supported(BaseModel):
     """The sentence with its support check, and the model call behind it."""
 
-    model_config = ConfigDict(frozen=True, extra="forbid")
+    model_config = ConfigDict(frozen=True, extra="forbid", arbitrary_types_allowed=True)
 
     sentence: Sentence
     reply: Reply | None = None
+    ended: CallEnded | None = None  # the call was paid for and gave no answer: for the record
 
 
 async def check_support(
@@ -70,6 +71,9 @@ async def check_support(
             complete_structured(ROLE, PROMPT, user_message(sentence, titles), SupportOut),
             timeout=time_limit_s,
         )
+    except CallEnded as ended:  # cut off or refused: paid for, so the record counts it
+        log.warning("support_not_checked", error=type(ended).__name__)
+        return Supported(sentence=sentence, ended=ended)
     except (TimeoutError, GatewayError) as error:
         log.warning("support_not_checked", error=type(error).__name__)
         return Supported(sentence=sentence)

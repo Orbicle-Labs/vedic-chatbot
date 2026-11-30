@@ -134,6 +134,7 @@ def answer_rows(
     unmarked = sum(1 for label in judged if label is None)
     counted = [label for label in judged if label is not None]
     in_code = sum(1 for q in answerable_ids if q in code)
+    cut = sum(sum(t.calls_ended.values()) for t in traces)
     notes = [
         f"judge {judge}",
         f"{in_code} answered by code, left for a person; exact-v0 measures the list route "
@@ -142,6 +143,7 @@ def answer_rows(
         else "",
         f"{unsure} with answerable unsure" if unsure else "",
         f"{unmarked} unmarked" if unmarked else "",
+        f"{cut} paid calls ended without their answer" if cut else "",
     ]
     if counted:
         hits = sum(label == "fully_right" for label in counted)

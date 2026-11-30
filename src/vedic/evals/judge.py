@@ -305,7 +305,7 @@ def write_marks(marked: Sequence[Marked], folder: Path) -> None:
 def label_shares(marked: Sequence[Marked]) -> dict[str, float | int | None]:
     """The five answer columns of evals/history.csv, as shares of all questions, how many
     answers the judge left unmarked, how many code answered, and how many errors on a question
-    the library cannot answer, all three with no label."""
+    the library cannot answer or whose writer was not sure, all three with no label."""
     counts = Counter(m.label for m in marked)
     n = len(marked)
     shares: dict[str, float | int | None] = {
