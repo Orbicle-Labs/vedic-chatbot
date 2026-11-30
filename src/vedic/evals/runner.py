@@ -157,6 +157,7 @@ class RunInfo(BaseModel):
     attribution: str | None = None  # off, check or name_and_check; None: session C's default
     pool: dict[str, int | bool] = Field(default_factory=dict)  # B's pool settings changed
     gap_rule: str | None = None  # any or missing_only; None: session C's default
+    selector_doubt: str | None = None  # decline or write; None: session C's default
     # The search arms session C's services wired, as session B names them. None: not reported.
     # A run before 30 Nov 13:00 has none here, and was keywords only (#144).
     arms: list[str] | None = None
@@ -240,6 +241,7 @@ def live_answer(
     attribution: str | None = None,
     pool: dict[str, int | bool] | None = None,
     gap_rule: str | None = None,
+    selector_doubt: str | None = None,
 ) -> LiveAnswer:
     """Session C's pipeline on live services (vedic.api.wiring), built once, at the first
     question. Session B's search reads its settings from config/pipeline.yaml only, so another
@@ -263,6 +265,7 @@ def live_answer(
             attribution=attribution,
             pool=pool,
             gap_rule=gap_rule,
+            selector_doubt=selector_doubt,
             on_services=lambda services: seen.update(arms=arms_of(services)),
         )
         return pipeline, seen.get("arms")

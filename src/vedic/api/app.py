@@ -23,6 +23,7 @@ the address, never the address.
 
 from __future__ import annotations
 
+import asyncio
 import os
 import uuid
 from collections.abc import AsyncIterator, Sequence
@@ -137,7 +138,9 @@ async def ask(request: Request, body: AskRequest | None = None) -> JSONResponse 
         return JSONResponse(status_code=422, content={"detail": "A question is needed."})
 
     reader = request.app.state.mode
-    mode = reader()
+    # The mode is read from ops.flags at most once in 10 s. In a worker thread, so a slow or
+    # unreachable database never holds up the event loop and the other requests (C, #171).
+    mode = await asyncio.to_thread(reader)
     may_pay = not getattr(reader, "capped", False)  # False only when the daily cap is reached
     if mode == "off":  # the service is switched off: no question goes on
         return JSONResponse(

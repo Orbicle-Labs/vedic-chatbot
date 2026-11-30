@@ -96,6 +96,12 @@ def wiring_gap_rules() -> tuple[str, ...]:
     return GAP_RULES
 
 
+def wiring_selector_doubts() -> tuple[str, ...]:
+    from vedic.api.wiring import SELECTOR_DOUBTS  # builds nothing: only the names
+
+    return SELECTOR_DOUBTS
+
+
 def wiring_families() -> tuple[str, ...]:
     from vedic.api.wiring import FAMILIES  # builds nothing: only the names
 
@@ -332,6 +338,10 @@ def run(
         str,
         typer.Option(help="Session C's gap rule: any or missing_only. Empty: C's default."),
     ] = "",
+    selector_doubt: Annotated[
+        str,
+        typer.Option(help="Session C's selector doubt: decline or write. Empty: C's default."),
+    ] = "",
     left_out: Annotated[
         list[str] | None,
         typer.Option(
@@ -356,6 +366,8 @@ def run(
         refuse(f"--attribution must be one of {', '.join(wiring_attributions())}")
     if gap_rule and gap_rule not in wiring_gap_rules():
         refuse(f"--gap-rule must be one of {', '.join(wiring_gap_rules())}")
+    if selector_doubt and selector_doubt not in wiring_selector_doubts():
+        refuse(f"--selector-doubt must be one of {', '.join(wiring_selector_doubts())}")
     pool_changes: dict[str, int | bool] = {}
     if pool:
         pool_changes["max_passages"] = pool
@@ -400,6 +412,7 @@ def run(
                 attribution=attribution or None,
                 pool=pool_changes or None,
                 gap_rule=gap_rule or None,
+                selector_doubt=selector_doubt or None,
             )
         except (runner.NotReady, ValueError) as error:
             typer.echo(f"Not started: {error}.")
@@ -441,6 +454,7 @@ def run(
             attribution=attribution or None,
             pool=pool_changes,
             gap_rule=gap_rule or None,
+            selector_doubt=selector_doubt or None,
             mode=mode,
             started=started.isoformat(),
             git=version["git"],

@@ -17,7 +17,13 @@ from typing import Any, cast, get_args
 
 import structlog
 
-from vedic.answer.pipeline import Attribution, GapRule, Mode, answer_question
+from vedic.answer.pipeline import (
+    Attribution,
+    GapRule,
+    Mode,
+    SelectorDoubt,
+    answer_question,
+)
 from vedic.answer.services import build_services
 from vedic.answer.understand import Turn
 from vedic.db.lib_read import Scope
@@ -55,6 +61,9 @@ ATTRIBUTIONS = ("off", "check", "name_and_check")
 # Session C's gap rules (f02fffb): any, or missing_only, a gap only for a part no document
 # covers.
 GAP_RULES: tuple[str, ...] = get_args(GapRule)
+# Session C's selector doubt (ac14bd7): decline, or write from the passages the selector
+# kept when it doubts it can answer, partial at most.
+SELECTOR_DOUBTS: tuple[str, ...] = get_args(SelectorDoubt)
 # Session B's pool settings for a measured run: max_passages (#102), add_twins and
 # add_group_mantras (E4). Only the settings named change.
 PoolChanges = dict[str, int | bool]
@@ -77,6 +86,7 @@ async def live_pipeline(
     attribution: str | None = None,
     pool: PoolChanges | None = None,
     gap_rule: str | None = None,
+    selector_doubt: str | None = None,
     on_services: Callable[[Any], None] | None = None,
     approved: Any = None,
 ) -> LivePipeline:
@@ -102,6 +112,10 @@ async def live_pipeline(
         if gap_rule not in GAP_RULES:
             raise ValueError(f"gap rule must be one of {', '.join(GAP_RULES)}")
         services = dataclasses.replace(services, gap_rule=cast(GapRule, gap_rule))
+    if selector_doubt is not None:
+        if selector_doubt not in SELECTOR_DOUBTS:
+            raise ValueError(f"selector doubt must be one of {', '.join(SELECTOR_DOUBTS)}")
+        services = dataclasses.replace(services, selector_doubt=cast(SelectorDoubt, selector_doubt))
     if approved is not None:  # the API serves the committee's answers (D2.5)
         services = dataclasses.replace(services, approved=approved)
     if on_services is not None:  # a measured run records what was wired, such as the arms

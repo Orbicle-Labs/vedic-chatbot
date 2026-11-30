@@ -270,3 +270,18 @@ def test_the_audit_row_gets_the_answer_as_the_page_drew_it(client: TestClient) -
     ]
     assert shown["reference_numbers"] == {"p-invented-lamp": 1, "p-invented-river": 2}
     assert shown["decision"] == "answered"
+
+
+def test_the_mode_is_read_in_a_worker_thread_not_on_the_event_loop(client: TestClient) -> None:
+    # An unreachable database must not hold up the event loop (C on #171).
+    import threading
+
+    threads: list[str] = []
+
+    def reader() -> str:
+        threads.append(threading.current_thread().name)
+        return "normal"
+
+    app.state.mode = reader
+    assert client.post("/v1/ask", json={"question": demo.QUESTION}).status_code == 200
+    assert threads and threads[0].startswith("asyncio")  # asyncio.to_thread's pool

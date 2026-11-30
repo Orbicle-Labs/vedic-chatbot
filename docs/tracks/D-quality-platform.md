@@ -48,7 +48,7 @@ Added at PHASE-START 2 from the lead's decisions D-55 and D-56, and done first:
 - [x] **D2.9 `exact-v0`.** A set for the answers by code: references in the common styles, pasted mantra text, lists by deity, seer and metre, and where a word occurs. A command runs it with no model and no cost. Targets: a reference is parsed right 99% of the time, and pasted text finds its mantra first 95% of the time. What holds mantra text stays outside Git. *Done when:* the command runs the set on the full library and prints each kind's share against its target; the list kinds run when sessions A and C have built them.
 - [x] **D2.10 `check-v0`.** Real answer points with their cited passages, some broken on purpose, and a command that reports how often C's support check passes the true ones and catches the broken ones (the mark is 90%). Outside Git. *Done when:* the builder and the command work on invented points; the paid part waits for a budget.
 - [x] **D2.11 `EVALUATION.md` for D-55.** The three sets in section 2, the gate rule in section 5 (every gate on the full library, people read 40 answers), and the noise limit by set size. A shared file: HEADS-UP first, saved by name.
-- [ ] PARKED #67 **D2.12 Measure D-56.** `smoke` before and after the setting "family: record", with the judge. Waits for a budget and for C's change on `main`.
+- [x] **D2.12 Measure D-56.** `smoke` before and after the setting "family: record", with the judge. Waits for a budget and for C's change on `main`.
 
 - [ ] **D2.13 Paid runs for the Data laptop (D-60).** A standing duty from 30 Nov.
   - Every run that makes something to keep happens on this laptop, pilot and bulk alike: embeddings and vector indexes, question sets, cards, theme drafts and recorded test runs.
@@ -58,8 +58,8 @@ Added at PHASE-START 2 from the lead's decisions D-55 and D-56, and done first:
 
 - [ ] **D2.1 Scholars' set and real questions loaded.** Judge compared with the scholars on at least 100 answers.
 - [ ] **D2.2 The theme, Sanskrit and unanswerable sets.** Session B needs `sanskrit100` by Wednesday 2 December for its test E4. Session X can draft it as task X6.1 if you ask.
-- [ ] **D2.3 CI gate.** Twenty recorded questions replayed with no paid call.
-- [ ] **D2.4 Guard.** Length cap, rate limits, operating modes, injection filter on questions and on AI-written sets and cards.
+- [x] **D2.3 CI gate.** Twenty recorded questions replayed with no paid call.
+- [ ] PARKED #168 **D2.4 Guard.** Length cap, rate limits, operating modes, injection filter on questions and on AI-written sets and cards.
 - [x] **D2.5 Review API.** List drafts, approve, retire, behind an admin token. Session X builds the review screen on it.
 - [ ] **D2.6 Service on the server.** Session X builds the page of numbers as task X4.1 from your `ops` tables: cost, time per stage, declines.
 - [ ] **D2.7 Web chat page.** Session X builds it as tasks X1.1 to X1.4. You give X the event stream fixture and answer its questions on issues. *Done when:* X1.4 is merged.
@@ -447,6 +447,18 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - **For D2.6 and #46:**
     - The guessing guard and the rate limits count by `request.client.host`. Behind a proxy that is the proxy's address, unless uvicorn runs with `--proxy-headers` and `--forwarded-allow-ips` set to the proxy only.
     - Each API worker keeps its own 60-second cache of approved answers. With several workers, a decision reaches the other workers within a minute.
+- 30 Nov, D2.12 done (#67): `smoke`, dense arm, judged, family off against record. Fully right 16 against 15, wrong 4 against 6; 4 gained and 5 lost (p 1.0). No difference 30 questions can show, so record stays. $3.68.
+- 30 Nov, D2.3 done (11dcedd, 1c2b28d):
+  - `vedic eval gate`: twenty invented questions through C's real pipeline and B's real selector, over an invented library of three works and twelve passages on Vedic themes, in English. The model replies were recorded once (68 files in tests/fixtures/gate, $0.10) and are replayed in CI by `test_gate` with no paid call. Kept outcomes: answered 10, partial 3, declined 7.
+  - A changed outcome fails the gate. A changed prompt needs `--record` again, about half a dollar.
+  - The first corpus (lamps and rivers, not Vedic) sent 16 of 20 out of scope at understand. It was removed before saving.
+- 30 Nov, D2.4:
+  - The mode lives in `ops.flags` (690868e) and is read in a worker thread, so a slow database never holds the event loop (C on #171).
+  - The injection filter is **PARKED #168**: the model's licence, two packages, a decision.
+- 30 Nov, C4.2: `vedic eval misses` labels each miss by the first stage that lost it, the deep path its own (C on #170). On attr-check-dense: selector 6, search 6, deep path 3, decline rule 2, support check 2, writer 2.
+- 30 Nov, `--selector-doubt decline|write` on the run command, for C's ac14bd7.
+  - The risk side of that measure needs questions the library cannot answer. D2.2's unanswerable set comes from people (#61), so the default waits for the lead.
+- 30 Nov, the committee guide (X7.1) is mine to finish: its seven open places are **PARKED #169**.
 
 ### Decided without the lead
 
