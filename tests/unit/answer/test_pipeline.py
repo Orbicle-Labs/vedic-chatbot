@@ -178,6 +178,7 @@ async def test_a_question_runs_end_to_end_into_checked_sentences_and_references(
     record = done.record
     assert record is not None
     assert record.selected_ids == ("p1", "p2")  # p9 was not in the pool
+    assert record.standalone_question == QUESTION  # for D's approved answers (D2.5)
     assert len(record.call_ids) == 2
     assert (record.sentences_written, record.sentences_shown) == (2, 2)
     assert set(record.stage_ms) == {"understand", "search", "select", "write"}

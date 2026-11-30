@@ -166,6 +166,9 @@ class AskRecord(BaseModel):
     route: Route | None = None
     language: str | None = None
     forms: tuple[str, ...] = ()
+    # The question rewritten to stand alone (the understand step's), for session D's approved
+    # answers (D2.5): what the usual match embeds. The exact match keys the typed question.
+    standalone_question: str | None = None
     candidate_ids: tuple[str, ...] = ()
     selected_ids: tuple[str, ...] = ()
     read_ids: tuple[str, ...] = ()  # what the writer read: the selected passages and brothers
@@ -305,6 +308,7 @@ class _Run:
             route=u.route if u else None,
             language=u.user_language if u else None,
             forms=tuple(u.forms.all()) if u else (),
+            standalone_question=u.standalone_question if u else None,
             candidate_ids=self.candidate_ids,
             selected_ids=self.selected_ids,
             read_ids=self.read_ids,

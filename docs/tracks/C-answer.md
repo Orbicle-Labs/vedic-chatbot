@@ -513,4 +513,5 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - Suggested to B on #156: embed the typed question while understand runs, so the vector is ready at search time, for up to about 0.9 s back. The file holds both tables.
 - **#160 cross-checked:** OK. `Settings.admin_tokens` is a `SecretStr`, `None` when the keys file has none, and never in a repr, log or fixture. Points for the commit that reads it: no pair in an error text, `hmac.compare_digest`, only the label in logs, invented tokens in tests.
 - **#158 (B3.3's measure):** the dense arm on the typed question only gives 0.87 against 0.88 on all forms, under the noise line. B builds `retriever.prepare(question)` and writes its shape on #156. C then calls it as a question arrives, in parallel with understand, and measures the ten questions a third time.
+- **D2.5 (D's ask):** the ask-log record carries `standalone_question`, the understand step's rewrite that stands alone. D's store embeds it for the usual match. The exact match keys the question as typed (`forms[0]`) and is skipped after earlier turns. 1 test line.
 
