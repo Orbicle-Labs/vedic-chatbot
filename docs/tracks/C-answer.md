@@ -638,3 +638,11 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - The gate's 600 s always leaves time, so it hides this. The product's 40 s skips the round whenever the first round takes over 20 s.
     - A scratch test (not saved) shows `answered` at no time and `partial` at 600 s, for 1 of 2 parts shown.
     - **Next:** the fix (move the line out of the `if`) and a test, after D sends "runs done" unless the lead tab takes it earlier. Then list the deep answers on 92d5d4f that were decided under it.
+- **Fixed before the paid runs, at the lead tab's word (19:02 UTC, 30 Nov):** the line now sits after the gap round's `if`. A part with nothing to show makes a deep answer partial whether the round ran or its time had gone.
+  - **Tested:** the writer writes part 1 of 2 and reports no gap, with no time for the round. The answer shows part 1 only and is now `partial`, where the old code gave `answered`. That was checked against the old pipeline. Nothing else in `src/vedic/answer` changed.
+  - **Only stricter:** `answered` can become `partial`. Nothing becomes complete or declined by it. A decline stays a decline: `can_answer` and "no sentence kept" come first in `decide()`. The record's `gap_reported` can now be true on a deep decline too, and nothing reads it there: `vedic eval misses` returns at the decline before it reads the flag.
+  - **How it meets `--gap-rule` (#180):** the moved line is code's own count of the parts left empty after the checks. It does not read the writer's report, so it is the same under `any` and `missing_only`.
+    - The gap rule changes only the writer's prompt: when the writer may report a gap.
+    - Under `missing_only` the writer reports fewer gaps. A part that really ends empty is still `partial` by this line, with or without the round.
+    - So #180's pair measures what it means to: the writer's reports on answers that are complete. A deep answer that drops a part never reads `answered` in either arm.
+    - Before the fix, under `missing_only` with no time left, the same empty part read `answered`. That would have credited the stricter rule with fewer partials that were really missing parts.

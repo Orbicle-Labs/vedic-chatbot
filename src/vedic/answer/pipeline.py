@@ -931,7 +931,9 @@ async def _deep(
             sentences.extend(checked)
             read = [*read, *more]
             yield run.stage("gap", "done", len(checked))
-        gap = gap or bool(gap_parts(sentences, len(parts), rules))
+    # A part with nothing to show makes the answer partial, whether the gap round ran or the
+    # time for it had gone (C on #210): the writer may not have said so itself.
+    gap = gap or bool(gap_parts(sentences, len(parts), rules))
     run.deep_mantras = tuple(dict.fromkeys(p.mantra_id for p in read))
     run.read_ids = tuple(p.passage_id for p in read)
 

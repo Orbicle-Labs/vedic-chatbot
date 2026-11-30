@@ -359,6 +359,9 @@ async def run_with_a_gap_round(
     monkeypatch: pytest.MonkeyPatch,
     second: Written,
     second_check_ended: tuple[CallEnded, ...] = (),
+    *,
+    time_limit_s: float = 40,
+    gap_round: bool = True,
 ) -> list[Event]:
     from vedic.answer import pipeline
 
@@ -398,9 +401,9 @@ async def run_with_a_gap_round(
 
     monkeypatch.setattr(pipeline, "write_parts", write)
     monkeypatch.setattr(pipeline, "check_parts", check)
-    deep = DeepSettings(max_mantras=1, max_read_tokens=10_000, time_limit_s=40)
+    deep = DeepSettings(max_mantras=1, max_read_tokens=10_000, time_limit_s=time_limit_s)
     events = await run(dataclasses.replace(services(), deep=deep))
-    assert writes == []  # both rounds wrote
+    assert len(writes) == (0 if gap_round else 1)  # the second round wrote only when it ran
     return events
 
 
@@ -437,3 +440,19 @@ async def test_a_gap_round_writer_cut_off_after_the_missing_part_makes_the_answe
     assert done.decision is Decision.PARTIAL
     assert done.record is not None and done.record.gap_reported is True
     assert done.record.calls_ended == {"write.Truncated": 1}
+
+
+async def test_an_empty_part_makes_the_answer_partial_with_no_time_for_the_gap_round(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # C on #210: an empty part counted as a gap only inside the gap round. With the round's
+    # time gone (the product's 40 s, after a first round of over 20 s), the answer showed part
+    # 1 of 2 and read "answered", since the writer had not reported the gap itself.
+    events = await run_with_a_gap_round(
+        tmp_path, monkeypatch, Written(), time_limit_s=1e-9, gap_round=False
+    )
+    assert [e.part.number for e in events if e.part is not None] == [1]
+    done = events[-1]
+    assert done.decision is Decision.PARTIAL
+    assert done.record is not None and "gap" not in done.record.stage_ms  # no round ran
+    assert done.record.gap_reported is True
