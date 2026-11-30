@@ -175,6 +175,20 @@ test('the time per stage names each stage, in the page language, never by its co
   assert.match(render.renderNumbers(fakeNumbers(7), 'hi'), /<td>प्रश्न समझना<\/td>/);
 });
 
+test('on the review screen a tag in a question, a passage or a report note shows as text and never runs', () => {
+  // Red-team r122, r132 and r142: what a visitor typed reaches the committee as text.
+  const tag = '<script>alert("invented")</script><img src=x onerror=alert(1)>';
+  const stored = item('reqinventedreported1');
+  const html = render.renderItem({
+    ...stored,
+    question: `Why does the invented river wake? ${tag}`,
+    passages: stored.passages.map((p) => ({ ...p, text: `${p.text} ${tag}` })),
+    reports: stored.reports.map((r) => ({ ...r, note: `An invented note. ${tag}` })),
+  });
+  assert.doesNotMatch(html, /<script|<img/);
+  assert.match(html, /&lt;script&gt;alert\(&quot;invented&quot;\)&lt;\/script&gt;/);
+});
+
 test('without top questions, the page shows no question text at all', () => {
   const { top_questions: _dropped, ...numbers } = fakeNumbers(7);
   const html = render.renderNumbers(numbers);
