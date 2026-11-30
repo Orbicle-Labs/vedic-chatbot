@@ -668,3 +668,8 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
 - **For after the runs, from the lead tab:**
   - **C4.3, the second round's time rule:** in D's count, 14 of 16 recorded deep answers spent over 20 s in the first round, and none ran a gap round. At 40 s the round almost never runs.
   - **The approved deep answer** (X's note): it is served flat, without its parts and its partial line.
+  - **C's own addition:** a press of the detailed button also passes the approved step (`pipeline.py:632-655`). So it pays for a second match. If that match finds an approved answer, the press gets the flat approved answer instead of the deep path. This should be rare, since the plain run just before found no match.
+- **#211 cross-checked again** (landing 38, up to 2561774: D's d6e7cb0, X's 9087af3, L's 86eecfc): OK.
+  - D's gate rule matches `_deep`. `part` events come only after a decision that is not a decline, and an empty part always sets `gap`. So on c9439ca the rule cannot fail.
+  - L's entry names C4.3 and the approved deep answer rightly.
+  - One sentence in it is stronger than the data. D's 14 of 16 shows that the branch where the fault could fire was usual. How often a part was actually empty is C4.2's count.
