@@ -130,6 +130,35 @@ test('a deep answer that ends partial keeps its parts, puts the line below the l
   assert.match(shown('answer'), />Detailed answer<\/button>/, 'the button is there under a normal answer');
 });
 
+test('a deep answer that shows fewer parts than its plan draws the parts it has, with no gap and no count', () => {
+  // The pipeline sends only the parts with a shown sentence, under the plan's own numbers
+  // (_shown_by_part). Here the plan made 3 parts, part 2 shows nothing, and the answer ends
+  // partial: the page gets parts 1 and 3. Invented line; the rest is the recorded deep stream.
+  const events = recordedStream('deep').map((event): StreamEvent => {
+    if (event.event === 'stage' && event.data.stage === 'plan' && event.data.status === 'done') {
+      return { event: 'stage', data: { ...event.data, count: 3 } };
+    }
+    if (event.event === 'part' && event.data.number === 2) {
+      return { event: 'part', data: { ...event.data, number: 3 } };
+    }
+    if (event.event === 'done') {
+      return { event: 'done', data: { ...event.data, decision: 'partial', fixed_text: 'An invented partial line.' } };
+    }
+    return event;
+  });
+  const view = foldEvents(events);
+  assert.deepEqual(view.sentences.map((sentence) => sentence.part), [1, 3]);
+  const html = card(view);
+  assert.equal(count(html, 'class="part"'), 2);
+  assert.ok(html.indexOf('>When is the invented lamp lit?</h3>') < html.indexOf('lamp is lit at dawn'));
+  assert.ok(html.indexOf('lamp is lit at dawn') < html.indexOf('>When does the invented river wake?</h3>'));
+  assert.ok(html.indexOf('>When does the invented river wake?</h3>') < html.indexOf('river wakes at noon'));
+  assert.ok(html.lastIndexOf('class="sentence"') < html.indexOf('class="fixed partial"'));
+  assert.doesNotMatch(html, /Split into|class="progress"/, 'the plan count is a progress line, gone once sentences show');
+  const planned = events.findIndex((event) => event.event === 'stage' && event.data.stage === 'plan' && event.data.status === 'done');
+  assert.match(card(foldEvents(events.slice(0, planned + 1))), /Split into 3 parts/, 'shown while it works');
+});
+
 test('a list: the line on top, the total, the first row open, and how many more', () => {
   const html = shown('list');
   assert.ok(html.indexOf('class="fixed"') < html.indexOf('class="list"'));
