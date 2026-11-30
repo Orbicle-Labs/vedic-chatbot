@@ -385,6 +385,14 @@ def _related(mantra_ids: Iterable[str], u: Understanding) -> list[str]:
     return [m for m in dict.fromkeys(mantra_ids) if m not in named][:RELATED_SHOWN]
 
 
+def _prefetch(services: Services) -> Callable[[str], None] | None:
+    """Session B's `retriever.prepare(question)`, when the retriever has it: it starts the dense
+    arm's query embedding at once and never raises (B3.3, #156). A retriever without it, such as
+    a test's fake, prefetches nothing."""
+    prepare = getattr(services.retriever, "prepare", None)
+    return prepare if callable(prepare) else None
+
+
 def _works(sentence: Sentence, passages: Mapping[str, Passage]) -> tuple[str, ...]:
     """The works a sentence cites, in order, each once. The page starts a new commentator
     block when they change, so differing commentators are shown apart (C2.2)."""
@@ -477,6 +485,7 @@ async def _answer(
         find_list=services.find_list,
         earlier=earlier,
         use_model=mode == "normal",
+        prefetch=_prefetch(services) if mode == "normal" else None,
     )
     u = run.understanding = understood.understanding
     if understood.reply is not None:

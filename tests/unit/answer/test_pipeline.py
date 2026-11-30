@@ -712,3 +712,69 @@ async def test_the_record_says_which_search_arms_found_the_pool_and_the_kept_pas
     assert record is not None
     assert record.pool_arms == {"dense_passage": 2, "kw_passage": 2}
     assert record.selected_arms == {"dense_passage": 1, "kw_passage": 2}  # p1 and p2 kept
+
+
+# B3.3 (#156): the dense arm's query embedding starts while the model routes the question,
+# and only for a question that can reach search.
+
+
+class PreparingRetriever(FakeRetriever):
+    def __init__(self) -> None:
+        super().__init__()
+        self.prepared: list[str] = []
+
+    def prepare(self, question: str) -> None:
+        self.prepared.append(question)
+
+
+async def test_a_plain_question_starts_the_embedding_before_it_is_understood(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    replay(tmp_path, monkeypatch, segments=GOOD)
+    retriever = PreparingRetriever()
+    events = await run(QUESTION, services(retriever=retriever))
+    assert retriever.prepared == [QUESTION]
+    assert retriever.calls == 1
+    assert events[-1].decision is Decision.ANSWERED
+
+
+@pytest.mark.parametrize(
+    ("question", "mode"),
+    [
+        ("Namaste", "normal"),  # small talk: a fixed reply
+        ("Rigveda 9.99.9", "normal"),  # a bare reference: no model, no search
+        ("Why is the lamp kept burning in Rigveda 1.1.1?", "normal"),  # a named mantra's own path
+        (QUESTION, "approved_only"),  # no Claude call, no search
+    ],
+)
+async def test_a_question_that_cannot_reach_search_pays_for_no_embedding(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, question: str, mode: Any
+) -> None:
+    replay(tmp_path, monkeypatch)
+    register_reply(
+        tmp_path / "recordings",
+        role=understand_step.ROLE,
+        prompt=understand_step.PROMPT,
+        user=understand_step.user_message(question),
+        text=model_out(standalone_question=question),
+        schema=UnderstandOut,
+    )
+    retriever = PreparingRetriever()
+    svc = services(retriever=retriever, find=names_mantras("rig/1/1/1"))
+    _ = [e async for e in answer_question(question, request_id="r", services=svc, mode=mode)]
+    assert retriever.prepared == []
+
+
+async def test_a_list_question_pays_for_no_embedding(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    temp_gateway(tmp_path, monkeypatch.setenv)
+    from vedic.answer.lists import Listing, ListRow
+
+    def lists(text: str) -> Listing | None:
+        return Listing(kind="deity", rows=(ListRow(name="Testadeva", mantra_ids=("rig/1/1/1",)),))
+
+    retriever = PreparingRetriever()
+    svc = dataclasses.replace(services(retriever=retriever), find_list=lists)
+    _ = await run("Which mantras have the deity Testadeva?", svc)
+    assert retriever.prepared == []

@@ -514,4 +514,10 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
 - **#160 cross-checked:** OK. `Settings.admin_tokens` is a `SecretStr`, `None` when the keys file has none, and never in a repr, log or fixture. Points for the commit that reads it: no pair in an error text, `hmac.compare_digest`, only the label in logs, invented tokens in tests.
 - **#158 (B3.3's measure):** the dense arm on the typed question only gives 0.87 against 0.88 on all forms, under the noise line. B builds `retriever.prepare(question)` and writes its shape on #156. C then calls it as a question arrives, in parallel with understand, and measures the ten questions a third time.
 - **D2.5 (D's ask):** the ask-log record carries `standalone_question`, the understand step's rewrite that stands alone. D's store embeds it for the usual match. The exact match keys the question as typed (`forms[0]`) and is skipped after earlier turns. 1 test line.
+- **B3.3 wired on C's side (#156):** the understand step calls B's `retriever.prepare(question)` just before its model call, so the dense arm's query embedding runs while the model routes the question. It is called only in normal mode, and only when code has answered nothing and no mantra is named. So small talk, a bare reference, a list, a named mantra's own path and `approved_only` pay for no embedding. 6 tests.
+  - **Where an embedding is still started but not used,** because only the model's route shows it:
+    - a question the model routes to `out_of_scope` or `clarify`;
+    - a theme question, whose deep path searches its sub-questions instead.
+    Each costs one Gemini embedding of one short text, a small fraction of a cent, to save up to about 0.9 s on every question that searches.
+  - A retriever without `prepare`, such as a test fake or B's code before the sync, prefetches nothing. The third measure follows Brain's word that B's landing is synced.
 
