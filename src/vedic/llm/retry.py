@@ -24,6 +24,20 @@ MAX_DELAY_S = 30.0
 
 
 @dataclass(frozen=True)
+class Patience:
+    """How long a caller waits out a rate limit. A visitor's question keeps the short default.
+    A bulk job, such as an embedding run, waits out a per-minute quota: a call that gives up
+    there loses the work its run has not saved yet (B1.1, 30 Nov)."""
+
+    attempts: int = ATTEMPTS
+    base_s: float = BASE_DELAY_S
+    max_s: float = MAX_DELAY_S
+
+
+BULK = Patience(attempts=6, base_s=5.0, max_s=60.0)  # waits about 2.5 minutes in all
+
+
+@dataclass(frozen=True)
 class Failure:
     """A provider failure, sorted. `detail` is an error class and status code, never text."""
 
@@ -43,13 +57,14 @@ class Attempted[T]:
     duration_ms: int
 
 
-def backoff_s(attempt: int, failure: Failure) -> float:
+def backoff_s(attempt: int, failure: Failure, patience: Patience | None = None) -> float:
     """Wait before the next attempt: the provider's retry-after if it gave one, else exponential
-    back-off with jitter."""
+    back-off with jitter. A rate limit waits by `patience`; every other failure by the default."""
+    chosen = patience if patience is not None and failure.status == "rate_limit" else Patience()
     if failure.retry_after_s is not None:
-        return min(max(failure.retry_after_s, 0.0), MAX_DELAY_S)
-    delay = min(MAX_DELAY_S, BASE_DELAY_S * 2.0 ** (attempt - 1))
-    return delay + random.uniform(0, BASE_DELAY_S / 2)
+        return min(max(failure.retry_after_s, 0.0), chosen.max_s)
+    delay = min(chosen.max_s, chosen.base_s * 2.0 ** (attempt - 1))
+    return delay + random.uniform(0, chosen.base_s / 2)
 
 
 def elapsed_ms(started: float) -> int:
@@ -64,14 +79,17 @@ async def with_retries[T](
     log_failure: Callable[[int, Failure, int], None],
     attempts: int = ATTEMPTS,
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+    patience: Patience | None = None,
 ) -> Attempted[T]:
     """Run `send` until it succeeds, fails for good, or runs out of attempts.
 
     `before_attempt` runs before every attempt and raises to stop (the spend cap check).
     `log_failure` gets the attempt number, the failure and the time it took.
     An exception that `classify` does not know is logged and raised as it is.
+    `patience`, for a bulk job, gives a rate limit more attempts and longer waits.
     """
-    for attempt in range(1, attempts + 1):
+    most = max(attempts, patience.attempts) if patience is not None else attempts
+    for attempt in range(1, most + 1):
         before_attempt(attempt)
         started = time.perf_counter()
         try:
@@ -88,9 +106,10 @@ async def with_retries[T](
                 log_failure(attempt, Failure("error", type(error).__name__), took)
                 raise
             log_failure(attempt, failure, took)
-            if not failure.retryable or attempt == attempts:
+            allowed = most if failure.status == "rate_limit" else attempts
+            if not failure.retryable or attempt >= allowed:
                 raise ProviderError(failure.status, failure.detail) from error
-            await sleep(backoff_s(attempt, failure))
+            await sleep(backoff_s(attempt, failure, patience))
             continue
         return Attempted(value=value, attempt=attempt, duration_ms=elapsed_ms(started))
     raise AssertionError("with_retries needs at least one attempt")

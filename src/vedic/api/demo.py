@@ -348,7 +348,12 @@ def _more_endings(request_id: str, record: AskRecord) -> dict[str, list[Event]]:
 
 
 async def invented_pipeline(
-    question: str, request_id: str, earlier: Sequence[Turn] = (), mode: str = "normal"
+    question: str,
+    request_id: str,
+    earlier: Sequence[Turn] = (),
+    mode: str = "normal",
+    may_pay: bool = True,
+    detailed: bool = False,
 ) -> AsyncIterator[Event]:
     """A stand-in for session C's pipeline, with the same events and invented text."""
     for event in invented_events(request_id):

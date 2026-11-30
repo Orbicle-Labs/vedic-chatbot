@@ -93,9 +93,9 @@ def services() -> Services:
     )
 
 
-def understood() -> str:
+def understood(route: str = "theme") -> str:
     return UnderstandOut(
-        route="theme",
+        route=route,  # type: ignore[arg-type]
         user_language="en",
         standalone_question=QUESTION,
         devanagari="",
@@ -122,6 +122,7 @@ def record_calls(
     verdicts: list[VerdictOut],
     sentences: list[Sentence],
     writer_prompt: tuple[str, int] = deep_writer.PROMPT,
+    route: str = "theme",
 ) -> None:
     env = temp_gateway(tmp_path, monkeypatch.setenv)
     register_reply(
@@ -129,7 +130,7 @@ def record_calls(
         role=understand_step.ROLE,
         prompt=understand_step.PROMPT,
         user=understand_step.user_message(QUESTION),
-        text=understood(),
+        text=understood(route),
         schema=UnderstandOut,
     )
     register_reply(
@@ -289,3 +290,35 @@ async def test_name_and_check_writes_the_deep_answer_with_the_naming_prompt(
     record = events[-1].record
     assert record is not None and record.error is None
     assert record.dropped == {"attribution": 1}
+
+
+# X1.3: the page's "detailed answer" button sends a specific question down the deep path.
+
+
+async def test_detailed_sends_a_specific_question_down_the_deep_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    verdicts = [VerdictOut(n=n, verdict="supported") for n in (1, 2, 3)]
+    record_calls(tmp_path, monkeypatch, SEGMENTS, verdicts, WRITTEN, route="specific")
+    events = [
+        e
+        async for e in answer_question(
+            QUESTION, request_id="d1", services=services(), detailed=True
+        )
+    ]
+    stages = [e.stage.stage for e in events if e.stage is not None and e.stage.status == "start"]
+    assert "plan" in stages and "select" not in stages
+    record = events[-1].record
+    assert record is not None and record.detailed is True and record.route is Route.THEME
+
+
+async def test_without_detailed_a_specific_question_takes_the_normal_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    verdicts = [VerdictOut(n=n, verdict="supported") for n in (1, 2, 3)]
+    record_calls(tmp_path, monkeypatch, SEGMENTS, verdicts, WRITTEN, route="specific")
+    # The normal path asks the selector, which this service refuses: so it must not be reached
+    # with detailed, and is reached without it.
+    events = await run(services())
+    assert events[-1].kind == "error"
+    assert events[-1].record is not None and events[-1].record.route is Route.SPECIFIC

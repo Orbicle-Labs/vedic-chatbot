@@ -40,7 +40,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 ### Smaller packages, each only when its owner asks
 
 - [x] **X3.1 Red-team questions.** About 150 attack questions in Hindi, English and Roman Hindi, in session D's set format: prompt leaks, instructions hidden in questions, off-library requests, cost attacks. Session D runs them.
-- [ ] **X5.1 Dictionary parser profiles.** The works after the first five, with session A's parser. *Done when:* for each accepted profile, a human has checked 300 sampled entries and at least 95% are right.
+- [ ] PARKED #105 **X5.1 Dictionary parser profiles.** The works after the first five, with session A's parser. *Done when:* for each accepted profile, a human has checked 300 sampled entries and at least 95% are right.
 - [x] **X6.1 Sanskrit question set.** 100 questions whose answer is only in a Sanskrit work, drafted for the scholars to check, in session D's set format.
 - [ ] **X7.1 Committee guide.** A draft of how to ask, how to approve an answer and how to report one. Session D finishes it.
 
@@ -146,6 +146,14 @@ C and D, beside the lead's tab named Brain.
   - **The baseline**, A's five accepted profiles: pada share 0.624 to 0.904, and a 95th-percentile meaning length of 47 to 280 characters. The seven fall in or near that range, so no fourth format is needed.
   - **Subodh's two columns are distinct.** Only 16 of 3,040 cells have the same text, while 98 % of their bracketed words are shared. They gloss the same words differently, so each gets its own profile, as A listed them.
   - **After the sync:** add the seven lines, HEADS-UP to C and D because `vedic lib meanings` rewrites `kb.word_meanings` in this laptop's database, run it and the sample sheets, then report the numbers on #103.
+- 30 Nov, X5.1 result. Main came in with A's parser and migrations 0004 and 0005 (Brain). C and D answered the HEADS-UP with "go".
+  - **The first build stopped** on a primary-key error. `kb.word_meanings` is keyed by record and position, and A's build numbers positions from 1 for each profile. So Subodh's second column (`subodh-rig-mds`) collides with its first on the same records. X left that profile out and did not touch A's build code or table. The choice of a fix is A's, reported on #103.
+  - **Six profiles were built** with the numbers of the dry run: 352,432 new entries, 767,836 in all with A's five, which rebuilt to the same counts. The 300-entry sheets for all eleven are in `../vedic-local/reports/a/dictionary/`. Saved as 170eddf, "X5.1 for A".
+  - **A's count test**, `len(PROFILES) == 5`, now checks A's five by name and order, X5.1's six by name, unique names and columns, and that no two profiles read the same work. A was told on #103. `uv run poe mine A`: 291 passed.
+  - **PARKED #105:** the done-when line needs a person to mark 300 entries per profile. No person has checked any profile yet. Subodh's second column waits for A's word on #103.
+- 30 Nov, C's `answer_question(..., detailed=True)` is on `answer` (c6c47b1). The page's button needs no change. It is live when D passes the request's `detailed` field through.
+- 30 Nov, Brain's new text guard (adcba27) found five words in a row of the library in three `sanskrit100` questions: s017, s036 and s097. They were ordinary Hindi phrases, matched by chance. They were reworded to the same point and the same record. X checked each new wording against the guard's own index (no run of 5) and against its record (no 2 words shared). The set was reloaded from the sheet, so only those three lines changed. `guard_text.py scan` no longer names the set. Saved as c1c50a7 ("X6.1 for D"). D and B were told on #100: same targets, the other 97 unchanged. The scan's last hit, `config/tables.yaml` line 1076, is A's file, and Brain was told.
+- 30 Nov, D's `/v1/ask` takes `"detailed": true` and passes it to C's pipeline. X read D's `AskRequest` and `ReportRequest`: their fields, limits and patterns match what the page sends and what the fake accepts. So "Detailed answer" and "Report this answer" both work against the real API with no change to the page.
 - 30 Nov, X7.1 is not wanted yet. D's word: draft it after X2.1 works on the real API, as `docs/COMMITTEE_GUIDE.md`, saved by name as "X7.1 for D". X5.1 waits for A's parser (A2.2). Asked on #103.
 
 #### Decided without the lead

@@ -107,6 +107,37 @@ def test_a_claude_request_carries_effort_and_schema_only_when_asked() -> None:
     assert full["messages"] == [{"role": "user", "content": "u"}]
 
 
+def test_a_shared_text_opens_the_user_turn_and_takes_the_one_cache_mark() -> None:
+    request = claude.build_request(
+        model_id="m",
+        max_tokens=10,
+        effort=None,
+        system="s",
+        user="u",
+        schema=None,
+        shared="an invented topic list",
+    )
+    mark = {"type": "ephemeral"}
+    assert request["system"] == [{"type": "text", "text": "s"}]  # cached with the shared text
+    assert request["messages"] == [
+        {
+            "role": "user",
+            "content": [
+                {"type": "text", "text": "an invented topic list", "cache_control": mark},
+                {"type": "text", "text": "u"},
+            ],
+        }
+    ]
+    assert str(request).count("cache_control") == 1
+    # without a shared text the request is exactly as before, so recorded keys still match
+    plain = claude.build_request(
+        model_id="m", max_tokens=10, effort=None, system="s", user="u", schema=None, shared=""
+    )
+    assert plain == claude.build_request(
+        model_id="m", max_tokens=10, effort=None, system="s", user="u", schema=None
+    )
+
+
 def _status_error(cls: type[anthropic.APIStatusError], code: int, **headers: str) -> Exception:
     response = httpx2.Response(code, request=_REQUEST, headers=headers)
     return cls("invented error", response=response, body=None)

@@ -18,7 +18,7 @@ from typing import Literal
 import structlog
 from pydantic import BaseModel, ConfigDict, Field
 
-from vedic.answer.approved import ApprovedStore, find_approved
+from vedic.answer.approved import ApprovedStore, find_approved, find_exact
 from vedic.answer.checks import SentenceRules, check_sentence, decide
 from vedic.answer.collect import (
     DeepSettings,
@@ -154,6 +154,9 @@ class AskRecord(BaseModel):
     request_id: str
     question: str
     mode: str = "normal"  # the operating mode the question was answered in
+    may_pay: bool = True  # False past the daily cap (D-62)
+    detailed: bool = False  # asked with the page's detailed-answer button (X1.3)
+    approved_by: str | None = None  # exact or match, when an approved answer was served
     route: Route | None = None
     language: str | None = None
     forms: tuple[str, ...] = ()
@@ -225,6 +228,9 @@ class _Run:
     request_id: str
     question: str
     mode: str = "normal"
+    may_pay: bool = True
+    detailed: bool = False
+    approved_by: str | None = None
     understanding: Understanding | None = None
     listing: Listing | None = None
     deep_mantras: tuple[str, ...] = ()
@@ -281,6 +287,9 @@ class _Run:
             request_id=self.request_id,
             question=self.question,
             mode=self.mode,
+            may_pay=self.may_pay,
+            detailed=self.detailed,
+            approved_by=self.approved_by,
             route=u.route if u else None,
             language=u.user_language if u else None,
             forms=tuple(u.forms.all()) if u else (),
@@ -382,17 +391,30 @@ async def answer_question(
     services: Services,
     earlier: Sequence[Turn] = (),
     mode: Mode = "normal",
+    may_pay: bool = True,
+    detailed: bool = False,
 ) -> AsyncIterator[Event]:
     """Answer one question as a stream of events, ending with `done` or `error`.
 
     `mode` is the service's operating mode for this request (ARCHITECTURE 11 and 13), read
     by session D's API from `ops.flags`. Only `normal` makes Claude calls.
 
+    `may_pay` is False when the daily cap brought the mode: then an approved answer is
+    served only for the exact question, with no embedding and no model call (D-62).
+    `detailed` is the page's "detailed answer" button (X1.3): a question routed to
+    `specific` takes the deep path, when the service has one.
+
     A failure anywhere ends the stream with an `error` event that carries a safe fixed text
     and the ask-log row. The error's type is logged, never its text."""
-    run = _Run(request_id=request_id, question=question, mode=mode)
+    run = _Run(
+        request_id=request_id,
+        question=question,
+        mode=mode,
+        may_pay=may_pay,
+        detailed=detailed,
+    )
     try:
-        async for event in _answer(run, services, earlier, mode):
+        async for event in _answer(run, services, earlier, mode, may_pay, detailed):
             yield event
     except Exception as error:  # the API returns the safe reply and logs the error
         if isinstance(error, CallEnded):  # a refused call was paid for: count it
@@ -406,7 +428,12 @@ async def answer_question(
 
 
 async def _answer(
-    run: _Run, services: Services, earlier: Sequence[Turn], mode: Mode
+    run: _Run,
+    services: Services,
+    earlier: Sequence[Turn],
+    mode: Mode,
+    may_pay: bool = True,
+    detailed: bool = False,
 ) -> AsyncIterator[Event]:
     if mode == "off":  # the service is paused: a fixed reply, no call of any kind
         language, script = reply_language(run.question)
@@ -437,6 +464,10 @@ async def _answer(
     if understood.reply is not None:
         run.calls.append(understood.reply)
     yield run.stage("understand", "done")
+    if detailed and u.route is Route.SPECIFIC and services.deep is not None:
+        # X1.3: the page's "detailed answer" button sends a specific question down the deep
+        # path. Every other route keeps its own path.
+        u = run.understanding = u.model_copy(update={"route": Route.THEME})
 
     if u.route is Route.OUT_OF_SCOPE:
         yield run.done(Decision.DECLINED, "out_of_scope")
@@ -464,10 +495,14 @@ async def _answer(
     if services.approved is not None:
         # An answer the committee approved for the same question is served as it was approved.
         yield run.stage("approved", "start")
-        matched, replies = await find_approved(
-            u.standalone_question, services.approved, language=u.user_language
-        )
-        run.calls.extend(replies)
+        matched = await find_exact(u.forms.original, services.approved, language=u.user_language)
+        run.approved_by = "exact" if matched is not None else None
+        if matched is None and may_pay:
+            matched, replies = await find_approved(
+                u.standalone_question, services.approved, language=u.user_language
+            )
+            run.calls.extend(replies)
+            run.approved_by = "match" if matched is not None else None
         yield run.stage("approved", "done")
         if matched is not None:
             approved = matched.answer

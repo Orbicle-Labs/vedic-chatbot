@@ -433,4 +433,21 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
 - **A's list reader for D-58** (rows for a metre's family) is on `main` in #94. C's wiring already takes a list of rows. It is checked live after Brain's sync.
 - **#108, A's prompt `topic_list` v1 reviewed:** OK. One point before the run: the role `topic_list` has no `max_tokens`, and its reply will be about 25,000 to 30,000 output tokens before thinking. D is told. Two suggestions, not conditions: keep the subject lines' Sanskrit terms in `label_hi`, and report the records left under no topic.
 - **#107:** A's dictionary, built by rules, is on `main` (migration 0005). C2.5's word meaning can use it once a person has checked its sample sheets (#105).
+- **#113 cross-checked:** X's 13 commits and D's 7, OK.
+  - `sanskrit100` holds no library text: no question shares five words with its mantra's text or commentary.
+  - The page builds no reference and applies no rule.
+  - `--attribution` sets C's setting on a copy, so no default changes.
+- **#111: C wrote `prompts/translations/v1.md` and `schema.json`** (71fabe2) for A2.7's search-only copies, and gave A the contract: the message shape, the output shape, `no_thinking` for the role, and a pilot first.
+- **The abbreviation rule narrowed, on D's note:** only known titles (Pt, Dr, Shri, पं, डॉ, श्री, प्रो and a few more) keep their full stop inside a sentence. A Hindi sentence written with "." in place of the danda still ends there. 1 test.
+- **D-62 built: the exact approved match.**
+  - `approved.exact_key` is `search_key`. `ApprovedStore.exact(key, language)` makes no call; D's store implements it.
+  - `answer_question(..., may_pay=...)`: every mode tries the exact match first, and only with `may_pay=True` the usual match (vector, then the strict check). Past the cap D's API passes `may_pay=False`, so a similar question gets the fixed `limited` reply and no embedding is made.
+  - The ask log records `may_pay` and `approved_by` (exact or match).
+  - **What counts as exact:** the same text after NFC, with hidden characters and joiners removed, in lower case, with spaces collapsed. Punctuation counts, so a question mark more or less is another question. 7 tests.
+- **X1.3 built: `answer_question(..., detailed=True)`.** A question routed to `specific` takes the deep path, when the service has one; every other route keeps its own. The ask log records `detailed`. 2 tests.
+- **D-58 checked live after the sync** (A's list reader with rows; full library; no model, no cost):
+  - "gayatri" gives its family: 103 stored names and 4,267 mantras, the main name first;
+  - "त्रिष्टुप्" gives 117 names and 5,672 mantras;
+  - a named variant gives itself only.
+  - Told A on #118: the stored name निचृत् गायत्री, written apart (13), and निचृद्गायत्री, joined with sandhi (841), look like one name in two spellings. Whether they are one is a question of what the data means, for A.
 

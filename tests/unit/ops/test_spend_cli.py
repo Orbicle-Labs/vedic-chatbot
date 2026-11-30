@@ -23,6 +23,41 @@ def _record(day: str, provider: str, cost: float) -> CallRecord:
     )
 
 
+def test_batch_usage_reports_how_much_of_the_prompt_came_from_the_cache(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from vedic.llm import batch
+    from vedic.llm.batch import ItemUsage
+
+    async def usage(batch_id: str) -> list[ItemUsage]:
+        return [
+            ItemUsage(
+                key="k1",
+                status="succeeded",
+                input_tokens=100,
+                output_tokens=50,
+                cache_write_tokens=900,
+                stop_reason="end_turn",
+            ),
+            ItemUsage(
+                key="k2",
+                status="succeeded",
+                input_tokens=100,
+                output_tokens=70,
+                cache_read_tokens=900,
+                stop_reason="end_turn",
+            ),
+            ItemUsage(key="k3", status="errored"),
+        ]
+
+    monkeypatch.setattr(batch, "batch_usage", usage)
+    result = CliRunner().invoke(cli, ["ops", "batch-usage", "--batch", "msgbatch_invented"])
+    assert result.exit_code == 0, result.output
+    assert "3 items, 2 succeeded" in result.output
+    assert "Cache: 1 of 2 replies read from it" in result.output
+    assert "read 900, written 900, uncached 200 (45% read)" in result.output
+
+
 def test_spend_shows_one_days_total_by_provider(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

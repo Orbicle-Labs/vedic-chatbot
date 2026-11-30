@@ -249,6 +249,16 @@ def run(
         str,
         typer.Option(help="Session C's attribution: off, check or name_and_check. Empty: C's."),
     ] = "",
+    pool: Annotated[
+        int, typer.Option(min=0, help="Session B's pool size for this run (#102). 0: as set.")
+    ] = 0,
+    twins: Annotated[
+        bool | None, typer.Option(help="Session B's add_twins for this run (E4). Unset: as set.")
+    ] = None,
+    group_mantras: Annotated[
+        bool | None,
+        typer.Option(help="Session B's add_group_mantras for this run (E4). Unset: as set."),
+    ] = None,
 ) -> None:
     """Run a question set through the pipeline: a trace per question and the measures."""
     if history and invented:
@@ -259,6 +269,13 @@ def run(
         refuse(f"--family must be one of {', '.join(wiring_families())}")
     if attribution and attribution not in wiring_attributions():
         refuse(f"--attribution must be one of {', '.join(wiring_attributions())}")
+    pool_changes: dict[str, int | bool] = {}
+    if pool:
+        pool_changes["max_passages"] = pool
+    if twins is not None:
+        pool_changes["add_twins"] = twins
+    if group_mantras is not None:
+        pool_changes["add_group_mantras"] = group_mantras
     path = set_path(set_name)
     questions, part = _pick_part(path, set_name, held_out)
     if limit:
@@ -281,6 +298,7 @@ def run(
                 support_check=support_check,
                 family=family or None,
                 attribution=attribution or None,
+                pool=pool_changes or None,
             )
         except (runner.NotReady, ValueError) as error:
             typer.echo(f"Not started: {error}.")
@@ -319,6 +337,7 @@ def run(
         support_check=support_check,
         family=family or None,
         attribution=attribution or None,
+        pool=pool_changes,
         mode=mode,
         started=started.isoformat(),
         git=version["git"],

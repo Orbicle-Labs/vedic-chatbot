@@ -48,22 +48,26 @@ _END = re.compile(
 )
 
 
-# A full stop that ends a short title, not a sentence: "पं. जयदेव", "डॉ. कृष्णकान्त", "Dr. Sharma".
-# Hindi in Devanagari ends its sentences with the danda, so a full stop after a Devanagari
-# letter is taken as an abbreviation too (C4.2: nine shown "sentences" were only "पं." or "डॉ.").
+# A full stop that ends a short title, not a sentence: "पं. जयदेव", "डॉ. कृष्णकान्त", "Dr. Sharma"
+# (C4.2: nine shown "sentences" were only "पं." or "डॉ."). Only known titles count, so a Hindi
+# sentence that ends with "." instead of the danda still ends there.
 _ABBREVIATIONS = frozenset(
-    {"dr", "pt", "pandit", "mr", "mrs", "ms", "prof", "st", "sh", "shri", "smt", "sri", "no", "vol"}
-)
+    {
+        # Roman letters, compared in lower case
+        "dr", "pt", "pandit", "mr", "mrs", "ms", "prof", "st", "sh", "shri", "smt", "sri",
+        "no", "vol",
+        # Devanagari: Pandit, Doctor (two spellings), Shri, the late, Professor, edited or
+        # Samvat, page, number
+        "पं", "डॉ", "डा", "श्री", "स्व", "प्रो", "सं", "पृ", "क्र",
+    }
+)  # fmt: skip
 _LAST_WORD = re.compile(r"(\S+)$")
 
 
 def _ends_abbreviation(text: str, dot: int) -> bool:
-    """True when the full stop at `dot` closes an abbreviation rather than a sentence."""
+    """True when the full stop at `dot` closes a known short title rather than a sentence."""
     if dot == 0 or text[dot] != ".":
         return False
-    before = text[dot - 1]
-    if "ऀ" <= before <= "ॿ":  # the Devanagari block
-        return True
     word = _LAST_WORD.search(text[:dot])
     if word is None:
         return False
