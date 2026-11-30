@@ -198,6 +198,10 @@ C and D, beside the lead's tab named Brain.
   - **A small target.** The source marker was about 16 by 15 pixels. It now has a 24-pixel tap area without changing the line.
   - **Already fine:** the 16px gutter, long words that break, headers that wrap, inputs at the body's size, the other buttons at 27 to 31 pixels tall, Enter and Shift+Enter in the question box, and the native list rows.
   - 86 Node and 36 view tests pass. The focus moves themselves run only in a browser, so they are checked by reading the code, not by a test.
+- 30 Nov, **#171 cross-checked** (C's 6518468, ab32880 and cb84591): OK.
+  - C's fakes were run through D's `client_event` and the page's own fold. On C's early exact match (D-64), a hit is the same stream as any approved answer, and the page draws it with the committee's mark and the reply's `lang`.
+  - `approved_by` (`exact_before_understand`) stays in the audit record.
+  - It also found that the page had no line for the stages `approved_exact` and `approved`: every normal question showed an extra "Working" line. Those two lookups now make no progress line (see "Decided without the lead"). 87 Node and 36 view tests pass.
 
 #### Decided without the lead
 
@@ -213,6 +217,7 @@ C and D, beside the lead's tab named Brain.
 
 - **The admin screens are in English and Hindi** (since 30 Nov, while X waited for D's endpoints), because the committee is the society's own. They use the same switch and the same saved choice as the chat page. Their texts live in `src/admin/texts.ts`, apart from the chat page's, so each file stays well inside the repo guard's limit of Indic letters. The codes the API sends (decisions, report kinds, actions) are shown by name. An unknown code is shown as it came. No person has checked the Hindi.
 - **The admin page is a separate build entry**, so the public chat page never ships the review code or its texts.
+- **The approved-answer lookups make no progress line** (30 Nov, after #171). The stages `approved_exact` and `approved` take a few milliseconds and tell a reader nothing. Giving each a text, as Brain suggested, would have put a line such as "Looking for an approved answer" above nearly every question. So the page leaves them out (`SILENT_STAGES` in `stream/answer.ts`). A served approved answer still shows the committee's mark.
 - **The interface starts in the browser's language** (Hindi or English) and keeps the visitor's choice in the browser. It is a convenience: nothing depends on it.
 - **The repo guard allows 3,000 Indic characters per file**, and `strings.ts` holds 1,060. When the review screen and the numbers page add their texts, they get a translations file of their own.
 - **X1.3 is ticked before `detailed` is live on the real API.** The page's side is done and tested against the fake. The rest is C's flag and D's pass-through, both agreed by message. If the name changes, it is a one-line change in `ask.ts`.

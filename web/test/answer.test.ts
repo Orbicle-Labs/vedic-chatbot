@@ -411,3 +411,31 @@ test('an unknown kind or broken JSON is skipped, not shown', () => {
   assert.equal(toStreamEvent('sentence', '{not json'), null);
   assert.equal(toStreamEvent('sentence', '[1,2]'), null);
 });
+
+test('the approved-answer lookups make no progress line, so a normal question shows no extra "Working"', () => {
+  // C's D-64 stream on a miss: the early exact lookup, then the understand step, later the
+  // approved step. Only the understand step is a line the reader sees.
+  const view = foldEvents([
+    stage('approved_exact', 'start'),
+    stage('approved_exact', 'done'),
+    stage('understand', 'start'),
+    stage('understand', 'done'),
+    stage('approved', 'start'),
+    stage('approved', 'done'),
+    stage('search', 'start'),
+  ]);
+  assert.deepEqual(
+    view.stages.map((line) => line.stage),
+    ['understand', 'search'],
+  );
+  assert.equal(view.requestId, 'req-made-1', 'a silent stage still carries the request ID');
+  // On a hit the answer follows the lookup at once, with the committee's mark.
+  const hit = foldEvents([
+    stage('approved_exact', 'start'),
+    stage('approved_exact', 'done'),
+    sentence('An invented approved sentence.', 'p1', ['wa']),
+    done('approved'),
+  ]);
+  assert.deepEqual(hit.stages, []);
+  assert.equal(hit.decision, 'approved');
+});
