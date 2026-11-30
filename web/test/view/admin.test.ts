@@ -167,6 +167,14 @@ test('an opened item’s question can take the focus, and carries the language i
   assert.match(unknown, /<h2 class="item-title" tabindex="-1">/);
 });
 
+test('the time per stage names each stage, in the page language, never by its code', () => {
+  const html = render.renderNumbers(fakeNumbers(7));
+  assert.match(html, /<td>Understand the question<\/td>/);
+  assert.match(html, /<td>Search the library<\/td>/);
+  assert.doesNotMatch(html, /<td>understand<\/td>/);
+  assert.match(render.renderNumbers(fakeNumbers(7), 'hi'), /<td>प्रश्न समझना<\/td>/);
+});
+
 test('without top questions, the page shows no question text at all', () => {
   const { top_questions: _dropped, ...numbers } = fakeNumbers(7);
   const html = render.renderNumbers(numbers);

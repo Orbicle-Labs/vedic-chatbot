@@ -79,6 +79,18 @@ const EN: Record<string, string> = {
   'numbers.top_note': 'Only questions asked at least {count} times are shown.',
   'numbers.none': 'No question was asked that often.',
 
+  // the pipeline's stages in the time-per-stage table, by name (an unknown stage as it came)
+  'stage_name.approved_exact': 'Look up an approved answer, first',
+  'stage_name.understand': 'Understand the question',
+  'stage_name.approved': 'Look up an approved answer',
+  'stage_name.search': 'Search the library',
+  'stage_name.select': 'Choose the passages',
+  'stage_name.plan': 'Split into parts',
+  'stage_name.read': 'Read the commentaries',
+  'stage_name.write': 'Write',
+  'stage_name.check': 'Check',
+  'stage_name.gap': 'Search once more',
+
   // codes the API sends, shown by name
   'code.answered': 'answered',
   'code.partial': 'partial',
@@ -168,6 +180,17 @@ const HI: Record<string, string> = {
   'numbers.top_note': 'केवल वे प्रश्न दिखाए गए हैं जो कम से कम {count} बार पूछे गए।',
   'numbers.none': 'कोई प्रश्न इतनी बार नहीं पूछा गया।',
 
+  'stage_name.approved_exact': 'अनुमोदित उत्तर देखना, सबसे पहले',
+  'stage_name.understand': 'प्रश्न समझना',
+  'stage_name.approved': 'अनुमोदित उत्तर देखना',
+  'stage_name.search': 'पुस्तकालय में खोज',
+  'stage_name.select': 'अंश चुनना',
+  'stage_name.plan': 'भागों में बाँटना',
+  'stage_name.read': 'भाष्य पढ़ना',
+  'stage_name.write': 'लिखना',
+  'stage_name.check': 'जाँच',
+  'stage_name.gap': 'एक बार और खोज',
+
   'code.answered': 'उत्तर दिया',
   'code.partial': 'आंशिक',
   'code.declined': 'उत्तर नहीं मिला',
@@ -196,6 +219,12 @@ export function at(key: string, values: Record<string, string | number> = {}, la
 }
 
 /** A code the API sends (a decision, a status, a report kind), by its name; an unknown code as is. */
+/** A pipeline stage in the time-per-stage table, by its name; an unknown stage as it came. Apart
+ *  from `code`, because "approved" is both a decision and a stage. */
+export function stageName(value: string, lang: Lang = 'en'): string {
+  return TEXTS[lang][`stage_name.${value}`] ?? value;
+}
+
 export function code(value: string, lang: Lang = 'en'): string {
   return TEXTS[lang][`code.${value}`] ?? value;
 }

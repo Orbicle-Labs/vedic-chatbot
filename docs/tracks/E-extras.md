@@ -207,6 +207,10 @@ C and D, beside the lead's tab named Brain.
   - The check found "Found 1 passages" and "Chose 1 passages". Every counted text now has a singular form in English and Hindi: `.one` keys, read by `t` and `at` when the count is 1.
   - The twenty streams are now page fixtures, `web/test/fixtures/gate_streams.json`, with the gate's kept outcomes. They are made again by `gate_streams.py` beside them after D records the gate again.
   - The tests: each stream folds to its kept outcome, every marker is listed, no stage lacks a text, the right buttons show, and the singular forms. 93 Node and 37 view tests pass.
+- 30 Nov, **#177 cross-checked** (D's e3ed628, the committee guide's section 6): OK.
+  - It matches the numbers page.
+  - A wording point on the no-cost hint is with D: the hint shows only when no day in the window has a cost.
+  - It found that the time-per-stage table showed raw stage codes, in English even in Hindi. The ten stages the pipeline records now have names in both languages, under `stage_name.` keys apart from the decision codes, because `approved` is both. An unknown stage shows as it came. 94 Node and 38 view tests pass.
 
 #### Decided without the lead
 

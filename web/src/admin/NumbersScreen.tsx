@@ -7,7 +7,7 @@ import type { KeyboardEvent, ReactNode } from 'react';
 import { getNumbers } from './api.ts';
 import { stepDay, summarise } from './review.ts';
 import type { DaySummary } from './review.ts';
-import { useAt, useCode } from './lang.tsx';
+import { useAt, useCode, useStageName } from './lang.tsx';
 import { moment, percent, usd } from './texts.ts';
 import type { Numbers } from './types.ts';
 
@@ -65,6 +65,7 @@ export function NumbersScreen({ token, onUnauthorized }: Props) {
 export function NumbersBody({ numbers }: { numbers: Numbers }) {
   const at = useAt();
   const code = useCode();
+  const stageName = useStageName();
   const sums = summarise(numbers);
   return (
     <div className="numbers-body">
@@ -117,7 +118,7 @@ export function NumbersBody({ numbers }: { numbers: Numbers }) {
           <tbody>
             {numbers.stage_ms.map((row) => (
               <tr key={row.stage}>
-                <td>{row.stage}</td>
+                <td>{stageName(row.stage)}</td>
                 <td>{row.p50.toLocaleString('en-IN')}</td>
                 <td>{row.p90.toLocaleString('en-IN')}</td>
                 <td>{row.count.toLocaleString('en-IN')}</td>

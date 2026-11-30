@@ -4,7 +4,7 @@ import { after, before, test } from 'node:test';
 
 import { approveItem, getItem, getNumbers, listItems, retireItem } from '../src/admin/api.ts';
 import { actionsFor, canSubmit, itemToView, numberedPassages, stepDay, summarise } from '../src/admin/review.ts';
-import { adminKeys, at, code } from '../src/admin/texts.ts';
+import { adminKeys, at, code, stageName } from '../src/admin/texts.ts';
 import { markers } from '../src/stream/answer.ts';
 import { KEY_NETWORK } from '../src/stream/events.ts';
 import { FAKE_ADMIN_TOKEN, fakeNumbers } from '../fake/admin.ts';
@@ -207,6 +207,19 @@ test('one report reads in the singular, in English and in Hindi', () => {
   assert.equal(at('admin.reports_count', { count: 2 }), '2 reports');
   assert.equal(at('admin.reports_count', { count: 1 }, 'hi'), '1 शिकायत');
   assert.equal(at('admin.reports_count', { count: 3 }, 'hi'), '3 शिकायतें');
+});
+
+test('every stage the pipeline records has a name in English and Hindi, and an unknown stage shows as it came', () => {
+  // The stages of session C's pipeline (run.stage in src/vedic/answer), as /v1/ops/numbers names them.
+  const stages = ['approved_exact', 'understand', 'approved', 'search', 'select', 'plan', 'read', 'write', 'check', 'gap'];
+  for (const stage of stages) {
+    assert.notEqual(stageName(stage, 'en'), stage, stage);
+    assert.notEqual(stageName(stage, 'hi'), stage, stage);
+  }
+  assert.equal(stageName('understand'), 'Understand the question');
+  assert.equal(stageName('understand', 'hi'), 'प्रश्न समझना');
+  assert.equal(stageName('approved'), 'Look up an approved answer', 'not the decision "approved"');
+  assert.equal(stageName('a_future_stage', 'hi'), 'a_future_stage');
 });
 
 test('a code the API sends is shown by its name, and an unknown code as it came', () => {
