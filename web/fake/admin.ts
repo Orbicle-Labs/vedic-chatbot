@@ -70,6 +70,7 @@ function item(
       reports,
       history: kind === 'retired' ? [{ action: 'retired', by: FAKE_REVIEWER, at: '2026-11-28T09:00:00Z', note: 'An invented reason.' }] : [],
       approved_answer_id: kind === 'approved' || kind === 'retired' ? id : null, // its own ID, as D's
+      fixed_text: view?.fixedText ?? null,
     },
   };
 }

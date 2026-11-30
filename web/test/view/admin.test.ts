@@ -70,13 +70,25 @@ test('an answer from before answers were kept cannot be approved, only retired',
   assert.match(html, />Retire<\/button>/);
 });
 
-test('a reported fixed reply, kept but without sentences, says so and cannot be approved either', () => {
-  // D's store keeps a "not found" reply too (has_answer true), but it has no sentence to serve.
-  const fixed: ItemDetail = { ...item('reqinventedreported1'), sentences: [], passages: [], parts: [], references: [], reference_numbers: {} };
+test('a reported fixed reply shows the reply the visitor saw, and cannot be approved either', () => {
+  // D's store keeps a "not found" reply too (has_answer true, fixed_text since d4641c9), but it
+  // has no sentence to serve.
+  const fixed: ItemDetail = {
+    ...item('reqinventedreported1'),
+    sentences: [],
+    passages: [],
+    parts: [],
+    references: [],
+    reference_numbers: {},
+    fixed_text: 'An invented fixed reply: nothing was found.',
+  };
   const html = render.renderItem(fixed);
+  assert.match(html, /<figcaption>The visitor saw this reply:<\/figcaption><blockquote class="fixed">An invented fixed reply: nothing was found\.<\/blockquote>/);
   assert.match(html, /a fixed reply, such as &quot;not found&quot;, or a list/);
   assert.doesNotMatch(html, />Approve<\/button>/);
   assert.match(html, />Retire<\/button>/);
+  const before = render.renderItem(item('reqinventedreportedold'));
+  assert.doesNotMatch(before, /The visitor saw this reply/, 'no fixed text, no caption');
 });
 
 test('an approved answer can only be retired, a retired one not at all, with its history shown', () => {

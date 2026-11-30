@@ -154,16 +154,19 @@
   font-size: 1rem;
 }
 
-.sources figure {
+.sources figure,
+.fixed-reply {
   margin: 0.75rem 0;
 }
 
-.sources figcaption {
+.sources figcaption,
+.fixed-reply figcaption {
   font-weight: 600;
   font-size: 0.95rem;
 }
 
-.sources blockquote {
+.sources blockquote,
+.fixed-reply blockquote {
   margin: 0.25rem 0 0;
   padding-left: 0.75rem;
   border-left: 3px solid var(--line);

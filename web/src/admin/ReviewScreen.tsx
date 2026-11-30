@@ -210,7 +210,15 @@ export function ItemBody({ item, saved, onApprove, onRetire }: BodyProps) {
       {hasAnswer ? (
         <AnswerCard view={itemToView(item)} onAsk={() => {}} onRetry={() => {}} />
       ) : (
-        <p className="hint">{at('admin.no_shown_answer')}</p>
+        <>
+          {typeof item.fixed_text === 'string' && item.fixed_text !== '' && (
+            <figure className="fixed-reply">
+              <figcaption>{at('admin.fixed_reply')}</figcaption>
+              <blockquote className="fixed">{item.fixed_text}</blockquote>
+            </figure>
+          )}
+          <p className="hint">{at('admin.no_shown_answer')}</p>
+        </>
       )}
       {item.passages.length > 0 && (
         <section className="sources">
