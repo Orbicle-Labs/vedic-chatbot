@@ -120,3 +120,38 @@ def test_the_list_finder_reads_a_rows_answer_in_either_shape(
     monkeypatch.setattr(lib_read, "mantras_listed", family)
     rows = services.db_list_finder("full")("Which mantras are in the Fakachhanda metre?")
     assert rows is not None and [r.name for r in rows.rows] == ["Fakachhanda"]  # empty row left out
+
+
+# #144: the live service asks session B's build for the dense arm, with a Qdrant client.
+
+
+class _Search:
+    retriever = object()
+    selector = object()
+    arms = ("exact_mantra", "dense_passage")
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+async def test_the_service_asks_for_the_dense_arm_when_the_pipeline_enables_it(
+    monkeypatch: pytest.MonkeyPatch, enabled: bool
+) -> None:
+    seen: dict[str, Any] = {}
+
+    async def build(scope: str, *, dense: bool = False, qdrant: Any = None) -> _Search:
+        seen.update(scope=scope, dense=dense, qdrant=qdrant)
+        return _Search()
+
+    monkeypatch.setattr(services, "build_search", build)
+    monkeypatch.setattr(services, "exact_index", lambda scope: None)
+    monkeypatch.setattr(services, "reference_finder", lambda index: lambda text: None)
+    monkeypatch.setattr(services, "dense_on", lambda pipeline=None: enabled)
+    built = await services.build_services("mini")
+    assert built.arms == ("exact_mantra", "dense_passage")  # kept for every run to show
+    assert seen["dense"] is enabled
+    assert (seen["qdrant"] is not None) is enabled
+
+
+def test_the_dense_switch_is_read_from_the_pipeline_file() -> None:
+    assert services.dense_on({"arms": {"dense_passage": {"enabled": True}}}) is True
+    assert services.dense_on({"arms": {"dense_passage": {"enabled": False}}}) is False
+    services.dense_on()  # config/pipeline.yaml as it is: the key exists

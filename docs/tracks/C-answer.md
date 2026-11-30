@@ -478,4 +478,14 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - A long reply streams only above 16,000 tokens, so the answer path is unchanged, and a cut-off is still counted and raised.
   - A note for D: a long stream that breaks halfway may be retried with lost usage.
   - The budget gate refused C's first post, a here-document whose text named the eval command. C wrote the body with the file tool and posted it by file (WORKFLOW 11); no paid command ran.
+- **#143 cross-checked:** OK. C read the provider's pages itself: the cache multipliers stack with the batch discount, so the ledger now counts what is billed. Note: the 1-hour cache for batches with shared context, D's call from the cards pilot.
+- **A fault of C's own, found on B's request after #141's weights (#144): the live service never had a dense arm.**
+  - `build_services` called `build_search(scope)` with neither `dense=True` nor a Qdrant client, so every live run on this laptop until now was keywords only, on mini too. That includes D's attribution runs, pool runs and twin runs.
+  - The mini library's vectors are in this laptop's Qdrant. The full library has none yet (D-28, on the server).
+  - With #141's weights (kw_passage 0.25, kw_roman 1.0) and no dense arm, `kw_roman` decided the pool, and English questions were declined. On full, "Why is Agni called a priest?" and "What is rita in the Vedas?" both drew pools of 80 out of 80 from `kw_roman`.
+  - **Fixed:** `build_services` now passes a Qdrant client and `dense=True` when `config/pipeline.yaml` enables `dense_passage`, and keeps B's wired arms on `Services.arms` (D's ask), so every run can show them.
+  - Live on mini, the three test questions now draw pools of 61 to 75 dense passages and all answer.
+  - Full stays keyword-only until its vectors exist, and B is asked on #144 for weights that hold without the dense arm.
+  - 4 tests.
+- **The attribution measure (#116) ran keyword-only.** Its comparison between settings stands, since the pipeline was the same for all three, but its absolute numbers will move with the dense arm.
 
