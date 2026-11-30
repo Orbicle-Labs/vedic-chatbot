@@ -288,6 +288,11 @@ C and D, beside the lead's tab named Brain.
   - The page never shows a part's number. A part is a heading above its sentences, so there is no gap to see.
   - "Split into 3 parts" is a progress line. It goes away once sentences show, so the finished answer shows no count.
   - A view test holds it: the recorded deep stream with a plan of 3, its second part renumbered 3, and an invented partial ending. It checks two headings in order, each above its sentence, the partial line below, and no progress line. 96 Node and 43 view tests pass, and the build passes.
+- 1 Dec, **D's 2a04b55 (the gate after X's points on #210), second read by message:** OK.
+  - g22 asks plainly first and builds the turn as `api/app.py` does.
+  - The understand step's own route is watched before the switch, and a detailed case not routed "specific" is a problem.
+  - `--only` refuses a kept case, and the estimate counts the plain run.
+  - One small point for D, not blocking: the page offers the button only under an answered or partial answer with sentences and no parts. So a plain run that ends otherwise should be a problem, not an earlier turn.
 
 #### Decided without the lead
 
