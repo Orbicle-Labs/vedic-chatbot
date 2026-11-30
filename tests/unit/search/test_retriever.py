@@ -120,8 +120,8 @@ def test_the_settings_come_from_the_enabled_arms_of_the_pipeline() -> None:
     settings = RetrieverSettings.from_pipeline()
     assert settings.weights == {
         "exact_mantra": 2.0,
-        "kw_passage": 1.0,
-        "dense_passage": 1.0,
+        "kw_passage": 0.25,  # E8 interim (#133)
+        "dense_passage": 2.0,  # E8 interim (#133)
         "kw_roman": 1.0,  # kept by experiment E5
     }
     assert settings.k == {"exact_mantra": 10, "kw_passage": 50, "dense_passage": 50, "kw_roman": 30}
@@ -325,4 +325,11 @@ def test_the_caps_are_read_from_the_pipeline_and_a_negative_one_is_refused() -> 
     config = load_config("pipeline")
     config["pool"]["max_twins"] = -1
     with pytest.raises(ValueError, match="cannot be negative"):
+        RetrieverSettings.from_pipeline(config)
+
+
+def test_a_yaml_boolean_is_not_taken_for_a_pool_limit() -> None:
+    config = load_config("pipeline")
+    config["pool"]["twins_per_hit"] = True  # a typo for 1 must not pass as 1 (A on #131)
+    with pytest.raises(ValueError, match="whole number"):
         RetrieverSettings.from_pipeline(config)
