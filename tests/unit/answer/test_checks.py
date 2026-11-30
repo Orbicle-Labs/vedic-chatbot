@@ -203,6 +203,14 @@ BOOK = {"p1": PASSAGE, "p2": OTHER_WORK, "p3": OTHER_MANTRA}
         ("कल्पित भाष्य कहता है कि दीपक जलता है।", OTHER_WORK, False),  # names its source
         ("वेदों में दीपक का वर्णन है।", OTHER_WORK, False),  # "वेद" is not "वे"
         ("Therefore the lamp burns.", OTHER_WORK, False),  # "Therefore" is not "There"
+        # A person pointed at after an opening phrase (q1005's form).
+        ("दीपक के सन्दर्भ में वे कहते हैं कि वह जलता है।", OTHER_WORK, True),
+        ("For the lamp, he says it burns.", OTHER_WORK, True),
+        ("दीपक के सन्दर्भ में वे कहते हैं कि वह जलता है।", PASSAGE, False),  # the same source
+        ("कल्पित भाष्य में वे दीपक जलाने वाले कहे गए हैं।", OTHER_WORK, False),  # names its work
+        ("कल्पित टीकाकार के अनुसार वे दीपक जलाते हैं।", OTHER_WORK, False),  # names a view
+        ("दीपक सदा जलता है और सब लोग उसे देखते हैं, वे कहते हैं।", OTHER_WORK, False),  # late
+        ("दीपक के सन्दर्भ में वेदों का मत है।", OTHER_WORK, False),  # "वेदों" is not "वे"
     ],
 )
 def test_a_sentence_pointing_back_to_another_source_is_caught(

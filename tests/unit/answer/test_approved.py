@@ -127,6 +127,23 @@ async def test_without_an_embedding_the_normal_path_is_taken(
     assert matched is None and replies == ()
 
 
+async def test_a_failing_store_gives_no_match_and_the_normal_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # With the database down, D's mode reader falls to approved_only with may_pay True
+    # (#171), so the usual match runs against a store that cannot answer.
+    replay(tmp_path, monkeypatch, None)
+
+    class Down(FakeStore):
+        async def nearest(
+            self, vector: Sequence[float], k: int
+        ) -> list[tuple[ApprovedAnswer, float]]:
+            raise ConnectionError("the store is down")
+
+    matched, replies = await find_approved(QUESTION, Down([]), language="en")
+    assert matched is None and replies == ()
+
+
 def test_a_question_is_embedded_in_the_symmetric_format_of_session_b() -> None:
     assert question_text("Why is it lit?") == "task: sentence similarity | query: Why is it lit?"
 
