@@ -35,7 +35,8 @@ import json
 import math
 import statistics
 import time
-from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
+from collections import defaultdict
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -79,7 +80,15 @@ COLUMNS = [
     "judge",
     "notes",
 ]
-SEARCH_MEASURES = ("mantra_recall_10", "record_in_pool", "record_in_selected")
+# record_or_twin_in_selected: the expected record or its twin work's record on the same
+# mantra (#148). Only for sets that name their works; a regression question's record measure
+# counts C2's twins already.
+SEARCH_MEASURES = (
+    "mantra_recall_10",
+    "record_in_pool",
+    "record_in_selected",
+    "record_or_twin_in_selected",
+)
 ANSWER_MEASURES = ("answered", "clean_citations")  # until the judge marks answers
 ANSWERED = ("answered", "partial", "approved")
 REAL_P = 0.05  # a sign test below this counts a gap as real
@@ -402,6 +411,38 @@ def library_lookup(ids: Sequence[str], *, engine: sa.Engine | None = None) -> di
     return found
 
 
+def twin_works(pairs: Iterable[tuple[str, str | None]]) -> dict[str, set[str]]:
+    """work -> its twin works, either way, from (work_id, twin_work_id) rows."""
+    twins: dict[str, set[str]] = defaultdict(set)
+    for work, twin in pairs:
+        if twin:
+            twins[work].add(twin)
+            twins[twin].add(work)
+    return twins
+
+
+def with_twin_works(
+    questions: Sequence[SetQuestion], twins: Mapping[str, set[str]]
+) -> list[SetQuestion]:
+    """Each question that names its works gets their twin works (#148)."""
+    out: list[SetQuestion] = []
+    for q in questions:
+        if isinstance(q, HumanQuestion) and q.work_ids:
+            kin = sorted({t for w in q.work_ids for t in twins.get(w, set())} - set(q.work_ids))
+            q = q.model_copy(update={"twin_work_ids": tuple(kin)})
+        out.append(q)
+    return out
+
+
+def library_twin_works(engine: sa.Engine | None = None) -> dict[str, set[str]]:
+    """Session A's works.twin_work_id, read only."""
+    from vedic.db.lib_tables import works
+
+    with (engine or get_engine()).connect() as conn:
+        rows = conn.execute(sa.select(works.c.work_id, works.c.twin_work_id)).all()
+    return twin_works((work, twin) for work, twin in rows)
+
+
 def same_text_for(questions: Sequence[SetQuestion]) -> dict[str, list[str]]:
     """For the mantras that people expected, the other mantras with the same text, from
     session A's table. Empty for a set with no such mantras."""
@@ -461,16 +502,18 @@ def question_hits(
             else None
         )
         records = question.expected_records()  # empty unless the set names the works
-        in_pool = in_selected = None
+        in_pool = in_selected = or_twin = None
         if records and counts_for_search(question):
+            picked = [found[p].record_id for p in trace.selected_ids if p in found]
             in_pool = any(found[p].record_id in records for p in trace.candidate_ids if p in found)
-            in_selected = any(
-                found[p].record_id in records for p in trace.selected_ids if p in found
-            )
+            in_selected = any(record in records for record in picked)
+            kin = records | question.twin_records()
+            or_twin = any(record in kin for record in picked)
         return {
             "mantra_recall_10": recall,
             "record_in_pool": in_pool,
             "record_in_selected": in_selected,
+            "record_or_twin_in_selected": or_twin,
             **answer,
         }
     if not counts_for_search(question):
@@ -483,6 +526,7 @@ def question_hits(
         "record_in_pool": first_rank(question, pool, "record", twins, len(pool)) is not None,
         "record_in_selected": first_rank(question, chosen, "record", twins, len(chosen))
         is not None,
+        "record_or_twin_in_selected": None,
         **answer,
     }
 

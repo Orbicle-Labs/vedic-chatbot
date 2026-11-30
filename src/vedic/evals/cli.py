@@ -116,6 +116,19 @@ def load_set(path: Path, part: human.Part | None = None) -> list[runner.SetQuest
     return list(load_questions(path))
 
 
+def _with_twins(
+    questions: Sequence[runner.SetQuestion], invented: bool
+) -> list[runner.SetQuestion]:
+    """Questions that name their works get the twin works, for record_or_twin_in_selected."""
+    if invented or not any(isinstance(q, HumanQuestion) and q.work_ids for q in questions):
+        return list(questions)
+    try:
+        return runner.with_twin_works(questions, runner.library_twin_works())
+    except Exception as error:  # session A's table is not there: no twins
+        typer.echo(f"Twin works lookup failed ({type(error).__name__}): twins count as misses.")
+        return list(questions)
+
+
 def _same_text(questions: Sequence[runner.SetQuestion], invented: bool) -> runner.SameText:
     """The same-text mantras of what people expected. Without them a twin is a miss."""
     if invented or not any(isinstance(q, HumanQuestion) for q in questions):
@@ -353,6 +366,7 @@ def run(
     questions, part = _pick_part(path, set_name, held_out)
     if limit:
         questions = questions[:limit]
+    questions = _with_twins(questions, invented)
     left_out = list(left_out or [])
     name = run_id or runner.new_run_id(set_name)
     folder = runner.runs_dir() / name
@@ -504,11 +518,11 @@ def compare(
         refuse("the two runs answered different question sets")
     if old_info.part != new_info.part:
         refuse("the two runs used different parts of the set")
-    questions = load_set(Path(new_info.set_path))
+    invented = old_info.invented or new_info.invented
+    questions = _with_twins(load_set(Path(new_info.set_path)), invented)
     _estimate(len(questions), 0, 0.0, "reads two runs' traces, no model call")
     approve(0.0, max_usd, cannot_spend=True)
     old, now = runner.load_traces(base), runner.load_traces(new)
-    invented = old_info.invented or new_info.invented
     found = _found([*old, *now], invented, runner.runs_dir() / new)
     rows = runner.compare_runs(questions, old, now, found, _same_text(questions, invented))
     typer.echo(f"Base {base}  ->  new {new}")

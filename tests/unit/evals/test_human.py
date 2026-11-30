@@ -259,6 +259,22 @@ def test_the_record_measures_apply_when_a_set_names_its_works() -> None:
     assert without["record_in_pool"] is None
 
 
+def test_the_twin_work_s_record_counts_in_its_own_measure_only() -> None:
+    # #148: the same author's other-language record on the same mantra
+    found = {"p1": Ranked(mantra_id="rig/9/9/9", record_id="Hi|rig/9/9/9|1")}
+    q = asked("s1", "open", work_ids=("Sk",), mantra_keys=("rig/9/9/9",))
+    chosen = trace("s1", "p1").model_copy(update={"selected_ids": ("p1",)})
+    plain = runner.question_hits(q, chosen, found, {}, None)
+    assert plain["record_in_selected"] is False and plain["record_or_twin_in_selected"] is False
+    twinned = runner.with_twin_works([q], runner.twin_works([("Sk", "Hi"), ("X", None)]))[0]
+    assert isinstance(twinned, HumanQuestion) and twinned.twin_work_ids == ("Hi",)
+    hits = runner.question_hits(twinned, chosen, found, {}, None)
+    assert hits["record_in_selected"] is False and hits["record_or_twin_in_selected"] is True
+    assert "twin_work_ids" not in twinned.model_dump_json()  # never written into a set file
+    # the twin map runs both ways
+    assert runner.twin_works([("Sk", "Hi")]) == {"Sk": {"Hi"}, "Hi": {"Sk"}}
+
+
 def test_a_sheet_without_its_columns_is_refused(tmp_path: Path) -> None:
     path = tmp_path / "sheet.csv"
     path.write_text("qid,question\nh001,An invented question?\n", encoding="utf-8")
