@@ -132,7 +132,10 @@ def _lines(target: Path) -> list[tuple[str, dict[str, Any] | None]]:
     broken line never stops retention: it is kept as it is and reported for a person."""
     out: list[tuple[str, dict[str, Any] | None]] = []
     # A write cut inside a multi-byte letter is not UTF-8: surrogateescape keeps its bytes.
-    for line in target.read_text(encoding="utf-8", errors="surrogateescape").splitlines():
+    # Rows end at "\n" only, as the writer's do: str.splitlines() also splits at U+2028,
+    # U+2029 and U+0085, which json.dumps leaves raw inside a question (C's point on #191).
+    text = target.read_bytes().decode("utf-8", errors="surrogateescape")
+    for line in text.split("\n"):
         if not line.strip():
             continue
         try:
