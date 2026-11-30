@@ -49,7 +49,8 @@ def test_the_config_holds_1012_distinct_mantras_spread_over_the_four_vedas() -> 
 
 
 def test_every_mantra_of_the_regression_set_is_in_the_mini_library() -> None:
-    lines = REGRESSION.read_text(encoding="utf-8").splitlines()
+    # Rows end at a line feed only: splitlines() also cuts at U+2028, which JSON leaves raw (#193).
+    lines = REGRESSION.read_text(encoding="utf-8").split("\n")
     wanted = {json.loads(line)["mantra_id"] for line in lines if line.strip()}
     assert len(wanted) == 360
     assert wanted <= set(load_tables().mini_library)
