@@ -54,7 +54,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 ## Phase 3. Themes and speed (6 to 10 Dec)
 
 - [ ] PARKED #109 **B3.1 Theme retrieval.** From topics to mantras, ranked by tag strength, number of works that agree, and search rank.
-- [ ] PARKED #127 **B3.2 Second search round.** `retrieve_more` takes the gaps the checker found.
+- [x] **B3.2 Second search round.** `retrieve_more` takes the gaps the checker found. *Covered by C's design (#127):* `src/vedic/answer/deep.py` (`gap_parts`, `next_mantras`) takes the next mantras of the part's own search; the gap round ran once in about 100 live deep answers. If `themes50` shows gaps more often, C asks for `retrieve_more(understanding, exclude_mantras, k)` on a new issue.
 - [ ] PARKED #46 **B3.3 Speed.** Parallel arms, reused connections, a cache for question vectors, quantization and index settings. *Done when:* search plus selection has a measured median and 95th percentile on the server.
 - [ ] PARKED #46 **B3.4 Load test.** Ten users at once, 100 questions.
 
@@ -224,10 +224,11 @@ named A.
   - B2.7 and B2.8 on #124 (D's numbers, then the freeze);
   - B2.10 on #61 (`human-v0`);
   - B3.1 on #109 (the topic list);
-  - B3.2 on #127 (C: is `retrieve_more` still needed after `deep.py`'s gap round?);
   - B3.3, B3.4 on #46 (the server).
 
   B keeps the bus watch, the landings and the cross-checks, and takes each task up again when its issue moves.
+
+- **B3.2 ticked on C's answer (#127):** the deep path's gap round ran once in about 100 live deep answers, and `deep.py` (`gap_parts`, `next_mantras`) takes the next mantras of the part's own search. If `themes50` shows gaps more often, C asks for `retrieve_more(understanding, exclude_mantras, k)` on a new issue.
 
 #### Needs the lead
 
