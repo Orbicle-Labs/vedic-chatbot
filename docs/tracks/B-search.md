@@ -46,17 +46,17 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 - [x] **B2.3 The pool.** Add twin works and same-text mantras. Test E4 needs the `sanskrit100` set from session D by Wednesday 2 December.
 - [x] **B2.4 Roman copy.** A simplified Roman form of every Devanagari passage, and the `kw_roman` arm.
 - [x] **B2.5 Hindi stemming test.**
-- [ ] **B2.6 Translations test** on the mini library.
-- [ ] **B2.7 Experiments E1 to E9** from `BUILD_PLAN.md` section 5. *Done when:* each has a file in `docs/experiments` with its numbers and a keep or drop.
-- [ ] **B2.8 Freeze pipeline version 1.**
-- [ ] **B2.10 Search numbers on `human-v0` (D-55, #55).** When session D's `human-v0` exists, report B's search numbers on it too, by question group and on the full library, next to `regression360`.
+- [ ] PARKED #111 **B2.6 Translations test** on the mini library.
+- [ ] PARKED #124 **B2.7 Experiments E1 to E9** from `BUILD_PLAN.md` section 5. *Done when:* each has a file in `docs/experiments` with its numbers and a keep or drop.
+- [ ] PARKED #124 **B2.8 Freeze pipeline version 1.**
+- [ ] PARKED #61 **B2.10 Search numbers on `human-v0` (D-55, #55).** When session D's `human-v0` exists, report B's search numbers on it too, by question group and on the full library, next to `regression360`.
 
 ## Phase 3. Themes and speed (6 to 10 Dec)
 
-- [ ] **B3.1 Theme retrieval.** From topics to mantras, ranked by tag strength, number of works that agree, and search rank.
-- [ ] **B3.2 Second search round.** `retrieve_more` takes the gaps the checker found.
-- [ ] **B3.3 Speed.** Parallel arms, reused connections, a cache for question vectors, quantization and index settings. *Done when:* search plus selection has a measured median and 95th percentile on the server.
-- [ ] **B3.4 Load test.** Ten users at once, 100 questions.
+- [ ] PARKED #109 **B3.1 Theme retrieval.** From topics to mantras, ranked by tag strength, number of works that agree, and search rank.
+- [x] **B3.2 Second search round.** `retrieve_more` takes the gaps the checker found. *Covered by C's design (#127):* `src/vedic/answer/deep.py` (`gap_parts`, `next_mantras`) takes the next mantras of the part's own search; the gap round ran once in about 100 live deep answers. If `themes50` shows gaps more often, C asks for `retrieve_more(understanding, exclude_mantras, k)` on a new issue.
+- [ ] PARKED #46 **B3.3 Speed.** Parallel arms, reused connections, a cache for question vectors, quantization and index settings. *Done when:* search plus selection has a measured median and 95th percentile on the server.
+- [ ] PARKED #46 **B3.4 Load test.** Ten users at once, 100 questions.
 
 ## Paid runs
 
@@ -212,10 +212,27 @@ named A.
   - `pool.add_twins: true` in `config/pipeline.yaml`. Numbers: `docs/experiments/E04-pool-twins.md`.
   - The selector's side shows in D's next `sanskrit100` run.
 - **#97, D's first embedding run:** the shortening check passes (1.000000), and the pilot's tokens per character are 0.26 to 0.51. Step 3 stopped on Google's per-minute quota, and B's code threw away the paid vectors of the failing wave ($0.10). Fixed in 84b2734: the calls that came back are archived before the error, and shards are 1,000 vectors. D's gateway now waits out a rate limit (701c08b).
+- **B1.1 and B1.2 ticked** on D's second run (#97): the mini library is embedded once for $0.4897, 0.401 tokens a character, against an estimate of $1.22. A second run embeds nothing. `vedic index load` loaded all 14,759 passages from the archive, with no paid call.
+- **Landing #119 merged** as 6ae3618, notice #122. Its first CI was red because of B's test: the build test reached the database through the twin step's unfaked read. Fixed in 593d709, and the fixture now fails on any unfaked database read, locally too.
+- **Landing #125 merged** as 2cf7fc6, notice #126. It carried A's migration 0006 and B's two tests for D.
+- **B1.6 and E1 handed to D (#124).** Two `data` and `paid` tests, each one embedding of the 360 questions (four calls, under one cent):
+  - the baseline with the dense arm;
+  - exact search over the archive at 768, 1,536 and 3,072.
+- **Every B task of phases 2 and 3 is now ticked or parked:**
+  - B2.1, B2.2 on #38 (sets and cards, run by D);
+  - B2.6 on #111 (translations);
+  - B2.7 and B2.8 on #124 (D's numbers, then the freeze);
+  - B2.10 on #61 (`human-v0`);
+  - B3.1 on #109 (the topic list);
+  - B3.3, B3.4 on #46 (the server).
+
+  B keeps the bus watch, the landings and the cross-checks, and takes each task up again when its issue moves.
+
+- **B3.2 ticked on C's answer (#127):** the deep path's gap round ran once in about 100 live deep answers, and `deep.py` (`gap_parts`, `next_mantras`) takes the next mantras of the part's own search. If `themes50` shows gaps more often, C asks for `retrieve_more(understanding, exclude_mantras, k)` on a new issue.
 
 #### Needs the lead
 
-- Nothing for B right now. B1.1, B1.2 and B1.6 wait for D's run on #97.
+- Nothing that only the lead can give. B's open tasks wait for session D's runs (#124, #102), the topic list (#109), the server (#46) and `human-v0` (#61).
 
 #### Decided without the lead
 
