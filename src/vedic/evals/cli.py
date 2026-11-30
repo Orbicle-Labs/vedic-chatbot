@@ -1240,6 +1240,114 @@ def misses_command(
             )
 
 
+# ---------------------------------------------------------------- the results report (D4.1)
+
+
+def _real_run(run: str) -> runner.RunInfo:
+    try:
+        info = runner.load_info(run)
+    except FileNotFoundError:
+        refuse(f"there is no run {run}")
+    if info.invented:
+        refuse(f"run {run} answered from invented passages: it measures nothing for the society")
+    return info
+
+
+def _answerable(info: runner.RunInfo) -> dict[str, bool | None]:
+    """Each question's flag: a set people wrote carries its own, and a question written from a
+    passage (regression360, smoke) is answerable."""
+    return {
+        q.qid: q.answerable if isinstance(q, HumanQuestion) else True
+        for q in load_set(Path(info.set_path))
+    }
+
+
+@app.command("results")
+def results_command(
+    main: Annotated[
+        str | None,
+        typer.Option("--main", help="The judged run of the main set: human-v0, later gold."),
+    ] = None,
+    run: Annotated[
+        list[str] | None,
+        typer.Option("--run", help="Another answer run whose citations and times count. Repeat."),
+    ] = None,
+    redteam_run: Annotated[str | None, typer.Option("--redteam", help="The red-team run.")] = None,
+    exact_file: Annotated[
+        Path | None,
+        typer.Option("--exact", help="An exact-v0 report. The newest when left out."),
+    ] = None,
+    max_usd: MaxUsd = None,
+) -> None:
+    """The results report for the society (D4.1): each target of BUILD_PLAN section 1 against
+    the runs named. Costs nothing: it reads run folders and reports. Numbers and IDs only."""
+    from vedic.evals import results
+
+    others = list(dict.fromkeys(run or ()))
+    answer_runs = list(dict.fromkeys([*([main] if main else []), *others]))
+    named = [*answer_runs, *([redteam_run] if redteam_run else [])]
+    _estimate(len(named), 0, 0.0, "reads run folders and reports, no model call", "runs")
+    approve(0.0, max_usd, cannot_spend=True)
+    infos = {name: _real_run(name) for name in named}
+    traces = {name: runner.load_traces(name) for name in named}
+    marked: list[judging.Marked] = []
+    answerable: dict[str, bool | None] = {}
+    judge_label = judging.judge_name()
+    if main:
+        folder = runner.runs_dir() / main
+        if not (folder / judging.MARKS_FILE).is_file():
+            refuse(f"run {main} has no marks: judge it first")
+        with (folder / judging.MARKS_FILE).open(encoding="utf-8") as handle:
+            marked = [judging.Marked.model_validate_json(line) for line in handle if line.strip()]
+        answerable = _answerable(infos[main])
+        agreed = folder / "agreement.json"
+        if agreed.is_file():
+            agreement = judging.Agreement.model_validate_json(agreed.read_text(encoding="utf-8"))
+            judge_label = judging.judge_name(agreement)
+    red_body = None
+    if redteam_run:
+        path = runner.runs_dir() / redteam_run / "redteam.json"
+        if not path.is_file():
+            refuse(f"run {redteam_run} has no redteam.json: it is not a red-team run")
+        red_body = json.loads(path.read_text(encoding="utf-8"))
+    exact_dir = runner.runs_dir().parent / "exact"
+    if exact_file is None and exact_dir.is_dir():
+        exact_file = max(exact_dir.glob("*-exact-v0.json"), default=None)
+    exact_body = json.loads(exact_file.read_text(encoding="utf-8")) if exact_file else None
+    answers = {name: traces[name] for name in answer_runs}
+    rows = [
+        *results.citation_rows(traces),
+        *results.answer_rows(main, marked, answerable, judge_label),
+        results.theme_row(),
+        *results.speed_rows(answers),
+        *results.redteam_rows(redteam_run, red_body),
+        *results.exact_rows(exact_file.stem if exact_file else None, exact_body),
+        *results.cost_rows(answers),
+    ]
+    splits = results.by_part(traces[main], marked, answerable) if main else {}
+    made = ledger.now_utc()
+    git = versions()["git"]
+    text = results.write_markdown(
+        rows, list(infos.values()), splits, made=made.isoformat(timespec="minutes"), git=git
+    )
+    out = runner.runs_dir().parent / "results"
+    out.mkdir(parents=True, exist_ok=True)
+    stem = f"{made:%Y%m%d-%H%M%S}"
+    (out / f"{stem}.md").write_text(text, encoding="utf-8")
+    body = {
+        "made": made.isoformat(),
+        "git": git,
+        "rows": [{**r.model_dump(), "verdict": r.verdict} for r in rows],
+        "splits": splits,
+        "runs": [i.model_dump() for i in infos.values()],
+        "exact": exact_file.name if exact_file else None,
+    }
+    (out / f"{stem}.json").write_text(json.dumps(body, indent=2) + "\n", encoding="utf-8")
+    for row in rows:
+        typer.echo(f"  {row.measure:<64} {row.value:<34} {row.verdict}")
+    typer.echo(f"Report: {out / f'{stem}.md'}")
+
+
 @app.command("check")
 def check_run(
     max_usd: MaxUsd = None,
