@@ -590,3 +590,18 @@ def misses_stages() -> tuple[str, ...]:
     from vedic.evals.misses import STAGES
 
     return STAGES
+
+
+def test_a_run_estimate_is_in_cents_so_its_own_ceiling_lets_it_through(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # 100 x $0.07 is 7.000000000000001 in floating point; the estimate is rounded to cents.
+    monkeypatch.setattr(runner, "runs_dir", lambda: tmp_path / "runs")
+    rows = [question(f"q{i}") for i in range(100)]
+    path = tmp_path / "hundred.jsonl"
+    path.write_text("\n".join(q.model_dump_json() for q in rows) + "\n", encoding="utf-8")
+    monkeypatch.setenv("VEDIC_LLM_MODE", "live")
+    asked = fake_live(monkeypatch)
+    code, out = invoke("run", "--set", str(path), "--max-usd", "7", "--limit", "0", "--run-id", "h")
+    assert "above --max-usd" not in out and code == 0, out
+    assert "Cost (estimate): $7.00" in out and len(asked) == 100

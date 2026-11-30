@@ -403,7 +403,8 @@ def run(
     todo = [q for q in questions if q.qid not in {t.qid for t in done}]
     mode = recording.current_mode()
     cannot_spend = invented or mode == "replay"
-    estimate = 0.0 if cannot_spend else len(todo) * USD_PER_QUESTION
+    # in cents: 100 x $0.07 is 7.000000000000001 in floating point, above --max-usd 7
+    estimate = 0.0 if cannot_spend else round(len(todo) * USD_PER_QUESTION, 2)
     tokens = 0 if cannot_spend else len(todo) * TOKENS_PER_QUESTION
     how = "invented pipeline, no model call" if invented else f"session C's pipeline, mode {mode}"
     _estimate(len(todo), tokens, estimate, how)
