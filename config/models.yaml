@@ -31,7 +31,7 @@ anthropic:
     usd_out: 20.00
     usd_cache_write: 5.00
     usd_cache_read: 0.20
-  batch_discount: 0.5 # on input and output tokens
+  batch_discount: 0.5 # on every token type, cache reads and writes too (pricing page, 30 Nov)
 
 google:
   embedding:

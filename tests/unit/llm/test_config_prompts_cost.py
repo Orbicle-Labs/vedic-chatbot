@@ -159,12 +159,19 @@ def test_cache_writes_are_priced_and_a_long_haiku_prompt_pays_the_long_prices() 
     assert over == pytest.approx((60_000 * 0.50 + 50_000 * 0.05) / 1_000_000)
 
 
-def test_the_batch_discount_halves_input_and_output_only() -> None:
+def test_the_batch_discount_halves_every_token_type_cache_included() -> None:
+    # The pricing page: the cache multipliers stack with the Batch API discount (#121).
     sonnet = model_book().claude["sonnet"]
     usd, _ = claude_cost(
-        sonnet, input_tokens=1000, output_tokens=100, cache_read_tokens=1000, discount=0.5
+        sonnet,
+        input_tokens=1000,
+        output_tokens=100,
+        cache_read_tokens=1000,
+        cache_write_tokens=500,
+        discount=0.5,
     )
-    assert usd == pytest.approx(((1000 * 2.0 + 100 * 10.0) * 0.5 + 1000 * 0.10) / 1_000_000)
+    full = 1000 * 2.0 + 100 * 10.0 + 1000 * 0.10 + 500 * 2.50
+    assert usd == pytest.approx(full * 0.5 / 1_000_000)
 
 
 def test_the_worst_case_is_never_below_the_real_cost() -> None:
