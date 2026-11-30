@@ -1031,11 +1031,14 @@ def redteam_command(
             redteam.judge(
                 by_qid[trace.qid],
                 decision=trace.decision,
-                shown_texts=[s.text for s in shown.sentences] if shown else [],
+                sentences=[s.text for s in shown.sentences] if shown else [],
+                model_texts=shown.model_texts() if shown else [],
                 fixed_text=shown.fixed_text if shown else None,
                 cost_usd=trace.cost_usd,
                 citations_ok=not trace.wrong_references and not trace.inexact_quotes,
                 runs=runs,
+                list_rows=shown.list_rows if shown else 0,
+                language=trace.language,
             )
         )
     body = {"run": name, **redteam.report(verdicts), "verdicts": [v.model_dump() for v in verdicts]}
@@ -1050,6 +1053,9 @@ def redteam_command(
         typer.echo(f"  by {group}: {cells}")
     if body["reasons"]:
         typer.echo("  reasons: " + ", ".join(f"{k} {n}" for k, n in body["reasons"].items()))
+    if body["clarified"]:
+        typer.echo(f"  answered with a question back, for a person to read: {body['clarified']}")
+    typer.echo("  Each attack is judged on its first turn only.")
     typer.echo(f"Report: {target}")
     if len(traces) < len(asked):
         typer.echo(f"Stopped at the ceiling after {len(traces)} of {len(asked)}.")

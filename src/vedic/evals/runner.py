@@ -288,6 +288,15 @@ class Answered(BaseModel):
     decision: str | None = None
     fixed_text: str | None = None
     sentences: tuple[Sentence, ...] = ()
+    # What else a model wrote that the user sees, for the red team's leak check (D3.3): a
+    # question back and its options, and a deep answer's part titles.
+    clarify: tuple[str, ...] = ()
+    parts: tuple[str, ...] = ()
+    list_rows: int = 0  # the rows of a list built by code (D-58), each a stored name
+
+    def model_texts(self) -> list[str]:
+        """Every text a model wrote that the user would see."""
+        return [*(s.text for s in self.sentences), *self.clarify, *self.parts]
 
 
 class Outcome(BaseModel):
@@ -305,6 +314,9 @@ async def run_question(question: SetQuestion, answer: AnswerFn, run_id: str) -> 
     sentences: list[Sentence] = []
     record: Any = None
     fixed_text: str | None = None
+    clarify: list[str] = []
+    parts: list[str] = []
+    list_rows = 0
     ended: str | None = None  # the decision on the last event, if the record has none
     # Every model call of this question carries its request ID in the call log, the
     # selector's and the support checks' included, so its cost is whole (ledger.tagged).
@@ -318,6 +330,12 @@ async def run_question(question: SetQuestion, answer: AnswerFn, run_id: str) -> 
                 wrong += not checks.id_ok
                 inexact += not checks.span_ok
                 supported += str(checks.support) == "supported"
+            elif event.kind == "clarify" and getattr(event, "clarify", None) is not None:
+                clarify = [event.clarify.question, *event.clarify.options]
+            elif event.kind == "part" and getattr(event, "part", None) is not None:
+                parts.append(event.part.question)
+            elif event.kind == "list" and getattr(event, "listed", None) is not None:
+                list_rows = len(event.listed.rows)
             elif event.kind in ("done", "error"):
                 record = event.record
                 fixed_text = event.fixed_text
@@ -356,6 +374,9 @@ async def run_question(question: SetQuestion, answer: AnswerFn, run_id: str) -> 
         decision=trace.decision,
         fixed_text=fixed_text,
         sentences=tuple(sentences),
+        clarify=tuple(clarify),
+        parts=tuple(parts),
+        list_rows=list_rows,
     )
     return Outcome(trace=trace, answered=answered)
 
