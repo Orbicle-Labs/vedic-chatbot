@@ -102,7 +102,7 @@ def test_the_file_loses_old_text_and_keeps_numbers_ids_and_new_rows(tmp_path: Pa
     path = tmp_path / "ask_log.jsonl"
     write_file(path)
     before = retention.cutoff(90, NOW)
-    assert retention.count_file(before, path) == 1
+    assert retention.count_file(before, path) == (1, 0)
     assert retention.apply_file(before, path) == 1
     old, new = (json.loads(line) for line in path.read_text(encoding="utf-8").splitlines())
     assert old["earlier"] == [] and old["text_removed"] is True
@@ -111,12 +111,29 @@ def test_the_file_loses_old_text_and_keeps_numbers_ids_and_new_rows(tmp_path: Pa
     assert old["record"]["selected_ids"] == ["p1"] and old["versions"] == {"git": "abc"}
     assert "invented question" not in json.dumps(old)
     assert new["record"]["question"] == "An invented question new?" and new["earlier"]
-    assert retention.count_file(before, path) == 0
+    assert retention.count_file(before, path) == (0, 0)
     assert retention.apply_file(before, path) == 0  # twice removes nothing more
 
 
+def test_a_broken_line_is_kept_and_reported_and_never_stops_retention(tmp_path: Path) -> None:
+    # C's point on #185: a line cut off mid-write must not keep the other lines' text alive.
+    path = tmp_path / "ask_log.jsonl"
+    write_file(path)
+    lines = path.read_text(encoding="utf-8").splitlines()
+    broken = '{"ts": "2026-08-01T10:00:00.000+00:00", "request_id": "cut", "record": {"quest'
+    path.write_text("\n".join([lines[0], broken, lines[1]]) + "\n", encoding="utf-8")
+    before = retention.cutoff(90, NOW)
+    assert retention.count_file(before, path) == (1, 1)
+    assert retention.apply_file(before, path) == 1
+    old, kept, new = path.read_text(encoding="utf-8").splitlines()
+    assert json.loads(old)["text_removed"] is True
+    assert kept == broken  # byte for byte, for a person to read
+    assert json.loads(new)["request_id"] == "new"
+    assert retention.count_file(before, path) == (0, 1)
+
+
 def test_a_missing_file_has_nothing_due(tmp_path: Path) -> None:
-    assert retention.count_file(NOW, tmp_path / "none.jsonl") == 0
+    assert retention.count_file(NOW, tmp_path / "none.jsonl") == (0, 0)
     assert retention.apply_file(NOW, tmp_path / "none.jsonl") == 0
 
 

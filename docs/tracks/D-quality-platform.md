@@ -523,6 +523,11 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - The audit check skips rows that retention scrubbed. The fallback file's appends and retention's rewrite share the call log's lock (C).
   - The runbook took X's and C's points. It is now C's turn, then X's.
 - 30 Nov: the image-pin note on #179 was wrong, since I had read only the tags. The containers run Postgres 17.12 and Qdrant 1.20.2. The note is withdrawn on #179.
+- 30 Nov, cross-check of #185 (C's e5d2a95 and f6b662d, X's 8c2b4df, L's 3ce2e2e): nothing blocked. Two serving notes for my own files, saved in edefd53:
+  - the answer stream carries `X-Accel-Buffering: no`;
+  - behind a proxy not on 127.0.0.1, uvicorn needs `--forwarded-allow-ips`, or every visitor shares the proxy's address in the rate limits and the admin lockout. It is in `vedic.api.app`'s docstring for now, and goes into D1.7.
+- 30 Nov, from C's cross-check of #185 (edefd53): a broken line in the question log file is kept byte for byte and reported. Before, it stopped retention, so the other lines' text could outlive the 90 days.
+- To do when the runbook is free again (after A's and B's MERGED): a line in section 2 on where the log is, which C's section 12 points to, and the proxy note.
 
 ### Decided without the lead
 
