@@ -603,3 +603,4 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - **Found, on `main` since #189 (C missed it there):** `retention._lines` splits the question log file with `str.splitlines()`, which also splits on U+2028, U+2029 and U+0085. JSON leaves those raw, and a visitor's question can hold one.
   - Tried on a temporary file with invented text: such a row reads as two broken lines, the next retention rewrite splits it for good, the audit loses it, and its text is never scrubbed.
   - D fixes it and `runner._keep_only`, which has the same split, by splitting on "\n" alone, with a test. C cross-checks that commit.
+  - **Closed:** D's 80f13dc, cross-checked OK on #194, which merged as 0471535. C ran its two tests against the code before the fix, and both fail there. B fixed the same split in `translations.read_copies` (#193).
