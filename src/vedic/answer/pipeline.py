@@ -105,10 +105,11 @@ class Services:
     # The search arms session B's build wired, such as dense_passage: shown by every run, so
     # a keywords-only service cannot pass unseen (#144).
     arms: tuple[str, ...] = ()
-    # C4.2, the lead chooses (docs/experiments/attribution.md). off: as before. check: drop a
-    # sentence that points back (he, there, this commentary) but cites a source the sentence
-    # before did not. name_and_check: the writers name a new source too, and code checks.
-    attribution: Attribution = "off"
+    # C4.2 and D-65, the lead's decision (docs/experiments/attribution.md). check, the default:
+    # drop a sentence that points back (he, there, this commentary) but cites a source the
+    # sentence before did not. off: as before, for measured runs. name_and_check: the writers
+    # name a new source too, and code checks.
+    attribution: Attribution = "check"
     # C4.2: when the writer may report a gap. any: as measured (v2). missing_only: only when
     # a part the question asks for is covered by no document (the judge found the writer
     # reports gaps in answers that are complete). Off by default until measured.

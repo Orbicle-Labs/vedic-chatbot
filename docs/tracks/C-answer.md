@@ -577,3 +577,9 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - **Time:** `attr-check-dense` routed 23 questions to `theme`. They took 25.6 s at the median, and 1 of 23 went over 40 s (q1051, 44.4 s, with slow understand and plan calls, 4.4 s and 5.7 s). `attr-off-dense`: 28.3 s at the median, none over 40 s.
   - **Where the time goes:** writing takes 20 to 26 s in the slowest. The first sentence comes with the last, because the one deep check reads every part before anything is shown. Checking each part as soon as it is written would show the first part sooner. That is a design change, and it waits for the lead.
   - **Quality:** the judge marked 18 of 23 fully right and found 20 of 23 answering fully. But the deep path said "partial" for 15 of 23, and the writer reported a gap in 14. It reports gaps too often, which is what `gap_rule` `missing_only` (write_deep v3/v4) is for, measured after #116.
+- **D-65, the lead's word on #116: the attribution check is the default.**
+  - `Services.attribution` is now `check`. `off` and `name_and_check` stay for measured runs.
+  - The tests that held the default were turned around: one says the check is the default, and others show `off` keeps the old behaviour, on both paths.
+  - The line naming D-65 is in `docs/experiments/attribution.md`.
+  - D's gate still replays as kept (`test_gate` passes with the new default): none of its twenty English answers has a pointing sentence on another source, and the check makes no call.
+  - **C4.2 is open again.** Next: the gap rule, measured by D after #174's regression pair.
