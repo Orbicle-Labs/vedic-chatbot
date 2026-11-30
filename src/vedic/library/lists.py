@@ -324,15 +324,33 @@ def _better(found: _Best, best: _Best | None) -> _Best:
     return found if best is None or found[:3] > best[:3] else best
 
 
+def _joined_forms(key: str) -> tuple[str, ...]:
+    """A metre key, and the forms its start takes when sandhi joins it to the word before
+    (D on #78): a + u gives o (as in परोष्णिक्), an a after o or e is elided (पुरोऽनुष्टुप्),
+    and t + ś gives cch (निचृच्छक्वरी). Metre keys only."""
+    if key.startswith("u"):
+        return key, "o" + key[1:]
+    if key.startswith("a"):
+        return key, "o" + key[1:], "e" + key[1:]
+    if key.startswith("s"):
+        return key, "c" + key[1:]
+    return (key,)
+
+
+def _holds(key: str, other: str) -> bool:
+    return key != other and any(form in key for form in _joined_forms(other))
+
+
 def metre_families(keys: Iterable[str]) -> dict[str, list[str]]:
     """D-58: the family of each main metre, by key. A key is a main metre when no other key
-    lies inside it, and its family is every other key that holds it. A variant that holds
-    two main metres is in both families. No judgement about prosody: only the stored names."""
+    lies inside it, and its family is every other key that holds it, also where sandhi has
+    joined it to the word before. A variant that holds two main metres is in both families.
+    No judgement about prosody: only the stored names."""
     keys = sorted(set(keys))
     families: dict[str, list[str]] = {}
     for key in keys:
-        if not any(other != key and other in key for other in keys):
-            families[key] = [other for other in keys if other != key and key in other]
+        if not any(_holds(key, other) for other in keys):
+            families[key] = [other for other in keys if _holds(other, key)]
     return families
 
 

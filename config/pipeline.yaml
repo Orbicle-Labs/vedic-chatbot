@@ -17,6 +17,11 @@ fusion:
   k: 60
   level: mantra # hits are grouped by mantra before ranking
   top_mantras: 12
+  # When the dense arm is not wired, or fails for a question, these weights replace the arms'
+  # own (#144). The arms' weights are tuned with vectors (E8); without them, kw_roman at 1.0
+  # outranks kw_passage at 0.25 and fills an English question's pool. These are the weights
+  # measured without vectors (E5).
+  without_dense: { exact_mantra: 2.0, kw_passage: 1.0, kw_roman: 1.0 }
 
 arms:
   # Phase 1 baseline

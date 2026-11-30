@@ -197,6 +197,32 @@ def test_metre_families_by_key() -> None:
     }
 
 
+def test_a_main_metre_joined_by_sandhi_to_the_word_before_is_still_in_its_family() -> None:
+    # D on #78: a + u gives o, an a after o is elided, t + ś gives cch. Invented names.
+    index = ListIndex(
+        [
+            mantra("rig/1/1/1", metre="उलिका"),
+            mantra("rig/1/1/2", metre="चतुष्पदोलिका"),
+            mantra("rig/1/1/3", metre="अवेणिका"),
+            mantra("rig/1/1/4", metre="पुरोऽवेणिका"),
+            mantra("rig/1/1/5", metre="शकिका"),
+            mantra("rig/1/1/6", metre="निचृच्छकिका"),
+        ]
+    )
+    families = {
+        main: [row.name for row in index.find("metre", main)[1:]]
+        for main in ("उलिका", "अवेणिका", "शकिका")
+    }
+    assert families == {
+        "उलिका": ["चतुष्पदोलिका"],
+        "अवेणिका": ["पुरोऽवेणिका"],
+        "शकिका": ["निचृच्छकिका"],
+    }
+    # a joined variant is no main metre of its own, and named alone it gives only itself
+    assert [row.name for row in index.find("metre", "चतुष्पदोलिका")] == ["चतुष्पदोलिका"]
+    assert metre_families(["ulik", "catuspadolik"]) == {"ulik": ["catuspadolik"]}
+
+
 def test_the_cells_of_a_left_out_mantra_are_not_read_but_its_pada_is() -> None:
     index = ListIndex(
         [

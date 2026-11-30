@@ -37,6 +37,8 @@ from vedic.search.fusion import RRF_K, MantraScore, fuse_mantras
 
 log = structlog.get_logger("vedic.search")
 
+DENSE = "dense_passage"
+
 
 class PassageStore(Protocol):
     """Read-only access to the searched passages (session A's `lib.passages`)."""
@@ -67,12 +69,15 @@ class RetrieverSettings:
     add_group_mantras: bool = False
     twins_per_hit: int | None = None  # at most this many twin passages per hit passage
     max_twins: int | None = None  # at most this many twin passages in the pool
+    # The weights used when the dense arm is not wired or fails for a question (#144).
+    without_dense: dict[str, float] | None = None
 
     @classmethod
     def from_pipeline(cls, pipeline: Mapping[str, Any] | None = None) -> RetrieverSettings:
         config = dict(pipeline) if pipeline is not None else load_config("pipeline")
         arms = {name: spec for name, spec in config["arms"].items() if spec.get("enabled")}
         pool = config["pool"]
+        fallback = config["fusion"].get("without_dense")
         return cls(
             weights={name: float(spec["weight"]) for name, spec in arms.items()},
             k={name: int(spec["k"]) for name, spec in arms.items()},
@@ -83,7 +88,19 @@ class RetrieverSettings:
             add_group_mantras=bool(pool.get("add_group_mantras", False)),
             twins_per_hit=_optional_int(pool.get("twins_per_hit")),
             max_twins=_optional_int(pool.get("max_twins")),
+            without_dense=(
+                {name: float(w) for name, w in fallback.items() if name in arms}
+                if fallback
+                else None
+            ),
         )
+
+    def weights_for(self, answered: set[str]) -> dict[str, float]:
+        """The weights for the arms that answered this question. Without the dense arm, the
+        `without_dense` weights replace the arms' own, if the pipeline names them (#144)."""
+        if DENSE in answered or self.without_dense is None:
+            return self.weights
+        return {**self.weights, **self.without_dense}
 
 
 Reason = Literal["hit", "twin", "same_mantra", "topic"]
@@ -118,27 +135,31 @@ class PipelineRetriever:
         return PipelineRetriever(self._wired, self._store, settings)
 
     async def retrieve(self, understanding: Understanding) -> list[Candidate]:
-        hits = await self._search(understanding)
+        hits, answered = await self._search(understanding)
         mantras = fuse_mantras(
             hits,
-            self._settings.weights,
+            self._settings.weights_for(answered),
             k=self._settings.rrf_k,
             top=self._settings.top_mantras,
         )
         return await self._pool(mantras, hits, understanding.user_language)
 
-    async def _search(self, understanding: Understanding) -> list[Hit]:
+    async def _search(self, understanding: Understanding) -> tuple[list[Hit], set[str]]:
+        """Every arm's hits, and the names of the arms that answered (an empty answer counts;
+        an arm that failed does not)."""
         results = await asyncio.gather(
             *(arm.search(understanding, self._settings.k[arm.name]) for arm in self._arms),
             return_exceptions=True,
         )
         hits: list[Hit] = []
+        answered: set[str] = set()
         for arm, result in zip(self._arms, results, strict=True):
             if isinstance(result, BaseException):
                 log.warning("arm_failed", arm=arm.name, error=type(result).__name__)
                 continue
+            answered.add(arm.name)
             hits.extend(result)
-        return hits
+        return hits, answered
 
     async def _pool(
         self, mantras: Sequence[MantraScore], hits: Sequence[Hit], user_language: str

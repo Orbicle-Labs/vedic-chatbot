@@ -333,3 +333,51 @@ def test_a_yaml_boolean_is_not_taken_for_a_pool_limit() -> None:
     config["pool"]["twins_per_hit"] = True  # a typo for 1 must not pass as 1 (A on #131)
     with pytest.raises(ValueError, match="whole number"):
         RetrieverSettings.from_pipeline(config)
+
+
+# ------------------------------------------------------- weights without the dense arm (#144)
+
+TUNED = RetrieverSettings(
+    weights={"exact_mantra": 2.0, "kw_passage": 0.25, "kw_roman": 1.0, "dense_passage": 2.0},
+    k={"exact_mantra": 10, "kw_passage": 50, "kw_roman": 30, "dense_passage": 50},
+    without_dense={"exact_mantra": 2.0, "kw_passage": 1.0, "kw_roman": 1.0},
+)
+
+
+def first_mantra(arms: Sequence[object]) -> str:
+    retriever = PipelineRetriever(arms, MemoryStore(PASSAGES), TUNED)  # type: ignore[arg-type]
+    return asyncio.run(retriever.retrieve(QUESTION))[0].passage.mantra_id
+
+
+def keyword_arms() -> list[FakeArm]:
+    # The passage keyword hit is ranked 1, the Roman-term hit 2, on two different mantras.
+    return [
+        FakeArm("kw_passage", [("rig/1/1/1", "m1-hi-1", 1)]),
+        FakeArm("kw_roman", [("rig/1/1/2", "m2-hi-1", 2)]),
+    ]
+
+
+def test_without_the_dense_arm_the_weights_measured_without_vectors_apply() -> None:
+    # Tuned weights would put kw_roman (1.0 / 62) above kw_passage (0.25 / 61).
+    assert first_mantra(keyword_arms()) == "rig/1/1/1"
+
+
+def test_with_the_dense_arm_answering_the_tuned_weights_apply_even_with_no_hits() -> None:
+    assert first_mantra([*keyword_arms(), FakeArm("dense_passage", [])]) == "rig/1/1/2"
+
+
+def test_a_failing_dense_arm_counts_as_missing() -> None:
+    class FailingDense:
+        name = "dense_passage"
+
+        async def search(self, understanding: Understanding, k: int) -> list[Hit]:
+            raise RuntimeError("invented failure")
+
+    assert first_mantra([*keyword_arms(), FailingDense()]) == "rig/1/1/1"
+
+
+def test_the_fallback_weights_are_read_from_the_pipeline() -> None:
+    settings = RetrieverSettings.from_pipeline()
+    assert settings.without_dense == {"exact_mantra": 2.0, "kw_passage": 1.0, "kw_roman": 1.0}
+    assert settings.weights_for({"exact_mantra", "kw_passage"})["kw_passage"] == 1.0
+    assert settings.weights_for({"dense_passage"})["kw_passage"] == 0.25
