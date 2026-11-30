@@ -146,7 +146,7 @@ Write each paid command alone on its line, with its ceiling once. In a phase, th
 ## 11. Parts other sessions add
 
 - **Session A:** rebuilding the library from the Excel files, and the sets, cards and topics.
-- **Session B:** rebuilding the indexes and the embeddings.
+- **Session B:** done, in section 14.
 - **Session C:** done, in section 12.
 - **Session X:** done, in section 13.
 
@@ -242,3 +242,42 @@ CI's `web` job runs the same build and the page's tests on every pull request.
 | The answer appears only at the end, all at once | A proxy buffers the stream: see "Never buffer the answer stream" above |
 | The review screen says "Too many wrong tokens" | Wait ten minutes. If it comes back, someone at that address is guessing: tell the lead |
 | The numbers page shows no cost | The day's calls are not loaded yet. The night's task loads them (section 4), or run `uv run vedic ops load-calls` |
+
+## 14. Search, the indexes and the embeddings (session B)
+
+**What search keeps, and where.** All of it is outside Git, under `../vedic-local/work/`:
+
+| What | Where | Built by | Paid |
+|---|---|---|---|
+| The keyword indexes (`deva`, `latn`, `roman`) | `indexes/<scope>/kw_<script>/<build>/`, the one in use named in `current.json` | `uv run vedic index keyword --scope mini` (or `full`) | No |
+| The exact index of mantra texts | in memory, built when the service starts (about 6 s for 20,380 mantras) | `build_search` | No |
+| The vector archive: every passage at 3,072 dimensions, keyed by a hash of the text sent, its format and the model | `vectors/<model>/`, shards of 1,000 | the embed command's `passages` subcommand | **Yes**, once per text |
+| The vector index in Qdrant | collection `passages_<scope>`, an alias over the newest of two builds | `uv run vedic index load --collection passages --scope mini` (or `full`) | No |
+
+**When to rebuild.** After session A rebuilds the library (`vedic lib build`) or changes passage text:
+1. **The keyword indexes:** `uv run vedic index keyword --scope <scope>`. A new build becomes current in one step. The old one stays until you delete it.
+2. **The embeddings:** the embed command's `passages` subcommand, always with `--max-usd`. Print the estimate first with `--max-usd 0`. Only changed passages are paid for: a passage whose text, title and format are unchanged keeps its archived vector (rule 10). Under D-60, paid runs happen on the Answer laptop or the server.
+3. **The vector index:** `uv run vedic index load --collection passages --scope <scope>`. It reads only the archive and never pays. If a passage has no archived vector, it stops and says how many: run step 2 first.
+4. **Restart the service**, so the exact index and the indexes above are read again.
+
+The full library's indexes are built on the server, not on a laptop (D-28: a laptop has too little memory for 300,000 passages).
+
+**Settings** (`config/pipeline.yaml`). Change them only with numbers in the pull request, and always save the experiment file in `docs/experiments`:
+- `arms.*`: each arm's switch, weight and `k`. Today: exact 2.0, keyword 0.25, Roman 1.0, dense 2.0 (E8).
+- `fusion.without_dense`: the weights used for any question whose dense arm did not answer (#144).
+- `embedding.dim` (1,536) and `embedding.query_forms` (`typed`: the dense arm embeds the question as typed, #158).
+- `pool.max_passages` (80), `pool.twins_per_hit` (1), `pool.add_twins` (on) and `pool.add_group_mantras` (off).
+- `select.prompt_version` (1).
+
+**What the logs say, and what to do:**
+
+| Log event (`vedic.search`) | Meaning | What to do |
+|---|---|---|
+| `dense_unavailable` | Qdrant could not be reached when the service was built. Search runs on the exact and keyword arms, with `fusion.without_dense` | Start Qdrant (`uv run poe up`), then restart the service |
+| `arm_failed` | One arm failed for one question. The others answered, and fusion used the weights for the arms that answered | Once is noise. Often for the same arm means look at that arm's store |
+| `dense_not_prepared` | The dense arm found no prepared vector, so the question waited for its embedding | It should be rare. Often means the caller's `prepare` text and the question differ (#156) |
+| `selector_fallback` | The selector's reply was bad, refused or cut off. The pool's first 8 passages went forward | Once is noise. Often means look at the `select` role and its prompt |
+
+**Checks after a rebuild** (they read the library and call no model):
+- `uv run pytest tests/integration/search -m data -k "exact or baseline_kw"`: the exact arm on the regression questions, and the unpaid baseline.
+- The nightly `exact-v0` (section 4): references must stay at 1.000 and pasted text at 0.95 or more.
