@@ -300,6 +300,7 @@ def run(
     _estimate(len(questions), tokens, estimate, how)
     approve(estimate, max_usd, cannot_spend=cannot_spend)
 
+    seen: dict[str, Any] = {}  # what the live services wired, filled at the first question
     if invented:
         answer: runner.AnswerFn = invented_pipeline
     else:
@@ -312,6 +313,7 @@ def run(
                 attribution=attribution or None,
                 pool=pool_changes or None,
                 gap_rule=gap_rule or None,
+                seen=seen,
             )
         except (runner.NotReady, ValueError) as error:
             typer.echo(f"Not started: {error}.")
@@ -368,6 +370,9 @@ def run(
     traces = asyncio.run(
         runner.run_set(questions, answer, run_id=name, folder=folder, should_stop=over_ceiling)
     )
+    if not invented:
+        info = info.model_copy(update={"arms": seen.get("arms")})
+        runner.write_info(info, folder)
     stopped = len(traces) < len(questions)
     note = f"stopped at the ceiling after {len(traces)} of {len(questions)}" if stopped else ""
     found = _found(traces, invented, folder)
@@ -385,6 +390,9 @@ def run(
     split = runner.breakdown(questions, traces, found, same_text)
     runner.write_summary(row, split, folder)
     typer.echo(f"Run {name}: {len(traces)} traces in {folder}")
+    if not invented:
+        wired = ", ".join(info.arms) if info.arms else "not reported by session C's services"
+        typer.echo(f"Search arms wired: {wired}")
     if stopped:
         typer.echo(f"Stopped: one more question could pass the ceiling ${ceiling:.2f}.")
     _show(row)

@@ -223,6 +223,7 @@ async def test_the_live_pipeline_is_built_once_for_a_whole_run(
         attribution: str | None = None,
         pool: dict[str, int | bool] | None = None,
         gap_rule: str | None = None,
+        on_services: Any = None,
     ) -> Any:
         built.append(scope)
         fake = fake_answer(plan)
@@ -473,3 +474,12 @@ def test_a_group_too_small_for_its_share_is_refused() -> None:
 def test_the_committed_smoke_set_is_the_pick_from_regression360() -> None:
     committed = load_questions(SMOKE_FILE)
     assert [q.qid for q in committed] == [q.qid for q in pick_smoke(load_questions(MAPPED_FILE))]
+
+
+def test_a_run_records_the_arms_session_c_s_services_report() -> None:
+    from types import SimpleNamespace
+
+    wired = SimpleNamespace(arms=("exact_mantra", "kw_passage", "dense_passage"))
+    assert runner.arms_of(wired) == ["exact_mantra", "kw_passage", "dense_passage"]
+    assert runner.arms_of(SimpleNamespace()) is None  # services that report no arms
+    assert runner.arms_of(SimpleNamespace(arms=())) is None

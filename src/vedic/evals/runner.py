@@ -140,6 +140,9 @@ class RunInfo(BaseModel):
     attribution: str | None = None  # off, check or name_and_check; None: session C's default
     pool: dict[str, int | bool] = Field(default_factory=dict)  # B's pool settings changed
     gap_rule: str | None = None  # any or missing_only; None: session C's default
+    # The search arms session C's services wired, as session B names them. None: not reported.
+    # A run before 30 Nov 13:00 has none here, and was keywords only (#144).
+    arms: list[str] | None = None
     mode: str
     started: str
     git: str
@@ -159,6 +162,13 @@ def runs_dir() -> Path:
 PIPELINE_SETTINGS = REPO_ROOT / "config" / "pipeline.yaml"
 
 
+def arms_of(services: Any) -> list[str] | None:
+    """The arm names session C's services report (`Services.arms`, from session B's
+    SearchService), or None while they report none."""
+    arms = getattr(services, "arms", None)
+    return list(arms) if arms else None
+
+
 def live_answer(
     pipeline: Path,
     scope: str = "mini",
@@ -168,6 +178,7 @@ def live_answer(
     attribution: str | None = None,
     pool: dict[str, int | bool] | None = None,
     gap_rule: str | None = None,
+    seen: dict[str, Any] | None = None,
 ) -> AnswerFn:
     """Session C's pipeline on live services (vedic.api.wiring), built once, at the first
     question. Session B's search reads its settings from config/pipeline.yaml only, so another
@@ -193,6 +204,7 @@ def live_answer(
                     attribution=attribution,
                     pool=pool,
                     gap_rule=gap_rule,
+                    on_services=None if seen is None else lambda s: seen.update(arms=arms_of(s)),
                 )
             )
         async for event in built[0](question, request_id, ()):

@@ -177,6 +177,7 @@ def fake_live(monkeypatch: pytest.MonkeyPatch) -> list[str]:
         attribution: str | None = None,
         pool: dict[str, int | bool] | None = None,
         gap_rule: str | None = None,
+        seen: dict[str, object] | None = None,
     ) -> runner.AnswerFn:
         async def run(text: str, request_id: str) -> AsyncIterator[object]:
             asked.append(text)
@@ -227,6 +228,7 @@ def test_a_run_without_the_support_check_is_marked_and_never_goes_into_the_histo
         attribution: str | None = None,
         pool: dict[str, int | bool] | None = None,
         gap_rule: str | None = None,
+        seen: dict[str, object] | None = None,
     ) -> runner.AnswerFn:
         switches.append(support_check)
         families.append(family)
