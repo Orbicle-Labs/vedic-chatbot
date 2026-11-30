@@ -567,6 +567,11 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - **The estimate** for both cases is $0.45, since g22 adds its plain answer. That still fits one run at `--max-usd 0.5`.
   - **C's no-time twin of g21:** added after C's fix of an empty part with no time left (Brain's view). It replays from g21's recordings at no cost.
   - **From X's second read (2a04b55):** g22's plain answer must be one the page puts the button under. That means finished, answered or partial, with sentences and no parts, list or passages (`canAskDetailed`). The API keeps no turn after an error. The deep outcome keeps `button`, and a detailed case without it is a problem, so a press a visitor cannot make is never kept.
+  - **C's no-time twin of g21, g23,** after C's f6bb07f. It asks g21's question again with no time for the gap round, the branch the service takes when the first round is slow. The time limit enters no request, so g23 always replays from g21's recordings, even while g21 is being recorded, and is never recorded itself:
+    - `--only g23` is refused;
+    - it is kept and checked with g21;
+    - a twin that ran the gap round, or never reached the deep path, is a problem.
+    - It costs nothing.
 
 ### Decided without the lead
 

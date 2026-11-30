@@ -99,13 +99,16 @@ def test_the_invented_library_gives_a_mantras_commentaries_in_work_and_record_or
 
 
 async def test_the_twenty_and_the_deep_cases_run_with_their_own_services(
-    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from vedic.answer.pipeline import AskRecord, Event, Part
     from vedic.answer.understand import Turn
     from vedic.contracts.models import Sentence, StageEvent
 
     seen: list[tuple[str, bool, bool, tuple[Any, ...]]] = []
+    gateway: dict[str, tuple[str, str, float | None]] = {}
+    monkeypatch.setenv(MODE_ENV, "record")  # as while the deep cases are recorded
+    monkeypatch.setenv(RECORDINGS_ENV, str(tmp_path / "fresh"))
 
     async def events(
         question: str,
@@ -116,6 +119,8 @@ async def test_the_twenty_and_the_deep_cases_run_with_their_own_services(
         earlier: Sequence[Any] = (),
     ) -> AsyncIterator[Event]:
         seen.append((request_id, detailed, svc.deep is not None, tuple(earlier)))
+        limit = svc.deep.time_limit_s if svc.deep is not None else None
+        gateway[request_id] = (os.environ[MODE_ENV], os.environ[RECORDINGS_ENV], limit)
         record = AskRecord(request_id=request_id, question=question)
         if request_id.endswith("-plain"):
             for text in ("An invented first sentence.", "An invented second one."):
@@ -143,12 +148,19 @@ async def test_the_twenty_and_the_deep_cases_run_with_their_own_services(
     assert seen == [
         ("gate-g01", False, False, ()),
         ("gate-g21", False, True, ()),
+        ("gate-g23", False, True, ()),
         ("gate-g22-plain", False, True, ()),
         ("gate-g22", True, True, (plain,)),
     ]
-    assert [o.qid for o in out] == ["g01", "g21", "g22"]
-    assert out[0].deep is None and out[1].deep is None  # g21 here never reached the deep path
-    assert out[2].deep == gate.DeepOutcome(
+    fresh = str(tmp_path / "fresh")
+    assert gateway["gate-g21"] == ("record", fresh, 600.0)
+    # the no-time twin replays the recordings g21 just made, with no time for the gap round
+    assert gateway["gate-g23"] == ("replay", fresh, 0.0)
+    assert gateway["gate-g22"] == ("record", fresh, 600.0)
+    assert os.environ[MODE_ENV] == "record"  # put back after the twin
+    assert [o.qid for o in out] == ["g01", "g21", "g23", "g22"]
+    assert all(o.deep is None for o in out[:3])  # g21 and g23 here never reached the deep path
+    assert out[3].deep == gate.DeepOutcome(
         parts=3,
         shown_parts=2,
         mantras=("rig/90/1/1", "rig/90/3/1"),
@@ -263,6 +275,27 @@ def test_naming_a_case_the_gate_lacks_or_keeps_already_is_an_error(tmp_path: Pat
         gate.chosen(["g22", "g05"], expected)
     with pytest.raises(ValueError, match="kept already: g01"):
         gate.chosen(["g01"])  # the twenty, as kept in tests/fixtures/gate
+    # a no-time twin is never recorded itself: it replays from its case's recordings
+    with pytest.raises(ValueError, match="g23 replays from g21's recordings"):
+        gate.chosen(["g23"], expected)
+
+
+def test_a_no_time_twin_that_ran_the_gap_round_is_a_problem() -> None:
+    deep = gate.DeepOutcome(
+        parts=3,
+        shown_parts=3,
+        mantras=("rig/90/1/1",),
+        gap_round=False,
+        gap_reported=False,
+        deep_check="opus",
+        understood_route="theme",
+    )
+    assert gate.problems([_outcome("g23", deep=deep)]) == []
+    ran = deep.model_copy(update={"gap_round": True})
+    assert gate.problems([_outcome("g23", deep=ran)]) == [
+        "g23: a no-time twin that ran the gap round"
+    ]
+    assert gate.problems([_outcome("g23")]) == ["g23: a deep case that never reached the deep path"]
 
 
 def test_new_recordings_are_added_and_a_kept_one_is_never_replaced(tmp_path: Path) -> None:
@@ -291,7 +324,8 @@ def _case(qid: str, **fields: Any) -> gate.Outcome:
         understood_route="specific",
         button=qid == "g22",
     )
-    on_path = {"deep": deep} if qid in {q[0] for q in gate.DEEP_QUESTIONS} else {}
+    deep_qids = {q[0] for q in gate.DEEP_QUESTIONS} | set(gate.NO_TIME.values())
+    on_path = {"deep": deep} if qid in deep_qids else {}
     return _outcome(qid, **(on_path | fields))
 
 
@@ -306,6 +340,7 @@ def _fake_gate(
         deep_questions: Sequence[gate.DeepCase] | None = None,
     ) -> list[gate.Outcome]:
         qids = [q[0] for q in questions] + [q[0] for q in deep_questions or ()]
+        qids += [gate.NO_TIME[qid] for qid in qids if qid in gate.NO_TIME]  # as run_gate
         if os.environ[MODE_ENV] == "record":
             folder = Path(os.environ[RECORDINGS_ENV])
             (folder / recorded).write_text('{"text": "new"}\n', encoding="utf-8")
@@ -329,7 +364,11 @@ def test_recording_a_new_case_alone_adds_it_and_keeps_every_kept_row(
 ) -> None:
     recordings, expected, twenty = _kept_gate(tmp_path)
     before = expected.read_text(encoding="utf-8")
-    _fake_gate(monkeypatch, recorded="new.json", replayed=twenty | {"g21": _case("g21")})
+    _fake_gate(
+        monkeypatch,
+        recorded="new.json",
+        replayed=twenty | {"g21": _case("g21"), "g23": _case("g23")},
+    )
     done = gate.record_only(["g21"], recordings=recordings, expected=expected)
     assert done.trouble == [] and done.added == ["new.json"]
     assert sorted(p.name for p in recordings.iterdir()) == ["kept.json", "new.json"]
@@ -355,7 +394,11 @@ def test_recording_a_case_alone_keeps_nothing_when_anything_kept_would_change(
 ) -> None:
     recordings, expected, twenty = _kept_gate(tmp_path)
     before = expected.read_bytes()
-    _fake_gate(monkeypatch, recorded=recorded, replayed=twenty | {"g21": _case("g21")} | replayed)
+    _fake_gate(
+        monkeypatch,
+        recorded=recorded,
+        replayed=twenty | {"g21": _case("g21"), "g23": _case("g23")} | replayed,
+    )
     done = gate.record_only(["g21"], recordings=recordings, expected=expected)
     assert any(line.startswith(trouble) for line in done.trouble), done.trouble
     assert done.added == []

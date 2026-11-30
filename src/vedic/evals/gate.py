@@ -131,6 +131,12 @@ DEEP_QUESTIONS = (
     ("g22", "What does the youngest priest do with the fire at dusk and at dawn?", True),
 )  # fmt: skip
 
+# The no-time twins (C on #210): a deep case's question again, with no time left for the gap
+# round, the branch the service takes when its first round is slow. The time limit enters no
+# request, so a twin replays from its case's recordings, also while that case is recorded, and
+# is never recorded itself. It is kept and checked with its case. case -> twin.
+NO_TIME = {"g21": "g23"}
+
 _WORD = re.compile(r"[a-z]+")
 _STOP = frozenset(
     [
@@ -285,11 +291,15 @@ def deep_settings() -> Any:
     return DeepSettings(max_mantras=2, time_limit_s=600.0)
 
 
-def deep_services() -> Any:
+def deep_services(*, no_time: bool = False) -> Any:
     """The twenty's services with a library and the deep path, for the deep cases only. With
     a library the twenty's writer would also read the D-56 families and g13 would go deep, so
-    their requests, recordings and outcomes would all change."""
-    return replace(services(), library=InventedLibrary(), deep=deep_settings())
+    their requests, recordings and outcomes would all change. `no_time`: for a twin, no time
+    left for the gap round."""
+    settings = deep_settings()
+    if no_time:
+        settings = settings.model_copy(update={"time_limit_s": 0.0})
+    return replace(services(), library=InventedLibrary(), deep=settings)
 
 
 async def _events(
@@ -450,12 +460,25 @@ async def run_gate(
         for qid, question, detailed in deep:
             if not detailed:
                 out.append(await _outcome(qid, question, svc))
-                continue
-            earlier, button = await _plain_turn(qid, question, svc)
-            out.append(
-                await _outcome(qid, question, svc, detailed=True, earlier=earlier, button=button)
-            )
+            else:
+                earlier, button = await _plain_turn(qid, question, svc)
+                out.append(
+                    await _outcome(
+                        qid, question, svc, detailed=True, earlier=earlier, button=button
+                    )
+                )
+            if qid in NO_TIME:
+                out.append(await _twin(NO_TIME[qid], question))
     return out
+
+
+async def _twin(qid: str, question: str) -> Outcome:
+    """A no-time twin, always replayed from the recordings its case just used or kept: in
+    record mode its calls would ask the models again under the case's keys."""
+    from vedic.llm.recording import recordings_dir
+
+    with _gateway("replay", recordings_dir()):
+        return await _outcome(qid, question, deep_services(no_time=True))
 
 
 def write_expected(outcomes: Sequence[Outcome], path: Path = EXPECTED) -> Path:
@@ -511,6 +534,7 @@ def problems(outcomes: Sequence[Outcome]) -> list[str]:
     """What must hold whatever was recorded: no failed citation check and no error, and each
     deep case on the path it stands for."""
     deep_cases = {qid: detailed for qid, _, detailed in DEEP_QUESTIONS}
+    deep_cases |= {twin: False for twin in NO_TIME.values()}
     out = []
     for o in outcomes:
         if o.wrong_references or o.inexact_quotes:
@@ -524,6 +548,8 @@ def problems(outcomes: Sequence[Outcome]) -> list[str]:
         if o.deep is None:
             out.append(f"{o.qid}: a deep case that never reached the deep path")
             continue
+        if o.qid in NO_TIME.values() and o.deep.gap_round:
+            out.append(f"{o.qid}: a no-time twin that ran the gap round")
         if deep_cases[o.qid] and not o.deep.button:
             out.append(f"{o.qid}: the page offers no detailed button under its plain answer")
         if deep_cases[o.qid] and o.deep.understood_route != "specific":
@@ -573,6 +599,13 @@ def chosen(
     """The cases named, the twenty's and the deep ones, in the gate's order. A case whose
     outcome is kept already is refused: recorded alone with new requests, its kept row would
     move with nothing to stop it (X on #210). Recording a kept case again is plain --record's."""
+    twins = sorted(set(names) & set(NO_TIME.values()))
+    if twins:
+        cases = [case for case, twin in NO_TIME.items() if twin in twins]
+        raise ValueError(
+            f"{', '.join(twins)} replays from {', '.join(cases)}'s recordings and is never "
+            "recorded itself: name its case"
+        )
     unknown = sorted(set(names) - {q[0] for q in QUESTIONS} - {q[0] for q in DEEP_QUESTIONS})
     if unknown:
         raise ValueError(f"no such case in the gate: {', '.join(unknown)}")
@@ -607,6 +640,7 @@ def record_only(
     normal, deep = chosen(names, expected)
     kept = load_expected(expected) if expected.is_file() else []
     named = {q[0] for q in normal} | {q[0] for q in deep}
+    named |= {NO_TIME[qid] for qid in named if qid in NO_TIME}  # a twin goes with its case
     joined = [q for q in DEEP_QUESTIONS if q[0] in named or q[0] in {o.qid for o in kept}]
     with tempfile.TemporaryDirectory() as fresh_dir, tempfile.TemporaryDirectory() as both_dir:
         fresh, both = Path(fresh_dir), Path(both_dir)
