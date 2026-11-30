@@ -951,7 +951,25 @@ def misses_command(
             row.qid: row.model_dump(mode="json")
             for row in (judging.Marked.model_validate_json(line) for line in handle if line.strip())
         }
-    body = misses.label_misses(marked, traces, hits)
+    # The deep path runs no selector: judge it by what it read, or, in a trace from before
+    # the record's read_ids were kept, by what the answer cited (C on C4.2).
+    answers = {a.qid: a for a in runner.load_answers(run)}
+    read: dict[str, list[str]] = {}
+    for qid, trace in traces.items():
+        if misses.on_deep_path(trace) and qid in questions:
+            cited = [
+                c.passage_id
+                for s in (answers[qid].sentences if qid in answers else ())
+                for c in s.citations
+            ]
+            read[qid] = list(trace.read_ids) or cited
+    extra = [p for ids in read.values() for p in ids if p not in found]
+    if extra and not info.invented:
+        found = {**found, **runner.library_lookup(extra)}
+    deep_read = {
+        qid: runner.record_among(questions[qid], ids, found, twins) for qid, ids in read.items()
+    }
+    body = misses.label_misses(marked, traces, hits, deep_read)
     target = folder / "misses.json"
     target.write_text(json.dumps({"run": run, **body}, indent=2) + "\n", encoding="utf-8")
     typer.echo(f"{body['misses']} answers not fully right in run {run}. Written: {target}")

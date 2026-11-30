@@ -132,6 +132,10 @@ class Trace(BaseModel):
     # kept ones (a987b3a). Empty in a trace made before.
     pool_arms: dict[str, int] = Field(default_factory=dict)
     selected_arms: dict[str, int] = Field(default_factory=dict)
+    # Session C's record: what the writer read (the selected passages and their brothers, or
+    # the deep path's reading), and the mantras the deep path read. Empty in older traces.
+    read_ids: tuple[str, ...] = ()
+    deep_mantras: tuple[str, ...] = ()
     cost_usd: float = 0.0
     error: str | None = None
 
@@ -334,6 +338,8 @@ async def run_question(question: SetQuestion, answer: AnswerFn, run_id: str) -> 
         gap_reported=data.get("gap_reported"),
         pool_arms=data.get("pool_arms", {}),
         selected_arms=data.get("selected_arms", {}),
+        read_ids=tuple(data.get("read_ids", ())),
+        deep_mantras=tuple(data.get("deep_mantras", ())),
         # The call log's sum covers every call; the record's covers session C's calls only.
         cost_usd=max(logged, float(data.get("cost_usd", 0.0))),
         error=data.get("error") if record is not None else "no_record",
@@ -566,6 +572,23 @@ def question_hits(
         "record_or_twin_in_selected": None,
         **answer,
     }
+
+
+def record_among(
+    question: SetQuestion,
+    passage_ids: Sequence[str],
+    found: Mapping[str, Ranked],
+    twins: Mapping[str, str],
+) -> bool | None:
+    """Whether the expected record is among these passages, as `record_in_selected` counts
+    it. None when the question names no record."""
+    ranked = [found[p] for p in passage_ids if p in found]
+    if isinstance(question, HumanQuestion):
+        records = question.expected_records()
+        return any(r.record_id in records for r in ranked) if records else None
+    if not counts_for_search(question):
+        return None
+    return first_rank(question, ranked, "record", twins, len(ranked)) is not None
 
 
 def _twins(questions: Sequence[SetQuestion]) -> dict[str, str]:
