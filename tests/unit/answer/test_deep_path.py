@@ -342,3 +342,75 @@ async def test_without_detailed_a_specific_question_takes_the_normal_path(
     events = await run(services())
     assert events[-1].kind == "error"
     assert events[-1].record is not None and events[-1].record.route is Route.SPECIFIC
+
+
+# The second round's paid calls that end without their answer are named by their kind, as the
+# first round's are, so session D's misses sees a cut-off writer in either round (C on #203).
+
+
+async def test_the_gap_rounds_cut_off_calls_are_named_write_and_check_like_the_first(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from vedic.answer import pipeline
+    from vedic.answer.deep import PartSentence, Written
+    from vedic.contracts.models import Support
+    from vedic.llm.errors import Refused, Truncated
+
+    env = temp_gateway(tmp_path, monkeypatch.setenv)
+    register_reply(
+        env.recordings,
+        role=understand_step.ROLE,
+        prompt=understand_step.PROMPT,
+        user=understand_step.user_message(QUESTION),
+        text=understood(),
+        schema=UnderstandOut,
+    )
+    register_reply(
+        env.recordings,
+        role=planner.ROLE,
+        prompt=planner.PROMPT,
+        user=planner.user_message(QUESTION, []),
+        text=PlanOut(
+            sub_questions=[SubQuestionOut(english=s, devanagari="") for s in SUBS], topics=[]
+        ).model_dump_json(),
+        schema=PlanOut,
+    )
+    first = PartSentence(
+        part=1,
+        sentence=checked(
+            "The commentary says the lamp always burns.", LIBRARY[0], "The lamp always burns."
+        ),
+    )
+    writes: list[Written] = [
+        Written(sentences=(first,)),  # part 2 has nothing: the gap round reads one more mantra
+        Written(ended=(Truncated("x", call_id="c-w2", cost_usd=0.02),), gap_reported=True),
+    ]
+    checks = iter([(), (Refused("x", call_id="c-c2", cost_usd=0.01),)])
+
+    async def write(*args: object, **kwargs: object) -> Written:
+        return writes.pop(0)
+
+    async def check(written: Sequence[PartSentence], titles: object, rules: object) -> object:
+        support = Support.SUPPORTED
+        out = [
+            w.model_copy(
+                update={
+                    "sentence": w.sentence.model_copy(
+                        update={"checks": w.sentence.checks.model_copy(update={"support": support})}
+                    )
+                }
+            )
+            for w in written
+        ]
+        return out, (), next(checks)
+
+    monkeypatch.setattr(pipeline, "write_parts", write)
+    monkeypatch.setattr(pipeline, "check_parts", check)
+    # One mantra in the first round leaves the second part's mantra for the gap round.
+    deep = DeepSettings(max_mantras=1, max_read_tokens=10_000, time_limit_s=40)
+    events = await run(dataclasses.replace(services(), deep=deep))
+    record = events[-1].record
+    assert record is not None and "gap" in record.stage_ms  # the round ran
+    assert writes == []  # both rounds wrote
+    assert record.calls_ended == {"write.Truncated": 1, "check.Refused": 1}
+    assert {"c-w2", "c-c2"} <= set(record.call_ids)
