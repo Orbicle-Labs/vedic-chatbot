@@ -469,4 +469,9 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - With "missing_only", the writers report a gap only for a part that no document covers: `write_normal` v4 (from v2) and v5 (from v3), `write_deep` v3 (from v1) and v4 (from v2). Each is its base plus one changed rule; `prompt_for` in each writer picks the version from the two settings.
   - It is to be measured with D's 80 questions after the lead's word on #116. Expected: fewer partial answers that the judge finds complete (18 of 33 in "off"). 11 tests.
 - **Twins after `add_twins` (#122), five live questions on full:** twins take up to 36 of the pool's 80 places for a Devanagari question, and the selector picked none. Told B on #129, for its test E4.
+- **B's answers that touch C** (#129, passed on by Brain):
+  - Twins are capped at one per hit (`pool.twins_per_hit: 1`), so the freed places go back to the same mantras' other commentaries.
+  - **C4.1:** B keeps the pool at 80. At 40, D measured the selector about 380 ms faster and the first sentence about 1.4 s sooner at the median (7.85 s against 9.21 s on smoke), but the record in the pool fell (0.464 to 0.406). B measures a pool of 60 next.
+  - **The first vector baseline** (mini, mantra recall at 10): keywords 0.594, the dense arm 0.878, all fused 0.839. B tunes the fusion weights next (E8).
+- **D's `--gap-rule`** is in 5a4f7b2. The gap measure runs after the lead's word on #116.
 
