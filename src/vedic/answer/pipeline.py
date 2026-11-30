@@ -720,7 +720,7 @@ async def _answer(
             if supported.reply is not None:
                 run.calls.append(supported.reply)
             run.written.append(supported.sentence)
-            previous = last_shown[-1] if attributing and last_shown else None
+            previous = _before(attributing, last_shown[-1] if last_shown else None, run.written)
             reason = rules.dropped_by(supported.sentence, previous)
             if reason is None:
                 out.append(supported.sentence)
@@ -963,6 +963,27 @@ def _checked_by(replies: Sequence[Reply]) -> str:
     return "haiku" if roles else "none"
 
 
+# What the reader has seen before a sentence when every sentence before it was dropped: nothing,
+# so a pointing word ("he adds", "there") cites a source the reader cannot see.
+_NOTHING_SHOWN = Sentence(text="")
+
+
+def _before(
+    attributing: bool, last_shown: Sentence | None, written: Sequence[Sentence]
+) -> Sentence | None:
+    """The sentence the attribution check compares with: the last one shown. When none is
+    shown yet but sentences were written and dropped before this one, the reader sees nothing
+    above it, so a pointing word is checked against nothing (C4.2: a live answer opened with
+    "It adds that ..." after the sentence it pointed at was dropped). The first sentence
+    written is not checked: a pointing word there means the question's own subject. `written`
+    ends with the sentence being checked."""
+    if not attributing:
+        return None
+    if last_shown is not None:
+        return last_shown
+    return _NOTHING_SHOWN if len(written) > 1 else None
+
+
 def _shown_by_part(
     sentences: Sequence[PartSentence],
     rules: SentenceRules,
@@ -976,12 +997,14 @@ def _shown_by_part(
     shown: list[tuple[int, list[Sentence]]] = []
     reasons: Counter[str] = Counter()
     last: Sentence | None = None
+    read: list[Sentence] = []  # every sentence so far, in reading order
     for number in range(1, count + 1):
         in_part: list[Sentence] = []
         for item in sentences:
             if item.part != number:
                 continue
-            reason = rules.dropped_by(item.sentence, last if attributing else None)
+            read.append(item.sentence)
+            reason = rules.dropped_by(item.sentence, _before(attributing, last, read))
             if reason is None:
                 in_part.append(item.sentence)
                 last = item.sentence

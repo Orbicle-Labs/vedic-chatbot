@@ -268,6 +268,25 @@ async def test_by_default_the_deep_path_drops_a_sentence_pointing_to_another_man
     assert record is not None and record.dropped == {"attribution": 1}
 
 
+def test_on_the_deep_path_a_pointing_sentence_after_only_dropped_ones_is_dropped() -> None:
+    from vedic.answer.checks import SentenceRules
+    from vedic.answer.deep import PartSentence
+    from vedic.answer.pipeline import _shown_by_part
+    from vedic.answer.understand import References
+
+    rules = SentenceRules(
+        script="Latn", passages={p.passage_id: p for p in LIBRARY}, find=lambda t: References()
+    )
+    uncited = Sentence(text="An opening remark with no source.")  # dropped: no source
+    pointing = checked("There it calls the lamp a sign of care.", LIBRARY[2], "The lamp is a")
+    items = [PartSentence(part=1, sentence=uncited), PartSentence(part=1, sentence=pointing)]
+    shown, reasons = _shown_by_part(items, rules, 1, attributing=True)
+    assert shown == [] and reasons == {"source": 1, "attribution": 1}
+    shown, reasons = _shown_by_part(items, rules, 1, attributing=False)
+    assert [s.text for _, part in shown for s in part] == [pointing.text]
+    assert reasons == {"source": 1}
+
+
 async def test_with_attribution_off_the_deep_path_shows_the_pointing_sentence(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

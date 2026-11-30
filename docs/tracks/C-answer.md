@@ -594,3 +594,8 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - Its help says the committee's approved answers are not wired.
   - The tests fake the audit writer, so no test writes to the real question log.
   - The two live questions asked with 460e049 before this fix (one free, one about 1.3 cents) have no audit row.
+- **C4.2, a pointing sentence with nothing shown above it is dropped.**
+  - Seen live with `vedic answer ask`: 3 of 6 sentences were dropped, and the first shown opened "It adds that ...", pointing back at a sentence the reader never saw. The check compared with the last shown sentence, and skipped a sentence when none had been shown yet.
+  - **Built (`_before` in the pipeline, both paths):** when no sentence is shown yet but sentences were written and dropped before, a pointing word is checked against nothing, so a sentence that points back is dropped.
+  - The first sentence written is still not checked: a pointing word there means the question's own subject.
+  - Tests: the normal path, the deep path's reading order, and the first sentence written.
