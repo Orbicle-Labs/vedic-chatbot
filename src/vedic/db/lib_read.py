@@ -417,8 +417,8 @@ def list_index(engine: Engine, scope: Scope) -> ListIndex:
     """The index of names and pada forms for a scope, read once per process. A running
     service keeps it until it restarts, so restart it after a rebuild of the library.
 
-    The shifted mantras of D-59 are found over the whole library, whatever the scope, and
-    their seer, deity and metre cells are left out."""
+    The left-out Atharvaveda mantras of D-59 and D-66 are found over the whole library,
+    whatever the scope, and their seer, deity and metre cells are left out."""
     _in_scope(scope)  # refuses a wrong scope before any read
     m = lib.mantras
     veda_order = case({"rig": 0, "sama": 1, "yajur": 2, "atharva": 3}, value=m.c.veda, else_=4)
@@ -448,7 +448,7 @@ def mantras_listed(
 
     One row, except for a main metre (D-58): its own row first, then one row per stored
     variant that holds it, the most mantras first. Every row carries the same `typed`. The
-    shifted Atharvaveda mantras of D-59 are in no deity, seer or metre row."""
+    left-out Atharvaveda mantras of D-59 and D-66 are in no deity, seer or metre row."""
     return [
         MantraListRow(kind=row.kind, name=row.name, typed=row.typed, mantra_ids=row.mantra_ids)
         for row in list_index(engine or get_engine(), scope).find(kind, text)

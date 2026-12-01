@@ -8,7 +8,7 @@ Why: in D's `attr-check-dense` run, a Hindi question kept its expected passage 9
 
 **The rule, written before the runs (#174):** v2 replaces v1 if (1) the Sanskrit and English rows of the record among the selected rise, (2) the judge's marks do not fall in any row, and (3) the writer's drops do not rise beyond noise.
 
-**1. The record among the selected** (v2 against v1, question by question):
+**1. The record among the selected** (v2 against v1, question by question). The rows en, hi and sa are the **expected passage's** language (`chunk_lang`), not the question's: all 80 regression questions are asked in Hindi.
 
 | Row | n | record, v1 → v2 | won / lost | record or twin, v1 → v2 | won / lost |
 |---|---|---|---|---|---|
@@ -26,7 +26,7 @@ Why: in D's `attr-check-dense` run, a Hindi question kept its expected passage 9
 
 The judge's label changed for 22 of 80 regression questions and 47 of 100 `sanskrit100` questions between the two runs, far more often than the selector's picks did. So most of the movement in point 2 is the writer's and the judge's own spread.
 
-**3. The writer's drops** do not rise under v2. On the selector's path of the regression pair: support 38 → 32, source 49 → 42, attribution 45 → 31. On `sanskrit100`: support 83 → 87, source 112 → 100.
+**3. The writer's drops** do not rise under v2, except `support` on `sanskrit100` (83 → 87, within noise). On the selector's path of the regression pair: support 38 → 32, source 49 → 42, attribution 45 → 31. On `sanskrit100`: support 83 → 87, source 112 → 100.
 
 Cost: $17.26 for the four runs and the four judgings.
 

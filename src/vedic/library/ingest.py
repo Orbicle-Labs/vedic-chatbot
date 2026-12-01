@@ -348,7 +348,7 @@ def mantra_table_issues(veda: Veda, sheet: Sheet, tables: Tables) -> list[Row]:
 
 
 def shifted_issues(mantras: Sequence[Row]) -> list[Row]:
-    """One issue per mantra whose seer, deity and metre cells look shifted (D-59, #63)."""
+    """One issue per mantra left out of the name lists (D-59, widened by D-66 on #224)."""
     cells = [DetailCells(m["mantra_id"], m["seer"], m["deity"], m["metre"]) for m in mantras]
     shifted = shifted_mantras(cells)
     return [

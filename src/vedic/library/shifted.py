@@ -1,18 +1,21 @@
-"""D-59: mantras whose seer, deity and metre cells hold another column's kind of name.
+"""D-59 and D-66: the Atharvaveda mantras whose seer, deity and metre cells are left out.
 
-In the society's Atharvaveda file, the cells of 663 mantras in kands 14 to 19 read as if they
-had moved one column: a metre under `Devata`, a seer under `Chhanda` (#62). The loader reads
-the cells by their header names, so this is the export. Until the society says which column
-is right, the lead decided (#63):
+In the society's Atharvaveda file, the seer, deity and metre cells of a whole block read as if
+they stand in other columns: the seer under `Chhanda`, the deity under `Rishi`, the metre under
+`Devata` (#62, #224). The block is every mantra of kands 14 to 18, Excel rows 3793 to 4567,
+775 mantras. The loader reads the cells by their header names, so this is the export. Until
+the society says which column is right, the lead decided (D-59, widened by D-66 on #224):
 
-- the ingest records each such mantra in `data_issues` with the kind `shifted_details`;
-- the lists of D-54 leave out the seer, deity and metre cells of these mantras;
+- the left-out mantras are the whole block and 19/71/1, 776 in all, given by reference;
+- the ingest records each of them in `data_issues` with the kind `shifted_details`;
+- the lists of D-54 leave out their seer, deity and metre cells;
 - nothing else changes: the cells are stored as they are, and the mantras stay in search.
 
-The rule is by code, with no judgement about names. A cell value belongs to the column where
-it is found most often in the whole library, if it is found at least `MIN_SEEN` times. A
-mantra is shifted when its deity cell holds a value that belongs to the metre column, or its
-metre cell holds a value that belongs to the seer column.
+`name_signs` is D-59's first rule, kept as a check of the export: a mantra whose deity cell
+holds a metre, or whose metre cell holds a seer. A cell value belongs to the column where it is
+found most often in the whole library, if it is found at least `MIN_SEEN` times. On the export
+of 17 November it flags 663 mantras, all of them left out. Names found nowhere else in the
+library escape it, so it cannot find the whole block itself (#224).
 """
 
 from __future__ import annotations
@@ -25,12 +28,43 @@ SHIFTED_KIND = "shifted_details"
 MIN_SEEN = 3
 COLUMNS = ("seer", "deity", "metre")
 
+BLOCK_KANDS = range(14, 19)  # Atharvaveda kands 14 to 18: Excel rows 3793 to 4567
+ALSO_LEFT_OUT = frozenset({"atharva/19/71/1"})  # flagged by name_signs; out until the society says
+BLOCK_DETAIL = (
+    "in Atharvaveda kands 14 to 18, where the seer, deity and metre cells stand in other columns"
+    " (asked of the society, D-66, #224)"
+)
+ALSO_DETAIL = "the deity cell holds a metre (D-59); left out until the society answers (D-66, #224)"
+
 
 class DetailCells(NamedTuple):
     mantra_id: str
     seer: str | None
     deity: str | None
     metre: str | None
+
+
+def in_block(mantra_id: str) -> bool:
+    """True for every Atharvaveda mantra of kands 14 to 18, a paryay part 0 included."""
+    parts = mantra_id.split("/")
+    return (
+        len(parts) > 1
+        and parts[0] == "atharva"
+        and parts[1].isdigit()
+        and int(parts[1]) in BLOCK_KANDS
+    )
+
+
+def shifted_mantras(mantras: Sequence[DetailCells]) -> dict[str, str]:
+    """The left-out mantras among those given, each with why. Decided by reference, not by the
+    cells: the whole block and 19/71/1 (D-66)."""
+    found: dict[str, str] = {}
+    for mantra in mantras:
+        if in_block(mantra.mantra_id):
+            found[mantra.mantra_id] = BLOCK_DETAIL
+        elif mantra.mantra_id in ALSO_LEFT_OUT:
+            found[mantra.mantra_id] = ALSO_DETAIL
+    return found
 
 
 def home_columns(mantras: Iterable[DetailCells]) -> dict[str, str]:
@@ -50,17 +84,18 @@ def home_columns(mantras: Iterable[DetailCells]) -> dict[str, str]:
     return homes
 
 
-def shifted_mantras(mantras: Sequence[DetailCells]) -> dict[str, str]:
-    """The shifted mantras of the whole library, each with what is wrong. Pass every mantra:
-    the homes are counted over all of them."""
+def name_signs(mantras: Sequence[DetailCells]) -> dict[str, str]:
+    """The mantras whose cells show D-59's signs, each with its signs. Pass every mantra: the
+    homes are counted over all of them. A seer cell holding a deity is no sign, because a deity
+    can be the seer of a hymn."""
     homes = home_columns(mantras)
     found: dict[str, str] = {}
     for mantra in mantras:
-        wrong = []
+        signs = []
         if mantra.deity and homes.get(mantra.deity) == "metre":
-            wrong.append("the deity cell holds a metre")
+            signs.append("the deity cell holds a metre")
         if mantra.metre and homes.get(mantra.metre) == "seer":
-            wrong.append("the metre cell holds a seer")
-        if wrong:
-            found[mantra.mantra_id] = "; ".join(wrong) + " (asked of the society, #63)"
+            signs.append("the metre cell holds a seer")
+        if signs:
+            found[mantra.mantra_id] = "; ".join(signs)
     return found
