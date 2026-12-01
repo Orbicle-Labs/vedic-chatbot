@@ -373,6 +373,10 @@ C and D, beside the lead's tab named Brain.
   - **They can reach a passage shown in full, a quote, and the review screen's passages.** #137's mantra form will be a fourth place.
 - 1 Dec, **#240 (landing 44), read up to dcc0c0f:** OK to merge, and nothing reaches the page (comment 7311723767). C's paid test a4a5131 shows that a quote keeps its passage's private-use characters, so they reach the page as #237 says. D's runbook (9308446) matches the code. The sync's #238 changes only a comment in `lists.py`, a Qdrant close in B's data test, and docs.
   - **Second read, up to 008e767 (comment 7311847191): OK.** C found that 9308446's section 6 said more than the code does: "ranges are left" and "a phone becomes [phone]". X's first read had missed this. D's 008e767 states the rule as the code has it, and each of its examples gives what it says in both digit scripts. Both edges are strict expected failures in `test_redact_sets.py`.
+- 1 Dec, **#241 (landing 45, the daily cap at 100 on the lead's word), read up to 4c5cebb:** OK to merge, and nothing reaches the page (comment 7316997549).
+  - In `config/app.yaml`, only `spend.daily_cap_usd` changes. The guard test holds 100.
+  - D's fixture `cap_40` keeps the two batch tests at the cap they were sized for, with the same proofs.
+  - The page neither shows nor holds the cap.
 
 #### Decided without the lead
 
