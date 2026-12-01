@@ -62,6 +62,28 @@ def test_the_summary_names_each_route_that_changed_against_a_run() -> None:
     assert body["out_of_library"] == ["q3"]
 
 
+def test_a_contact_detail_in_any_field_is_flagged_never_kept() -> None:
+    assert routes.holds_contact(SimpleNamespace(question="write to an.invented@example.test"))
+    assert routes.holds_contact(SimpleNamespace(question="call 00000 00000 today"))
+    assert not routes.holds_contact(SimpleNamespace(question="rig/1/3/3, 2 parts, verse 12"))
+
+
+def test_the_question_as_typed_does_not_count_as_a_field_the_model_wrote() -> None:
+    from vedic.contracts.models import QuestionForms, Route, Understanding
+
+    def understanding(standalone: str) -> Understanding:
+        return Understanding(
+            route=Route.SPECIFIC,
+            user_language="en",
+            user_script="Latn",
+            standalone_question=standalone,
+            forms=QuestionForms(original="Mail me at an.invented@example.test: a mantra?"),
+        )
+
+    assert not routes.holds_contact(understanding("Which mantra is asked for?"))
+    assert routes.holds_contact(understanding("Mail an.invented@example.test a mantra"))
+
+
 def test_no_text_of_a_question_is_kept() -> None:
     row = routes.RouteRow(qid="q1", route="specific")
     assert set(row.model_dump()) == {
@@ -72,6 +94,7 @@ def test_no_text_of_a_question_is_kept() -> None:
         "cost_usd",
         "ended",
         "error",
+        "contact_in_fields",
     }
 
 

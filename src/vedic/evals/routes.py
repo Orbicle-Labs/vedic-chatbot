@@ -12,6 +12,8 @@ library.
 
 from __future__ import annotations
 
+import json
+import re
 from collections import Counter
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from typing import Any
@@ -43,10 +45,25 @@ class RouteRow(BaseModel):
     cost_usd: float = 0.0
     ended: str | None = None  # "understand.Truncated" or "understand.Refused": cut off
     error: str | None = None  # another gateway failure, by kind
+    # An "@" or a run of 7 or more digits in any field of the understanding: a personal detail
+    # carried into what search or the writer reads (C's v3 line on #213). Yes or no, never text.
+    contact_in_fields: bool | None = None
+
+
+CONTACT = re.compile(r"@|\d(?:[\s-]?\d){6,}")
 
 
 def _route_name(route: Any) -> str:
     return str(getattr(route, "value", route))
+
+
+def holds_contact(understanding: Any) -> bool:
+    """The fields the model wrote, not `forms.original`: code's copy of the question as typed
+    holds any contact detail the visitor gave, whatever the prompt says."""
+    dump = getattr(understanding, "model_dump", None)
+    if not callable(dump):
+        return bool(CONTACT.search(repr(understanding)))
+    return bool(CONTACT.search(json.dumps(dump(exclude={"forms": {"original"}}), default=str)))
 
 
 async def route_all(
@@ -74,6 +91,7 @@ async def route_all(
                 thinking_tokens=reply.usage.thinking_tokens if reply is not None else None,
                 output_tokens=reply.usage.output_tokens if reply is not None else None,
                 cost_usd=reply.cost_usd if reply is not None else 0.0,
+                contact_in_fields=holds_contact(understood.understanding),
             )
         )
     return rows
