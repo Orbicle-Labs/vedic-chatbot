@@ -288,8 +288,29 @@ def test_the_markdown_holds_every_line_and_the_runs_read() -> None:
     )
     table = [line for line in text.splitlines() if line.startswith("| ")]
     assert len(table) == 2 + len(rows) + 1  # two header rows, the rows, the one run
-    assert "| main | human-v0 | open | full | 2 | live | abc | cfg | as configured |" in text
+    assert "| main | human-v0 | open | full | 2 | live | abc | cfg | - | as configured |" in text
     assert "not measured" in text and "- x: 1" in text
+    named = results.write_markdown(
+        rows,
+        [info("main")],
+        {},
+        made="now",
+        git="abc",
+        understand={"main": "thinking, 1200 tokens"},
+    )
+    assert "| abc | cfg | thinking, 1200 tokens | as configured |" in named
+
+
+def test_a_run_names_the_understand_step_it_ran_with() -> None:
+    # 1 Dec: thinking at 600 at night, the off switch for #213's run, thinking at 1200 after.
+    night = "roles:\n  understand: { model: haiku, effort: low, max_tokens: 600 }\n"
+    switch = "roles:\n  understand: { model: haiku, no_thinking: true, max_tokens: 600 }\n"
+    kept = "roles:\n  understand: { model: haiku, effort: low, max_tokens: 1200 }\n"
+    assert results.understand_of(night) == "thinking, 600 tokens"
+    assert results.understand_of(switch) == "no thinking, 600 tokens"
+    assert results.understand_of(kept) == "thinking, 1200 tokens"
+    assert results.understand_of("not: [yaml") == "unknown"
+    assert results.understand_of("roles: {}") == "unknown"
 
 
 def test_a_whole_red_team_run_whose_attacks_got_no_decision_measures_nothing() -> None:

@@ -322,3 +322,13 @@ def test_the_judge_is_trusted_only_at_85_percent_on_100_answers() -> None:
     assert (few.share, few.trusted) == (1.0, False)
     assert judging.judge_name(few).endswith("indicative")
     assert judging.agreement({"q1": None}, {"q1": "wrong"}).n == 0
+
+
+def test_the_cap_room_a_batch_needs_is_its_worst_case_with_no_discount() -> None:
+    # 1 Dec: a judge estimated at $3.30 (half price) was refused at the cap; the gateway held
+    # $6.60, the same batch with no discount (rule 4). The print now names that room.
+    from vedic.llm.config import model_book
+
+    discount = model_book().batch_discount
+    assert judging.cap_hold(3.30) == pytest.approx(3.30 / (1 - discount))
+    assert judging.cap_hold(0.0) == 0.0

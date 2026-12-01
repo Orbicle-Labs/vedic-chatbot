@@ -26,6 +26,7 @@ from vedic.answer.understand import (
     user_message,
 )
 from vedic.contracts.models import Route
+from vedic.llm.errors import RecordingMissing
 from vedic.llm.gateway import claude_call
 from vedic.llm.testing import register_reply, temp_gateway
 from vedic.search.exact import MantraText, MantraTextIndex
@@ -183,6 +184,28 @@ async def test_one_model_call_routes_and_rewrites(
     assert result.understanding.route is Route.SPECIFIC
     assert result.understanding.user_script == "Latn"
     assert len(result.understanding.forms.all()) == 3
+
+
+async def test_a_measure_may_pass_a_newer_prompt_and_the_default_stays_the_wired_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # #222: `vedic eval routes` measures a prompt before it is wired. Only a v4 reply is
+    # registered, so the default call, which must still send PROMPT, finds no recording.
+    question = "Why is the fire called a messenger in the hymns?"
+    env = temp_gateway(tmp_path, monkeypatch.setenv)
+    register_reply(
+        env.recordings,
+        role=ROLE,
+        prompt=("understand", 4),
+        user=user_message(question),
+        text=out(route="theme").model_dump_json(),
+        schema=UnderstandOut,
+    )
+    measured = await understand(question, prompt=("understand", 4))
+    assert measured.understanding.route is Route.THEME
+    assert PROMPT != ("understand", 4)
+    with pytest.raises(RecordingMissing):
+        await understand(question)
 
 
 async def test_roman_sanskrit_found_by_rules_comes_first_in_the_terms(
