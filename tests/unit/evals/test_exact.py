@@ -39,7 +39,9 @@ def facts() -> list[MantraFacts]:
         "yajur/1/2",
         "atharva/1/1/0/1",
         "atharva/1/1/0/2",
-        "atharva/15/1/1/1",
+        # A paryaya mantra outside kands 14 to 18: D-66 (#224, #225) leaves out every
+        # Atharvaveda mantra of those kands by its ID, and these lists expect it listed.
+        "atharva/13/1/1/1",
     ]
     rows = []
     for n, mantra_id in enumerate(ids):
@@ -145,8 +147,9 @@ def test_a_list_holds_every_mantra_whose_field_names_it_exactly() -> None:
 
 
 def test_lists_leave_out_the_mantras_session_a_finds_shifted() -> None:
-    # D-59 by session A's rule: a deity cell holding a metre name, or a metre cell holding a
-    # seer name, marks the mantra shifted. "मयर" is a metre 13 times, "तथद" a seer 4 times.
+    # Session A's rule leaves out the two kand-14 mantras both ways: D-59 by their signs (a
+    # deity cell holding a metre name, a metre cell holding a seer name; "मयर" is a metre 13
+    # times, "तथद" a seer 4 times), and D-66 by their kand (14 to 18). Kand 20 stays listed.
     rows = [
         *facts(),
         MantraFacts(mantra_id="atharva/14/1/1", deity="मयर", seer="घङच", metre="तथद"),
@@ -231,7 +234,7 @@ def test_a_family_may_come_row_by_row_but_never_with_a_shifted_mantra() -> None:
     family = exact.check_list(item_of("main_family", "metre"), lambda i: ["sama/2", "rig/1/1/1"])
     assert family.right
     held = ["rig/1/1/1", "sama/2", "atharva/15/1/1"]
-    left_out = {"atharva/15/1/1"}  # session A's set of the 663 (D-59)
+    left_out = {"atharva/15/1/1"}  # session A's left-out set (D-59, D-66), given here
     shifted = exact.check_list(item_of(), lambda i: held, left_out)
     assert not shifted.right and shifted.left_in == 1
     # Without A's set nothing is counted.
