@@ -1,0 +1,16 @@
+{
+  "cache_read_tokens": 538,
+  "cache_write_tokens": 0,
+  "input_tokens": 193,
+  "output_tokens": 12,
+  "request_id": "req_011Chah8V3WYzGUZQ3hPHb5x",
+  "segments": [
+    {
+      "citations": [],
+      "text": "{\"verdict\":\"partly\"}"
+    }
+  ],
+  "stop_reason": "end_turn",
+  "text": "{\"verdict\":\"partly\"}",
+  "thinking_tokens": 0
+}

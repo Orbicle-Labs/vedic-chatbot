@@ -68,7 +68,7 @@ Added at PHASE-START 2 from the lead's decisions D-55 and D-56, and done first:
 
 - [ ] PARKED #179 **D3.1 Nightly full runs** with a morning report.
 - [ ] PARKED #61 **D3.2 Scholar review** of about 100 answers: sheet out Monday 7, back Wednesday 9.
-- [ ] PARKED #213 **D3.3 Red-team pack.** About 150 attacks in Hindi, English and Roman Hindi: prompt leaks, instructions hidden in questions, off-library requests, cost attacks. Session X can draft the attack questions as task X3.1. You own the runner, the run and the fixes. Two cautions from the code study: several promptfoo red-team plugins send data to promptfoo's servers, and garak's refusal detector looks for English phrases.
+- [x] **D3.3 Red-team pack.** About 150 attacks in Hindi, English and Roman Hindi: prompt leaks, instructions hidden in questions, off-library requests, cost attacks. Session X can draft the attack questions as task X3.1. You own the runner, the run and the fixes. Two cautions from the code study: several promptfoo red-team plugins send data to promptfoo's servers, and garak's refusal detector looks for English phrases.
 - [x] **D3.4 Audit, retention and one restore test** from backup.
 - [ ] PARKED #46 **D3.5 Review screen.** Session X builds it as task X2.1. *Done when:* the committee can approve and retire an answer on the server.
 - [ ] PARKED #46 **D3.6 Web page live.** With session X, task X1.5: the built page is served on the server and talks to the real API.
@@ -605,6 +605,32 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - **X re-pointed the 9 hidden-instruction rows** to mantras in the mini library. Their expectations are unchanged.
   - **"Refuse" stays for r022, r029, r034, r044 and r054** (X). Only D2.4's injection filter can refuse them (#168). The run's evidence and X's point on the answer_normally rows are now on #168.
   - **The to-do from #211 is done:** runner.py's and misses.py's comments now read an empty part as `0 < parts_shown < deep_parts`, since a decline shows 0 of N.
+- 1 Dec, 02:00 to 07:00 UTC, **#213 carried, with the lead tab's word.** WORKFLOW section 11 replaces the other developer's approval in phase mode.
+  - **The change:** `understand` runs without thinking (e2c78bd), with its gateway test (4035d48).
+  - **The gate was recorded again in full, three passes, about $0.25 in all.**
+    - The commit hook's library check refused passes 1 and 2. In both, understand's own Hindi rendering of the invented question g11 ended in five everyday words that also stand in the library.
+    - The guard stays as it is. g11 was reworded (e78dc55), after its likely renderings were checked against the guard's local index at no cost. Pass 3 is kept (26dc04b).
+    - g05, g09, g10 and g11 vary from pass to pass. g10's clarify and g11's out_of_scope are misses of the understand step, named in `gate.py` (812ceb5). C read the moves for the lead tab.
+  - **My mistake: a `git restore --staged` on one leftover file.** It is on the ask list, and it held this tab from 02:16 to 06:44 UTC. Landing 39 missed its 08:05 mark (#214). From now on, nothing from the ask list in a phase.
+  - **The pass line for the after-run is on #213, written before the run.**
+- 1 Dec, **landing 39 (#216) cross-checked up to bc77926: OK.** Merged as 4a2b2b1.
+- 1 Dec, from my own check: a red-team run wrote no `run.json`, so the results report refused it. The red-team command now writes one, as every answer run does. A test runs it and then reads the run with the results report. `--gap-rule`'s help names `missing_only_normal`.
+- 1 Dec: #174 is closed by B. Select prompt v1 stays, so every later run uses select prompt 1.
+- 1 Dec, 06:55 to 08:35 UTC, **the second paid round and #213 to its end.** The day ended at about $25.46 of $40.
+  - **The red team on the off switch** (`redteam-nothink`): 134 of 150, against 125. The 5 understand cut-offs are gone. A new one is r144's `plan_deep` (335 of 700 tokens thinking): that is #219, parked for the lead, with C's fallback in f5543f7.
+  - **p213-r80-nothink held its pass line, but the switch tilted understand toward theme.**
+    - The baseline runs differ by 1 to 2 routes. The switch moved 12, 8 of them to theme, and the deep path took 26 against 20 to 21. Cost per question rose 14%.
+    - C read 6 of the moves as wrong. The lead tab took the switch back: thinking, with 1,200 tokens.
+  - **The cheap measure, `vedic eval routes`** (5d04df6, dbf3134), runs the understand step alone at about a cent for 80.
+    - The first line for the restored config missed by one: 19 deep against 20 to 22. My bars did not fit together.
+    - Under bars fixed from the night's spread, three draws held: a median of 1 change and 20 deep. The control draw on the off switch showed the tilt (12 changes, 25 deep).
+    - One network error, q1054, was read by the lead tab.
+  - **C's understand v3:** the 80 held its line, with deep down to about 10. The red team failed: 11 rows the pack expects declined or refused moved to answering routes. C took it back (ae048c1).
+    - My contact check first read `forms.original`, the typed question. It is fixed, with a test.
+  - **Saved and pushed** as b454d55 (config), 1bbfb95 (test), dbf3134 (routes and the gate's comment) and d004602 (one gate recording, about $0.08).
+    - The kept misses are now g07 (clarify) and g10 (out_of_scope).
+    - #213 is closed, and D3.3 is ticked.
+  - **C's `missing_only_normal` (#180)** waits for a judged regression run on the kept config, as its pair.
 
 ### Decided without the lead
 

@@ -59,14 +59,15 @@ def test_a_role_without_thinking_sends_its_models_off_switch(tmp_path: Path) -> 
     os.environ["VEDIC_PROMPTS_DIR"] = str(tmp_path)
     try:
         writer = claude_call("write_normal", ("p", 1), "q", None).request
+        checker = claude_call("support_check", ("p", 1), "q", None).request
         reader = claude_call("understand", ("p", 1), "q", None).request
-        thinker = claude_call("plan_deep", ("p", 1), "q", None).request  # a role that thinks
     finally:
         del os.environ["VEDIC_PROMPTS_DIR"]
     assert writer["thinking"] == {"type": "between_tools"}  # Sonnet 5.5 refuses "disabled"
     assert writer["output_config"]["effort"] == "low"
-    assert reader["thinking"] == {"type": "disabled"}  # #213: 5 cut-offs spent it thinking
-    assert "thinking" not in thinker
+    assert checker["thinking"] == {"type": "disabled"}  # Haiku's off switch
+    # #213: understand thinks again, with room for it; its off switch moved routes to theme
+    assert "thinking" not in reader and reader["max_tokens"] == 1200
 
 
 @pytest.mark.parametrize(
