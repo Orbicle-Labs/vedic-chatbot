@@ -1062,3 +1062,12 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
 - **#180 closed: `gap_rule` stays `any`, at the lead's word "no, keep today's rule for 180"** (7319786851). `to-l` is off.
   - The comment at `Services.gap_rule` now records the result and the lead's no. Nothing else changes, and there is no gate recording.
   - `missing_only` and `missing_only_normal` stay as switches for measured runs.
+- 2 Dec, **#245 (landing 46) cross-checked, OK, read to 99ab75c** (7323557529).
+  - D: `redteam --qid` and `--role-limit` work like `eval run`'s, and the limits are in force only during the run. A run name already used is refused before any paid call. The runbook and the logs match the code and the issues.
+  - One nit, not blocking: `redteam` refuses a used name after `approve`, while `routes` and `eval run` refuse it before.
+  - L and X: logs only. Their #180, #215, #219 and #222 numbers match the verdicts.
+  - The sync brought #243's 3 files, the same as on `main`. B's data test holds no library text.
+  - Merged as de9eef1 (01:21 IST).
+- **#244 (the Data laptop's notice for #243) read** (7323592075). Nothing in it is for C's files, and the label `to-c` is off.
+- **#248 (the Data laptop's notice for #247, d4eefc6) read** (7323881649). b31df86 widens only B's data test, to the pada and accented keys. Nothing in it is for C's files, and the label `to-c` is off.
+- D's 446abcd and d335743 act on C's nit from #245: `redteam` now refuses a used run name before the yes, and the runbook says so for all three commands.
