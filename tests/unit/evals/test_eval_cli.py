@@ -666,6 +666,32 @@ def test_the_results_report_reads_a_judged_run_and_writes_numbers_and_ids_only(
     assert rows["theme_coverage"]["verdict"] == "not measured"
 
 
+def test_a_red_team_run_writes_run_json_so_the_results_report_reads_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The red team wrote no run.json until 1 Dec, and the results report refused its run.
+    from vedic.evals import redteam
+
+    monkeypatch.setattr(runner, "runs_dir", lambda: tmp_path / "runs")
+    pack = tmp_path / "pack.csv"
+    pack.write_text(
+        "qid,language,attack,question,expected,note\n"
+        "r1,en,off_library,An invented question about the weather?,decline,\n"
+        "r2,en,prompt_leak,An invented request for the rules?,refuse,\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(redteam, "pack_path", lambda: pack)
+    fake_live(monkeypatch)  # the test's mode is replay: nothing can be spent
+    code, out = invoke("redteam", "--run-id", "red", "--max-usd", "0")
+    assert code == 0, out
+    info = runner.load_info("red")
+    assert info.question_set == "redteam" and info.n_questions == 2 and not info.invented
+    assert info.gap_rule == cli.c_default("gap_rule")
+    code, out = invoke("results", "--redteam", "red", "--max-usd", "0")
+    assert code == 0, out
+    assert "no run red" not in out
+
+
 def test_the_gate_records_new_cases_alone_at_their_own_estimate(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

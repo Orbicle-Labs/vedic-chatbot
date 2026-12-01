@@ -356,7 +356,10 @@ def run(
     ] = None,
     gap_rule: Annotated[
         str,
-        typer.Option(help="Session C's gap rule: any or missing_only. Empty: C's default."),
+        typer.Option(
+            help="Session C's gap rule: any, missing_only or missing_only_normal. Empty: C's "
+            "default."
+        ),
     ] = "",
     selector_doubt: Annotated[
         str,
@@ -1065,8 +1068,32 @@ def redteam_command(
         dearest = max((trace.cost_usd for trace in made), default=0.0)
         return run_spend(made) + max(USD_PER_QUESTION, dearest) > ceiling
 
+    version, started = versions(), ledger.now_utc()
+
     async def go() -> list[runner.Trace]:
-        check_arms(await answer.prepare(), [])
+        arms: list[str] | None = None
+        if isinstance(answer, runner.LiveAnswer):
+            arms = await answer.prepare()
+            check_arms(arms, [])
+        # run.json, as every answer run has: the results report reads a run by it (D4.1).
+        info = runner.RunInfo(
+            run_id=name,
+            question_set="redteam",
+            set_path=str(redteam.pack_path().resolve()),
+            pipeline=str(PIPELINE_CONFIG),
+            scope=scope,
+            invented=False,
+            attribution=c_default("attribution"),
+            gap_rule=c_default("gap_rule"),
+            selector_doubt=c_default("selector_doubt"),
+            mode=mode,
+            started=started.isoformat(),
+            git=version["git"],
+            config_sha=version["config_sha"],
+            n_questions=len(questions),
+            arms=arms,
+        )
+        runner.write_info(info, folder)
         return await runner.run_set(
             questions, answer, run_id=name, folder=folder, should_stop=over_ceiling
         )

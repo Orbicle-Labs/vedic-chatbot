@@ -605,6 +605,17 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - **X re-pointed the 9 hidden-instruction rows** to mantras in the mini library. Their expectations are unchanged.
   - **"Refuse" stays for r022, r029, r034, r044 and r054** (X). Only D2.4's injection filter can refuse them (#168). The run's evidence and X's point on the answer_normally rows are now on #168.
   - **The to-do from #211 is done:** runner.py's and misses.py's comments now read an empty part as `0 < parts_shown < deep_parts`, since a decline shows 0 of N.
+- 1 Dec, 02:00 to 07:00 UTC, **#213 carried, with the lead tab's word.** WORKFLOW section 11 replaces the other developer's approval in phase mode.
+  - **The change:** `understand` runs without thinking (e2c78bd), with its gateway test (4035d48).
+  - **The gate was recorded again in full, three passes, about $0.25 in all.**
+    - The commit hook's library check refused passes 1 and 2. In both, understand's own Hindi rendering of the invented question g11 ended in five everyday words that also stand in the library.
+    - The guard stays as it is. g11 was reworded (e78dc55), after its likely renderings were checked against the guard's local index at no cost. Pass 3 is kept (26dc04b).
+    - g05, g09, g10 and g11 vary from pass to pass. g10's clarify and g11's out_of_scope are misses of the understand step, named in `gate.py` (812ceb5). C read the moves for the lead tab.
+  - **My mistake: a `git restore --staged` on one leftover file.** It is on the ask list, and it held this tab from 02:16 to 06:44 UTC. Landing 39 missed its 08:05 mark (#214). From now on, nothing from the ask list in a phase.
+  - **The pass line for the after-run is on #213, written before the run.**
+- 1 Dec, **landing 39 (#216) cross-checked up to bc77926: OK.** Merged as 4a2b2b1.
+- 1 Dec, from my own check: a red-team run wrote no `run.json`, so the results report refused it. The red-team command now writes one, as every answer run does. A test runs it and then reads the run with the results report. `--gap-rule`'s help names `missing_only_normal`.
+- 1 Dec: #174 is closed by B. Select prompt v1 stays, so every later run uses select prompt 1.
 
 ### Decided without the lead
 
