@@ -1042,3 +1042,8 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - **My fault in the amendments:** I gave fully right a margin of 2 for noise, and left point 3 at the pair's own counts. The spread over five earlier runs reaches 4 / 3 / 2 on the normal path and 2 wrong on the deep path. Said on both issues; the lines are not moved after the result.
   - **Advice to the lead:** close both with today's limits, and do not start the sentence cap (#215's next option). Its bars sit inside the noise, and cut-offs cost little: 3 of the pair's 5 cut-off answers were judged fully right.
   - Readers: `c42/lines215.py <run>` and `c42/reported215.py <new> <pair>` in the scratchpad.
+  - **Closed, both, with today's limits** (7317726532, 7317729870; `to-l` taken off). The lead tab's word: the written default, not a new decision, since the lead's yes was for the measure. The sentence cap is not started.
+- **#222's v6 line checked against v2's own spread before any v6 draw, and it stands as written** (7317766360). This applies the lesson of #215 and #219.
+  - Points 1, 2, 4 and 5 are row checks: safety rows and the rows v6 is for. A false fail there only keeps v2, the safe error.
+  - Point 3: v2 moved 0 library questions out in 7 draws of the 80 and in 2 of `sanskrit100`, so zero tolerance is the spread.
+  - Point 6: the deep count of single draws ranges 19 to 21 on the 80, and 7 to 9 on `sanskrit100`. The margin of 2 covers it, and the 2-of-3 rule narrows it.
