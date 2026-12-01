@@ -1003,3 +1003,10 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - **At C's stages:** q1021 (support check, and the writer names a gap each time), q1023 (code route, for a person), q1024 (decline rule) and q1048 (deep path: the expected record was never read).
   - **q1024 is a selector-doubt decline each time:** the selector keeps the expected record and says `can_answer` false, so no writer runs. Such declines are 6, 4 and 2 of 80, every one judged wrong, since the set holds only answerable questions. `selector_doubt` stays `decline` until a set of questions the library cannot answer exists (#61).
   - The run files keep only the shown sentences, so the support check's drops in q1021 cannot be read from them.
+- **#237, private-use characters in the society's text: C's answer, nothing changed** (7311454744, 1 Dec evening, asked by the lead tab for session A).
+  - **By the code, a quote of such a passage passes.** The quote is the API's `cited_text` for our own blocks, the stored text unchanged, and `clean_text` keeps these characters. A character the API changed or dropped would drop the sentence with reason `quote`, counted and never shown.
+  - **No run has lost a quote this way, but none has cited such a passage yet.** Every recorded run: 1,964 answers, 10,392 shown citations, 0 drops by the quote check.
+    - Of 7,720 passages read or cited, 3 hold such a character. 4 answers read one, and none cited one.
+    - The API did send other rare characters back exactly: 9 shown citations with Devanagari accent marks and 2 with a joiner. In all 10,392, the cited text never differed from our blocks.
+  - **The mantra text is not a cited passage.** It matters for #137 and for B's exact lookup, which C did not measure.
+  - **Offered, not written:** a paid unit test with invented private-use code points through `write_normal`, about 1 to 2 cents.
