@@ -174,6 +174,9 @@ class RunInfo(BaseModel):
     # Arms config/pipeline.yaml enables that this run left out on purpose, such as the dense
     # arm on the full library before its vectors exist (D-28).
     left_out: list[str] = Field(default_factory=list)
+    # Output limits this run gave in place of config/models.yaml's (#215, #219):
+    # role -> {"file": the file's, "run": the run's}. Empty: every role as the file has it.
+    limits: dict[str, dict[str, int | None]] = Field(default_factory=dict)
     resumed: list[str] = Field(default_factory=list)  # "<time> <git>" of each resumed part
     mode: str
     started: str

@@ -5,6 +5,8 @@ Code asks for a role. Only this module turns a role into a model ID and a price.
 
 from __future__ import annotations
 
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from functools import lru_cache
 from typing import Any, Literal
 
@@ -84,7 +86,9 @@ class ModelBook(BaseModel):
     def role(self, name: str) -> Role:
         if name not in self.roles:
             raise UnknownRole(f"role {name!r} is not in config/models.yaml")
-        return self.roles[name]
+        role = self.roles[name]
+        limit = _RUN_LIMITS.get(name)
+        return role if limit is None else role.model_copy(update={"max_tokens": limit})
 
     def claude_model(self, role: Role) -> ClaudeModel:
         return self.claude[role.model]
@@ -123,3 +127,52 @@ def parse_book(models: dict[str, Any], app: dict[str, Any]) -> ModelBook:
 @lru_cache(maxsize=1)
 def model_book() -> ModelBook:
     return parse_book(load_config("models"), load_config("app"))
+
+
+# A measuring run's own output limits (#215, #219): role -> max_tokens, in place of the file's,
+# for the length of `run_limits`. Only `vedic eval run` sets them; the API, the answer path and
+# every other caller read config/models.yaml as it is. A limit changes no model, effort or cap,
+# and the gateway's cap check counts it, since every call reads its role through `role()`.
+_RUN_LIMITS: dict[str, int] = {}
+MAX_RUN_LIMIT = 32_000  # a guard against a typo, far above any role's need
+
+
+def check_run_limits(limits: Mapping[str, int]) -> dict[str, int | None]:
+    """role -> the file's limit, for limits a run may take. Refuses an unknown or batch role
+    and a limit outside 1 to MAX_RUN_LIMIT."""
+    book = model_book()
+    kept: dict[str, int | None] = {}
+    for name, tokens in limits.items():
+        role = book.roles.get(name)
+        if role is None:
+            raise UnknownRole(f"role {name!r} is not in config/models.yaml")
+        if role.batch:
+            raise GatewayError(f"role {name!r} is batch only: a run's limits are for live roles")
+        if not 1 <= tokens <= MAX_RUN_LIMIT:
+            raise GatewayError(f"a limit for {name!r} must be 1 to {MAX_RUN_LIMIT}, not {tokens}")
+        kept[name] = role.max_tokens
+    return kept
+
+
+def extra_output_usd(limits: Mapping[str, int]) -> float:
+    """The most one call of each given role can cost above the file's limit, at its model's
+    output price: what a run's estimate adds per question (the lead tab, #215)."""
+    book = model_book()
+    kept = check_run_limits(limits)
+    return sum(
+        max(0, tokens - (kept[name] or 0)) * book.claude_model(book.roles[name]).usd_out / 1e6
+        for name, tokens in limits.items()
+    )
+
+
+@contextmanager
+def run_limits(limits: Mapping[str, int]) -> Iterator[dict[str, int | None]]:
+    """Give roles other output limits for one measuring run. Yields role -> the file's limit."""
+    kept = check_run_limits(limits)
+    saved = dict(_RUN_LIMITS)
+    _RUN_LIMITS.update(limits)
+    try:
+        yield kept
+    finally:
+        _RUN_LIMITS.clear()
+        _RUN_LIMITS.update(saved)

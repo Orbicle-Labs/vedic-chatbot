@@ -443,6 +443,9 @@ def settings(info: RunInfo) -> str:
         parts.append("pool " + ", ".join(f"{k}={v}" for k, v in sorted(info.pool.items())))
     if info.left_out:
         parts.append("left out " + "+".join(info.left_out))
+    # A run's own output limits, beside the file's, so it is never read as the kept config.
+    for role, values in sorted(info.limits.items()):
+        parts.append(f"{role} limit {values.get('run')} (file {values.get('file')})")
     return "; ".join(parts) or "as configured"
 
 

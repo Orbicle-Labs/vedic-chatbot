@@ -614,6 +614,73 @@ def test_a_run_estimate_is_in_cents_so_its_own_ceiling_lets_it_through(
     assert "Cost (estimate): $7.00" in out and len(asked) == 100
 
 
+def test_a_runs_own_limits_raise_its_estimate_and_are_recorded_beside_the_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # #215, #219 (the lead tab): a run may carry its own output limits; the estimate and the
+    # --max-usd check count them, and run.json says which were the file's.
+    from vedic.llm import config as llm_config
+
+    monkeypatch.setattr(runner, "runs_dir", lambda: tmp_path / "runs")
+    rows = [question(f"q{i}") for i in range(10)]
+    path = tmp_path / "ten.jsonl"
+    path.write_text("\n".join(q.model_dump_json() for q in rows) + "\n", encoding="utf-8")
+    monkeypatch.setenv("VEDIC_LLM_MODE", "live")
+    fake_live(monkeypatch)
+    code, plain = invoke("run", "--set", str(path), "--max-usd", "0")
+    assert code == 0 and "Cost (estimate): $0.70" in plain
+    extra = llm_config.extra_output_usd({"write_normal": 1800, "plan_deep": 1200})
+    assert extra > 0
+    limits = ["--role-limit", "write_normal=1800", "--role-limit", "plan_deep=1200"]
+    code, out = invoke("run", "--set", str(path), *limits, "--max-usd", "0")
+    assert code == 0, out
+    assert f"Cost (estimate): ${cli.cents_up(10 * (0.07 + extra)):.2f}" in out
+    assert "write_normal 1800 (file 1200)" in out and "plan_deep 1200 (file 700)" in out
+    # the run's ceiling is checked against the higher estimate: the plain one is too low
+    code, out = invoke("run", "--set", str(path), *limits, "--max-usd", "0.7", "--run-id", "x")
+    assert code != 0 and "above --max-usd" in out
+    code, out = invoke("run", "--set", str(path), *limits, "--max-usd", "2", "--run-id", "lim")
+    assert code == 0, out
+    info = runner.load_info("lim")
+    assert info.limits == {
+        "write_normal": {"file": 1200, "run": 1800},
+        "plan_deep": {"file": 700, "run": 1200},
+    }
+    # the file's limits come back once the run is over
+    assert llm_config.model_book().role("write_normal").max_tokens == 1200
+
+
+@pytest.mark.parametrize(
+    ("given", "says"),
+    [
+        ("write_normal", "role=max_tokens"),
+        ("write_normal=lots", "role=max_tokens"),
+        ("no_such_role=100", "no_such_role"),
+        ("judge=100", "batch only"),
+        ("write_normal=0", "must be 1 to"),
+    ],
+)
+def test_a_wrong_role_limit_is_refused_before_anything_starts(
+    set_file: Path, given: str, says: str
+) -> None:
+    code, out = invoke("run", "--set", str(set_file), "--role-limit", given, "--max-usd", "0")
+    assert code == 2 and says in out
+
+
+def test_a_run_with_its_own_limits_never_goes_into_history(set_file: Path) -> None:
+    code, out = invoke(
+        "run",
+        "--set",
+        str(set_file),
+        "--role-limit",
+        "write_normal=1800",
+        "--history",
+        "--max-usd",
+        "0",
+    )
+    assert code == 2 and "history.csv" in out
+
+
 def test_an_estimate_is_never_below_the_true_cost() -> None:
     # A real fraction of a cent rounds up; only the floating-point noise is dropped.
     assert cli.cents_up(100 * 0.07) == 7.0

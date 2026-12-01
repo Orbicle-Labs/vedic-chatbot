@@ -53,6 +53,7 @@ from vedic.evals import judge as judging
 from vedic.evals.human import HumanQuestion
 from vedic.evals.regression import MAPPED_FILE, SMOKE_FILE, load_questions
 from vedic.evals.score import Ranked
+from vedic.llm import config as llm_config
 from vedic.llm import ledger, recording
 from vedic.ops.audit import versions
 
@@ -119,6 +120,21 @@ def wiring_families() -> tuple[str, ...]:
     from vedic.api.wiring import FAMILIES  # builds nothing: only the names
 
     return FAMILIES
+
+
+def _role_limits(given: Sequence[str]) -> dict[str, int]:
+    """--role-limit role=max_tokens, each checked against config/models.yaml (#215, #219)."""
+    limits: dict[str, int] = {}
+    for item in given:
+        role, sep, tokens = item.partition("=")
+        if not sep or not role or not tokens.strip().isdigit():
+            refuse(f"--role-limit {item!r}: write it as role=max_tokens, such as write_normal=1800")
+        limits[role.strip()] = int(tokens)
+    try:
+        llm_config.check_run_limits(limits)
+    except Exception as error:
+        refuse(f"--role-limit: {error}")
+    return limits
 
 
 def set_path(name: str) -> Path:
@@ -384,8 +400,19 @@ def run(
         bool,
         typer.Option(help="Go on with the stopped run named by --run-id: its questions are kept."),
     ] = False,
+    role_limit: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--role-limit",
+            help="role=max_tokens in place of config/models.yaml's, for this run only, such as "
+            "write_normal=1800 (#215). Repeat. The file stays as it is.",
+        ),
+    ] = None,
 ) -> None:
     """Run a question set through the pipeline: a trace per question and the measures."""
+    limits = _role_limits(role_limit or [])
+    if history and limits:
+        refuse("a run with --role-limit is no run of the kept config: never in evals/history.csv")
     if history and invented:
         refuse("an invented run never goes into evals/history.csv")
     if history and not support_check:
@@ -423,12 +450,24 @@ def run(
         earlier = _resumable(name, path, part, scope, invented, left_out)
         done = runner.load_traces(name)
         typer.echo(f"Resuming run {name}: {len(done)} questions done, kept as they are.")
+    run_limits = {
+        role: {"file": kept, "run": limits[role]}
+        for role, kept in llm_config.check_run_limits(limits).items()
+    }
+    if earlier is not None and earlier.limits != run_limits:
+        refuse("the run began with other --role-limit values; resume it with the same ones")
     todo = [q for q in questions if q.qid not in {t.qid for t in done}]
     mode = recording.current_mode()
     cannot_spend = invented or mode == "replay"
-    estimate = 0.0 if cannot_spend else cents_up(len(todo) * USD_PER_QUESTION)
+    # A run's own limits raise each question's worst case by their extra output (#215).
+    per_question = USD_PER_QUESTION + llm_config.extra_output_usd(limits)
+    estimate = 0.0 if cannot_spend else cents_up(len(todo) * per_question)
     tokens = 0 if cannot_spend else len(todo) * TOKENS_PER_QUESTION
     how = "invented pipeline, no model call" if invented else f"session C's pipeline, mode {mode}"
+    if limits:
+        how += "; limits " + ", ".join(
+            f"{role} {v['run']} (file {v['file']})" for role, v in run_limits.items()
+        )
     _estimate(len(todo), tokens, estimate, how)
     approve(estimate, max_usd, cannot_spend=cannot_spend)
 
@@ -497,6 +536,7 @@ def run(
             n_questions=len(questions),
             arms=arms,
             left_out=left_out,
+            limits=run_limits,
         )
 
     def resumed(info: runner.RunInfo, arms: list[str] | None) -> runner.RunInfo:
@@ -511,7 +551,7 @@ def run(
         if cannot_spend:
             return False
         dearest = max((trace.cost_usd for trace in made), default=0.0)
-        return run_spend(made) + max(USD_PER_QUESTION, dearest) > ceiling
+        return run_spend(made) + max(per_question, dearest) > ceiling
 
     async def go() -> tuple[runner.RunInfo, list[runner.Trace]]:
         arms: list[str] | None = None
@@ -525,7 +565,9 @@ def run(
         )
         return info, traces
 
-    info, traces = asyncio.run(go())
+    # The run's own limits hold for its calls only, and the gateway's cap check reads them.
+    with llm_config.run_limits(limits):
+        info, traces = asyncio.run(go())
     stopped = len(traces) < len(questions)
     note = f"stopped at the ceiling after {len(traces)} of {len(questions)}" if stopped else ""
     found = _found(traces, invented, folder)
