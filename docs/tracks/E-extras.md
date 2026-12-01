@@ -349,6 +349,7 @@ C and D, beside the lead's tab named Brain.
   - **The plan guard's one-part answer is what the page already draws for g22.** The same events, "Kept as 1 part", one heading with the user's typed words, and no detailed button. The cut-off stays in the record, which never leaves the server.
   - **D's d004602 matches the fixture of 52e258a.** understand is back on v2, with v3 taken back in ae048c1.
   - **The sync's three files from #218 do not reach the page.**
+- 1 Dec, **#226 (landing 41, the hand-off for #225), read up to 8c6e179:** OK to merge, and nothing reaches the page (comment 7307434742). C's `prompt` keyword on `understand()` defaults to v2, and the answer path does not pass it. D's 0608c5d changes only exact-v0's tests. Nothing in `web/`, the API, the pipeline, the gate or `config` changes.
 
 #### Decided without the lead
 
