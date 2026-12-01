@@ -736,3 +736,9 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - The page offers the button only under an answered or partial plain answer, so the plain run just looked and found no approved answer.
     - A second look paid for a match, and a match would have served a flat approved answer in place of the deep one.
     - Test: a store that would match is never asked, and the press runs the deep path. Session X's note, that an approved deep answer is served flat, is still for the lead: whether a partial answer may be approved at all.
+- **The gap round now counts its missing parts as the page draws them,** the attribution check included (`_missing_parts`; `deep.gap_parts` removed).
+  - Before, a part that the attribution check alone emptied got no second round.
+  - In #174's pair, both empty-part answers (q1017 in v1, q1069 in v2) finished in under 20 s, so the round had its time, yet neither ran it. Both had attribution drops. The trace cannot tell whether that was the cause, or whether no mantra was left.
+  - The round's cost is in the data: q1072's round took 23.1 s after a first round of about 17 s. So **the time rule (C4.3) stays at half the limit:** a round costs about as much as the first, and only fits when the first took under half.
+  - Tests: a part emptied by attribution alone is missing with the check on and not without it. The old `gap_parts` case moves to `_missing_parts`.
+  - The gate's deep cases show every planned part (3 of 3, 1 of 1), so their requests do not change.

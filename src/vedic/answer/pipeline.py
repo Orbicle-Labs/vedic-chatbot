@@ -31,7 +31,6 @@ from vedic.answer.collect import (
 from vedic.answer.deep import (
     PartSentence,
     check_parts,
-    gap_parts,
     next_mantras,
     renumbered,
     write_parts,
@@ -908,8 +907,10 @@ async def _deep(
     )
     gap = written.gap_reported
 
-    # D7: one more round for the parts with nothing to show, while half the time is left.
-    missing = gap_parts(sentences, len(parts), rules)
+    # D7: one more round for the parts with nothing to show, while half the time is left. They
+    # are counted as the page will draw them, the attribution check too (C on #211).
+    attributing = services.attribution != "off"
+    missing = _missing_parts(sentences, rules, len(parts), attributing=attributing)
     half_left = time.perf_counter() - started < deep.time_limit_s / 2
     if missing and half_left and not written.not_in_passages:
         extra = next_mantras(collected, missing, {p.mantra_id for p in read})
@@ -946,9 +947,7 @@ async def _deep(
     run.deep_mantras = tuple(dict.fromkeys(p.mantra_id for p in read))
     run.read_ids = tuple(p.passage_id for p in read)
 
-    shown, reasons = _shown_by_part(
-        sentences, rules, len(parts), attributing=services.attribution != "off"
-    )
+    shown, reasons = _shown_by_part(sentences, rules, len(parts), attributing=attributing)
     # A part with nothing to show makes the answer partial, counted as the page draws the
     # parts: whether the gap round ran or its time had gone, and whatever check emptied the
     # part, the attribution check too (C and X on #210). The writer may not have said so.
@@ -1053,6 +1052,16 @@ def _shown_by_part(
         if in_part:
             shown.append((number, in_part))
     return shown, reasons
+
+
+def _missing_parts(
+    sentences: Sequence[PartSentence], rules: SentenceRules, count: int, *, attributing: bool
+) -> list[int]:
+    """The parts with nothing to show, counted as `_shown_by_part` draws them. The count once
+    left out the attribution check, so a part that check alone emptied got no gap round."""
+    shown, _ = _shown_by_part(sentences, rules, count, attributing=attributing)
+    drawn = {number for number, _ in shown}
+    return [number for number in range(1, count + 1) if number not in drawn]
 
 
 def _plain_understanding(question: str, language: str, script: str) -> Understanding:

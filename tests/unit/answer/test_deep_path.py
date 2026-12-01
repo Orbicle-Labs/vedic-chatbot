@@ -529,8 +529,8 @@ async def test_a_part_emptied_by_the_attribution_check_alone_makes_the_answer_pa
 ) -> None:
     # X on #210: part 2's only sentence points at a place ("there") but cites another mantra
     # than the sentence before it, so the attribution check (on by default, D-65) drops it.
-    # The gap round looks at the parts before that check, so none ran, and one sentence of two
-    # dropped is not over half: the answer showed part 1 of 2 and read "answered".
+    # Both mantras are read, so no gap round can run, and one sentence of two dropped is not
+    # over half: before 37bc0b9 the answer showed part 1 of 2 and read "answered".
     there = checked("There it says the lamp is a sign of care.", LIBRARY[2], LIBRARY[2].text)
     first = Written(
         sentences=(PartSentence(part=1, sentence=PART_1), PartSentence(part=2, sentence=there))
@@ -543,6 +543,22 @@ async def test_a_part_emptied_by_the_attribution_check_alone_makes_the_answer_pa
     assert done.decision is Decision.PARTIAL
     assert done.record is not None and done.record.dropped == {"attribution": 1}
     assert done.record.gap_reported is True
+
+
+def test_a_part_emptied_by_the_attribution_check_alone_is_missing_for_the_gap_round() -> None:
+    # C on #211: the gap round counted its missing parts before the attribution check, so a
+    # part that check alone emptied got no second round, though the page drew it as missing.
+    from vedic.answer.checks import SentenceRules
+    from vedic.answer.pipeline import _missing_parts
+    from vedic.answer.understand import no_references
+
+    there = checked("There it says the lamp is a sign of care.", LIBRARY[2], LIBRARY[2].text)
+    written = [PartSentence(part=1, sentence=PART_1), PartSentence(part=2, sentence=there)]
+    rules = SentenceRules(
+        script="Latn", passages={p.passage_id: p for p in LIBRARY}, find=no_references
+    )
+    assert _missing_parts(written, rules, 2, attributing=True) == [2]
+    assert _missing_parts(written, rules, 2, attributing=False) == []
 
 
 async def test_a_deep_answer_with_nothing_to_show_still_declines(

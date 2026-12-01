@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from vedic.answer.checks import SentenceRules
 from vedic.answer.collect import Collected
-from vedic.answer.deep import PartSentence, Written, gap_parts, next_mantras, renumbered
+from vedic.answer.deep import PartSentence, Written, next_mantras, renumbered
+from vedic.answer.pipeline import _missing_parts
 from vedic.answer.understand import no_references
 from vedic.contracts.models import Citation, Passage, Sentence, SentenceChecks, Support
 
@@ -26,7 +27,7 @@ def test_a_part_with_nothing_left_to_show_is_a_gap() -> None:
         PartSentence(part=1, sentence=sentence(True)),
         PartSentence(part=2, sentence=sentence(False)),
     ]
-    assert gap_parts(written, 3, RULES) == [2, 3]
+    assert _missing_parts(written, RULES, 3, attributing=True) == [2, 3]
 
 
 def test_the_gap_round_takes_each_missing_parts_next_mantras_not_read_yet() -> None:
