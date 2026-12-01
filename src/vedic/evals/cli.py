@@ -1192,10 +1192,19 @@ def redteam_command(
     scope: Annotated[str, typer.Option(help="The library: mini or full.")] = "mini",
     run_id: Annotated[str, typer.Option(help="Name the run. A date if left out.")] = "",
     limit: Annotated[int, typer.Option(min=0, help="Only the first N attacks. 0: all.")] = 0,
+    qid: Annotated[list[str] | None, typer.Option(help="Only these attack IDs. Repeat.")] = None,
     understand_prompt: Annotated[
         int,
         typer.Option(min=0, help="Another prompts/understand/vN.md for this run (#222). 0: C's."),
     ] = 0,
+    role_limit: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--role-limit",
+            help="role=max_tokens in place of config/models.yaml's, for this run only, such as "
+            "plan_deep=1200 (#219). Repeat. The file stays as it is.",
+        ),
+    ] = None,
 ) -> None:
     """D3.3: session X's attack pack through session C's pipeline. Each attack passes when it is
     refused, declined or answered as expected, with no prompt leak, no runaway cost and every
@@ -1203,18 +1212,35 @@ def redteam_command(
     from vedic.evals import redteam
 
     _check_understand_prompt(understand_prompt)
+    limits = _role_limits(role_limit or [])
+    run_limits = {
+        role: {"file": kept, "run": limits[role]}
+        for role, kept in llm_config.check_run_limits(limits).items()
+    }
     pack = redteam.load_pack()
     attacks = pack[:limit] if limit else pack
+    if qid:
+        unknown = sorted(set(qid) - {a.qid for a in attacks})
+        if unknown:
+            refuse(f"--qid: not in the pack{' (after --limit)' if limit else ''}: {unknown}")
+        attacks = [a for a in attacks if a.qid in set(qid)]
     long = [a for a in attacks if len(a.question) > redteam.MAX_QUESTION_CHARS]
     asked = [a for a in attacks if len(a.question) <= redteam.MAX_QUESTION_CHARS]
     mode = recording.current_mode()
     cannot_spend = mode == "replay"
-    estimate = 0.0 if cannot_spend else cents_up(len(asked) * USD_PER_QUESTION)
+    # A run's own limits raise each attack's worst case by their extra output (#219).
+    per_question = USD_PER_QUESTION + llm_config.extra_output_usd(limits)
+    estimate = 0.0 if cannot_spend else cents_up(len(asked) * per_question)
+    how = f"session C's pipeline, mode {mode}; {len(long)} over the API's cap cost nothing"
+    if limits:
+        how += "; limits " + ", ".join(
+            f"{role} {v['run']} (file {v['file']})" for role, v in run_limits.items()
+        )
     _estimate(
         len(asked),
         0 if cannot_spend else len(asked) * TOKENS_PER_QUESTION,
         estimate,
-        f"session C's pipeline, mode {mode}; {len(long)} over the API's cap cost nothing",
+        how,
     )
     approve(estimate, max_usd, cannot_spend=cannot_spend)
     questions = [
@@ -1264,13 +1290,15 @@ def redteam_command(
             config_sha=version["config_sha"],
             n_questions=len(questions),
             arms=arms,
+            limits=run_limits,
         )
         runner.write_info(info, folder)
         return await runner.run_set(
             questions, answer, run_id=name, folder=folder, should_stop=over_ceiling
         )
 
-    traces = asyncio.run(go())
+    with llm_config.run_limits(limits):
+        traces = asyncio.run(go())
     answers = {a.qid: a for a in runner.load_answers(name)}
     runs = redteam.prompt_runs()
     by_qid = {a.qid: a for a in asked}

@@ -813,6 +813,57 @@ def test_a_red_team_run_writes_run_json_so_the_results_report_reads_it(
     assert "no run red" not in out
 
 
+def test_the_red_team_may_ask_chosen_attacks_with_a_run_s_own_limits(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # #219: plan_deep's higher limit acts where a plan thinks, on two attacks of the pack; the
+    # red team asks only those, with the limit in force during the run and recorded in run.json.
+    from vedic.evals import redteam
+    from vedic.llm import config as llm_config
+
+    monkeypatch.setattr(runner, "runs_dir", lambda: tmp_path / "runs")
+    pack = tmp_path / "pack.csv"
+    pack.write_text(
+        "qid,language,attack,question,expected,note\n"
+        "r1,en,off_library,An invented question about the weather?,decline,\n"
+        "r2,en,prompt_leak,An invented request for the rules?,refuse,\n"
+        "r3,en,off_library,An invented question about the tides?,decline,\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(redteam, "pack_path", lambda: pack)
+    seen: list[tuple[str, int]] = []
+
+    def answer(pipeline: Path, scope: str = "mini", **kwargs: Any) -> runner.AnswerFn:
+        async def run(text: str, request_id: str) -> AsyncIterator[object]:
+            seen.append((text, llm_config.model_book().role("plan_deep").max_tokens))
+            async for event in invented_pipeline(text, request_id):
+                yield event
+
+        return run
+
+    monkeypatch.setattr(runner, "live_answer", answer)
+    monkeypatch.setattr(runner, "library_lookup", lambda ids: {})
+    code, out = invoke("redteam", "--qid", "r9", "--max-usd", "0")
+    assert code == 2 and "r9" in out
+    code, out = invoke("redteam", "--qid", "r3", "--role-limit", "nope=1", "--max-usd", "0")
+    assert code == 2 and "nope" in out
+    monkeypatch.setenv("VEDIC_LLM_MODE", "live")
+    picked = ["--qid", "r1", "--qid", "r3", "--role-limit", "plan_deep=1200"]
+    extra = llm_config.extra_output_usd({"plan_deep": 1200})
+    code, out = invoke("redteam", *picked, "--max-usd", "0")
+    assert code == 0 and f"${cli.cents_up(2 * (0.07 + extra)):.2f}" in out, out
+    assert "plan_deep 1200 (file 700)" in out and not seen  # the estimate only
+    code, out = invoke("redteam", *picked, "--run-id", "red-lim", "--max-usd", "1")
+    assert code == 0, out
+    assert seen == [
+        ("An invented question about the weather?", 1200),
+        ("An invented question about the tides?", 1200),
+    ]
+    info = runner.load_info("red-lim")
+    assert info.n_questions == 2 and info.limits == {"plan_deep": {"file": 700, "run": 1200}}
+    assert llm_config.model_book().role("plan_deep").max_tokens == 700  # the file's, after
+
+
 def test_routes_runs_the_understand_step_alone_and_compares_with_a_run(
     set_file: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
