@@ -252,6 +252,11 @@ named B.
   B's section 14 holds the index rebuild after `vedic lib build`. A's open questions for the lead are listed on #182.
 - **#78, exact-v0 after bf7f82b:** D now draws the metre items with A's `metre_fold`, `name_key` and `metre_families`, and the metre row is 1.000. Reference 1.000, pasted 0.998, deity 1.000, seer 1.000, word 0.978; the four word misses are C's.
 
+- **#193 and landings #196 and the next (30 Nov to 1 Dec):**
+  - A cross-checked B's 6a6c246 on #196: JSONL rows split on a line feed only, because `splitlines()` also cuts at U+2028, U+2029 and U+0085, which JSON leaves raw. A's `done_keys` already reads by line feed. A's `tests/unit/library/test_mini.py` read the regression set with `splitlines()` and now splits on `"\n"` (442998f).
+  - A2.6 on 1 Dec: `src/vedic/search` and `src/vedic/answer` still hold no SQL of their own over A's tables; they read through `vedic.db.lib_read`. Only `mantras_for_topics` is left, after the topic tags (A2.5).
+  - The bus items #198 to #212 (the Answer laptop's lead tab) hold nothing for A.
+
 ### Decided without the lead
 
 - The A0.3 choices (the passage ID, the 0 in 18 Atharvaveda IDs, rows with no single mantra) were made with the developer in manual mode and are listed in #9.
