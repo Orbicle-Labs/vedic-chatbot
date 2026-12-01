@@ -1,0 +1,16 @@
+{
+  "cache_read_tokens": 1616,
+  "cache_write_tokens": 0,
+  "input_tokens": 42,
+  "output_tokens": 190,
+  "request_id": "req_011ChaAUxzDpVBq3NM3Up4gQ",
+  "segments": [
+    {
+      "citations": [],
+      "text": "{\"route\":\"theme\",\"user_language\":\"en\",\"standalone_question\":\"Give an overview of what these commentaries teach about the household fire, the dawn and the river.\",\"devanagari\":\"इन टीकाओं में गृह-अग्नि, उषा और नदी के बारे में क्या सिखाया गया है, इसका सार बताइए।\",\"english\":\"Give an overview of what these commentaries teach about the household fire, the dawn and the river.\",\"sanskrit_terms\":[],\"commentators\":[],\"word_asked\":null,\"clarify_question\":null,\"clarify_options\":[]}"
+    }
+  ],
+  "stop_reason": "end_turn",
+  "text": "{\"route\":\"theme\",\"user_language\":\"en\",\"standalone_question\":\"Give an overview of what these commentaries teach about the household fire, the dawn and the river.\",\"devanagari\":\"इन टीकाओं में गृह-अग्नि, उषा और नदी के बारे में क्या सिखाया गया है, इसका सार बताइए।\",\"english\":\"Give an overview of what these commentaries teach about the household fire, the dawn and the river.\",\"sanskrit_terms\":[],\"commentators\":[],\"word_asked\":null,\"clarify_question\":null,\"clarify_options\":[]}",
+  "thinking_tokens": 0
+}

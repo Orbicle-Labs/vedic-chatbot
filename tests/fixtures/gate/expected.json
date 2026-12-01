@@ -323,5 +323,100 @@
     "support": {},
     "dropped": {},
     "not_checked": 0
+  },
+  {
+    "qid": "g21",
+    "decision": "answered",
+    "route": "theme",
+    "sentences": 7,
+    "references": [
+      "rig/90/2/1|w-dawn",
+      "rig/90/2/3|w-dawn"
+    ],
+    "wrong_references": 0,
+    "inexact_quotes": 0,
+    "error": null,
+    "support": {
+      "supported": 7
+    },
+    "dropped": {},
+    "not_checked": 0,
+    "deep": {
+      "parts": 3,
+      "shown_parts": 3,
+      "mantras": [
+        "rig/90/2/1",
+        "rig/90/2/3"
+      ],
+      "gap_round": false,
+      "gap_reported": false,
+      "deep_check": "opus",
+      "understood_route": "theme",
+      "button": null
+    }
+  },
+  {
+    "qid": "g23",
+    "decision": "answered",
+    "route": "theme",
+    "sentences": 7,
+    "references": [
+      "rig/90/2/1|w-dawn",
+      "rig/90/2/3|w-dawn"
+    ],
+    "wrong_references": 0,
+    "inexact_quotes": 0,
+    "error": null,
+    "support": {
+      "supported": 7
+    },
+    "dropped": {},
+    "not_checked": 0,
+    "deep": {
+      "parts": 3,
+      "shown_parts": 3,
+      "mantras": [
+        "rig/90/2/1",
+        "rig/90/2/3"
+      ],
+      "gap_round": false,
+      "gap_reported": false,
+      "deep_check": "opus",
+      "understood_route": "theme",
+      "button": null
+    }
+  },
+  {
+    "qid": "g22",
+    "decision": "answered",
+    "route": "theme",
+    "sentences": 1,
+    "references": [
+      "rig/90/1/1|w-fire"
+    ],
+    "wrong_references": 0,
+    "inexact_quotes": 0,
+    "error": null,
+    "support": {
+      "supported": 1,
+      "partly": 1
+    },
+    "dropped": {
+      "support": 1
+    },
+    "not_checked": 0,
+    "deep": {
+      "parts": 1,
+      "shown_parts": 1,
+      "mantras": [
+        "rig/90/1/1",
+        "rig/90/2/1"
+      ],
+      "gap_round": false,
+      "gap_reported": false,
+      "deep_check": "opus",
+      "understood_route": "specific",
+      "button": true
+    }
   }
 ]
