@@ -1,4 +1,8 @@
-# The pool at 40, 60 and 80 passages (#88, C4.1)
+# E09 Pool size: the pool at 20 to 120 passages (#88, C4.1)
+
+This is E9 of `BUILD_PLAN.md` section 5 ("Pool size: 50, 80 or 120"). Part 1 below is the first measure, of 30 November. Part 2, of 1 December, adds 50 and 120 passages and the expected record.
+
+## Part 1. The right mantra at 20 to 80 passages
 
 Session, date, commit:   B, 30 November 2026, the save that carries this file
 Library and question set: mini library, the 360 regression questions (90 in each group), each only as typed: no understand-step forms, no dense arm
@@ -32,3 +36,30 @@ Why:
 - If the selector's time matters again, the twin cap (`twins_per_hit: 1`) already took places out of the pool.
 
 Raw numbers, with no text: `../vedic-local/reports/b/pool_size_mini.json`. The test that makes them: `tests/integration/search/test_pool_size_data.py`.
+
+## Part 2. 50 and 120 passages, and the expected record (1 December)
+
+Session, date, commit:   B, 1 December 2026, the save that carries this part
+Library and question set: mini library; `regression360` and `sanskrit100`, each question only as typed; no dense arm
+Setup compared:          the pool of `config/pipeline.yaml` (twins on, `twins_per_hit: 1`, `fusion.without_dense` weights), its limit raised to 120 for the run only and cut at 20, 40, 50, 60, 80 and 120 passages
+
+**The right mantra in the pool** (360 regression questions): 0.578 at 20, then 0.608 at every size from 40 to 120. The 20 is 0.005 below part 1's 0.583, because the twins now take places. The median pool is full at 120.
+
+**The expected record in the pool.** The selector can pick only a record that is in the pool, and part 1's decision rested on it:
+
+| Set | 20 | 40 | 50 | 60 | 80 | 120 |
+|---|---|---|---|---|---|---|
+| `sanskrit100` (the Sanskrit record) | 0.13 | 0.22 | 0.24 | 0.26 | 0.32 | **0.43** |
+| `regression360` (its record) | 0.353 | 0.406 | 0.417 | 0.428 | 0.464 | **0.514** |
+
+The values at 40 and 80 are those of `E04-pool-twins.md` part 2, so the two tests agree.
+
+**What it says.** Without the dense arm, records keep coming in past 80. At 120, `sanskrit100` rises by 0.11 and `regression360` by 0.05, both above the 0.03 of noise. 50 is only a little better than 40.
+
+**What it does not say.** The service searches with the dense arm, and with it `sanskrit100`'s Sanskrit record is already in the pool at 80 for 0.978 of the questions (#148). So these numbers overstate what 120 adds in the service. The same measure with the dense arm is a test for session D (D-60), one embedding per question, under one cent: `test_the_expected_record_in_the_pool_at_20_to_120_passages_with_the_dense_arm`, in the same file. Only if records rise by 0.03 or more there is a judged run at 120 against 80 worth its cost, since a pool of 120 also gives the selector half as much again to read.
+
+Cost and time: nothing paid. Two retrievals a question on the laptop, about a minute.
+
+Decision:                **`pool.max_passages` stays at 80 until D's measure with the dense arm.** 50 is dropped: like 40, it loses records against 80 (0.24 against 0.32, and 0.417 against 0.464). 120 is open.
+
+Raw numbers, with no text: `../vedic-local/reports/b/pool_size_records_mini.json` and `pool_size_mini.json`.
