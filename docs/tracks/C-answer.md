@@ -973,6 +973,7 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - `answer_question` redacts the question and each earlier turn's question first.
   - Test: the model call is registered only for the redacted words, so it fails on the code before, and the record keeps only the markers.
   - The gate replays unchanged. D wired the API's intake, the routes command and the report note.
+- **#230 (landing 42) cross-checked, OK, read to 4af1d4d** (7308791240). D's intake redacts before anything stores or reads the question. That covers every earlier turn and the report note. No path reaches `answer_question` or a model call with the text as typed.
 - **#155 and #228: C's own Qdrant catch is out** (7d883f0), now that B's `build_search` catches Qdrant down (5d03599). The close of an unused client stays. The Qdrant-down test stays, re-pointed: it now checks B's guard and C's close together, which is the lead tab's #151 property. Told B on #228.
 - **The judge's marks for the 12 moved questions of `p213-r80-nothink`** (#213, 7304309714):
   - The 8 moved to theme are fully right 6 of 8 as deep answers, the same 75% as their normal answers in the night (18 of 24).
