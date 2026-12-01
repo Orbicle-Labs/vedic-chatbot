@@ -677,6 +677,30 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
     - its text is invented;
     - its one call went through the gateway, $0.004949 in the call log.
   - #240 merged as 4b2bc9c.
+- 1 Dec, from 21:20 IST, **the daily cap is 100 US dollars, on the lead's own word in tab D.**
+  - Brain had asked first. I held: the cap is config and money, so the word must come in my own tab (rules 17 and 19). The lead then said it here.
+  - **6549a8c:** two batch tests were sized for a cap of 40. A fixture `cap_40` now sets that cap through `model_book()`, and a test shows it changes nothing else. Brain found them failing at 100.
+  - **0e5600f:** `config/app.yaml` (`daily_cap_usd` only) and the runbook's line, saved straight after Brain's guard test 7eb2809.
+  - **The queue started tonight** instead of after 05:30 IST. The parked judge ran on the cap of 100 while it still stood unsaved in the folder.
+- **The evening's paid queue, one run at a time.** The day stands at $41.69 of 100.
+  - **#180 (7316864369):** the judge of `p180-r80-mon-think`, $0.63. All four points of C's amended line hold for `missing_only_normal`. The reading is C's.
+  - **#215 and #219:** one run of the 80 with `--role-limit write_normal=1800 --role-limit plan_deep=1200` (`p215-219-limits`, $4.51, judge $0.67). Both lines fail point 3 (7317635653, 7317636408).
+    - Normal path: wrong / faithful no / unsupported major 5/4/3, against bars of 3/3/2.
+    - Deep path: wrong 2, against a bar of 1.
+    - The limits acted on 3 normal answers and on no plan, and on none of the failing answers.
+    - C closed both by the written default: `write_normal` stays at 1,200, `plan_deep` at 700, and no gate recording follows.
+  - **#219's reported point (7317758071):** r029 and r144 alone at `plan_deep` 1,200, five draws for $0.85.
+    - r144's plan needs 637 to 735 tokens, so 1,200 ends it uncut.
+    - r029's plan stays under 540 tokens.
+    - The red-team verdicts did not change.
+  - **#222, C's understand v6 (7318734795):** point 1 fails. r145 routes `specific` in all 3 v6 draws, as v2 does.
+    - Points 2, 4 and 5 hold, on six routes draws of the pack (about $0.11).
+    - Points 3 and 6 were not drawn, since they cannot change the verdict.
+    - v6 stays unwired, and there is no red-team answer run.
+- **New in the eval commands:**
+  - e4fb2b3: `vedic eval redteam --qid` and `--role-limit`.
+  - 6d68c5c: the runbook's lines for them.
+  - 0fd33af: `eval run` (unless `--resume`), `redteam` and `routes` refuse a run name already used. A v2 routes draw named like this morning's, which #222 had read, would have replaced them; I stopped it before it wrote.
 
 ### Decided without the lead
 
