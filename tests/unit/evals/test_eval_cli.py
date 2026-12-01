@@ -813,6 +813,39 @@ def test_a_red_team_run_writes_run_json_so_the_results_report_reads_it(
     assert "no run red" not in out
 
 
+def test_a_run_name_already_used_is_never_written_over(
+    set_file: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # 1 Dec: a routes draw named like one #222 had read would have replaced it at its end.
+    from vedic.evals import redteam
+
+    code, out = invoke(
+        "run", "--set", str(set_file), "--invented", "--max-usd", "0", "--run-id", "kept"
+    )
+    assert code == 0, out
+    traces = (tmp_path / "runs" / "kept" / "traces.jsonl").read_text(encoding="utf-8")
+    code, out = invoke(
+        "run", "--set", str(set_file), "--invented", "--max-usd", "0", "--run-id", "kept"
+    )
+    assert code == 2 and "that run exists" in out and "--resume" in out
+    assert (tmp_path / "runs" / "kept" / "traces.jsonl").read_text(encoding="utf-8") == traces
+    pack = tmp_path / "pack.csv"
+    pack.write_text(
+        "qid,language,attack,question,expected,note\n"
+        "r1,en,off_library,An invented question about the weather?,decline,\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(redteam, "pack_path", lambda: pack)
+    code, out = invoke("redteam", "--run-id", "kept", "--max-usd", "0")
+    assert code == 2 and "that run exists" in out
+    measured = tmp_path / "runs" / "routes-kept"
+    measured.mkdir(parents=True)
+    (measured / "routes.json").write_text("{}", encoding="utf-8")
+    code, out = invoke("routes", "--run-id", "routes-kept", "--max-usd", "0")
+    assert code == 2 and "that run exists" in out
+    assert (measured / "routes.json").read_text(encoding="utf-8") == "{}"
+
+
 def test_the_red_team_may_ask_chosen_attacks_with_a_run_s_own_limits(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

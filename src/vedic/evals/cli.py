@@ -128,6 +128,14 @@ def _check_understand_prompt(version: int) -> None:
         refuse(f"--understand-prompt {version}: there is no prompts/understand/v{version}.md")
 
 
+def _refuse_taken(folder: Path, kept: str, other: str = "") -> None:
+    """A run name already used is never written over: its traces, its marks or its routes may be
+    cited on an issue (1 Dec: a routes draw nearly replaced one that #222 had read)."""
+    if (folder / kept).exists():
+        more = f", {other}" if other else ""
+        refuse(f"--run-id {folder.name}: that run exists; give another name{more}")
+
+
 def _role_limits(given: Sequence[str]) -> dict[str, int]:
     """--role-limit role=max_tokens, each checked against config/models.yaml (#215, #219)."""
     limits: dict[str, int] = {}
@@ -463,6 +471,8 @@ def run(
         earlier = _resumable(name, path, part, scope, invented, left_out)
         done = runner.load_traces(name)
         typer.echo(f"Resuming run {name}: {len(done)} questions done, kept as they are.")
+    else:
+        _refuse_taken(folder, "traces.jsonl", "or --resume to go on with it")
     run_limits = {
         role: {"file": kept, "run": limits[role]}
         for role, kept in llm_config.check_run_limits(limits).items()
@@ -1137,8 +1147,9 @@ def routes_command(
         estimate,
         f"session C's understand step only, {prompt[0]}/v{prompt[1]}, mode {mode}",
     )
-    approve(estimate, max_usd, cannot_spend=cannot_spend)
     name = run_id or runner.new_run_id(f"routes-{set_name}")
+    _refuse_taken(runner.runs_dir() / name, "routes.json")
+    approve(estimate, max_usd, cannot_spend=cannot_spend)
 
     async def go() -> list[routes.RouteRow]:
         from vedic.answer.services import build_services
@@ -1256,6 +1267,7 @@ def redteam_command(
     ]
     name = run_id or runner.new_run_id("redteam")
     folder = runner.runs_dir() / name
+    _refuse_taken(folder, "traces.jsonl")
     answer = runner.live_answer(PIPELINE_CONFIG, scope, understand_prompt=understand_prompt or None)
     ceiling = max_usd if max_usd else estimate
 
