@@ -651,6 +651,11 @@ def judge(
     else:
         how = f"{judging.PROMPT.label} on the batch API, worst case at half price, mode {mode}"
     _estimate(len(batch), tokens, usd, how, unit="answers to mark")
+    if usd:
+        typer.echo(
+            f"The daily cap must have room for ${cents_up(judging.cap_hold(usd)):.2f}: the "
+            "gateway holds a batch's worst case with no discount until it is fetched (rule 4)."
+        )
     approve(usd, max_usd, cannot_spend=cannot_spend)
     try:
         marks = asyncio.run(judging.judge_cases(cases, sources, folder, wait_s=wait_min * 60))
