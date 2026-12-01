@@ -262,6 +262,28 @@ async def test_contact_details_are_redacted_before_the_model_the_record_or_a_tur
     assert done.record is not None and done.record.question == redacted
 
 
+async def test_a_measured_answer_run_may_send_a_newer_understand_prompt(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # #222: only a v4 reply is registered, so the run ends in a decline only if the answer
+    # path sent v4. The service's default stays the wired prompt.
+    assert services().understand_prompt == understand_step.PROMPT != ("understand", 4)
+    env = temp_gateway(tmp_path, monkeypatch.setenv)
+    register_reply(
+        env.recordings,
+        role=understand_step.ROLE,
+        prompt=("understand", 4),
+        user=understand_step.user_message(QUESTION),
+        text=model_out(route="out_of_scope"),
+        schema=UnderstandOut,
+    )
+    measured = dataclasses.replace(services(), understand_prompt=("understand", 4))
+    events = await run(QUESTION, measured)
+    assert events[-1].kind == "done" and events[-1].decision is Decision.DECLINED
+    failed = await run(QUESTION, services())  # the default sends v2, which has no reply here
+    assert failed[-1].kind == "error"
+
+
 async def test_an_unclear_question_gets_one_short_question(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

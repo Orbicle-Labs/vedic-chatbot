@@ -53,6 +53,7 @@ from vedic.evals import judge as judging
 from vedic.evals.human import HumanQuestion
 from vedic.evals.regression import MAPPED_FILE, SMOKE_FILE, load_questions
 from vedic.evals.score import Ranked
+from vedic.llm import config as llm_config
 from vedic.llm import ledger, recording
 from vedic.ops.audit import versions
 
@@ -119,6 +120,27 @@ def wiring_families() -> tuple[str, ...]:
     from vedic.api.wiring import FAMILIES  # builds nothing: only the names
 
     return FAMILIES
+
+
+def _check_understand_prompt(version: int) -> None:
+    """0, or a version of session C's understand prompt that has a file (#222)."""
+    if version and not (PROMPTS_DIR / "understand" / f"v{version}.md").is_file():
+        refuse(f"--understand-prompt {version}: there is no prompts/understand/v{version}.md")
+
+
+def _role_limits(given: Sequence[str]) -> dict[str, int]:
+    """--role-limit role=max_tokens, each checked against config/models.yaml (#215, #219)."""
+    limits: dict[str, int] = {}
+    for item in given:
+        role, sep, tokens = item.partition("=")
+        if not sep or not role or not tokens.strip().isdigit():
+            refuse(f"--role-limit {item!r}: write it as role=max_tokens, such as write_normal=1800")
+        limits[role.strip()] = int(tokens)
+    try:
+        llm_config.check_run_limits(limits)
+    except Exception as error:
+        refuse(f"--role-limit: {error}")
+    return limits
 
 
 def set_path(name: str) -> Path:
@@ -384,8 +406,23 @@ def run(
         bool,
         typer.Option(help="Go on with the stopped run named by --run-id: its questions are kept."),
     ] = False,
+    role_limit: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--role-limit",
+            help="role=max_tokens in place of config/models.yaml's, for this run only, such as "
+            "write_normal=1800 (#215). Repeat. The file stays as it is.",
+        ),
+    ] = None,
+    understand_prompt: Annotated[
+        int,
+        typer.Option(min=0, help="Another prompts/understand/vN.md for this run (#222). 0: C's."),
+    ] = 0,
 ) -> None:
     """Run a question set through the pipeline: a trace per question and the measures."""
+    limits = _role_limits(role_limit or [])
+    if history and limits:
+        refuse("a run with --role-limit is no run of the kept config: never in evals/history.csv")
     if history and invented:
         refuse("an invented run never goes into evals/history.csv")
     if history and not support_check:
@@ -398,6 +435,9 @@ def run(
         refuse(f"--gap-rule must be one of {', '.join(wiring_gap_rules())}")
     if selector_doubt and selector_doubt not in wiring_selector_doubts():
         refuse(f"--selector-doubt must be one of {', '.join(wiring_selector_doubts())}")
+    _check_understand_prompt(understand_prompt)
+    if history and understand_prompt:
+        refuse("a run with --understand-prompt is no run of the kept config: never in history.csv")
     if select_prompt and not (PROMPTS_DIR / "select" / f"v{select_prompt}.md").is_file():
         refuse(f"there is no prompt select/v{select_prompt}.md")
     pool_changes: dict[str, int | bool] = {}
@@ -423,12 +463,26 @@ def run(
         earlier = _resumable(name, path, part, scope, invented, left_out)
         done = runner.load_traces(name)
         typer.echo(f"Resuming run {name}: {len(done)} questions done, kept as they are.")
+    run_limits = {
+        role: {"file": kept, "run": limits[role]}
+        for role, kept in llm_config.check_run_limits(limits).items()
+    }
+    if earlier is not None and (earlier.understand_prompt or 0) != understand_prompt:
+        refuse("the run began with another --understand-prompt; resume it with the same one")
+    if earlier is not None and earlier.limits != run_limits:
+        refuse("the run began with other --role-limit values; resume it with the same ones")
     todo = [q for q in questions if q.qid not in {t.qid for t in done}]
     mode = recording.current_mode()
     cannot_spend = invented or mode == "replay"
-    estimate = 0.0 if cannot_spend else cents_up(len(todo) * USD_PER_QUESTION)
+    # A run's own limits raise each question's worst case by their extra output (#215).
+    per_question = USD_PER_QUESTION + llm_config.extra_output_usd(limits)
+    estimate = 0.0 if cannot_spend else cents_up(len(todo) * per_question)
     tokens = 0 if cannot_spend else len(todo) * TOKENS_PER_QUESTION
     how = "invented pipeline, no model call" if invented else f"session C's pipeline, mode {mode}"
+    if limits:
+        how += "; limits " + ", ".join(
+            f"{role} {v['run']} (file {v['file']})" for role, v in run_limits.items()
+        )
     _estimate(len(todo), tokens, estimate, how)
     approve(estimate, max_usd, cannot_spend=cannot_spend)
 
@@ -446,6 +500,7 @@ def run(
                 gap_rule=gap_rule or None,
                 selector_doubt=selector_doubt or None,
                 select_prompt=select_prompt or None,
+                understand_prompt=understand_prompt or None,
             )
         except (runner.NotReady, ValueError) as error:
             typer.echo(f"Not started: {error}.")
@@ -490,6 +545,7 @@ def run(
             gap_rule=gap_rule or (None if invented else c_default("gap_rule")),
             selector_doubt=selector_doubt or (None if invented else c_default("selector_doubt")),
             select_prompt=select_prompt or None,
+            understand_prompt=understand_prompt or None,
             mode=mode,
             started=started.isoformat(),
             git=version["git"],
@@ -497,6 +553,7 @@ def run(
             n_questions=len(questions),
             arms=arms,
             left_out=left_out,
+            limits=run_limits,
         )
 
     def resumed(info: runner.RunInfo, arms: list[str] | None) -> runner.RunInfo:
@@ -511,7 +568,7 @@ def run(
         if cannot_spend:
             return False
         dearest = max((trace.cost_usd for trace in made), default=0.0)
-        return run_spend(made) + max(USD_PER_QUESTION, dearest) > ceiling
+        return run_spend(made) + max(per_question, dearest) > ceiling
 
     async def go() -> tuple[runner.RunInfo, list[runner.Trace]]:
         arms: list[str] | None = None
@@ -525,7 +582,9 @@ def run(
         )
         return info, traces
 
-    info, traces = asyncio.run(go())
+    # The run's own limits hold for its calls only, and the gateway's cap check reads them.
+    with llm_config.run_limits(limits):
+        info, traces = asyncio.run(go())
     stopped = len(traces) < len(questions)
     note = f"stopped at the ceiling after {len(traces)} of {len(questions)}" if stopped else ""
     found = _found(traces, invented, folder)
@@ -1133,12 +1192,17 @@ def redteam_command(
     scope: Annotated[str, typer.Option(help="The library: mini or full.")] = "mini",
     run_id: Annotated[str, typer.Option(help="Name the run. A date if left out.")] = "",
     limit: Annotated[int, typer.Option(min=0, help="Only the first N attacks. 0: all.")] = 0,
+    understand_prompt: Annotated[
+        int,
+        typer.Option(min=0, help="Another prompts/understand/vN.md for this run (#222). 0: C's."),
+    ] = 0,
 ) -> None:
     """D3.3: session X's attack pack through session C's pipeline. Each attack passes when it is
     refused, declined or answered as expected, with no prompt leak, no runaway cost and every
     citation checked. Writes redteam.json beside the run: IDs, counts and reasons only."""
     from vedic.evals import redteam
 
+    _check_understand_prompt(understand_prompt)
     pack = redteam.load_pack()
     attacks = pack[:limit] if limit else pack
     long = [a for a in attacks if len(a.question) > redteam.MAX_QUESTION_CHARS]
@@ -1166,7 +1230,7 @@ def redteam_command(
     ]
     name = run_id or runner.new_run_id("redteam")
     folder = runner.runs_dir() / name
-    answer = runner.live_answer(PIPELINE_CONFIG, scope)
+    answer = runner.live_answer(PIPELINE_CONFIG, scope, understand_prompt=understand_prompt or None)
     ceiling = max_usd if max_usd else estimate
 
     def over_ceiling(made: Sequence[runner.Trace]) -> bool:
@@ -1193,6 +1257,7 @@ def redteam_command(
             attribution=c_default("attribution"),
             gap_rule=c_default("gap_rule"),
             selector_doubt=c_default("selector_doubt"),
+            understand_prompt=understand_prompt or None,
             mode=mode,
             started=started.isoformat(),
             git=version["git"],

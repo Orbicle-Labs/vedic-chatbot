@@ -168,12 +168,16 @@ class RunInfo(BaseModel):
     gap_rule: str | None = None  # any or missing_only; None: session C's default
     selector_doubt: str | None = None  # decline or write; None: session C's default
     select_prompt: int | None = None  # session B's select prompt version; None: the pipeline's
+    understand_prompt: int | None = None  # session C's understand prompt version; None: PROMPT
     # The search arms session C's services wired, as session B names them. None: not reported.
     # A run before 30 Nov 13:00 has none here, and was keywords only (#144).
     arms: list[str] | None = None
     # Arms config/pipeline.yaml enables that this run left out on purpose, such as the dense
     # arm on the full library before its vectors exist (D-28).
     left_out: list[str] = Field(default_factory=list)
+    # Output limits this run gave in place of config/models.yaml's (#215, #219):
+    # role -> {"file": the file's, "run": the run's}. Empty: every role as the file has it.
+    limits: dict[str, dict[str, int | None]] = Field(default_factory=dict)
     resumed: list[str] = Field(default_factory=list)  # "<time> <git>" of each resumed part
     mode: str
     started: str
@@ -253,6 +257,7 @@ def live_answer(
     gap_rule: str | None = None,
     selector_doubt: str | None = None,
     select_prompt: int | None = None,
+    understand_prompt: int | None = None,
 ) -> LiveAnswer:
     """Session C's pipeline on live services (vedic.api.wiring), built once, at the first
     question. Session B's search reads its settings from config/pipeline.yaml only, so another
@@ -278,6 +283,7 @@ def live_answer(
             gap_rule=gap_rule,
             selector_doubt=selector_doubt,
             select_prompt=select_prompt,
+            understand_prompt=understand_prompt,
             on_services=lambda services: seen.update(arms=arms_of(services)),
         )
         return pipeline, seen.get("arms")
