@@ -631,6 +631,26 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
     - The kept misses are now g07 (clarify) and g10 (out_of_scope).
     - #213 is closed, and D3.3 is ticked.
   - **C's `missing_only_normal` (#180)** waits for a judged regression run on the kept config, as its pair.
+- 1 Dec, 08:40 to 11:00 UTC, after landings 40 (cb5fb98) and 41 (e00f447):
+  - **#180's pair on the kept config:**
+    - `p180-r80-any-think`: $4.31 plus a $0.65 judge. Fully right 52; routes 1, 1 and 0 off the night's runs.
+    - `p180-r80-mon-think`: $4.32, with `write_deep` v1 throughout.
+    - mon-think's judge was refused at the cap before submitting, with nothing spent. The gateway holds a batch's full worst case ($6.60) by rule 4, and the day stood at $34.72. **It is parked until 00:00 UTC.**
+    - The judge's estimate now also prints that cap room (78e5765).
+  - **The 13 lost of `any-think`, read for the lead tab** (#213, 7306859018): neither the 1,200 limit nor the hour shows. Pools and routes are within the night's spread, and the losses scatter over the selector's, writer's, judge's and deep plan's own draws and three cut-offs.
+  - **The results report** names each run's understand step from `config/models.yaml` at its commit (badf89c). It shows exact-v0's lists for reading with the left-out count (141241c).
+  - **RUNBOOK section 9:** the routes command, how to read its draws, and the Understand column.
+  - **#225, for the Data laptop's landing:** exact-v0's tests now hold under D-59 and D-66 (0608c5d), checked against `origin/data`'s rule without merging.
+  - **D-66 on this laptop (#228), by A's steps:**
+    - the build matched every number (`data_issues` 1,653 with 776 new, 378,653 passages, fingerprint `400e47a70f496f0de2ab`);
+    - `kb.pada_words` was empty before; its first fill was the 20,375. Nothing in the answer path or the evals reads it.
+    - The lists had left out the 663 by code at read time all along.
+    - exact-v0 was drawn again: 3 metre lists changed. The run equals 30 Nov's, with `left_in` 0 against the 776.
+    - The API was not running here.
+  - **#222, understand v4 and v5, measured with `vedic eval routes --understand-prompt N`** (d433e7b), with a whole-pack v2 base:
+    - v4 held the 80 but failed points 6 (r029 theme) and 8 (r137's contact detail);
+    - v5 failed points 1 and 2 on the 80.
+    - The step keeps v2. #223 (follow-ups in the routes command) is noted.
 
 ### Decided without the lead
 

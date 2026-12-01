@@ -193,6 +193,32 @@ def test_a_follow_up_gets_the_earlier_turns_of_its_session(wire: Any, ask_log: P
     assert turn.answer.startswith("An invented commentator says")
 
 
+def test_contact_details_are_redacted_at_intake_before_anything_holds_them(
+    wire: Any, ask_log: Path
+) -> None:
+    # D-67 (#229): invented details only. The pipeline, the audit row and the earlier turn
+    # all get the marker; the question as typed is never stored or passed on.
+    seen: list[tuple[str, tuple[Any, ...]]] = []
+
+    async def remembering(
+        question: str, request_id: str, earlier: Any = (), mode: str = "normal", **_: Any
+    ) -> AsyncIterator[Any]:
+        seen.append((question, tuple(earlier)))
+        async for event in demo.invented_pipeline(question, request_id):
+            yield event
+
+    client = wire(remembering)
+    typed = "Mail me at an.invented@example.test or call 00000 00000: what is a lamp?"
+    client.post("/v1/ask", json={"question": typed, "session_id": "s9"})
+    client.post("/v1/ask", json={"question": "and then?", "session_id": "s9"})
+    first, (second, earlier) = seen[0][0], seen[1]
+    assert first == "Mail me at [e-mail] or call [phone]: what is a lamp?"
+    assert earlier[0].question == first and second == "and then?"
+    text = ask_log.read_text(encoding="utf-8")
+    assert "an.invented@example.test" not in text and "00000 00000" not in text
+    assert "[e-mail]" in text
+
+
 def test_questions_over_a_rate_limit_get_429_before_the_pipeline(wire: Any) -> None:
     asked: list[str] = []
 

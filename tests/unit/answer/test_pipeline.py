@@ -232,6 +232,36 @@ async def test_out_of_scope_gets_the_fixed_reply_without_a_search(
     assert events[-1].fixed_text == fixed_reply("out_of_scope", "en", "Latn")
 
 
+async def test_contact_details_are_redacted_before_the_model_the_record_or_a_turn_reads_them(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # D-67: the model call is registered only for the redacted words, so a question that
+    # reached it unredacted would find no recording and end in an error.
+    typed = "Mail test.user@example.com or call 98765 43210: why is the lamp kept burning?"
+    redacted = "Mail [e-mail] or call [phone]: why is the lamp kept burning?"
+    earlier = [understand_step.Turn(question="My phone is +91 98765 43210", answer="Noted.")]
+    env = temp_gateway(tmp_path, monkeypatch.setenv)
+    register_reply(
+        env.recordings,
+        role=understand_step.ROLE,
+        prompt=understand_step.PROMPT,
+        user=understand_step.user_message(
+            redacted, [understand_step.Turn(question="My phone is [phone]", answer="Noted.")]
+        ),
+        text=model_out(route="out_of_scope", standalone_question=redacted),
+        schema=UnderstandOut,
+    )
+    events = [
+        event
+        async for event in answer_question(
+            typed, request_id="req1", services=services(), earlier=earlier
+        )
+    ]
+    done = events[-1]
+    assert done.kind == "done" and done.decision is Decision.DECLINED
+    assert done.record is not None and done.record.question == redacted
+
+
 async def test_an_unclear_question_gets_one_short_question(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

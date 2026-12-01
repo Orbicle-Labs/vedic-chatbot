@@ -40,6 +40,16 @@ def test_a_report_is_stored_and_its_id_returned(stored: list[dict[str, Any]]) ->
     ]
 
 
+def test_a_reports_note_is_stored_with_its_contact_details_redacted(
+    stored: list[dict[str, Any]],
+) -> None:
+    # D-67 (#229): invented details only; the note as typed is never stored.
+    note = "Wrong source. Write to an.invented@example.test or call +91 00000 00000."
+    body = {"request_id": "req-2", "kind": "wrong", "note": note}
+    assert TestClient(app).post("/v1/report", json=body).status_code == 201
+    assert stored[-1]["note"] == "Wrong source. Write to [e-mail] or call [phone]."
+
+
 @pytest.mark.parametrize(
     "body",
     [

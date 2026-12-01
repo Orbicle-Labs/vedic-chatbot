@@ -49,6 +49,22 @@ async def test_each_question_gets_its_route_and_a_cut_off_call_is_counted_not_fa
     assert body["thought"] == ["q2"] and body["max_output_tokens"] == 520
 
 
+async def test_a_question_over_the_apis_cap_is_refused_there_and_gets_no_call() -> None:
+    # C on #223: r096, r106 and r116 never reach understand in the service.
+    asked: list[str] = []
+
+    async def fake(question: str) -> Any:
+        asked.append(question)
+        return understood("specific")
+
+    rows = await routes.route_all(
+        [("q1", "An invented short question?"), ("q2", "x" * 1001)], fake, tag="t", max_chars=1000
+    )
+    assert [r.route for r in rows] == ["specific", routes.REFUSED_BY_API]
+    assert asked == ["An invented short question?"]
+    assert routes.summary(rows)["out_of_library"] == ["q2"]
+
+
 def test_the_summary_names_each_route_that_changed_against_a_run() -> None:
     rows = [
         routes.RouteRow(qid="q1", route="theme"),

@@ -349,6 +349,17 @@ C and D, beside the lead's tab named Brain.
   - **The plan guard's one-part answer is what the page already draws for g22.** The same events, "Kept as 1 part", one heading with the user's typed words, and no detailed button. The cut-off stays in the record, which never leaves the server.
   - **D's d004602 matches the fixture of 52e258a.** understand is back on v2, with v3 taken back in ae048c1.
   - **The sync's three files from #218 do not reach the page.**
+- 1 Dec, **#226 (landing 41, the hand-off for #225), read up to 8c6e179:** OK to merge, and nothing reaches the page (comment 7307434742). C's `prompt` keyword on `understand()` defaults to v2, and the answer path does not pass it. D's 0608c5d changes only exact-v0's tests. Nothing in `web/`, the API, the pipeline, the gate or `config` changes.
+- 1 Dec, **#229 (C's redaction of e-mail and phone at intake), what the page shows of the visitor's question:** answered on #229 (comment 7308519337). No code yet.
+  - **The question above each answer is the browser's own text.** No event sends it back, and the turns live only in memory.
+  - **A marker can show in a deep part heading** (the fallback, or a planner's sub-question) **and in clarify's question and options.** Sentences are unlikely. Fixed texts have no place for the question.
+  - **The committee's screens show the stored, redacted question.** The page needs no change.
+  - **The report note is a second visitor intake.** It is free text up to 500 characters, stored by D in `ops.feedback` and shown on the review screen. Told to C and D; the scope is theirs and the lead's.
+- 1 Dec, **#230 (landing 42, D-67), read up to 4af1d4d:** OK to merge, and the page needs no change (comment 7308799588). X's answer on #229 holds against the saved code.
+  - **The page sends no earlier turns.** The API stores each turn already redacted and redacts again on read, which changes nothing. That corrects the REVIEW's "sent back as typed".
+  - **The note is redacted at `/v1/report` before it is stored.**
+  - **References and tapped related mantras are never touched by the phone rule.**
+  - **Telling a visitor that a detail was removed is for the lead.** If wanted, the API would send one flag on `done` and the page would add one line. The page must not run the rule itself.
 
 #### Decided without the lead
 
