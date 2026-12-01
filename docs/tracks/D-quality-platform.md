@@ -711,6 +711,9 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - r145 under v2 is 8 `specific` and 4 out_of_scope in 12 calls.
   - X's commit is its phase log.
   - Merged as de9eef1 at 01:21 IST. C and X both noted that `vedic eval redteam` refused a run name already used only after `approve()`. Now it refuses before, as `run` and `routes` do, so a typed yes is never followed by a refusal. The test asks without `--max-usd`.
+  - d335743: the runbook's section 9 says a run name is used once, for all three commands.
+- 2 Dec, **#248 read** (7323879129). The Data laptop's d4eefc6 widens only B's data test, so D has nothing to apply. `to-d` is off.
+- 2 Dec, **#249 (landing 47) cross-checked, OK, read to c62b5d9** (7328789557). C's, L's and X's commits are phase logs only.
 
 ### Decided without the lead
 
