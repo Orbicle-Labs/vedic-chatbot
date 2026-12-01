@@ -50,7 +50,10 @@ google:
 # Its limit is 1200: on the full library, C's first real question (Rigveda 1.1.1, 6 passages
 # selected) wrote 700 tokens with no thinking and was cut off, so the answer was marked partial.
 roles:
-  understand: { model: haiku, effort: low, max_tokens: 600 }
+  # understand has no thinking (#213): in the red-team run of 1 Dec, 5 calls spent 328 to 582
+  # of their 600 tokens thinking and were cut off, so the answer failed. Of 1,824 understand
+  # calls, 12 thought at all, and the text never passed 403 tokens (median 230).
+  understand: { model: haiku, effort: low, no_thinking: true, max_tokens: 600 }
   # select has no thinking, with B's OK on #81: in the first live smoke run (30 Nov) 3 of 31
   # calls thought for 326 to 430 tokens and one was cut off at 500; the others used none.
   select: { model: haiku, effort: low, no_thinking: true, max_tokens: 500 }
