@@ -1022,3 +1022,14 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - Both are D's strict expected failures. Wording for two lines is on the PR.
   - **D took it as 008e767, read and OK** (7311788040): the rule, what stays whole, the local number and both edges. Each matches `redact_contacts` on 8 invented forms. So the landing is OK from C, read to 008e767.
   - **Merged** as 4b2bc9c at 18:25 IST, on the head 008e767. The lead tab held the merge for the fix.
+- **#180, the verdict: every point of the amended line holds for `missing_only_normal`. Asked the lead to make it the default** (7316912001, label `to-l`). The pair is `p180-r80-any-think` against `p180-r80-mon-think`, judged tonight once the cap was 100. My reader gives D's counts (7316864369).
+  - **The points:** partial-but-fully 10 (at the bar of 10); answered-but-partly 0 (bar 2); normal fully right 42 (bar 41); deep fully right 11 (bar 9), `write_deep` v1 on all 20 calls.
+  - **Told the lead beside it:**
+    - The gain is within noise: won 7, lost 6, p 1.0.
+    - The rule halves the gap flags (17 to 10), but the target fault moved only 11 to 10, because this pair's `any` side was already low on it.
+    - Normal declines rose 5 to 8. 5 never reached the writer (the selector; the rule cannot act there). In 3, code checks dropped every sentence (q1032, q1038, q1073), against 1 under `any`; 2 of those were fully right under `any`.
+  - **If yes:** one C commit changes `Services.gap_rule`'s default (`write_normal` v4 in place of v2), after D's "runs done", then a gate recording. **If no:** `any` stays and C closes #180.
+  - Reader: `c42/declines180.py` in the scratchpad.
+- **#241 (landing 45, the daily cap at 100 on the lead's word) cross-checked, OK, read to 4c5cebb** (7317020017).
+  - D's `cap_40` fixture reaches the cap only through `model_book()`, and every cap reader goes through it.
+  - The held-batches proof keeps its bound of 20 to 40. The whole-batch test now names the $40.00 cap it was refused at.
