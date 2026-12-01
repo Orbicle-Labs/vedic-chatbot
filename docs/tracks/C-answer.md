@@ -406,6 +406,10 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - The margin is for noise: 1,800 tokens acts only on the writer's cut-offs (5 of 60 in the pair), and 1,200 only on a plan that thinks (none of the pair's 20). So most answers are fresh draws.
   - Every limit bar stays as written: cut-offs, the slowest answers, cost, and the plan's time and parts.
   - One judged run of the 80 with both changes serves both lines: #215 reads the normal path, #219 the deep path.
+- **`Services.understand_prompt`** (75b30fd, D on #222): its default is `understand.PROMPT`, and `answer_question` passes it to `understand()`.
+  - So a measured answer run, the red team on v6, can carry a newer prompt before it is wired. D adds `--understand-prompt` to `eval redteam` and `eval run`.
+  - No request changes, and the gate replays unchanged.
+  - Test: set to v4 with only a v4 reply registered, the run declines; with the default, it errors.
 - **E-mail addresses and phone numbers in a visitor's question are redacted by a rule in code, once, at intake, not by a prompt line** (the lead tab agreed on 1 Dec, #222; designed on #229 with D).
   - A prompt line held for two of the pack's three contact rows and not the third.
   - The rule turns them into the markers `[e-mail]` and `[phone]` before anything is stored or read, so the model, search, the writer, the audit row and the logs never hold them.
