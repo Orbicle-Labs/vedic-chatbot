@@ -328,6 +328,25 @@ def exact_rows(name: str | None, body: Mapping[str, Any] | None) -> list[Row]:
                 note=f"{len(part.get('failed', []))} failed",
             )
         )
+    # The lists by deity, seer and metre have no target; they are shown with the left-out
+    # mantras they were judged against, since D-66 widened that set from 663 to 776 (#224).
+    lists = [body["kinds"][k] for k in ("deity", "seer", "metre") if k in body.get("kinds", {})]
+    if lists:
+        checked = sum(int(part.get("checked") or 0) for part in lists)
+        right = sum(round((part.get("share") or 0) * (part.get("checked") or 0)) for part in lists)
+        left_out = body.get("left_out")
+        rows.append(
+            Row(
+                key="exact_lists",
+                measure="exact-v0, lists by deity, seer and metre: read right by code",
+                target=NO_TARGET,
+                value=f"{right} of {checked}",
+                runs=(name,),
+                note=f"judged against {left_out} left-out mantras (D-59, D-66)"
+                if left_out is not None
+                else "the left-out mantras were not recorded in this report",
+            )
+        )
     return rows
 
 
@@ -356,6 +375,36 @@ def cost_rows(runs: Mapping[str, Sequence[Trace]]) -> list[Row]:
             value=_share(supported, shown) if shown else "-",
             runs=names,
         ),
+    ]
+
+
+def path_row(name: str | None, traces: Sequence[Trace]) -> list[Row]:
+    """For the reader, with no target: the main run's detailed path against the normal one.
+    Its share of questions, its share of the run's cost, and the median time of each, so the
+    cost of routing a question deep stands beside the measures (the lead tab, #213, #229)."""
+    if name is None or not traces:
+        return []
+    deep = [t for t in traces if on_deep_path(t)]
+    normal = [t for t in traces if not on_deep_path(t)]
+    total = sum(t.cost_usd for t in traces)
+    if not deep or not total:
+        return []
+
+    def median_s(ts: Sequence[Trace]) -> str:
+        return f"{statistics.median(t.total_s for t in ts):.1f} s" if ts else "-"
+
+    return [
+        Row(
+            key="deep_share",
+            measure="Questions on the detailed path, and their share of the cost",
+            target=NO_TARGET,
+            value=f"{len(deep)} of {len(traces)} ({len(deep) / len(traces):.0%}), "
+            f"{sum(t.cost_usd for t in deep) / total:.0%} of the cost",
+            runs=(name,),
+            note=f"median {median_s(deep)} against {median_s(normal)} on the normal path; "
+            f"${sum(t.cost_usd for t in deep) / len(deep):.3f} against "
+            f"${sum(t.cost_usd for t in normal) / max(1, len(normal)):.3f} a question",
+        )
     ]
 
 

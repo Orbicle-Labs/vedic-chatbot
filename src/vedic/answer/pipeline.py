@@ -72,7 +72,7 @@ from vedic.contracts.models import (
     StageEvent,
     Understanding,
 )
-from vedic.core.text import clean_text
+from vedic.core.text import clean_text, redact_contacts
 from vedic.llm import CallEnded, Reply, Truncated
 from vedic.search.family import FamilySettings
 
@@ -535,7 +535,15 @@ async def answer_question(
     `specific` takes the deep path, when the service has one.
 
     A failure anywhere ends the stream with an `error` event that carries a safe fixed text
-    and the ask-log row. The error's type is logged, never its text."""
+    and the ask-log row. The error's type is logged, never its text.
+
+    E-mail addresses and phone numbers in the question and in each earlier turn's question
+    are redacted first (D-67), so nothing after this line reads them. Session D's API intake
+    redacts the same way before it logs; a second pass changes nothing."""
+    question = redact_contacts(question)
+    earlier = [
+        turn.model_copy(update={"question": redact_contacts(turn.question)}) for turn in earlier
+    ]
     run = _Run(
         request_id=request_id,
         question=question,

@@ -47,6 +47,7 @@ import typer
 from vedic.api.demo import invented_pipeline
 from vedic.contracts.models import Sentence, Support
 from vedic.core.config import CONFIG_DIR
+from vedic.core.text import redact_contacts
 from vedic.evals import check, exact, human, runner
 from vedic.evals import judge as judging
 from vedic.evals.human import HumanQuestion
@@ -834,13 +835,14 @@ def _exact(items: Sequence[exact.ExactItem], scope: str) -> tuple[dict[str, Any]
     from vedic.search.build import exact_index  # session B's index of session A's table
 
     index = exact_index("full" if scope == "full" else "mini")
-    left_out = exact.shifted_ids(exact.read_facts())  # D-59, session A's rule
+    left_out = exact.shifted_ids(exact.read_facts())  # D-59 and D-66, session A's rule
     results = exact.run_items(items, index, reader=_list_reader(scope), left_out=left_out)
     kinds = exact.report(results)
     body: dict[str, Any] = {
         "set": exact.SET_NAME,
         "scope": scope,
         "git": versions()["git"],
+        "left_out": len(left_out),  # the mantras no list may hold: 776 since D-66 (#224)
         "kinds": kinds,
         "results": [r.model_dump() for r in results],
     }
@@ -1086,14 +1088,16 @@ def routes_command(
         services = await build_services(scope_from(scope))
 
         async def one(question: str) -> Any:
+            # As the service: the API's intake redacts contact details before understand
+            # (D-67, #229), so the measure sees what understand sees there.
             return await understand(
-                question,
+                redact_contacts(question),
                 find_references=services.find_references,
                 find_list=services.find_list,
                 prompt=prompt,
             )
 
-        return await routes.route_all(asked, one, tag=name)
+        return await routes.route_all(asked, one, tag=name, max_chars=redteam.MAX_QUESTION_CHARS)
 
     rows = asyncio.run(go())
     body = {
@@ -1517,6 +1521,7 @@ def results_command(
         *results.redteam_rows(redteam_run, red_body),
         *results.exact_rows(exact_file.stem if exact_file else None, exact_body),
         *results.cost_rows(answers),
+        *results.path_row(main, traces[main] if main else []),
     ]
     splits = results.by_part(traces[main], marked, answerable) if main else {}
     made = ledger.now_utc()

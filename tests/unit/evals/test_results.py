@@ -201,8 +201,8 @@ def test_a_pack_that_expects_no_decline_does_not_measure_the_outside_line() -> N
     assert all(r.met is None for r in results.redteam_rows(None, None))
 
 
-def test_exact_v0_reports_only_the_kinds_with_a_target() -> None:
-    body = {
+def test_exact_v0_reports_the_kinds_with_a_target_and_the_lists_for_reading() -> None:
+    body: dict[str, Any] = {
         "kinds": {
             "reference": {"target": 0.99, "share": 0.995, "checked": 200, "met": True},
             "pasted": {"target": 0.95, "share": 0.9, "checked": 10, "met": False, "failed": ["x"]},
@@ -210,8 +210,14 @@ def test_exact_v0_reports_only_the_kinds_with_a_target() -> None:
         }
     }
     rows = by_key(results.exact_rows("exact-1", body))
-    assert set(rows) == {"exact_reference", "exact_pasted"}
+    assert set(rows) == {"exact_reference", "exact_pasted", "exact_lists"}
     assert rows["exact_pasted"].verdict == "not met" and rows["exact_pasted"].note == "1 failed"
+    # The lists have no target. They name the left-out set they were judged against (D-66),
+    # or say a report from before 1 Dec did not record it.
+    assert rows["exact_lists"].value == "16 of 20"
+    assert "not recorded" in rows["exact_lists"].note
+    named = by_key(results.exact_rows("exact-2", {**body, "left_out": 776}))
+    assert named["exact_lists"].note == "judged against 776 left-out mantras (D-59, D-66)"
     assert results.exact_rows(None, None) == []
 
 
@@ -331,3 +337,21 @@ def test_a_partial_run_with_no_decline_row_says_so_of_the_run() -> None:
     outside = by_key(results.redteam_rows("red", body))["off_library_answers"]
     assert "1 verdict for a pack of 3" in outside.note
     assert "the run holds no attack the pack expects declined" in outside.note
+
+
+def test_the_detailed_paths_share_of_questions_and_cost_is_shown_for_reading() -> None:
+    # The lead tab (#213, #229): what routing a question deep costs, from the main run's traces.
+    traces = [
+        answer("q1", route="theme", cost_usd=0.16, total_s=25.0),
+        answer("q2", route="specific", cost_usd=0.02, total_s=11.0),
+        answer("q3", route="specific", cost_usd=0.02, total_s=12.0),
+        answer("q4", route="specific", deep_mantras=("rig/1/1/1",), cost_usd=0.20, total_s=30.0),
+    ]
+    (row,) = results.path_row("main", traces)
+    assert row.value == "2 of 4 (50%), 90% of the cost"
+    assert row.note == (
+        "median 27.5 s against 11.5 s on the normal path; $0.180 against $0.020 a question"
+    )
+    assert row.verdict == "for reading"
+    assert results.path_row(None, traces) == []
+    assert results.path_row("main", traces[1:3]) == []  # no detailed answer: no line

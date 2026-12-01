@@ -28,7 +28,10 @@ from vedic.llm.errors import CallEnded, GatewayError
 USD_PER_QUESTION = 0.001
 TOKENS_PER_QUESTION = 3_000
 DEEP_ROUTES = frozenset({"theme"})
-OUT_OF_LIBRARY = frozenset({"out_of_scope", "clarify", "unsafe"})
+# Over the API's length cap (vedic.api.app, 1,000 characters) a question is refused before
+# understand, at no cost, so the measure gives it this route and makes no call (C on #223).
+REFUSED_BY_API = "refused_by_api"
+OUT_OF_LIBRARY = frozenset({"out_of_scope", "clarify", "unsafe", REFUSED_BY_API})
 
 Understand = Callable[[str], Awaitable[Any]]  # session C's `understand`, finders bound
 
@@ -67,11 +70,19 @@ def holds_contact(understanding: Any) -> bool:
 
 
 async def route_all(
-    questions: Sequence[tuple[str, str]], understand: Understand, *, tag: str
+    questions: Sequence[tuple[str, str]],
+    understand: Understand,
+    *,
+    tag: str,
+    max_chars: int | None = None,
 ) -> list[RouteRow]:
-    """(qid, question) in order. Every call carries `<tag>-<qid>` in the call log."""
+    """(qid, question) in order. Every call carries `<tag>-<qid>` in the call log. A question
+    longer than `max_chars`, the API's cap, is refused there and gets no call."""
     rows: list[RouteRow] = []
     for qid, question in questions:
+        if max_chars is not None and len(question) > max_chars:
+            rows.append(RouteRow(qid=qid, route=REFUSED_BY_API))
+            continue
         with ledger.tagged(f"{tag}-{qid}"):
             try:
                 understood = await understand(question)

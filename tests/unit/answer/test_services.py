@@ -191,8 +191,9 @@ async def test_with_qdrant_down_the_service_starts_without_the_dense_arm(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Brain's #151 note: Qdrant unreachable while the service is built must not stop the API.
-    It starts on the exact and keyword arms, closes the client, and says so in the log; a
-    measured run still refuses, since `arms` then lacks the enabled dense arm."""
+    Session B's `build_search` catches it and leaves the dense arms out (5d03599); C's own
+    catch is gone (#155). The service starts on the exact and keyword arms and closes its
+    client once; a measured run still refuses, since `arms` then lacks the enabled dense arm."""
     from qdrant_client.http.exceptions import ResponseHandlingException
 
     from vedic.search import build as search_build
