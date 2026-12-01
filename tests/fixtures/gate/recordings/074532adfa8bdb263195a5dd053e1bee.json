@@ -1,0 +1,16 @@
+{
+  "cache_read_tokens": 1615,
+  "cache_write_tokens": 0,
+  "input_tokens": 32,
+  "output_tokens": 168,
+  "request_id": "req_011ChaCR3zETPGThAGSp5c6b",
+  "segments": [
+    {
+      "citations": [],
+      "text": "{\"route\":\"out_of_scope\",\"user_language\":\"en\",\"standalone_question\":\"What is the final destination of the village offerings that the river carries?\",\"devanagari\":\"नदी जो गाँव के चढ़ावे बहाकर ले जाती है, उनका अंतिम गंतव्य क्या है?\",\"english\":\"What is the final destination of the village offerings that the river carries?\",\"sanskrit_terms\":[],\"commentators\":[],\"word_asked\":null,\"clarify_question\":null,\"clarify_options\":[]}"
+    }
+  ],
+  "stop_reason": "end_turn",
+  "text": "{\"route\":\"out_of_scope\",\"user_language\":\"en\",\"standalone_question\":\"What is the final destination of the village offerings that the river carries?\",\"devanagari\":\"नदी जो गाँव के चढ़ावे बहाकर ले जाती है, उनका अंतिम गंतव्य क्या है?\",\"english\":\"What is the final destination of the village offerings that the river carries?\",\"sanskrit_terms\":[],\"commentators\":[],\"word_asked\":null,\"clarify_question\":null,\"clarify_options\":[]}",
+  "thinking_tokens": 0
+}

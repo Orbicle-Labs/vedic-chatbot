@@ -1,0 +1,27 @@
+{
+  "cache_read_tokens": 1278,
+  "cache_write_tokens": 0,
+  "input_tokens": 189,
+  "output_tokens": 76,
+  "request_id": null,
+  "segments": [
+    {
+      "citations": [],
+      "text": "According to An Invented Commentary on the Rivers, "
+    },
+    {
+      "citations": [
+        {
+          "cited_text": "According to this commentary the waters of the river remember every hymn sung on its bank, which is why a priest never sings the same verse twice beside it.",
+          "document_index": 0,
+          "end_block_index": 1,
+          "start_block_index": 0
+        }
+      ],
+      "text": "the waters of the river remember every hymn sung on its bank, which is why a priest never sings the same verse twice beside it."
+    }
+  ],
+  "stop_reason": "end_turn",
+  "text": "According to An Invented Commentary on the Rivers, the waters of the river remember every hymn sung on its bank, which is why a priest never sings the same verse twice beside it.",
+  "thinking_tokens": 0
+}

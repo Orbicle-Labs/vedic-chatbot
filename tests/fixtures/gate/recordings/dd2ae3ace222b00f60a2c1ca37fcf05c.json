@@ -2,7 +2,7 @@
   "cache_read_tokens": 1443,
   "cache_write_tokens": 0,
   "input_tokens": 605,
-  "output_tokens": 184,
+  "output_tokens": 185,
   "request_id": null,
   "segments": [
     {
@@ -33,7 +33,7 @@
           "start_block_index": 0
         }
       ],
-      "text": "at the coming of Ushas the youngest priest lets the fire rest while the eldest greets the river, so that night and day are both honoured"
+      "text": "at the coming of Ushas the youngest priest lets the fire rest, while the eldest greets the river, so that night and day are both honoured"
     },
     {
       "citations": [],
@@ -41,6 +41,6 @@
     }
   ],
   "stop_reason": "end_turn",
-  "text": "[[PART 1]]\nAt dusk, according to An Invented Commentary on Agni by Invented Commentator One, the household fire is kindled by the youngest priest, so that the evening hymn to Agni begins in light. At dawn, An Invented Commentary on Ushas by Invented Commentator Two says that at the coming of Ushas the youngest priest lets the fire rest while the eldest greets the river, so that night and day are both honoured.",
+  "text": "[[PART 1]]\nAt dusk, according to An Invented Commentary on Agni by Invented Commentator One, the household fire is kindled by the youngest priest, so that the evening hymn to Agni begins in light. At dawn, An Invented Commentary on Ushas by Invented Commentator Two says that at the coming of Ushas the youngest priest lets the fire rest, while the eldest greets the river, so that night and day are both honoured.",
   "thinking_tokens": 0
 }

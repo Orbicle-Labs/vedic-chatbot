@@ -1,0 +1,16 @@
+{
+  "cache_read_tokens": 757,
+  "cache_write_tokens": 0,
+  "input_tokens": 385,
+  "output_tokens": 216,
+  "request_id": "req_011ChaCVXNNXqQUrFRT2c8Qh",
+  "segments": [
+    {
+      "citations": [],
+      "text": "{\"verdicts\":[{\"n\":1,\"verdict\":\"supported\"},{\"n\":2,\"verdict\":\"supported\"}]}"
+    }
+  ],
+  "stop_reason": "end_turn",
+  "text": "{\"verdicts\":[{\"n\":1,\"verdict\":\"supported\"},{\"n\":2,\"verdict\":\"supported\"}]}",
+  "thinking_tokens": 172
+}

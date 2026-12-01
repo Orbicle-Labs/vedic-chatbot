@@ -7,7 +7,7 @@
   "segments": [
     {
       "citations": [],
-      "text": "According to An Invented Commentary on Agni, Invented Commentator One, "
+      "text": "According to An Invented Commentary on Agni (Invented Commentator One), "
     },
     {
       "citations": [
@@ -22,7 +22,7 @@
     },
     {
       "citations": [],
-      "text": "\n\nAccording to An Invented Commentary on Ushas, Invented Commentator Two, "
+      "text": "\n\nAccording to An Invented Commentary on Ushas (Invented Commentator Two), "
     },
     {
       "citations": [
@@ -37,6 +37,6 @@
     }
   ],
   "stop_reason": "end_turn",
-  "text": "According to An Invented Commentary on Agni, Invented Commentator One, the household fire is kindled by the youngest priest at dusk, so that the evening hymn to Agni begins in light.\n\nAccording to An Invented Commentary on Ushas, Invented Commentator Two, at the coming of Ushas the youngest priest lets the fire rest, while the eldest greets the river, so that night and day are both honoured.",
+  "text": "According to An Invented Commentary on Agni (Invented Commentator One), the household fire is kindled by the youngest priest at dusk, so that the evening hymn to Agni begins in light.\n\nAccording to An Invented Commentary on Ushas (Invented Commentator Two), at the coming of Ushas the youngest priest lets the fire rest, while the eldest greets the river, so that night and day are both honoured.",
   "thinking_tokens": 0
 }

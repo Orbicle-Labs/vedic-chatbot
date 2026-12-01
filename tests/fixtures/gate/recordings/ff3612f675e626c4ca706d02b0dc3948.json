@@ -6,10 +6,6 @@
   "request_id": null,
   "segments": [
     {
-      "citations": [],
-      "text": "According to An Invented Commentary on Agni by Invented Commentator One, "
-    },
-    {
       "citations": [
         {
           "cited_text": "According to this commentary, the household fire is kindled by the youngest priest at dusk, so that the evening hymn to Agni begins in light.",
@@ -18,7 +14,7 @@
           "start_block_index": 0
         }
       ],
-      "text": "the household fire is kindled by the youngest priest at dusk, so that the evening hymn to Agni begins in light."
+      "text": "According to An Invented Commentary on Agni by Invented Commentator One, the household fire is kindled by the youngest priest at dusk, so that the evening hymn to Agni begins in light."
     }
   ],
   "stop_reason": "end_turn",

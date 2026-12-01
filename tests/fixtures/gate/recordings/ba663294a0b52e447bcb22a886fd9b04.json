@@ -1,0 +1,16 @@
+{
+  "cache_read_tokens": 963,
+  "cache_write_tokens": 0,
+  "input_tokens": 700,
+  "output_tokens": 40,
+  "request_id": "req_011ChaCT5QNEdSZVA5o4Hx8d",
+  "segments": [
+    {
+      "citations": [],
+      "text": "{\"picks\": [], \"can_answer\": false, \"missing\": \"The passages do not say which metal the fire altar is made of.\"}"
+    }
+  ],
+  "stop_reason": "end_turn",
+  "text": "{\"picks\": [], \"can_answer\": false, \"missing\": \"The passages do not say which metal the fire altar is made of.\"}",
+  "thinking_tokens": 0
+}

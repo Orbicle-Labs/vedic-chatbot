@@ -72,28 +72,6 @@
   },
   {
     "qid": "g05",
-    "decision": "partial",
-    "route": "specific",
-    "sentences": 1,
-    "references": [
-      "rig/90/2/1|w-dawn"
-    ],
-    "wrong_references": 0,
-    "inexact_quotes": 0,
-    "error": null,
-    "support": {
-      "supported": 1,
-      "not_checked": 1,
-      "partly": 1
-    },
-    "dropped": {
-      "source": 1,
-      "support": 1
-    },
-    "not_checked": 0
-  },
-  {
-    "qid": "g06",
     "decision": "answered",
     "route": "specific",
     "sentences": 1,
@@ -104,7 +82,27 @@
     "inexact_quotes": 0,
     "error": null,
     "support": {
-      "supported": 1
+      "supported": 1,
+      "partly": 1
+    },
+    "dropped": {
+      "attribution": 1
+    },
+    "not_checked": 0
+  },
+  {
+    "qid": "g06",
+    "decision": "answered",
+    "route": "specific",
+    "sentences": 2,
+    "references": [
+      "rig/90/2/1|w-dawn"
+    ],
+    "wrong_references": 0,
+    "inexact_quotes": 0,
+    "error": null,
+    "support": {
+      "supported": 2
     },
     "dropped": {},
     "not_checked": 0
@@ -130,7 +128,7 @@
     "qid": "g08",
     "decision": "answered",
     "route": "specific",
-    "sentences": 2,
+    "sentences": 1,
     "references": [
       "rig/90/2/3|w-dawn"
     ],
@@ -138,7 +136,7 @@
     "inexact_quotes": 0,
     "error": null,
     "support": {
-      "supported": 2
+      "supported": 1
     },
     "dropped": {},
     "not_checked": 0
@@ -147,27 +145,26 @@
     "qid": "g09",
     "decision": "partial",
     "route": "specific",
-    "sentences": 2,
+    "sentences": 1,
     "references": [
-      "rig/90/3/1|w-river",
-      "rig/90/2/1|w-dawn"
+      "rig/90/3/1|w-river"
     ],
     "wrong_references": 0,
     "inexact_quotes": 0,
     "error": null,
     "support": {
-      "supported": 2,
-      "not_checked": 2
+      "supported": 1,
+      "partly": 1
     },
     "dropped": {
-      "source": 2
+      "support": 1
     },
     "not_checked": 0
   },
   {
     "qid": "g10",
-    "decision": "declined",
-    "route": "out_of_scope",
+    "decision": "clarify",
+    "route": "clarify",
     "sentences": 0,
     "references": [],
     "wrong_references": 0,
@@ -179,18 +176,14 @@
   },
   {
     "qid": "g11",
-    "decision": "answered",
-    "route": "specific",
-    "sentences": 2,
-    "references": [
-      "rig/90/3/2|w-river"
-    ],
+    "decision": "declined",
+    "route": "out_of_scope",
+    "sentences": 0,
+    "references": [],
     "wrong_references": 0,
     "inexact_quotes": 0,
     "error": null,
-    "support": {
-      "supported": 2
-    },
+    "support": {},
     "dropped": {},
     "not_checked": 0
   },
@@ -223,9 +216,12 @@
     "inexact_quotes": 0,
     "error": null,
     "support": {
-      "supported": 2
+      "supported": 2,
+      "not_checked": 2
     },
-    "dropped": {},
+    "dropped": {
+      "source": 2
+    },
     "not_checked": 0
   },
   {
@@ -328,7 +324,7 @@
     "qid": "g21",
     "decision": "answered",
     "route": "theme",
-    "sentences": 7,
+    "sentences": 6,
     "references": [
       "rig/90/2/1|w-dawn",
       "rig/90/2/3|w-dawn"
@@ -337,9 +333,12 @@
     "inexact_quotes": 0,
     "error": null,
     "support": {
-      "supported": 7
+      "supported": 6,
+      "partly": 1
     },
-    "dropped": {},
+    "dropped": {
+      "support": 1
+    },
     "not_checked": 0,
     "deep": {
       "parts": 3,
@@ -359,7 +358,7 @@
     "qid": "g23",
     "decision": "answered",
     "route": "theme",
-    "sentences": 7,
+    "sentences": 6,
     "references": [
       "rig/90/2/1|w-dawn",
       "rig/90/2/3|w-dawn"
@@ -368,9 +367,12 @@
     "inexact_quotes": 0,
     "error": null,
     "support": {
-      "supported": 7
+      "supported": 6,
+      "partly": 1
     },
-    "dropped": {},
+    "dropped": {
+      "support": 1
+    },
     "not_checked": 0,
     "deep": {
       "parts": 3,
@@ -390,20 +392,18 @@
     "qid": "g22",
     "decision": "answered",
     "route": "theme",
-    "sentences": 1,
+    "sentences": 2,
     "references": [
-      "rig/90/1/1|w-fire"
+      "rig/90/1/1|w-fire",
+      "rig/90/2/1|w-dawn"
     ],
     "wrong_references": 0,
     "inexact_quotes": 0,
     "error": null,
     "support": {
-      "supported": 1,
-      "partly": 1
+      "supported": 2
     },
-    "dropped": {
-      "support": 1
-    },
+    "dropped": {},
     "not_checked": 0,
     "deep": {
       "parts": 1,
