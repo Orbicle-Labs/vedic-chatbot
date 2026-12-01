@@ -158,7 +158,8 @@ Write each paid command alone on its line, with its ceiling once. In a phase, th
 - **A judge needs twice its estimate free under the daily cap.** Until the results are fetched, the gateway holds a batch's worst case at full price, not at the batch's half price (rule 4). The judge prints that sum, such as "The daily cap must have room for $6.60". If the day's spend leaves less, the gateway refuses the batch: run it after 00:00 UTC.
 
 **Measuring a setting before it goes into the config (#215, #219, #222):**
-- `--role-limit role=N` on `vedic eval run` gives a role another output limit for that run only, such as `write_normal=1800`. Repeat it for more roles. `config/models.yaml` stays as it is.
+- `--role-limit role=N` on `vedic eval run` and `vedic eval redteam` gives a role another output limit for that run only, such as `write_normal=1800`. Repeat it for more roles. `config/models.yaml` stays as it is.
+  - `vedic eval redteam --qid <id>` (repeatable) asks only those attacks. With `--role-limit`, a change that acts only on a few attacks can be measured on them alone, for cents.
   - It refuses a role the file does not name, a batch-only role, and a limit outside 1 to 32,000.
   - The estimate adds the most the higher limit can cost per question.
 - `--understand-prompt N` on `vedic eval run` and `vedic eval redteam` sends `prompts/understand/vN.md` in place of session C's, for that run only. It refuses a version with no file. The API never sends another one.
