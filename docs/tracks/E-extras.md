@@ -355,6 +355,11 @@ C and D, beside the lead's tab named Brain.
   - **A marker can show in a deep part heading** (the fallback, or a planner's sub-question) **and in clarify's question and options.** Sentences are unlikely. Fixed texts have no place for the question.
   - **The committee's screens show the stored, redacted question.** The page needs no change.
   - **The report note is a second visitor intake.** It is free text up to 500 characters, stored by D in `ops.feedback` and shown on the review screen. Told to C and D; the scope is theirs and the lead's.
+- 1 Dec, **#230 (landing 42, D-67), read up to 4af1d4d:** OK to merge, and the page needs no change (comment 7308799588). X's answer on #229 holds against the saved code.
+  - **The page sends no earlier turns.** The API stores each turn already redacted and redacts again on read, which changes nothing. That corrects the REVIEW's "sent back as typed".
+  - **The note is redacted at `/v1/report` before it is stored.**
+  - **References and tapped related mantras are never touched by the phone rule.**
+  - **Telling a visitor that a detail was removed is for the lead.** If wanted, the API would send one flag on `done` and the page would add one line. The page must not run the rule itself.
 
 #### Decided without the lead
 
