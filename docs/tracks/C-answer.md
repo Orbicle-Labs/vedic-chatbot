@@ -1076,3 +1076,7 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - L and X: logs only, and they match #245.
   - The sync brought only B's data test, the same as on `main`.
   - Merged as 5f0c700 (04:36 IST).
+- 2 Dec, **the bus cleared of settled items for C.**
+  - `to-c` is off 22 issues: 19 old MERGED notices, all long on `main` and in `answer`, and #60, #96 and #111, whose questions were answered days ago. #96 had no comment, so it got one (7328862744).
+  - C closed 5 of its own questions, each answered with the result on `main` (#88, #129, #144, #156), or handed on to the lead on #137 (#136).
+  - No open issue carries `to-c` now.
