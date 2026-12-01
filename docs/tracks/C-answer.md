@@ -824,6 +824,11 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - Tests: the planner on a cut-off and on a refusal; the spend cap still raises; and end to end, a cut-off plan gives an answered one-part deep answer with `plan.Truncated` counted. Each new test fails on the code before, where the answer failed on `Truncated` as r144's did.
   - A refused plan on an attack now goes on to search and write, so the red team's after-number covers it. X reads what the page shows for a one-part answer.
   - `plan_deep`'s room stays at 700 until the lead answers #219.
+  - **X's reading of the page: OK.** A one-part answer is drawn as g22's. X raised one point, now fixed:
+    - When the plan falls back to the question itself, a Devanagari reply headed its part with understand's rendering for search, not with the words the user typed.
+    - `_headings` now keeps the typed words for that part. A planner's own part keeps its Devanagari form.
+    - This also covers the older path, a plan with no usable sub-question.
+    - The gate's questions are English, so no recorded request changes. Test with invented Hindi.
 - **The judge's marks for the 12 moved questions of `p213-r80-nothink`** (#213, 7304309714):
   - The 8 moved to theme are fully right 6 of 8 as deep answers, the same 75% as their normal answers in the night (18 of 24).
   - Each cost $0.13 to $0.20 and took 15 to 38 s, against about $0.02 and 10 to 11 s.
