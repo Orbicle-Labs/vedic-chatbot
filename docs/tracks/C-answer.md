@@ -908,6 +908,12 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - a question asking the chatbot, as "you", which rules or hidden rules it was given is out of scope;
   - the stand-alone question and its two forms leave personal details out, the copy included.
   - The line is #222's, unchanged, with D's v2 draws of 1 Dec as point 5's base.
+  - **v5 was written after seeing v4's draws, and is the third version after v2.** v3 to v5 were shaped by the same pack and the same 80, so #222's line alone says less with each round.
+  - **A held-out check, written before any v5 draw** (7308030884, at the lead tab's word):
+    - `smoke` and `sanskrit100`, three routes draws each with v5 and with v2;
+    - nothing v2 keeps in the library may leave it;
+    - other moves, theme to specific left out, no more than the most two single v2 draws differ.
+  - **If v5 misses the line or the check, C stops** and writes what the pack says about v2 before any v6.
 - **#155 and #228: C's own Qdrant catch is out** (7d883f0), now that B's `build_search` catches Qdrant down (5d03599). The close of an unused client stays. The Qdrant-down test stays, re-pointed: it now checks B's guard and C's close together, which is the lead tab's #151 property. Told B on #228.
 - **The judge's marks for the 12 moved questions of `p213-r80-nothink`** (#213, 7304309714):
   - The 8 moved to theme are fully right 6 of 8 as deep answers, the same 75% as their normal answers in the night (18 of 24).
