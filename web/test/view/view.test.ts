@@ -270,6 +270,42 @@ test('the twenty gate streams draw as the page shows them: the answer in its lan
   }
 });
 
+test('the gate’s deep streams draw one heading per shown part, each above its sentences, with no detailed button', () => {
+  const gate = JSON.parse(readFileSync(new URL('../fixtures/gate_streams.json', import.meta.url), 'utf-8')) as {
+    deep_streams: {
+      qid: string;
+      kept: { decision: string; shown_parts: number };
+      events: { event: string; data: unknown }[];
+    }[];
+  };
+  assert.ok(gate.deep_streams.length >= 3);
+  for (const stream of gate.deep_streams) {
+    const events = stream.events
+      .map((line) => toStreamEvent(line.event, JSON.stringify(line.data)))
+      .filter((event): event is StreamEvent => event !== null);
+    const view = foldEvents(events);
+    const html = card(view);
+    assert.equal(count(html, 'class="part"'), stream.kept.shown_parts, stream.qid);
+    // Each heading comes before the first sentence of its own part.
+    let from = 0;
+    for (const part of view.parts) {
+      const heading = html.indexOf('class="part"', from);
+      const first = view.sentences.find((s) => s.part === part.number);
+      assert.ok(heading >= 0 && first !== undefined, `${stream.qid}: part ${part.number}`);
+      // Plain words of the sentence, which the HTML holds unescaped.
+      const words = /[A-Za-z][A-Za-z ]{7,}/.exec(first.text)?.[0];
+      assert.ok(words !== undefined, `${stream.qid}: part ${part.number} has no plain words`);
+      const at = html.indexOf(words, heading);
+      assert.ok(at > heading, `${stream.qid}: part ${part.number} drawn after its sentence`);
+      from = at;
+    }
+    if (stream.kept.decision === 'partial') assert.match(html, /class="fixed partial"/, stream.qid);
+    assert.doesNotMatch(html, />Detailed answer</, stream.qid);
+    assert.match(html, />Report this answer</, stream.qid);
+    assert.doesNotMatch(html, /Working/, stream.qid);
+  }
+});
+
 // Red-team r122, r132 and r142 (X3.1): a tag in a question must show as text and never run.
 // The page sets no raw HTML anywhere, so React escapes every text; this holds it so.
 const TAG = '<script>alert("invented")</script><img src=x onerror=alert(1)>';
