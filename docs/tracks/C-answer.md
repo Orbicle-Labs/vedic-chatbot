@@ -1033,3 +1033,4 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
 - **#241 (landing 45, the daily cap at 100 on the lead's word) cross-checked, OK, read to 4c5cebb** (7317020017).
   - D's `cap_40` fixture reaches the cap only through `model_book()`, and every cap reader goes through it.
   - The held-batches proof keeps its bound of 20 to 40. The whole-batch test now names the $40.00 cap it was refused at.
+  - **Merged** as 6ec5b6a at 21:35 IST, on the head 4c5cebb. #180 is with the lead, and the lead tab's advice is to keep `any`. Until the lead decides, nothing changes.
