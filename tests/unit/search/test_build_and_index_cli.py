@@ -7,6 +7,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+import structlog.testing
 from typer.testing import CliRunner
 
 import vedic.search.build as build
@@ -193,3 +194,23 @@ def test_a_disabled_arm_is_wired_but_not_listed(
     settings = build.RetrieverSettings.from_pipeline(config)
     monkeypatch.setattr(build.RetrieverSettings, "from_pipeline", lambda: settings)
     assert asyncio.run(build.build_search("full")).arms == ("exact_mantra", "kw_passage")
+
+
+def test_the_service_starts_without_the_dense_arms_when_qdrant_is_down(
+    fake_library: Path,
+) -> None:
+    """#152 and #155: Qdrant unreachable at build time leaves both dense arms out, the build
+    still returns, and one `dense_unavailable` line per collection names the error's class."""
+
+    class DownQdrant:
+        async def collection_exists(self, name: str) -> bool:
+            raise ConnectionError("invented: Qdrant is down")
+
+    runner.invoke(cli.app, ["keyword", "--scope", "full"])
+    with structlog.testing.capture_logs() as logs:
+        service = asyncio.run(build.build_search("full", qdrant=DownQdrant(), dense=True))  # type: ignore[arg-type]
+    assert service.arms == ("exact_mantra", "kw_passage", "kw_roman")
+    down = [entry for entry in logs if entry["event"] == "dense_unavailable"]
+    assert [entry["collection"] for entry in down] == ["passages_full", "translations_full"]
+    assert {entry["error"] for entry in down} == {"ConnectionError"}
+    assert all("invented" not in str(entry) for entry in down)  # the class, never the text
