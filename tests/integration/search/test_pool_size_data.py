@@ -226,6 +226,12 @@ def test_the_expected_record_in_the_pool_at_20_to_120_passages_with_the_dense_ar
 
     async def run() -> dict[str, Any]:
         client = AsyncQdrantClient(url=get_settings().qdrant_url)
+        try:
+            return await measure(client)
+        finally:
+            await client.close()  # on a skip or a failed embedding call too (A on #233)
+
+    async def measure(client: AsyncQdrantClient) -> dict[str, Any]:
         alias = dense_alias("mini")
         if not await client.collection_exists(alias):
             pytest.skip(f"no {alias} collection: run uv run vedic index load --scope mini")
@@ -266,7 +272,6 @@ def test_the_expected_record_in_the_pool_at_20_to_120_passages_with_the_dense_ar
                 )
                 for size in SIZES
             }
-        await client.close()
         return {"arms": [arm.name for arm in arms], "record_in_pool": found}
 
     measured = asyncio.run(run())
