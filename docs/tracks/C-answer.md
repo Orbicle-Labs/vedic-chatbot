@@ -793,6 +793,25 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - Rows that should decline and reached the selector were declined by it: r098, r108, r118 and r128. The writer declined r138 and r148.
     - One row to be answered (r049) was declined by it, while its Roman-Hindi twin r059 was answered.
     - The 30 off-library rows all stop at understand, so they do not test it. `decline` stays the default.
+- **The routes of `p213-r80-nothink` (understand without thinking) read for the lead tab:** 12 of 80 moved against `p174-r80-v1`.
+  - **The noise is small.** The night's three runs made fresh paid understand calls with the same request, and only 1 or 2 routes of 80 moved between them (q1026, q1071). 78 were stable in all three.
+  - **11 of the 12 moves are on questions that were stable all night,** so the switch itself moves routes:
+    - specific to theme: q1008, q1018, q1021, q1028, q1031, q1034, q1043 and q1079;
+    - theme to specific: q1013 and q1078, and q1026, which already wobbled;
+    - specific to compare: q1076.
+  - **The off switch changes only the request's thinking field;** no temperature is sent either way. So the model routes differently once thinking is off, even on calls that never thought.
+  - **This corrects my reading of g10 and g11 on #216.** "No call thought, so the switch cannot be the cause" was wrong. The switch is a likely cause, beside v2's wording.
+  - **By v2's own definitions:**
+    - 3 moves are right: q1013, q1026 and q1078 now go to specific. Each asks about one passage's statement.
+    - 6 are wrong: q1008, q1028, q1031, q1043 and q1079 ask about one statement, a likeness or a list but went to theme; q1076 asks about a likeness inside a mantra but went to compare.
+    - q1018, q1021 and q1034 are borderline.
+  - **v3 gets two more lines (still not wired):**
+    - a question about one statement, a likeness it draws or a list it gives is specific even when its subject is large, and theme is only for what the Vedas as a whole teach, or what needs many mantras;
+    - a likeness drawn inside a mantra is not compare.
+  - The cost of the tilt: a deep answer costs about $0.17 and 23 s, a normal one about $0.016 and 9 s. The judge's marks for the moved questions come with D's judging.
+  - **C's reading for #213: B.** The new routes are mostly wrong, so take the switch back and give `understand` room to think: 1200 tokens. The red team's cut-offs thought 328 to 582 tokens, and the text never passed 403.
+    - v3's lines then fix the night's own misses (q1013, q1078) against the baseline that was measured.
+    - For the same reason, `plan_deep` (#219) gets more room, not the switch. The 300 plans measured had thinking available.
 - **C4.2, the misses that repeat in all three judged runs** (D's misses command on `p174-r80-v2` and `p180-r80-missing`, at no cost; IDs only):
   - **At B's stages:** search q1005, q1016, q1050 and q1055; selector q1032 and q1077.
   - **At C's stages:** q1021 (support check, and the writer names a gap each time), q1023 (code route, for a person), q1024 (decline rule) and q1048 (deep path: the expected record was never read).
