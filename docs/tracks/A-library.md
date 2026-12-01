@@ -270,6 +270,17 @@ named B.
   - **The 10 cards that fail `points_ok`** have one failing point each: 10 of 1,447 points (0.7 %). None is out of range: each names a passage of its own mantra, and the quote is a near miss in that passage, with a word or two changed or dropped. `exact_points` already leaves them out, and no prompt change is needed.
   - **The 5 unknown topics** are real IDs written without the leading zero (`t66` for `t066`). `card_row` now reads a short ID through `topic_id` before checking it against the list. The new reader `listed_topics` does the same for cards stored earlier. So the pilot's 5 cards need no new call, and 190 of 200 pass both checks. Anything else the model writes stays unknown.
   - With this, A2.4's "done when" holds for every point and topic that search reads. #140 is closed. A2.4 waits on the lead's reading of 20 cards and the choice of the next run (#139).
+- **The reader for search (2 Dec, 602636b), at B's request for B2.1 and B2.2:**
+  - Nothing yet carried sets or cards to search. `kb.qa_sets` had no loader, and there is no `kb.cards`.
+  - B builds its indexes once, offline, so a reader is all it needs. `vedic.knowledge.for_search` gives `sets_for_search(scope)` and `cards_for_search(scope)` as frozen rows.
+  - What comes out:
+    - only sets whose quote and terms pass;
+    - a card's exact points, and its topics in the list, named from the card's own list;
+    - only the newest key of each passage or mantra in done.jsonl;
+    - only passages still searched in the scope.
+  - A card now records its topic list. The pilot's 200 are read as `v1-draft`.
+  - The tables (b) stay A's to do later, behind the same interface.
+  - Postgres and Qdrant were down on this laptop, so the real-data count waits for B's `poe up`.
 
 ### Decided without the lead
 
