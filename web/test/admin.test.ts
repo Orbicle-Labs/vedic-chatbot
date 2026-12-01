@@ -226,6 +226,20 @@ test('a code the API sends is shown by its name, and an unknown code as it came'
   assert.equal(code('wrong', 'hi'), 'गलत');
   assert.equal(code('declined', 'en'), 'declined');
   assert.equal(code('something_new', 'hi'), 'something_new');
+  assert.equal(code('writer_cut_off'), 'cut off while writing', 'D 455ab95');
+  assert.equal(code('writer_cut_off', 'hi'), 'लिखते समय कट गया');
+});
+
+test('the fake numbers keep a cut-off writer out of the declines, as the API does', () => {
+  const numbers = fakeNumbers(14);
+  const count = (decision: string) => numbers.decisions.find((r) => r.decision === decision)?.count;
+  assert.ok((count('writer_cut_off') ?? 0) > 0);
+  assert.equal(count('declined'), numbers.per_day.reduce((s, d) => s + d.declined, 0));
+  assert.equal(
+    (count('writer_cut_off') ?? 0) + (count('other') ?? 0),
+    numbers.per_day.reduce((s, d) => s + d.other, 0),
+    'a cut-off is one of the day’s "other"',
+  );
 });
 
 test('the chart’s keys: the arrows move one day, Home and End jump, any other key is left alone', () => {

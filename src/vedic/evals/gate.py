@@ -13,13 +13,26 @@ and their references, and the code's checks (every citation from the pool, every
 for word). A change to the pipeline's code that changes an outcome fails it. A change to a
 prompt changes the requests, so their recordings are missing: record again, which costs about
 half a US dollar, and look at the new outcomes before keeping them.
+
+Two deep cases (#207) run C's deep path, which the twenty never reach: a theme question, and a
+specific one sent by the page's "detailed answer" button. They have their own services, with an
+invented library and the gate's own deep settings, so the twenty's requests stay as recorded. A
+new case is recorded on its own (the gate command's --record --only <qid>), which adds its
+recordings and its outcome and changes nothing kept, and it joins the gate once its outcome is
+kept.
 """
 
 from __future__ import annotations
 
+import asyncio
 import json
+import os
 import re
-from collections.abc import AsyncIterator, Sequence
+import shutil
+import tempfile
+from collections.abc import AsyncIterator, Iterator, Sequence
+from contextlib import contextmanager
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -106,6 +119,24 @@ QUESTIONS = (
 )
 
 
+# (qid, question, detailed). The deep cases, run with deep_services(): a theme question over the
+# three works, and a specific question sent down the deep path by the page's "detailed answer"
+# button (X1.3). The button sits under the plain answer, and the API passes the session's earlier
+# turns, so a detailed case is asked plainly first and then again, detailed, with that answer as
+# its earlier turn (X on #210). New wording: a request that repeats one of the twenty's would
+# share its key, and recording the case would replace that question's recording.
+DEEP_QUESTIONS = (
+    ("g21", "Give an overview of what these commentaries teach about the household fire, the "
+            "dawn and the river.", False),
+    ("g22", "What does the youngest priest do with the fire at dusk and at dawn?", True),
+)  # fmt: skip
+
+# The no-time twins (C on #210): a deep case's question again, with no time left for the gap
+# round, the branch the service takes when its first round is slow. The time limit enters no
+# request, so a twin replays from its case's recordings, also while that case is recorded, and
+# is never recorded itself. It is kept and checked with its case. case -> twin.
+NO_TIME = {"g21": "g23"}
+
 _WORD = re.compile(r"[a-z]+")
 _STOP = frozenset(
     [
@@ -114,6 +145,31 @@ _STOP = frozenset(
         "from", "for", "as", "invented", "teaching", "commentary", "commentaries", "say", "says",
     ]
 )  # fmt: skip
+
+
+class DeepOutcome(BaseModel):
+    """What the gate keeps of a deep answer: its parts, planned and shown, the mantras it read,
+    whether the gap round ran, whether a gap was reported (C's fac1f1b), who checked it, and
+    the understand step's own route."""
+
+    model_config = ConfigDict(frozen=True)
+
+    parts: int
+    # The parts shown with a sentence. Fewer than planned with no gap round and no gap reported
+    # is the branch the gate's 600 s never takes in the service (C on #210).
+    shown_parts: int
+    mantras: tuple[str, ...]
+    gap_round: bool
+    gap_reported: bool
+    # opus, or haiku when the Opus check failed: in a replay a missing Opus reply falls back to
+    # Haiku without a sound, so the kept "opus" fails the gate instead (C on #210)
+    deep_check: str | None
+    # The route the understand step gave, before the detailed button's switch to theme. The
+    # record keeps the route after it, so only this shows the switch ran (X and C on #210).
+    understood_route: str | None
+    # For a detailed case: whether the plain answer before it gets the button on the page
+    # (canAskDetailed in web/src/stream/answer.ts), so the press is one a visitor can make.
+    button: bool | None = None
 
 
 class Outcome(BaseModel):
@@ -135,6 +191,9 @@ class Outcome(BaseModel):
     support: dict[str, int] = {}
     dropped: dict[str, int] = {}
     not_checked: int = 0
+    # The deep path's, for a deep case only. A row without it is written without the key, so
+    # the twenty's kept rows stay as they were.
+    deep: DeepOutcome | None = None
 
 
 def _words(text: str) -> set[str]:
@@ -189,59 +248,251 @@ def works(ids: Sequence[str]) -> dict[str, Any]:
     }
 
 
+class InventedLibrary:
+    """Session C's `Library` over the invented passages, for the deep cases: a mantra's
+    commentaries in work, record and passage order, as session A's library gives them."""
+
+    def __init__(self) -> None:
+        self._passages = passages()
+
+    def passages_of(self, mantra_ids: Sequence[str]) -> list[Any]:
+        wanted = set(mantra_ids)
+        found = [p for p in self._passages if p.mantra_id in wanted]
+        return sorted(found, key=lambda p: (p.work_id, p.record_id, p.passage_id))
+
+    def works_of(self, mantra_id: str) -> list[Any]:
+        ids = sorted({p.work_id for p in self._passages if p.mantra_id == mantra_id})
+        return list(works(ids).values())
+
+
 def services() -> Any:
+    """Session B's selector over the invented retriever. `find_references` stays at
+    `no_references`, so the gate cannot see a change to the D-54 drop of a sentence that names
+    a mantra it does not cite; on invented mantras the live finder would find none either."""
     from vedic.answer.pipeline import Services
     from vedic.search.select import HaikuSelector
 
     return Services(retriever=InventedRetriever(), selector=HaikuSelector(), works=works)
 
 
-async def _events(question: str, request_id: str, svc: Any) -> AsyncIterator[Any]:
+def deep_settings() -> Any:
+    """The gate's own deep settings, not config/pipeline.yaml's, which the service keeps.
+
+    time_limit_s: the deep path runs its gap round only while half its time is left (40 s in
+    the service). A replay takes milliseconds, so it would always run that round when a part
+    has nothing to show, while the recording, at 20 s or more, may have skipped it: the replay
+    would then ask for a reply that was never recorded. At 600 s the recording and every
+    replay take the same branch.
+
+    max_mantras: 2 of the nine invented mantras, so that a question in three parts likely
+    leaves one to the gap round, the second round of C's aba0999 and fac1f1b."""
+    from vedic.answer.collect import DeepSettings
+
+    return DeepSettings(max_mantras=2, time_limit_s=600.0)
+
+
+def deep_services(*, no_time: bool = False) -> Any:
+    """The twenty's services with a library and the deep path, for the deep cases only. With
+    a library the twenty's writer would also read the D-56 families and g13 would go deep, so
+    their requests, recordings and outcomes would all change. `no_time`: for a twin, no time
+    left for the gap round."""
+    settings = deep_settings()
+    if no_time:
+        settings = settings.model_copy(update={"time_limit_s": 0.0})
+    return replace(services(), library=InventedLibrary(), deep=settings)
+
+
+async def _events(
+    question: str,
+    request_id: str,
+    svc: Any,
+    *,
+    detailed: bool = False,
+    earlier: Sequence[Any] = (),
+) -> AsyncIterator[Any]:
     from vedic.answer.pipeline import answer_question
 
-    async for event in answer_question(question, request_id=request_id, services=svc):
+    async for event in answer_question(
+        question, request_id=request_id, services=svc, earlier=earlier, detailed=detailed
+    ):
         yield event
 
 
-async def run_gate(questions: Sequence[tuple[str, str]] = QUESTIONS) -> list[Outcome]:
-    """Every question once, in order, with the gateway in its current mode."""
-    svc = services()
-    out: list[Outcome] = []
-    for qid, question in questions:
-        shown = wrong = inexact = unchecked = 0
-        record: Any = None
-        async for event in _events(question, f"gate-{qid}", svc):
+@contextmanager
+def _watch_routes(into: list[str]) -> Iterator[None]:
+    """Note the route of each understand step while it lasts, as the understand step gave it.
+    It only watches: the pipeline gets the understand step's result unchanged."""
+    from vedic.answer import pipeline
+
+    step = "understand"  # the name the pipeline calls the step by
+    real = vars(pipeline)[step]
+
+    async def watched(*args: Any, **kwargs: Any) -> Any:
+        understood = await real(*args, **kwargs)
+        into.append(str(understood.understanding.route))
+        return understood
+
+    setattr(pipeline, step, watched)
+    try:
+        yield
+    finally:
+        setattr(pipeline, step, real)
+
+
+async def _plain_turn(qid: str, question: str, svc: Any) -> tuple[tuple[Any, ...], bool]:
+    """The plain answer a detailed-answer button sits under: the earlier turns the API then
+    passes, and whether the page offers the button under it.
+
+    The API keeps the turn at `done` (api/app.py): the fixed text, or the shown sentences
+    joined, a question back counting as shown; after an error it keeps none. The page offers
+    the button only under a finished answer, answered or partial, with sentences and no parts,
+    list or passages (canAskDetailed, X on #210)."""
+    from vedic.answer.understand import Turn
+
+    shown: list[str] = []
+    sentences = parts = others = 0
+    turns: tuple[Any, ...] = ()
+    decision = None
+    async for event in _events(question, f"gate-{qid}-plain", svc):
+        if event.kind == "sentence" and event.sentence is not None:
+            shown.append(event.sentence.text)
+            sentences += 1
+        elif event.kind == "clarify" and event.clarify is not None:
+            shown.append(event.clarify.question)
+        elif event.kind == "part":
+            parts += 1
+        elif event.kind in ("list", "passages"):
+            others += 1
+        elif event.kind == "done":
+            turns = (Turn(question=question, answer=event.fixed_text or " ".join(shown)),)
+            decision = str(event.decision) if event.decision is not None else None
+    button = (
+        bool(turns)
+        and decision in ("answered", "partial")
+        and sentences > 0
+        and not parts
+        and not others
+    )
+    return turns, button
+
+
+async def _outcome(
+    qid: str,
+    question: str,
+    svc: Any,
+    *,
+    detailed: bool = False,
+    earlier: Sequence[Any] = (),
+    button: bool | None = None,
+) -> Outcome:
+    shown = wrong = inexact = unchecked = 0
+    gap_round = False
+    shown_parts = 0
+    record: Any = None
+    routes: list[str] = []
+    with _watch_routes(routes):
+        async for event in _events(
+            question, f"gate-{qid}", svc, detailed=detailed, earlier=earlier
+        ):
             if event.kind == "sentence" and event.sentence is not None:
                 shown += 1
                 wrong += not event.sentence.checks.id_ok
                 inexact += not event.sentence.checks.span_ok
                 unchecked += str(event.sentence.checks.support) == "not_checked"
+            elif event.kind == "stage" and event.stage is not None and event.stage.stage == "gap":
+                gap_round = True
+            elif event.kind == "part":
+                shown_parts += 1
             elif event.kind in ("done", "error"):
                 record = event.record
-        data = record.model_dump(mode="json") if record is not None else {}
-        out.append(
-            Outcome(
-                qid=qid,
-                decision=data.get("decision"),
-                route=data.get("route"),
-                sentences=shown,
-                references=tuple(data.get("references", ())),
-                wrong_references=wrong,
-                inexact_quotes=inexact,
-                error=data.get("error") if record is not None else "no_record",
-                support=dict(data.get("support") or {}),
-                dropped=dict(data.get("dropped") or {}),
-                not_checked=unchecked,
-            )
+    data = record.model_dump(mode="json") if record is not None else {}
+    deep = None
+    if data.get("deep_parts") is not None:
+        deep = DeepOutcome(
+            parts=data["deep_parts"],
+            shown_parts=shown_parts,
+            mantras=tuple(data.get("deep_mantras") or ()),
+            gap_round=gap_round,
+            gap_reported=bool(data.get("gap_reported")),
+            deep_check=data.get("deep_check"),
+            understood_route=routes[-1] if routes else None,
+            button=button,
         )
+    return Outcome(
+        qid=qid,
+        decision=data.get("decision"),
+        route=data.get("route"),
+        sentences=shown,
+        references=tuple(data.get("references", ())),
+        wrong_references=wrong,
+        inexact_quotes=inexact,
+        error=data.get("error") if record is not None else "no_record",
+        support=dict(data.get("support") or {}),
+        dropped=dict(data.get("dropped") or {}),
+        not_checked=unchecked,
+        deep=deep,
+    )
+
+
+DeepCase = tuple[str, str, bool]
+
+
+def kept_deep(path: Path = EXPECTED) -> tuple[DeepCase, ...]:
+    """The deep cases whose outcomes are kept. A new case joins the gate once it is recorded,
+    so a replay never asks for a reply that was not recorded."""
+    kept = {o.qid for o in load_expected(path)} if path.is_file() else set()
+    return tuple(case for case in DEEP_QUESTIONS if case[0] in kept)
+
+
+async def run_gate(
+    questions: Sequence[tuple[str, str]] = QUESTIONS,
+    deep_questions: Sequence[DeepCase] | None = None,
+) -> list[Outcome]:
+    """Every question once, in order, with the gateway in its current mode: the twenty with
+    their services, then the deep cases with theirs. `deep_questions` None: the kept ones."""
+    deep = kept_deep() if deep_questions is None else deep_questions
+    out: list[Outcome] = []
+    svc = services()
+    for qid, question in questions:
+        out.append(await _outcome(qid, question, svc))
+    if deep:
+        svc = deep_services()
+        for qid, question, detailed in deep:
+            if not detailed:
+                out.append(await _outcome(qid, question, svc))
+            else:
+                earlier, button = await _plain_turn(qid, question, svc)
+                out.append(
+                    await _outcome(
+                        qid, question, svc, detailed=True, earlier=earlier, button=button
+                    )
+                )
+            if qid in NO_TIME:
+                out.append(await _twin(NO_TIME[qid], question))
     return out
+
+
+async def _twin(qid: str, question: str) -> Outcome:
+    """A no-time twin, always replayed from the recordings its case just used or kept: in
+    record mode its calls would ask the models again under the case's keys."""
+    from vedic.llm.recording import recordings_dir
+
+    with _gateway("replay", recordings_dir()):
+        return await _outcome(qid, question, deep_services(no_time=True))
 
 
 def write_expected(outcomes: Sequence[Outcome], path: Path = EXPECTED) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
-    rows = [o.model_dump(mode="json") for o in outcomes]
+    rows = [_row(o) for o in outcomes]
     path.write_text(json.dumps(rows, indent=2) + "\n", encoding="utf-8", newline="\n")
     return path
+
+
+def _row(outcome: Outcome) -> dict[str, Any]:
+    row = outcome.model_dump(mode="json")
+    if outcome.deep is None:
+        del row["deep"]  # a question off the deep path is kept as before the deep cases
+    return row
 
 
 def load_expected(path: Path = EXPECTED) -> list[Outcome]:
@@ -270,6 +521,7 @@ def differences(expected: Sequence[Outcome], got: Sequence[Outcome]) -> list[str
                 "support",
                 "dropped",
                 "not_checked",
+                "deep",
             )
             if getattr(before, name) != getattr(o, name)
         ]
@@ -279,7 +531,10 @@ def differences(expected: Sequence[Outcome], got: Sequence[Outcome]) -> list[str
 
 
 def problems(outcomes: Sequence[Outcome]) -> list[str]:
-    """What must hold whatever was recorded: no failed citation check and no error."""
+    """What must hold whatever was recorded: no failed citation check and no error, and each
+    deep case on the path it stands for."""
+    deep_cases = {qid: detailed for qid, _, detailed in DEEP_QUESTIONS}
+    deep_cases |= {twin: False for twin in NO_TIME.values()}
     out = []
     for o in outcomes:
         if o.wrong_references or o.inexact_quotes:
@@ -288,4 +543,130 @@ def problems(outcomes: Sequence[Outcome]) -> list[str]:
             out.append(f"{o.qid}: the pipeline ended with an error ({o.error})")
         if o.not_checked:
             out.append(f"{o.qid}: {o.not_checked} shown sentences were not support-checked")
+        if o.qid not in deep_cases:
+            continue
+        if o.deep is None:
+            out.append(f"{o.qid}: a deep case that never reached the deep path")
+            continue
+        if o.qid in NO_TIME.values() and o.deep.gap_round:
+            out.append(f"{o.qid}: a no-time twin that ran the gap round")
+        if 0 < o.deep.shown_parts < o.deep.parts and not (
+            o.decision == "partial" and o.deep.gap_reported
+        ):
+            # C's 37bc0b9: a part with nothing to show makes the answer partial and counts as a
+            # gap, checked on every recording, so a recording or an --update cannot keep it else
+            out.append(
+                f"{o.qid}: {o.deep.shown_parts} of {o.deep.parts} parts shown, yet {o.decision} "
+                f"with gap_reported {o.deep.gap_reported}"
+            )
+        if deep_cases[o.qid] and not o.deep.button:
+            out.append(f"{o.qid}: the page offers no detailed button under its plain answer")
+        if deep_cases[o.qid] and o.deep.understood_route != "specific":
+            out.append(
+                f"{o.qid}: the understand step gave {o.deep.understood_route}, so the detailed "
+                "button's switch to the deep path never ran"
+            )
     return out
+
+
+def adopt(fresh: Path, recordings: Path) -> tuple[list[str], list[str]]:
+    """Copy the new recordings from `fresh` into `recordings`. A key that is already kept is
+    never replaced: (added, refused), refused being the kept keys whose new reply differs."""
+    added: list[str] = []
+    refused: list[str] = []
+    recordings.mkdir(parents=True, exist_ok=True)
+    for path in sorted(fresh.glob("*.json")):
+        kept = recordings / path.name
+        if not kept.exists():
+            shutil.copyfile(path, kept)
+            added.append(path.name)
+        elif kept.read_bytes() != path.read_bytes():
+            refused.append(path.name)
+    return added, refused
+
+
+@contextmanager
+def _gateway(mode: str, directory: Path) -> Iterator[None]:
+    from vedic.llm.recording import MODE_ENV, RECORDINGS_ENV
+
+    before = {name: os.environ.get(name) for name in (MODE_ENV, RECORDINGS_ENV)}
+    os.environ[MODE_ENV] = mode
+    os.environ[RECORDINGS_ENV] = str(directory)
+    try:
+        yield
+    finally:
+        for name, value in before.items():
+            if value is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = value
+
+
+def chosen(
+    names: Sequence[str], expected: Path = EXPECTED
+) -> tuple[list[tuple[str, str]], list[DeepCase]]:
+    """The cases named, the twenty's and the deep ones, in the gate's order. A case whose
+    outcome is kept already is refused: recorded alone with new requests, its kept row would
+    move with nothing to stop it (X on #210). Recording a kept case again is plain --record's."""
+    twins = sorted(set(names) & set(NO_TIME.values()))
+    if twins:
+        cases = [case for case, twin in NO_TIME.items() if twin in twins]
+        raise ValueError(
+            f"{', '.join(twins)} replays from {', '.join(cases)}'s recordings and is never "
+            "recorded itself: name its case"
+        )
+    unknown = sorted(set(names) - {q[0] for q in QUESTIONS} - {q[0] for q in DEEP_QUESTIONS})
+    if unknown:
+        raise ValueError(f"no such case in the gate: {', '.join(unknown)}")
+    kept = {o.qid for o in load_expected(expected)} if expected.is_file() else set()
+    again = sorted(set(names) & kept)
+    if again:
+        raise ValueError(
+            f"kept already: {', '.join(again)}; --only records a new case, and plain --record "
+            "records every case again"
+        )
+    wanted = set(names)
+    return [q for q in QUESTIONS if q[0] in wanted], [q for q in DEEP_QUESTIONS if q[0] in wanted]
+
+
+@dataclass(frozen=True)
+class Recorded:
+    """What `record_only` did: every outcome as replayed, the recordings it added, and why it
+    kept nothing (empty when it kept the new recordings and outcomes)."""
+
+    outcomes: list[Outcome]
+    added: list[str]
+    trouble: list[str]
+
+
+def record_only(
+    names: Sequence[str], *, recordings: Path = RECORDINGS, expected: Path = EXPECTED
+) -> Recorded:
+    """Record the named cases alone, from the real models, and keep them only if nothing kept
+    changes: their recordings are added beside the kept ones, never in their place, and every
+    case is then replayed. The new recordings and outcomes are kept only when the cases not
+    named replay as kept, the named ones replay as recorded, and nothing is a problem."""
+    normal, deep = chosen(names, expected)
+    kept = load_expected(expected) if expected.is_file() else []
+    named = {q[0] for q in normal} | {q[0] for q in deep}
+    named |= {NO_TIME[qid] for qid in named if qid in NO_TIME}  # a twin goes with its case
+    joined = [q for q in DEEP_QUESTIONS if q[0] in named or q[0] in {o.qid for o in kept}]
+    with tempfile.TemporaryDirectory() as fresh_dir, tempfile.TemporaryDirectory() as both_dir:
+        fresh, both = Path(fresh_dir), Path(both_dir)
+        with _gateway("record", fresh):
+            recorded = asyncio.run(run_gate(normal, deep))
+        for path in recordings.glob("*.json"):
+            shutil.copyfile(path, both / path.name)
+        added, refused = adopt(fresh, both)
+        with _gateway("replay", both):
+            outcomes = asyncio.run(run_gate(QUESTIONS, joined))
+        trouble = [f"{key}: a kept recording, not replaced" for key in refused]
+        trouble += problems(outcomes)
+        others = [o for o in outcomes if o.qid not in named]
+        again = [o for o in outcomes if o.qid in named]
+        trouble += [f"not named, {line}" for line in differences(kept, others)]
+        trouble += [f"replayed, {line}" for line in differences(recorded, again)]
+        if not trouble:
+            adopt(fresh, recordings)
+            write_expected(outcomes, expected)
+    return Recorded(outcomes=outcomes, added=[] if trouble else added, trouble=trouble)

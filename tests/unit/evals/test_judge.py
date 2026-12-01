@@ -143,6 +143,34 @@ def test_an_answer_the_judge_has_not_marked_has_no_label() -> None:
     assert judging.label(case(), None) is None
 
 
+@pytest.mark.parametrize(("answerable", "expected"), [(True, None), (None, None), (False, "wrong")])
+def test_an_answer_code_wrote_is_an_answer_and_never_a_decline(
+    answerable: bool | None, expected: str | None
+) -> None:
+    # C on #197: a list (D-54) or the works on a mantra ends "answered" with no sentence, and
+    # was labelled declined_wrong, or declined_right where the library holds none.
+    listed = case(decision="answered", sentences=(), answerable=answerable)
+    assert listed.by_code and not judging.needs_judge(listed)
+    assert judging.label(listed, None) == expected
+    [row] = judging.label_all([listed], {})
+    assert row.by_code and row.label == expected
+    shares = judging.label_shares([row, judging.Marked(qid="q2", label=None)])
+    assert shares["declined_wrong"] == 0.0 and shares["declined_right"] == 0.0
+    assert shares["by_code"] == (1 if expected is None else 0)
+    assert shares["unmarked"] == 1  # q2 only: the judge's own gap
+
+
+@pytest.mark.parametrize(("answerable", "expected"), [(True, "declined_wrong"), (False, None)])
+def test_an_error_is_never_a_right_decline(answerable: bool, expected: str | None) -> None:
+    # C on #199: an error where the library holds no answer was labelled declined_right.
+    failed = case(decision=None, sentences=(), answerable=answerable)
+    assert failed.errored and not judging.needs_judge(failed)
+    assert judging.label(failed, None) == expected
+    shares = judging.label_shares(judging.label_all([failed], {}))
+    assert shares["declined_right"] == 0.0
+    assert shares["errors"] == (0 if expected else 1) and shares["unmarked"] == 0
+
+
 # ---------------------------------------------------------------- the message
 
 

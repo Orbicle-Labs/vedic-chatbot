@@ -177,6 +177,26 @@ test('recorded deep answer: stage counts, two parts, one sentence each, two rela
   assert.equal(view.related.length, 2);
 });
 
+test('a deep answer that ends partial keeps its parts and its line, with no detailed answer offered', () => {
+  // C's fac1f1b: the second round's cut-off writer makes a deep answer partial; no recorded
+  // stream ends so, so the recorded deep answer's done is made partial.
+  const events = recordedStream('deep');
+  const last = events.at(-1);
+  if (last?.event !== 'done') throw new Error('the recorded deep answer ends in done');
+  const view = foldEvents([
+    ...events.slice(0, -1),
+    { event: 'done', data: { ...last.data, decision: 'partial', fixed_text: 'An invented partial line.' } },
+  ]);
+  assert.equal(view.decision, 'partial');
+  assert.equal(view.fixedText, 'An invented partial line.');
+  assert.deepEqual(
+    view.parts.map((part) => part.number),
+    [1, 2],
+  );
+  assert.equal(view.sentences.length, 2);
+  assert.equal(canAskDetailed(view), false);
+});
+
 test('recorded list: every stored name with its count, and how many more', () => {
   const view = foldEvents(recordedStream('list'));
   assert.ok(view.list);

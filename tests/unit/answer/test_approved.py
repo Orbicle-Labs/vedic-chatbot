@@ -10,6 +10,7 @@ from typing import Any
 
 import pytest
 
+from vedic.answer import approved as approved_module
 from vedic.answer.approved import (
     EMBED_DIM,
     PROMPT,
@@ -23,6 +24,7 @@ from vedic.answer.approved import (
     user_message,
 )
 from vedic.contracts.models import Citation, Reference, Sentence
+from vedic.llm.errors import Truncated
 from vedic.llm.gateway import claude_call
 from vedic.llm.testing import register_reply, register_vectors, temp_gateway
 
@@ -94,18 +96,22 @@ async def test_a_close_question_confirmed_as_the_same_is_served(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     replay(tmp_path, monkeypatch, "same")
-    matched, replies = await find_approved(QUESTION, FakeStore([(APPROVED, 0.93)]), language="en")
+    matched, replies, ended = await find_approved(
+        QUESTION, FakeStore([(APPROVED, 0.93)]), language="en"
+    )
     assert matched is not None and matched.answer.approved_answer_id == "aa1"
-    assert len(replies) == 1
+    assert len(replies) == 1 and ended == ()
 
 
 async def test_the_strict_check_can_refuse_a_close_question(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     replay(tmp_path, monkeypatch, "different")
-    matched, replies = await find_approved(QUESTION, FakeStore([(APPROVED, 0.93)]), language="en")
+    matched, replies, ended = await find_approved(
+        QUESTION, FakeStore([(APPROVED, 0.93)]), language="en"
+    )
     assert matched is None
-    assert len(replies) == 1
+    assert len(replies) == 1 and ended == ()
 
 
 @pytest.mark.parametrize(("score", "language"), [(0.5, "en"), (0.95, "hi")])
@@ -113,18 +119,20 @@ async def test_a_far_question_or_another_language_is_not_even_checked(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, score: float, language: str
 ) -> None:
     replay(tmp_path, monkeypatch, None)  # no check registered: a call would fail
-    matched, replies = await find_approved(
+    matched, replies, ended = await find_approved(
         QUESTION, FakeStore([(APPROVED, score)]), language=language
     )
-    assert matched is None and replies == ()
+    assert matched is None and replies == () and ended == ()
 
 
 async def test_without_an_embedding_the_normal_path_is_taken(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     temp_gateway(tmp_path, monkeypatch.setenv)  # no vectors registered
-    matched, replies = await find_approved(QUESTION, FakeStore([(APPROVED, 0.99)]), language="en")
-    assert matched is None and replies == ()
+    matched, replies, ended = await find_approved(
+        QUESTION, FakeStore([(APPROVED, 0.99)]), language="en"
+    )
+    assert matched is None and replies == () and ended == ()
 
 
 async def test_a_failing_store_gives_no_match_and_the_normal_path(
@@ -140,8 +148,26 @@ async def test_a_failing_store_gives_no_match_and_the_normal_path(
         ) -> list[tuple[ApprovedAnswer, float]]:
             raise ConnectionError("the store is down")
 
-    matched, replies = await find_approved(QUESTION, Down([]), language="en")
-    assert matched is None and replies == ()
+    matched, replies, ended = await find_approved(QUESTION, Down([]), language="en")
+    assert matched is None and replies == () and ended == ()
+
+
+async def test_a_match_check_cut_off_is_returned_so_the_record_counts_its_cost(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A cut-off or refused call is paid for: it used to be caught as a plain GatewayError and
+    # lost from the record's cost. It now comes back, and the normal path is still taken.
+    replay(tmp_path, monkeypatch, None)
+    cut = Truncated("max_tokens", call_id="c-cut", cost_usd=0.002)
+
+    async def cut_off(*args: Any, **kwargs: Any) -> Any:
+        raise cut
+
+    monkeypatch.setattr(approved_module, "complete_structured", cut_off)
+    matched, replies, ended = await find_approved(
+        QUESTION, FakeStore([(APPROVED, 0.93)]), language="en"
+    )
+    assert matched is None and replies == () and ended == (cut,)
 
 
 def test_a_question_is_embedded_in_the_symmetric_format_of_session_b() -> None:

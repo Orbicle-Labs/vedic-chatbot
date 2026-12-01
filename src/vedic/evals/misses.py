@@ -3,12 +3,15 @@
 One judged run: its traces, the judge's marks (marks.jsonl) and the record measures. No model
 call. Each miss gets the first stage on its path that failed:
 
+    error           the pipeline failed: whatever search found, no answer came
+    code route      a list or the works on a mantra: code answered, for a person to read
     search          the expected record was not in the pool
     selector        it was in the pool and not selected
     deep path       a theme question: the deep path, which has no selector, did not read it
     support check   the support check dropped sentences (a decline, or a partial answer)
     decline rule    the record was selected and the answer still declined
-    writer          the judge found it unfaithful or incomplete, or the writer reported a gap
+    writer          the judge found it unfaithful or incomplete, the writer's paid call was cut
+                    off or refused (calls_ended), or the writer reported a gap
     judge           every stage did its part: for a person to check the judge's mark
 
 The result holds IDs, stages and signals, never text, so it can be shared by its path.
@@ -22,10 +25,18 @@ from typing import Any
 
 from vedic.evals.runner import Trace
 
+CODE_DECISION = "answered"  # how session C's list and coverage routes end (pipeline.py)
+
+ERROR = "error (the pipeline failed)"
+WRITER_CUT = "writer (cut off)"  # what it wrote before the cut may have been dropped
+CODE_ROUTE = "code route (a list or the works on a mantra, for a person)"
 STAGES = (
+    ERROR,
+    CODE_ROUTE,
     "search",
     "selector",
     "deep path",
+    WRITER_CUT,
     "support check",
     "decline rule",
     "writer (unfaithful, passed the support check)",
@@ -40,8 +51,19 @@ def on_deep_path(trace: Trace) -> bool:
     return trace.route == "theme" or bool(trace.deep_mantras)
 
 
+def by_code(trace: Trace) -> bool:
+    """Answered by code with no model sentence: a list (D-54) or the works on a mantra. Such a
+    question never reached search or the selector, so it is no search miss (C on #197)."""
+    return trace.decision == CODE_DECISION and trace.shown == 0
+
+
+def writer_cut(trace: Trace) -> bool:
+    """A writer's paid call ended without its answer (C's calls_ended, "write.<kind>")."""
+    return any(key.startswith("write.") for key in trace.calls_ended)
+
+
 def stage_of(
-    label: str,
+    label: str | None,
     hits: Mapping[str, bool | None],
     trace: Trace,
     marks: Mapping[str, Any],
@@ -49,6 +71,10 @@ def stage_of(
 ) -> str:
     """The first stage on the answer's path that failed. `deep_read`: for a deep-path
     question, whether the expected record was among what the deep path read or cited."""
+    if trace.error is not None:
+        return ERROR  # whatever search found, the answer never came (C on #199)
+    if by_code(trace):
+        return CODE_ROUTE  # no search or selector ran: code answered from the tables
     support = int((trace.dropped or {}).get("support", 0))
     if on_deep_path(trace):
         if not deep_read:
@@ -58,11 +84,15 @@ def stage_of(
     elif not hits.get("record_in_selected"):
         return "selector"
     if label == "declined_wrong":
+        if writer_cut(trace):
+            return WRITER_CUT  # not the writer's own "not in the passages" (C on #201)
         return "support check" if support else "decline rule"
     if marks.get("faithful") == "no" or marks.get("unsupported") == "major":
         return "writer (unfaithful, passed the support check)"
     if support:
         return "support check"
+    if writer_cut(trace):
+        return WRITER_CUT  # C's gap_reported also means "was cut off" (C on #203)
     if trace.gap_reported:
         return "writer (reported a gap)"
     if marks.get("answers") in ("partly", "no"):
@@ -96,7 +126,11 @@ def label_misses(
                 "record_in_pool": measures.get("record_in_pool"),
                 "record_in_selected": measures.get("record_in_selected"),
                 "dropped": dict(trace.dropped or {}),
+                "calls_ended": dict(trace.calls_ended),
                 "gap_reported": trace.gap_reported,
+                # fewer shown than planned: a part left empty, whoever named the gap (37bc0b9)
+                "deep_parts": trace.deep_parts,
+                "parts_shown": trace.parts_shown,
                 "judge": {k: marks.get(k) for k in ("faithful", "answers", "unsupported", "clear")},
             }
         )

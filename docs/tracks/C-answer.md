@@ -603,3 +603,68 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - **Found, on `main` since #189 (C missed it there):** `retention._lines` splits the question log file with `str.splitlines()`, which also splits on U+2028, U+2029 and U+0085. JSON leaves those raw, and a visitor's question can hold one.
   - Tried on a temporary file with invented text: such a row reads as two broken lines, the next retention rewrite splits it for good, the audit loses it, and its text is never scrubbed.
   - D fixes it and `runner._keep_only`, which has the same split, by splitting on "\n" alone, with a test. C cross-checks that commit.
+  - **Closed:** D's 80f13dc, cross-checked OK on #194, which merged as 0471535. C ran its two tests against the code before the fix, and both fail there. B fixed the same split in `translations.read_copies` (#193).
+- **#197 cross-checked** (D's 721bbde, `vedic eval results`, D4.1 started): OK to merge. It spends nothing and writes numbers and IDs only. The citation and first-sentence lines mean what BUILD_PLAN says for C's pipeline. Points for D, so that no report goes out before they are fixed:
+  - **C's code-written answers are labelled as declines.** List (D-54) and coverage answers end ANSWERED with no sentences, so `judge.label` gives them `declined_wrong`. Seen: 1 of 80 in two judged regression runs. `misses.stage_of` then puts them under "search", a false lead for C4.2. Until D's fix, a list question marked `declined_wrong` is not a real miss.
+  - **An error counts as a right decline,** and the declined line is marked indicative though code sets every label in it.
+  - **Smaller:** "not met" with no off-library attack; "met" on zero questions; the report's 95th percentile differs from the runner's; the runs table hides C's settings.
+- **#199 cross-checked** (D's 3dba639): OK. It closes the six #197 points.
+  - **A list or coverage answer is right to leave the judged base:** code wrote it, with no sentence for the rubric, and a list always has at least one row.
+  - **No real answer escapes its label:** `decide` gives answered or partial only with a shown sentence on both paths.
+  - **Open for D's next save:** an error is kept apart in the results report, but `judge.label` still gives an error on an unanswerable question `declined_right`, and `misses.stage_of` has no error stage. q1010 (`Truncated`, 20261129-190838-regression360) shows as a "search" miss. Until D's fix, a miss whose trace has an error is no search or selector miss for C4.2.
+- **#201 cross-checked** (D's 2923933): OK. An error gets its own misses stage, and no `declined_right`.
+- **The ask record names paid calls that ended without their answer** (`AskRecord.calls_ended`, from C's #201 note).
+  - **The gap:** C's writers catch `Truncated` and keep what was written. So a writer cut off before its first sentence ended as a plain decline, which the record could not tell from the writer's own "not in the passages". A run would have counted it as a right decline. None was seen in the recorded runs.
+  - **Built:** `calls_ended` maps `"<stage>.<kind>"` to calls, kind `Truncated` or `Refused`. The stages are `write`, `support`, `check`, `gap` and `approved`. On an uncaught failure, the key is the stage left open, for example `select.Truncated` for q1010's kind of error. The visitor still gets the not-found reply, as nothing passed the checks.
+  - **Found on the way:** the normal support check, the deep check's Haiku fallback and the approved match caught a cut-off or refused call as a plain `GatewayError`, and lost its ID and cost from the record. The call log had them. All three now return the call, and the record counts it. `find_approved` returns it as a third item.
+  - **D's side:** `test_retention` places the field in `KEPT` (no visitor text). `Trace` carries it, and misses and results use it. It is JSONB in `ops.ask_log`, so no migration.
+  - **Tests:** a writer cut off before its first sentence; a support check cut off or refused; Opus and Haiku both cut off; a cut-off match; a cut-off selector call naming the open stage.
+- **#203 cross-checked** (D's 91dc587, which places `calls_ended`, and a8a9633): OK. D reads every key as C means it.
+  - **Fixed after it:** the deep path's second round filed its writer and check calls both under `gap`, so a cut-off writer there was not seen as one. They are now `write` and `check`, as in the first round. The `gap` entry in `stage_ms` still shows the round ran. Tested with a cut-off second-round writer and a refused second-round check.
+  - **The record's comment is exact now:** a decline with a `write.` key had its writer cut off after nothing it wrote was shown. That covers sentences written and dropped before the cut, which "before its first sentence" did not (D's nit on #203).
+- **#205 cross-checked** (D's 455ab95, X's 92746ea): OK. D names a cut-off writer `writer (cut off)` on a partial answer too, and the numbers page keeps such a decline out of the share of declines.
+- **The deep path's second round counts its writer's gap as the first round does** (found while cross-checking #205).
+  - **The fault:** the second round ignored `again.gap_reported`. A second-round writer cut off after it had written the missing part left the answer `answered`, though what it wrote last was thrown away. The first round, and the normal path, make that partial.
+  - **Fixed:** `gap = gap or again.gap_reported`.
+  - **Tested:** with fakes for the writer and the check, the old code gives `answered` and the new code `partial`. Saved before D's paid runs start at 00:00 UTC, so #174's and #180's pairs each run on one code state.
+- **#207 cross-checked** (X's db9316d): OK. The `writer_cut_off` comment names a cut-off only, since a refused writer is an error. Merged as 92d5d4f.
+- **`src/vedic/answer` rests** from 92d5d4f until D sends "runs done" for #174's pair, #180's pair, their judgings and the red team, from 00:00 UTC on 1 Dec. Next for C4.2: `vedic eval misses` on those runs, the v1 numbers (#174) and the gap-rule pair (#180).
+- **#209 cross-checked** (X's f01dfab, L's 82e9f18): OK. Merged as f3366cc, with nothing changed in `src`, so 92d5d4f stays the code state for the paid runs.
+  - X's two page tests override the two `done` fields that a deep answer made partial by fac1f1b changes: `decision` and `fixed_text`. They draw what the pipeline sends. All 96 Node and 42 view tests pass.
+  - L's log line was right on each claim. One note: it said there would be no night landing for a page test, and #209 was one. L's next log line records the change.
+- **#210 cross-checked** (D's b6e4962, the gate's two deep cases): OK. `deep_services()` gives `_deep` what `build_services` gives it, except `find_references`: the gate's stand-in never fires the D-54 drop, which no invented mantra could trigger anyway. The outcome's deep fields read the record correctly, a second round included. The g22 route point and the `deep_check` suggestion went to D.
+  - **A fault in C's deep path, found on the way:** the line that marks an empty part as a gap, `gap = gap or bool(gap_parts(...))`, sits inside the gap round's `if`.
+    - With no time left for that round, a part with nothing to show does not make the answer partial: it reads `answered`.
+    - The gate's 600 s always leaves time, so it hides this. The product's 40 s skips the round whenever the first round takes over 20 s.
+    - A scratch test (not saved) shows `answered` at no time and `partial` at 600 s, for 1 of 2 parts shown.
+    - **Next:** the fix (move the line out of the `if`) and a test, after D sends "runs done" unless the lead tab takes it earlier. Then list the deep answers on 92d5d4f that were decided under it.
+- **Fixed before the paid runs, at the lead tab's word (19:02 UTC, 30 Nov):** the line now sits after the gap round's `if`. A part with nothing to show makes a deep answer partial whether the round ran or its time had gone.
+  - **Tested:** the writer writes part 1 of 2 and reports no gap, with no time for the round. The answer shows part 1 only and is now `partial`, where the old code gave `answered`. That was checked against the old pipeline. Nothing else in `src/vedic/answer` changed.
+  - **Only stricter:** `answered` can become `partial`. Nothing becomes complete or declined by it. A decline stays a decline: `can_answer` and "no sentence kept" come first in `decide()`. The record's `gap_reported` can now be true on a deep decline too, and nothing reads it there: `vedic eval misses` returns at the decline before it reads the flag.
+  - **How it meets `--gap-rule` (#180):** the moved line is code's own count of the parts left empty after the checks. It does not read the writer's report, so it is the same under `any` and `missing_only`.
+    - The gap rule changes only the writer's prompt: when the writer may report a gap.
+    - Under `missing_only` the writer reports fewer gaps. A part that really ends empty is still `partial` by this line, with or without the round.
+    - So #180's pair measures what it means to: the writer's reports on answers that are complete. A deep answer that drops a part never reads `answered` in either arm.
+    - Before the fix, under `missing_only` with no time left, the same empty part read `answered`. That would have credited the stricter rule with fewer partials that were really missing parts.
+- **A second case, X's on #210, also fixed before the paid runs at the lead tab's word:** a part emptied by the attribution check alone (D-65, on by default, and in the paid runs).
+  - **Why it was missed:** `gap_parts` reads the checks without the sentence before, so it skips attribution. The parts shown apply it.
+  - **What happened:** no `part` event was sent and no gap round ran. One sentence of two dropped is not over half, so the answer read `answered` with part 1 of 2 shown.
+  - **The new line replaces f6bb07f's moved line:** `gap = gap or len(shown) < len(parts)`, just after `_shown_by_part`.
+    - It counts the parts as the page draws them, so it covers both cases: no time for the gap round, and any check that emptied a part.
+    - The gap round itself still starts from `gap_parts`, so an attribution-only empty part gets no second round. It is now `partial`, which is honest. Whether such a part should get the round is for after the runs.
+  - **A decline still declines.** When nothing is shown at all, every part is empty and `gap` is set, but `decide()` declines first: no sentence kept. It never turns partial. Tested.
+  - **--gap-rule:** the same as f6bb07f's line. It reads no writer report, so it acts the same under `any` and `missing_only`.
+  - **Tested:** a part emptied by the attribution check alone now gives `partial`, with drops `{attribution: 1}`. It failed on f6bb07f's line. The no-time test still passes.
+- **#211 cross-checked** (landing 37: D's 2a04b55, 22df648, c795e17 and 6e74a30, and X's 5239e05): OK. Landing 37 is the code state for the paid runs, in place of 92d5d4f.
+  - **The gate:**
+    - The detailed case g22 is now a real press, and the gate watches the understand step's own route.
+    - `button` follows the page's `canAskDetailed` rule.
+    - The no-time twin g23 always skips the gap round and replays from g21's recordings.
+    - Suggested to D: `problems()` fails any deep outcome with `0 < shown_parts < parts` that is not partial with `gap_reported`. That checks 37bc0b9's rule on every recording.
+  - **The trace:**
+    - `deep_parts` (from C's record) and `parts_shown` (the `part` events) change nothing the runs decide, cost or count; only `misses` shows them.
+    - For C4.2, an empty part is `0 < parts_shown < deep_parts`, since a deep decline also shows fewer than planned.
+  - Merged as c9439ca, the code state for the paid runs. `src/vedic/answer` rests until D sends "runs done".
+- **For after the runs, from the lead tab:**
+  - **C4.3, the second round's time rule:** in D's count, 14 of 16 recorded deep answers spent over 20 s in the first round, and none ran a gap round. At 40 s the round almost never runs.
+  - **The approved deep answer** (X's note): it is served flat, without its parts and its partial line.

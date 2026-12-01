@@ -91,6 +91,7 @@ async def _by_haiku(sentences: Sequence[Sentence], titles: Mapping[str, str]) ->
     return Checked(
         sentences=tuple(d.sentence for d in done),
         replies=tuple(d.reply for d in done if d.reply is not None),
+        ended=tuple(d.ended for d in done if d.ended is not None),
         by="haiku",
     )
 
@@ -106,7 +107,7 @@ async def check_deep(sentences: Sequence[Sentence], titles: Mapping[str, str]) -
     except CallEnded as ended:  # cut off or refused: paid for, so counted
         log.warning("check_deep_fallback", error=type(ended).__name__)
         fallback = await _by_haiku(sentences, titles)
-        return fallback.model_copy(update={"ended": (ended,)})
+        return fallback.model_copy(update={"ended": (ended, *fallback.ended)})
     except GatewayError as error:
         log.warning("check_deep_fallback", error=type(error).__name__)
         return await _by_haiku(sentences, titles)

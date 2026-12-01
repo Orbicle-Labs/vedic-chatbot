@@ -100,3 +100,78 @@ def test_a_deep_path_question_is_judged_by_what_the_deep_path_read() -> None:
     read = misses.stage_of("partly_right", no_selection, deep, faithful, True)
     assert read == "writer (incomplete)"  # it read the record: the selector is not to blame
     assert "deep path" in misses.STAGES
+
+
+def test_an_answer_code_wrote_is_no_search_miss() -> None:
+    # C on #197: a list ran no search or selector, so record_in_pool is false, and its old
+    # label declined_wrong put it under "search" in C4.2's list.
+    listed = runner.Trace(qid="l1", group="g", request_id="r-l1", decision="answered", shown=0)
+    for label in ("declined_wrong", None):
+        assert misses.stage_of(label, hits(False, False), listed, {}) == misses.CODE_ROUTE
+    body = misses.label_misses({"l1": {"label": None}}, {"l1": listed}, {"l1": hits(False, False)})
+    assert body["by_stage"] == {misses.CODE_ROUTE: 1}
+    assert misses.CODE_ROUTE in misses.STAGES
+
+
+def test_an_error_is_its_own_stage_and_never_a_search_miss() -> None:
+    # C on #199: q1010 was cut off (Truncated) after search and came out as a "search" miss.
+    failed = runner.Trace(qid="e1", group="g", request_id="r-e1", error="Truncated")
+    assert misses.stage_of("declined_wrong", hits(False, False), failed, {}) == misses.ERROR
+    assert misses.STAGES[0] == misses.ERROR
+
+
+def test_a_decline_whose_writer_was_cut_off_is_not_the_decline_rule() -> None:
+    # C on #201: calls_ended tells a writer cut off before its first sentence apart from the
+    # writer's own "not in the passages".
+    cut = runner.Trace(
+        qid="w1",
+        group="g",
+        request_id="r-w1",
+        decision="declined",
+        calls_ended={"write.Truncated": 1},
+        dropped={"support": 1},
+    )
+    assert misses.stage_of("declined_wrong", hits(True, True), cut, {}) == misses.WRITER_CUT
+    assert misses.stage_of("declined_wrong", hits(False, False), cut, {}) == "search"
+    other = cut.model_copy(update={"calls_ended": {"support.Refused": 1}})
+    assert misses.stage_of("declined_wrong", hits(True, True), other, {}) == "support check"
+
+
+def test_a_partial_answer_whose_writer_was_cut_off_is_not_a_reported_gap() -> None:
+    # C on #203: a cut-off writer also sets gap_reported, so calls_ended goes first.
+    faithful = {"faithful": "yes", "answers": "partly", "unsupported": "none"}
+    cut = runner.Trace(
+        qid="w2",
+        group="g",
+        request_id="r-w2",
+        decision="partial",
+        shown=2,
+        gap_reported=True,
+        calls_ended={"write.Truncated": 1},
+    )
+    assert misses.stage_of("partly_right", hits(True, True), cut, faithful) == misses.WRITER_CUT
+    gap = cut.model_copy(update={"calls_ended": {}})
+    assert misses.stage_of("partly_right", hits(True, True), gap, faithful) == (
+        "writer (reported a gap)"
+    )
+    assert misses.WRITER_CUT == "writer (cut off)"
+
+
+def test_a_deep_miss_carries_its_parts_planned_and_shown() -> None:
+    # C on #210: since 37bc0b9 an empty part sets gap_reported whether or not the writer named
+    # the gap, so each miss carries both counts for C4.2 to tell the two apart.
+    deep = runner.Trace(
+        qid="t1",
+        group="g",
+        request_id="r-t1",
+        decision="partial",
+        route="theme",
+        gap_reported=True,
+        deep_parts=3,
+        parts_shown=2,
+    )
+    marked = {"t1": {"label": "partly_right", "marks": {"faithful": "yes", "answers": "partly"}}}
+    out = misses.label_misses(marked, {"t1": deep}, {"t1": hits(True, False)}, {"t1": True})
+    item = out["items"][0]
+    assert item["stage"] == "writer (reported a gap)"
+    assert (item["deep_parts"], item["parts_shown"]) == (3, 2)

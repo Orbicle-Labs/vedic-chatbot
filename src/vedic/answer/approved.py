@@ -18,7 +18,7 @@ from pydantic import BaseModel, ConfigDict
 
 from vedic.contracts.models import Reference, Sentence
 from vedic.core.text import search_key
-from vedic.llm import GatewayError, Reply, complete_structured, embed
+from vedic.llm import CallEnded, GatewayError, Reply, complete_structured, embed
 from vedic.search.embed import format_text
 
 log = structlog.get_logger("vedic.answer")
@@ -107,8 +107,9 @@ class Matched(BaseModel):
 
 async def find_approved(
     question: str, store: ApprovedStore, *, language: str
-) -> tuple[Matched | None, tuple[Reply, ...]]:
-    """The approved answer for this question, if one matches, and the calls made.
+) -> tuple[Matched | None, tuple[Reply, ...], tuple[CallEnded, ...]]:
+    """The approved answer for this question, if one matches, the calls made, and a paid call
+    that gave no answer (cut off or refused), for the record's cost.
 
     Only an approved answer in the user's language is served."""
     replies: list[Reply] = []
@@ -118,7 +119,7 @@ async def find_approved(
             found = await store.nearest(vectors.vectors[0], NEAREST)
         except Exception as error:  # the store is down: answer the normal way, as find_exact
             log.warning("approved_store_failed", error=type(error).__name__)
-            return None, tuple(replies)
+            return None, tuple(replies), ()
         for approved, score in found:
             if score < MIN_SCORE or approved.language != language:
                 continue
@@ -127,7 +128,10 @@ async def find_approved(
             )
             replies.append(check.reply)
             if check.value.verdict == "same":
-                return Matched(answer=approved, replies=tuple(replies)), tuple(replies)
+                return Matched(answer=approved, replies=tuple(replies)), tuple(replies), ()
+    except CallEnded as ended:  # cut off or refused: paid for, then answer the normal way
+        log.warning("approved_not_checked", error=type(ended).__name__)
+        return None, tuple(replies), (ended,)
     except GatewayError as error:  # no key, no tier, the cap: answer the normal way
         log.warning("approved_not_checked", error=type(error).__name__)
-    return None, tuple(replies)
+    return None, tuple(replies), ()

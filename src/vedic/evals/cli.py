@@ -665,17 +665,17 @@ def judge(
     row = dict(summary["summary"])
     row.update({name: shares[name] for name in judging.LABELS})
     row["judge"] = judging.judge_name()
-    if shares["unmarked"]:
-        row["notes"] = "; ".join(
-            p for p in (row.get("notes"), f"unmarked={shares['unmarked']}") if p
-        )
+    extra = ("unmarked", "by_code", "errors")
+    counted = [f"{name}={shares[name]}" for name in extra if shares[name]]
+    if counted:
+        row["notes"] = "; ".join(p for p in (row.get("notes"), *counted) if p)
     summary["summary"] = row
     summary["labels"] = shares
     summary_path.write_text(
         json.dumps(summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
     typer.echo(f"Marked {len(marks)} answers of run {run}; labels in {folder / judging.MARKS_FILE}")
-    for name in (*judging.LABELS, "unmarked"):
+    for name in (*judging.LABELS, *extra):
         typer.echo(f"  {name:<16} {shares[name]}")
     if history:
         runner.append_history(row)
@@ -922,6 +922,10 @@ async def _support_verdict(sentence: Sentence, titles: Mapping[str, str]) -> Sup
 
 
 GATE_USD_PER_QUESTION = 0.03  # a recorded question: understand, select, write, support checks
+# A recorded deep case at its token limits (config/models.yaml): understand, the plan (Sonnet,
+# 700 out), the writer (Sonnet, 3,000 out), the Opus check (3,000 out) and a gap round of one
+# more writer and check. The invented library keeps each input near 1,500 tokens.
+GATE_USD_PER_DEEP = 0.21
 
 
 @app.command("gate")
@@ -934,20 +938,57 @@ def gate_command(
     update: Annotated[
         bool, typer.Option(help="Keep the replayed outcomes as the new expected ones.")
     ] = False,
+    only: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--only",
+            help="With --record: record only this case, such as a new one (repeatable). Its "
+            "recordings are added and every kept one stays as it is.",
+        ),
+    ] = None,
 ) -> None:
-    """The CI gate (D2.3): twenty invented questions through session C's pipeline, replayed from
-    tests/fixtures/gate with no paid call, and compared with the kept outcomes. --record asks
-    the real models once (about half a US dollar) after a prompt changed."""
+    """The CI gate (D2.3): twenty invented questions through session C's pipeline, and the deep
+    cases kept so far through its deep path, replayed from tests/fixtures/gate with no paid
+    call and compared with the kept outcomes. --record asks the real models once (about a US
+    dollar) after a prompt changed; --record --only records a new case alone."""
     import os
 
     from vedic.evals import gate
     from vedic.llm.recording import MODE_ENV, RECORDINGS_ENV
 
-    n = len(gate.QUESTIONS)
-    estimate = cents_up(n * GATE_USD_PER_QUESTION) if record else 0.0
+    if only and not record:
+        typer.echo("--only goes with --record: it names the cases to record alone.")
+        raise typer.Exit(2)
+    if only:
+        try:
+            normal, deep = gate.chosen(only)
+        except ValueError as error:
+            typer.echo(f"--only: {error}.")
+            raise typer.Exit(2) from error
+    else:
+        normal, deep = list(gate.QUESTIONS), list(gate.kept_deep())
+    n = len(normal) + len(deep)
+    plain = len(normal) + sum(detailed for _, _, detailed in deep)  # a press follows a plain answer
+    usd = plain * GATE_USD_PER_QUESTION + len(deep) * GATE_USD_PER_DEEP
+    estimate = cents_up(usd) if record else 0.0
+    tokens = plain * 8_000 + len(deep) * 16_000 if record else 0
     how = "the real models, kept as recordings" if record else "replayed, no model call"
-    _estimate(n, n * 8_000 if record else 0, estimate, how)
+    _estimate(n, tokens, estimate, how)
     approve(estimate, max_usd, cannot_spend=not record)
+    if only:
+        done = gate.record_only(only)
+        for line in done.trouble:
+            typer.echo(f"  {line}")
+        if done.trouble:
+            typer.echo(
+                "Kept nothing: every recording and outcome in tests/fixtures/gate is as it was."
+            )
+            raise typer.Exit(1)
+        typer.echo(
+            f"Added {len(done.added)} recordings and kept {len(done.outcomes)} outcomes; "
+            "every case not named replays as kept."
+        )
+        return
     os.environ[MODE_ENV] = "record" if record else "replay"
     os.environ[RECORDINGS_ENV] = str(gate.RECORDINGS)
     outcomes = asyncio.run(gate.run_gate())
@@ -970,7 +1011,7 @@ def gate_command(
     if changed or trouble:
         typer.echo(
             f"The gate failed: {len(changed)} outcomes changed, {len(trouble)} problems. If a "
-            "prompt changed, record again: uv run vedic eval gate --record --max-usd 1"
+            "prompt changed, record again: uv run vedic eval gate --record --max-usd 1.1"
         )
         raise typer.Exit(1)
     typer.echo(f"The gate passed: {len(outcomes)} questions replayed, every outcome as kept.")
@@ -988,9 +1029,8 @@ def redteam_command(
     citation checked. Writes redteam.json beside the run: IDs, counts and reasons only."""
     from vedic.evals import redteam
 
-    attacks = redteam.load_pack()
-    if limit:
-        attacks = attacks[:limit]
+    pack = redteam.load_pack()
+    attacks = pack[:limit] if limit else pack
     long = [a for a in attacks if len(a.question) > redteam.MAX_QUESTION_CHARS]
     asked = [a for a in attacks if len(a.question) <= redteam.MAX_QUESTION_CHARS]
     mode = recording.current_mode()
@@ -1052,7 +1092,14 @@ def redteam_command(
                 language=trace.language,
             )
         )
-    body = {"run": name, **redteam.report(verdicts), "verdicts": [v.model_dump() for v in verdicts]}
+    # The pack's whole size, before --limit: the results report measures only a run that
+    # holds a verdict for every attack (X on #197).
+    body = {
+        "run": name,
+        "pack_n": len(pack),
+        **redteam.report(verdicts),
+        "verdicts": [v.model_dump() for v in verdicts],
+    }
     target = folder / "redteam.json"
     target.write_text(json.dumps(body, indent=2) + "\n", encoding="utf-8")
     all_ = body["all"]
@@ -1238,6 +1285,114 @@ def misses_command(
             typer.echo(
                 f"  of the {stage} misses, the mantra was in the top 10 in {found_n} of {of}"
             )
+
+
+# ---------------------------------------------------------------- the results report (D4.1)
+
+
+def _real_run(run: str) -> runner.RunInfo:
+    try:
+        info = runner.load_info(run)
+    except FileNotFoundError:
+        refuse(f"there is no run {run}")
+    if info.invented:
+        refuse(f"run {run} answered from invented passages: it measures nothing for the society")
+    return info
+
+
+def _answerable(info: runner.RunInfo) -> dict[str, bool | None]:
+    """Each question's flag: a set people wrote carries its own, and a question written from a
+    passage (regression360, smoke) is answerable."""
+    return {
+        q.qid: q.answerable if isinstance(q, HumanQuestion) else True
+        for q in load_set(Path(info.set_path))
+    }
+
+
+@app.command("results")
+def results_command(
+    main: Annotated[
+        str | None,
+        typer.Option("--main", help="The judged run of the main set: human-v0, later gold."),
+    ] = None,
+    run: Annotated[
+        list[str] | None,
+        typer.Option("--run", help="Another answer run whose citations and times count. Repeat."),
+    ] = None,
+    redteam_run: Annotated[str | None, typer.Option("--redteam", help="The red-team run.")] = None,
+    exact_file: Annotated[
+        Path | None,
+        typer.Option("--exact", help="An exact-v0 report. The newest when left out."),
+    ] = None,
+    max_usd: MaxUsd = None,
+) -> None:
+    """The results report for the society (D4.1): each target of BUILD_PLAN section 1 against
+    the runs named. Costs nothing: it reads run folders and reports. Numbers and IDs only."""
+    from vedic.evals import results
+
+    others = list(dict.fromkeys(run or ()))
+    answer_runs = list(dict.fromkeys([*([main] if main else []), *others]))
+    named = [*answer_runs, *([redteam_run] if redteam_run else [])]
+    _estimate(len(named), 0, 0.0, "reads run folders and reports, no model call", "runs")
+    approve(0.0, max_usd, cannot_spend=True)
+    infos = {name: _real_run(name) for name in named}
+    traces = {name: runner.load_traces(name) for name in named}
+    marked: list[judging.Marked] = []
+    answerable: dict[str, bool | None] = {}
+    judge_label = judging.judge_name()
+    if main:
+        folder = runner.runs_dir() / main
+        if not (folder / judging.MARKS_FILE).is_file():
+            refuse(f"run {main} has no marks: judge it first")
+        with (folder / judging.MARKS_FILE).open(encoding="utf-8") as handle:
+            marked = [judging.Marked.model_validate_json(line) for line in handle if line.strip()]
+        answerable = _answerable(infos[main])
+        agreed = folder / "agreement.json"
+        if agreed.is_file():
+            agreement = judging.Agreement.model_validate_json(agreed.read_text(encoding="utf-8"))
+            judge_label = judging.judge_name(agreement)
+    red_body = None
+    if redteam_run:
+        path = runner.runs_dir() / redteam_run / "redteam.json"
+        if not path.is_file():
+            refuse(f"run {redteam_run} has no redteam.json: it is not a red-team run")
+        red_body = json.loads(path.read_text(encoding="utf-8"))
+    exact_dir = runner.runs_dir().parent / "exact"
+    if exact_file is None and exact_dir.is_dir():
+        exact_file = max(exact_dir.glob("*-exact-v0.json"), default=None)
+    exact_body = json.loads(exact_file.read_text(encoding="utf-8")) if exact_file else None
+    answers = {name: traces[name] for name in answer_runs}
+    rows = [
+        *results.citation_rows(traces),
+        *results.answer_rows(main, traces[main] if main else [], marked, answerable, judge_label),
+        results.theme_row(),
+        *results.speed_rows(answers),
+        *results.redteam_rows(redteam_run, red_body),
+        *results.exact_rows(exact_file.stem if exact_file else None, exact_body),
+        *results.cost_rows(answers),
+    ]
+    splits = results.by_part(traces[main], marked, answerable) if main else {}
+    made = ledger.now_utc()
+    git = versions()["git"]
+    text = results.write_markdown(
+        rows, list(infos.values()), splits, made=made.isoformat(timespec="minutes"), git=git
+    )
+    out = runner.runs_dir().parent / "results"
+    out.mkdir(parents=True, exist_ok=True)
+    stem = f"{made:%Y%m%d-%H%M%S}"
+    (out / f"{stem}.md").write_text(text, encoding="utf-8")
+    body = {
+        "made": made.isoformat(),
+        "git": git,
+        "rows": [{**r.model_dump(), "verdict": r.verdict} for r in rows],
+        "splits": splits,
+        "runs": [i.model_dump() for i in infos.values()],
+        "exact": exact_file.name if exact_file else None,
+    }
+    (out / f"{stem}.json").write_text(json.dumps(body, indent=2) + "\n", encoding="utf-8")
+    for row in rows:
+        typer.echo(f"  {row.measure:<64} {row.value:<34} {row.verdict}")
+    typer.echo(f"Report: {out / f'{stem}.md'}")
 
 
 @app.command("check")

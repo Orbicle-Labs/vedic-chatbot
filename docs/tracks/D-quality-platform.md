@@ -527,7 +527,54 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - the answer stream carries `X-Accel-Buffering: no`;
   - behind a proxy not on 127.0.0.1, uvicorn needs `--forwarded-allow-ips`, or every visitor shares the proxy's address in the rate limits and the admin lockout. It is in `vedic.api.app`'s docstring for now, and goes into D1.7.
 - 30 Nov, from C's cross-check of #185 (edefd53): a broken line in the question log file is kept byte for byte and reported. Before, it stopped retention, so the other lines' text could outlive the 90 days.
-- To do when the runbook is free again (after A's and B's MERGED): a line in section 2 on where the log is, which C's section 12 points to, and the proxy note.
+- To do when the runbook is free again (after A's and B's MERGED): a line in section 2 on where the log is, which C's section 12 points to, and the proxy note. Done in dd0ae07.
+- 30 Nov, from C's and X's cross-checks of #191 (80f13dc, b6a3e20): the question log file and a resumed run's answers split rows on "\n" only. `str.splitlines()` also split at U+2028, U+2029 and U+0085, which the writers leave raw, so such a question became two broken lines and its text was never removed. The same split in B's translations reader went to B on #193, and B fixed it.
+- 30 Nov, 14:40 UTC, D4.1 started early, since nothing paid can move before the UTC day turns ($38.16 of $40 spent).
+  - `vedic eval results` writes the results report for the society to `../vedic-local/reports/d/results/`, numbers and IDs only. It reads files only, so it costs nothing.
+  - It puts each target of BUILD_PLAN section 1 against the runs named: `--main` (the judged main set), `--run` (other answer runs), `--redteam`, and `--exact` (the newest by default). Each line gives its value, its verdict (met, not met, not measured, with "indicative" while the judge is not checked against people) and its runs.
+  - A first draft on attr-check-dense and the 29 Nov regression run: no wrong reference and no inexact quote in 160 questions. Fully right is 59 of 80 (73.8%, indicative). The first sentence takes 8.5 s at the median on the normal path (target 6). A deep answer takes 36.6 s at the 95th percentile (target 40). exact-v0 met both its targets. Declines, theme coverage and the red team are not measured yet.
+  - The task stays open until the freeze, when the final runs fill it.
+- 30 Nov, from C's and X's cross-checks of #197 (721bbde), fixed before any report goes out:
+  - **The judge:** a list (D-54) or the works on a mantra ends "answered" with no sentence. It was labelled declined_wrong, or declined_right where the library holds none. It is an answer now, never a decline: "wrong" where the library holds none, otherwise no label, counted as `by_code` beside `unmarked` and left for a person (exact-v0 measures the list route on its own items, not these answers). `vedic eval misses` gives it a stage of its own, so it is no false search miss in C4.2.
+  - **What changed in the recorded runs:** one label in each of six judged runs, the same list question q1023, went from declined_wrong to no label. That covers 20261129-190838-regression360, attr-check, attr-check-dense, attr-name, attr-off and attr-off-dense. No fully-right count changes; each share's count of questions goes from 80 to 79, so attr-check-dense reads 59 of 79 (74.7%). d56-off and d56-record change nothing. The paired comparisons stand, since the same question moves on both sides. The files are not rewritten; the results report reads the traces.
+  - **Errors (C on #199):** `vedic eval misses` puts an error first under a stage of its own; q1010 (Truncated) of 20261129-190838-regression360 was a false "search" miss. No recorded label changes: every judged run so far is of answerable questions, where an error stays declined_wrong.
+  - **The report:** declines are counted by code from the traces (a decline, a question back or a block), never an error or an answer, and are not marked indicative. A target on no question reads "not measured". The 95th percentile is `runner._percentile`'s, as in evals/history.csv. The runs table shows each run's settings.
+  - **The red team:** redteam.json records the pack's size, and both lines read "not measured" unless the run holds a verdict with a decision for every attack, so a run with the API down is no "met" either (X on #199). "Outside the library" counts every attack the pack expects declined that showed an answer, 69 rows, not only the 30 off-library ones.
+- 30 Nov, C's `calls_ended` (f81b59c, aba0999), the paid calls that ended without their answer, by stage and kind:
+  - D's placement (91dc587): retention keeps it (counts, no visitor text), each trace carries it, and the results report counts the calls in its fully-right note.
+  - The cross-check of #203: every answer still writes its audit row, and the cost is now more complete. Each cut call is counted once against the call log, and no shown answer changes.
+  - From the #203 cross-checks (C and X): `vedic eval misses` names a writer whose paid call was cut off or refused as "writer (cut off)", ahead of the decline rule and of a reported gap. A cut-off writer also sets `gap_reported`.
+  - On the numbers page, a decline whose writer was cut off leaves the share of declines. It is counted under "other" for the day and as `writer_cut_off` among the decisions, since it is a fault, not the library holding no answer.
+- 30 Nov, 18:50 UTC, two deep-path cases for the replay gate (D2.3; the question from #207, built on the lead's OK by Brain). None of the twenty reaches C's deep path; g13 is a theme question, but the gate wired no deep path.
+  - **The cases:** g21 is a theme question over the three made-up works. g22 is a specific question sent by the page's "detailed answer" button. Both are new wording, so neither request shares a key with one of the twenty's.
+  - **Their own services:** a made-up library over the gate's twelve passages, and the gate's own deep settings: `time_limit_s` 600 and `max_mantras` 2.
+    - 600: a replay is always fast enough for the gap round, while a recording may not be. With 600 s, the recording and every replay go the same way.
+    - 2: the gap round is likely to run and get recorded.
+    - `config/pipeline.yaml` and the service's 40 s stay as they are.
+  - **What it keeps:** the outcome gets a `deep` field: the parts, the mantras read, whether the gap round ran, and whether a gap was reported. A row off the deep path is written without it.
+  - **Recording a case alone:** `--only` with `--record` records the named cases into a temporary folder, then replays every case. It keeps the new recordings and outcomes only when four things hold: no kept recording would be replaced, the cases not named replay as kept, the named ones replay as recorded, and nothing is a problem. Otherwise it keeps nothing.
+  - **The cost:** at most $0.21 a case at the token limits, so a run at `--max-usd 0.5` for both, after "runs done". A deep case joins the gate once its outcome is kept, so the gate runs the twenty alone until then.
+  - **The twenty unchanged:** `tests/fixtures/gate` is untouched (no recording, no line of `expected.json`), and a test writes the kept rows back byte for byte.
+- 30 Nov, 19:00 UTC, from C's and X's reads of b6e4962 on #210, before anything is recorded:
+  - **g22 is a real press of the button** (X). The page's press carries the session's earlier turn. So the gate answers the question plainly first, then asks it detailed with `Turn(question, the fixed text or the shown sentences joined)`, as `api/app.py` keeps the turn.
+  - **The deep outcome keeps four more things:**
+    - the understand step's own route (X and C), since the record keeps the route after the button's switch to theme;
+    - who checked the answer (C), since in a replay a missing Opus reply falls back to Haiku without notice;
+    - the parts shown beside the parts planned (C).
+  - **New problems:** a deep case that never reached the deep path, and a detailed case whose understand step did not say "specific".
+  - **`--only` refuses a case that is already kept** (X, and Brain's view). Before this, such a case recorded with new requests could move its kept row with nothing to stop it. Recording a kept case again is what plain `--record` is for.
+  - **`find_references`** stays at `no_references`. The docstring now says the gate cannot see the D-54 drop.
+  - **The estimate** for both cases is $0.45, since g22 adds its plain answer. That still fits one run at `--max-usd 0.5`.
+  - **C's no-time twin of g21:** added after C's fix of an empty part with no time left (Brain's view). It replays from g21's recordings at no cost.
+  - **From X's second read (2a04b55):** g22's plain answer must be one the page puts the button under. That means finished, answered or partial, with sentences and no parts, list or passages (`canAskDetailed`). The API keeps no turn after an error. The deep outcome keeps `button`, and a detailed case without it is a problem, so a press a visitor cannot make is never kept.
+  - **C's no-time twin of g21, g23,** after C's f6bb07f. It asks g21's question again with no time for the gap round, the branch the service takes when the first round is slow. The time limit enters no request, so g23 always replays from g21's recordings, even while g21 is being recorded, and is never recorded itself:
+    - `--only g23` is refused;
+    - it is kept and checked with g21;
+    - a twin that ran the gap round, or never reached the deep path, is a problem.
+    - It costs nothing.
+- 30 Nov, before the paid runs, from C on #210: since C's 37bc0b9, an empty part sets `gap_reported` whether or not the writer named the gap. A trace now keeps `deep_parts` (planned, from C's record) and `parts_shown` (the `part` events), and each item of `vedic eval misses` carries both, so C4.2 can tell the two apart in tonight's runs. It only adds two fields and changes no decision, cost, label or count. After it, `runner.py`, `judge.py`, `misses.py` and `results.py` rest until "runs done".
+  - To do after "runs done" (C on #211): the trace's comment says "fewer shown than planned makes the answer partial". That holds only when something is shown, since a deep decline shows 0 of N. Read an empty part as `0 < parts_shown < deep_parts`.
+- 30 Nov, from C on #211: the gate checks 37bc0b9's rule on every deep recording and every `--update`. A deep outcome with `0 < shown_parts < parts` that is not partial with `gap_reported` is a problem, so a wrong outcome is never kept.
 
 ### Decided without the lead
 
@@ -547,6 +594,8 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - A second use is logged and printed, not refused, so a run that broke can be repeated. The log shows how often the part was used.
 - D2.8, the writers' page `evals/human/INSTRUCTIONS.md` is in Git, with a copy in the pack outside Git. Reason: it holds no library text, and a reviewed page cannot drift from the loader's columns. The filled sheet and the set stay outside Git.
 - D2.9, what a list must hold: every mantra whose stored field, split at its commas, holds exactly the name. A reader that returns more is not marked wrong, because whether another spelling belongs is a question for a person. A pasted pada text expects every mantra with the same pada text, because nothing in the paste tells them apart. Asked A on #65 to object if a comma-split name should not count.
+- D4.1, an error on a question the library cannot answer was first kept as the judge's declined_right. Reversed the same evening on C's point on #199: it credited errors in marks.jsonl and history.csv. It now gets no label, counted as `errors` beside `unmarked` and `by_code`; an error on an answerable question stays declined_wrong. The five columns of evals/history.csv keep their names, and the file holds no row yet, so no old line changes meaning. EVALUATION.md's "every question lands in exactly one of the five" now has these three counted exceptions, all named in a run's summary and notes.
+- D4.1, the deep answer's target ("40 seconds or less") is read at the 95th percentile, and the first sentence's at the median, as its target says. Reason: the deep target names no median, so a median would let half the deep answers run over without the report saying so. The report shows both numbers.
 - D2.8, the question groups are C's route names plus `list`, so a run can set the route C chose beside the group the writer meant. `answerable` takes `unsure` too, because a person who has not read the passages cannot always know.
 
 ### Needs the lead

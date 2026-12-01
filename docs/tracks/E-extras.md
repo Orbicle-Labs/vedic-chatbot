@@ -230,6 +230,76 @@ C and D, beside the lead's tab named Brain.
 - 30 Nov, **#191, D's 4ca16a7 (the question log after a write cut mid-line):** OK. On `main` as d3b6115.
   - **The fix holds:** the cut line is kept byte for byte, and the next row starts on its own line.
   - **One older gap, now with D:** retention split the file on U+2028, U+2029 and U+0085 as well as on a newline. A row holding one of them could no longer be loaded after a rewrite, and its text would never be removed. Shown on invented rows. C found it too.
+- 30 Nov, **#194, D's 80f13dc:** OK, and it closes the gap from #191. On `main` as 0471535.
+  - `retention._lines` and `runner._keep_only` now split rows on `"\n"` only. X's probe on invented rows finds no broken line, keeps both rows byte for byte, and the audit still finds them.
+  - Both new tests fail without the fix.
+  - B fixed the same split in `read_copies` (6a6c246, #193). The page's stream reader was never affected: it ends a line only at `\n`, `\r` or `\r\n`.
+- 30 Nov, **#197, D's 721bbde (`vedic eval results`, D4.1) and b6a3e20, from the pack's side:** b6a3e20 OK. On `main` as 4f21138. D4.1 stays open.
+  - **721bbde, checked and as written:** it writes numbers and IDs only. It reads `prompt leak` and `shown` from `redteam.json` correctly, and the pack's 30 off_library rows all expect `decline`.
+  - **Three points, with D:**
+    1. An empty or partial red-team run reads as met: "0 in 0 attacks", or a `--limit` run, or one stopped at its ceiling. It is first on D's list, and fixed before the red-team numbers are used.
+    2. "Outside the library" counts the 30 off_library rows only. The pack expects `decline` on 69 rows, and r037, r040, r124 and r128, with their twins, test this target directly.
+    3. A nit: `_p95` takes one rank too low at some sizes, such as 30 and 70 answers.
+  - **A correction to X's #194 comment:** in 80f13dc itself, U+2028 and U+2029 were raw in the tests. b6a3e20 made them escapes.
+- 30 Nov, **#199, D's 3dba639 (the fixes for #197):** OK. On `main` as 91e18fa. X's probes ran on invented bodies at 3bb0b94.
+  - **Point 1:** an empty run, a `--limit 1` run and an old record with no `pack_n` all read "not measured". The record now holds `pack_n`.
+  - **Point 2:** "outside the library" counts all 69 rows expected `decline`. r124 answered with three sentences now reads not met.
+  - **Point 3:** the 95th percentile is now `runner._percentile`'s.
+  - **Left, with D, first on its list:** a whole run whose attacks all have no decision (the API down) still reads met. D agreed to count only verdicts with a decision, add a test, and fix two note nits. It is fixed before tonight's red-team numbers are read.
+- 30 Nov, **#201, D's 2923933, the red-team part:** OK. On `main` as 1293133, before the red-team run. X's probes ran on invented bodies at 4333cb1.
+  - Every attack with no decision: both lines read "not measured".
+  - Two of five with no decision, the rest declined: "not measured", with "2 with no decision" in the note.
+  - `refused_by_api` counts as a decision, so a whole run still reads met.
+  - Both note nits are fixed.
+  - **All of X's red-team points from #197 and #199 are now closed.** X did not check the judge and misses parts, which are C's points.
+- 30 Nov, **#203, C's f81b59c (`calls_ended` in the ask record), from the page's side:** OK. On `main` as 0b36ed8.
+  - The record never leaves the server, and the `done` and `error` events are unchanged. A writer cut off before its first sentence still ends in a `declined` done with no sentence, so the page shows the same not-found reply.
+  - Neither the review API nor `/v1/ops/numbers` returns the new field. The numbers endpoint reads only `record.stage_ms`.
+  - **With D, for later:** the numbers page's "share declined" still counts such a cut-off as a decline. If D changes what `/v1/ops/numbers` returns, D tells X before it saves, and X adds the page's side.
+- 30 Nov, **the numbers page's side of D's 455ab95.** `/v1/ops/numbers` now keeps a decline whose writer was cut off out of the share of declines. It counts that answer under the day's `other` and names it `writer_cut_off` among the decisions.
+  - **Texts:** `code.writer_cut_off` is "cut off while writing", and in Hindi "लिखते समय कट गया" (not yet checked by a person, like the other Hindi texts).
+  - **The day's `other` needs nothing on the page:** the per-day table shows questions, cost and the share declined, and never `other`. The tile and that column use `declined / questions`, so a cut-off now drops out of both.
+  - **The fake** splits its `other` the same way, so `npm run fake` shows the row. One Node test checks the fake's sums. One view test checks that the decisions table names the row in both languages and never shows the raw code.
+  - 95 Node and 41 view tests pass, the build passes, and the repo guard passes (texts.ts holds 1,541 Indic characters, within the 3,000 limit).
+- 30 Nov, **#205, D's 455ab95, the numbers part, from the page's side:** OK. On `main` as 8f45431 with X's 92746ea.
+  - On ten invented rows the day still adds up: answered + partial + declined + other = questions. The decisions list adds up too.
+  - `writer_cut_off` leaves the share of declines. A partial answer cut off after a shown sentence stays partial, and a cut-off support check stays declined. The page's types are unchanged.
+  - **X's label point was wrong, and is corrected on #205:** a refused writer never reaches `writer_cut_off`. Both writers catch only `Truncated`, and a refused writer ends as an error with no decision, so it counts as `other`. The label "cut off while writing" stays. C confirmed it, and X narrowed the code comment in `texts.ts` to match.
+- 30 Nov, **#207, C's fac1f1b (the deep path's second round counts a reported gap), from the page's side:** OK. On `main` as 92d5d4f.
+  - Only the decision can change: answered becomes partial. The events and the `done` fields stay the same, from `run.done(PARTIAL, "partial")`.
+  - **Page tests added for it:** no recorded stream is a deep answer that ends partial. So one Node test and one view test take the recorded `deep` stream and make its `done` partial, with an invented line.
+    - The 2 parts and 2 sentences stay.
+    - The partial line comes below the last sentence.
+    - No "Detailed answer" button is offered.
+  - 96 Node and 42 view tests pass, and the type check and the build pass. Per Brain, this lands with the first paid results in the morning, with no landing of its own in the night.
+  - It landed sooner, in landing 35 (#209), under the four-hour rule. CI's `web` job runs the two tests and passes.
+- 30 Nov, **#209, C's 5b3c454 (C's phase log: the #207 cross-check, and `src/vedic/answer` rests), read up to ce76702:** OK.
+  - db9316d is one of #207's commits, and 92d5d4f is #207's merge.
+  - No commit from 92d5d4f to ce76702 touches `src/vedic/answer`. The landing changes only logs and page tests.
+  - What it waits for matches the lead's 82e9f18 entry: 92d5d4f is the code state for the paid runs until D sends "runs done".
+- 1 Dec, **#210, D's b6e4962 (two deep cases for the replay gate) and C's ae8a82a (phase log), read up to e0a9762:** OK to merge, with points for D.
+  - **g22 against the button:** the page sends `{question, session_id, detailed: true}`. The session ID makes the API pass the session's earlier turns, which always include the plain answer the button sits under. g22 runs with none, so it acts like a press after the server forgot the session.
+    - D has taken the fix: a plain run, then the detailed run with that turn as `earlier`.
+    - One check when it is recorded: the understand reply says "specific", since the kept route is the one after the switch.
+  - **`--record --only`:** it never replaces a kept recording, and it compares every case not named on every field. But a named case that is already kept is never compared with its kept row. A probe at no cost (g05 named, a new key, a moved outcome) kept the moved row with no trouble. Fix is D's call: refuse a name that is already kept, or compare it.
+  - The `--only g22` estimate should add one plain question once g22 gains its plain run.
+- 1 Dec, **a deep answer that shows fewer parts than its plan** (Brain, ahead of C's fix to the empty part with no time for the gap round): the page needs no change.
+  - The pipeline sends a `part` only for a part with a shown sentence, under the plan's own numbers (`_shown_by_part`). So a plan of 3 with part 2 empty reaches the page as parts 1 and 3.
+  - The page never shows a part's number. A part is a heading above its sentences, so there is no gap to see.
+  - "Split into 3 parts" is a progress line. It goes away once sentences show, so the finished answer shows no count.
+  - A view test holds it: the recorded deep stream with a plan of 3, its second part renumbered 3, and an invented partial ending. It checks two headings in order, each above its sentence, the partial line below, and no progress line. 96 Node and 43 view tests pass, and the build passes.
+- 1 Dec, **D's 2a04b55 (the gate after X's points on #210), second read by message:** OK.
+  - g22 asks plainly first and builds the turn as `api/app.py` does.
+  - The understand step's own route is watched before the switch, and a detailed case not routed "specific" is a problem.
+  - `--only` refuses a kept case, and the estimate counts the plain run.
+  - One small point for D, not blocking: the page offers the button only under an answered or partial answer with sentences and no parts. So a plain run that ends otherwise should be a problem, not an earlier turn.
+- 1 Dec, **#211 (landing 37), C's f6bb07f and 37bc0b9, and D's 2a04b55, 22df648, c795e17 and 6e74a30, read up to 6e74a30:** OK to merge.
+  - **Nothing new reaches the page.** A deep partial sends only the parts with a shown sentence, then `done` partial.
+  - **X found a case f6bb07f missed:** a part emptied by the attribution check alone, which is on by default. `gap_parts` skips that check. A probe on invented text with no call showed part 1 of 2 shown and the decision answered. C's 37bc0b9 closes it with X's line, `gap = gap or len(shown) < len(parts)`, which counts parts as the page draws them.
+  - **No other way, in a live deep answer, leaves a part undrawn while the answer reads answered.** Headings are never empty, and the page drops no well-formed part.
+  - **Approved deep answers are served flat.** That goes to Brain, with C and D, after the runs.
+  - **D's commits close X's points.** g22 is a real press, with the plain run first and the button checked as `canAskDetailed` does. `--only` refuses a kept case. The g23 twin replays g21 with no gap round.
+  - **`parts_shown` and the gate's `shown_parts` equal the headings the page draws** for an answer that ends in `done`. On an error, the page clears them.
 
 #### Decided without the lead
 

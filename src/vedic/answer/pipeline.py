@@ -203,6 +203,12 @@ class AskRecord(BaseModel):
     references: tuple[str, ...] = ()  # "mantra_id|work_id"
     call_ids: tuple[str, ...] = ()
     cost_usd: float = 0.0  # session C's calls; the selector's are in the call log
+    # Paid calls that ended without their answer, "<call>.<kind>" -> calls, kind Truncated or
+    # Refused. The call is write, support, check (the deep check) or approved, in either deep
+    # round. A decline with a "write." key had its writer cut off, after nothing it wrote was
+    # shown: not the writer's own "not in the passages". A call that failed the answer is
+    # named by the stage left open, such as "select.Truncated", and `error` is set.
+    calls_ended: dict[str, int] = Field(default_factory=dict)
     stage_ms: dict[str, int] = Field(default_factory=dict)
     error: str | None = None
     # The deep path: the mantras it read, its parts, and who checked it (opus, haiku).
@@ -269,6 +275,7 @@ class _Run:
     deep_check: str | None = None
     calls: list[Reply] = field(default_factory=list)
     ended: list[CallEnded] = field(default_factory=list)  # paid calls that gave no answer
+    calls_ended: Counter[str] = field(default_factory=Counter)  # "<stage>.<kind>" -> calls
     stage_ms: dict[str, int] = field(default_factory=dict)
     candidate_ids: tuple[str, ...] = ()
     selected_ids: tuple[str, ...] = ()
@@ -287,6 +294,17 @@ class _Run:
     @property
     def script(self) -> str:
         return self.understanding.user_script if self.understanding else "Latn"
+
+    @property
+    def open_stage(self) -> str:
+        """The stage started last and not yet done: where an uncaught failure happened."""
+        return next(reversed(self._started), "answer")
+
+    def end(self, stage: str, *ended: CallEnded) -> None:
+        """Paid calls that gave no answer: counted in the record's cost and by stage."""
+        for call in ended:
+            self.ended.append(call)
+            self.calls_ended[f"{stage}.{type(call).__name__}"] += 1
 
     def stage(self, name: str, status: Literal["start", "done"], count: int | None = None) -> Event:
         """A stage event. On `done`, `count` is what the stage produced, for the page's line
@@ -343,6 +361,7 @@ class _Run:
             + tuple(e.call_id for e in self.ended if e.call_id),
             cost_usd=sum(reply.cost_usd for reply in self.calls)
             + sum(e.cost_usd for e in self.ended),
+            calls_ended=dict(self.calls_ended),
             stage_ms=dict(self.stage_ms),
             error=error,
             deep_mantras=self.deep_mantras,
@@ -525,7 +544,7 @@ async def answer_question(
             yield event
     except Exception as error:  # the API returns the safe reply and logs the error
         if isinstance(error, CallEnded):  # a refused call was paid for: count it
-            run.ended.append(error)
+            run.end(run.open_stage, error)
         log.error("answer_failed", request_id=request_id, error=type(error).__name__)
         yield Event(
             kind="error",
@@ -623,10 +642,11 @@ async def _answer(
         )
         run.approved_by = "exact" if matched is not None else None
         if matched is None and may_pay:
-            matched, replies = await find_approved(
+            matched, replies, ended = await find_approved(
                 u.standalone_question, services.approved, language=u.user_language
             )
             run.calls.extend(replies)
+            run.end("approved", *ended)
             run.approved_by = "match" if matched is not None else None
         yield run.stage("approved", "done")
         if matched is not None:
@@ -719,6 +739,8 @@ async def _answer(
             supported = await pending.popleft()
             if supported.reply is not None:
                 run.calls.append(supported.reply)
+            if supported.ended is not None:
+                run.end("support", supported.ended)
             run.written.append(supported.sentence)
             previous = _before(attributing, last_shown[-1] if last_shown else None, run.written)
             reason = rules.dropped_by(supported.sentence, previous)
@@ -756,7 +778,7 @@ async def _answer(
         except Truncated as cut:
             # The sentences written so far keep their checks. The unfinished rest is thrown
             # away, and the answer is marked partial. The cut-off call was paid: count it.
-            run.ended.append(cut)
+            run.end("write", cut)
             gap = True
         for sentence in await released(wait=True):
             yield Event(kind="sentence", sentence=sentence, works=_works(sentence, by_id))
@@ -860,14 +882,14 @@ async def _deep(
         prompt=deep_prompt,
     )
     run.calls.extend(written.replies)
-    run.ended.extend(written.ended)
+    run.end("write", *written.ended)
     yield run.stage("write", "done", len(written.sentences))
 
     rules = SentenceRules(script=u.user_script, passages=by_id, find=services.find_references)
     yield run.stage("check", "start")
     sentences, replies, ended = await check_parts(written.sentences, titles, rules)
     run.calls.extend(replies)
-    run.ended.extend(ended)
+    run.end("check", *ended)
     run.deep_check = _checked_by(replies)
     yield run.stage(
         "check", "done", sum(1 for s in sentences if rules.dropped_by(s.sentence) is None)
@@ -896,23 +918,29 @@ async def _deep(
             )
             again = renumbered(again, missing)
             run.calls.extend(again.replies)
-            run.ended.extend(again.ended)
+            run.end("write", *again.ended)  # by kind, as the first round's: "gap" names no call
+            # As in the first round: a second-round writer that was cut off, or named a gap,
+            # makes the answer partial even when every part now has a sentence to show.
+            gap = gap or again.gap_reported
             rules = SentenceRules(
                 script=u.user_script, passages=by_id, find=services.find_references
             )
             checked, replies, ended = await check_parts(again.sentences, titles, rules)
             run.calls.extend(replies)
-            run.ended.extend(ended)
+            run.end("check", *ended)
             sentences.extend(checked)
             read = [*read, *more]
             yield run.stage("gap", "done", len(checked))
-        gap = gap or bool(gap_parts(sentences, len(parts), rules))
     run.deep_mantras = tuple(dict.fromkeys(p.mantra_id for p in read))
     run.read_ids = tuple(p.passage_id for p in read)
 
     shown, reasons = _shown_by_part(
         sentences, rules, len(parts), attributing=services.attribution != "off"
     )
+    # A part with nothing to show makes the answer partial, counted as the page draws the
+    # parts: whether the gap round ran or its time had gone, and whatever check emptied the
+    # part, the attribution check too (C and X on #210). The writer may not have said so.
+    gap = gap or len(shown) < len(parts)
     shown_ids = {id(s) for _, in_part in shown for s in in_part}
     for item in sentences:
         run.written.append(item.sentence)

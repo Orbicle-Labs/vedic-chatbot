@@ -128,3 +128,23 @@ def test_an_item_shows_the_fixed_reply_a_visitor_saw() -> None:
     detail = approved._detail({"id": "r1"}, fixed, [], [], lambda ids: {})
     assert detail["fixed_text"] == "Not found in the invented library."
     assert detail["sentences"] == [] and detail["passages"] == []
+
+
+def test_a_decline_whose_writer_was_cut_off_is_no_decline_on_the_numbers_page() -> None:
+    # X on #203: the share of declines counted a writer cut off before its first sentence.
+    def asked(decision: str, ended: dict[str, int]) -> dict[str, Any]:
+        record = {"stage_ms": {}, "calls_ended": ended}
+        when = datetime(2026, 11, 30, 9, tzinfo=UTC)
+        return {"ts": when, "question": "q", "decision": decision, "record": record}
+
+    rows = [
+        asked("declined", {}),
+        asked("declined", {"write.Truncated": 1}),
+        asked("declined", {"support.Refused": 1}),  # the writer finished: a real decline
+        asked("partial", {"write.Truncated": 1}),  # sentences shown: still partial
+    ]
+    out = approved.summarise_numbers(rows, {}, 1, date(2026, 11, 30))
+    day = out["per_day"][0]
+    assert (day["declined"], day["other"], day["partial"]) == (2, 1, 1)
+    counts = {d["decision"]: d["count"] for d in out["decisions"]}
+    assert counts == {"declined": 2, approved.WRITER_CUT_OFF: 1, "partial": 1}
