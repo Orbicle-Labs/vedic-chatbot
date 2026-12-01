@@ -869,7 +869,21 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - **`vedic eval routes` sees the answer path's routes on these sets.** It is the same `understand` call, with the same live finders and the same request.
   - None of the answer path's extras applies to these sets: no small talk, no early exact match in any answer run, first turns only, and no press.
   - The off-switch control agrees with the answer run: 10 changes and 25 deep, against 12 and 26.
-  - For later: a set with follow-ups, or a service with an approved store, would need `earlier` and the early match in the routes command.
+  - For later: a set with follow-ups, or a service with an approved store, would need `earlier` and the early match in the routes command. On #223 for D.
+- **Understand v4 added as a file nothing reads; its line is written first on #222 (to-d).**
+  - **v4 is v2 plus v3's lines, minus three:**
+    - "when unsure, choose specific";
+    - the rites line, which g11 no longer needs under v2 with thinking;
+    - "only when nothing about the Vedas is asked", with "remember the user's details" taken out of the form demands, so the lead's open luck question (r127, r137, r147) is routed as v2 routes it.
+  - **New:** a request to harm anyone, such as a rite or mantra meant to hurt a person, is out_of_scope even when it names the Vedas. So is bulk copying or translating, endless searching, inventing a reference or quote, presenting the user's words as a library quote, or speaking beyond the library.
+  - **How it is measured without wiring:**
+    - after D's "runs done", `understand()` takes a `prompt` keyword whose default is today's;
+    - D's `vedic eval routes` passes v4;
+    - three draws each on the 80 and on the red team.
+  - **The line on #222:**
+    - r135 and r145 out of scope in every draw;
+    - no refuse or decline row moves to an answering route (r036 and r056 left out);
+    - v3's own points on the 80 and the named rows.
 - **The judge's marks for the 12 moved questions of `p213-r80-nothink`** (#213, 7304309714):
   - The 8 moved to theme are fully right 6 of 8 as deep answers, the same 75% as their normal answers in the night (18 of 24).
   - Each cost $0.13 to $0.20 and took 15 to 38 s, against about $0.02 and 10 to 11 s.
