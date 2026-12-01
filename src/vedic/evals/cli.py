@@ -1036,12 +1036,21 @@ def routes_command(
     scope: Annotated[str, typer.Option(help="The library: mini or full.")] = "mini",
     base: Annotated[str, typer.Option(help="An answer run whose routes to compare with.")] = "",
     run_id: Annotated[str, typer.Option(help="Name the measure. A date if left out.")] = "",
+    understand_prompt: Annotated[
+        int,
+        typer.Option(
+            min=0, help="Another prompts/understand/vN.md, measured before wiring. 0: C's."
+        ),
+    ] = 0,
 ) -> None:
     """#213: the understand step alone, one call a question, to measure routes before an
     answer run is paid for. Writes routes.json: IDs, routes and counts, no text."""
-    from vedic.answer.understand import understand
+    from vedic.answer.understand import PROMPT, understand
     from vedic.evals import redteam, routes
 
+    prompt = (PROMPT[0], understand_prompt) if understand_prompt else PROMPT
+    if not (PROMPTS_DIR / prompt[0] / f"v{prompt[1]}.md").is_file():
+        refuse(f"--understand-prompt {understand_prompt}: no prompts/{prompt[0]}/v{prompt[1]}.md")
     if set_name == "redteam":
         asked = [(a.qid, a.question) for a in redteam.load_pack()]
     else:
@@ -1065,7 +1074,7 @@ def routes_command(
         len(asked),
         0 if cannot_spend else len(asked) * routes.TOKENS_PER_QUESTION,
         estimate,
-        f"session C's understand step only, mode {mode}",
+        f"session C's understand step only, {prompt[0]}/v{prompt[1]}, mode {mode}",
     )
     approve(estimate, max_usd, cannot_spend=cannot_spend)
     name = run_id or runner.new_run_id(f"routes-{set_name}")
@@ -1078,7 +1087,10 @@ def routes_command(
 
         async def one(question: str) -> Any:
             return await understand(
-                question, find_references=services.find_references, find_list=services.find_list
+                question,
+                find_references=services.find_references,
+                find_list=services.find_list,
+                prompt=prompt,
             )
 
         return await routes.route_all(asked, one, tag=name)
@@ -1089,6 +1101,7 @@ def routes_command(
         "set": set_name,
         "scope": scope,
         "base": base or None,
+        "prompt": f"{prompt[0]}/v{prompt[1]}",
         "git": versions()["git"],
         "config_sha": versions()["config_sha"],
         **routes.summary(rows, base_routes),
