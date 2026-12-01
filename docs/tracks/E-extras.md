@@ -360,6 +360,10 @@ C and D, beside the lead's tab named Brain.
   - **The note is redacted at `/v1/report` before it is stored.**
   - **References and tapped related mantras are never touched by the phone rule.**
   - **Telling a visitor that a detail was removed is for the lead.** If wanted, the API would send one flag on `done` and the page would add one line. The page must not run the rule itself.
+  - **Second read, up to bd189ea (comment 7308917400): OK.** D found that the phone rule took ranges, years and dates. X's first comment had said references were never touched, which was too broad, and the second read corrects it.
+    - On 4af1d4d, 14 invented forms were redacted: Samaveda ranges, spans of years and dates, in both digit scripts.
+    - C's 852b5b1 keeps them all and still catches every phone and e-mail in the probe.
+    - One harmless edge is left: five-digit Rigveda serial ranges are still redacted. B's parser reads no Rigveda serial number, so nothing resolvable is lost.
 
 #### Decided without the lead
 
