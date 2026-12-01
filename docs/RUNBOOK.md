@@ -152,6 +152,8 @@ Every one of these takes `--max-usd`, even the free ones: without it a command w
 
 Write each paid command alone on its line, with its ceiling once. In a phase, the budget gate (`uv run poe budget`) must have room for it. The runs and their reports are in `../vedic-local/reports/d/`.
 
+**A run name is used once.** `vedic eval run` (except with `--resume`), `vedic eval redteam` and `vedic eval routes` refuse a `--run-id` whose run already exists. The refusal comes before the yes and before any spend, so a run an issue has read is never written over. Give each draw of a measure its own name, such as `-d1` and `-d2`.
+
 **Three notes on ceilings:**
 - **The estimate is a worst case.** The real cost is often much lower: the judge's batch is priced at its worst case, and most red-team attacks decline after one cheap step.
 - **The printed estimate is rounded to the cent and can be a fraction above it.** If a run says "above --max-usd: not started", nothing was spent. Give the next cent up: a judge estimate printed as 4.40 needed `--max-usd 4.5`.

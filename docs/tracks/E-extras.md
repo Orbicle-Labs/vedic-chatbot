@@ -377,6 +377,12 @@ C and D, beside the lead's tab named Brain.
   - In `config/app.yaml`, only `spend.daily_cap_usd` changes. The guard test holds 100.
   - D's fixture `cap_40` keeps the two batch tests at the cap they were sized for, with the same proofs.
   - The page neither shows nor holds the cap.
+- 2 Dec, **#245 (landing 46), read up to 99ab75c:** OK to merge, and nothing reaches the page (comment 7323535420).
+  - C's `pipeline.py` change is a comment. `gap_rule` stays `any`.
+  - D's `redteam --qid` and `--role-limit`, and the refusal of a run name already used, are in the eval command only.
+  - One harmless point for D: in `redteam` the name check comes after `approve()`.
+  - B's private-use test from #243 is a data test with counts only.
+  - r145 of X's pack is with the lead on #222, and the row stays.
 
 #### Decided without the lead
 
