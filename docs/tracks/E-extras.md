@@ -345,6 +345,10 @@ C and D, beside the lead's tab named Brain.
   - **They match D's 23 kept rows:** g07 is a clarify, g10 declined, g11 answered, and g21, g23 and g22 show every part.
   - **No page test names an outcome that moved.** g03 and g15 still carry the counts of one that the singular test reads.
   - **Results:** 100 Node tests and 44 view tests pass, typecheck is clean, and the file holds no Devanagari.
+- 1 Dec, **#220 (landing 40), read up to bb92d68:** OK to merge (comment 7305605152).
+  - **The plan guard's one-part answer is what the page already draws for g22.** The same events, "Kept as 1 part", one heading with the user's typed words, and no detailed button. The cut-off stays in the record, which never leaves the server.
+  - **D's d004602 matches the fixture of 52e258a.** understand is back on v2, with v3 taken back in ae048c1.
+  - **The sync's three files from #218 do not reach the page.**
 
 #### Decided without the lead
 
