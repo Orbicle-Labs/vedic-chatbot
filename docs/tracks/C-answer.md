@@ -1010,3 +1010,7 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - The API did send other rare characters back exactly: 9 shown citations with Devanagari accent marks and 2 with a joiner. In all 10,392, the cited text never differed from our blocks.
   - **The mantra text is not a cited passage.** It matters for #137 and for B's exact lookup, which C did not measure.
   - **Offered, not written:** a paid unit test with invented private-use code points through `write_normal`, about 1 to 2 cents.
+  - **Then written and run once, at the lead tab's word** (7311518885): `tests/integration/answer/test_private_use_quotes.py`.
+    - An invented Hindi passage of 3 blocks, each holding one private-use character. The live writer with the service's prompt, call `3597287df82f4132`, $0.00495.
+    - Both citations (blocks 0:1 with U+F185, 1:2 with U+F11E) came back identical to the blocks, characters unchanged, and both pass `_exact`.
+    - So rule 6 does not drop such a quote. What the page shows for the characters stays with the lead and the society.
