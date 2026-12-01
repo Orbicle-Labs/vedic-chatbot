@@ -914,6 +914,10 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - nothing v2 keeps in the library may leave it;
     - other moves, theme to specific left out, no more than the most two single v2 draws differ.
   - **If v5 misses the line or the check, C stops** and writes what the pack says about v2 before any v6.
+- **The lead tab asked whether the empty `kb.pada_words` and the missing `shifted_details` rows (before 1 Dec's library build) touched any run: no.**
+  - Nothing on the answer path reads `kb` tables. The word_meaning route searches like specific, and the list route's word lists read `lib.mantras.pada`.
+  - The left-out set is computed in code (`shifted_mantras` over `lib.mantras`' cells), not read from `lib.data_issues`.
+  - So the numbers of the night's and today's runs stand.
 - **#155 and #228: C's own Qdrant catch is out** (7d883f0), now that B's `build_search` catches Qdrant down (5d03599). The close of an unused client stays. The Qdrant-down test stays, re-pointed: it now checks B's guard and C's close together, which is the lead tab's #151 property. Told B on #228.
 - **The judge's marks for the 12 moved questions of `p213-r80-nothink`** (#213, 7304309714):
   - The 8 moved to theme are fully right 6 of 8 as deep answers, the same 75% as their normal answers in the night (18 of 24).
