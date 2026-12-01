@@ -692,6 +692,51 @@ def test_a_red_team_run_writes_run_json_so_the_results_report_reads_it(
     assert "no run red" not in out
 
 
+def test_routes_runs_the_understand_step_alone_and_compares_with_a_run(
+    set_file: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from types import SimpleNamespace
+
+    from vedic.answer import services as c_services
+    from vedic.answer import understand as c_understand
+
+    code, out = invoke(
+        "run", "--set", str(set_file), "--invented", "--max-usd", "0", "--run-id", "b"
+    )
+    assert code == 0, out
+    info = tmp_path / "runs" / "b" / "run.json"
+    info.write_text(
+        json.dumps({**json.loads(info.read_text(encoding="utf-8")), "invented": False}),
+        encoding="utf-8",
+    )
+    asked: list[str] = []
+
+    async def fake_understand(question: str, **_: object) -> object:
+        asked.append(question)
+        usage = SimpleNamespace(thinking_tokens=None, output_tokens=100)
+        return SimpleNamespace(
+            understanding=SimpleNamespace(route="theme"),
+            reply=SimpleNamespace(usage=usage, cost_usd=0.0),
+        )
+
+    async def fake_services(scope: object) -> object:
+        return SimpleNamespace(find_references=None, find_list=None)
+
+    monkeypatch.setattr(c_understand, "understand", fake_understand)
+    monkeypatch.setattr(c_services, "build_services", fake_services)
+    code, out = invoke(
+        "routes", "--set", str(set_file), "--base", "b", "--run-id", "rt", "--max-usd", "0"
+    )
+    assert code == 0, out
+    assert len(asked) == 3  # one understand call a question, nothing else
+    body = json.loads((tmp_path / "runs" / "rt" / "routes.json").read_text(encoding="utf-8"))
+    assert body["deep"] == 3 and body["n"] == 3
+    assert body["changed_n"] == sum(1 for line in body["changed"] if "-> theme" in line)
+    assert all("question" not in row for row in body["rows"])  # IDs and routes, no text
+    code, out = invoke("routes", "--set", str(set_file), "--qid", "q9", "--max-usd", "0")
+    assert code == 2 and "q9" in out
+
+
 def test_the_gate_records_new_cases_alone_at_their_own_estimate(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
