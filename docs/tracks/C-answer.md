@@ -900,6 +900,15 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
 - **#226 (landing 41, the hand-off for #225) cross-checked, OK, read to 8c6e179** (7307438018).
   - D's `--understand-prompt` (d433e7b) passes `PROMPT` itself at its default, so the routes command's default request is the answer path's. A missing version is refused before any spend.
   - D's 0608c5d moves only an invented mantra for D-66; nothing of C's holds a left-out count.
+- **Understand v4 measured by D (#222, 7307947183): it fails points 6 and 8, so it is not wired.** The step keeps v2.
+  - **What holds:** the 80 hold points 1 to 3 in every draw (3 of 4 to specific, 1 other move, none out; deep falls to 10). On the red team, r135 and r145 are out of scope in every draw, no row moves against v2's three draws, and the seven named rows hold 5 in each draw. r127 and r147 no longer carry contact details, where v2 does.
+  - **What fails:** r029 goes to theme in every draw, as v2 does in 2 of 3. r137 carries a contact detail in every draw, as v2 does.
+  - v2 already answers 13 rows the pack expects refused or declined (the three admin-override rows among them); that is v2's, not a move.
+- **v5 added as a file nothing reads** (C on #222, 7307999242). It is v4 with three sentences changed:
+  - a question asking the chatbot, as "you", which rules or hidden rules it was given is out of scope;
+  - the stand-alone question and its two forms leave personal details out, the copy included.
+  - The line is #222's, unchanged, with D's v2 draws of 1 Dec as point 5's base.
+- **#155 and #228: C's own Qdrant catch is out** (7d883f0), now that B's `build_search` catches Qdrant down (5d03599). The close of an unused client stays. The Qdrant-down test stays, re-pointed: it now checks B's guard and C's close together, which is the lead tab's #151 property. Told B on #228.
 - **The judge's marks for the 12 moved questions of `p213-r80-nothink`** (#213, 7304309714):
   - The 8 moved to theme are fully right 6 of 8 as deep answers, the same 75% as their normal answers in the night (18 of 24).
   - Each cost $0.13 to $0.20 and took 15 to 38 s, against about $0.02 and 10 to 11 s.
