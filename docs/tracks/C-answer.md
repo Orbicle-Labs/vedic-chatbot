@@ -771,6 +771,10 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - It is acceptable as a named miss, and the gate gains by it: no row on `main` took the clarify route, so the replay now also guards that path: a clarify route must end as a clarify decision, with no error.
     - The recorded question back asks which Veda or mantra the practice comes from. So the step read a question that names no source as unclear, while v2 keeps clarify for a question with nothing asked.
     - v3 gets one more line: a question that asks something is not clarify for naming no mantra, Veda or commentator, since search finds them.
+- **#170 closed (B: select v1 stays after #174).** C recounted on the selector's own path, where the record was in the pool (comment 7303395395).
+  - **The language gap is real.** Over three v1 runs, a Hindi question keeps its record 91% of the time when it is Hindi, 66% when English and 54% when Sanskrit. v2 is one question away from v1.
+  - **It costs little at the answer.** A missed Sanskrit record kept the same mantra from another work 9 times in 11, and 7 of the 11 are judged fully right. A missed English record costs nothing.
+  - So no v3 without the label now. For B's scholars' set: count the selector's path only, with the record in the pool, and put the judge's label beside the hit.
 - **C4.2, the misses that repeat in all three judged runs** (D's misses command on `p174-r80-v2` and `p180-r80-missing`, at no cost; IDs only):
   - **At B's stages:** search q1005, q1016, q1050 and q1055; selector q1032 and q1077.
   - **At C's stages:** q1021 (support check, and the writer names a gap each time), q1023 (code route, for a person), q1024 (decline rule) and q1048 (deep path: the expected record was never read).
