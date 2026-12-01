@@ -1067,3 +1067,5 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - One nit, not blocking: `redteam` refuses a used name after `approve`, while `routes` and `eval run` refuse it before.
   - L and X: logs only. Their #180, #215, #219 and #222 numbers match the verdicts.
   - The sync brought #243's 3 files, the same as on `main`. B's data test holds no library text.
+  - Merged as de9eef1 (01:21 IST).
+- **#244 (the Data laptop's notice for #243) read** (7323592075). Nothing in it is for C's files, and the label `to-c` is off.
