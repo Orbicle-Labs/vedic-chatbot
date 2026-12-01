@@ -651,6 +651,32 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
     - v4 held the 80 but failed points 6 (r029 theme) and 8 (r137's contact detail);
     - v5 failed points 1 and 2 on the 80.
     - The step keeps v2. #223 (follow-ups in the routes command) is noted.
+- 1 Dec, 11:00 to 11:25 UTC, landings 42 (0c2dc9c) and 43 (19b8cf4):
+  - **D-67 (#229): e-mail addresses and phone numbers redacted at intake.**
+    - `/v1/ask` redacts the question and each earlier turn, and `/v1/report` the note (4af1d4d). The audit row, the question log, the earlier turns and the model hold the markers only.
+    - The routes command redacts before understand.
+    - **My cross-check of #230 held the landing on one fault:** C's first phone rule took a Samaveda range (`1107-1110`), a year range and a date for a phone. C fixed it with the rule I proposed: a group of 5 or more, a `+`, or a leading 0 with 10 or more digits.
+    - The free checks gave 0 changed on every set, and only the pack's r127, r137 and r147 changed.
+    - A guard test, 497fa19, now runs the redaction over every set in Git and pins the edge forms. The two known edges (a five-group phone; five-digit serial ranges) are pinned as strict expected failures.
+  - **The routes command** gives a question over the API's 1,000-character cap the route `refused_by_api`, with no call (fe36d4d, #223).
+  - **The results report:** a line for reading of the main run's detailed path (87ac639): 20 of 80 questions, 77% of the cost.
+  - **For #215 and #219** (the lead's yes: write_normal 1,800, plan_deep 1,200, measured first):
+    - `vedic eval run --role-limit role=N` gives a run its own output limits, with the file untouched (993a652).
+    - The gateway's request and cap check count them, and so do the estimate and `--max-usd`. run.json and the report show each limit beside the file's.
+    - One run serves both lines, as confirmed with C.
+  - **For C's v6:** `--understand-prompt N` on `eval run` and `redteam`, through C's `Services.understand_prompt` (75b30fd). The API never sets it (c3c1761).
+  - **#231 (B's E9, D-60):** one run, $0.0035. From the pool of 80 to 120, sanskrit100 gains +1 of 100 and regression360 about +8 of 360, so neither reaches B's bar. The reading is B's.
+  - **Tomorrow's order** is in `../vedic-local/reports/d/runs/queue-2026-12-02.md`.
+- 1 Dec, 18:30 IST, free work while the day's cap waits:
+  - **D4.3, the runbook (a shared file, by name, with a HEADS-UP to the tabs).**
+    - 9308446: section 9 gets the judge's cap room (twice its estimate), `--role-limit` and `--understand-prompt`, the routes command's length cap, and what routes does not see (#223).
+    - 008e767: section 6, D-67's phone rule as the code has it after #230, what stays whole, the local number left by design, and the two known edges. C had asked for it on #240 (7311738454). C read the fix as OK (7311788040).
+  - **#223 closed.** The length cap is in code (fe36d4d). Its two other points are in the runbook.
+  - **#240 (landing 44) cross-checked, OK, read to dcc0c0f** (7311739210). C's paid test a4a5131:
+    - it is deselected by `addopts`, so CI and `poe check` cannot run it;
+    - its text is invented;
+    - its one call went through the gateway, $0.004949 in the call log.
+  - #240 merged as 4b2bc9c.
 
 ### Decided without the lead
 

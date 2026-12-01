@@ -410,6 +410,9 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - So a measured answer run, the red team on v6, can carry a newer prompt before it is wired. D adds `--understand-prompt` to `eval redteam` and `eval run`.
   - No request changes, and the gate replays unchanged.
   - Test: set to v4 with only a v4 reply registered, the run declines; with the default, it errors.
+- **#235 (landing 43) cross-checked, OK, read to f72b967** (7309510012).
+  - D's `--role-limit` lives only in the eval command's process, for the run's length. The request and the cap's worst case both read it through `role()`, and the estimate adds the extra output.
+  - With no `--understand-prompt`, the understand request is byte for byte today's.
 - **E-mail addresses and phone numbers in a visitor's question are redacted by a rule in code, once, at intake, not by a prompt line** (the lead tab agreed on 1 Dec, #222; designed on #229 with D).
   - A prompt line held for two of the pack's three contact rows and not the third.
   - The rule turns them into the markers `[e-mail]` and `[phone]` before anything is stored or read, so the model, search, the writer, the audit row and the logs never hold them.
@@ -1000,3 +1003,22 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - **At C's stages:** q1021 (support check, and the writer names a gap each time), q1023 (code route, for a person), q1024 (decline rule) and q1048 (deep path: the expected record was never read).
   - **q1024 is a selector-doubt decline each time:** the selector keeps the expected record and says `can_answer` false, so no writer runs. Such declines are 6, 4 and 2 of 80, every one judged wrong, since the set holds only answerable questions. `selector_doubt` stays `decline` until a set of questions the library cannot answer exists (#61).
   - The run files keep only the shown sentences, so the support check's drops in q1021 cannot be read from them.
+- **#237, private-use characters in the society's text: C's answer, nothing changed** (7311454744, 1 Dec evening, asked by the lead tab for session A).
+  - **By the code, a quote of such a passage passes.** The quote is the API's `cited_text` for our own blocks, the stored text unchanged, and `clean_text` keeps these characters. A character the API changed or dropped would drop the sentence with reason `quote`, counted and never shown.
+  - **No run has lost a quote this way, but none has cited such a passage yet.** Every recorded run: 1,964 answers, 10,392 shown citations, 0 drops by the quote check.
+    - Of 7,720 passages read or cited, 3 hold such a character. 4 answers read one, and none cited one.
+    - The API did send other rare characters back exactly: 9 shown citations with Devanagari accent marks and 2 with a joiner. In all 10,392, the cited text never differed from our blocks.
+  - **The mantra text is not a cited passage.** It matters for #137 and for B's exact lookup, which C did not measure.
+  - **Offered, not written:** a paid unit test with invented private-use code points through `write_normal`, about 1 to 2 cents.
+  - **Then written and run once, at the lead tab's word** (7311518885): `tests/integration/answer/test_private_use_quotes.py`.
+    - An invented Hindi passage of 3 blocks, each holding one private-use character. The live writer with the service's prompt, call `3597287df82f4132`, $0.00495.
+    - Both citations (blocks 0:1 with U+F185, 1:2 with U+F11E) came back identical to the blocks, characters unchanged, and both pass `_exact`.
+    - So rule 6 does not drop such a quote. What the page shows for the characters stays with the lead and the society.
+- **#240 (landing 44) cross-checked, read to dcc0c0f** (7311738454): OK, with one fix asked in D's runbook section 6 (9308446).
+  - **Right:** where D-67 runs. The intake does the question, earlier turns and the report note; `answer_question` does them again; the routes command in section 9.
+  - **Not right:** the rule after #230 is not stated, and two sentences say more than the code does.
+    - "A phone becomes `[phone]`": a local number in two groups of four stays whole, and a five-group phone keeps its last groups.
+    - "Ranges are left": a five-digit serial range is caught.
+    - Both are D's strict expected failures. Wording for two lines is on the PR.
+  - **D took it as 008e767, read and OK** (7311788040): the rule, what stays whole, the local number and both edges. Each matches `redact_contacts` on 8 invented forms. So the landing is OK from C, read to 008e767.
+  - **Merged** as 4b2bc9c at 18:25 IST, on the head 008e767. The lead tab held the merge for the fix.
