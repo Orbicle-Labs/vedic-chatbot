@@ -1,0 +1,16 @@
+{
+  "cache_read_tokens": 1615,
+  "cache_write_tokens": 0,
+  "input_tokens": 34,
+  "output_tokens": 164,
+  "request_id": "req_011ChaCTC9RPLLSBG9fE2p8h",
+  "segments": [
+    {
+      "citations": [],
+      "text": "{\"route\":\"specific\",\"user_language\":\"en\",\"standalone_question\":\"How many cows does the commentary say Indra freed from the cave?\",\"devanagari\":\"इंद्र ने गुफा से कितनी गायें छुड़ाईं, टीका के अनुसार?\",\"english\":\"How many cows does the commentary say Indra freed from the cave?\",\"sanskrit_terms\":[\"इंद्र\"],\"commentators\":[],\"word_asked\":null,\"clarify_question\":null,\"clarify_options\":[]}"
+    }
+  ],
+  "stop_reason": "end_turn",
+  "text": "{\"route\":\"specific\",\"user_language\":\"en\",\"standalone_question\":\"How many cows does the commentary say Indra freed from the cave?\",\"devanagari\":\"इंद्र ने गुफा से कितनी गायें छुड़ाईं, टीका के अनुसार?\",\"english\":\"How many cows does the commentary say Indra freed from the cave?\",\"sanskrit_terms\":[\"इंद्र\"],\"commentators\":[],\"word_asked\":null,\"clarify_question\":null,\"clarify_options\":[]}",
+  "thinking_tokens": 0
+}

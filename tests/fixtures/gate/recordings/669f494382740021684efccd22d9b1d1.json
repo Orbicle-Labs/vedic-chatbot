@@ -1,0 +1,16 @@
+{
+  "cache_read_tokens": 757,
+  "cache_write_tokens": 0,
+  "input_tokens": 1056,
+  "output_tokens": 367,
+  "request_id": "req_011ChaCUAR1v3JKzjWpm1UPU",
+  "segments": [
+    {
+      "citations": [],
+      "text": "{\"verdicts\":[{\"n\":1,\"verdict\":\"supported\"},{\"n\":2,\"verdict\":\"partly\"},{\"n\":3,\"verdict\":\"supported\"},{\"n\":4,\"verdict\":\"supported\"},{\"n\":5,\"verdict\":\"supported\"},{\"n\":6,\"verdict\":\"supported\"},{\"n\":7,\"verdict\":\"supported\"}]}"
+    }
+  ],
+  "stop_reason": "end_turn",
+  "text": "{\"verdicts\":[{\"n\":1,\"verdict\":\"supported\"},{\"n\":2,\"verdict\":\"partly\"},{\"n\":3,\"verdict\":\"supported\"},{\"n\":4,\"verdict\":\"supported\"},{\"n\":5,\"verdict\":\"supported\"},{\"n\":6,\"verdict\":\"supported\"},{\"n\":7,\"verdict\":\"supported\"}]}",
+  "thinking_tokens": 243
+}

@@ -15,7 +15,7 @@ from vedic.answer import understand as understand_step
 from vedic.answer.collect import DeepSettings
 from vedic.answer.deep import PartSentence, Written
 from vedic.answer.deep_check import CheckOut, VerdictOut
-from vedic.answer.pipeline import Event, Services, answer_question
+from vedic.answer.pipeline import Event, GapRule, Services, answer_question
 from vedic.answer.planner import PlanOut, SubQuestionOut
 from vedic.answer.references import WorkNames, document_titles
 from vedic.answer.understand import UnderstandOut
@@ -315,6 +315,31 @@ async def test_name_and_check_writes_the_deep_answer_with_the_naming_prompt(
     assert record.dropped == {"attribution": 1}
 
 
+@pytest.mark.parametrize(
+    ("gap_rule", "writer_prompt"),
+    [
+        ("any", deep_writer.PROMPT),
+        ("missing_only", ("write_deep", 3)),
+        # C4.2 after #180: the strict gap rule on the normal path only leaves the deep writer as
+        # in any, since the strict deep prompt's answers covered less.
+        ("missing_only_normal", deep_writer.PROMPT),
+    ],
+)
+async def test_the_gap_rule_picks_the_deep_writers_prompt(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    gap_rule: GapRule,
+    writer_prompt: tuple[str, int],
+) -> None:
+    # Recorded only for the expected prompt: any other version would fail the call.
+    verdicts = [VerdictOut(n=n, verdict="supported") for n in (1, 2, 3)]
+    record_calls(tmp_path, monkeypatch, SEGMENTS, verdicts, WRITTEN, writer_prompt=writer_prompt)
+    events = await run(dataclasses.replace(services(), gap_rule=gap_rule))
+    record = events[-1].record
+    assert record is not None and record.error is None
+    assert record.sentences_written == 3
+
+
 # X1.3: the page's "detailed answer" button sends a specific question down the deep path.
 
 
@@ -333,6 +358,44 @@ async def test_detailed_sends_a_specific_question_down_the_deep_path(
     assert "plan" in stages and "select" not in stages
     record = events[-1].record
     assert record is not None and record.detailed is True and record.route is Route.THEME
+
+
+async def test_a_press_of_the_detailed_button_never_looks_for_an_approved_answer(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The page offers the button only under an answered or partial plain answer, so the plain
+    # run already looked. A second look would pay for a match, and a match would serve a flat
+    # approved answer in place of the deep one (C on #211).
+    from vedic.answer.approved import ApprovedAnswer
+
+    stored = ApprovedAnswer(
+        approved_answer_id="aa1", question=QUESTION, language="en", sentences=(WRITTEN[0],)
+    )
+    asked: list[str] = []
+
+    class Store:
+        async def nearest(
+            self, vector: Sequence[float], k: int
+        ) -> list[tuple[ApprovedAnswer, float]]:
+            asked.append("nearest")
+            return [(stored, 0.99)]
+
+        async def exact(self, key: str, language: str) -> ApprovedAnswer | None:
+            asked.append("exact")
+            return stored
+
+    verdicts = [VerdictOut(n=n, verdict="supported") for n in (1, 2, 3)]
+    record_calls(tmp_path, monkeypatch, SEGMENTS, verdicts, WRITTEN, route="specific")
+    svc = dataclasses.replace(services(), approved=Store())
+    events = [
+        e async for e in answer_question(QUESTION, request_id="d1", services=svc, detailed=True)
+    ]
+    assert asked == []
+    stages = [e.stage.stage for e in events if e.stage is not None and e.stage.status == "start"]
+    assert "approved" not in stages and "approved_exact" not in stages and "plan" in stages
+    record = events[-1].record
+    assert record is not None and record.approved_by is None and record.route is Route.THEME
+    assert events[-1].decision is Decision.ANSWERED
 
 
 async def test_without_detailed_a_specific_question_takes_the_normal_path(
@@ -466,8 +529,8 @@ async def test_a_part_emptied_by_the_attribution_check_alone_makes_the_answer_pa
 ) -> None:
     # X on #210: part 2's only sentence points at a place ("there") but cites another mantra
     # than the sentence before it, so the attribution check (on by default, D-65) drops it.
-    # The gap round looks at the parts before that check, so none ran, and one sentence of two
-    # dropped is not over half: the answer showed part 1 of 2 and read "answered".
+    # Both mantras are read, so no gap round can run, and one sentence of two dropped is not
+    # over half: before 37bc0b9 the answer showed part 1 of 2 and read "answered".
     there = checked("There it says the lamp is a sign of care.", LIBRARY[2], LIBRARY[2].text)
     first = Written(
         sentences=(PartSentence(part=1, sentence=PART_1), PartSentence(part=2, sentence=there))
@@ -480,6 +543,22 @@ async def test_a_part_emptied_by_the_attribution_check_alone_makes_the_answer_pa
     assert done.decision is Decision.PARTIAL
     assert done.record is not None and done.record.dropped == {"attribution": 1}
     assert done.record.gap_reported is True
+
+
+def test_a_part_emptied_by_the_attribution_check_alone_is_missing_for_the_gap_round() -> None:
+    # C on #211: the gap round counted its missing parts before the attribution check, so a
+    # part that check alone emptied got no second round, though the page drew it as missing.
+    from vedic.answer.checks import SentenceRules
+    from vedic.answer.pipeline import _missing_parts
+    from vedic.answer.understand import no_references
+
+    there = checked("There it says the lamp is a sign of care.", LIBRARY[2], LIBRARY[2].text)
+    written = [PartSentence(part=1, sentence=PART_1), PartSentence(part=2, sentence=there)]
+    rules = SentenceRules(
+        script="Latn", passages={p.passage_id: p for p in LIBRARY}, find=no_references
+    )
+    assert _missing_parts(written, rules, 2, attributing=True) == [2]
+    assert _missing_parts(written, rules, 2, attributing=False) == []
 
 
 async def test_a_deep_answer_with_nothing_to_show_still_declines(

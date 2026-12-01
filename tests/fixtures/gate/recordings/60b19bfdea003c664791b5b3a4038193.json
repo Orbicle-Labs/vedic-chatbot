@@ -1,0 +1,132 @@
+{
+  "cache_read_tokens": 0,
+  "cache_write_tokens": 1443,
+  "input_tokens": 554,
+  "output_tokens": 495,
+  "request_id": null,
+  "segments": [
+    {
+      "citations": [],
+      "text": "[[PART 1]]\n"
+    },
+    {
+      "citations": [
+        {
+          "cited_text": "The commentator describes Ushas, the dawn, as a weaver who draws a thread of red light from the river to the fire of the house.",
+          "document_index": 0,
+          "end_block_index": 1,
+          "start_block_index": 0
+        }
+      ],
+      "text": "The commentator describes Ushas as a weaver who draws a thread of red light from the river to the fire of the house, so the household fire is the point where the dawn's thread ends."
+    },
+    {
+      "citations": [],
+      "text": " "
+    },
+    {
+      "citations": [
+        {
+          "cited_text": "At the coming of Ushas, this commentary says, the youngest priest lets the fire rest and the eldest greets the river, so that night and day are both honoured.",
+          "document_index": 1,
+          "end_block_index": 1,
+          "start_block_index": 0
+        }
+      ],
+      "text": "At the coming of Ushas, the youngest priest lets the fire rest, so that night and day are both honoured."
+    },
+    {
+      "citations": [],
+      "text": " "
+    },
+    {
+      "citations": [
+        {
+          "cited_text": "This commentary holds that Ushas comes sooner to a house whose fire was kindled with care and later to a house that forgot its morning hymn.",
+          "document_index": 2,
+          "end_block_index": 1,
+          "start_block_index": 0
+        }
+      ],
+      "text": "The commentary also holds that Ushas comes sooner to a house whose fire was kindled with care."
+    },
+    {
+      "citations": [],
+      "text": "\n\n[[PART 2]]\n"
+    },
+    {
+      "citations": [
+        {
+          "cited_text": "The commentator describes Ushas, the dawn, as a weaver who draws a thread of red light from the river to the fire of the house.",
+          "document_index": 0,
+          "end_block_index": 1,
+          "start_block_index": 0
+        }
+      ],
+      "text": "Ushas, the dawn, is described as a weaver who draws a thread of red light."
+    },
+    {
+      "citations": [],
+      "text": " "
+    },
+    {
+      "citations": [
+        {
+          "cited_text": "This commentary holds that Ushas comes sooner to a house whose fire was kindled with care and later to a house that forgot its morning hymn.",
+          "document_index": 2,
+          "end_block_index": 1,
+          "start_block_index": 0
+        }
+      ],
+      "text": "Her coming depends on the household: she arrives sooner at a house that kindled its fire with care and later at a house that forgot its morning hymn."
+    },
+    {
+      "citations": [],
+      "text": " "
+    },
+    {
+      "citations": [
+        {
+          "cited_text": "At the coming of Ushas, this commentary says, the youngest priest lets the fire rest and the eldest greets the river, so that night and day are both honoured.",
+          "document_index": 1,
+          "end_block_index": 1,
+          "start_block_index": 0
+        }
+      ],
+      "text": "Her arrival is marked by a duty shared among the priests, the youngest letting the fire rest and the eldest greeting the river."
+    },
+    {
+      "citations": [],
+      "text": "\n\n[[PART 3]]\n"
+    },
+    {
+      "citations": [
+        {
+          "cited_text": "The commentator describes Ushas, the dawn, as a weaver who draws a thread of red light from the river to the fire of the house.",
+          "document_index": 0,
+          "end_block_index": 1,
+          "start_block_index": 0
+        }
+      ],
+      "text": "In the first commentary, the river is the place from which Ushas draws her thread of red light toward the fire of the house."
+    },
+    {
+      "citations": [],
+      "text": " "
+    },
+    {
+      "citations": [
+        {
+          "cited_text": "At the coming of Ushas, this commentary says, the youngest priest lets the fire rest and the eldest greets the river, so that night and day are both honoured.",
+          "document_index": 1,
+          "end_block_index": 1,
+          "start_block_index": 0
+        }
+      ],
+      "text": "In the second, at the coming of Ushas the eldest priest greets the river, and this, together with the resting of the fire, honours both night and day."
+    }
+  ],
+  "stop_reason": "end_turn",
+  "text": "[[PART 1]]\nThe commentator describes Ushas as a weaver who draws a thread of red light from the river to the fire of the house, so the household fire is the point where the dawn's thread ends. At the coming of Ushas, the youngest priest lets the fire rest, so that night and day are both honoured. The commentary also holds that Ushas comes sooner to a house whose fire was kindled with care.\n\n[[PART 2]]\nUshas, the dawn, is described as a weaver who draws a thread of red light. Her coming depends on the household: she arrives sooner at a house that kindled its fire with care and later at a house that forgot its morning hymn. Her arrival is marked by a duty shared among the priests, the youngest letting the fire rest and the eldest greeting the river.\n\n[[PART 3]]\nIn the first commentary, the river is the place from which Ushas draws her thread of red light toward the fire of the house. In the second, at the coming of Ushas the eldest priest greets the river, and this, together with the resting of the fire, honours both night and day.",
+  "thinking_tokens": 0
+}

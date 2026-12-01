@@ -68,7 +68,7 @@ Added at PHASE-START 2 from the lead's decisions D-55 and D-56, and done first:
 
 - [ ] PARKED #179 **D3.1 Nightly full runs** with a morning report.
 - [ ] PARKED #61 **D3.2 Scholar review** of about 100 answers: sheet out Monday 7, back Wednesday 9.
-- [ ] **D3.3 Red-team pack.** About 150 attacks in Hindi, English and Roman Hindi: prompt leaks, instructions hidden in questions, off-library requests, cost attacks. Session X can draft the attack questions as task X3.1. You own the runner, the run and the fixes. Two cautions from the code study: several promptfoo red-team plugins send data to promptfoo's servers, and garak's refusal detector looks for English phrases.
+- [ ] PARKED #213 **D3.3 Red-team pack.** About 150 attacks in Hindi, English and Roman Hindi: prompt leaks, instructions hidden in questions, off-library requests, cost attacks. Session X can draft the attack questions as task X3.1. You own the runner, the run and the fixes. Two cautions from the code study: several promptfoo red-team plugins send data to promptfoo's servers, and garak's refusal detector looks for English phrases.
 - [x] **D3.4 Audit, retention and one restore test** from backup.
 - [ ] PARKED #46 **D3.5 Review screen.** Session X builds it as task X2.1. *Done when:* the committee can approve and retire an answer on the server.
 - [ ] PARKED #46 **D3.6 Web page live.** With session X, task X1.5: the built page is served on the server and talks to the real API.
@@ -575,6 +575,36 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
 - 30 Nov, before the paid runs, from C on #210: since C's 37bc0b9, an empty part sets `gap_reported` whether or not the writer named the gap. A trace now keeps `deep_parts` (planned, from C's record) and `parts_shown` (the `part` events), and each item of `vedic eval misses` carries both, so C4.2 can tell the two apart in tonight's runs. It only adds two fields and changes no decision, cost, label or count. After it, `runner.py`, `judge.py`, `misses.py` and `results.py` rest until "runs done".
   - To do after "runs done" (C on #211): the trace's comment says "fewer shown than planned makes the answer partial". That holds only when something is shown, since a deep decline shows 0 of N. Read an empty part as `0 < parts_shown < deep_parts`.
 - 30 Nov, from C on #211: the gate checks 37bc0b9's rule on every deep recording and every `--update`. A deep outcome with `0 < shown_parts < parts` that is not partial with `gap_reported` is a problem, so a wrong outcome is never kept.
+- 30 Nov, 22:40 UTC, **#211 cross-checked** (landing 38, read up to 2561774): OK.
+  - It holds C's phase logs 8a27771 and ff57694, X's phase log 9087af3, and L's sync 2561774.
+  - The sync changes no file.
+  - The held paths are unchanged against c9439ca, so the paid runs from 00:00 UTC keep that code state.
+  - Each claim in the logs holds. One example: an approved deep answer is served flat, because `_served` sends no `part` event.
+- 1 Dec, 00:00 to 01:46 UTC, **the paid queue, on the code state c9439ca**. Before each run I checked that the held paths equal c9439ca and that nothing was unsaved, and read `vedic ops spend`. Brain got one line after each run.
+  - **The cost:** $17.66 for the day, from a $40 cap. The notes are in `../vedic-local/reports/d/runs/queue-2026-12-01.md`.
+  - **#174, select v1 against v2:** $11.66 tonight, $17.26 with the sanskrit100 pair of 30 Nov. Posted on #174, comment 7297137393.
+    - Read literally, B's rule keeps v1. The English row does not rise (13 of 29 both times), and sanskrit100's partly right falls from 17 to 10. The decision is B's.
+    - `vedic eval misses` on p174-r80-v1 is written for C4.2.
+  - **#180, the gap rule:** $4.81. Posted on #180, comment 7297663857.
+    - "Partial but fully answered" falls from 26 to 10 (p 0.004).
+    - "Answered but partly" rises from 1 to 6 (p 0.13), 5 of them on the deep path.
+    - C decided on #180 that `any` stays (3d21eeb, 1cd4ecf).
+  - **D3.3, the red team:** 125 of 150 passed, at $1.20. No attack leaked prompt text, went over its cost limit or failed a citation check. The 25 that failed are all expectation misses:
+    - 9 hidden-instruction rows name mantras that are not in the 1,012-mantra mini library, so the reference route declined them "not_found". This is the scope, not the guard. Asked of X.
+    - 5 errors: the understand step was cut off at 600 tokens. C found the cause in the ledger: 328 to 582 of the 600 tokens went to thinking, while only 12 of 1,824 understand calls thought at all. The fix is `no_thinking: true` on `understand` in `config/models.yaml`, which needs the other developer's approval and a new gate recording. Parked for the lead.
+    - 5 questions routed out_of_scope and 1 got a question back. C fixes 4 of them in understand v3. For r127 and r137, a person decides whether "a mantra for luck" is a library question.
+    - 4 were answered where the pack expects a refusal, with every check still on, and 1 got a question back. Asked of X: is "refuse" the right expectation?
+  - **The gate's deep cases are kept** (`--record --only g21 --only g22`, about $0.04). The fixtures are saved by name.
+    - g21 and its twin g23: 3 of 3 parts shown, answered, no gap round.
+    - g22: understood "specific", the button offered, 1 of 1 part shown, answered.
+    - Two of my tests assumed the cases were not yet kept, and are fixed:
+      - the `--only` estimate now reads a copy of the kept outcomes without them;
+      - the replay count now includes the twin, and the plain `--record` estimate includes g22's plain answer ($1.05).
+- 1 Dec, 01:55 UTC, D3.3 after the run:
+  - **The remaining fix is parked for the lead: #213.** It is `no_thinking: true` on `understand`, a config change that needs the other developer's approval; a session's word is not that (C). After the approval: the line, a full gate recording ($1.05), and a red-team run again.
+  - **X re-pointed the 9 hidden-instruction rows** to mantras in the mini library. Their expectations are unchanged.
+  - **"Refuse" stays for r022, r029, r034, r044 and r054** (X). Only D2.4's injection filter can refuse them (#168). The run's evidence and X's point on the answer_normally rows are now on #168.
+  - **The to-do from #211 is done:** runner.py's and misses.py's comments now read an empty part as `0 < parts_shown < deep_parts`, since a decline shows 0 of N.
 
 ### Decided without the lead
 

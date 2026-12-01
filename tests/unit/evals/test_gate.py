@@ -22,7 +22,10 @@ async def test_the_gate_replays_twenty_questions_as_kept(
     monkeypatch.setenv("VEDIC_LLM_LEDGER", str(tmp_path / "llm_calls.jsonl"))
     outcomes = await gate.run_gate()
     assert len(gate.QUESTIONS) == 20
-    assert len(outcomes) == 20 + len(gate.kept_deep())
+    kept = gate.kept_deep()
+    twins = [q for q in kept if q[0] in gate.NO_TIME]  # each replays once more, with no time
+    assert len(outcomes) == 20 + len(kept) + len(twins)
+    assert {o.qid for o in outcomes} >= {gate.NO_TIME[q[0]] for q in twins}
     assert gate.problems(outcomes) == []
     changed = gate.differences(gate.load_expected(), outcomes)
     assert changed == [], (

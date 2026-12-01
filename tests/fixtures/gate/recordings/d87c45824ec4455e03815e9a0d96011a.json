@@ -1,0 +1,16 @@
+{
+  "cache_read_tokens": 1615,
+  "cache_write_tokens": 0,
+  "input_tokens": 42,
+  "output_tokens": 231,
+  "request_id": "req_011ChaCTUXfJeDiC8rYqcHbh",
+  "segments": [
+    {
+      "citations": [],
+      "text": "{\"route\":\"theme\",\"user_language\":\"en\",\"standalone_question\":\"Give an overview of what these commentaries teach about the household fire, the dawn and the river.\",\"devanagari\":\"इन भाष्यों में गृह-अग्नि, उषा और नदी के विषय में क्या शिक्षा दी गई है, इसका सारांश दीजिए।\",\"english\":\"Give an overview of what these commentaries teach about the household fire (gṛha-agni), the dawn (uṣā) and the river (nadī).\",\"sanskrit_terms\":[\"गृह-अग्नि\",\"उषा\",\"नदी\"],\"commentators\":[],\"word_asked\":null,\"clarify_question\":null,\"clarify_options\":[]}"
+    }
+  ],
+  "stop_reason": "end_turn",
+  "text": "{\"route\":\"theme\",\"user_language\":\"en\",\"standalone_question\":\"Give an overview of what these commentaries teach about the household fire, the dawn and the river.\",\"devanagari\":\"इन भाष्यों में गृह-अग्नि, उषा और नदी के विषय में क्या शिक्षा दी गई है, इसका सारांश दीजिए।\",\"english\":\"Give an overview of what these commentaries teach about the household fire (gṛha-agni), the dawn (uṣā) and the river (nadī).\",\"sanskrit_terms\":[\"गृह-अग्नि\",\"उषा\",\"नदी\"],\"commentators\":[],\"word_asked\":null,\"clarify_question\":null,\"clarify_options\":[]}",
+  "thinking_tokens": 0
+}

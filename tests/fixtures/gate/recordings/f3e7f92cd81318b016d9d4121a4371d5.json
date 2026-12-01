@@ -2,12 +2,23 @@
   "cache_read_tokens": 1278,
   "cache_write_tokens": 0,
   "input_tokens": 190,
-  "output_tokens": 118,
+  "output_tokens": 114,
   "request_id": null,
   "segments": [
     {
+      "citations": [
+        {
+          "cited_text": "The commentary counts five colours in the dawn, grey, rose, red, gold and white, and says that Ushas wears them one after another as she crosses the sky.",
+          "document_index": 0,
+          "end_block_index": 1,
+          "start_block_index": 0
+        }
+      ],
+      "text": "According to An Invented Commentary on Ushas, Invented Commentator Two, the dawn has five colours: grey, rose, red, gold and white."
+    },
+    {
       "citations": [],
-      "text": "According to An Invented Commentary on Ushas, Invented Commentator Two, "
+      "text": " "
     },
     {
       "citations": [
@@ -18,25 +29,10 @@
           "start_block_index": 0
         }
       ],
-      "text": "the commentary counts five colours in the dawn: grey, rose, red, gold and white."
-    },
-    {
-      "citations": [],
-      "text": "\n\n"
-    },
-    {
-      "citations": [
-        {
-          "cited_text": "The commentary counts five colours in the dawn, grey, rose, red, gold and white, and says that Ushas wears them one after another as she crosses the sky.",
-          "document_index": 0,
-          "end_block_index": 1,
-          "start_block_index": 0
-        }
-      ],
-      "text": "It adds that Ushas wears them one after another as she crosses the sky."
+      "text": "The commentary adds that Ushas wears them one after another as she crosses the sky."
     }
   ],
   "stop_reason": "end_turn",
-  "text": "According to An Invented Commentary on Ushas, Invented Commentator Two, the commentary counts five colours in the dawn: grey, rose, red, gold and white.\n\nIt adds that Ushas wears them one after another as she crosses the sky.",
+  "text": "According to An Invented Commentary on Ushas, Invented Commentator Two, the dawn has five colours: grey, rose, red, gold and white. The commentary adds that Ushas wears them one after another as she crosses the sky.",
   "thinking_tokens": 0
 }

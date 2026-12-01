@@ -1,6 +1,7 @@
-// The twenty questions of session D's gate, as the page receives them (fixtures/gate_streams.json,
-// made by fixtures/gate_streams.py from the gate's recorded replies). Each must fold to the gate's
-// kept outcome, and every line the page shows on the way must be a text of its own.
+// Session D's gate, as the page receives it (fixtures/gate_streams.json, made by
+// fixtures/gate_streams.py from the gate's recorded replies): the twenty questions and the kept
+// deep cases. Each must fold to the gate's kept outcome, and every line the page shows on the way
+// must be a text of its own.
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -19,8 +20,15 @@ interface GateStream {
   events: { event: string; data: unknown }[];
 }
 
+interface DeepStream extends GateStream {
+  detailed: boolean;
+  kept: GateStream['kept'] & { parts: number; shown_parts: number; button: boolean | null };
+  plain_events?: GateStream['events']; // a detailed case: the plain answer its button sits under
+}
+
 const GATE = JSON.parse(readFileSync(new URL('./fixtures/gate_streams.json', import.meta.url), 'utf-8')) as {
   streams: GateStream[];
+  deep_streams: DeepStream[];
 };
 
 function events(stream: GateStream): StreamEvent[] {
@@ -80,6 +88,66 @@ test('a partial answer keeps its line, a decline its fixed reply, and only answe
     if (decision === 'declined') assert.ok(view.fixedText !== null && view.references.length === 0, stream.qid);
     assert.equal(canAskDetailed(view), decision === 'answered' || decision === 'partial', stream.qid);
     assert.equal(canReport(view), true, stream.qid);
+  }
+});
+
+test('the gate keeps a theme question, its no-time twin and a press of the detailed button', () => {
+  const qids = GATE.deep_streams.map((s) => s.qid);
+  for (const qid of ['g21', 'g22', 'g23']) assert.ok(qids.includes(qid), qid);
+  assert.ok(GATE.deep_streams.some((s) => s.detailed && s.plain_events !== undefined));
+});
+
+test('each deep stream folds to its kept decision, sentences and references, under its kept parts', () => {
+  for (const stream of GATE.deep_streams) {
+    const view = folded(stream);
+    assert.equal(view.phase, 'done', stream.qid);
+    assert.equal(view.decision, stream.kept.decision, stream.qid);
+    assert.equal(view.sentences.length, stream.kept.sentences, stream.qid);
+    assert.deepEqual(
+      view.references.map((r) => `${r.mantra_id}|${r.work_id}`),
+      stream.kept.references,
+      stream.qid,
+    );
+    // One part per heading the page draws: the gate's shown_parts, each with a question and a
+    // sentence under it, and no sentence outside a part.
+    assert.equal(view.parts.length, stream.kept.shown_parts, stream.qid);
+    assert.ok(view.parts.length <= stream.kept.parts, stream.qid);
+    assert.ok(view.parts.every((part) => part.question.trim() !== ''), `${stream.qid}: an empty heading`);
+    assert.ok(view.sentences.every((s) => s.part !== null), `${stream.qid}: a sentence outside a part`);
+    assert.deepEqual(
+      [...new Set(view.sentences.map((s) => s.part))],
+      view.parts.map((part) => part.number),
+      `${stream.qid}: a part with no sentence, or out of order`,
+    );
+    if (stream.kept.decision === 'partial') assert.ok(view.fixedText !== null, stream.qid);
+    for (const sentence of view.sentences) {
+      const shown = markers(sentence, view.numbers);
+      assert.ok(shown.length > 0, `${stream.qid}: a sentence without a marker`);
+      assert.ok(shown.every((n) => n >= 1 && n <= view.references.length), `${stream.qid}: a marker past the list`);
+    }
+  }
+});
+
+test('no deep stage would show as "Working": each has a text, or is a silent lookup', () => {
+  for (const stream of GATE.deep_streams) {
+    for (const line of [...(stream.plain_events ?? []), ...stream.events]) {
+      if (line.event !== 'stage') continue;
+      const stage = (line.data as { stage: string }).stage;
+      assert.ok(hasText(`stage.${stage}`) || SILENT_STAGES.has(stage), `${stream.qid}: no text for ${stage}`);
+    }
+  }
+});
+
+test('a press of the detailed button sits under a plain answer that offers it, and no deep answer offers it again', () => {
+  for (const stream of GATE.deep_streams) {
+    const view = folded(stream);
+    assert.equal(canAskDetailed(view), false, stream.qid);
+    assert.equal(canReport(view), true, stream.qid);
+    if (!stream.detailed) continue;
+    assert.ok(stream.plain_events !== undefined, stream.qid);
+    const plain = folded({ ...stream, events: stream.plain_events });
+    assert.equal(canAskDetailed(plain), true, `${stream.qid}: the plain answer offers no button`);
+    assert.equal(stream.kept.button, true, stream.qid);
   }
 });
 

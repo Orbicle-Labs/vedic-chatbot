@@ -158,7 +158,10 @@ def ask(
     attribution: Annotated[
         str, typer.Option(help="off, check or name_and_check. Empty: C's default.")
     ] = "",
-    gap_rule: Annotated[str, typer.Option(help="any or missing_only. Empty: C's default.")] = "",
+    gap_rule: Annotated[
+        str,
+        typer.Option(help="any, missing_only or missing_only_normal. Empty: C's default."),
+    ] = "",
     selector_doubt: Annotated[str, typer.Option(help="decline or write. Empty: C's default.")] = "",
     record: Annotated[bool, typer.Option(help="Print the ask record too.")] = False,
 ) -> None:

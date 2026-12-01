@@ -1,0 +1,16 @@
+{
+  "cache_read_tokens": 947,
+  "cache_write_tokens": 0,
+  "input_tokens": 52,
+  "output_tokens": 216,
+  "request_id": "req_011ChaCTdtUeFGgXWwBvQ9Lq",
+  "segments": [
+    {
+      "citations": [],
+      "text": "{\"sub_questions\":[{\"english\":\"What do the commentaries teach about the household fire (Agni)?\",\"devanagari\":\"टीकाएँ गृह की अग्नि (अग्नि) के बारे में क्या सिखाती हैं?\"},{\"english\":\"What do the commentaries teach about the dawn (Ushas)?\",\"devanagari\":\"टीकाएँ उषा (प्रभात) के बारे में क्या सिखाती हैं?\"},{\"english\":\"What do the commentaries teach about the river?\",\"devanagari\":\"टीकाएँ नदी के बारे में क्या सिखाती हैं?\"}],\"topics\":[]}"
+    }
+  ],
+  "stop_reason": "end_turn",
+  "text": "{\"sub_questions\":[{\"english\":\"What do the commentaries teach about the household fire (Agni)?\",\"devanagari\":\"टीकाएँ गृह की अग्नि (अग्नि) के बारे में क्या सिखाती हैं?\"},{\"english\":\"What do the commentaries teach about the dawn (Ushas)?\",\"devanagari\":\"टीकाएँ उषा (प्रभात) के बारे में क्या सिखाती हैं?\"},{\"english\":\"What do the commentaries teach about the river?\",\"devanagari\":\"टीकाएँ नदी के बारे में क्या सिखाती हैं?\"}],\"topics\":[]}",
+  "thinking_tokens": 0
+}
