@@ -106,7 +106,9 @@ QUESTIONS = (
     ("g08", "Why does the dawn come sooner to some houses?"),
     ("g09", "How is the river greeted at first light?"),
     ("g10", "Why does a priest never sing the same verse twice beside the river?"),
-    ("g11", "Where does the river carry the village's offerings?"),
+    # Reworded 1 Dec: understand's Hindi rendering of the old wording ended in five everyday
+    # words that also stand in the library, and the commit hook refused the recording.
+    ("g11", "What is the final destination of the village offerings that the river carries?"),
     ("g12", "On which day must the river not be crossed, and why?"),
     ("g13", "What links the dawn, the river and the fire in these commentaries?"),
     ("g14", "What part does the youngest priest play at dusk and at dawn?"),
