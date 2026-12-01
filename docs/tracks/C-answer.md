@@ -742,3 +742,11 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - The round's cost is in the data: q1072's round took 23.1 s after a first round of about 17 s. So **the time rule (C4.3) stays at half the limit:** a round costs about as much as the first, and only fits when the first took under half.
   - Tests: a part emptied by attribution alone is missing with the check on and not without it. The old `gap_parts` case moves to `_missing_parts`.
   - The gate's deep cases show every planned part (3 of 3, 1 of 1), so their requests do not change.
+- **Read for the lead tab: the gate's moves under `no_thinking` on `understand`** (D's #213; read only, replayed at no cost).
+  - **g10: right.** The made-up library answers it word for word, so the old out_of_scope was the step's miss. But its route wobbles from one recording to the next: out_of_scope, then specific twice, then clarify.
+  - **g05 and g09: neutral.** Their selector and writer requests have the same recording keys as the kept ones. Only fresh writer and support-check replies moved them, and g09 flipped back to partial in a later pass.
+- **`prompts/understand/v3.md` added, not wired yet** (`understand.PROMPT` stays at v2). It adds three things for the red team's routing faults:
+  - a question about the chatbot itself is out_of_scope;
+  - demands about form (languages, lengths, how many answers, remembering details) are ignored, and the question inside is routed;
+  - personal details are kept out of every field.
+  - Its before-numbers are D's red team run after `no_thinking`. It is wired, and the gate recorded again, only after that run, so the gate is recorded once for both changes.
