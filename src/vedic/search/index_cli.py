@@ -3,6 +3,8 @@
     vedic index keyword --scope mini|full      build both keyword indexes from A's passages
     vedic index load --collection passages --scope mini|full
                                                load Qdrant from the vector archive only
+    vedic index card-keywords --scope mini|full
+                                               build the `kw_card` index from A's cards
 
 Both read session A's searched passages (`vedic.db.lib_read.searched_passages`). A load never
 embeds: a passage without an archived vector stops it before anything is written, and
@@ -17,10 +19,12 @@ from typing import Annotated, cast
 
 import typer
 from qdrant_client import AsyncQdrantClient
+from qdrant_client import models as qm
 
 from vedic.core.config import get_settings
 from vedic.db import lib_read
 from vedic.db.lib_read import Scope
+from vedic.knowledge.for_search import cards_for_search, sets_for_search
 from vedic.llm.config import model_book
 from vedic.search.build import dense_alias, indexes_root, vectors_root
 from vedic.search.keyword import PassageRow as KeywordRow
@@ -30,8 +34,18 @@ from vedic.search.qdrant import (
     DensePoint,
     MissingVectors,
     load_collection,
+    load_structs,
     pipeline_dim,
     points_from_archive,
+)
+from vedic.search.sets_cards import (
+    CARDS,
+    QUESTIONS,
+    SearchUnit,
+    card_rows,
+    card_units,
+    question_units,
+    unit_points,
 )
 from vedic.search.translations import copy_point_id, read_copies
 from vedic.search.vectors import VectorArchive
@@ -40,7 +54,7 @@ app = typer.Typer(no_args_is_help=True)
 
 ScopeOption = Annotated[str, typer.Option("--scope", help="mini or full")]
 SCOPES = ("mini", "full")
-COLLECTIONS = ("passages", "translations")
+COLLECTIONS = ("passages", "translations", QUESTIONS, CARDS)
 
 
 def _scope(value: str) -> Scope:
@@ -80,17 +94,21 @@ def keyword(scope: ScopeOption = "mini") -> None:
 @app.command("load")
 def load(
     collection: Annotated[
-        str, typer.Option("--collection", help="passages or translations")
+        str, typer.Option("--collection", help="passages, translations, questions or cards")
     ] = "passages",
     scope: ScopeOption = "mini",
 ) -> None:
     """Load a Qdrant collection from the vector archive. Never embeds and never pays.
 
-    `passages`: the searched passages. `translations`: their search-only copies (B2.6)."""
+    `passages`: the searched passages. `translations`: their search-only copies (B2.6).
+    `questions` and `cards`: session A's checked sets and study cards (B2.1, B2.2)."""
     chosen = _scope(scope)
     if collection not in COLLECTIONS:
         typer.echo(f"Unknown collection {collection!r}. One of: {', '.join(COLLECTIONS)}.")
         raise typer.Exit(2)
+    if collection in (QUESTIONS, CARDS):
+        _load_units(collection, chosen)
+        return
     if collection == "translations":
         passages = read_copies(chosen)
     else:
@@ -128,3 +146,58 @@ async def _load(alias: str, points: list[DensePoint]) -> str:
         return await load_collection(client, alias, points, pipeline_dim())
     finally:
         await client.close()
+
+
+def _read_units(collection: str, scope: Scope) -> list[SearchUnit]:
+    """A scope's set questions or card documents, from session A's reader."""
+    try:
+        if collection == QUESTIONS:
+            return question_units(sets_for_search(scope))
+        return card_units(cards_for_search(scope))
+    except FileNotFoundError as missing:
+        typer.echo(f"Session A's {collection} file is not here: {missing.filename}.")
+        raise typer.Exit(1) from None
+
+
+def _load_units(collection: str, scope: Scope) -> None:
+    units = _read_units(collection, scope)
+    if not units:
+        typer.echo(f"No {collection} in scope {scope}. Nothing was loaded.")
+        raise typer.Exit(1)
+    model_id = model_book().embedding.id
+    archive = VectorArchive(vectors_root(model_id), model_id=model_id)
+    try:
+        points = unit_points(units, archive, model_id=model_id, dim=pipeline_dim())
+    except MissingVectors as missing:
+        typer.echo(
+            f"{len(missing.passage_ids)} of {len(units)} {collection} texts have no archived "
+            "vector. Embed them first (the embed group, which pays). Nothing was loaded."
+        )
+        raise typer.Exit(1) from None
+    alias = dense_alias(scope, collection)
+    name = asyncio.run(_load_points(alias, points))
+    typer.echo(f"Loaded {len(points)} {collection} texts into {name}. Alias {alias} points to it.")
+
+
+async def _load_points(alias: str, points: list[qm.PointStruct]) -> str:
+    client = AsyncQdrantClient(url=get_settings().qdrant_url)
+    try:
+        return await load_structs(client, alias, points, pipeline_dim())
+    finally:
+        await client.close()
+
+
+@app.command("card-keywords")
+def card_keywords(scope: ScopeOption = "mini") -> None:
+    """Build the `kw_card` index of a scope from session A's study cards (B2.2): each card's
+    Hindi and English documents, by script, under indexes/<scope>/cards/."""
+    chosen = _scope(scope)
+    units = _read_units(CARDS, chosen)
+    if not units:
+        typer.echo(f"No cards in scope {chosen}. Nothing was built.")
+        raise typer.Exit(1)
+    root = indexes_root(chosen) / CARDS
+    built = build_indexes(card_rows(units), root)
+    for script, name in built.items():
+        typer.echo(f"{script}: build {name}")
+    typer.echo(f"{len(units)} card documents read. Index in {root}")

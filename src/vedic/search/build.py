@@ -11,9 +11,12 @@
 - `dense_passage` only when asked for and its Qdrant collection exists (`vedic index load`).
 - `dense_translation` the same way, over the search-only copies (B2.6), when `translations_<scope>`
   exists. It runs only if `config/pipeline.yaml` enables it.
+- `dense_question` and `dense_card` the same way, over `questions_<scope>` and `cards_<scope>`,
+  and `kw_card` when `indexes/<scope>/cards/` exists (B2.1, B2.2). Each runs only if enabled.
 
-A dense search embeds the question, which is a live Gemini call. Without the dense arm, fusion
-uses the weights measured without vectors (`fusion.without_dense`, #144).
+A dense search embeds the question, which is a live Gemini call, once for every dense arm
+(`SharedQueries`). Without any dense arm, fusion uses the weights measured without vectors
+(`fusion.without_dense`, #144).
 """
 
 from __future__ import annotations
@@ -30,12 +33,19 @@ from vedic.contracts.interfaces import SearchArm
 from vedic.core.config import get_settings, load_config
 from vedic.db import lib_read
 from vedic.db.lib_read import Scope
-from vedic.search.embed import GeminiEmbedder
+from vedic.search.embed import GeminiEmbedder, SharedQueries
 from vedic.search.exact import ExactMantraArm, MantraText, MantraTextIndex
 from vedic.search.keyword import KeywordPassageArm, KeywordRomanArm, load_indexes
 from vedic.search.qdrant import DensePassageArm, Forms, pipeline_dim
 from vedic.search.retriever import PipelineRetriever, RetrieverSettings
 from vedic.search.select import HaikuSelector
+from vedic.search.sets_cards import (
+    CARDS,
+    QUESTIONS,
+    KeywordCardArm,
+    dense_card_arm,
+    dense_question_arm,
+)
 from vedic.search.store import DbPassageStore
 from vedic.search.translations import COLLECTION as TRANSLATIONS
 from vedic.search.translations import DenseTranslationArm
@@ -96,18 +106,33 @@ async def build_search(
         arms.append(KeywordPassageArm(keyword))
     if "roman" in keyword:
         arms.append(KeywordRomanArm(keyword["roman"]))
-    alias = dense_alias(scope)
-    if dense and qdrant is not None and await _exists(qdrant, alias):
-        forms = load_config("pipeline")["embedding"].get("query_forms", "all")
-        if forms not in ("all", "typed"):
-            raise ValueError(f"embedding.query_forms is 'all' or 'typed', not {forms!r}")
-        embedder = GeminiEmbedder(pipeline_dim())
-        arms.append(DensePassageArm(qdrant, embedder, alias, cast(Forms, forms)))
-    copies = dense_alias(scope, TRANSLATIONS)
-    if dense and qdrant is not None and await _exists(qdrant, copies):
-        arms.append(DenseTranslationArm(qdrant, GeminiEmbedder(pipeline_dim()), copies))
+    card_keyword = load_indexes(indexes_root(scope) / CARDS)
+    if card_keyword:
+        arms.append(KeywordCardArm(card_keyword))
+    if dense and qdrant is not None:
+        arms.extend(await _dense_arms(scope, qdrant))
     settings = settings or RetrieverSettings.from_pipeline()
     retriever = PipelineRetriever(arms, DbPassageStore(scope), settings)
     used = tuple(arm.name for arm in arms if arm.name in settings.weights)
     version = int(load_config("pipeline")["select"].get("prompt_version", 1))
     return SearchService(retriever, HaikuSelector(version), used)
+
+
+async def _dense_arms(scope: Scope, qdrant: AsyncQdrantClient) -> list[SearchArm]:
+    """Every dense arm whose collection exists, all on one `SharedQueries`, so a question is
+    embedded once for all of them (A on #149)."""
+    forms = load_config("pipeline")["embedding"].get("query_forms", "all")
+    if forms not in ("all", "typed"):
+        raise ValueError(f"embedding.query_forms is 'all' or 'typed', not {forms!r}")
+    chosen = cast(Forms, forms)
+    embedder = SharedQueries(GeminiEmbedder(pipeline_dim()))
+    arms: list[SearchArm] = []
+    if await _exists(qdrant, alias := dense_alias(scope)):
+        arms.append(DensePassageArm(qdrant, embedder, alias, chosen))
+    if await _exists(qdrant, alias := dense_alias(scope, TRANSLATIONS)):
+        arms.append(DenseTranslationArm(qdrant, embedder, alias))
+    if await _exists(qdrant, alias := dense_alias(scope, QUESTIONS)):
+        arms.append(dense_question_arm(qdrant, embedder, alias, chosen))
+    if await _exists(qdrant, alias := dense_alias(scope, CARDS)):
+        arms.append(dense_card_arm(qdrant, embedder, alias, chosen))
+    return arms

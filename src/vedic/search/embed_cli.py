@@ -24,6 +24,7 @@ import typer
 
 from vedic.db import lib_read
 from vedic.db.lib_read import IndexPassageRow, Scope
+from vedic.knowledge.for_search import cards_for_search, sets_for_search
 from vedic.llm import Embeddings, embed
 from vedic.llm.config import model_book
 from vedic.search.build import vectors_root
@@ -37,6 +38,7 @@ from vedic.search.embed import (
     shorten,
 )
 from vedic.search.qdrant import DensePassage
+from vedic.search.sets_cards import SearchUnit, card_units, question_units
 from vedic.search.translations import read_copies, translations_file
 from vedic.search.vectors import FULL_DIM, VectorArchive
 
@@ -242,6 +244,69 @@ def translations(
         return
     if plan.items == 0:
         typer.echo("Every copy is archived already. Nothing was sent.")
+        return
+    done = asyncio.run(embed_into_archive(items, archive, model_id=model.id))
+    typer.echo(
+        f"Embedded {done.embedded} in {done.calls} calls. Paid: ${done.cost_usd:.6f}. "
+        f"Archive: {archive.root}"
+    )
+
+
+ScopeArg = Annotated[str, typer.Option("--scope", help="mini or full")]
+LimitArg = Annotated[
+    int | None, typer.Option("--limit", min=1, help="Only the first N texts, for a pilot.")
+]
+
+
+@app.command("questions")
+def questions(scope: ScopeArg = "mini", limit: LimitArg = None, max_usd: MaxUsd = None) -> None:
+    """Embed the questions of a scope's checked sets (B2.1) into the archive, Hindi and English,
+    in `query-v1`. Archived keys cost nothing (rule 10)."""
+    chosen = _scope_or_exit(scope)
+    try:
+        units = question_units(sets_for_search(chosen))[:limit]
+    except FileNotFoundError as missing:
+        typer.echo(f"Session A's sets are not here: {missing.filename}. Nothing was sent.")
+        raise typer.Exit(1) from None
+    _embed_units(units, f"set questions of scope {chosen}", max_usd)
+
+
+@app.command("cards")
+def cards(scope: ScopeArg = "mini", limit: LimitArg = None, max_usd: MaxUsd = None) -> None:
+    """Embed the documents of a scope's study cards (B2.2) into the archive, Hindi and English,
+    in `doc-v1` with the card's title. Archived keys cost nothing (rule 10)."""
+    chosen = _scope_or_exit(scope)
+    try:
+        units = card_units(cards_for_search(chosen))[:limit]
+    except FileNotFoundError as missing:
+        typer.echo(f"Session A's cards are not here: {missing.filename}. Nothing was sent.")
+        raise typer.Exit(1) from None
+    _embed_units(units, f"card documents of scope {chosen}", max_usd)
+
+
+def _scope_or_exit(scope: str) -> Scope:
+    if scope not in SCOPES:
+        typer.echo(f"--scope must be one of {', '.join(SCOPES)}, not {scope!r}")
+        raise typer.Exit(2)
+    return cast(Scope, scope)
+
+
+def _embed_units(units: Sequence[SearchUnit], what: str, max_usd: float | None) -> None:
+    if not units:
+        typer.echo(f"No {what}. Nothing was sent.")
+        raise typer.Exit(1)
+    model = model_book().embedding
+    items = [unit.item() for unit in units]
+    archive = VectorArchive(vectors_root(model.id), model_id=model.id)
+    plan = estimate(items, archive, model)
+    typer.echo(
+        f"Items: {len(items)} {what}; {plan.already_archived} archived already, {plan.items} "
+        f"to embed. Tokens: at most {plan.chars}, one per character."
+    )
+    if not may_spend(plan.usd_upper, max_usd):
+        return
+    if plan.items == 0:
+        typer.echo("Every text is archived already. Nothing was sent.")
         return
     done = asyncio.run(embed_into_archive(items, archive, model_id=model.id))
     typer.echo(
