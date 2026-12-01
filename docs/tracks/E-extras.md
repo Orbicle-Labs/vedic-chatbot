@@ -364,6 +364,9 @@ C and D, beside the lead's tab named Brain.
     - On 4af1d4d, 14 invented forms were redacted: Samaveda ranges, spans of years and dates, in both digit scripts.
     - C's 852b5b1 keeps them all and still catches every phone and e-mail in the probe.
     - One harmless edge is left: five-digit Rigveda serial ranges are still redacted. B's parser reads no Rigveda serial number, so nothing resolvable is lost.
+- 1 Dec, **#235 (landing 43), read up to f72b967:** OK to merge. Nothing reaches the page, and the API cannot be given either new option (comment 7309500058).
+  - **Another understand prompt is for measured runs only.** The ask body has no field for it, the API wires its pipeline without it, and only `evals/cli.py` and `evals/runner.py` set it.
+  - **A run's own output limits are entered only by `vedic eval run`.** No API, answer or gateway module imports `vedic.evals`.
 
 #### Decided without the lead
 
