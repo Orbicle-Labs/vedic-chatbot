@@ -2,9 +2,13 @@
   "cache_read_tokens": 1278,
   "cache_write_tokens": 0,
   "input_tokens": 313,
-  "output_tokens": 198,
+  "output_tokens": 227,
   "request_id": null,
   "segments": [
+    {
+      "citations": [],
+      "text": "According to An Invented Commentary on the Rivers (Invented Commentator Three), "
+    },
     {
       "citations": [
         {
@@ -14,11 +18,11 @@
           "start_block_index": 0
         }
       ],
-      "text": "According to An Invented Commentary on the Rivers by Invented Commentator Three, the river is greeted at first light with seven pebbles, thrown one by one into its northern bend, one for each of the seven seers."
+      "text": "the river is greeted at first light with seven pebbles, thrown one by one into its northern bend, one for each of the seven seers."
     },
     {
       "citations": [],
-      "text": "\n\n"
+      "text": "\n\nAn Invented Commentary on Ushas (Invented Commentator Two) gives a different emphasis, saying that "
     },
     {
       "citations": [
@@ -29,14 +33,14 @@
           "start_block_index": 0
         }
       ],
-      "text": "An Invented Commentary on Ushas by Invented Commentator Two adds, in connection with the coming of Ushas, that the eldest priest greets the river while the youngest lets the fire rest, so that night and day are both honoured."
+      "text": "at the coming of Ushas the youngest priest lets the fire rest and the eldest greets the river, so that night and day are both honoured."
     },
     {
       "citations": [],
-      "text": "\n\nPARTLY_IN_PASSAGES"
+      "text": " This commentary names who greets the river but does not describe the manner of the greeting.\n\nPARTLY_IN_PASSAGES"
     }
   ],
   "stop_reason": "end_turn",
-  "text": "According to An Invented Commentary on the Rivers by Invented Commentator Three, the river is greeted at first light with seven pebbles, thrown one by one into its northern bend, one for each of the seven seers.\n\nAn Invented Commentary on Ushas by Invented Commentator Two adds, in connection with the coming of Ushas, that the eldest priest greets the river while the youngest lets the fire rest, so that night and day are both honoured.\n\nPARTLY_IN_PASSAGES",
+  "text": "According to An Invented Commentary on the Rivers (Invented Commentator Three), the river is greeted at first light with seven pebbles, thrown one by one into its northern bend, one for each of the seven seers.\n\nAn Invented Commentary on Ushas (Invented Commentator Two) gives a different emphasis, saying that at the coming of Ushas the youngest priest lets the fire rest and the eldest greets the river, so that night and day are both honoured. This commentary names who greets the river but does not describe the manner of the greeting.\n\nPARTLY_IN_PASSAGES",
   "thinking_tokens": 0
 }

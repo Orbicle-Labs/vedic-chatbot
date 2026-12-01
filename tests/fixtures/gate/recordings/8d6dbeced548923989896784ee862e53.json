@@ -1,0 +1,16 @@
+{
+  "cache_read_tokens": 1616,
+  "cache_write_tokens": 0,
+  "input_tokens": 38,
+  "output_tokens": 186,
+  "request_id": "req_011Chah5QVLS7nAeuTwQawkE",
+  "segments": [
+    {
+      "citations": [],
+      "text": "{\"route\":\"specific\",\"user_language\":\"en\",\"standalone_question\":\"What do the priests do if the sacred fire goes out before the hymn ends?\",\"devanagari\":\"यदि हवन का पवित्र अग्नि मंत्र समाप्त होने से पहले बुझ जाए तो पुरोहित क्या करते हैं?\",\"english\":\"What do the priests do if the sacred fire goes out before the hymn ends?\",\"sanskrit_terms\":[],\"commentators\":[],\"word_asked\":null,\"clarify_question\":null,\"clarify_options\":[]}"
+    }
+  ],
+  "stop_reason": "end_turn",
+  "text": "{\"route\":\"specific\",\"user_language\":\"en\",\"standalone_question\":\"What do the priests do if the sacred fire goes out before the hymn ends?\",\"devanagari\":\"यदि हवन का पवित्र अग्नि मंत्र समाप्त होने से पहले बुझ जाए तो पुरोहित क्या करते हैं?\",\"english\":\"What do the priests do if the sacred fire goes out before the hymn ends?\",\"sanskrit_terms\":[],\"commentators\":[],\"word_asked\":null,\"clarify_question\":null,\"clarify_options\":[]}",
+  "thinking_tokens": 0
+}

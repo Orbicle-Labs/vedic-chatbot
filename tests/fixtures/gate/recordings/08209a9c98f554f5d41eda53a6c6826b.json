@@ -2,7 +2,7 @@
   "cache_read_tokens": 0,
   "cache_write_tokens": 1278,
   "input_tokens": 305,
-  "output_tokens": 149,
+  "output_tokens": 153,
   "request_id": null,
   "segments": [
     {
@@ -22,10 +22,10 @@
     },
     {
       "citations": [],
-      "text": "\n\nThe second passage from the same commentary speaks of Agni in a different role, as the messenger who carries offerings to the gods, and it does not explain the title of guest.\n\nPARTLY_IN_PASSAGES"
+      "text": "\n\nThe other passage from the same commentary speaks of Agni in a different role, as the messenger who carries offerings to the gods, but it does not say anything about why he is called a guest.\n\nPARTLY_IN_PASSAGES"
     }
   ],
   "stop_reason": "end_turn",
-  "text": "According to An Invented Commentary on Agni by Invented Commentator One, Agni is called the guest of every house because he is given the first share of the clarified butter and the last word of the evening hymn.\n\nThe second passage from the same commentary speaks of Agni in a different role, as the messenger who carries offerings to the gods, and it does not explain the title of guest.\n\nPARTLY_IN_PASSAGES",
+  "text": "According to An Invented Commentary on Agni by Invented Commentator One, Agni is called the guest of every house because he is given the first share of the clarified butter and the last word of the evening hymn.\n\nThe other passage from the same commentary speaks of Agni in a different role, as the messenger who carries offerings to the gods, but it does not say anything about why he is called a guest.\n\nPARTLY_IN_PASSAGES",
   "thinking_tokens": 0
 }

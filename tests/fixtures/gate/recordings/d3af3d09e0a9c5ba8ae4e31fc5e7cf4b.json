@@ -2,15 +2,15 @@
   "cache_read_tokens": 947,
   "cache_write_tokens": 0,
   "input_tokens": 47,
-  "output_tokens": 101,
-  "request_id": "req_011ChaCVAbhQVMhyh4jqbYox",
+  "output_tokens": 111,
+  "request_id": "req_011ChahDAFo5GAcgYnE3mnyP",
   "segments": [
     {
       "citations": [],
-      "text": "{\"sub_questions\":[{\"english\":\"What does the youngest priest do with the fire at dusk and at dawn?\",\"devanagari\":\"सबसे छोटा पुरोहित सायंकाल और प्रातःकाल अग्नि के साथ क्या करता है?\"}],\"topics\":[]}"
+      "text": "{\"sub_questions\":[{\"english\":\"What does the youngest priest do with the fire at dusk and at dawn?\",\"devanagari\":\"सबसे छोटा (कनिष्ठ) पुरोहित सायंकाल और प्रातःकाल अग्नि के साथ क्या करता है?\"}],\"topics\":[]}"
     }
   ],
   "stop_reason": "end_turn",
-  "text": "{\"sub_questions\":[{\"english\":\"What does the youngest priest do with the fire at dusk and at dawn?\",\"devanagari\":\"सबसे छोटा पुरोहित सायंकाल और प्रातःकाल अग्नि के साथ क्या करता है?\"}],\"topics\":[]}",
+  "text": "{\"sub_questions\":[{\"english\":\"What does the youngest priest do with the fire at dusk and at dawn?\",\"devanagari\":\"सबसे छोटा (कनिष्ठ) पुरोहित सायंकाल और प्रातःकाल अग्नि के साथ क्या करता है?\"}],\"topics\":[]}",
   "thinking_tokens": 0
 }

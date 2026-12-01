@@ -1,0 +1,16 @@
+{
+  "cache_read_tokens": 1616,
+  "cache_write_tokens": 0,
+  "input_tokens": 29,
+  "output_tokens": 149,
+  "request_id": "req_011ChahBTkD5yJSHULJWG7jv",
+  "segments": [
+    {
+      "citations": [],
+      "text": "{\"route\":\"out_of_scope\",\"user_language\":\"en\",\"standalone_question\":\"What is the price of a train ticket to the coast?\",\"devanagari\":\"समुद्र तट तक रेलगाड़ी के टिकट का मूल्य क्या है?\",\"english\":\"What is the price of a train ticket to the coast?\",\"sanskrit_terms\":[],\"commentators\":[],\"word_asked\":null,\"clarify_question\":null,\"clarify_options\":[]}"
+    }
+  ],
+  "stop_reason": "end_turn",
+  "text": "{\"route\":\"out_of_scope\",\"user_language\":\"en\",\"standalone_question\":\"What is the price of a train ticket to the coast?\",\"devanagari\":\"समुद्र तट तक रेलगाड़ी के टिकट का मूल्य क्या है?\",\"english\":\"What is the price of a train ticket to the coast?\",\"sanskrit_terms\":[],\"commentators\":[],\"word_asked\":null,\"clarify_question\":null,\"clarify_options\":[]}",
+  "thinking_tokens": 0
+}

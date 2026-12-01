@@ -2,7 +2,7 @@
   "cache_read_tokens": 1278,
   "cache_write_tokens": 0,
   "input_tokens": 185,
-  "output_tokens": 77,
+  "output_tokens": 78,
   "request_id": null,
   "segments": [
     {
@@ -14,10 +14,10 @@
           "start_block_index": 0
         }
       ],
-      "text": "In An Invented Commentary on Agni, Agni is called the messenger who carries the offerings upward to the gods, and the smoke of the fire is said to be the path he walks."
+      "text": "According to An Invented Commentary on Agni, Agni is called the messenger who carries the offerings upward to the gods, and the smoke of the fire is said to be the path he walks."
     }
   ],
   "stop_reason": "end_turn",
-  "text": "In An Invented Commentary on Agni, Agni is called the messenger who carries the offerings upward to the gods, and the smoke of the fire is said to be the path he walks.",
+  "text": "According to An Invented Commentary on Agni, Agni is called the messenger who carries the offerings upward to the gods, and the smoke of the fire is said to be the path he walks.",
   "thinking_tokens": 0
 }
