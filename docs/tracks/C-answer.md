@@ -410,6 +410,9 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - So a measured answer run, the red team on v6, can carry a newer prompt before it is wired. D adds `--understand-prompt` to `eval redteam` and `eval run`.
   - No request changes, and the gate replays unchanged.
   - Test: set to v4 with only a v4 reply registered, the run declines; with the default, it errors.
+- **#235 (landing 43) cross-checked, OK, read to f72b967** (7309510012).
+  - D's `--role-limit` lives only in the eval command's process, for the run's length. The request and the cap's worst case both read it through `role()`, and the estimate adds the extra output.
+  - With no `--understand-prompt`, the understand request is byte for byte today's.
 - **E-mail addresses and phone numbers in a visitor's question are redacted by a rule in code, once, at intake, not by a prompt line** (the lead tab agreed on 1 Dec, #222; designed on #229 with D).
   - A prompt line held for two of the pack's three contact rows and not the third.
   - The rule turns them into the markers `[e-mail]` and `[phone]` before anything is stored or read, so the model, search, the writer, the audit row and the logs never hold them.
