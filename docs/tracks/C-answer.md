@@ -405,6 +405,9 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - The rule turns them into the markers `[e-mail]` and `[phone]` before anything is stored or read, so the model, search, the writer, the audit row and the logs never hold them.
   - A reference can never match: a slash or a dot breaks a run, and a phone needs 8 or more digits.
   - Code follows only after #229 settles each point. A decision row in `docs/DECISIONS.md` goes with it.
+  - #229 settled with D and X. The rule is `vedic.core.text.redact_contacts` (c6c5638) and D-67 (ae8239e).
+  - **The scope, C's view:** everything a visitor types. That is the question, each earlier turn's question (the page sends them back as typed), and the report note at D's `POST /v1/report`. The lead may narrow it.
+  - **One narrowing against #229:** a phone also needs one group of 4 or more digits, so a list such as "mantras 11 12 13 14" stays whole.
 - **#180's line, points 3 and 4, read against the run's own pair** (7306756630, 1 Dec, written before any file of `p180-r80-mon-think` was opened).
   - The paired `any` run on the kept config fails both as written: normal fully right 41 against a bar of 43, deep fully right 11 against 13. So as absolute counts they would decide on the config and the judge, not the gap rule.
   - Now: normal fully right at least the pair's 41, and deep fully right within 2 of the pair's 11. Points 1 and 2, and the consequence, are unchanged.
