@@ -201,8 +201,8 @@ def test_a_pack_that_expects_no_decline_does_not_measure_the_outside_line() -> N
     assert all(r.met is None for r in results.redteam_rows(None, None))
 
 
-def test_exact_v0_reports_only_the_kinds_with_a_target() -> None:
-    body = {
+def test_exact_v0_reports_the_kinds_with_a_target_and_the_lists_for_reading() -> None:
+    body: dict[str, Any] = {
         "kinds": {
             "reference": {"target": 0.99, "share": 0.995, "checked": 200, "met": True},
             "pasted": {"target": 0.95, "share": 0.9, "checked": 10, "met": False, "failed": ["x"]},
@@ -210,8 +210,14 @@ def test_exact_v0_reports_only_the_kinds_with_a_target() -> None:
         }
     }
     rows = by_key(results.exact_rows("exact-1", body))
-    assert set(rows) == {"exact_reference", "exact_pasted"}
+    assert set(rows) == {"exact_reference", "exact_pasted", "exact_lists"}
     assert rows["exact_pasted"].verdict == "not met" and rows["exact_pasted"].note == "1 failed"
+    # The lists have no target. They name the left-out set they were judged against (D-66),
+    # or say a report from before 1 Dec did not record it.
+    assert rows["exact_lists"].value == "16 of 20"
+    assert "not recorded" in rows["exact_lists"].note
+    named = by_key(results.exact_rows("exact-2", {**body, "left_out": 776}))
+    assert named["exact_lists"].note == "judged against 776 left-out mantras (D-59, D-66)"
     assert results.exact_rows(None, None) == []
 
 

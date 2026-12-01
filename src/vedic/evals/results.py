@@ -328,6 +328,25 @@ def exact_rows(name: str | None, body: Mapping[str, Any] | None) -> list[Row]:
                 note=f"{len(part.get('failed', []))} failed",
             )
         )
+    # The lists by deity, seer and metre have no target; they are shown with the left-out
+    # mantras they were judged against, since D-66 widened that set from 663 to 776 (#224).
+    lists = [body["kinds"][k] for k in ("deity", "seer", "metre") if k in body.get("kinds", {})]
+    if lists:
+        checked = sum(int(part.get("checked") or 0) for part in lists)
+        right = sum(round((part.get("share") or 0) * (part.get("checked") or 0)) for part in lists)
+        left_out = body.get("left_out")
+        rows.append(
+            Row(
+                key="exact_lists",
+                measure="exact-v0, lists by deity, seer and metre: read right by code",
+                target=NO_TARGET,
+                value=f"{right} of {checked}",
+                runs=(name,),
+                note=f"judged against {left_out} left-out mantras (D-59, D-66)"
+                if left_out is not None
+                else "the left-out mantras were not recorded in this report",
+            )
+        )
     return rows
 
 
