@@ -93,8 +93,11 @@ PASSAGES = (
 )  # fmt: skip
 
 # (qid, question). 14 the passages answer, 3 they do not, 3 small talk or out of scope.
-# g10 is kept as the understand step routed it when recorded (out of scope), which is a miss of
-# that step and not the target: the gate guards the code against change, not the models.
+# g10 and g11 are kept as the understand step routed them when recorded: in the pass of 1 Dec
+# (understand without thinking, #213), g10 as a question back and g11 as out of scope. Both
+# are passages' questions, so each is a miss of that step and not the target: the gate guards
+# the code against change, not the models. Their routes vary from pass to pass (g10 went out of
+# scope, specific, specific, clarify across four), as do g05's and g09's partial or answered.
 QUESTIONS = (
     ("g01", "Why is Agni called the guest of every house?"),
     ("g02", "Who kindles the household fire at dusk, and why?"),
