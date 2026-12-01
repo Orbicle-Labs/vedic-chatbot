@@ -340,6 +340,7 @@ C and D, beside the lead's tab named Brain.
 - 1 Dec, **C's f5543f7, the plan's guard (#219), read by message:** OK from the page.
   - **A cut-off or refused plan gives one part, headed by the question itself.** That has the shape of the gate's g22, which the page's tests pin. The plan stage's count of 1 reads as "Kept as 1 part".
   - **One point for C, which predates this commit.** For a Devanagari reply, the fallback part's heading is understand's search form whenever its words differ from the typed question. X suggested the question as typed (`forms.original`). It is C's call, and the page needs no change.
+  - **C took the point in 1f2d11d.** A part that is the question itself is now headed with the words the user typed, and a planner's part keeps its Devanagari form. Read: `sub == asked` holds only for the fallback, and C's two tests pass here. The gate's questions are English, so no stream of the page changes.
 
 #### Decided without the lead
 
