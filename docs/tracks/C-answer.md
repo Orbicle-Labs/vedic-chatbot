@@ -1075,3 +1075,4 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - D's fix moves the name check before `approve()`, and its test would fail with the old order.
   - L and X: logs only, and they match #245.
   - The sync brought only B's data test, the same as on `main`.
+  - Merged as 5f0c700 (04:36 IST).
