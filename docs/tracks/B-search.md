@@ -47,8 +47,8 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 - [x] **B2.4 Roman copy.** A simplified Roman form of every Devanagari passage, and the `kw_roman` arm.
 - [x] **B2.5 Hindi stemming test.**
 - [x] **B2.6 Translations test** on the mini library. *If E7 keeps it:* both dense arms should share one query embedding per question form, not two (A on #149).
-- [ ] PARKED #133 **B2.7 Experiments E1 to E9** from `BUILD_PLAN.md` section 5. *Done when:* each has a file in `docs/experiments` with its numbers and a keep or drop.
-- [ ] PARKED #133 **B2.8 Freeze pipeline version 1.**
+- [ ] PARKED #38 #231 **B2.7 Experiments E1 to E9** from `BUILD_PLAN.md` section 5. *Done when:* each has a file in `docs/experiments` with its numbers and a keep or drop. E1, E4 to E8 have theirs (E8 interim, B2.10). E2 and E3 wait on the sets and cards (#38). E9 (`pool-size.md`) waits on D's measure with the dense arm (#231).
+- [ ] PARKED #38 #231 **B2.8 Freeze pipeline version 1.** After B2.7.
 - [ ] PARKED #61 **B2.10 Search numbers on `human-v0` (D-55, #55).** When session D's `human-v0` exists, report B's search numbers on it too, by question group and on the full library, next to `regression360`.
 
 ## Phase 3. Themes and speed (6 to 10 Dec)
@@ -266,6 +266,16 @@ named A.
 - **#225: the Data laptop's landing waits on D's 0608c5d reaching `main`.** A's D-66 (#224) broke two of D's tests in `tests/unit/evals/test_exact.py`. D's fix holds under both left-out rules.
 - **Landing #227 merged** as 73eef46, notice #228. It carried A's D-66 and B's Qdrant-down guard, after #226 brought D's fix. The notice gives A's steps for the Answer laptop's library rebuild, and tells C its own catch may go (#155).
 - **A's note on #227, not blocking:** the guard catches any exception, so a programming fault in `collection_exists` at build time would also show only as `dense_unavailable`. That breadth was agreed on #155 so the service always starts. Measured runs still fail loudly, because the runner refuses an enabled arm that was not wired. If a narrower catch is wanted later, it is a B change in `build._exists` alone.
+- **B2.7 and B2.8 re-parked.** They carried `PARKED #133`, and #133 closed on 30 November with E8's interim weights. What they wait on now:
+  - E2 and E3 wait on the sets and cards (#38).
+  - E9 waits on #231.
+- **E9 part 2** (1cc161f, `docs/experiments/pool-size.md`), mini library, no model:
+  - The pool at 20 to 120 passages, with the limit raised for the run only.
+  - The right mantra is flat from 40 to 120 (0.608).
+  - The expected record keeps rising past 80: `sanskrit100` goes 0.32 → 0.43, `regression360` 0.464 → 0.514.
+  - 50 is dropped, because it loses records as 40 does.
+  - With the dense arm, #148 found the Sanskrit record already in the pool 0.978 of the time at 80. So the same measure with the dense arm decides 120, on #231 for D, under one cent. Only a rise of 0.03 or more earns a judged run.
+- **Needs the lead, before gate G2 (5 December):** pipeline version 1 freezes after E2 and E3, which wait on the sets and cards (#38). If they are not made by then, B's default is to freeze version 1 without them: the sets and cards arms off, and E2 and E3 written as not run. Noted on #38.
 
 #### Needs the lead
 
