@@ -341,6 +341,10 @@ C and D, beside the lead's tab named Brain.
   - **A cut-off or refused plan gives one part, headed by the question itself.** That has the shape of the gate's g22, which the page's tests pin. The plan stage's count of 1 reads as "Kept as 1 part".
   - **One point for C, which predates this commit.** For a Devanagari reply, the fallback part's heading is understand's search form whenever its words differ from the typed question. X suggested the question as typed (`forms.original`). It is C's call, and the page needs no change.
   - **C took the point in 1f2d11d.** A part that is the question itself is now headed with the words the user typed, and a planner's part keeps its Devanagari form. Read: `sub == asked` holds only for the fallback, and C's two tests pass here. The gate's questions are English, so no stream of the page changes.
+- 1 Dec, **the page's gate streams made again from D's d004602** (for landing 40: understand thinks again with 1,200 tokens, v3 not wired), by replay with no paid call.
+  - **They match D's 23 kept rows:** g07 is a clarify, g10 declined, g11 answered, and g21, g23 and g22 show every part.
+  - **No page test names an outcome that moved.** g03 and g15 still carry the counts of one that the singular test reads.
+  - **Results:** 100 Node tests and 44 view tests pass, typecheck is clean, and the file holds no Devanagari.
 
 #### Decided without the lead
 
