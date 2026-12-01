@@ -88,6 +88,7 @@ async def live_pipeline(
     gap_rule: str | None = None,
     selector_doubt: str | None = None,
     select_prompt: int | None = None,
+    understand_prompt: int | None = None,
     on_services: Callable[[Any], None] | None = None,
     approved: Any = None,
 ) -> LivePipeline:
@@ -123,6 +124,10 @@ async def live_pipeline(
         from vedic.search.select import HaikuSelector  # session B's selector
 
         services = dataclasses.replace(services, selector=HaikuSelector(select_prompt))
+    if understand_prompt is not None:  # a measured run with another understand prompt (#222)
+        services = dataclasses.replace(
+            services, understand_prompt=("understand", understand_prompt)
+        )
     if on_services is not None:  # a measured run records what was wired, such as the arms
         on_services(services)
     if pool:

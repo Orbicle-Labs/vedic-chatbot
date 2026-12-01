@@ -11,6 +11,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from vedic.answer.understand import PROMPT as UNDERSTAND_PROMPT
 from vedic.api import app as api
 from vedic.api import wiring
 
@@ -53,6 +54,7 @@ async def test_the_pipeline_uses_the_services_it_built_for_every_question(
 class InventedServices:
     support_check: bool = True
     gap_rule: str = "any"
+    understand_prompt: tuple[str, int] = UNDERSTAND_PROMPT
 
 
 async def test_a_measuring_run_sets_c_s_gap_rule_and_refuses_an_unknown_one(
@@ -76,6 +78,30 @@ async def test_a_measuring_run_sets_c_s_gap_rule_and_refuses_an_unknown_one(
     assert seen == ["missing_only", "any"]
     with pytest.raises(ValueError, match="gap rule must be one of any, missing_only"):
         await wiring.live_pipeline("mini", gap_rule="some")
+
+
+async def test_a_measuring_run_may_send_another_understand_prompt(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # #222: C's Services.understand_prompt; the API never names one, so it sends PROMPT.
+    from vedic.answer.understand import PROMPT
+
+    seen: list[tuple[str, int]] = []
+
+    async def build(scope: str) -> InventedServices:
+        return InventedServices()
+
+    async def answer(question: str, *, services: Any, **_: Any) -> AsyncIterator[str]:
+        seen.append(services.understand_prompt)
+        yield "done"
+
+    monkeypatch.setattr(wiring, "build_services", build)
+    monkeypatch.setattr(wiring, "answer_question", answer)
+    measured = await wiring.live_pipeline("mini", understand_prompt=6)
+    usual = await wiring.live_pipeline("mini")
+    assert [e async for e in measured("q?", "r1", ())] == ["done"]
+    assert [e async for e in usual("q?", "r2", ())] == ["done"]
+    assert seen == [("understand", 6), PROMPT]
 
 
 async def test_the_service_log_names_the_wired_arms(monkeypatch: pytest.MonkeyPatch) -> None:

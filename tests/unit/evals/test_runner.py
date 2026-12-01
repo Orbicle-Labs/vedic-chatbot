@@ -242,6 +242,7 @@ async def test_the_live_pipeline_is_built_once_for_a_whole_run(
         gap_rule: str | None = None,
         selector_doubt: str | None = None,
         select_prompt: int | None = None,
+        understand_prompt: int | None = None,
         on_services: Any = None,
     ) -> Any:
         built.append(scope)
