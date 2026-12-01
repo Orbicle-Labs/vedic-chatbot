@@ -229,6 +229,13 @@ def estimate(batch: Sequence[BatchItem]) -> tuple[int, float]:
     return tokens, usd
 
 
+def cap_hold(usd: float) -> float:
+    """What the gateway's cap check holds for a batch estimated at `usd`: its worst case with no
+    discount, from submit to the first fetch (rule 4). On 1 Dec a judge estimated at $3.30
+    needed $6.60 of room and was refused at $34.72 of $40."""
+    return usd / (1 - model_book().batch_discount)
+
+
 class JudgeJob(BaseModel):
     """The batch a run's judge submitted, kept in the run folder."""
 

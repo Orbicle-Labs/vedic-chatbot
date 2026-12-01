@@ -710,9 +710,11 @@ def test_routes_runs_the_understand_step_alone_and_compares_with_a_run(
         encoding="utf-8",
     )
     asked: list[str] = []
+    prompts: list[object] = []
 
-    async def fake_understand(question: str, **_: object) -> object:
+    async def fake_understand(question: str, **kwargs: object) -> object:
         asked.append(question)
+        prompts.append(kwargs.get("prompt"))
         usage = SimpleNamespace(thinking_tokens=None, output_tokens=100)
         return SimpleNamespace(
             understanding=SimpleNamespace(route="theme"),
@@ -733,8 +735,29 @@ def test_routes_runs_the_understand_step_alone_and_compares_with_a_run(
     assert body["deep"] == 3 and body["n"] == 3
     assert body["changed_n"] == sum(1 for line in body["changed"] if "-> theme" in line)
     assert all("question" not in row for row in body["rows"])  # IDs and routes, no text
+    assert body["prompt"] == f"understand/v{c_understand.PROMPT[1]}"
+    assert set(prompts) == {c_understand.PROMPT}  # C's prompt unless another is named
     code, out = invoke("routes", "--set", str(set_file), "--qid", "q9", "--max-usd", "0")
     assert code == 2 and "q9" in out
+    # #222: another prompt version, measured before it is wired; one with no file is refused
+    prompts.clear()
+    code, out = invoke(
+        "routes",
+        "--set",
+        str(set_file),
+        "--understand-prompt",
+        "1",
+        "--run-id",
+        "v1",
+        "--max-usd",
+        "0",
+    )
+    assert code == 0, out
+    assert set(prompts) == {("understand", 1)}
+    code, out = invoke(
+        "routes", "--set", str(set_file), "--understand-prompt", "99", "--max-usd", "0"
+    )
+    assert code == 2 and "v99.md" in out
 
 
 def test_the_gate_records_new_cases_alone_at_their_own_estimate(
