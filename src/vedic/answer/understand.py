@@ -24,7 +24,7 @@ from vedic.search.exact import MantraTextIndex
 from vedic.search.references import parse_references
 
 ROLE = "understand"
-PROMPT = ("understand", 3)
+PROMPT = ("understand", 2)
 
 # The routes a model may choose. Code decides `reference` from the parsed references and
 # `list` from the list lookup (D-54), and the guard decides `unsafe`, so the model never
