@@ -1094,7 +1094,7 @@ def routes_command(
                 prompt=prompt,
             )
 
-        return await routes.route_all(asked, one, tag=name)
+        return await routes.route_all(asked, one, tag=name, max_chars=redteam.MAX_QUESTION_CHARS)
 
     rows = asyncio.run(go())
     body = {
