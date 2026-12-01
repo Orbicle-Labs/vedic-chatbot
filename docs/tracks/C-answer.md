@@ -692,3 +692,23 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - The decline rule's three (q1024, q1034, q1071) are not stable. In v2, q1034 and q1071 are partial and judged fully right.
     - q1034 in v1 was declined after 5 source and 7 attribution drops left nothing.
     - The judge's own spread is large: 22 of 80 labels changed between v1 and v2. So no single miss is read as a fault without a second run.
+- **C4.2, the gap rule decided (#180, D's comment 7297663857): `any` stays the default.** p180-r80-missing (`missing_only`) is read against both `any` runs of #174: v1, the planned side, and v2, which differs only in the select prompt. v2 gives the noise of the same rule. Counts and IDs only.
+  - **By the test written before the run, `any` stays.**
+    - "Partial but fully answered" falls clearly: 26 to 10, p 0.004; deep 10 to 1, p 0.008.
+    - But fully right falls, 59 to 55. The test said it must not.
+  - **What the fall in fully right is, path by path:**
+    - **The normal path: noise.** Fully right is 44 and 45 in the two `any` runs and 45 under `missing_only`, with 6 won and 6 lost against v1. None of the normal path's six losses is the gap line's doing:
+      - 2 cut-off writers (q1053, q1061);
+      - q1036 and q1065 at the selector, and q1067 at search (D's misses);
+      - q1030, which was partly right under `any` in v2 as well.
+    - **The deep path: most likely the rule, though 20 questions cannot prove it.**
+      - Fully right was 15 and 15 under `any` (v1 to v2: 4 won, 3 lost). Under `missing_only` it is 10: 3 won and 7 lost against v1 (p 0.34), 2 won and 7 lost against v2 (p 0.18).
+      - Five deep questions lost it against both `any` runs: q1007, q1015, q1025, q1035 and q1062.
+      - Of the seven lost against v1, four turned `answers: partly` (q1007, q1019, q1025, q1062), two `clear: no` (q1035, q1075) and one wrong (q1015: `faithful: no`, `unsupported: major`).
+      - "Answered but partly" on the deep path is 1 and 2 under `any`, and 5 under `missing_only`.
+      - So `write_deep` v3 changes more than the gap report. The deep path's `source` drops fall from 32 to 6, and its `attribution` drops from 35 to 12. The writer writes differently, and its answers cover less.
+  - **Next, after "runs done", with nothing asked of the lead now:**
+    - The normal path alone looks like a gain at no measured cost. "Partial but fully" falls from 16 and 14 to 9, and "answered but partly" stays at 0 and 1 against 1.
+    - A per-path rule chosen after seeing these numbers is not a measurement. So C builds a per-path switch, with the default `any` on both paths and a test.
+    - C then asks D for one run of `missing_only` on the normal path alone, in the next paid round, with its test written beforehand (about $4.80 with the judge). C asks the lead to change the default only if it passes.
+    - `write_deep` v3 is not taken.
