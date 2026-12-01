@@ -817,6 +817,13 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - C wires v3 in a commit of its own after D's change has shown its routes. Then one gate recording serves both.
     - `plan_deep` at 1,200 is parked for the lead on #219, and stays at 700 until then. C's guard for a cut-off or refused plan goes ahead after "runs done". X reads what the page shows for it, and the red team's after-number covers a refused plan on an attack.
   - **#180's follow-up run waits for the restored config** (7304227104, agreed with D). It pairs with D's own `any` run of the 80 on that config, so the pre-written line is read as written.
+- **C4.2, the plan's guard (#219), after D's "runs done":** a `plan_deep` call that is cut off or refused no longer fails the answer.
+  - The deep path searches the question itself as one part, as `to_plan` already did with no usable sub-question. The call counts in the record as `plan.Truncated` or `plan.Refused`, with its cost.
+  - Any other gateway error, such as the spend cap, still fails the answer.
+  - The plan's request does not change, so the gate's recordings stand.
+  - Tests: the planner on a cut-off and on a refusal; the spend cap still raises; and end to end, a cut-off plan gives an answered one-part deep answer with `plan.Truncated` counted. Each new test fails on the code before, where the answer failed on `Truncated` as r144's did.
+  - A refused plan on an attack now goes on to search and write, so the red team's after-number covers it. X reads what the page shows for a one-part answer.
+  - `plan_deep`'s room stays at 700 until the lead answers #219.
 - **C4.2, the misses that repeat in all three judged runs** (D's misses command on `p174-r80-v2` and `p180-r80-missing`, at no cost; IDs only):
   - **At B's stages:** search q1005, q1016, q1050 and q1055; selector q1032 and q1077.
   - **At C's stages:** q1021 (support check, and the writer names a gap each time), q1023 (code route, for a person), q1024 (decline rule) and q1048 (deep path: the expected record was never read).

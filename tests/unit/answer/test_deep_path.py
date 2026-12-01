@@ -571,3 +571,64 @@ async def test_a_deep_answer_with_nothing_to_show_still_declines(
     )
     assert not [e for e in events if e.kind in ("part", "sentence")]
     assert events[-1].decision is Decision.DECLINED
+
+
+async def test_a_cut_off_plan_searches_the_question_itself_and_still_answers(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # #219: a plan call cut off while thinking failed the whole answer. Now the question
+    # itself is searched as one part, and the ended call is counted by stage.
+    env = temp_gateway(tmp_path, monkeypatch.setenv)
+    register_reply(
+        env.recordings,
+        role=understand_step.ROLE,
+        prompt=understand_step.PROMPT,
+        user=understand_step.user_message(QUESTION),
+        text=understood(),
+        schema=UnderstandOut,
+    )
+    register_reply(
+        env.recordings,
+        role=planner.ROLE,
+        prompt=planner.PROMPT,
+        user=planner.user_message(QUESTION, []),
+        text='{"sub_questions": [',
+        schema=PlanOut,
+        stop_reason="max_tokens",
+        output_tokens=700,
+    )
+    # The question finds mantra 2 and then mantra 1 (the fake retriever's second branch).
+    read = [LIBRARY[2], LIBRARY[0], LIBRARY[1]]
+    titles = document_titles(read, WORKS)
+    register_reply(
+        env.recordings,
+        role=deep_writer.ROLE,
+        prompt=deep_writer.PROMPT,
+        user=deep_writer.user_message(QUESTION, [QUESTION], "en", "Latn"),
+        documents=documents_for(read, titles),
+        segments=[
+            ("[[PART 1]]\n", []),
+            ("It calls the lamp a sign of care", [("rig/1/1/2#1", 0, 1)]),
+            (".", []),
+        ],
+    )
+    sentence = checked(
+        "It calls the lamp a sign of care.", LIBRARY[2], "The lamp is a sign of care."
+    )
+    register_reply(
+        env.recordings,
+        role=deep_check.ROLE,
+        prompt=deep_check.PROMPT,
+        user=deep_check.user_message([sentence], titles),
+        text=CheckOut(verdicts=[VerdictOut(n=1, verdict="supported")]).model_dump_json(),
+        schema=CheckOut,
+    )
+    events = await run(services())
+    done = events[-1]
+    assert done.decision is Decision.ANSWERED
+    assert [e.part.question for e in events if e.part is not None] == [QUESTION]
+    record = done.record
+    assert record is not None
+    assert record.deep_parts == 1
+    assert record.calls_ended == {"plan.Truncated": 1}
+    assert len(record.call_ids) == 4  # understand, the ended plan, write, check

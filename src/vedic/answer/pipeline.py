@@ -848,7 +848,10 @@ async def _deep(
     started = time.perf_counter()
     yield run.stage("plan", "start")
     planned = await plan(u, shortlist=services.topics)
-    run.calls.append(planned.reply)
+    if planned.reply is not None:
+        run.calls.append(planned.reply)
+    if planned.ended is not None:
+        run.end("plan", planned.ended)  # cut off or refused: the question is searched as one part
     subs = planned.plan.sub_questions
     run.deep_parts = len(subs)
     yield run.stage("plan", "done", len(subs))

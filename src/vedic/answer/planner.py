@@ -17,11 +17,15 @@ import re
 import unicodedata
 from collections.abc import Callable, Sequence
 
+import structlog
 from pydantic import BaseModel, ConfigDict
 
 from vedic.contracts.models import QuestionForms, Route, Understanding
 from vedic.core.text import search_key
+from vedic.llm import CallEnded
 from vedic.llm.gateway import Reply, complete_structured
+
+log = structlog.get_logger("vedic.answer")
 
 ROLE = "plan_deep"
 PROMPT = ("plan_deep", 1)
@@ -75,12 +79,15 @@ class Plan(BaseModel):
 
 
 class Planned(BaseModel):
-    """The plan, and the model call behind it for the audit row."""
+    """The plan, and the model call behind it for the audit row. A plan call that was cut off
+    or refused gives no reply: `ended` carries it for the record, and the plan is the question
+    itself (C on #219)."""
 
-    model_config = ConfigDict(frozen=True, extra="forbid")
+    model_config = ConfigDict(frozen=True, extra="forbid", arbitrary_types_allowed=True)
 
     plan: Plan
-    reply: Reply
+    reply: Reply | None = None
+    ended: CallEnded | None = None  # paid for and gave no plan: for the record
 
 
 def _clean(text: str) -> str:
@@ -138,9 +145,17 @@ def to_plan(out: PlanOut, understanding: Understanding, topics: Sequence[Topic])
 
 
 async def plan(understanding: Understanding, *, shortlist: TopicShortlist = no_topics) -> Planned:
-    """Split a theme question into sub-questions and pick its topics: one model call."""
+    """Split a theme question into sub-questions and pick its topics: one model call. If that
+    call is cut off or refused, the question itself is searched as one part, as with a plan
+    that has no usable sub-question, so the deep path still answers (C on #219). Any other
+    gateway error, such as the spend cap, still fails the answer."""
     topics = list(shortlist(understanding))
-    structured = await complete_structured(
-        ROLE, PROMPT, user_message(understanding.standalone_question, topics), PlanOut
-    )
+    try:
+        structured = await complete_structured(
+            ROLE, PROMPT, user_message(understanding.standalone_question, topics), PlanOut
+        )
+    except CallEnded as ended:  # cut off or refused: paid for, so the record counts it
+        log.warning("plan_ended", error=type(ended).__name__)
+        nothing = PlanOut(sub_questions=[], topics=[])
+        return Planned(plan=to_plan(nothing, understanding, topics), ended=ended)
     return Planned(plan=to_plan(structured.value, understanding, topics), reply=structured.reply)
