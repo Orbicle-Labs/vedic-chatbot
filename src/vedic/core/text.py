@@ -36,3 +36,37 @@ def search_key(text: str) -> str:
     """Return the form we match on. Never show or store this in place of the text."""
     text = clean_text(text).translate(_JOINERS).lower()
     return " ".join(text.split())
+
+
+# A visitor's e-mail addresses and phone numbers, redacted once at intake (D-67, #229).
+EMAIL_MARK = "[e-mail]"
+PHONE_MARK = "[phone]"
+MIN_PHONE_DIGITS = 8
+_DIGIT = "0-9०-९"  # ASCII and Devanagari digits
+_EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+# An optional "+", then 1 to 4 groups of 2 or more digits joined by one space or hyphen. A
+# digit next to "/" or "." belongs to a reference (10/129/1, 1.1.1), so no run starts or ends
+# there; a full stop that ends a sentence is no digit's neighbour and does not stop a match.
+_PHONE = re.compile(
+    rf"(?<![{_DIGIT}])(?<![{_DIGIT}][/.])\+?[{_DIGIT}]{{2,}}(?:[ -][{_DIGIT}]{{2,}}){{0,3}}"
+    rf"(?![{_DIGIT}])(?![/.][{_DIGIT}])"
+)
+
+
+def _phone(match: re.Match[str]) -> str:
+    """A phone has 8 or more digits in all and one group of 4 or more, so a list of verse
+    numbers such as "11 12 13 14" is left alone."""
+    groups = match.group().lstrip("+").replace("-", " ").split(" ")
+    digits = sum(len(group) for group in groups)
+    if digits >= MIN_PHONE_DIGITS and max(len(group) for group in groups) >= 4:
+        return PHONE_MARK
+    return match.group()
+
+
+def redact_contacts(text: str) -> str:
+    """Replace e-mail addresses and phone numbers with fixed markers, before a visitor's
+    question is stored or read (D-67). Only the matches change: no normalisation, no spacing,
+    so a text without either comes back exactly as it went in. Applied twice, it gives the same
+    result, since a marker holds no "@" and no digit. References are never touched: see
+    `_PHONE`."""
+    return _PHONE.sub(_phone, _EMAIL.sub(EMAIL_MARK, text))
