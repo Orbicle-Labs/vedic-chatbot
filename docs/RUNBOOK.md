@@ -1,6 +1,6 @@
 # Runbook
 
-How to run the chatbot day to day, and what to do when something goes wrong. This is the handover note (task D4.3). It is a first draft from session D, written on 30 November. Sessions A, B, C and X add their parts before the freeze.
+How to run the chatbot day to day, and what to do when something goes wrong. This is the handover note (task D4.3). Session D wrote it on 30 November and brought it up to date on 1 December. Sessions A, B, C and X add their parts before the freeze.
 
 Every command runs from the repo folder. A command that can spend money (`vedic gen`, `vedic embed`, `vedic eval`) prints its estimate first and runs only with `--max-usd`. Run it with `--max-usd 0` first to see the estimate.
 
@@ -92,6 +92,19 @@ This makes one more backup and repeats the free steps. A test run that already f
 ## 6. Privacy
 
 - Visitors' addresses are never stored or logged. The rate limits and the API's access log keep only a salted hash, and the salt is new each time the process starts.
+- **Contacts are taken out first (D-67).** Code replaces an e-mail address with `[e-mail]`, and a phone number of the shape below with `[phone]`, before anything is stored, logged or sent to a model.
+  - It applies to the question, the earlier turns and a report's note.
+  - Code does it (`redact_contacts` in `vedic.core.text`), at the API's intake and again at the start of the answer pipeline.
+  - **A phone, for the rule** (#230):
+    - 8 or more digits, ASCII or Devanagari, in up to four groups joined by a space or a hyphen;
+    - and one of these: a group of 5 or more digits, a leading `+`, or a leading 0 with 10 or more digits.
+  - **Kept whole:**
+    - years, ranges and dates whose groups have up to four digits;
+    - a number that a dot or a slash joins to another number, as in a reference (10/129/1, 1.1.1).
+  - **Not caught, by design:** a local number in two groups of four, with no area code, such as `2345 6789`. Losing a reference would be worse.
+  - **Two known edges,** each a strict expected failure in `tests/unit/evals/test_redact_sets.py` (#229):
+    - a phone in five or more groups keeps its last groups: `+91 98 76 54 32 10` gives `[phone] 32 10`;
+    - a range of five-digit serial numbers, such as `10001-10010`, is caught as a phone.
 - What a visitor typed is kept for 90 days, then removed by the nightly retention step. Each row keeps its numbers and IDs.
   - A question whose report is still open keeps its text until a reviewer handles it.
   - An approved answer keeps its own copy of the question, because the committee chose to keep it.
@@ -139,9 +152,20 @@ Every one of these takes `--max-usd`, even the free ones: without it a command w
 
 Write each paid command alone on its line, with its ceiling once. In a phase, the budget gate (`uv run poe budget`) must have room for it. The runs and their reports are in `../vedic-local/reports/d/`.
 
-**Two notes on ceilings:**
+**Three notes on ceilings:**
 - **The estimate is a worst case.** The real cost is often much lower: the judge's batch is priced at its worst case, and most red-team attacks decline after one cheap step.
 - **The printed estimate is rounded to the cent and can be a fraction above it.** If a run says "above --max-usd: not started", nothing was spent. Give the next cent up: a judge estimate printed as 4.40 needed `--max-usd 4.5`.
+- **A judge needs twice its estimate free under the daily cap.** Until the results are fetched, the gateway holds a batch's worst case at full price, not at the batch's half price (rule 4). The judge prints that sum, such as "The daily cap must have room for $6.60". If the day's spend leaves less, the gateway refuses the batch: run it after 00:00 UTC.
+
+**Measuring a setting before it goes into the config (#215, #219, #222):**
+- `--role-limit role=N` on `vedic eval run` gives a role another output limit for that run only, such as `write_normal=1800`. Repeat it for more roles. `config/models.yaml` stays as it is.
+  - It refuses a role the file does not name, a batch-only role, and a limit outside 1 to 32,000.
+  - The estimate adds the most the higher limit can cost per question.
+- `--understand-prompt N` on `vedic eval run` and `vedic eval redteam` sends `prompts/understand/vN.md` in place of session C's, for that run only. It refuses a version with no file. The API never sends another one.
+- Both go into the run's `run.json` and the results report's settings.
+  - A run with either never goes into `evals/history.csv`.
+  - `--resume` refuses values other than those the run began with.
+- When a setting wins, it goes into `config/models.yaml` or session C's code in a commit of its own, and the gate is recorded again (above).
 
 **The gate's cases:**
 - **The twenty:** each has an invented question over the invented library.
@@ -162,6 +186,13 @@ Write each paid command alone on its line, with its ceiling once. In a phase, th
 - `vedic eval routes` sends each question through session C's understand step only, with nothing after it. That is about a cent for 80 questions, against about $5 for an answer run.
   - `--set redteam` reads X's attack pack.
   - `--qid` (repeatable) picks rows.
+  - `--understand-prompt N` sends `prompts/understand/vN.md`, a prompt not yet wired.
+  - Each question is redacted as at the intake (D-67, section 6).
+  - A question over the API's cap of 1,000 characters is not routed. The API refuses it before the understand step, at no cost, so it counts apart as `refused_by_api` (#223).
+- **What routes does not see (#223):**
+  - Earlier turns: a follow-up's route leans on them.
+  - D-64's early exact match, which ends a request before the understand step when an approved answer matches.
+  - Neither applies to the 80 or to the attack pack, so there the routes match an answer run's. A set with follow-ups, or a measure of a service with approved answers, needs them in the command first.
 - `routes.json` beside it holds IDs, routes and counts, never text:
   - the route of each question;
   - the calls that thought, and the longest output;

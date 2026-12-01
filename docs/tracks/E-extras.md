@@ -364,6 +364,14 @@ C and D, beside the lead's tab named Brain.
     - On 4af1d4d, 14 invented forms were redacted: Samaveda ranges, spans of years and dates, in both digit scripts.
     - C's 852b5b1 keeps them all and still catches every phone and e-mail in the probe.
     - One harmless edge is left: five-digit Rigveda serial ranges are still redacted. B's parser reads no Rigveda serial number, so nothing resolvable is lost.
+- 1 Dec, **#235 (landing 43), read up to f72b967:** OK to merge. Nothing reaches the page, and the API cannot be given either new option (comment 7309500058).
+  - **Another understand prompt is for measured runs only.** The ask body has no field for it, the API wires its pipeline without it, and only `evals/cli.py` and `evals/runner.py` set it.
+  - **A run's own output limits are entered only by `vedic eval run`.** No API, answer or gateway module imports `vedic.evals`.
+- 1 Dec, **#237 (A's count of private-use font glyphs, for the lead), what the page shows today:** answered on #237 (comment 7311417948). Nothing built: what the glyphs stand for is a question about the data.
+  - **An empty box on this laptop.** The page draws `passage.text` and `cited_text` as plain text and loads no font of its own. Six of the code points, drawn with the page's fonts in Edge and Chrome on Windows 11, each show as one empty box. Another device may draw a glyph of its own font instead.
+  - **No file under `web/` holds one,** the tests and `gate_streams.json` included.
+  - **They can reach a passage shown in full, a quote, and the review screen's passages.** #137's mantra form will be a fourth place.
+- 1 Dec, **#240 (landing 44), read up to dcc0c0f:** OK to merge, and nothing reaches the page (comment 7311723767). C's paid test a4a5131 shows that a quote keeps its passage's private-use characters, so they reach the page as #237 says. D's runbook (9308446) matches the code. The sync's #238 changes only a comment in `lists.py`, a Qdrant close in B's data test, and docs.
 
 #### Decided without the lead
 
