@@ -121,11 +121,19 @@ async def load_collection(
 
     Returns the name of the new collection.
     """
+    return await load_structs(client, alias, (_point(point) for point in points), dim)
+
+
+async def load_structs(
+    client: AsyncQdrantClient, alias: str, structs: Iterable[qm.PointStruct], dim: int
+) -> str:
+    """`load_collection` for points already made: the sets and cards (`vedic.search.sets_cards`)
+    carry a payload of their own. Returns the name of the new collection."""
     name = f"{alias}__{datetime.now(UTC):%Y%m%dT%H%M%S%f}"
     await create_collection(client, name, dim)
     batch: list[qm.PointStruct] = []
-    for point in points:
-        batch.append(_point(point))
+    for struct in structs:
+        batch.append(struct)
         if len(batch) == UPSERT_BATCH:
             await client.upsert(name, points=batch)
             batch = []

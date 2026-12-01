@@ -41,8 +41,8 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 
 - [x] **B2.0 Family settings (D-56, #55).** Two settings in `config/pipeline.yaml`: the family the writer reads around each selected passage (`record` by default, or `mantra`), and the limit on what the writer reads. The names are agreed with session C on an issue with the label `to-c`. The pool and the selector stay as they are. *Done when:* the settings are in `config/pipeline.yaml` with C's written OK, and a test reads them.
 - [x] **B2.9 Who notices a list question (D-54, #55).** Agree with session C whether the understand step or a lookup of B's notices a question that asks for a list by a deity, seer or metre name, or by a word. *Done when:* C's written OK is on an issue, and B's side, if it is a lookup, is built and tested.
-- [ ] PARKED #38 **B2.1 Questions index.** Embed the questions of the sets in batch and add the `dense_question` arm. It compares a question with a question, so try the symmetric format against the query format.
-- [ ] PARKED #38 **B2.2 Cards index.** `dense_card` and `kw_card`. *When a dense arm of sets or cards comes on:* `fusion.without_dense` must look at every dense arm, not only `dense_passage` (A on #145), and each arm set gets its own measured weights.
+- [ ] PARKED #38 **B2.1 Questions index.** Embed the questions of the sets in batch and add the `dense_question` arm. It compares a question with a question, so try the symmetric format against the query format. *Code built (2 Dec), off; waits for the bulk sets and E2.*
+- [ ] PARKED #38 #139 **B2.2 Cards index.** `dense_card` and `kw_card`. *When a dense arm of sets or cards comes on:* `fusion.without_dense` must look at every dense arm, not only `dense_passage` (A on #145), and each arm set gets its own measured weights. *Code built (2 Dec), off, and the fallback now looks at every dense arm; waits for the mini library's cards (#139) and E3.*
 - [x] **B2.3 The pool.** Add twin works and same-text mantras. Test E4 needs the `sanskrit100` set from session D by Wednesday 2 December.
 - [x] **B2.4 Roman copy.** A simplified Roman form of every Devanagari passage, and the `kw_roman` arm.
 - [x] **B2.5 Hindi stemming test.**
@@ -283,6 +283,15 @@ named A.
   - So `pool.max_passages` stays at 80 with no judged run. 40, 50 and 120 are dropped.
   - At 40, 9 `regression360` records are lost even with the dense arm, so #102's choice holds.
   - D's cost: $0.0035.
+- **B2.1 and B2.2: code built ahead of the data (2 Dec).** A built the reader B asked for (`vedic.knowledge.for_search`, 602636b), so E3 is not held up if the lead says yes on #139.
+  - `vedic.search.sets_cards`: the `dense_question`, `dense_card` and `kw_card` arms.
+  - A set is its two questions in `query-v1`. A card is a Hindi and an English document (gist, key terms, checked points, topics) in `doc-v1`, titled `<Veda> <reference>, study card`.
+  - `embed.SharedQueries`: one question vector for every dense arm (A on #149), so the new arms add no query call. A failed call is made again; one arm's cancelled wait does not cancel the others'.
+  - Commands: the embed group's `questions` and `cards` (paid, `--max-usd`), `index load --collection questions|cards`, and `index card-keywords`.
+  - `build_search` wires each arm when its store exists. All three stay off in `config/pipeline.yaml`.
+  - The no-vectors fallback now applies only when no dense arm answered (A on #145).
+  - Both tasks stay parked for the data and for E2 and E3.
+- **Docker Desktop is not running on this laptop (2 Dec, A found it).** `poe doctor` fails Postgres and Qdrant, and `poe up` cannot start them without Docker Desktop, which only a person starts. The data tests here wait for it.
 - **Needs the lead, before gate G2 (5 December):** pipeline version 1 freezes after E2 and E3, which wait on the sets and cards (#38). If they are not made by then, B's default is to freeze version 1 without them: the sets and cards arms off, and E2 and E3 written as not run. Noted on #38.
 
 #### Needs the lead

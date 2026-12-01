@@ -38,6 +38,9 @@ from vedic.search.fusion import RRF_K, MantraScore, fuse_mantras
 log = structlog.get_logger("vedic.search")
 
 DENSE = "dense_passage"
+# Every arm that needs Qdrant and a question vector. `fusion.without_dense` was measured
+# with none of them, so it applies when none answered (A on #145, B2.2).
+DENSE_ARMS = frozenset({DENSE, "dense_question", "dense_card", "dense_translation"})
 
 
 class PassageStore(Protocol):
@@ -96,9 +99,10 @@ class RetrieverSettings:
         )
 
     def weights_for(self, answered: set[str]) -> dict[str, float]:
-        """The weights for the arms that answered this question. Without the dense arm, the
-        `without_dense` weights replace the arms' own, if the pipeline names them (#144)."""
-        if DENSE in answered or self.without_dense is None:
+        """The weights for the arms that answered this question. When no dense arm answered,
+        the `without_dense` weights replace the arms' own, if the pipeline names them (#144).
+        Any one dense arm that answered keeps the arms' own weights."""
+        if answered & DENSE_ARMS or self.without_dense is None:
             return self.weights
         return {**self.weights, **self.without_dense}
 

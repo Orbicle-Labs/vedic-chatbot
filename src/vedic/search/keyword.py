@@ -265,19 +265,20 @@ class KeywordPassageArm:
                     continue
                 done.add(query)
                 found = self._indexes[script].search(words, k)
-                hits.extend(
-                    Hit(
-                        arm=self.name,
-                        unit="passage",
-                        unit_id=hit.passage_id,
-                        mantra_id=hit.mantra_id,
-                        passage_id=hit.passage_id,
-                        rank=rank,
-                        score=hit.score,
-                    )
-                    for rank, hit in enumerate(found, 1)
-                )
+                hits.extend(self._hit(hit, rank) for rank, hit in enumerate(found, 1))
         return hits
+
+    def _hit(self, hit: KeywordHit, rank: int) -> Hit:
+        """A passage hit. The card arm (`vedic.search.sets_cards`) makes card hits instead."""
+        return Hit(
+            arm=self.name,
+            unit="passage",
+            unit_id=hit.passage_id,
+            mantra_id=hit.mantra_id,
+            passage_id=hit.passage_id,
+            rank=rank,
+            score=hit.score,
+        )
 
 
 class KeywordRomanArm:
