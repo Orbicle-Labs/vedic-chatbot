@@ -673,3 +673,22 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - D's gate rule matches `_deep`. `part` events come only after a decision that is not a decline, and an empty part always sets `gap`. So on c9439ca the rule cannot fail.
   - L's entry names C4.3 and the approved deep answer rightly.
   - One sentence in it is stronger than the data. D's 14 of 16 shows that the branch where the fault could fire was usual. How often a part was actually empty is C4.2's count.
+- **C4.2, #174's regression pair read** (p174-r80-v1 and -v2, 160 answers on c9439ca, mini, attribution check on; `misses.json`, `traces.jsonl` and `marks.jsonl`; IDs and counts only, no code changed). The answer path is held until "runs done", so each finding below is a proposal for after it.
+  - **The empty part (37bc0b9):** 2 of 41 deep answers, q1017 (v1, 1 of 2 parts) and q1069 (v2). Both are judged partly right, so the rule labels both rightly. The trace cannot tell whether the writer also named the gap.
+  - **The gap round ran once in 41 deep answers** (q1072, v1, 39.8 s). The median deep answer took 23.2 s (v1) and 23.9 s (v2), and shows nothing before its end. This is for C4.3.
+  - **The partial line is mostly over-cautious.**
+    - Of 60 partial answers, the judge marks 46 fully right and 14 partly right.
+    - Of the 20 answers judged partly right, 14 carry the line and 6 read answered (1 normal, 5 deep).
+  - **Why the 46 fully right answers were partial:**
+    - **25: a gap the writer named** (11 normal, 14 deep). This is what #180's `--gap-rule missing_only` measures.
+    - **14: more than half the sentences dropped** (`decide()`, ARCHITECTURE 8.4).
+      - The attribution drops tip 13 of the 15 drop-count partials: without them the drops are half or fewer. That covers v1 q1002, q1003, q1015, q1030, q1037, q1040, q1041 and q1067, and v2 q1034, q1040, q1047, q1063 and q1067.
+      - An attribution drop removes a sentence that points at another source. It says nothing about a missing part.
+      - **Proposal:** the drop count leaves out attribution drops. That needs a change to the decision table and goes to the lead, since D-65 is the lead's.
+    - **7: the writer was cut off.** 8 of 160 answers in all, 7 of them judged fully right.
+      - On the normal path (`write_normal`, max_tokens 1200), the cut came after 7 to 10 shown sentences. On the deep path (`write_deep`, 3000), it came after 14 and 16.
+      - **Proposal, to D, whose config it is:** more room for `write_normal`. It costs only when used. Otherwise a sentence cap in C's writer prompt.
+  - **The misses of v1, by stage** (D's list, 21): search 6, support check 4, decline rule 3, deep path 3, selector 2, code route 1, writer unfaithful 1, judge 1.
+    - The decline rule's three (q1024, q1034, q1071) are not stable. In v2, q1034 and q1071 are partial and judged fully right.
+    - q1034 in v1 was declined after 5 source and 7 attribution drops left nothing.
+    - The judge's own spread is large: 22 of 80 labels changed between v1 and v2. So no single miss is read as a fault without a second run.
