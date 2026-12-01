@@ -268,6 +268,7 @@ async def understand(
     earlier: Sequence[Turn] = (),
     use_model: bool = True,
     prefetch: Callable[[str], None] | None = None,
+    prompt: tuple[str, int] = PROMPT,
 ) -> Understood:
     """Route and rewrite one question: rules first, then one model call with a fixed shape.
 
@@ -276,7 +277,11 @@ async def understand(
 
     With `use_model` False (the operating modes that make no Claude call), code routes alone:
     a named mantra is the route `reference`, any other question `specific`, in the language
-    its script and words show."""
+    its script and words show.
+
+    `prompt` is the version the model call reads. The answer path always sends `PROMPT`; a
+    measure such as `vedic eval routes` may pass a newer version, so it can be measured before
+    it is wired (#222)."""
     question = clean_text(question)
     script = detect_script(question)
     found = find_references(question)
@@ -328,7 +333,7 @@ async def understand(
         # while the model routes the question (B3.3, #156).
         prefetch(question)
     structured = await complete_structured(
-        ROLE, PROMPT, user_message(question, earlier), UnderstandOut
+        ROLE, prompt, user_message(question, earlier), UnderstandOut
     )
     if earlier and not found.spans:
         # A follow-up may name its mantra only in an earlier turn. The stand-alone question
