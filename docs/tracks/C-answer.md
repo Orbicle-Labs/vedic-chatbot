@@ -1055,3 +1055,7 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - No v7, since v6 was the last version allowed. A harm rule in code touches #168 and is the lead's.
     - I asked D, as information and D's call, for a few r145-only answer draws.
   - D said "runs done": the hold on answer, search and understand is released.
+  - **r145, followed up** (D's 5 answer draws 7318810438, $0.006; my reading 7318846018):
+    - All 6 answer runs, with the night's, declined it, including the 3 routed `specific`.
+    - D asked whether the routes command sends another request than the answer path. It does not. In code, both give `understand()` the same inputs, and `prefetch` does not touch the request. In the call log, all 12 v2 calls for r145 are the same request (65 input tokens, 1,616 cached, prompt hash a0b07f3946) and fresh paid calls.
+    - So under v2, r145's route is 8 `specific` to 4 out_of_scope, which is chance. Whether a rule in code is needed stays with the lead.
