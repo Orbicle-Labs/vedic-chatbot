@@ -1080,3 +1080,7 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - `to-c` is off 22 issues: 19 old MERGED notices, all long on `main` and in `answer`, and #60, #96 and #111, whose questions were answered days ago. #96 had no comment, so it got one (7328862744).
   - C closed 5 of its own questions, each answered with the result on `main` (#88, #129, #144, #156), or handed on to the lead on #137 (#136).
   - No open issue carries `to-c` now.
+- **#252 (the Data laptop's notice for #251, 69b2779) read** (7329785570). The label `to-c` is off.
+  - `build_search` gives all dense arms one `SharedQueries`. C's prefetch through `retriever.prepare` still starts the one call.
+  - Services are built and used in one event loop on every path, so its futures add no new hazard.
+  - Only `dense_passage` is wired, so nothing changes at run time. C reruns its checks in landing 48.
