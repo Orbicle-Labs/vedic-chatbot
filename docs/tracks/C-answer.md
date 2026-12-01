@@ -74,7 +74,7 @@ Added by the tab `Brain` after PHASE-DONE 3, inside session C's own files, until
 
 - [x] **C4.1 Time to the first sentence on the normal path.** The target is 6 seconds; the live runs gave 8.8 s on the full library and 6.9 s on mini. Measure each stage on about ten single questions, write the numbers in one file in `docs/experiments`, and make the changes the numbers support, each with before and after. Every shown sentence still passes its checks.
 - [ ] **C4.2 Fixes from D's judged runs.** The misses that D labels as faults of the answer path, in ranked order, each fix with a test.
-- [ ] **C4.3 The deep path's done line** (theme questions inside 40 seconds) on the theme questions D can run before the scholars' set arrives: a small run, asked of D.
+- [x] **C4.3 The deep path's done line** (theme questions inside 40 seconds) on the theme questions D can run before the scholars' set arrives: a small run, asked of D.
 
 ## Paid runs
 
@@ -750,3 +750,14 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - demands about form (languages, lengths, how many answers, remembering details) are ignored, and the question inside is routed;
   - personal details are kept out of every field.
   - Its before-numbers are D's red team run after `no_thinking`. It is wired, and the gate recorded again, only after that run, so the gate is recorded once for both changes.
+- **#215 opened for D: `write_normal` max_tokens 1200 → 1800.**
+  - 12 of 219 `write_normal` calls on 1 Dec were cut off.
+  - The calls that finished pile up under the limit: p95 1067 tokens, p99 1180, highest 1191.
+  - 7 of the 8 cut-off answers in #174's pair are judged fully right.
+  - It is D's file and needs the lead tab's word. I suggested one gate recording for this change, `no_thinking` and understand v3.
+- **C4.3 ticked: the deep path's done line holds.** In D's three judged regression runs on c9439ca (`p174-r80-v1`, `-v2`, `p180-r80-missing`), all 61 deep answers finished inside 40 s.
+  - Medians 23.2, 23.9 and 22.3 s; p90 37.1, 32.7 and 28.3 s; longest 39.8 s, the one answer that ran a gap round (q1072).
+  - No error. Fully right 15 of 21 and 15 of 20 under `any`.
+  - **What stays open, outside the done line:**
+    - **Nothing is shown before the end.** A deep answer's first sentence comes with its last, about 23 s. Whether each part is checked and shown as it is written is with the lead.
+    - **40 s is not a hard stop.** Only the gap round reads the clock, and it runs only before half the limit. A round took 23.1 s after a first round of about 17 s. So a fast first round with an empty part could end near 43 s. It happened in none of the 61.
