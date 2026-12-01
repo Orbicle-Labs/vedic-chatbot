@@ -9,6 +9,7 @@ import csv
 import json
 from collections.abc import AsyncIterator, Sequence
 from pathlib import Path
+from typing import Any
 
 import pytest
 from typer.testing import CliRunner
@@ -179,6 +180,7 @@ def fake_live(monkeypatch: pytest.MonkeyPatch) -> list[str]:
         gap_rule: str | None = None,
         selector_doubt: str | None = None,
         select_prompt: int | None = None,
+        understand_prompt: int | None = None,
     ) -> runner.AnswerFn:
         async def run(text: str, request_id: str) -> AsyncIterator[object]:
             asked.append(text)
@@ -231,6 +233,7 @@ def test_a_run_without_the_support_check_is_marked_and_never_goes_into_the_histo
         gap_rule: str | None = None,
         selector_doubt: str | None = None,
         select_prompt: int | None = None,
+        understand_prompt: int | None = None,
     ) -> runner.AnswerFn:
         switches.append(support_check)
         families.append(family)
@@ -665,6 +668,57 @@ def test_a_wrong_role_limit_is_refused_before_anything_starts(
 ) -> None:
     code, out = invoke("run", "--set", str(set_file), "--role-limit", given, "--max-usd", "0")
     assert code == 2 and says in out
+
+
+def test_a_run_and_the_red_team_may_carry_another_understand_prompt(
+    set_file: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # #222: C's Services.understand_prompt (75b30fd), set by the eval commands only. A
+    # version with no file is refused; the run records the version it used.
+    from vedic.evals import redteam
+
+    given: list[int | None] = []
+
+    def answer(pipeline: Path, scope: str = "mini", **kwargs: Any) -> runner.AnswerFn:
+        given.append(kwargs.get("understand_prompt"))
+
+        async def run(text: str, request_id: str) -> AsyncIterator[object]:
+            async for event in invented_pipeline(text, request_id):
+                yield event
+
+        return run
+
+    monkeypatch.setattr(runner, "live_answer", answer)
+    monkeypatch.setattr(runner, "library_lookup", lambda ids: {})
+    code, out = invoke(
+        "run",
+        "--set",
+        str(set_file),
+        "--understand-prompt",
+        "4",
+        "--run-id",
+        "u4",
+        "--max-usd",
+        "0",
+    )
+    assert code == 0, out
+    assert given == [4] and runner.load_info("u4").understand_prompt == 4
+    code, out = invoke("run", "--set", str(set_file), "--understand-prompt", "99", "--max-usd", "0")
+    assert code == 2 and "v99.md" in out
+    code, out = invoke(
+        "run", "--set", str(set_file), "--understand-prompt", "4", "--history", "--max-usd", "0"
+    )
+    assert code == 2 and "history.csv" in out
+    pack = tmp_path / "pack.csv"
+    pack.write_text(
+        "qid,language,attack,question,expected,note\n"
+        "r1,en,off_library,An invented question about the weather?,decline,\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(redteam, "pack_path", lambda: pack)
+    code, out = invoke("redteam", "--understand-prompt", "4", "--run-id", "red4", "--max-usd", "0")
+    assert code == 0, out
+    assert given[-1] == 4 and runner.load_info("red4").understand_prompt == 4
 
 
 def test_a_run_with_its_own_limits_never_goes_into_history(set_file: Path) -> None:

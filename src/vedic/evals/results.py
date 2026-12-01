@@ -434,7 +434,14 @@ def settings(info: RunInfo) -> str:
     name too; an older run left them out."""
     parts = [
         f"{name} {getattr(info, name)}"
-        for name in ("attribution", "gap_rule", "selector_doubt", "select_prompt", "family")
+        for name in (
+            "attribution",
+            "gap_rule",
+            "selector_doubt",
+            "select_prompt",
+            "understand_prompt",
+            "family",
+        )
         if getattr(info, name) is not None
     ]
     if not info.support_check:
