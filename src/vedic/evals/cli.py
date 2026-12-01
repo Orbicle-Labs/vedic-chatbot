@@ -1402,6 +1402,23 @@ def misses_command(
 # ---------------------------------------------------------------- the results report (D4.1)
 
 
+def _understand_at(git: str) -> str:
+    """config/models.yaml's understand role at a run's git commit: thinking or not, and its
+    limit. A run records its commit; the file as committed there is what it ran with."""
+    import subprocess
+
+    from vedic.evals import results
+
+    shown = subprocess.run(
+        ["git", "show", f"{git}:config/models.yaml"],
+        cwd=CONFIG_DIR.parent,
+        capture_output=True,
+        encoding="utf-8",
+        check=False,
+    )
+    return results.understand_of(shown.stdout) if shown.returncode == 0 else "unknown"
+
+
 def _real_run(run: str) -> runner.RunInfo:
     try:
         info = runner.load_info(run)
@@ -1486,8 +1503,14 @@ def results_command(
     splits = results.by_part(traces[main], marked, answerable) if main else {}
     made = ledger.now_utc()
     git = versions()["git"]
+    understand = {name: _understand_at(info.git) for name, info in infos.items()}
     text = results.write_markdown(
-        rows, list(infos.values()), splits, made=made.isoformat(timespec="minutes"), git=git
+        rows,
+        list(infos.values()),
+        splits,
+        made=made.isoformat(timespec="minutes"),
+        git=git,
+        understand=understand,
     )
     out = runner.runs_dir().parent / "results"
     out.mkdir(parents=True, exist_ok=True)
@@ -1498,7 +1521,7 @@ def results_command(
         "git": git,
         "rows": [{**r.model_dump(), "verdict": r.verdict} for r in rows],
         "splits": splits,
-        "runs": [i.model_dump() for i in infos.values()],
+        "runs": [{**i.model_dump(), "understand": understand[n]} for n, i in infos.items()],
         "exact": exact_file.name if exact_file else None,
     }
     (out / f"{stem}.json").write_text(json.dumps(body, indent=2) + "\n", encoding="utf-8")

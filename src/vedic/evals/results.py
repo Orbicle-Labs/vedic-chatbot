@@ -397,6 +397,20 @@ def settings(info: RunInfo) -> str:
     return "; ".join(parts) or "as configured"
 
 
+def understand_of(models_yaml: str) -> str:
+    """The understand step's setting in one config/models.yaml text, such as "thinking, 1200
+    tokens". On 1 Dec it ran with thinking at 600 (the night's runs), without thinking (#213's
+    switch) and with thinking at 1200 (b454d55), so a report names it beside each run."""
+    import yaml
+
+    try:
+        role = yaml.safe_load(models_yaml)["roles"]["understand"]
+    except (yaml.YAMLError, KeyError, TypeError):
+        return "unknown"
+    thinking = "no thinking" if role.get("no_thinking") else "thinking"
+    return f"{thinking}, {role.get('max_tokens', '?')} tokens"
+
+
 def write_markdown(
     rows: Sequence[Row],
     infos: Sequence[RunInfo],
@@ -404,6 +418,7 @@ def write_markdown(
     *,
     made: str,
     git: str,
+    understand: Mapping[str, str] | None = None,
 ) -> str:
     """The report as a person reads it. Numbers and IDs only."""
     lines = [
@@ -426,12 +441,17 @@ def write_markdown(
         "",
         "## Runs read",
         "",
-        "| Run | Set | Part | Library | Questions | Mode | Git | Config | Settings |",
-        "|---|---|---|---|---|---|---|---|---|",
+        "| Run | Set | Part | Library | Questions | Mode | Git | Config | Understand | Settings |",
+        "|---|---|---|---|---|---|---|---|---|---|",
     ]
     lines += [
         f"| {i.run_id} | {i.question_set} | {i.part} | {i.scope} | {i.n_questions} | {i.mode} "
-        f"| {i.git} | {i.config_sha} | {settings(i)} |"
+        f"| {i.git} | {i.config_sha} | {(understand or {}).get(i.run_id, '-')} | {settings(i)} |"
         for i in infos
     ]
+    if understand:
+        lines += [
+            "",
+            "Understand: config/models.yaml's understand role at each run's git commit.",
+        ]
     return "\n".join(lines) + "\n"
