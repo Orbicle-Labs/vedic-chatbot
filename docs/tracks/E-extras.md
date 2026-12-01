@@ -371,6 +371,7 @@ C and D, beside the lead's tab named Brain.
   - **An empty box on this laptop.** The page draws `passage.text` and `cited_text` as plain text and loads no font of its own. Six of the code points, drawn with the page's fonts in Edge and Chrome on Windows 11, each show as one empty box. Another device may draw a glyph of its own font instead.
   - **No file under `web/` holds one,** the tests and `gate_streams.json` included.
   - **They can reach a passage shown in full, a quote, and the review screen's passages.** #137's mantra form will be a fourth place.
+- 1 Dec, **#240 (landing 44), read up to dcc0c0f:** OK to merge, and nothing reaches the page (comment 7311723767). C's paid test a4a5131 shows that a quote keeps its passage's private-use characters, so they reach the page as #237 says. D's runbook (9308446) matches the code. The sync's #238 changes only a comment in `lists.py`, a Qdrant close in B's data test, and docs.
 
 #### Decided without the lead
 
