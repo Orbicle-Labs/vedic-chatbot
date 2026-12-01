@@ -812,6 +812,11 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - **C's reading for #213: B.** The new routes are mostly wrong, so take the switch back and give `understand` room to think: 1200 tokens. The red team's cut-offs thought 328 to 582 tokens, and the text never passed 403.
     - v3's lines then fix the night's own misses (q1013, q1078) against the baseline that was measured.
     - For the same reason, `plan_deep` (#219) gets more room, not the switch. The 300 plans measured had thinking available.
+  - **Decided by the lead tab on #213 (7304203698):**
+    - The switch comes out and `understand` gets 1,200 tokens. D makes the change after "runs done", with its own pass line.
+    - C wires v3 in a commit of its own after D's change has shown its routes. Then one gate recording serves both.
+    - `plan_deep` at 1,200 is parked for the lead on #219, and stays at 700 until then. C's guard for a cut-off or refused plan goes ahead after "runs done". X reads what the page shows for it, and the red team's after-number covers a refused plan on an attack.
+  - **#180's follow-up run waits for the restored config** (7304227104, agreed with D). It pairs with D's own `any` run of the 80 on that config, so the pre-written line is read as written.
 - **C4.2, the misses that repeat in all three judged runs** (D's misses command on `p174-r80-v2` and `p180-r80-missing`, at no cost; IDs only):
   - **At B's stages:** search q1005, q1016, q1050 and q1055; selector q1032 and q1077.
   - **At C's stages:** q1021 (support check, and the writer names a gap each time), q1023 (code route, for a person), q1024 (decline rule) and q1048 (deep path: the expected record was never read).
