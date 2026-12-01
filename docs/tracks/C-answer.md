@@ -824,6 +824,12 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - Tests: the planner on a cut-off and on a refusal; the spend cap still raises; and end to end, a cut-off plan gives an answered one-part deep answer with `plan.Truncated` counted. Each new test fails on the code before, where the answer failed on `Truncated` as r144's did.
   - A refused plan on an attack now goes on to search and write, so the red team's after-number covers it. X reads what the page shows for a one-part answer.
   - `plan_deep`'s room stays at 700 until the lead answers #219.
+- **The judge's marks for the 12 moved questions of `p213-r80-nothink`** (#213, 7304309714):
+  - The 8 moved to theme are fully right 6 of 8 as deep answers, the same 75% as their normal answers in the night (18 of 24).
+  - Each cost $0.13 to $0.20 and took 15 to 38 s, against about $0.02 and 10 to 11 s.
+  - q1076, moved to compare, was declined.
+  - The run: fully right 56 of 80, against 59, 60 and 55, at $5.13 against $4.21 to $4.49.
+  - So the tilt bought no quality. B (the switch out) stands.
 - **C4.2, the misses that repeat in all three judged runs** (D's misses command on `p174-r80-v2` and `p180-r80-missing`, at no cost; IDs only):
   - **At B's stages:** search q1005, q1016, q1050 and q1055; selector q1032 and q1077.
   - **At C's stages:** q1021 (support check, and the writer names a gap each time), q1023 (code route, for a person), q1024 (decline rule) and q1048 (deep path: the expected record was never read).
