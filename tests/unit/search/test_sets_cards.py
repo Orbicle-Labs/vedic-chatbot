@@ -290,3 +290,19 @@ def test_any_dense_arm_that_answered_keeps_the_arms_own_weights() -> None:
     )
     assert settings.weights_for({"kw_passage", "dense_card"})["kw_passage"] == 0.25
     assert settings.weights_for({"kw_passage"})["kw_passage"] == 1.0
+
+
+def test_a_missing_store_is_named_in_the_message(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A on #251: the reader raises FileNotFoundError with a message only, so the command
+    prints the error itself, never `None`."""
+    from typer.testing import CliRunner
+
+    import vedic.search.index_cli as index_cli
+
+    def no_store(scope: str = "full") -> list[CardForSearch]:
+        raise FileNotFoundError("no cards.jsonl in invented/store")
+
+    monkeypatch.setattr(index_cli, "cards_for_search", no_store)
+    result = CliRunner().invoke(index_cli.app, ["card-keywords", "--scope", "mini"])
+    assert result.exit_code == 1
+    assert "no cards.jsonl in invented/store" in result.output and "None" not in result.output
