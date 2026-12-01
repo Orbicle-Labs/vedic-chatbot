@@ -264,6 +264,8 @@ named A.
 
 - **#152 and #155: B's Qdrant-down catch is back** (5d03599), now that C's close of an unused client is on `main` (#220). Qdrant down at build time leaves both dense arms out and logs `dense_unavailable` with the collection and the error's class. C's service tests pass with it, and C takes its own catch out after it syncs, as agreed on #155.
 - **#225: the Data laptop's landing waits on D's 0608c5d reaching `main`.** A's D-66 (#224) broke two of D's tests in `tests/unit/evals/test_exact.py`. D's fix holds under both left-out rules.
+- **Landing #227 merged** as 73eef46, notice #228. It carried A's D-66 and B's Qdrant-down guard, after #226 brought D's fix. The notice gives A's steps for the Answer laptop's library rebuild, and tells C its own catch may go (#155).
+- **A's note on #227, not blocking:** the guard catches any exception, so a programming fault in `collection_exists` at build time would also show only as `dense_unavailable`. That breadth was agreed on #155 so the service always starts. Measured runs still fail loudly, because the runner refuses an enabled arm that was not wired. If a narrower catch is wanted later, it is a B change in `build._exists` alone.
 
 #### Needs the lead
 
