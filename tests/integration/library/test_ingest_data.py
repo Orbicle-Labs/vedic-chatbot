@@ -25,7 +25,7 @@ MANTRAS = 20_380
 WORKS = 107
 RECORDS = 208_521  # every data row of every work, each anthology counted once
 NO_SINGLE_MANTRA = 613  # 515 with an unclear Veda, 95 missing, 3 unreadable (DATA_SCOPE 5)
-SHIFTED = 663  # Atharvaveda mantras whose seer, deity and metre cells look shifted (D-59)
+SHIFTED = 776  # Atharvaveda mantras left out of the name lists (D-59, D-66)
 # What one run builds: the full export, or the mini library's records only (A1.6). The issues
 # of the mantra tables are counted in both.
 FULL_BUILT = {

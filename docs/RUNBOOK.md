@@ -379,9 +379,11 @@ The build writes every such row to `lib.data_issues`, with its kind, and leaves 
 | `cell_cut_at_32767` | a cell of exactly Excel's longest length, probably cut |
 | `yajurveda_extra_row` | Yajurveda 25/47 and 25/48, probably one mantra split in two |
 | `filler_only` | every commentary cell holds filler, such as "missing" |
-| `shifted_details` | the seer, deity and metre cells hold another column's kind |
+| `shifted_details` | a mantra of the Atharvaveda block whose seer, deity and metre cells stand in other columns |
 
-On the full library: 1,540 rows, of which 663 are `shifted_details`, in Atharvaveda kands 14 to 19. Those 663 mantras stay in search and in answers, but are left out of the lists by deity, seer and metre until the society answers (D-59).
+On the full library: 1,653 rows, of which 776 are `shifted_details`: every mantra of Atharvaveda kands 14 to 18, and 19/71/1. Those 776 mantras stay in search and in answers, but are left out of the lists by deity, seer and metre until the society answers (D-59, widened by D-66). They are given by reference in `vedic.library.shifted`.
+
+D-59's name check is kept as a data test: `test_the_name_check_finds_nothing_outside_the_left_out_mantras` in `tests/integration/library/test_lists_data.py`. If a fresh export fails it, the export has shifted cells elsewhere. Tell the lead; the list of left-out mantras changes only on the lead's word.
 
 The questions for the society are in `docs/DATA_SCOPE.md` section 8. When it answers, session A changes `config/tables.yaml` or the loader, rebuilds, and marks the rows `fixed`.
 

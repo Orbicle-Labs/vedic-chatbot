@@ -262,6 +262,9 @@ named A.
 - **#156 (C):** to embed the typed question while understand runs, B measures first whether the typed question alone ranks as well as all forms. That is #158, run by D.
 - **Landing #157 merged** as 129e82b.
 
+- **#152 and #155: B's Qdrant-down catch is back** (5d03599), now that C's close of an unused client is on `main` (#220). Qdrant down at build time leaves both dense arms out and logs `dense_unavailable` with the collection and the error's class. C's service tests pass with it, and C takes its own catch out after it syncs, as agreed on #155.
+- **#225: the Data laptop's landing waits on D's 0608c5d reaching `main`.** A's D-66 (#224) broke two of D's tests in `tests/unit/evals/test_exact.py`. D's fix holds under both left-out rules.
+
 #### Needs the lead
 
 - Nothing that only the lead can give. B's open tasks wait for session D's E8 run (#133), the topic list (#109), the server (#46) and `human-v0` (#61).
