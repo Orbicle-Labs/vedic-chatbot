@@ -256,6 +256,10 @@ named B.
   - A cross-checked B's 6a6c246 on #196: JSONL rows split on a line feed only, because `splitlines()` also cuts at U+2028, U+2029 and U+0085, which JSON leaves raw. A's `done_keys` already reads by line feed. A's `tests/unit/library/test_mini.py` read the regression set with `splitlines()` and now splits on `"\n"` (442998f).
   - A2.6 on 1 Dec: `src/vedic/search` and `src/vedic/answer` still hold no SQL of their own over A's tables; they read through `vedic.db.lib_read`. Only `mantras_for_topics` is left, after the topic tags (A2.5).
   - The bus items #198 to #212 (the Answer laptop's lead tab) hold nothing for A.
+- **#224, D-59 (1 Dec):** the lead's file for the society finds no numbering offset, and one column order explains 659 of the 663. A checked its point 3 on the full library, read only:
+  - with each name's home column counted outside Atharvaveda kands 14 to 19, the rule flags 724, with nothing outside the block;
+  - 52 rows of the block stay unflagged, and a third sign would flag 162 rows outside it, so A does not add one.
+  - Choices for the lead on #224: D-59 as it is (663), homes counted outside the block (724), or the whole block by reference (775). A changes nothing until the lead decides.
 
 ### Decided without the lead
 
