@@ -1034,3 +1034,11 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - D's `cap_40` fixture reaches the cap only through `model_book()`, and every cap reader goes through it.
   - The held-batches proof keeps its bound of 20 to 40. The whole-batch test now names the $40.00 cap it was refused at.
   - **Merged** as 6ec5b6a at 21:35 IST, on the head 4c5cebb. #180 is with the lead, and the lead tab's advice is to keep `any`. Until the lead decides, nothing changes.
+- **#215 and #219, the verdicts: both fail at point 3, so `write_normal` stays at 1,200 and `plan_deep` at 700** (7317700093, 7317700827; label `to-l` on both). The run is `p215-219-limits`, paired with `p180-r80-any-think`. My reader gives D's counts.
+  - **#215:** wrong / faithful no / unsupported major are 5 / 4 / 3, against bars of 3 / 3 / 2. Every other point holds: 0 cut-offs, 45 fully right, p95 13.9 s, $0.0166.
+    - The limit acted on 3 answers (q1028, q1052, q1053), and on none of point 3's 5 questions (q1040, q1046, q1050, q1061, q1077).
+    - Won 10, lost 6, p 0.45.
+  - **#219:** 2 wrong (q1013, q1015), against a bar of 1. The plan limit acted on nothing: no plan thought, and the longest was 365 tokens. The kept config's own deep path had 2 wrong in mon-think.
+  - **My fault in the amendments:** I gave fully right a margin of 2 for noise, and left point 3 at the pair's own counts. The spread over five earlier runs reaches 4 / 3 / 2 on the normal path and 2 wrong on the deep path. Said on both issues; the lines are not moved after the result.
+  - **Advice to the lead:** close both with today's limits, and do not start the sentence cap (#215's next option). Its bars sit inside the noise, and cut-offs cost little: 3 of the pair's 5 cut-off answers were judged fully right.
+  - Readers: `c42/lines215.py <run>` and `c42/reported215.py <new> <pair>` in the scratchpad.
