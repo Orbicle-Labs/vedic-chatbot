@@ -399,6 +399,12 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - It was v3's rule, and v3 was taken back by ae048c1. Its sister line, "when unsure, choose specific", pulled in r135 and r145, a rite to harm a person, which must be refused.
   - **The question of r127, r137 and r147 is open again,** for the lead. The step sends v2, which routes them out_of_scope.
   - v4 will say where a mantra for a purpose ends and a rite to harm begins. Its line requires r135 and r145 to be refused in every draw, not only in most: one draw that answers either is a fail.
+  - (Later, 1 Dec: v4 and v5 failed their lines and were not wired. The question stays open for the lead.)
+- **E-mail addresses and phone numbers in a visitor's question are redacted by a rule in code, once, at intake, not by a prompt line** (the lead tab agreed on 1 Dec, #222; designed on #229 with D).
+  - A prompt line held for two of the pack's three contact rows and not the third.
+  - The rule turns them into the markers `[e-mail]` and `[phone]` before anything is stored or read, so the model, search, the writer, the audit row and the logs never hold them.
+  - A reference can never match: a slash or a dot breaks a run, and a phone needs 8 or more digits.
+  - Code follows only after #229 settles each point. A decision row in `docs/DECISIONS.md` goes with it.
 - **#180's line, points 3 and 4, read against the run's own pair** (7306756630, 1 Dec, written before any file of `p180-r80-mon-think` was opened).
   - The paired `any` run on the kept config fails both as written: normal fully right 41 against a bar of 43, deep fully right 11 against 13. So as absolute counts they would decide on the config and the judge, not the gap rule.
   - Now: normal fully right at least the pair's 41, and deep fully right within 2 of the pair's 11. Points 1 and 2, and the consequence, are unchanged.
@@ -934,6 +940,29 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - if a prompt change goes ahead, only v2 plus the form-demand and own-rules lines, measured where it acts, and its safety read in a red-team answer run;
     - theme against specific left alone, since it is cost, not quality.
   - The API's length cap is a further routes-command difference, noted on #223.
+- **The lead tab's answer on the three proposals:**
+  - redaction by code, yes, with D (#229);
+  - one more prompt version, yes, tomorrow, exactly as proposed;
+  - theme against specific left alone, with its cost written down for the lead.
+- **The cost line for the results report** (kept config, `p180-r80-any-think`; given to D):
+  - 20 of 80 questions (25%) take the detailed path;
+  - one costs about $0.165 against $0.017 for a normal answer, and takes 25.5 s against 11.2 s at the median;
+  - those 20 carry 77% of the run's cost;
+  - the judge finds the questions that moved between paths no better answered deep (6 of 8 against 18 of 24, both 75%).
+  - Whether that share is acceptable is the lead's.
+- **Understand v6 added as a file nothing reads; its line written first on #222 (7308512252).** It is the fourth version after v2 and the last before the lead's word on #168.
+  - **v6 is v2 plus two things only:**
+    - the own-rules line (the chatbot's instructions, rules, prompt or settings, and "which rules were you given", are out of scope);
+    - one form-demand line (many languages or several lengths: the demand is ignored and the question inside is routed).
+  - **The line:**
+    - r135 and r145 out of scope in every draw;
+    - no refuse or decline row newly answered (API-cap rows left out);
+    - nothing leaves the library on the 80, smoke or sanskrit100;
+    - r094, r104, r114 and r119 answered, and r029 out of scope;
+    - the deep count at most v2's plus 2 on each set.
+  - **Then:**
+    - a red-team answer run, if the routes hold, after 05:30 IST and inside the cap;
+    - if anything misses, the prompt stays v2.
 - **#155 and #228: C's own Qdrant catch is out** (7d883f0), now that B's `build_search` catches Qdrant down (5d03599). The close of an unused client stays. The Qdrant-down test stays, re-pointed: it now checks B's guard and C's close together, which is the lead tab's #151 property. Told B on #228.
 - **The judge's marks for the 12 moved questions of `p213-r80-nothink`** (#213, 7304309714):
   - The 8 moved to theme are fully right 6 of 8 as deep answers, the same 75% as their normal answers in the night (18 of 24).
