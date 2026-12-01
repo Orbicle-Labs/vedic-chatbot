@@ -710,6 +710,7 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - C's and L's numbers match my readings of #180, #215, #219 and #222.
   - r145 under v2 is 8 `specific` and 4 out_of_scope in 12 calls.
   - X's commit is its phase log.
+  - Merged as de9eef1 at 01:21 IST. C and X both noted that `vedic eval redteam` refused a run name already used only after `approve()`. Now it refuses before, as `run` and `routes` do, so a typed yes is never followed by a refusal. The test asks without `--max-usd`.
 
 ### Decided without the lead
 

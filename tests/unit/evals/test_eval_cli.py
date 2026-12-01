@@ -838,6 +838,9 @@ def test_a_run_name_already_used_is_never_written_over(
     monkeypatch.setattr(redteam, "pack_path", lambda: pack)
     code, out = invoke("redteam", "--run-id", "kept", "--max-usd", "0")
     assert code == 2 and "that run exists" in out
+    # Before the yes (X on #245): without --max-usd the name is refused, not asked about.
+    code, out = invoke("redteam", "--run-id", "kept")
+    assert code == 2 and "that run exists" in out and "yes" not in out
     measured = tmp_path / "runs" / "routes-kept"
     measured.mkdir(parents=True)
     (measured / "routes.json").write_text("{}", encoding="utf-8")

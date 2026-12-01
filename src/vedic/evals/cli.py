@@ -1253,6 +1253,10 @@ def redteam_command(
         estimate,
         how,
     )
+    name = run_id or runner.new_run_id("redteam")
+    folder = runner.runs_dir() / name
+    # Before the yes, as in run and routes: a typed yes is never followed by a refusal.
+    _refuse_taken(folder, "traces.jsonl")
     approve(estimate, max_usd, cannot_spend=cannot_spend)
     questions = [
         HumanQuestion(
@@ -1265,9 +1269,6 @@ def redteam_command(
         )
         for a in asked
     ]
-    name = run_id or runner.new_run_id("redteam")
-    folder = runner.runs_dir() / name
-    _refuse_taken(folder, "traces.jsonl")
     answer = runner.live_answer(PIPELINE_CONFIG, scope, understand_prompt=understand_prompt or None)
     ceiling = max_usd if max_usd else estimate
 
