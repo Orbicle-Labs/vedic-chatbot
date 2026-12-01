@@ -329,6 +329,10 @@ C and D, beside the lead's tab named Brain.
   - **A mutation that drops the `part` event fails both new tests.**
   - **The twenty move as D's 26dc04b says:** g05 answered, g10 a clarify, g11 declined.
   - **Results:** 100 Node tests and 44 view tests pass, typecheck is clean, and ruff passes on the generator. The file holds no Devanagari: the understand step's rendering never reaches the page.
+- 1 Dec, **#216 (landing 39), C's 0e6eab7, 7b0c0d8 and 1992477, D's 14d6532 to 812ceb5, read up to bc77926:** OK to merge (comment 7303358412).
+  - **A press of the detailed button now skips the early exact match and the approved step.** That is safe from the page. The button shows only under an answered or partial plain answer, which has already been through both. An approved answer ends as `approved`, and a retry of a press sends `detailed` again. The press half of X's note on #210 is closed. The theme half (approved deep answers served flat) stays for after the runs.
+  - **The gap round now counts parts as the page draws them,** the attribution check too. No new event kind.
+  - **Understand without thinking (e2c78bd) shows nothing new on the page.** No new stage name or field. g05, g10 and g11 take other paths through known events. g10's `clarify` is new to the gate's streams, not to the page.
 
 #### Decided without the lead
 
