@@ -865,6 +865,11 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - g11 is answered again, which fits the reading that the off switch had moved it.
   - g10 went out of scope.
   - **g07 is a new kept miss:** it gets a question back asking which mantra or commentator the user means. In two other draws of the same request it went specific. It is the same fault as g10's question back. v3's clarify line ("a question that asks something is not clarify for naming no source") targets it, and v4 keeps that line. The gate's next recording with v4 shows whether g07 and g10 come back.
+- **#220 (landing 40) cross-checked, OK, read to bb92d68** (7305610644).
+  - **`vedic eval routes` sees the answer path's routes on these sets.** It is the same `understand` call, with the same live finders and the same request.
+  - None of the answer path's extras applies to these sets: no small talk, no early exact match in any answer run, first turns only, and no press.
+  - The off-switch control agrees with the answer run: 10 changes and 25 deep, against 12 and 26.
+  - For later: a set with follow-ups, or a service with an approved store, would need `earlier` and the early match in the routes command.
 - **The judge's marks for the 12 moved questions of `p213-r80-nothink`** (#213, 7304309714):
   - The 8 moved to theme are fully right 6 of 8 as deep answers, the same 75% as their normal answers in the night (18 of 24).
   - Each cost $0.13 to $0.20 and took 15 to 38 s, against about $0.02 and 10 to 11 s.
