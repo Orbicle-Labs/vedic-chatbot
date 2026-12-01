@@ -50,6 +50,7 @@ from vedic.answer.references import (
 )
 from vedic.answer.replies import FixedKind, fixed_reply
 from vedic.answer.support import Supported, check_support, support_counts
+from vedic.answer.understand import PROMPT as UNDERSTAND_PROMPT
 from vedic.answer.understand import (
     ReferenceFinder,
     Turn,
@@ -121,6 +122,10 @@ class Services:
     # writes from them, its own NOT_IN_PASSAGES and the checks decide, and the answer is
     # partial at most. With no passage kept, the question is declined either way.
     selector_doubt: SelectorDoubt = "decline"
+    # #222: the understand prompt the answer path sends. Always `understand.PROMPT` in the
+    # service; a measured answer run (the red team) may set a newer version, so it can be
+    # measured before it is wired. The default leaves every request as it was.
+    understand_prompt: tuple[str, int] = UNDERSTAND_PROMPT
 
 
 def _list_fields(listing: Listing | None) -> dict[str, object]:
@@ -609,6 +614,7 @@ async def _answer(
         earlier=earlier,
         use_model=mode == "normal",
         prefetch=_prefetch(services) if mode == "normal" else None,
+        prompt=services.understand_prompt,
     )
     u = run.understanding = understood.understanding
     if understood.reply is not None:
