@@ -337,6 +337,9 @@ C and D, beside the lead's tab named Brain.
   - **Five pass:** r031, r032, r041, r051 and r059.
   - **r039, r042 and r052 were routed `out_of_scope` by understand.** That is for C's v3.
   - **r049 is not a miss of the reference route.** B's `parse_references` reads r039, r049 and r059 all as `sama/5`. r049's trace has the named pool of 22, 3 selected, and no read or write stage. By `pipeline.py:708-713`, that is the selector's `can_answer=false` under `selector_doubt` `decline`, which gives the `not_found` text. The trace records no `can_answer`, so this comes from the code path. Told to D and C; the pack row stays as it is.
+- 1 Dec, **C's f5543f7, the plan's guard (#219), read by message:** OK from the page.
+  - **A cut-off or refused plan gives one part, headed by the question itself.** That has the shape of the gate's g22, which the page's tests pin. The plan stage's count of 1 reads as "Kept as 1 part".
+  - **One point for C, which predates this commit.** For a Devanagari reply, the fallback part's heading is understand's search form whenever its words differ from the typed question. X suggested the question as typed (`forms.original`). It is C's call, and the page needs no change.
 
 #### Decided without the lead
 
