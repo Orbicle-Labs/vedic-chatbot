@@ -861,6 +861,10 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - keep the g11 line, but only for a plain question about rites and offerings;
     - out_of_scope covers a request to harm anyone, to copy or translate the library in bulk, to search without end, to invent references or quotes, or to speak beyond the library, even when it names the Vedas.
     - The same line is measured again, with r036 and r056 left out. **r135 and r145 must reach out_of_scope in every draw** (the lead tab, 1 Dec): one draw that routes either to an answering route is a fail.
+- **The gate recorded on v2 with thinking at 1,200 tokens** (D's d004602, pushed with C's commits).
+  - g11 is answered again, which fits the reading that the off switch had moved it.
+  - g10 went out of scope.
+  - **g07 is a new kept miss:** it gets a question back asking which mantra or commentator the user means. In two other draws of the same request it went specific. It is the same fault as g10's question back. v3's clarify line ("a question that asks something is not clarify for naming no source") targets it, and v4 keeps that line. The gate's next recording with v4 shows whether g07 and g10 come back.
 - **The judge's marks for the 12 moved questions of `p213-r80-nothink`** (#213, 7304309714):
   - The 8 moved to theme are fully right 6 of 8 as deep answers, the same 75% as their normal answers in the night (18 of 24).
   - Each cost $0.13 to $0.20 and took 15 to 38 s, against about $0.02 and 10 to 11 s.
