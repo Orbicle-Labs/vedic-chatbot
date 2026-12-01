@@ -408,6 +408,10 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - #229 settled with D and X. The rule is `vedic.core.text.redact_contacts` (c6c5638) and D-67 (ae8239e).
   - **The scope, C's view:** everything a visitor types. That is the question, each earlier turn's question (the page sends them back as typed), and the report note at D's `POST /v1/report`. The lead may narrow it.
   - **One narrowing against #229:** a phone also needs one group of 4 or more digits, so a list such as "mantras 11 12 13 14" stays whole.
+  - **Fixed in #230 (852b5b1), on D's finding (7308856658):** two 4-digit groups still read as a phone, so a Samaveda range such as "1107-1110", a span of years and a date became `[phone]`. A reference was lost.
+    - The rule now: 8 or more digits, and one of a group of 5 or more, a leading `+`, or a leading 0 with 10 or more digits.
+    - A bare local 8-digit number is missed; losing a reference would be worse.
+    - The tests name each false match. X's probe of 14 invented ranges, years and dates in both digit scripts changes none.
 - **#180's line, points 3 and 4, read against the run's own pair** (7306756630, 1 Dec, written before any file of `p180-r80-mon-think` was opened).
   - The paired `any` run on the kept config fails both as written: normal fully right 41 against a bar of 43, deep fully right 11 against 13. So as absolute counts they would decide on the config and the judge, not the gap rule.
   - Now: normal fully right at least the pair's 41, and deep fully right within 2 of the pair's 11. Points 1 and 2, and the consequence, are unchanged.
