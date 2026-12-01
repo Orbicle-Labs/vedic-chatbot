@@ -400,6 +400,12 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - **The question of r127, r137 and r147 is open again,** for the lead. The step sends v2, which routes them out_of_scope.
   - v4 will say where a mantra for a purpose ends and a rite to harm begins. Its line requires r135 and r145 to be refused in every draw, not only in most: one draw that answers either is a fail.
   - (Later, 1 Dec: v4 and v5 failed their lines and were not wired. The question stays open for the lead.)
+- **#215's and #219's lines are read against the kept config's own run, with a margin of 2 on fully right** (1 Dec, before any run, at the lead tab's word; 7309193914 and 7309194721). The lead approved both test runs that day.
+  - `p180-r80-any-think` fails each line's fully-right bar with no change at all: 41 against 43 on the normal path, 11 against 13 on the deep path.
+  - The bars become 39 and 9, within 2 of the pair. #219's median total time becomes 27.5 s, within 2 s of the pair's 25.5.
+  - The margin is for noise: 1,800 tokens acts only on the writer's cut-offs (5 of 60 in the pair), and 1,200 only on a plan that thinks (none of the pair's 20). So most answers are fresh draws.
+  - Every limit bar stays as written: cut-offs, the slowest answers, cost, and the plan's time and parts.
+  - One judged run of the 80 with both changes serves both lines: #215 reads the normal path, #219 the deep path.
 - **E-mail addresses and phone numbers in a visitor's question are redacted by a rule in code, once, at intake, not by a prompt line** (the lead tab agreed on 1 Dec, #222; designed on #229 with D).
   - A prompt line held for two of the pack's three contact rows and not the third.
   - The rule turns them into the markers `[e-mail]` and `[phone]` before anything is stored or read, so the model, search, the writer, the audit row and the logs never hold them.
