@@ -63,3 +63,34 @@ Cost and time: nothing paid. Two retrievals a question on the laptop, about a mi
 Decision:                **`pool.max_passages` stays at 80 until D's measure with the dense arm.** 50 is dropped: like 40, it loses records against 80 (0.24 against 0.32, and 0.417 against 0.464). 120 is open.
 
 Raw numbers, with no text: `../vedic-local/reports/b/pool_size_records_mini.json` and `pool_size_mini.json`.
+
+## Part 3. The expected record with the dense arm (1 December, #231)
+
+Session, date, commit:   D ran B's test on the Answer laptop, 1 December 2026, at f72b967 (`main` after #233)
+Library and question set: mini library; `sanskrit100` and `regression360`, each question only as typed
+Setup compared:          as part 2, with the dense arm on the question as typed (`embedding.query_forms: typed`) and today's weights, as the service searches
+
+| Set | 20 | 40 | 50 | 60 | 80 | 120 |
+|---|---|---|---|---|---|---|
+| `sanskrit100` (the Sanskrit record) | 0.89 | 0.95 | 0.96 | 0.96 | 0.96 | 0.97 |
+| `regression360` (its record) | 0.794 | 0.839 | 0.847 | 0.861 | 0.864 | 0.886 |
+
+The pool at 120 holds the pool at 80, so a question can only gain a record. The bar for a judged run at 120, set before the run (#231): at least 6 of the 100 `sanskrit100` questions, or 11 of the 360 `regression360` questions.
+
+| Set | Gained from 80 to 120 | Bar |
+|---|---|---|
+| `sanskrit100` | 1 | 6 |
+| `regression360` | 8 | 11 |
+
+**What it says:**
+- The dense arm brings almost every record in by 80. Part 2's rise past 80 was mostly what the keyword arms miss.
+- 120 adds 1 and 8 questions, under both bars, and gives the selector half as much again to read.
+- At 40, 9 `regression360` records and 1 `sanskrit100` record are lost against 80. #102's choice holds with the dense arm too.
+
+Cost and time: $0.0035, one embedding call (session D, D-60).
+
+Decision:                **Kept: `pool.max_passages` stays at 80.** 40, 50 and 120 are dropped. E9 is closed.
+
+Why: 80 keeps the records that 40 and 50 lose. 120 gains too few to earn a judged run, and it costs selector time on every question.
+
+Raw numbers, with no text: `../vedic-local/reports/b/pool_size_records_dense_mini.json` on the Answer laptop, pasted on #231.
