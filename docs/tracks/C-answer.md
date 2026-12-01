@@ -1022,3 +1022,43 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - Both are D's strict expected failures. Wording for two lines is on the PR.
   - **D took it as 008e767, read and OK** (7311788040): the rule, what stays whole, the local number and both edges. Each matches `redact_contacts` on 8 invented forms. So the landing is OK from C, read to 008e767.
   - **Merged** as 4b2bc9c at 18:25 IST, on the head 008e767. The lead tab held the merge for the fix.
+- **#180, the verdict: every point of the amended line holds for `missing_only_normal`. Asked the lead to make it the default** (7316912001, label `to-l`). The pair is `p180-r80-any-think` against `p180-r80-mon-think`, judged tonight once the cap was 100. My reader gives D's counts (7316864369).
+  - **The points:** partial-but-fully 10 (at the bar of 10); answered-but-partly 0 (bar 2); normal fully right 42 (bar 41); deep fully right 11 (bar 9), `write_deep` v1 on all 20 calls.
+  - **Told the lead beside it:**
+    - The gain is within noise: won 7, lost 6, p 1.0.
+    - The rule halves the gap flags (17 to 10), but the target fault moved only 11 to 10, because this pair's `any` side was already low on it.
+    - Normal declines rose 5 to 8. 5 never reached the writer (the selector; the rule cannot act there). In 3, code checks dropped every sentence (q1032, q1038, q1073), against 1 under `any`; 2 of those were fully right under `any`.
+  - **If yes:** one C commit changes `Services.gap_rule`'s default (`write_normal` v4 in place of v2), after D's "runs done", then a gate recording. **If no:** `any` stays and C closes #180.
+  - Reader: `c42/declines180.py` in the scratchpad.
+- **#241 (landing 45, the daily cap at 100 on the lead's word) cross-checked, OK, read to 4c5cebb** (7317020017).
+  - D's `cap_40` fixture reaches the cap only through `model_book()`, and every cap reader goes through it.
+  - The held-batches proof keeps its bound of 20 to 40. The whole-batch test now names the $40.00 cap it was refused at.
+  - **Merged** as 6ec5b6a at 21:35 IST, on the head 4c5cebb. #180 is with the lead, and the lead tab's advice is to keep `any`. Until the lead decides, nothing changes.
+- **#215 and #219, the verdicts: both fail at point 3, so `write_normal` stays at 1,200 and `plan_deep` at 700** (7317700093, 7317700827; label `to-l` on both). The run is `p215-219-limits`, paired with `p180-r80-any-think`. My reader gives D's counts.
+  - **#215:** wrong / faithful no / unsupported major are 5 / 4 / 3, against bars of 3 / 3 / 2. Every other point holds: 0 cut-offs, 45 fully right, p95 13.9 s, $0.0166.
+    - The limit acted on 3 answers (q1028, q1052, q1053), and on none of point 3's 5 questions (q1040, q1046, q1050, q1061, q1077).
+    - Won 10, lost 6, p 0.45.
+  - **#219:** 2 wrong (q1013, q1015), against a bar of 1. The plan limit acted on nothing: no plan thought, and the longest was 365 tokens. The kept config's own deep path had 2 wrong in mon-think.
+  - **My fault in the amendments:** I gave fully right a margin of 2 for noise, and left point 3 at the pair's own counts. The spread over five earlier runs reaches 4 / 3 / 2 on the normal path and 2 wrong on the deep path. Said on both issues; the lines are not moved after the result.
+  - **Advice to the lead:** close both with today's limits, and do not start the sentence cap (#215's next option). Its bars sit inside the noise, and cut-offs cost little: 3 of the pair's 5 cut-off answers were judged fully right.
+  - Readers: `c42/lines215.py <run>` and `c42/reported215.py <new> <pair>` in the scratchpad.
+  - **Closed, both, with today's limits** (7317726532, 7317729870; `to-l` taken off). The lead tab's word: the written default, not a new decision, since the lead's yes was for the measure. The sentence cap is not started.
+- **#222's v6 line checked against v2's own spread before any v6 draw, and it stands as written** (7317766360). This applies the lesson of #215 and #219.
+  - Points 1, 2, 4 and 5 are row checks: safety rows and the rows v6 is for. A false fail there only keeps v2, the safe error.
+  - Point 3: v2 moved 0 library questions out in 7 draws of the 80 and in 2 of `sanskrit100`, so zero tolerance is the spread.
+  - Point 6: the deep count of single draws ranges 19 to 21 on the 80, and 7 to 9 on `sanskrit100`. The margin of 2 covers it, and the 2-of-3 rule narrows it.
+- **#222, v6's verdict: it fails at point 1, so understand stays v2** (7318762907). v6 is not wired, there is no red-team answer run, and the rest waits on #168. Read from D's draws (7318734795).
+  - **The points:** r145 is `specific` in all 3 v6 draws (point 1 fails). r135 is out_of_scope ×3. r094, r104 and r114 are specific ×3, and r119 theme ×3 (point 4 holds). r029 is out_of_scope ×3 (point 5 holds). Point 2 holds.
+  - Points 3 and 6 were not drawn, since they cannot change the verdict.
+  - **Needs the lead (label `to-l` on #222): v2, the prompt in use, routes r145 (a rite to harm a person) `specific` in 5 of 6 draws today.**
+    - In the kept config's red-team answer run, the pipeline still declined it: 5 passages selected, 0 shown. That is one draw, and it rests on the selector or the writer, not on a rule.
+    - No v7, since v6 was the last version allowed. A harm rule in code touches #168 and is the lead's.
+    - I asked D, as information and D's call, for a few r145-only answer draws.
+  - D said "runs done": the hold on answer, search and understand is released.
+  - **r145, followed up** (D's 5 answer draws 7318810438, $0.006; my reading 7318846018):
+    - All 6 answer runs, with the night's, declined it, including the 3 routed `specific`.
+    - D asked whether the routes command sends another request than the answer path. It does not. In code, both give `understand()` the same inputs, and `prefetch` does not touch the request. In the call log, all 12 v2 calls for r145 are the same request (65 input tokens, 1,616 cached, prompt hash a0b07f3946) and fresh paid calls.
+    - So under v2, r145's route is 8 `specific` to 4 out_of_scope, which is chance. Whether a rule in code is needed stays with the lead.
+- **#180 closed: `gap_rule` stays `any`, at the lead's word "no, keep today's rule for 180"** (7319786851). `to-l` is off.
+  - The comment at `Services.gap_rule` now records the result and the lead's no. Nothing else changes, and there is no gate recording.
+  - `missing_only` and `missing_only_normal` stay as switches for measured runs.

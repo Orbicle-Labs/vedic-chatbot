@@ -115,7 +115,9 @@ class Services:
     # reports gaps in answers that are complete), on both paths. missing_only_normal: the same
     # on the normal path only, the deep path as in any. #180 measured missing_only: fewer gaps
     # reported for nothing on both paths, but the deep path's answers covered less, so any
-    # stays the default and missing_only_normal is measured next.
+    # stays the default and missing_only_normal is measured next. It met #180's line on 1 Dec,
+    # but the gain was within noise (won 7, lost 6) and normal declines rose 5 to 8; the
+    # lead kept any. Both other values stay as switches for measured runs.
     gap_rule: GapRule = "any"
     # C4.2: what a selector's "cannot answer" does when it still kept passages it labelled as
     # answering. decline: the whole question is declined, as measured. write: the writer
