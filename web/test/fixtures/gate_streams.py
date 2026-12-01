@@ -1,11 +1,15 @@
-"""The twenty questions of session D's gate as the chat page receives them, for the page's tests.
+"""Session D's gate as the chat page receives it, for the page's tests: the twenty questions, and
+the deep cases the gate keeps.
 
 It replays tests/fixtures/gate with no paid call (replay mode fails on a missing recording),
 passes every pipeline event through the API's `client_event`, and writes gate_streams.json beside
-this file, with the gate's kept outcome next to each stream. Invented text only: the gate's
-library and questions are invented. Run it again after session D records the gate again:
+this file, with the gate's kept outcome next to each stream. A detailed case also carries the
+plain answer its button sits under, as the gate asks it. Invented text only: the gate's library
+and questions are invented. Run it again after session D records the gate again:
 
     uv run python web/test/fixtures/gate_streams.py
+
+A path as its one argument writes there instead, for a look before the file is replaced.
 """
 
 from __future__ import annotations
@@ -13,14 +17,17 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import sys
 import tempfile
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
 OUT = Path(__file__).with_name("gate_streams.json")
 SOURCE = (
     "Session D's gate (tests/fixtures/gate), replayed with no paid call and passed through "
-    "vedic.api.stream.client_event. Made by web/test/fixtures/gate_streams.py."
+    "vedic.api.stream.client_event: the twenty questions and the kept deep cases. Made by "
+    "web/test/fixtures/gate_streams.py."
 )
 
 
@@ -32,33 +39,87 @@ def _steady(event: dict[str, Any]) -> dict[str, Any]:
     return {"event": event["event"], "data": data}
 
 
-async def _streams() -> list[dict[str, Any]]:
+async def _stream(
+    question: str,
+    request_id: str,
+    services: Any,
+    *,
+    detailed: bool = False,
+    earlier: Sequence[Any] = (),
+) -> list[dict[str, Any]]:
+    """One answer as the page receives it, asked as the gate asks it (the same request ID)."""
     from vedic.answer.pipeline import answer_question
     from vedic.api.stream import client_event
+
+    return [
+        _steady(client_event(event, request_id).model_dump(mode="json"))
+        async for event in answer_question(
+            question, request_id=request_id, services=services, detailed=detailed, earlier=earlier
+        )
+    ]
+
+
+def _kept(outcome: Any) -> dict[str, Any]:
+    kept: dict[str, Any] = {
+        "decision": outcome.decision,
+        "sentences": outcome.sentences,
+        "references": list(outcome.references),
+    }
+    if outcome.deep is not None:
+        kept |= {
+            "parts": outcome.deep.parts,
+            "shown_parts": outcome.deep.shown_parts,
+            "button": outcome.deep.button,
+        }
+    return kept
+
+
+async def _streams() -> list[dict[str, Any]]:
     from vedic.evals import gate
 
     kept = {outcome.qid: outcome for outcome in gate.load_expected()}
     services = gate.services()
     streams: list[dict[str, Any]] = []
     for qid, question in gate.QUESTIONS:
-        request_id = f"gate-{qid}"
-        events = [
-            _steady(client_event(event, request_id).model_dump(mode="json"))
-            async for event in answer_question(question, request_id=request_id, services=services)
-        ]
-        outcome = kept[qid]
+        events = await _stream(question, f"gate-{qid}", services)
         streams.append(
-            {
-                "qid": qid,
-                "question": question,
-                "kept": {
-                    "decision": outcome.decision,
-                    "sentences": outcome.sentences,
-                    "references": list(outcome.references),
-                },
-                "events": events,
-            }
+            {"qid": qid, "question": question, "kept": _kept(kept[qid]), "events": events}
         )
+    return streams
+
+
+async def _deep_streams() -> list[dict[str, Any]]:
+    """The deep cases the gate keeps, each asked as `gate.run_gate` asks it. A detailed case is
+    asked plainly first; the turn the API would keep goes with the press as an earlier turn,
+    from the gate's own `_plain_turn`, so the replay reads the same recordings."""
+    from vedic.evals import gate
+
+    kept = {outcome.qid: outcome for outcome in gate.load_expected()}
+    services = gate.deep_services()
+    streams: list[dict[str, Any]] = []
+    for qid, question, detailed in gate.kept_deep():
+        stream: dict[str, Any] = {"qid": qid, "question": question, "detailed": detailed}
+        earlier: tuple[Any, ...] = ()
+        if detailed:
+            stream["plain_events"] = await _stream(question, f"gate-{qid}-plain", services)
+            earlier, _ = await gate._plain_turn(qid, question, services)
+        stream["events"] = await _stream(
+            question, f"gate-{qid}", services, detailed=detailed, earlier=earlier
+        )
+        stream["kept"] = _kept(kept[qid])
+        streams.append(stream)
+        twin = gate.NO_TIME.get(qid)
+        if twin is not None and twin in kept:
+            events = await _stream(question, f"gate-{twin}", gate.deep_services(no_time=True))
+            streams.append(
+                {
+                    "qid": twin,
+                    "question": question,
+                    "detailed": False,
+                    "events": events,
+                    "kept": _kept(kept[twin]),
+                }
+            )
     return streams
 
 
@@ -66,13 +127,16 @@ def main() -> None:
     from vedic.evals import gate
     from vedic.llm.recording import MODE_ENV, RECORDINGS_ENV
 
+    out = Path(sys.argv[1]) if len(sys.argv) > 1 else OUT
     os.environ[MODE_ENV] = "replay"
     os.environ[RECORDINGS_ENV] = str(gate.RECORDINGS)
     os.environ["VEDIC_LLM_LEDGER"] = str(Path(tempfile.mkdtemp()) / "llm_calls.jsonl")
     streams = asyncio.run(_streams())
-    text = json.dumps({"source": SOURCE, "streams": streams}, ensure_ascii=False, indent=1)
-    OUT.write_text(text + "\n", encoding="utf-8")
-    print(f"{len(streams)} streams, {sum(len(s['events']) for s in streams)} events -> {OUT.name}")
+    deep = asyncio.run(_deep_streams())
+    body = {"source": SOURCE, "streams": streams, "deep_streams": deep}
+    out.write_text(json.dumps(body, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    events = sum(len(s["events"]) + len(s.get("plain_events", ())) for s in [*streams, *deep])
+    print(f"{len(streams)} streams and {len(deep)} deep streams, {events} events -> {out}")
 
 
 if __name__ == "__main__":

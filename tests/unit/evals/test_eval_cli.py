@@ -667,10 +667,17 @@ def test_the_results_report_reads_a_judged_run_and_writes_numbers_and_ids_only(
 
 
 def test_the_gate_records_new_cases_alone_at_their_own_estimate(
-    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from vedic.evals import gate
 
+    # The deep cases as not yet kept: --only refuses a kept case (X on #210).
+    twenty = {q[0] for q in gate.QUESTIONS}
+    before = gate.write_expected(
+        [o for o in gate.load_expected() if o.qid in twenty], tmp_path / "expected.json"
+    )
+    real_chosen = gate.chosen
+    monkeypatch.setattr(gate, "chosen", lambda names: real_chosen(names, before))
     recorded: list[Sequence[str]] = []
     monkeypatch.setattr(gate, "record_only", recorded.append)
     code, out = invoke("gate", "--record", "--only", "g21", "--only", "g22", "--max-usd", "0")
@@ -682,9 +689,10 @@ def test_the_gate_records_new_cases_alone_at_their_own_estimate(
     assert "estimate only" in out
     assert recorded == []
     code, out = invoke("gate", "--record", "--max-usd", "0")  # everything, the kept deep cases too
-    deep = len(gate.kept_deep())
+    kept = gate.kept_deep()
+    deep, plain = len(kept), 20 + sum(1 for q in kept if q[2])  # a press first asks plainly
     assert f"Items: {20 + deep} questions" in out
-    assert f"Cost (estimate): ${cli.cents_up(20 * 0.03 + deep * 0.21):.2f}" in out
+    assert f"Cost (estimate): ${cli.cents_up(plain * 0.03 + deep * 0.21):.2f}" in out
 
 
 def test_the_gate_takes_only_with_record_and_only_its_own_cases() -> None:

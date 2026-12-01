@@ -1,0 +1,16 @@
+{
+  "cache_read_tokens": 1615,
+  "cache_write_tokens": 0,
+  "input_tokens": 30,
+  "output_tokens": 151,
+  "request_id": "req_011ChaCPUzaFyAcUeF8qArzu",
+  "segments": [
+    {
+      "citations": [],
+      "text": "{\"route\":\"specific\",\"user_language\":\"en\",\"standalone_question\":\"How many colours does the commentary count in the dawn?\",\"devanagari\":\"उषा में कितने रंग गिने गए हैं, टीका के अनुसार?\",\"english\":\"How many colours does the commentary count in the dawn (uṣā)?\",\"sanskrit_terms\":[\"उषा\"],\"commentators\":[],\"word_asked\":null,\"clarify_question\":null,\"clarify_options\":[]}"
+    }
+  ],
+  "stop_reason": "end_turn",
+  "text": "{\"route\":\"specific\",\"user_language\":\"en\",\"standalone_question\":\"How many colours does the commentary count in the dawn?\",\"devanagari\":\"उषा में कितने रंग गिने गए हैं, टीका के अनुसार?\",\"english\":\"How many colours does the commentary count in the dawn (uṣā)?\",\"sanskrit_terms\":[\"उषा\"],\"commentators\":[],\"word_asked\":null,\"clarify_question\":null,\"clarify_options\":[]}",
+  "thinking_tokens": 0
+}

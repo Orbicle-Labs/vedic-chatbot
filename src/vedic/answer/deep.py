@@ -5,8 +5,9 @@ The pipeline runs the steps and sends the events. This module holds what lies be
 - `write_parts`: the deep writer on the passages read, with the code checks on each sentence
   as it comes (source, exact quote, language, a mantra named but not cited).
 - `check_parts`: one Opus call on every sentence that passed the code checks (`check_deep`).
-- `gap_parts`: the parts with nothing left to show after the checks. They get one more round:
-  the next mantras of their own sub-question's search, read and written again (D7, once).
+- `next_mantras` and `renumbered`: the parts with nothing left to show after the checks get one
+  more round (D7, once): the next mantras of their own sub-question's search, read and written
+  again. The pipeline counts those parts as the page draws them (`_missing_parts`).
 
 A deep answer is shown only after its check, so nothing here streams to the page.
 """
@@ -109,13 +110,6 @@ async def check_parts(
     for index, sentence in zip(to_check, checked.sentences, strict=True):
         result[index] = PartSentence(part=written[index].part, sentence=sentence)
     return result, checked.replies, checked.ended
-
-
-def gap_parts(written: Sequence[PartSentence], count: int, rules: SentenceRules) -> list[int]:
-    """The parts with no sentence left to show (before the attribution check, which needs
-    the reading order)."""
-    shown = {w.part for w in written if rules.dropped_by(w.sentence) is None}
-    return [part for part in range(1, count + 1) if part not in shown]
 
 
 def next_mantras(

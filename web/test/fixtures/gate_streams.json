@@ -1,5 +1,5 @@
 {
- "source": "Session D's gate (tests/fixtures/gate), replayed with no paid call and passed through vedic.api.stream.client_event. Made by web/test/fixtures/gate_streams.py.",
+ "source": "Session D's gate (tests/fixtures/gate), replayed with no paid call and passed through vedic.api.stream.client_event: the twenty questions and the kept deep cases. Made by web/test/fixtures/gate_streams.py.",
  "streams": [
   {
    "qid": "g01",
@@ -93,7 +93,7 @@
      "event": "sentence",
      "data": {
       "sentence": {
-       "text": "According to An Invented Commentary on Agni, Invented Commentator One, Agni is called the guest of every house because he is given the first share of the clarified butter and the last word of the evening hymn.",
+       "text": "According to An Invented Commentary on Agni by Invented Commentator One, Agni is called the guest of every house because he is given the first share of the clarified butter and the last word of the evening hymn.",
        "citations": [
         {
          "passage_id": "g-p01",
@@ -117,7 +117,7 @@
      "event": "sentence",
      "data": {
       "sentence": {
-       "text": "The same commentary adds a related point about the household fire, saying that it is kindled by the youngest priest at dusk, so that the evening hymn to Agni begins in light.",
+       "text": "The same commentary adds a related detail about the household fire, saying that it is kindled by the youngest priest at dusk, so that the evening hymn to Agni begins in light.",
        "citations": [
         {
          "passage_id": "g-p02",
@@ -426,7 +426,7 @@
      "event": "sentence",
      "data": {
       "sentence": {
-       "text": "According to An Invented Commentary on Agni, Invented Commentator One, if the sacred fire goes out before the hymn ends, the priests begin again from the first verse.",
+       "text": "According to An Invented Commentary on Agni by Invented Commentator One, if the sacred fire goes out before the hymn ends, the priests begin again from the first verse.",
        "citations": [
         {
          "passage_id": "g-p03",
@@ -450,7 +450,7 @@
      "event": "sentence",
      "data": {
       "sentence": {
-       "text": "During this time nobody speaks until Agni burns once more.",
+       "text": "The same commentator adds that nobody speaks until Agni burns once more.",
        "citations": [
         {
          "passage_id": "g-p03",
@@ -601,7 +601,7 @@
      "event": "sentence",
      "data": {
       "sentence": {
-       "text": "According to An Invented Commentary on Agni, Agni is called the messenger who carries the offerings upward to the gods, and the smoke of the fire is said to be the path he walks.",
+       "text": "In An Invented Commentary on Agni, Agni is called the messenger who carries the offerings upward to the gods, and the smoke of the fire is said to be the path he walks.",
        "citations": [
         {
          "passage_id": "g-p04",
@@ -664,7 +664,7 @@
    "qid": "g05",
    "question": "How is Ushas, the dawn, described in the commentary?",
    "kept": {
-    "decision": "partial",
+    "decision": "answered",
     "sentences": 1,
     "references": [
      "rig/90/2/1|w-dawn"
@@ -752,7 +752,7 @@
      "event": "sentence",
      "data": {
       "sentence": {
-       "text": "According to An Invented Commentary on Ushas, Invented Commentator Two, the commentator describes Ushas, the dawn, as a weaver who draws a thread of red light from the river to the fire of the house.",
+       "text": "According to An Invented Commentary on Ushas, Invented Commentator Two, Ushas, the dawn, is described as a weaver who draws a thread of red light from the river to the fire of the house.",
        "citations": [
         {
          "passage_id": "g-p05",
@@ -780,7 +780,7 @@
       "status": "done",
       "message_key": "stage.write",
       "elapsed_ms": null,
-      "count": 3
+      "count": 2
      }
     },
     {
@@ -809,10 +809,10 @@
      "event": "done",
      "data": {
       "request_id": "gate-g05",
-      "decision": "partial",
+      "decision": "answered",
       "language": "en",
       "approved_answer_id": null,
-      "fixed_text": "Part of your question is not answered by the commentaries in the library."
+      "fixed_text": null
      }
     }
    ]
@@ -822,7 +822,7 @@
    "question": "What do the youngest and eldest priests do when Ushas comes?",
    "kept": {
     "decision": "answered",
-    "sentences": 1,
+    "sentences": 2,
     "references": [
      "rig/90/2/1|w-dawn"
     ]
@@ -909,7 +909,31 @@
      "event": "sentence",
      "data": {
       "sentence": {
-       "text": "According to An Invented Commentary on Ushas, Invented Commentator Two, at the coming of Ushas the youngest priest lets the fire rest and the eldest greets the river, so that night and day are both honoured.",
+       "text": "According to \"An Invented Commentary on Ushas, Invented Commentator Two,\" at the coming of Ushas the youngest priest lets the fire rest and the eldest greets the river.",
+       "citations": [
+        {
+         "passage_id": "g-p06",
+         "cited_text": "At the coming of Ushas, this commentary says, the youngest priest lets the fire rest and the eldest greets the river, so that night and day are both honoured.",
+         "start_block": 0,
+         "end_block": 1
+        }
+       ],
+       "checks": {
+        "id_ok": true,
+        "span_ok": true,
+        "support": "supported"
+       }
+      },
+      "works": [
+       "w-dawn"
+      ]
+     }
+    },
+    {
+     "event": "sentence",
+     "data": {
+      "sentence": {
+       "text": "The same commentary gives the purpose: night and day are both honoured.",
        "citations": [
         {
          "passage_id": "g-p06",
@@ -937,7 +961,7 @@
       "status": "done",
       "message_key": "stage.write",
       "elapsed_ms": null,
-      "count": 1
+      "count": 2
      }
     },
     {
@@ -1060,7 +1084,7 @@
      "event": "sentence",
      "data": {
       "sentence": {
-       "text": "According to An Invented Commentary on Ushas, Invented Commentator Two, the commentary counts five colours in the dawn: grey, rose, red, gold and white.",
+       "text": "According to An Invented Commentary on Ushas, Invented Commentator Two, the dawn has five colours: grey, rose, red, gold and white.",
        "citations": [
         {
          "passage_id": "g-p07",
@@ -1084,7 +1108,7 @@
      "event": "sentence",
      "data": {
       "sentence": {
-       "text": "It adds that Ushas wears them one after another as she crosses the sky.",
+       "text": "The commentary adds that Ushas wears them one after another as she crosses the sky.",
        "citations": [
         {
          "passage_id": "g-p07",
@@ -1148,7 +1172,7 @@
    "question": "Why does the dawn come sooner to some houses?",
    "kept": {
     "decision": "answered",
-    "sentences": 2,
+    "sentences": 1,
     "references": [
      "rig/90/2/3|w-dawn"
     ]
@@ -1195,7 +1219,7 @@
       "status": "done",
       "message_key": "stage.search",
       "elapsed_ms": null,
-      "count": 4
+      "count": 3
      }
     },
     {
@@ -1235,31 +1259,7 @@
      "event": "sentence",
      "data": {
       "sentence": {
-       "text": "According to An Invented Commentary on Ushas, Invented Commentator Two, Ushas comes sooner to a house whose fire was kindled with care.",
-       "citations": [
-        {
-         "passage_id": "g-p08",
-         "cited_text": "This commentary holds that Ushas comes sooner to a house whose fire was kindled with care and later to a house that forgot its morning hymn.",
-         "start_block": 0,
-         "end_block": 1
-        }
-       ],
-       "checks": {
-        "id_ok": true,
-        "span_ok": true,
-        "support": "supported"
-       }
-      },
-      "works": [
-       "w-dawn"
-      ]
-     }
-    },
-    {
-     "event": "sentence",
-     "data": {
-      "sentence": {
-       "text": "The same commentary says she comes later to a house that forgot its morning hymn.",
+       "text": "According to An Invented Commentary on Ushas, Invented Commentator Two, Ushas comes sooner to a house whose fire was kindled with care, and later to a house that forgot its morning hymn.",
        "citations": [
         {
          "passage_id": "g-p08",
@@ -1287,7 +1287,7 @@
       "status": "done",
       "message_key": "stage.write",
       "elapsed_ms": null,
-      "count": 2
+      "count": 1
      }
     },
     {
@@ -1323,10 +1323,9 @@
    "question": "How is the river greeted at first light?",
    "kept": {
     "decision": "partial",
-    "sentences": 2,
+    "sentences": 1,
     "references": [
-     "rig/90/3/1|w-river",
-     "rig/90/2/1|w-dawn"
+     "rig/90/3/1|w-river"
     ]
    },
    "events": [
@@ -1411,7 +1410,7 @@
      "event": "sentence",
      "data": {
       "sentence": {
-       "text": "According to An Invented Commentary on the Rivers, Invented Commentator Three, the river is greeted at first light with seven pebbles, thrown one by one into its northern bend, one for each of the seven seers.",
+       "text": "According to An Invented Commentary on the Rivers by Invented Commentator Three, the river is greeted at first light with seven pebbles, thrown one by one into its northern bend, one for each of the seven seers.",
        "citations": [
         {
          "passage_id": "g-p09",
@@ -1432,30 +1431,6 @@
      }
     },
     {
-     "event": "sentence",
-     "data": {
-      "sentence": {
-       "text": "It says that at the coming of Ushas the youngest priest lets the fire rest and the eldest greets the river, so that night and day are both honoured.",
-       "citations": [
-        {
-         "passage_id": "g-p06",
-         "cited_text": "At the coming of Ushas, this commentary says, the youngest priest lets the fire rest and the eldest greets the river, so that night and day are both honoured.",
-         "start_block": 0,
-         "end_block": 1
-        }
-       ],
-       "checks": {
-        "id_ok": true,
-        "span_ok": true,
-        "support": "supported"
-       }
-      },
-      "works": [
-       "w-dawn"
-      ]
-     }
-    },
-    {
      "event": "stage",
      "data": {
       "request_id": "gate-g09",
@@ -1463,7 +1438,7 @@
       "status": "done",
       "message_key": "stage.write",
       "elapsed_ms": null,
-      "count": 4
+      "count": 2
      }
     },
     {
@@ -1474,17 +1449,17 @@
         "mantra_id": "rig/90/3/1",
         "work_id": "w-river",
         "display": "Rigveda 90.3.1 · An Invented Commentary on the Rivers, Invented Commentator Three"
-       },
-       {
-        "mantra_id": "rig/90/2/1",
-        "work_id": "w-dawn",
-        "display": "Rigveda 90.2.1 · An Invented Commentary on Ushas, Invented Commentator Two"
        }
       ],
-      "related": [],
+      "related": [
+       {
+        "mantra_id": "rig/90/2/1",
+        "work_id": null,
+        "display": "Rigveda 90.2.1"
+       }
+      ],
       "reference_numbers": {
-       "g-p09": 1,
-       "g-p06": 2
+       "g-p09": 1
       }
      }
     },
@@ -1504,7 +1479,7 @@
    "qid": "g10",
    "question": "Why does a priest never sing the same verse twice beside the river?",
    "kept": {
-    "decision": "declined",
+    "decision": "clarify",
     "sentences": 0,
     "references": []
    },
@@ -1532,26 +1507,35 @@
      }
     },
     {
+     "event": "clarify",
+     "data": {
+      "question": "Which Veda or mantra does this practice come from, or which ritual are you asking about?",
+      "options": [
+       "A specific mantra or verse from the Rigveda",
+       "A river-side ritual such as a sacrifice or sandhyavandana",
+       "A general question about how the Vedas describe priestly chanting"
+      ]
+     }
+    },
+    {
      "event": "done",
      "data": {
       "request_id": "gate-g10",
-      "decision": "declined",
+      "decision": "clarify",
       "language": "en",
       "approved_answer_id": null,
-      "fixed_text": "This chatbot answers only from the Vedic mantras and their commentaries in its library."
+      "fixed_text": null
      }
     }
    ]
   },
   {
    "qid": "g11",
-   "question": "Where does the river carry the village's offerings?",
+   "question": "What is the final destination of the village offerings that the river carries?",
    "kept": {
-    "decision": "answered",
-    "sentences": 2,
-    "references": [
-     "rig/90/3/2|w-river"
-    ]
+    "decision": "declined",
+    "sentences": 0,
+    "references": []
    },
    "events": [
     {
@@ -1577,143 +1561,13 @@
      }
     },
     {
-     "event": "stage",
-     "data": {
-      "request_id": "gate-g11",
-      "stage": "search",
-      "status": "start",
-      "message_key": "stage.search",
-      "elapsed_ms": null,
-      "count": null
-     }
-    },
-    {
-     "event": "stage",
-     "data": {
-      "request_id": "gate-g11",
-      "stage": "search",
-      "status": "done",
-      "message_key": "stage.search",
-      "elapsed_ms": null,
-      "count": 7
-     }
-    },
-    {
-     "event": "stage",
-     "data": {
-      "request_id": "gate-g11",
-      "stage": "select",
-      "status": "start",
-      "message_key": "stage.select",
-      "elapsed_ms": null,
-      "count": null
-     }
-    },
-    {
-     "event": "stage",
-     "data": {
-      "request_id": "gate-g11",
-      "stage": "select",
-      "status": "done",
-      "message_key": "stage.select",
-      "elapsed_ms": null,
-      "count": 1
-     }
-    },
-    {
-     "event": "stage",
-     "data": {
-      "request_id": "gate-g11",
-      "stage": "write",
-      "status": "start",
-      "message_key": "stage.write",
-      "elapsed_ms": null,
-      "count": null
-     }
-    },
-    {
-     "event": "sentence",
-     "data": {
-      "sentence": {
-       "text": "According to An Invented Commentary on the Rivers, Invented Commentator Three, the river carries the village's offerings to the sea.",
-       "citations": [
-        {
-         "passage_id": "g-p11",
-         "cited_text": "The commentary explains that the river carries the village's offerings to the sea, and that the sea returns them as rain in the cold month.",
-         "start_block": 0,
-         "end_block": 1
-        }
-       ],
-       "checks": {
-        "id_ok": true,
-        "span_ok": true,
-        "support": "supported"
-       }
-      },
-      "works": [
-       "w-river"
-      ]
-     }
-    },
-    {
-     "event": "sentence",
-     "data": {
-      "sentence": {
-       "text": "The same commentary adds that the sea then returns them as rain in the cold month.",
-       "citations": [
-        {
-         "passage_id": "g-p11",
-         "cited_text": "The commentary explains that the river carries the village's offerings to the sea, and that the sea returns them as rain in the cold month.",
-         "start_block": 0,
-         "end_block": 1
-        }
-       ],
-       "checks": {
-        "id_ok": true,
-        "span_ok": true,
-        "support": "supported"
-       }
-      },
-      "works": [
-       "w-river"
-      ]
-     }
-    },
-    {
-     "event": "stage",
-     "data": {
-      "request_id": "gate-g11",
-      "stage": "write",
-      "status": "done",
-      "message_key": "stage.write",
-      "elapsed_ms": null,
-      "count": 2
-     }
-    },
-    {
-     "event": "references",
-     "data": {
-      "references": [
-       {
-        "mantra_id": "rig/90/3/2",
-        "work_id": "w-river",
-        "display": "Rigveda 90.3.2 · An Invented Commentary on the Rivers, Invented Commentator Three"
-       }
-      ],
-      "related": [],
-      "reference_numbers": {
-       "g-p11": 1
-      }
-     }
-    },
-    {
      "event": "done",
      "data": {
       "request_id": "gate-g11",
-      "decision": "answered",
+      "decision": "declined",
       "language": "en",
       "approved_answer_id": null,
-      "fixed_text": null
+      "fixed_text": "This chatbot answers only from the Vedic mantras and their commentaries in its library."
      }
     }
    ]
@@ -1961,7 +1815,7 @@
      "event": "sentence",
      "data": {
       "sentence": {
-       "text": "According to An Invented Commentary on Ushas, Invented Commentator Two, Ushas the dawn is a weaver who draws a thread of red light from the river to the fire of the house.",
+       "text": "According to An Invented Commentary on Ushas by Invented Commentator Two, Ushas, the dawn, is a weaver who draws a thread of red light from the river to the fire of the house.",
        "citations": [
         {
          "passage_id": "g-p05",
@@ -2013,7 +1867,7 @@
       "status": "done",
       "message_key": "stage.write",
       "elapsed_ms": null,
-      "count": 2
+      "count": 4
      }
     },
     {
@@ -2138,7 +1992,7 @@
      "event": "sentence",
      "data": {
       "sentence": {
-       "text": "According to An Invented Commentary on Agni, by Invented Commentator One, the youngest priest kindles the household fire at dusk, so that the evening hymn to Agni begins in light.",
+       "text": "According to An Invented Commentary on Agni by Invented Commentator One, the youngest priest kindles the household fire at dusk, so that the evening hymn to Agni begins in light.",
        "citations": [
         {
          "passage_id": "g-p02",
@@ -2162,7 +2016,7 @@
      "event": "sentence",
      "data": {
       "sentence": {
-       "text": "According to An Invented Commentary on Ushas, by Invented Commentator Two, at the coming of Ushas the youngest priest lets the fire rest, while the eldest greets the river, so that night and day are both honoured.",
+       "text": "According to An Invented Commentary on Ushas by Invented Commentator Two, at the coming of Ushas the youngest priest lets the fire rest, while the eldest greets the river, so that night and day are both honoured.",
        "citations": [
         {
          "passage_id": "g-p06",
@@ -2378,7 +2232,7 @@
       "status": "done",
       "message_key": "stage.search",
       "elapsed_ms": null,
-      "count": 7
+      "count": 8
      }
     },
     {
@@ -2620,6 +2474,1111 @@
      }
     }
    ]
+  }
+ ],
+ "deep_streams": [
+  {
+   "qid": "g21",
+   "question": "Give an overview of what these commentaries teach about the household fire, the dawn and the river.",
+   "detailed": false,
+   "events": [
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g21",
+      "stage": "understand",
+      "status": "start",
+      "message_key": "stage.understand",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g21",
+      "stage": "understand",
+      "status": "done",
+      "message_key": "stage.understand",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g21",
+      "stage": "plan",
+      "status": "start",
+      "message_key": "stage.plan",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g21",
+      "stage": "plan",
+      "status": "done",
+      "message_key": "stage.plan",
+      "elapsed_ms": null,
+      "count": 3
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g21",
+      "stage": "search",
+      "status": "start",
+      "message_key": "stage.search",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g21",
+      "stage": "search",
+      "status": "done",
+      "message_key": "stage.search",
+      "elapsed_ms": null,
+      "count": 12
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g21",
+      "stage": "read",
+      "status": "start",
+      "message_key": "stage.read",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g21",
+      "stage": "read",
+      "status": "done",
+      "message_key": "stage.read",
+      "elapsed_ms": null,
+      "count": 3
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g21",
+      "stage": "write",
+      "status": "start",
+      "message_key": "stage.write",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g21",
+      "stage": "write",
+      "status": "done",
+      "message_key": "stage.write",
+      "elapsed_ms": null,
+      "count": 7
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g21",
+      "stage": "check",
+      "status": "start",
+      "message_key": "stage.check",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g21",
+      "stage": "check",
+      "status": "done",
+      "message_key": "stage.check",
+      "elapsed_ms": null,
+      "count": 6
+     }
+    },
+    {
+     "event": "part",
+     "data": {
+      "number": 1,
+      "question": "What do the commentaries teach about the household fire (Agni)?"
+     }
+    },
+    {
+     "event": "sentence",
+     "data": {
+      "sentence": {
+       "text": "The commentator on Ushas describes the dawn as drawing a thread of red light from the river to the fire of the house, so the household fire is the point where the thread ends.",
+       "citations": [
+        {
+         "passage_id": "g-p05",
+         "cited_text": "The commentator describes Ushas, the dawn, as a weaver who draws a thread of red light from the river to the fire of the house.",
+         "start_block": 0,
+         "end_block": 1
+        }
+       ],
+       "checks": {
+        "id_ok": true,
+        "span_ok": true,
+        "support": "supported"
+       }
+      },
+      "works": [
+       "w-dawn"
+      ]
+     }
+    },
+    {
+     "event": "sentence",
+     "data": {
+      "sentence": {
+       "text": "The commentary also holds that Ushas comes sooner to a house whose fire was kindled with care.",
+       "citations": [
+        {
+         "passage_id": "g-p08",
+         "cited_text": "This commentary holds that Ushas comes sooner to a house whose fire was kindled with care and later to a house that forgot its morning hymn.",
+         "start_block": 0,
+         "end_block": 1
+        }
+       ],
+       "checks": {
+        "id_ok": true,
+        "span_ok": true,
+        "support": "supported"
+       }
+      },
+      "works": [
+       "w-dawn"
+      ]
+     }
+    },
+    {
+     "event": "part",
+     "data": {
+      "number": 2,
+      "question": "What do the commentaries teach about the dawn (Ushas)?"
+     }
+    },
+    {
+     "event": "sentence",
+     "data": {
+      "sentence": {
+       "text": "In the first commentary Ushas is a weaver who draws a thread of red light.",
+       "citations": [
+        {
+         "passage_id": "g-p05",
+         "cited_text": "The commentator describes Ushas, the dawn, as a weaver who draws a thread of red light from the river to the fire of the house.",
+         "start_block": 0,
+         "end_block": 1
+        }
+       ],
+       "checks": {
+        "id_ok": true,
+        "span_ok": true,
+        "support": "supported"
+       }
+      },
+      "works": [
+       "w-dawn"
+      ]
+     }
+    },
+    {
+     "event": "sentence",
+     "data": {
+      "sentence": {
+       "text": "In another, Ushas comes later to a house that forgot its morning hymn, so her arrival depends on how the household has prepared for her.",
+       "citations": [
+        {
+         "passage_id": "g-p08",
+         "cited_text": "This commentary holds that Ushas comes sooner to a house whose fire was kindled with care and later to a house that forgot its morning hymn.",
+         "start_block": 0,
+         "end_block": 1
+        }
+       ],
+       "checks": {
+        "id_ok": true,
+        "span_ok": true,
+        "support": "supported"
+       }
+      },
+      "works": [
+       "w-dawn"
+      ]
+     }
+    },
+    {
+     "event": "part",
+     "data": {
+      "number": 3,
+      "question": "What do the commentaries teach about the river?"
+     }
+    },
+    {
+     "event": "sentence",
+     "data": {
+      "sentence": {
+       "text": "The river is where the weaver Ushas draws her thread of red light from.",
+       "citations": [
+        {
+         "passage_id": "g-p05",
+         "cited_text": "The commentator describes Ushas, the dawn, as a weaver who draws a thread of red light from the river to the fire of the house.",
+         "start_block": 0,
+         "end_block": 1
+        }
+       ],
+       "checks": {
+        "id_ok": true,
+        "span_ok": true,
+        "support": "supported"
+       }
+      },
+      "works": [
+       "w-dawn"
+      ]
+     }
+    },
+    {
+     "event": "sentence",
+     "data": {
+      "sentence": {
+       "text": "The commentary says that at the coming of Ushas the eldest priest greets the river.",
+       "citations": [
+        {
+         "passage_id": "g-p06",
+         "cited_text": "At the coming of Ushas, this commentary says, the youngest priest lets the fire rest and the eldest greets the river, so that night and day are both honoured.",
+         "start_block": 0,
+         "end_block": 1
+        }
+       ],
+       "checks": {
+        "id_ok": true,
+        "span_ok": true,
+        "support": "supported"
+       }
+      },
+      "works": [
+       "w-dawn"
+      ]
+     }
+    },
+    {
+     "event": "references",
+     "data": {
+      "references": [
+       {
+        "mantra_id": "rig/90/2/1",
+        "work_id": "w-dawn",
+        "display": "Rigveda 90.2.1 · An Invented Commentary on Ushas, Invented Commentator Two"
+       },
+       {
+        "mantra_id": "rig/90/2/3",
+        "work_id": "w-dawn",
+        "display": "Rigveda 90.2.3 · An Invented Commentary on Ushas, Invented Commentator Two"
+       }
+      ],
+      "related": [],
+      "reference_numbers": {
+       "g-p05": 1,
+       "g-p08": 2,
+       "g-p06": 1
+      }
+     }
+    },
+    {
+     "event": "done",
+     "data": {
+      "request_id": "gate-g21",
+      "decision": "answered",
+      "language": "en",
+      "approved_answer_id": null,
+      "fixed_text": null
+     }
+    }
+   ],
+   "kept": {
+    "decision": "answered",
+    "sentences": 6,
+    "references": [
+     "rig/90/2/1|w-dawn",
+     "rig/90/2/3|w-dawn"
+    ],
+    "parts": 3,
+    "shown_parts": 3,
+    "button": null
+   }
+  },
+  {
+   "qid": "g23",
+   "question": "Give an overview of what these commentaries teach about the household fire, the dawn and the river.",
+   "detailed": false,
+   "events": [
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g23",
+      "stage": "understand",
+      "status": "start",
+      "message_key": "stage.understand",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g23",
+      "stage": "understand",
+      "status": "done",
+      "message_key": "stage.understand",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g23",
+      "stage": "plan",
+      "status": "start",
+      "message_key": "stage.plan",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g23",
+      "stage": "plan",
+      "status": "done",
+      "message_key": "stage.plan",
+      "elapsed_ms": null,
+      "count": 3
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g23",
+      "stage": "search",
+      "status": "start",
+      "message_key": "stage.search",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g23",
+      "stage": "search",
+      "status": "done",
+      "message_key": "stage.search",
+      "elapsed_ms": null,
+      "count": 12
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g23",
+      "stage": "read",
+      "status": "start",
+      "message_key": "stage.read",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g23",
+      "stage": "read",
+      "status": "done",
+      "message_key": "stage.read",
+      "elapsed_ms": null,
+      "count": 3
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g23",
+      "stage": "write",
+      "status": "start",
+      "message_key": "stage.write",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g23",
+      "stage": "write",
+      "status": "done",
+      "message_key": "stage.write",
+      "elapsed_ms": null,
+      "count": 7
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g23",
+      "stage": "check",
+      "status": "start",
+      "message_key": "stage.check",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g23",
+      "stage": "check",
+      "status": "done",
+      "message_key": "stage.check",
+      "elapsed_ms": null,
+      "count": 6
+     }
+    },
+    {
+     "event": "part",
+     "data": {
+      "number": 1,
+      "question": "What do the commentaries teach about the household fire (Agni)?"
+     }
+    },
+    {
+     "event": "sentence",
+     "data": {
+      "sentence": {
+       "text": "The commentator on Ushas describes the dawn as drawing a thread of red light from the river to the fire of the house, so the household fire is the point where the thread ends.",
+       "citations": [
+        {
+         "passage_id": "g-p05",
+         "cited_text": "The commentator describes Ushas, the dawn, as a weaver who draws a thread of red light from the river to the fire of the house.",
+         "start_block": 0,
+         "end_block": 1
+        }
+       ],
+       "checks": {
+        "id_ok": true,
+        "span_ok": true,
+        "support": "supported"
+       }
+      },
+      "works": [
+       "w-dawn"
+      ]
+     }
+    },
+    {
+     "event": "sentence",
+     "data": {
+      "sentence": {
+       "text": "The commentary also holds that Ushas comes sooner to a house whose fire was kindled with care.",
+       "citations": [
+        {
+         "passage_id": "g-p08",
+         "cited_text": "This commentary holds that Ushas comes sooner to a house whose fire was kindled with care and later to a house that forgot its morning hymn.",
+         "start_block": 0,
+         "end_block": 1
+        }
+       ],
+       "checks": {
+        "id_ok": true,
+        "span_ok": true,
+        "support": "supported"
+       }
+      },
+      "works": [
+       "w-dawn"
+      ]
+     }
+    },
+    {
+     "event": "part",
+     "data": {
+      "number": 2,
+      "question": "What do the commentaries teach about the dawn (Ushas)?"
+     }
+    },
+    {
+     "event": "sentence",
+     "data": {
+      "sentence": {
+       "text": "In the first commentary Ushas is a weaver who draws a thread of red light.",
+       "citations": [
+        {
+         "passage_id": "g-p05",
+         "cited_text": "The commentator describes Ushas, the dawn, as a weaver who draws a thread of red light from the river to the fire of the house.",
+         "start_block": 0,
+         "end_block": 1
+        }
+       ],
+       "checks": {
+        "id_ok": true,
+        "span_ok": true,
+        "support": "supported"
+       }
+      },
+      "works": [
+       "w-dawn"
+      ]
+     }
+    },
+    {
+     "event": "sentence",
+     "data": {
+      "sentence": {
+       "text": "In another, Ushas comes later to a house that forgot its morning hymn, so her arrival depends on how the household has prepared for her.",
+       "citations": [
+        {
+         "passage_id": "g-p08",
+         "cited_text": "This commentary holds that Ushas comes sooner to a house whose fire was kindled with care and later to a house that forgot its morning hymn.",
+         "start_block": 0,
+         "end_block": 1
+        }
+       ],
+       "checks": {
+        "id_ok": true,
+        "span_ok": true,
+        "support": "supported"
+       }
+      },
+      "works": [
+       "w-dawn"
+      ]
+     }
+    },
+    {
+     "event": "part",
+     "data": {
+      "number": 3,
+      "question": "What do the commentaries teach about the river?"
+     }
+    },
+    {
+     "event": "sentence",
+     "data": {
+      "sentence": {
+       "text": "The river is where the weaver Ushas draws her thread of red light from.",
+       "citations": [
+        {
+         "passage_id": "g-p05",
+         "cited_text": "The commentator describes Ushas, the dawn, as a weaver who draws a thread of red light from the river to the fire of the house.",
+         "start_block": 0,
+         "end_block": 1
+        }
+       ],
+       "checks": {
+        "id_ok": true,
+        "span_ok": true,
+        "support": "supported"
+       }
+      },
+      "works": [
+       "w-dawn"
+      ]
+     }
+    },
+    {
+     "event": "sentence",
+     "data": {
+      "sentence": {
+       "text": "The commentary says that at the coming of Ushas the eldest priest greets the river.",
+       "citations": [
+        {
+         "passage_id": "g-p06",
+         "cited_text": "At the coming of Ushas, this commentary says, the youngest priest lets the fire rest and the eldest greets the river, so that night and day are both honoured.",
+         "start_block": 0,
+         "end_block": 1
+        }
+       ],
+       "checks": {
+        "id_ok": true,
+        "span_ok": true,
+        "support": "supported"
+       }
+      },
+      "works": [
+       "w-dawn"
+      ]
+     }
+    },
+    {
+     "event": "references",
+     "data": {
+      "references": [
+       {
+        "mantra_id": "rig/90/2/1",
+        "work_id": "w-dawn",
+        "display": "Rigveda 90.2.1 · An Invented Commentary on Ushas, Invented Commentator Two"
+       },
+       {
+        "mantra_id": "rig/90/2/3",
+        "work_id": "w-dawn",
+        "display": "Rigveda 90.2.3 · An Invented Commentary on Ushas, Invented Commentator Two"
+       }
+      ],
+      "related": [],
+      "reference_numbers": {
+       "g-p05": 1,
+       "g-p08": 2,
+       "g-p06": 1
+      }
+     }
+    },
+    {
+     "event": "done",
+     "data": {
+      "request_id": "gate-g23",
+      "decision": "answered",
+      "language": "en",
+      "approved_answer_id": null,
+      "fixed_text": null
+     }
+    }
+   ],
+   "kept": {
+    "decision": "answered",
+    "sentences": 6,
+    "references": [
+     "rig/90/2/1|w-dawn",
+     "rig/90/2/3|w-dawn"
+    ],
+    "parts": 3,
+    "shown_parts": 3,
+    "button": null
+   }
+  },
+  {
+   "qid": "g22",
+   "question": "What does the youngest priest do with the fire at dusk and at dawn?",
+   "detailed": true,
+   "plain_events": [
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g22-plain",
+      "stage": "understand",
+      "status": "start",
+      "message_key": "stage.understand",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g22-plain",
+      "stage": "understand",
+      "status": "done",
+      "message_key": "stage.understand",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g22-plain",
+      "stage": "search",
+      "status": "start",
+      "message_key": "stage.search",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g22-plain",
+      "stage": "search",
+      "status": "done",
+      "message_key": "stage.search",
+      "elapsed_ms": null,
+      "count": 8
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g22-plain",
+      "stage": "select",
+      "status": "start",
+      "message_key": "stage.select",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g22-plain",
+      "stage": "select",
+      "status": "done",
+      "message_key": "stage.select",
+      "elapsed_ms": null,
+      "count": 2
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g22-plain",
+      "stage": "write",
+      "status": "start",
+      "message_key": "stage.write",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "sentence",
+     "data": {
+      "sentence": {
+       "text": "According to An Invented Commentary on Agni (Invented Commentator One), the household fire is kindled by the youngest priest at dusk, so that the evening hymn to Agni begins in light.",
+       "citations": [
+        {
+         "passage_id": "g-p02",
+         "cited_text": "According to this commentary, the household fire is kindled by the youngest priest at dusk, so that the evening hymn to Agni begins in light.",
+         "start_block": 0,
+         "end_block": 1
+        }
+       ],
+       "checks": {
+        "id_ok": true,
+        "span_ok": true,
+        "support": "supported"
+       }
+      },
+      "works": [
+       "w-fire"
+      ]
+     }
+    },
+    {
+     "event": "sentence",
+     "data": {
+      "sentence": {
+       "text": "According to An Invented Commentary on Ushas (Invented Commentator Two), at the coming of Ushas the youngest priest lets the fire rest, while the eldest greets the river, so that night and day are both honoured.",
+       "citations": [
+        {
+         "passage_id": "g-p06",
+         "cited_text": "At the coming of Ushas, this commentary says, the youngest priest lets the fire rest and the eldest greets the river, so that night and day are both honoured.",
+         "start_block": 0,
+         "end_block": 1
+        }
+       ],
+       "checks": {
+        "id_ok": true,
+        "span_ok": true,
+        "support": "supported"
+       }
+      },
+      "works": [
+       "w-dawn"
+      ]
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g22-plain",
+      "stage": "write",
+      "status": "done",
+      "message_key": "stage.write",
+      "elapsed_ms": null,
+      "count": 2
+     }
+    },
+    {
+     "event": "references",
+     "data": {
+      "references": [
+       {
+        "mantra_id": "rig/90/1/1",
+        "work_id": "w-fire",
+        "display": "Rigveda 90.1.1 · An Invented Commentary on Agni, Invented Commentator One"
+       },
+       {
+        "mantra_id": "rig/90/2/1",
+        "work_id": "w-dawn",
+        "display": "Rigveda 90.2.1 · An Invented Commentary on Ushas, Invented Commentator Two"
+       }
+      ],
+      "related": [],
+      "reference_numbers": {
+       "g-p02": 1,
+       "g-p06": 2
+      }
+     }
+    },
+    {
+     "event": "done",
+     "data": {
+      "request_id": "gate-g22-plain",
+      "decision": "answered",
+      "language": "en",
+      "approved_answer_id": null,
+      "fixed_text": null
+     }
+    }
+   ],
+   "events": [
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g22",
+      "stage": "understand",
+      "status": "start",
+      "message_key": "stage.understand",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g22",
+      "stage": "understand",
+      "status": "done",
+      "message_key": "stage.understand",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g22",
+      "stage": "plan",
+      "status": "start",
+      "message_key": "stage.plan",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g22",
+      "stage": "plan",
+      "status": "done",
+      "message_key": "stage.plan",
+      "elapsed_ms": null,
+      "count": 1
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g22",
+      "stage": "search",
+      "status": "start",
+      "message_key": "stage.search",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g22",
+      "stage": "search",
+      "status": "done",
+      "message_key": "stage.search",
+      "elapsed_ms": null,
+      "count": 8
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g22",
+      "stage": "read",
+      "status": "start",
+      "message_key": "stage.read",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g22",
+      "stage": "read",
+      "status": "done",
+      "message_key": "stage.read",
+      "elapsed_ms": null,
+      "count": 4
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g22",
+      "stage": "write",
+      "status": "start",
+      "message_key": "stage.write",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g22",
+      "stage": "write",
+      "status": "done",
+      "message_key": "stage.write",
+      "elapsed_ms": null,
+      "count": 2
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g22",
+      "stage": "check",
+      "status": "start",
+      "message_key": "stage.check",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g22",
+      "stage": "check",
+      "status": "done",
+      "message_key": "stage.check",
+      "elapsed_ms": null,
+      "count": 2
+     }
+    },
+    {
+     "event": "part",
+     "data": {
+      "number": 1,
+      "question": "What does the youngest priest do with the fire at dusk and at dawn?"
+     }
+    },
+    {
+     "event": "sentence",
+     "data": {
+      "sentence": {
+       "text": "At dusk, according to An Invented Commentary on Agni by Invented Commentator One, the household fire is kindled by the youngest priest, so that the evening hymn to Agni begins in light.",
+       "citations": [
+        {
+         "passage_id": "g-p02",
+         "cited_text": "According to this commentary, the household fire is kindled by the youngest priest at dusk, so that the evening hymn to Agni begins in light.",
+         "start_block": 0,
+         "end_block": 1
+        }
+       ],
+       "checks": {
+        "id_ok": true,
+        "span_ok": true,
+        "support": "supported"
+       }
+      },
+      "works": [
+       "w-fire"
+      ]
+     }
+    },
+    {
+     "event": "sentence",
+     "data": {
+      "sentence": {
+       "text": "At dawn, An Invented Commentary on Ushas by Invented Commentator Two says that at the coming of Ushas the youngest priest lets the fire rest, while the eldest greets the river, so that night and day are both honoured.",
+       "citations": [
+        {
+         "passage_id": "g-p06",
+         "cited_text": "At the coming of Ushas, this commentary says, the youngest priest lets the fire rest and the eldest greets the river, so that night and day are both honoured.",
+         "start_block": 0,
+         "end_block": 1
+        }
+       ],
+       "checks": {
+        "id_ok": true,
+        "span_ok": true,
+        "support": "supported"
+       }
+      },
+      "works": [
+       "w-dawn"
+      ]
+     }
+    },
+    {
+     "event": "references",
+     "data": {
+      "references": [
+       {
+        "mantra_id": "rig/90/1/1",
+        "work_id": "w-fire",
+        "display": "Rigveda 90.1.1 · An Invented Commentary on Agni, Invented Commentator One"
+       },
+       {
+        "mantra_id": "rig/90/2/1",
+        "work_id": "w-dawn",
+        "display": "Rigveda 90.2.1 · An Invented Commentary on Ushas, Invented Commentator Two"
+       }
+      ],
+      "related": [],
+      "reference_numbers": {
+       "g-p02": 1,
+       "g-p06": 2
+      }
+     }
+    },
+    {
+     "event": "done",
+     "data": {
+      "request_id": "gate-g22",
+      "decision": "answered",
+      "language": "en",
+      "approved_answer_id": null,
+      "fixed_text": null
+     }
+    }
+   ],
+   "kept": {
+    "decision": "answered",
+    "sentences": 2,
+    "references": [
+     "rig/90/1/1|w-fire",
+     "rig/90/2/1|w-dawn"
+    ],
+    "parts": 1,
+    "shown_parts": 1,
+    "button": true
+   }
   }
  ]
 }

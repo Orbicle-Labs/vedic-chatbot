@@ -2,7 +2,7 @@
   "cache_read_tokens": 1278,
   "cache_write_tokens": 0,
   "input_tokens": 315,
-  "output_tokens": 151,
+  "output_tokens": 191,
   "request_id": null,
   "segments": [
     {
@@ -14,7 +14,7 @@
           "start_block_index": 0
         }
       ],
-      "text": "According to An Invented Commentary on Ushas, Invented Commentator Two, Ushas the dawn is a weaver who draws a thread of red light from the river to the fire of the house."
+      "text": "According to An Invented Commentary on Ushas by Invented Commentator Two, Ushas, the dawn, is a weaver who draws a thread of red light from the river to the fire of the house."
     },
     {
       "citations": [],
@@ -30,9 +30,13 @@
         }
       ],
       "text": "The same commentary adds that at the coming of Ushas the youngest priest lets the fire rest and the eldest greets the river, so that night and day are both honoured."
+    },
+    {
+      "citations": [],
+      "text": "\n\nThe passages answer the link between the three only in these terms. Both come from the same commentary, so there is no difference of view to report."
     }
   ],
   "stop_reason": "end_turn",
-  "text": "According to An Invented Commentary on Ushas, Invented Commentator Two, Ushas the dawn is a weaver who draws a thread of red light from the river to the fire of the house.\n\nThe same commentary adds that at the coming of Ushas the youngest priest lets the fire rest and the eldest greets the river, so that night and day are both honoured.",
+  "text": "According to An Invented Commentary on Ushas by Invented Commentator Two, Ushas, the dawn, is a weaver who draws a thread of red light from the river to the fire of the house.\n\nThe same commentary adds that at the coming of Ushas the youngest priest lets the fire rest and the eldest greets the river, so that night and day are both honoured.\n\nThe passages answer the link between the three only in these terms. Both come from the same commentary, so there is no difference of view to report.",
   "thinking_tokens": 0
 }

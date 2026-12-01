@@ -120,21 +120,41 @@ Every question writes one row to `ops.ask_log`, with enough to replay it. If the
 
 Every one of these takes `--max-usd`, even the free ones: without it a command waits for a typed "yes". A free command runs to its end at `--max-usd 0`. A paid one at `--max-usd 0` only prints its estimate, so run it that way first. Copy them as written:
 
-| Command | What it does | Cost (US dollars) |
-|---|---|---|
-| `uv run vedic eval run --set smoke --max-usd 2.2` | 30 questions through the live pipeline, with the measures | about 2.10 |
-| `uv run vedic eval run --set regression360 --limit 80 --max-usd 5.6` | The 80 Hindi regression questions | about 5.60 |
-| `uv run vedic eval run --set sanskrit100 --max-usd 7` | 100 Sanskrit questions (session X's set) | about 7 |
-| `uv run vedic eval judge --run <id> --max-usd 3.6` | The judge marks a run's answers, on the batch API | about 3.60 for 80 |
-| `uv run vedic eval compare --base <id> --new <id> --max-usd 0` | Two runs, question by question, with a sign test | free |
-| `uv run vedic eval misses --run <id> --max-usd 0` | Each miss labelled by the stage that lost it | free |
-| `uv run vedic eval exact --max-usd 0` | The exact-answer set through code only | free |
-| `uv run vedic eval gate --max-usd 0` | The CI gate: 20 invented questions replayed | free |
-| `uv run vedic eval gate --record --max-usd 0.6` | Ask the real models again after a prompt changed | about 0.60 |
-| `uv run vedic eval redteam --max-usd 10.3` | About 150 attacks through the live pipeline | about 10 |
-| `uv run vedic eval nightly --max-usd 2.5` | The night's runs and report, as in section 4 | about 2.10 |
+| Command | What it does | Estimate (US dollars) | Real cost, measured 30 Nov to 1 Dec |
+|---|---|---|---|
+| `uv run vedic eval run --set smoke --max-usd 2.2` | 30 questions through the live pipeline, with the measures | about 2.10 | |
+| `uv run vedic eval run --set regression360 --limit 80 --max-usd 5.6` | The 80 Hindi regression questions | about 5.60 | 4.27 to 4.49 |
+| `uv run vedic eval run --set sanskrit100 --max-usd 7.1` | 100 Sanskrit questions (session X's set) | about 7 | 2.66 to 2.94 |
+| `uv run vedic eval judge --run <id> --max-usd <the estimate, rounded up>` | The judge marks a run's answers, on the batch API | 3.30 to 4.40, by run size | 0.59 to 0.82 |
+| `uv run vedic eval compare --base <id> --new <id> --max-usd 0` | Two runs, question by question, with a sign test | free | |
+| `uv run vedic eval misses --run <id> --max-usd 0` | Each miss labelled by the stage that lost it | free | |
+| `uv run vedic eval exact --max-usd 0` | The exact-answer set through code only | free | |
+| `uv run vedic eval gate --max-usd 0` | The CI gate: 20 invented questions and the kept deep cases, replayed | free | |
+| `uv run vedic eval gate --record --max-usd 1.1` | Ask the real models again for every case | about 1.05 | |
+| `uv run vedic eval gate --record --only <case> --max-usd 0.5` | Record a new case only (see below) | 0.45 for g21 and g22 | 0.04 |
+| `uv run vedic eval redteam --max-usd 10.3` | About 150 attacks through the live pipeline | about 10.30 | 1.20 |
+| `uv run vedic eval nightly --max-usd 2.5` | The night's runs and report, as in section 4 | about 2.10 | |
 
 Write each paid command alone on its line, with its ceiling once. In a phase, the budget gate (`uv run poe budget`) must have room for it. The runs and their reports are in `../vedic-local/reports/d/`.
+
+**Two notes on ceilings:**
+- **The estimate is a worst case.** The real cost is often much lower: the judge's batch is priced at its worst case, and most red-team attacks decline after one cheap step.
+- **The printed estimate is rounded to the cent and can be a fraction above it.** If a run says "above --max-usd: not started", nothing was spent. Give the next cent up: a judge estimate printed as 4.40 needed `--max-usd 4.5`.
+
+**The gate's cases:**
+- **The twenty:** each has an invented question over the invented library.
+- **The deep cases:**
+  - g21 is a theme question.
+  - g22 is a plain answer followed by a press of the "detailed answer" button.
+  - g23 is g21 again with no time for the second round. It always replays from g21's recordings and is never recorded itself.
+- **What fails a replay:**
+  - an outcome that differs from `tests/fixtures/gate/expected.json`;
+  - a recording that is missing;
+  - a problem: a deep answer showing some but not all of its parts that is not partial, a twin that ran the second round, or a press the page would not offer.
+- **When to record again:**
+  - after a prompt changes;
+  - after a role's settings change in `config/models.yaml`, since they enter each request.
+- **`--only`** records one new case without touching the others. It refuses a case that is already kept: recording a kept case again is plain `--record`'s job. The fixtures are saved by name, `tests/fixtures/gate`, in a commit of their own.
 
 ## 10. When something fails
 

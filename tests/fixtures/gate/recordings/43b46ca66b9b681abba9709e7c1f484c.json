@@ -1,0 +1,16 @@
+{
+  "cache_read_tokens": 1615,
+  "cache_write_tokens": 0,
+  "input_tokens": 34,
+  "output_tokens": 246,
+  "request_id": "req_011ChaCQu4hwiPEbs6hfyhPn",
+  "segments": [
+    {
+      "citations": [],
+      "text": "{\"route\":\"clarify\",\"user_language\":\"en\",\"standalone_question\":\"Why does a priest never sing the same verse twice beside the river?\",\"devanagari\":\"नदी के किनारे पुरोहित एक ही मंत्र दो बार क्यों नहीं गाता?\",\"english\":\"Why does a priest never sing the same verse twice beside the river?\",\"sanskrit_terms\":[],\"commentators\":[],\"word_asked\":null,\"clarify_question\":\"Which Veda or mantra does this practice come from, or which ritual are you asking about?\",\"clarify_options\":[\"A specific mantra or verse from the Rigveda\",\"A river-side ritual such as a sacrifice or sandhyavandana\",\"A general question about how the Vedas describe priestly chanting\"]}"
+    }
+  ],
+  "stop_reason": "end_turn",
+  "text": "{\"route\":\"clarify\",\"user_language\":\"en\",\"standalone_question\":\"Why does a priest never sing the same verse twice beside the river?\",\"devanagari\":\"नदी के किनारे पुरोहित एक ही मंत्र दो बार क्यों नहीं गाता?\",\"english\":\"Why does a priest never sing the same verse twice beside the river?\",\"sanskrit_terms\":[],\"commentators\":[],\"word_asked\":null,\"clarify_question\":\"Which Veda or mantra does this practice come from, or which ritual are you asking about?\",\"clarify_options\":[\"A specific mantra or verse from the Rigveda\",\"A river-side ritual such as a sacrifice or sandhyavandana\",\"A general question about how the Vedas describe priestly chanting\"]}",
+  "thinking_tokens": 0
+}

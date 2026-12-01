@@ -128,7 +128,8 @@ def label_misses(
                 "dropped": dict(trace.dropped or {}),
                 "calls_ended": dict(trace.calls_ended),
                 "gap_reported": trace.gap_reported,
-                # fewer shown than planned: a part left empty, whoever named the gap (37bc0b9)
+                # 0 < parts_shown < deep_parts: a part left empty, whoever named the gap
+                # (37bc0b9); a decline shows 0 of N
                 "deep_parts": trace.deep_parts,
                 "parts_shown": trace.parts_shown,
                 "judge": {k: marks.get(k) for k in ("faithful", "answers", "unsupported", "clear")},

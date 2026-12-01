@@ -136,9 +136,10 @@ class Trace(BaseModel):
     # the deep path's reading), and the mantras the deep path read. Empty in older traces.
     read_ids: tuple[str, ...] = ()
     deep_mantras: tuple[str, ...] = ()
-    # The deep path's parts: planned (session C's record) and shown with a sentence. Fewer shown
-    # than planned makes the answer partial, gap_reported or not by the writer (37bc0b9), so
-    # these tell C4.2's misses an empty part from a gap the writer named. None: not deep.
+    # The deep path's parts: planned (session C's record) and shown with a sentence. An empty
+    # part is 0 < parts_shown < deep_parts: such an answer is partial with gap_reported, whether
+    # or not the writer named the gap (37bc0b9), so these tell C4.2's misses an empty part from
+    # a gap the writer named. A decline shows 0 of N and stays a decline. None: not deep.
     deep_parts: int | None = None
     parts_shown: int = 0
     # Session C's record: "<stage>.<kind>" -> paid calls that ended without their answer

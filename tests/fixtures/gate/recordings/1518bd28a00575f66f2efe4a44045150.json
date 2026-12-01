@@ -6,6 +6,10 @@
   "request_id": null,
   "segments": [
     {
+      "citations": [],
+      "text": "According to An Invented Commentary on the Rivers, Invented Commentator Three, "
+    },
+    {
       "citations": [
         {
           "cited_text": "This commentator says the river must not be crossed on the day of the full moon, because on that day it is listening to the hymns of the sky.",
@@ -14,7 +18,7 @@
           "start_block_index": 0
         }
       ],
-      "text": "According to An Invented Commentary on the Rivers, Invented Commentator Three, the river must not be crossed on the day of the full moon, because on that day it is listening to the hymns of the sky."
+      "text": "the river must not be crossed on the day of the full moon, because on that day it is listening to the hymns of the sky."
     }
   ],
   "stop_reason": "end_turn",

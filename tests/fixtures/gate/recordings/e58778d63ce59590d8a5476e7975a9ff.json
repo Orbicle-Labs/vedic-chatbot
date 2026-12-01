@@ -1,0 +1,16 @@
+{
+  "cache_read_tokens": 538,
+  "cache_write_tokens": 0,
+  "input_tokens": 162,
+  "output_tokens": 12,
+  "request_id": "req_011ChaC4h17KSjPKvxdPEGB7",
+  "segments": [
+    {
+      "citations": [],
+      "text": "{\"verdict\":\"supported\"}"
+    }
+  ],
+  "stop_reason": "end_turn",
+  "text": "{\"verdict\":\"supported\"}",
+  "thinking_tokens": 0
+}
