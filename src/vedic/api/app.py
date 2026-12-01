@@ -50,6 +50,7 @@ from vedic.api import review, wiring
 from vedic.api.sessions import SessionTurns
 from vedic.api.shown import ShownAnswer
 from vedic.api.stream import client_event, safe_error, sse
+from vedic.core.text import redact_contacts
 from vedic.guard import accesslog
 from vedic.guard.admin import FailedAttempts
 from vedic.guard.limits import Limits, RateLimiter
@@ -176,10 +177,16 @@ async def ask(request: Request, body: AskRequest | None = None) -> JSONResponse 
             },
             headers={"Retry-After": str(refusal.retry_after_s)},
         )
-    question = body.question
+    # D-67 (#229): e-mail addresses and phone numbers are redacted here, after the length
+    # check and before anything is stored or read, so no audit row, question log, earlier turn
+    # or model call holds them. The earlier turns too: the same rule, the same result twice.
+    question = redact_contacts(body.question)
     detailed = body.detailed
     turns: SessionTurns = request.app.state.turns
-    earlier = turns.earlier(session_id)
+    earlier = [
+        turn.model_copy(update={"question": redact_contacts(turn.question)})
+        for turn in turns.earlier(session_id)
+    ]
 
     async def events() -> AsyncIterator[str]:
         shown: list[str] = []
@@ -235,9 +242,12 @@ async def report(request: Request, body: ReportRequest) -> JSONResponse:
             },
             headers={"Retry-After": str(refusal.retry_after_s)},
         )
+    # D-67 (#229): the note is free text a visitor types, so its contact details are redacted
+    # before it is stored, as the question's are at /v1/ask.
+    note = redact_contacts(body.note) if body.note is not None else None
     try:
         new_id = request.app.state.feedback(
-            body.request_id, body.kind, session_id=body.session_id, note=body.note
+            body.request_id, body.kind, session_id=body.session_id, note=note
         )
     except Exception as error:  # the store is down: say so, and log only the class
         log.error("report_failed", request_id=body.request_id, error=type(error).__name__)

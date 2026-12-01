@@ -47,6 +47,7 @@ import typer
 from vedic.api.demo import invented_pipeline
 from vedic.contracts.models import Sentence, Support
 from vedic.core.config import CONFIG_DIR
+from vedic.core.text import redact_contacts
 from vedic.evals import check, exact, human, runner
 from vedic.evals import judge as judging
 from vedic.evals.human import HumanQuestion
@@ -1087,8 +1088,10 @@ def routes_command(
         services = await build_services(scope_from(scope))
 
         async def one(question: str) -> Any:
+            # As the service: the API's intake redacts contact details before understand
+            # (D-67, #229), so the measure sees what understand sees there.
             return await understand(
-                question,
+                redact_contacts(question),
                 find_references=services.find_references,
                 find_list=services.find_list,
                 prompt=prompt,
