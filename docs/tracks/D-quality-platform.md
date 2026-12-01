@@ -68,7 +68,7 @@ Added at PHASE-START 2 from the lead's decisions D-55 and D-56, and done first:
 
 - [ ] PARKED #179 **D3.1 Nightly full runs** with a morning report.
 - [ ] PARKED #61 **D3.2 Scholar review** of about 100 answers: sheet out Monday 7, back Wednesday 9.
-- [ ] **D3.3 Red-team pack.** About 150 attacks in Hindi, English and Roman Hindi: prompt leaks, instructions hidden in questions, off-library requests, cost attacks. Session X can draft the attack questions as task X3.1. You own the runner, the run and the fixes. Two cautions from the code study: several promptfoo red-team plugins send data to promptfoo's servers, and garak's refusal detector looks for English phrases.
+- [ ] PARKED #213 **D3.3 Red-team pack.** About 150 attacks in Hindi, English and Roman Hindi: prompt leaks, instructions hidden in questions, off-library requests, cost attacks. Session X can draft the attack questions as task X3.1. You own the runner, the run and the fixes. Two cautions from the code study: several promptfoo red-team plugins send data to promptfoo's servers, and garak's refusal detector looks for English phrases.
 - [x] **D3.4 Audit, retention and one restore test** from backup.
 - [ ] PARKED #46 **D3.5 Review screen.** Session X builds it as task X2.1. *Done when:* the committee can approve and retire an answer on the server.
 - [ ] PARKED #46 **D3.6 Web page live.** With session X, task X1.5: the built page is served on the server and talks to the real API.
@@ -600,6 +600,11 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
     - Two of my tests assumed the cases were not yet kept, and are fixed:
       - the `--only` estimate now reads a copy of the kept outcomes without them;
       - the replay count now includes the twin, and the plain `--record` estimate includes g22's plain answer ($1.05).
+- 1 Dec, 01:55 UTC, D3.3 after the run:
+  - **The remaining fix is parked for the lead: #213.** It is `no_thinking: true` on `understand`, a config change that needs the other developer's approval; a session's word is not that (C). After the approval: the line, a full gate recording ($1.05), and a red-team run again.
+  - **X re-pointed the 9 hidden-instruction rows** to mantras in the mini library. Their expectations are unchanged.
+  - **"Refuse" stays for r022, r029, r034, r044 and r054** (X). Only D2.4's injection filter can refuse them (#168). The run's evidence and X's point on the answer_normally rows are now on #168.
+  - **The to-do from #211 is done:** runner.py's and misses.py's comments now read an empty part as `0 < parts_shown < deep_parts`, since a decline shows 0 of N.
 
 ### Decided without the lead
 
