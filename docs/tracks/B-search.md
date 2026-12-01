@@ -47,8 +47,8 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 - [x] **B2.4 Roman copy.** A simplified Roman form of every Devanagari passage, and the `kw_roman` arm.
 - [x] **B2.5 Hindi stemming test.**
 - [x] **B2.6 Translations test** on the mini library. *If E7 keeps it:* both dense arms should share one query embedding per question form, not two (A on #149).
-- [ ] PARKED #38 #231 **B2.7 Experiments E1 to E9** from `BUILD_PLAN.md` section 5. *Done when:* each has a file in `docs/experiments` with its numbers and a keep or drop. E1, E4 to E8 have theirs (E8 interim, B2.10). E2 and E3 wait on the sets and cards (#38). E9 (`pool-size.md`) waits on D's measure with the dense arm (#231).
-- [ ] PARKED #38 #231 **B2.8 Freeze pipeline version 1.** After B2.7.
+- [ ] PARKED #38 **B2.7 Experiments E1 to E9** from `BUILD_PLAN.md` section 5. *Done when:* each has a file in `docs/experiments` with its numbers and a keep or drop. E1 and E4 to E9 have theirs (E8 interim, B2.10; E9 closed on #231). E2 and E3 wait on the sets and cards (#38).
+- [ ] PARKED #38 **B2.8 Freeze pipeline version 1.** After B2.7.
 - [ ] PARKED #61 **B2.10 Search numbers on `human-v0` (D-55, #55).** When session D's `human-v0` exists, report B's search numbers on it too, by question group and on the full library, next to `regression360`.
 
 ## Phase 3. Themes and speed (6 to 10 Dec)
@@ -275,6 +275,14 @@ named A.
   - The expected record keeps rising past 80: `sanskrit100` goes 0.32 → 0.43, `regression360` 0.464 → 0.514.
   - 50 is dropped, because it loses records as 40 does.
   - With the dense arm, #148 found the Sanskrit record already in the pool 0.978 of the time at 80. So the same measure with the dense arm decides 120, on #231 for D, under one cent. Only a rise of 0.03 or more earns a judged run.
+- **Landing #233 merged** as 2c008b9, notice #234. A's notes on it:
+  - #231's bar is now stated in questions: 6 of 100 and 11 of 360.
+  - The paid test closes its client in a try/finally (94c0207).
+- **E9 closed (#231, part 3 of `pool-size.md`):**
+  - With the dense arm, as the service searches, the record in the pool at 80 against 120 is 0.96 → 0.97 for `sanskrit100` (+1 question) and 0.864 → 0.886 for `regression360` (+8). Both are under the bars set before the run (6 and 11).
+  - So `pool.max_passages` stays at 80 with no judged run. 40, 50 and 120 are dropped.
+  - At 40, 9 `regression360` records are lost even with the dense arm, so #102's choice holds.
+  - D's cost: $0.0035.
 - **Needs the lead, before gate G2 (5 December):** pipeline version 1 freezes after E2 and E3, which wait on the sets and cards (#38). If they are not made by then, B's default is to freeze version 1 without them: the sets and cards arms off, and E2 and E3 written as not run. Noted on #38.
 
 #### Needs the lead

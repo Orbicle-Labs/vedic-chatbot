@@ -100,7 +100,7 @@ QUESTION_WORDS = frozenset(_QUESTION_WORDS.split())
 
 
 _ACCENT_BLOCKS = (range(0x0951, 0x0955), range(0x1CD0, 0x1D00), range(0xA8E0, 0xA900))
-_PRIVATE_USE = range(0xE000, 0xF900)  # font glyphs left in a few pada cells
+_PRIVATE_USE = range(0xE000, 0xF900)  # font glyphs left in the society's cells (#236)
 _DROPPED = dict.fromkeys(
     [code for block in _ACCENT_BLOCKS for code in block if is_vedic_accent(chr(code))]
     + list(_PRIVATE_USE)
