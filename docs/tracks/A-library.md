@@ -261,6 +261,7 @@ named B.
   - 52 rows of the block stay unflagged, and a third sign would flag 162 rows outside it, so A does not add one.
   - Choices for the lead on #224: D-59 as it is (663), homes counted outside the block (724), or the whole block by reference (775, and 776 with 19/71/1, which L advises keeping out until the society answers). The choice is before the lead in L's tab; L writes the answer on #224. A changes nothing until then.
   - **The lead chose (c) on 1 Dec: D-66.** The block of Excel rows 3793 to 4567 is exactly Atharvaveda kands 14 to 18 (775 mantras, one run in file order). `vedic.library.shifted` now leaves out every mantra of those kands and 19/71/1, 776 in all, by reference. D-59's name rule is kept as `name_signs`, and a data test asserts that it flags nothing outside the 776; today it flags the same 663. `data_issues` goes from 1,540 to 1,653 rows. A wrote D-66 in `docs/DECISIONS.md`, rewrote question 1 of `docs/DATA_SCOPE.md` section 8, and updated `docs/RUNBOOK.md` section 15.
+  - A ran `poe mine A`, not `poe check`, before saving, and two of D's tests in `tests/unit/evals/test_exact.py` failed at B's landing: an invented `atharva/15/1/1/1` now falls in the block. A gave D a one-line fix on #225, and D's fix reached `main` first. D-66 is on `main` as 73eef46 (#227), and #224 is closed. From now on A runs `poe check` before saving a change that other sessions' tests read.
 
 ### Decided without the lead
 
