@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -37,6 +38,40 @@ def jobs(gateway_env: GatewayEnv, tmp_path: Path, monkeypatch: pytest.MonkeyPatc
     folder = tmp_path / "jobs"
     monkeypatch.setenv("VEDIC_LLM_JOBS", str(folder))
     return folder
+
+
+SIZED_FOR_USD = 40.0  # the cap the batches below are sized for
+
+
+@pytest.fixture
+def cap_40(monkeypatch: pytest.MonkeyPatch) -> Iterator[float]:
+    """The daily cap at 40 dollars for one test, whatever config/app.yaml says: only the file's
+    number is replaced, and every caller still reads it through `model_book()` (the lead raised
+    the file's cap to 100 on 1 Dec, which these batches were not sized for)."""
+    from vedic.llm import config
+
+    real = config.load_config
+
+    def load(name: str) -> dict[str, Any]:
+        loaded = real(name)
+        if name == "app":
+            loaded = {**loaded, "spend": {**loaded["spend"], "daily_cap_usd": SIZED_FOR_USD}}
+        return loaded
+
+    monkeypatch.setattr(config, "load_config", load)
+    config.model_book.cache_clear()
+    yield SIZED_FOR_USD
+    config.model_book.cache_clear()  # the next test reads the file's own cap again
+
+
+def test_the_cap_fixture_changes_only_the_cap(cap_40: float) -> None:
+    from vedic.core.config import load_config as from_file
+    from vedic.llm import config
+
+    capped = model_book()
+    assert capped.daily_cap_usd == cap_40
+    real = config.parse_book(from_file("models"), from_file("app"))
+    assert capped.model_copy(update={"daily_cap_usd": real.daily_cap_usd}) == real
 
 
 def test_a_batch_key_must_fit_the_api() -> None:
@@ -196,7 +231,7 @@ async def test_a_shared_text_goes_into_every_request_and_into_the_worst_case(
 
 
 async def test_a_batch_not_yet_fetched_holds_its_worst_case_against_the_cap(
-    jobs: Path, gateway_env: GatewayEnv, monkeypatch: pytest.MonkeyPatch
+    jobs: Path, gateway_env: GatewayEnv, monkeypatch: pytest.MonkeyPatch, cap_40: float
 ) -> None:
     """Two batches submitted before either is fetched cannot pass the cap together."""
     batches = _go_live(monkeypatch)
@@ -205,7 +240,7 @@ async def test_a_batch_not_yet_fetched_holds_its_worst_case_against_the_cap(
         return [BatchItem(key=f"{prefix}{n}", user="An invented passage.") for n in range(7_000)]
 
     first = await submit_batch("sets", PROMPT, big("a"))
-    assert 20 < first.worst_usd < model_book().daily_cap_usd
+    assert cap_40 / 2 < first.worst_usd < cap_40  # one fits; two together do not
     assert ledger.reserved_usd(jobs) == pytest.approx(first.worst_usd)
     with pytest.raises(SpendCapReached, match="held for batches"):
         await submit_batch("sets", PROMPT, big("b"))
@@ -234,11 +269,12 @@ async def test_a_replayed_batch_holds_nothing(jobs: Path, gateway_env: GatewayEn
 
 
 async def test_the_cap_is_checked_against_the_whole_batch_before_it_is_sent(
-    jobs: Path, gateway_env: GatewayEnv, monkeypatch: pytest.MonkeyPatch
+    jobs: Path, gateway_env: GatewayEnv, monkeypatch: pytest.MonkeyPatch, cap_40: float
 ) -> None:
     batches = _go_live(monkeypatch)
     many = [BatchItem(key=f"k{n}", user="An invented passage.") for n in range(20_000)]
-    with pytest.raises(SpendCapReached):  # 20,000 x 8,000 output tokens is far above the cap
+    # Each item alone is a fraction of a cent; the whole batch's worst case is about 80.
+    with pytest.raises(SpendCapReached, match=f"daily cap of \\${cap_40:.2f}"):
         await submit_batch("sets", PROMPT, many)
     assert batches.created == []
     assert ledger.read(gateway_env.ledger)[0][-1].status == "cap_refused"

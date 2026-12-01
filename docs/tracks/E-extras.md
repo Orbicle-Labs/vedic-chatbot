@@ -372,6 +372,7 @@ C and D, beside the lead's tab named Brain.
   - **No file under `web/` holds one,** the tests and `gate_streams.json` included.
   - **They can reach a passage shown in full, a quote, and the review screen's passages.** #137's mantra form will be a fourth place.
 - 1 Dec, **#240 (landing 44), read up to dcc0c0f:** OK to merge, and nothing reaches the page (comment 7311723767). C's paid test a4a5131 shows that a quote keeps its passage's private-use characters, so they reach the page as #237 says. D's runbook (9308446) matches the code. The sync's #238 changes only a comment in `lists.py`, a Qdrant close in B's data test, and docs.
+  - **Second read, up to 008e767 (comment 7311847191): OK.** C found that 9308446's section 6 said more than the code does: "ranges are left" and "a phone becomes [phone]". X's first read had missed this. D's 008e767 states the rule as the code has it, and each of its examples gives what it says in both digit scripts. Both edges are strict expected failures in `test_redact_sets.py`.
 
 #### Decided without the lead
 

@@ -1020,3 +1020,5 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - "A phone becomes `[phone]`": a local number in two groups of four stays whole, and a five-group phone keeps its last groups.
     - "Ranges are left": a five-digit serial range is caught.
     - Both are D's strict expected failures. Wording for two lines is on the PR.
+  - **D took it as 008e767, read and OK** (7311788040): the rule, what stays whole, the local number and both edges. Each matches `redact_contacts` on 8 invented forms. So the landing is OK from C, read to 008e767.
+  - **Merged** as 4b2bc9c at 18:25 IST, on the head 008e767. The lead tab held the merge for the fix.

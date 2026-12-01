@@ -667,6 +667,16 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - **For C's v6:** `--understand-prompt N` on `eval run` and `redteam`, through C's `Services.understand_prompt` (75b30fd). The API never sets it (c3c1761).
   - **#231 (B's E9, D-60):** one run, $0.0035. From the pool of 80 to 120, sanskrit100 gains +1 of 100 and regression360 about +8 of 360, so neither reaches B's bar. The reading is B's.
   - **Tomorrow's order** is in `../vedic-local/reports/d/runs/queue-2026-12-02.md`.
+- 1 Dec, 18:30 IST, free work while the day's cap waits:
+  - **D4.3, the runbook (a shared file, by name, with a HEADS-UP to the tabs).**
+    - 9308446: section 9 gets the judge's cap room (twice its estimate), `--role-limit` and `--understand-prompt`, the routes command's length cap, and what routes does not see (#223).
+    - 008e767: section 6, D-67's phone rule as the code has it after #230, what stays whole, the local number left by design, and the two known edges. C had asked for it on #240 (7311738454). C read the fix as OK (7311788040).
+  - **#223 closed.** The length cap is in code (fe36d4d). Its two other points are in the runbook.
+  - **#240 (landing 44) cross-checked, OK, read to dcc0c0f** (7311739210). C's paid test a4a5131:
+    - it is deselected by `addopts`, so CI and `poe check` cannot run it;
+    - its text is invented;
+    - its one call went through the gateway, $0.004949 in the call log.
+  - #240 merged as 4b2bc9c.
 
 ### Decided without the lead
 
