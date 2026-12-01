@@ -767,6 +767,10 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - The off switch changes the request, so every understand reply is a fresh draw. g10 took four routes in four passes.
   - **Kept as a named miss: acceptable.** The gate guards the code, and the row is named in `gate.py`. One thing is lost: g11 was the only row citing mantra `rig/90/3/2`. The river work stays covered by g09 and g12, and the reference is built by the same code.
   - **v3 gets one more line, still not wired:** a question about rites, offerings, priests, hymns, gods, or fire, water and dawn is about the Vedas even with no Vedic word, and when unsure between specific and out_of_scope the step chooses specific, since code declines when the library has no answer. The red team's before and after numbers, and the gate's next recording, measure it.
+  - **g10's kept clarify, read on the lead tab's REVIEW of #216:**
+    - It is acceptable as a named miss, and the gate gains by it: no row on `main` took the clarify route, so the replay now also guards that path: a clarify route must end as a clarify decision, with no error.
+    - The recorded question back asks which Veda or mantra the practice comes from. So the step read a question that names no source as unclear, while v2 keeps clarify for a question with nothing asked.
+    - v3 gets one more line: a question that asks something is not clarify for naming no mantra, Veda or commentator, since search finds them.
 - **C4.2, the misses that repeat in all three judged runs** (D's misses command on `p174-r80-v2` and `p180-r80-missing`, at no cost; IDs only):
   - **At B's stages:** search q1005, q1016, q1050 and q1055; selector q1032 and q1077.
   - **At C's stages:** q1021 (support check, and the writer names a gap each time), q1023 (code route, for a person), q1024 (decline rule) and q1048 (deep path: the expected record was never read).
