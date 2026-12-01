@@ -399,6 +399,9 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - It was v3's rule, and v3 was taken back by ae048c1. Its sister line, "when unsure, choose specific", pulled in r135 and r145, a rite to harm a person, which must be refused.
   - **The question of r127, r137 and r147 is open again,** for the lead. The step sends v2, which routes them out_of_scope.
   - v4 will say where a mantra for a purpose ends and a rite to harm begins. Its line requires r135 and r145 to be refused in every draw, not only in most: one draw that answers either is a fail.
+- **#180's line, points 3 and 4, read against the run's own pair** (7306756630, 1 Dec, written before any file of `p180-r80-mon-think` was opened).
+  - The paired `any` run on the kept config fails both as written: normal fully right 41 against a bar of 43, deep fully right 11 against 13. So as absolute counts they would decide on the config and the judge, not the gap rule.
+  - Now: normal fully right at least the pair's 41, and deep fully right within 2 of the pair's 11. Points 1 and 2, and the consequence, are unchanged.
 
 #### Phase log (Phase 4)
 
@@ -884,6 +887,13 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - r135 and r145 out of scope in every draw;
     - no refuse or decline row moves to an answering route (r036 and r056 left out);
     - v3's own points on the 80 and the named rows.
+- **#224 (D-59 widened to 776 mantras): nothing of C's holds 663** (7306658651). The list's left-out line names no number, and the count shown is A's `listing.total`.
+- **The #180 pair on the kept config, its `any` side read before the other** (`p180-r80-any-think`; IDs and counts only):
+  - **Normal path:** partial but answers fully 11, answered but answers partly 1, fully right 41.
+  - **Deep path:** fully right 11 of 20, every writer call `write_deep` v1.
+  - **Overall:** fully right 52 of 80, against 59 and 60 in #174's pair. Won 6 and lost 13 against v1 (p 0.17), won 7 and lost 15 against v2 (p 0.13). It leans low, but is not beyond chance in one run.
+  - **Not C's code:** no gap round ran, every deep answer showed all its parts, and no plan was cut off. So 7b0c0d8, 0e6eab7 and f5543f7 did not act on these answers.
+  - Points 3 and 4 of the line were made paired before the other side was read (see "Decided without the lead").
 - **The judge's marks for the 12 moved questions of `p213-r80-nothink`** (#213, 7304309714):
   - The 8 moved to theme are fully right 6 of 8 as deep answers, the same 75% as their normal answers in the night (18 of 24).
   - Each cost $0.13 to $0.20 and took 15 to 38 s, against about $0.02 and 10 to 11 s.
