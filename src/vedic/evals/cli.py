@@ -1518,6 +1518,7 @@ def results_command(
         *results.redteam_rows(redteam_run, red_body),
         *results.exact_rows(exact_file.stem if exact_file else None, exact_body),
         *results.cost_rows(answers),
+        *results.path_row(main, traces[main] if main else []),
     ]
     splits = results.by_part(traces[main], marked, answerable) if main else {}
     made = ledger.now_utc()

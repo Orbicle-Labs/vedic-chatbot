@@ -378,6 +378,36 @@ def cost_rows(runs: Mapping[str, Sequence[Trace]]) -> list[Row]:
     ]
 
 
+def path_row(name: str | None, traces: Sequence[Trace]) -> list[Row]:
+    """For the reader, with no target: the main run's detailed path against the normal one.
+    Its share of questions, its share of the run's cost, and the median time of each, so the
+    cost of routing a question deep stands beside the measures (the lead tab, #213, #229)."""
+    if name is None or not traces:
+        return []
+    deep = [t for t in traces if on_deep_path(t)]
+    normal = [t for t in traces if not on_deep_path(t)]
+    total = sum(t.cost_usd for t in traces)
+    if not deep or not total:
+        return []
+
+    def median_s(ts: Sequence[Trace]) -> str:
+        return f"{statistics.median(t.total_s for t in ts):.1f} s" if ts else "-"
+
+    return [
+        Row(
+            key="deep_share",
+            measure="Questions on the detailed path, and their share of the cost",
+            target=NO_TARGET,
+            value=f"{len(deep)} of {len(traces)} ({len(deep) / len(traces):.0%}), "
+            f"{sum(t.cost_usd for t in deep) / total:.0%} of the cost",
+            runs=(name,),
+            note=f"median {median_s(deep)} against {median_s(normal)} on the normal path; "
+            f"${sum(t.cost_usd for t in deep) / len(deep):.3f} against "
+            f"${sum(t.cost_usd for t in normal) / max(1, len(normal)):.3f} a question",
+        )
+    ]
+
+
 def by_part(
     traces: Sequence[Trace], marked: Sequence[Marked], answerable: Mapping[str, bool | None]
 ) -> dict[str, dict[str, str]]:

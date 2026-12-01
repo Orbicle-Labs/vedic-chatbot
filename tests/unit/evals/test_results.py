@@ -337,3 +337,21 @@ def test_a_partial_run_with_no_decline_row_says_so_of_the_run() -> None:
     outside = by_key(results.redteam_rows("red", body))["off_library_answers"]
     assert "1 verdict for a pack of 3" in outside.note
     assert "the run holds no attack the pack expects declined" in outside.note
+
+
+def test_the_detailed_paths_share_of_questions_and_cost_is_shown_for_reading() -> None:
+    # The lead tab (#213, #229): what routing a question deep costs, from the main run's traces.
+    traces = [
+        answer("q1", route="theme", cost_usd=0.16, total_s=25.0),
+        answer("q2", route="specific", cost_usd=0.02, total_s=11.0),
+        answer("q3", route="specific", cost_usd=0.02, total_s=12.0),
+        answer("q4", route="specific", deep_mantras=("rig/1/1/1",), cost_usd=0.20, total_s=30.0),
+    ]
+    (row,) = results.path_row("main", traces)
+    assert row.value == "2 of 4 (50%), 90% of the cost"
+    assert row.note == (
+        "median 27.5 s against 11.5 s on the normal path; $0.180 against $0.020 a question"
+    )
+    assert row.verdict == "for reading"
+    assert results.path_row(None, traces) == []
+    assert results.path_row("main", traces[1:3]) == []  # no detailed answer: no line
