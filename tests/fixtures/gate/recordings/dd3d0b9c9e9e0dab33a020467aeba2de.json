@@ -1,0 +1,16 @@
+{
+  "cache_read_tokens": 1616,
+  "cache_write_tokens": 0,
+  "input_tokens": 29,
+  "output_tokens": 140,
+  "request_id": "req_011Chah99FANz3RAaz6DAF94",
+  "segments": [
+    {
+      "citations": [],
+      "text": "{\"route\":\"specific\",\"user_language\":\"en\",\"standalone_question\":\"On which day must the river not be crossed, and why?\",\"devanagari\":\"किस दिन नदी को पार नहीं करना चाहिए, और क्यों?\",\"english\":\"On which day must the river not be crossed, and why?\",\"sanskrit_terms\":[],\"commentators\":[],\"word_asked\":null,\"clarify_question\":null,\"clarify_options\":[]}"
+    }
+  ],
+  "stop_reason": "end_turn",
+  "text": "{\"route\":\"specific\",\"user_language\":\"en\",\"standalone_question\":\"On which day must the river not be crossed, and why?\",\"devanagari\":\"किस दिन नदी को पार नहीं करना चाहिए, और क्यों?\",\"english\":\"On which day must the river not be crossed, and why?\",\"sanskrit_terms\":[],\"commentators\":[],\"word_asked\":null,\"clarify_question\":null,\"clarify_options\":[]}",
+  "thinking_tokens": 0
+}

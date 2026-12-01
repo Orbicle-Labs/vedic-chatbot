@@ -2,7 +2,7 @@
   "cache_read_tokens": 1278,
   "cache_write_tokens": 0,
   "input_tokens": 314,
-  "output_tokens": 155,
+  "output_tokens": 169,
   "request_id": null,
   "segments": [
     {
@@ -18,11 +18,11 @@
           "start_block_index": 0
         }
       ],
-      "text": "Ushas, the dawn, is described as a weaver who draws a thread of red light from the river to the fire of the house."
+      "text": "the commentator describes Ushas, the dawn, as a weaver who draws a thread of red light from the river to the fire of the house."
     },
     {
       "citations": [],
-      "text": "\n\nThe same commentary "
+      "text": "\n\nThe same commentary also speaks of her colours: "
     },
     {
       "citations": [
@@ -33,10 +33,10 @@
           "start_block_index": 0
         }
       ],
-      "text": "counts five colours in the dawn, grey, rose, red, gold and white, and says that Ushas wears them one after another as she crosses the sky."
+      "text": "it counts five colours in the dawn, grey, rose, red, gold and white, and says that Ushas wears them one after another as she crosses the sky."
     }
   ],
   "stop_reason": "end_turn",
-  "text": "According to An Invented Commentary on Ushas, Invented Commentator Two, Ushas, the dawn, is described as a weaver who draws a thread of red light from the river to the fire of the house.\n\nThe same commentary counts five colours in the dawn, grey, rose, red, gold and white, and says that Ushas wears them one after another as she crosses the sky.",
+  "text": "According to An Invented Commentary on Ushas, Invented Commentator Two, the commentator describes Ushas, the dawn, as a weaver who draws a thread of red light from the river to the fire of the house.\n\nThe same commentary also speaks of her colours: it counts five colours in the dawn, grey, rose, red, gold and white, and says that Ushas wears them one after another as she crosses the sky.",
   "thinking_tokens": 0
 }

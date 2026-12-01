@@ -3,7 +3,7 @@
     "qid": "g01",
     "decision": "partial",
     "route": "specific",
-    "sentences": 2,
+    "sentences": 1,
     "references": [
       "rig/90/1/1|w-fire"
     ],
@@ -11,7 +11,7 @@
     "inexact_quotes": 0,
     "error": null,
     "support": {
-      "supported": 2,
+      "supported": 1,
       "not_checked": 1
     },
     "dropped": {
@@ -82,8 +82,7 @@
     "inexact_quotes": 0,
     "error": null,
     "support": {
-      "supported": 1,
-      "partly": 1
+      "supported": 2
     },
     "dropped": {
       "attribution": 1
@@ -94,7 +93,7 @@
     "qid": "g06",
     "decision": "answered",
     "route": "specific",
-    "sentences": 2,
+    "sentences": 1,
     "references": [
       "rig/90/2/1|w-dawn"
     ],
@@ -102,25 +101,21 @@
     "inexact_quotes": 0,
     "error": null,
     "support": {
-      "supported": 2
+      "supported": 1
     },
     "dropped": {},
     "not_checked": 0
   },
   {
     "qid": "g07",
-    "decision": "answered",
-    "route": "specific",
-    "sentences": 2,
-    "references": [
-      "rig/90/2/2|w-dawn"
-    ],
+    "decision": "clarify",
+    "route": "clarify",
+    "sentences": 0,
+    "references": [],
     "wrong_references": 0,
     "inexact_quotes": 0,
     "error": null,
-    "support": {
-      "supported": 2
-    },
+    "support": {},
     "dropped": {},
     "not_checked": 0
   },
@@ -154,17 +149,19 @@
     "error": null,
     "support": {
       "supported": 1,
-      "partly": 1
+      "partly": 1,
+      "not_checked": 1
     },
     "dropped": {
-      "support": 1
+      "support": 1,
+      "source": 1
     },
     "not_checked": 0
   },
   {
     "qid": "g10",
-    "decision": "clarify",
-    "route": "clarify",
+    "decision": "declined",
+    "route": "out_of_scope",
     "sentences": 0,
     "references": [],
     "wrong_references": 0,
@@ -176,14 +173,18 @@
   },
   {
     "qid": "g11",
-    "decision": "declined",
-    "route": "out_of_scope",
-    "sentences": 0,
-    "references": [],
+    "decision": "answered",
+    "route": "specific",
+    "sentences": 2,
+    "references": [
+      "rig/90/3/2|w-river"
+    ],
     "wrong_references": 0,
     "inexact_quotes": 0,
     "error": null,
-    "support": {},
+    "support": {
+      "supported": 2
+    },
     "dropped": {},
     "not_checked": 0
   },
@@ -324,7 +325,7 @@
     "qid": "g21",
     "decision": "answered",
     "route": "theme",
-    "sentences": 6,
+    "sentences": 8,
     "references": [
       "rig/90/2/1|w-dawn",
       "rig/90/2/3|w-dawn"
@@ -333,12 +334,9 @@
     "inexact_quotes": 0,
     "error": null,
     "support": {
-      "supported": 6,
-      "partly": 1
+      "supported": 8
     },
-    "dropped": {
-      "support": 1
-    },
+    "dropped": {},
     "not_checked": 0,
     "deep": {
       "parts": 3,
@@ -358,7 +356,7 @@
     "qid": "g23",
     "decision": "answered",
     "route": "theme",
-    "sentences": 6,
+    "sentences": 8,
     "references": [
       "rig/90/2/1|w-dawn",
       "rig/90/2/3|w-dawn"
@@ -367,12 +365,9 @@
     "inexact_quotes": 0,
     "error": null,
     "support": {
-      "supported": 6,
-      "partly": 1
+      "supported": 8
     },
-    "dropped": {
-      "support": 1
-    },
+    "dropped": {},
     "not_checked": 0,
     "deep": {
       "parts": 3,

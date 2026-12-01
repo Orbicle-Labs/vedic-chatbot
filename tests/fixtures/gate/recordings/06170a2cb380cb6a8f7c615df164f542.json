@@ -2,15 +2,15 @@
   "cache_read_tokens": 963,
   "cache_write_tokens": 0,
   "input_tokens": 620,
-  "output_tokens": 40,
-  "request_id": "req_011ChaC6ZYCriB9FLwYERf1S",
+  "output_tokens": 58,
+  "request_id": "req_011ChahBCgLcUfN6L1jxycUt",
   "segments": [
     {
       "citations": [],
-      "text": "{\"picks\":[],\"can_answer\":false,\"missing\":\"The passages do not say what metal the fire altar is made of.\"}"
+      "text": "{\"picks\": [], \"can_answer\": false, \"missing\": \"पासेजों में फायर-अल्टर की धातु का कोई उल्लेख नहीं है।\"}"
     }
   ],
   "stop_reason": "end_turn",
-  "text": "{\"picks\":[],\"can_answer\":false,\"missing\":\"The passages do not say what metal the fire altar is made of.\"}",
+  "text": "{\"picks\": [], \"can_answer\": false, \"missing\": \"पासेजों में फायर-अल्टर की धातु का कोई उल्लेख नहीं है।\"}",
   "thinking_tokens": 0
 }

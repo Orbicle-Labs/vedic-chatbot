@@ -1,9 +1,9 @@
 {
-  "cache_read_tokens": 538,
-  "cache_write_tokens": 0,
+  "cache_read_tokens": 0,
+  "cache_write_tokens": 538,
   "input_tokens": 167,
   "output_tokens": 12,
-  "request_id": "req_011ChaCLw2QjUqDov1aaDkYW",
+  "request_id": "req_011Chah4pD4djzzvuseCTbgg",
   "segments": [
     {
       "citations": [],

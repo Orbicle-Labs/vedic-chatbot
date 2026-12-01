@@ -2,15 +2,15 @@
   "cache_read_tokens": 963,
   "cache_write_tokens": 0,
   "input_tokens": 704,
-  "output_tokens": 67,
-  "request_id": "req_011ChaCMhuthttojjrvkwCYW",
+  "output_tokens": 62,
+  "request_id": "req_011Chah5X2zDrPA8nqGe3U1x",
   "segments": [
     {
       "citations": [],
-      "text": "{\"picks\": [{\"n\": 1, \"label\": \"answers\"}, {\"n\": 2, \"label\": \"related\"}, {\"n\": 4, \"label\": \"related\"}], \"can_answer\": true, \"missing\": null}"
+      "text": "{\"picks\":[{\"n\":1,\"label\":\"answers\"},{\"n\":2,\"label\":\"related\"},{\"n\":4,\"label\":\"related\"}],\"can_answer\":true,\"missing\":null}"
     }
   ],
   "stop_reason": "end_turn",
-  "text": "{\"picks\": [{\"n\": 1, \"label\": \"answers\"}, {\"n\": 2, \"label\": \"related\"}, {\"n\": 4, \"label\": \"related\"}], \"can_answer\": true, \"missing\": null}",
+  "text": "{\"picks\":[{\"n\":1,\"label\":\"answers\"},{\"n\":2,\"label\":\"related\"},{\"n\":4,\"label\":\"related\"}],\"can_answer\":true,\"missing\":null}",
   "thinking_tokens": 0
 }

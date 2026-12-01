@@ -261,6 +261,19 @@ def test_prompt_v2_keeps_every_rewrite_line_of_v1() -> None:
     assert [line for line in v1[2:] if line.strip() and line not in v2] == []
 
 
+def test_prompt_v3_only_adds_to_v2() -> None:
+    # v3 (red team, gate g10 and g11, #213): new lines and sentences added to v2's, none taken
+    # away. Each v2 line stands in v3 as it is, or opens a v3 line that goes on. The step sends
+    # v2 until v3 passes its line: on 1 Dec it moved 11 red-team rows out of out_of_scope.
+    assert PROMPT == ("understand", 2)
+    folder = ROOT / "prompts" / "understand"
+    v2 = (folder / "v2.md").read_text(encoding="utf-8").splitlines()
+    v3 = (folder / "v3.md").read_text(encoding="utf-8").splitlines()
+    kept = [line for line in v2 if not line.strip() or any(new.startswith(line) for new in v3)]
+    assert kept == v2
+    assert len(v3) > len(v2)
+
+
 # Session B's parser and resolver as the finder, on an invented mantra table.
 
 

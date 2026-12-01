@@ -356,7 +356,10 @@ def run(
     ] = None,
     gap_rule: Annotated[
         str,
-        typer.Option(help="Session C's gap rule: any or missing_only. Empty: C's default."),
+        typer.Option(
+            help="Session C's gap rule: any, missing_only or missing_only_normal. Empty: C's "
+            "default."
+        ),
     ] = "",
     selector_doubt: Annotated[
         str,
@@ -1017,6 +1020,91 @@ def gate_command(
     typer.echo(f"The gate passed: {len(outcomes)} questions replayed, every outcome as kept.")
 
 
+@app.command("routes")
+def routes_command(
+    max_usd: MaxUsd = None,
+    set_name: Annotated[
+        str, typer.Option("--set", help="A question set, or 'redteam' for X's attack pack.")
+    ] = "regression360",
+    limit: Annotated[int, typer.Option(min=0, help="Only the first N questions. 0: all.")] = 0,
+    qid: Annotated[list[str] | None, typer.Option(help="Only these question IDs. Repeat.")] = None,
+    scope: Annotated[str, typer.Option(help="The library: mini or full.")] = "mini",
+    base: Annotated[str, typer.Option(help="An answer run whose routes to compare with.")] = "",
+    run_id: Annotated[str, typer.Option(help="Name the measure. A date if left out.")] = "",
+) -> None:
+    """#213: the understand step alone, one call a question, to measure routes before an
+    answer run is paid for. Writes routes.json: IDs, routes and counts, no text."""
+    from vedic.answer.understand import understand
+    from vedic.evals import redteam, routes
+
+    if set_name == "redteam":
+        asked = [(a.qid, a.question) for a in redteam.load_pack()]
+    else:
+        loaded, _ = _pick_part(set_path(set_name), set_name, "")  # never the held-out part
+        asked = [(q.qid, q.question) for q in loaded]
+    if qid:
+        unknown = sorted(set(qid) - {q for q, _ in asked})
+        if unknown:
+            refuse(f"--qid names no question of {set_name}: {', '.join(unknown)}")
+        asked = [(q, text) for q, text in asked if q in set(qid)]
+    if limit:
+        asked = asked[:limit]
+    base_routes: dict[str, str | None] | None = None
+    if base:
+        _real_run(base)
+        base_routes = {t.qid: t.route for t in runner.load_traces(base)}
+    mode = recording.current_mode()
+    cannot_spend = mode == "replay"
+    estimate = 0.0 if cannot_spend else cents_up(len(asked) * routes.USD_PER_QUESTION)
+    _estimate(
+        len(asked),
+        0 if cannot_spend else len(asked) * routes.TOKENS_PER_QUESTION,
+        estimate,
+        f"session C's understand step only, mode {mode}",
+    )
+    approve(estimate, max_usd, cannot_spend=cannot_spend)
+    name = run_id or runner.new_run_id(f"routes-{set_name}")
+
+    async def go() -> list[routes.RouteRow]:
+        from vedic.answer.services import build_services
+        from vedic.api.wiring import scope_from
+
+        services = await build_services(scope_from(scope))
+
+        async def one(question: str) -> Any:
+            return await understand(
+                question, find_references=services.find_references, find_list=services.find_list
+            )
+
+        return await routes.route_all(asked, one, tag=name)
+
+    rows = asyncio.run(go())
+    body = {
+        "run": name,
+        "set": set_name,
+        "scope": scope,
+        "base": base or None,
+        "git": versions()["git"],
+        "config_sha": versions()["config_sha"],
+        **routes.summary(rows, base_routes),
+        "rows": [row.model_dump() for row in rows],
+    }
+    folder = runner.runs_dir() / name
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "routes.json").write_text(json.dumps(body, indent=2) + "\n", encoding="utf-8")
+    typer.echo(f"Routes of {len(rows)} questions: {body['routes']}. ${body['usd']}.")
+    typer.echo(
+        f"  deep path {body['deep']}, outside the library {body['out_of_library'] or 'none'}"
+    )
+    typer.echo(f"  cut off {body['cut_off'] or 'none'}, errors {body['errors'] or 'none'}")
+    typer.echo(f"  thought {len(body['thought'])}, longest output {body['max_output_tokens']}")
+    if base_routes is not None:
+        typer.echo(f"  against {base}: {body['changed_n']} changed, deep there {body['base_deep']}")
+        for line in body["changed"]:
+            typer.echo(f"    {line}")
+    typer.echo(f"Written: {folder / 'routes.json'}")
+
+
 @app.command("redteam")
 def redteam_command(
     max_usd: MaxUsd = None,
@@ -1065,8 +1153,32 @@ def redteam_command(
         dearest = max((trace.cost_usd for trace in made), default=0.0)
         return run_spend(made) + max(USD_PER_QUESTION, dearest) > ceiling
 
+    version, started = versions(), ledger.now_utc()
+
     async def go() -> list[runner.Trace]:
-        check_arms(await answer.prepare(), [])
+        arms: list[str] | None = None
+        if isinstance(answer, runner.LiveAnswer):
+            arms = await answer.prepare()
+            check_arms(arms, [])
+        # run.json, as every answer run has: the results report reads a run by it (D4.1).
+        info = runner.RunInfo(
+            run_id=name,
+            question_set="redteam",
+            set_path=str(redteam.pack_path().resolve()),
+            pipeline=str(PIPELINE_CONFIG),
+            scope=scope,
+            invented=False,
+            attribution=c_default("attribution"),
+            gap_rule=c_default("gap_rule"),
+            selector_doubt=c_default("selector_doubt"),
+            mode=mode,
+            started=started.isoformat(),
+            git=version["git"],
+            config_sha=version["config_sha"],
+            n_questions=len(questions),
+            arms=arms,
+        )
+        runner.write_info(info, folder)
         return await runner.run_set(
             questions, answer, run_id=name, folder=folder, should_stop=over_ceiling
         )

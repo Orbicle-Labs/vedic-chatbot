@@ -15,7 +15,7 @@ from vedic.answer import understand as understand_step
 from vedic.answer.collect import DeepSettings
 from vedic.answer.deep import PartSentence, Written
 from vedic.answer.deep_check import CheckOut, VerdictOut
-from vedic.answer.pipeline import Event, GapRule, Services, answer_question
+from vedic.answer.pipeline import Event, GapRule, Services, _headings, answer_question
 from vedic.answer.planner import PlanOut, SubQuestionOut
 from vedic.answer.references import WorkNames, document_titles
 from vedic.answer.understand import UnderstandOut
@@ -25,6 +25,7 @@ from vedic.contracts.models import (
     Citation,
     Decision,
     Passage,
+    QuestionForms,
     Route,
     Selection,
     Sentence,
@@ -571,3 +572,89 @@ async def test_a_deep_answer_with_nothing_to_show_still_declines(
     )
     assert not [e for e in events if e.kind in ("part", "sentence")]
     assert events[-1].decision is Decision.DECLINED
+
+
+async def test_a_cut_off_plan_searches_the_question_itself_and_still_answers(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # #219: a plan call cut off while thinking failed the whole answer. Now the question
+    # itself is searched as one part, and the ended call is counted by stage.
+    env = temp_gateway(tmp_path, monkeypatch.setenv)
+    register_reply(
+        env.recordings,
+        role=understand_step.ROLE,
+        prompt=understand_step.PROMPT,
+        user=understand_step.user_message(QUESTION),
+        text=understood(),
+        schema=UnderstandOut,
+    )
+    register_reply(
+        env.recordings,
+        role=planner.ROLE,
+        prompt=planner.PROMPT,
+        user=planner.user_message(QUESTION, []),
+        text='{"sub_questions": [',
+        schema=PlanOut,
+        stop_reason="max_tokens",
+        output_tokens=700,
+    )
+    # The question finds mantra 2 and then mantra 1 (the fake retriever's second branch).
+    read = [LIBRARY[2], LIBRARY[0], LIBRARY[1]]
+    titles = document_titles(read, WORKS)
+    register_reply(
+        env.recordings,
+        role=deep_writer.ROLE,
+        prompt=deep_writer.PROMPT,
+        user=deep_writer.user_message(QUESTION, [QUESTION], "en", "Latn"),
+        documents=documents_for(read, titles),
+        segments=[
+            ("[[PART 1]]\n", []),
+            ("It calls the lamp a sign of care", [("rig/1/1/2#1", 0, 1)]),
+            (".", []),
+        ],
+    )
+    sentence = checked(
+        "It calls the lamp a sign of care.", LIBRARY[2], "The lamp is a sign of care."
+    )
+    register_reply(
+        env.recordings,
+        role=deep_check.ROLE,
+        prompt=deep_check.PROMPT,
+        user=deep_check.user_message([sentence], titles),
+        text=CheckOut(verdicts=[VerdictOut(n=1, verdict="supported")]).model_dump_json(),
+        schema=CheckOut,
+    )
+    events = await run(services())
+    done = events[-1]
+    assert done.decision is Decision.ANSWERED
+    assert [e.part.question for e in events if e.part is not None] == [QUESTION]
+    record = done.record
+    assert record is not None
+    assert record.deep_parts == 1
+    assert record.calls_ended == {"plan.Truncated": 1}
+    assert len(record.call_ids) == 4  # understand, the ended plan, write, check
+
+
+def test_a_part_that_is_the_question_itself_is_headed_with_the_words_the_user_typed() -> None:
+    # X on f5543f7: when the plan falls back to the question itself, a Devanagari reply would
+    # head its part with understand's rendering for search. It keeps the typed words instead.
+    typed = "कल्पित दीपक के बारे में भाष्य क्या सिखाते हैं?"
+    asked = Understanding(
+        route=Route.THEME,
+        user_language="hi",
+        user_script="Deva",
+        standalone_question=typed,
+        forms=QuestionForms(original=typed, devanagari="भाष्यों में कल्पित दीपक की शिक्षा क्या है?"),
+    )
+    planned = asked.model_copy(
+        update={
+            "route": Route.SPECIFIC,
+            "standalone_question": "Why is the invented lamp kept burning?",
+            "forms": QuestionForms(
+                original="Why is the invented lamp kept burning?",
+                devanagari="कल्पित दीपक क्यों जलता रहता है?",
+            ),
+        }
+    )
+    assert _headings((asked,), asked) == [typed]
+    assert _headings((planned, asked), asked) == ["कल्पित दीपक क्यों जलता रहता है?", typed]

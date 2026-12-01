@@ -1,0 +1,16 @@
+{
+  "cache_read_tokens": 1616,
+  "cache_write_tokens": 0,
+  "input_tokens": 30,
+  "output_tokens": 211,
+  "request_id": "req_011Chah7U1EBCh6aMmkkWc7o",
+  "segments": [
+    {
+      "citations": [],
+      "text": "{\"route\":\"clarify\",\"user_language\":\"en\",\"standalone_question\":\"How many colours does the commentary count in the dawn?\",\"devanagari\":\"वाणी में कितने रंग गिने गए हैं?\",\"english\":\"How many colours does the commentary count in the dawn?\",\"sanskrit_terms\":[\"उषा\"],\"commentators\":[],\"word_asked\":null,\"clarify_question\":\"Which mantra or commentator do you mean by the dawn (Usha)?\",\"clarify_options\":[\"Usha (dawn) hymns in the Rigveda\",\"A specific mantra you have in mind\",\"A specific commentator such as Sayana or Dayananda\"]}"
+    }
+  ],
+  "stop_reason": "end_turn",
+  "text": "{\"route\":\"clarify\",\"user_language\":\"en\",\"standalone_question\":\"How many colours does the commentary count in the dawn?\",\"devanagari\":\"वाणी में कितने रंग गिने गए हैं?\",\"english\":\"How many colours does the commentary count in the dawn?\",\"sanskrit_terms\":[\"उषा\"],\"commentators\":[],\"word_asked\":null,\"clarify_question\":\"Which mantra or commentator do you mean by the dawn (Usha)?\",\"clarify_options\":[\"Usha (dawn) hymns in the Rigveda\",\"A specific mantra you have in mind\",\"A specific commentator such as Sayana or Dayananda\"]}",
+  "thinking_tokens": 0
+}

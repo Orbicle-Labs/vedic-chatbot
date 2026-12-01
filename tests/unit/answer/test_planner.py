@@ -22,6 +22,7 @@ from vedic.answer.planner import (
     user_message,
 )
 from vedic.contracts.models import QuestionForms, Route, Understanding
+from vedic.llm.errors import CallEnded, Refused, SpendCapReached, Truncated
 from vedic.llm.gateway import claude_call
 from vedic.llm.testing import register_reply, temp_gateway
 
@@ -126,4 +127,40 @@ async def test_one_call_gives_the_plan_and_its_reply_for_the_audit_row(
         "What is invented patience?"
     ]
     assert planned.plan.topic_ids == ("t.virtue",)
-    assert planned.reply.call_id
+    assert planned.reply is not None and planned.reply.call_id
+    assert planned.ended is None
+
+
+@pytest.mark.parametrize(("stop_reason", "kind"), [("max_tokens", Truncated), ("refusal", Refused)])
+async def test_a_plan_call_cut_off_or_refused_searches_the_question_itself_and_is_recorded(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, stop_reason: str, kind: type[CallEnded]
+) -> None:
+    # #219: a plan call cut off while thinking failed the whole answer. Now the question
+    # itself is searched as one part, as with a plan that has no usable sub-question.
+    env = temp_gateway(tmp_path, monkeypatch.setenv)
+    register_reply(
+        env.recordings,
+        role=ROLE,
+        prompt=PROMPT,
+        user=user_message(QUESTION, TOPICS),
+        text='{"sub_questions": [{"english": "What is invented',
+        schema=PlanOut,
+        stop_reason=stop_reason,
+        output_tokens=700,
+    )
+    planned = await plan(THEME, shortlist=lambda u: TOPICS)
+    assert planned.plan.sub_questions == (THEME,)
+    assert planned.plan.topic_ids == ()
+    assert planned.reply is None
+    assert isinstance(planned.ended, kind)
+
+
+async def test_any_other_gateway_error_in_the_plan_still_fails_the_answer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def capped(*args: object, **kwargs: object) -> object:
+        raise SpendCapReached("the daily cap")
+
+    monkeypatch.setattr("vedic.answer.planner.complete_structured", capped)
+    with pytest.raises(SpendCapReached):
+        await plan(THEME)

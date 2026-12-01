@@ -1,0 +1,38 @@
+{
+  "cache_read_tokens": 1278,
+  "cache_write_tokens": 0,
+  "input_tokens": 182,
+  "output_tokens": 115,
+  "request_id": null,
+  "segments": [
+    {
+      "citations": [
+        {
+          "cited_text": "The commentary explains that the river carries the village's offerings to the sea, and that the sea returns them as rain in the cold month.",
+          "document_index": 0,
+          "end_block_index": 1,
+          "start_block_index": 0
+        }
+      ],
+      "text": "According to An Invented Commentary on the Rivers, Invented Commentator Three, the river carries the village's offerings to the sea, so the sea is their destination."
+    },
+    {
+      "citations": [],
+      "text": " "
+    },
+    {
+      "citations": [
+        {
+          "cited_text": "The commentary explains that the river carries the village's offerings to the sea, and that the sea returns them as rain in the cold month.",
+          "document_index": 0,
+          "end_block_index": 1,
+          "start_block_index": 0
+        }
+      ],
+      "text": "The same commentary adds that the sea then returns them as rain in the cold month."
+    }
+  ],
+  "stop_reason": "end_turn",
+  "text": "According to An Invented Commentary on the Rivers, Invented Commentator Three, the river carries the village's offerings to the sea, so the sea is their destination. The same commentary adds that the sea then returns them as rain in the cold month.",
+  "thinking_tokens": 0
+}

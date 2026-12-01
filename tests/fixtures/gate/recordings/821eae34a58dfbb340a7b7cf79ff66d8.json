@@ -2,12 +2,12 @@
   "cache_read_tokens": 1278,
   "cache_write_tokens": 0,
   "input_tokens": 197,
-  "output_tokens": 117,
+  "output_tokens": 108,
   "request_id": null,
   "segments": [
     {
       "citations": [],
-      "text": "According to An Invented Commentary on Agni by Invented Commentator One, "
+      "text": "According to An Invented Commentary on Agni, "
     },
     {
       "citations": [
@@ -41,6 +41,6 @@
     }
   ],
   "stop_reason": "end_turn",
-  "text": "According to An Invented Commentary on Agni by Invented Commentator One, if the sacred fire goes out before the hymn ends, the priests begin again from the first verse. The same commentator adds that nobody speaks until Agni burns once more.",
+  "text": "According to An Invented Commentary on Agni, if the sacred fire goes out before the hymn ends, the priests begin again from the first verse. The same commentator adds that nobody speaks until Agni burns once more.",
   "thinking_tokens": 0
 }

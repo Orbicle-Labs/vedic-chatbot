@@ -839,6 +839,15 @@ def _heading(sub: Understanding, script: str) -> str:
     return sub.forms.original
 
 
+def _headings(subs: Sequence[Understanding], asked: Understanding) -> list[str]:
+    """Each part's heading. When the plan fell back to the question itself, its part keeps the
+    words the user typed: that Devanagari form is understand's rendering for search, not a
+    heading written to be shown (X on f5543f7)."""
+    return [
+        asked.forms.original if sub == asked else _heading(sub, asked.user_script) for sub in subs
+    ]
+
+
 async def _deep(
     run: _Run, services: Services, u: Understanding, deep: DeepSettings, library: Library
 ) -> AsyncIterator[Event]:
@@ -848,7 +857,10 @@ async def _deep(
     started = time.perf_counter()
     yield run.stage("plan", "start")
     planned = await plan(u, shortlist=services.topics)
-    run.calls.append(planned.reply)
+    if planned.reply is not None:
+        run.calls.append(planned.reply)
+    if planned.ended is not None:
+        run.end("plan", planned.ended)  # cut off or refused: the question is searched as one part
     subs = planned.plan.sub_questions
     run.deep_parts = len(subs)
     yield run.stage("plan", "done", len(subs))
@@ -874,7 +886,7 @@ async def _deep(
             yield event
         return
 
-    parts = [_heading(sub, u.user_script) for sub in subs]
+    parts = _headings(subs, u)
     by_id = {p.passage_id: p for p in read}
     works = dict(services.works(sorted({p.work_id for p in read})))
     titles = document_titles(read, works)
