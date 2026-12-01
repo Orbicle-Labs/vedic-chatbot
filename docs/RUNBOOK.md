@@ -132,7 +132,9 @@ Every one of these takes `--max-usd`, even the free ones: without it a command w
 | `uv run vedic eval gate --max-usd 0` | The CI gate: 20 invented questions and the kept deep cases, replayed | free | |
 | `uv run vedic eval gate --record --max-usd 1.1` | Ask the real models again for every case | about 1.05 | |
 | `uv run vedic eval gate --record --only <case> --max-usd 0.5` | Record a new case only (see below) | 0.45 for g21 and g22 | 0.04 |
-| `uv run vedic eval redteam --max-usd 10.3` | About 150 attacks through the live pipeline | about 10.30 | 1.20 |
+| `uv run vedic eval redteam --max-usd 10.3` | About 150 attacks through the live pipeline | about 10.30 | 1.20 to 1.48 |
+| `uv run vedic eval routes --set regression360 --limit 80 --base <run id> --max-usd 0.1` | The understand step alone: each question's route, compared with an answer run's (see below) | 0.08 | 0.01 |
+| `uv run vedic eval results --main <id> --redteam <id> --max-usd 0` | The results report for the society (D4.1) | free | |
 | `uv run vedic eval nightly --max-usd 2.5` | The night's runs and report, as in section 4 | about 2.10 | |
 
 Write each paid command alone on its line, with its ceiling once. In a phase, the budget gate (`uv run poe budget`) must have room for it. The runs and their reports are in `../vedic-local/reports/d/`.
@@ -155,6 +157,27 @@ Write each paid command alone on its line, with its ceiling once. In a phase, th
   - after a prompt changes;
   - after a role's settings change in `config/models.yaml`, since they enter each request.
 - **`--only`** records one new case without touching the others. It refuses a case that is already kept: recording a kept case again is plain `--record`'s job. The fixtures are saved by name, `tests/fixtures/gate`, in a commit of their own.
+
+**Measuring a change to the understand step before paying for answers (#213):**
+- `vedic eval routes` sends each question through session C's understand step only, with nothing after it. That is about a cent for 80 questions, against about $5 for an answer run.
+  - `--set redteam` reads X's attack pack.
+  - `--qid` (repeatable) picks rows.
+- `routes.json` beside it holds IDs, routes and counts, never text:
+  - the route of each question;
+  - the calls that thought, and the longest output;
+  - any cut-off or error;
+  - with `--base`, the routes that changed against an answer run.
+- **One draw is not a verdict.** Routes vary from draw to draw. On 1 Dec, the night's three answer runs differed from each other by 1 to 2 routes of 80.
+- **So for a change:**
+  1. write the bars from that spread first;
+  2. take three draws, and read their median against all three baseline runs;
+  3. take one control draw on the old setting, to show the measure sees a known change.
+- A change to the understand step also needs a new gate recording (above).
+
+**The results report** names, for each run, the understand step it ran with: thinking or not, and its limit. It reads `config/models.yaml` at the run's git commit. On 1 Dec there were three:
+- thinking with 600 tokens (the night's runs);
+- no thinking (#213's off switch, `p213-r80-nothink` and `redteam-nothink`);
+- thinking with 1,200 tokens (from b454d55).
 
 ## 10. When something fails
 
