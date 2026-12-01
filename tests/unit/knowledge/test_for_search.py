@@ -1,0 +1,162 @@
+"""What search reads of the sets and cards (B2.1, B2.2): only checked rows, newest per item, in
+the scope. Invented rows only."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+from pydantic import ValidationError
+
+from vedic.knowledge import cards_run
+from vedic.knowledge.for_search import (
+    FIRST_TOPICS,
+    CardForSearch,
+    cards_for_search,
+    sets_for_search,
+)
+
+P1, P2, P3, P_OTHER = "a" * 20, "b" * 20, "c" * 20, "d" * 20
+PASSAGES = {P1: "rig/1/1/1", P2: "rig/1/1/1", P3: "rig/1/1/2"}  # P_OTHER is not searched
+
+
+def write_lines(path: Path, rows: list[dict[str, Any]]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), "utf-8")
+
+
+def a_set(set_id: str, key: str, passage_id: str, **checks: bool) -> dict[str, Any]:
+    return {
+        "set_id": set_id,
+        "key": key,
+        "passage_id": passage_id,
+        "mantra_id": PASSAGES.get(passage_id, "rig/9/9/9"),
+        "point": 1,
+        "answer": "नदी बहती है",
+        "question_hi": "नदी क्या करती है?",
+        "question_en": "What does the river do?",
+        "quote_ok": checks.get("quote_ok", True),
+        "quote_span": [0, 3],
+        "terms_ok": checks.get("terms_ok", True),
+        "terms_missing": [],
+        "search_ok": None,
+    }
+
+
+def test_sets_give_only_checked_sets_of_the_newest_key_in_the_scope(tmp_path: Path) -> None:
+    write_lines(
+        tmp_path / "sets.jsonl",
+        [
+            a_set("s1", "k1", P1),
+            a_set("s2", "k1", P1, quote_ok=False),
+            a_set("s3", "k1", P1, terms_ok=False),
+            a_set("s4", "old", P2),  # P2 was sent again under k2, which gave no set
+            a_set("s5", "k3", P3),
+            a_set("s6", "k4", P_OTHER),  # not a searched passage of the scope
+        ],
+    )
+    write_lines(
+        tmp_path / "done.jsonl",
+        [
+            {"key": "k1", "passage_id": P1, "job_id": "j1", "sets": 3},
+            {"key": "old", "passage_id": P2, "job_id": "j1", "sets": 1},
+            {"key": "k3", "passage_id": P3, "job_id": "j1", "sets": 1},
+            {"key": "k4", "passage_id": P_OTHER, "job_id": "j1", "sets": 1},
+            {"key": "k2", "passage_id": P2, "job_id": "j2", "sets": 0},
+        ],
+    )
+    found = list(sets_for_search("mini", root=tmp_path, passages=PASSAGES))
+    assert [(s.set_id, s.mantra_id, s.passage_id) for s in found] == [
+        ("s1", "rig/1/1/1", P1),
+        ("s5", "rig/1/1/2", P3),
+    ]
+    assert found[0].question_en == "What does the river do?"
+    with pytest.raises(ValidationError):
+        found[0].question_hi = "?"  # type: ignore[misc]
+
+
+def a_card(card_id: str, mantra_id: str, **extra: Any) -> dict[str, Any]:
+    point = {"point_hi": "जल", "point_en": "Water", "quote": "नदी", "quote_span": [0, 3]}
+    return {
+        "card_id": card_id,
+        "mantra_id": mantra_id,
+        "gist_hi": "जल और वन",
+        "gist_en": "Water and forest",
+        "points": [
+            {**point, "passage_id": P1, "quote_ok": True},
+            {**point, "passage_id": P2, "quote_ok": False},  # a near miss: left out
+            {**point, "passage_id": None, "quote_ok": False},  # out of range: left out
+            {**point, "passage_id": P_OTHER, "quote_ok": True},  # no longer searched
+            {**point, "passage_id": P3, "quote_ok": True},  # another mantra's passage
+        ],
+        "key_terms": ["जल", "वन"],
+        "topics": ["t001"],
+        "topics_unknown": ["t2", "t999"],
+        "points_ok": False,
+        "topics_ok": False,
+        **extra,
+    }
+
+
+@pytest.fixture
+def topic_lists(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    asked: list[str] = []
+    lists = {
+        FIRST_TOPICS: [("t001", "Water", "जल"), ("t002", "Forest", "वन")],
+        "v-next": [("t001", "Rivers", "नदियाँ")],
+    }
+
+    def load(version: str) -> list[tuple[str, str, str]]:
+        asked.append(version)
+        return lists[version]
+
+    monkeypatch.setattr(cards_run, "load_topics", load)
+    return asked
+
+
+def test_cards_give_the_newest_card_with_exact_points_and_named_topics(
+    tmp_path: Path, topic_lists: list[str]
+) -> None:
+    write_lines(
+        tmp_path / "cards.jsonl",
+        [
+            a_card("c-old", "rig/1/1/1"),  # stored before a card named its topic list
+            a_card("c-new", "rig/1/1/1", topics_version="v-next"),
+            a_card("c2", "rig/1/1/2"),
+            a_card("c3", "rig/9/9/9"),  # not in the scope
+        ],
+    )
+    write_lines(
+        tmp_path / "done.jsonl",
+        [
+            {"key": "c-old", "mantra_id": "rig/1/1/1", "job_id": "j1"},
+            {"key": "c2", "mantra_id": "rig/1/1/2", "job_id": "j1"},
+            {"key": "c3", "mantra_id": "rig/9/9/9", "job_id": "j1"},
+            {"key": "c-new", "mantra_id": "rig/1/1/1", "job_id": "j2"},
+        ],
+    )
+    found = {c.mantra_id: c for c in cards_for_search("mini", root=tmp_path, passages=PASSAGES)}
+    assert sorted(found) == ["rig/1/1/1", "rig/1/1/2"]
+    new, old_list = found["rig/1/1/1"], found["rig/1/1/2"]
+    assert new.card_id == "c-new" and new.key_terms == ("जल", "वन")
+    # only the exact point whose passage is this mantra's and still searched
+    assert [(p.passage_id, p.point_en) for p in new.exact_points] == [(P1, "Water")]
+    assert [p.passage_id for p in old_list.exact_points] == [P3]
+    # topics named from the card's own list; a short ID is mended, an unknown one dropped
+    assert [(t.topic_id, t.label_en) for t in new.listed_topics] == [("t001", "Rivers")]
+    assert [(t.topic_id, t.label_en, t.label_hi) for t in old_list.listed_topics] == [
+        ("t001", "Water", "जल"),
+        ("t002", "Forest", "वन"),
+    ]
+    assert sorted(topic_lists) == sorted([FIRST_TOPICS, "v-next"])  # each list is read once
+    assert isinstance(new, CardForSearch)
+
+
+def test_a_missing_file_fails_loudly(tmp_path: Path) -> None:
+    with pytest.raises(FileNotFoundError, match=r"done\.jsonl"):
+        list(sets_for_search("mini", root=tmp_path, passages=PASSAGES))
+    write_lines(tmp_path / "done.jsonl", [])
+    with pytest.raises(FileNotFoundError, match=r"cards\.jsonl"):
+        list(cards_for_search("mini", root=tmp_path, passages=PASSAGES))

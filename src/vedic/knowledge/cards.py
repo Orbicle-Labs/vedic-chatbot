@@ -127,10 +127,16 @@ def topic_id(written: str) -> str:
 
 
 def card_row(
-    mantra: MantraForCard, key: str, output: CardOutput, topic_ids: frozenset[str]
+    mantra: MantraForCard,
+    key: str,
+    output: CardOutput,
+    topic_ids: frozenset[str],
+    *,
+    topics_version: str,
 ) -> dict[str, Any]:
     """The stored card: the model's text, each point with its passage ID and quote check, and
-    the topics split into those in the list and those not."""
+    the topics split into those in the list and those not, with the list's version, so that
+    search can name the topics (`vedic.knowledge.for_search`)."""
     points = []
     for point in output.points:
         passage = (
@@ -161,6 +167,7 @@ def card_row(
         "key_terms": output.key_terms,
         "topics": known,
         "topics_unknown": unknown,
+        "topics_version": topics_version,
         "points_ok": all(p["quote_ok"] for p in points) and bool(points),
         "topics_ok": not unknown,
     }

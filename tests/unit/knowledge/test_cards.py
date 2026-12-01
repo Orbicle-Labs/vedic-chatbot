@@ -75,7 +75,7 @@ def test_a_card_maps_passage_numbers_to_ids_and_checks_each_quote() -> None:
         key_terms=["जल"],
         topics=["t001", "t999", "t001"],
     )
-    row = card_row(MANTRA, "key", output, frozenset({"t001", "t002"}))
+    row = card_row(MANTRA, "key", output, frozenset({"t001", "t002"}), topics_version="tv")
     assert [p["passage_id"] for p in row["points"]] == ["a" * 20, "b" * 20, None]
     assert [p["quote_ok"] for p in row["points"]] == [True, False, False]
     assert row["topics"] == ["t001"] and row["topics_unknown"] == ["t999"]
@@ -97,7 +97,7 @@ def test_a_good_card_passes_both_checks() -> None:
         key_terms=[],
         topics=["t001"],
     )
-    row = card_row(MANTRA, "key", output, frozenset({"t001"}))
+    row = card_row(MANTRA, "key", output, frozenset({"t001"}), topics_version="tv")
     assert row["points_ok"] and row["topics_ok"]
 
 
@@ -125,7 +125,7 @@ def test_a_card_with_short_topic_ids_passes_and_counts_each_topic_once() -> None
         key_terms=[],
         topics=["t1", "t001", "t2", "t12"],
     )
-    row = card_row(MANTRA, "key", output, frozenset({"t001", "t002"}))
+    row = card_row(MANTRA, "key", output, frozenset({"t001", "t002"}), topics_version="tv")
     assert row["topics"] == ["t001", "t002"] and row["topics_unknown"] == ["t012"]
     assert row["topics_ok"] is False  # t012 is not in this list, short or not
 
