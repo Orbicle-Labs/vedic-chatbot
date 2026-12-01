@@ -714,6 +714,16 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - d335743: the runbook's section 9 says a run name is used once, for all three commands.
 - 2 Dec, **#248 read** (7323879129). The Data laptop's d4eefc6 widens only B's data test, so D has nothing to apply. `to-d` is off.
 - 2 Dec, **#249 (landing 47) cross-checked, OK, read to c62b5d9** (7328789557). C's, L's and X's commits are phase logs only.
+  - Merged as 5f0c700 at 04:36 IST.
+- 2 Dec, **the bus cleared of D's old items.**
+  - Closed 17 MERGED notices from the Data laptop (#23 to #234), each merge an ancestor of `origin/answer`.
+  - Closed the finished requests #97, #101, #121 and #124.
+  - Took `to-d` off #109 and left it open, because A's and B's tasks are parked on it.
+  - Kept `to-d` on #222 (with the lead) and on #229 (the five-group phone fix, then my strict xfail).
+- 2 Dec, **#140 answered at last (7329107048).** A's question from 30 Nov, 07:14 UTC had no answer: A2.4 was parked on it. The answer is read from the pilot's `cards.jsonl`, with no paid call.
+  - **10 failing points of 1,447, one per card.** Each names the right passage of its own mantra, and none is out of range. Each quote is a near miss: 5 of 6 to 14 of 19 words stand in a row in the named passage, and fewer in any other passage. No prompt change is needed: `exact_points` drops them.
+  - **The 5 unknown topics are real IDs without the leading zero:** `t66` for `t066`, and `t34`, `t18`, `t87` and `t80` the same way. If A pads them in `card_row`'s check, 190 of 200 pass both checks, with nothing paid again.
+  - Passed back with `to-a`.
 
 ### Decided without the lead
 
