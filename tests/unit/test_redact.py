@@ -30,7 +30,8 @@ def test_an_email_address_becomes_the_marker(typed: str, expected: str) -> None:
         "022-1234-5678",
         "98765-43210",
         "९८७६५ ४३२१०",  # Devanagari digits
-        "2345 6789",  # 8 digits, a group of 4
+        "०९८७६ ५४३२१",  # a Devanagari leading zero
+        "022 2345 6789",  # a leading 0 with 11 digits
     ],
 )
 @pytest.mark.parametrize(
@@ -62,6 +63,14 @@ def test_a_phone_number_becomes_the_marker(phone: str, frame: str) -> None:
         "RV 10.90.1-16, verses 1 to 16",
         "a 7-digit run 1234567 stays",
         "What do the Vedas say about fire?",
+        # D on #230: ranges of 4-digit verse numbers, a year range and a date stay whole.
+        "Samaveda 1107-1110 ka arth",
+        "सामवेद ११०७-१११० का अर्थ",
+        "SV 1107 1108 1109",
+        "Was the Rigveda composed 1500-1200 BCE?",
+        "between the years 1500 1200",
+        "asked on 01-12-2026",
+        "a bare local 2345 6789 is left, the price of the rule",
     ],
 )
 def test_a_reference_or_a_plain_question_comes_back_exactly_as_typed(question: str) -> None:

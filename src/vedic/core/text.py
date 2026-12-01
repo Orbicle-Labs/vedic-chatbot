@@ -54,13 +54,19 @@ _PHONE = re.compile(
 
 
 def _phone(match: re.Match[str]) -> str:
-    """A phone has 8 or more digits in all and one group of 4 or more, so a list of verse
-    numbers such as "11 12 13 14" is left alone."""
-    groups = match.group().lstrip("+").replace("-", " ").split(" ")
+    """A phone has 8 or more digits in all, and one of: a group of 5 or more, a leading "+",
+    or a leading 0 with 10 or more digits (D on #230). So a Samaveda range such as
+    "1107-1110", verse numbers such as "1107 1108 1109", a year range or a date stay whole.
+    A bare local number such as "2345 6789" is missed; that is the price."""
+    text = match.group()
+    groups = text.lstrip("+").replace("-", " ").split(" ")
     digits = sum(len(group) for group in groups)
-    if digits >= MIN_PHONE_DIGITS and max(len(group) for group in groups) >= 4:
+    if digits < MIN_PHONE_DIGITS:
+        return text
+    trunk = groups[0][0] in ("0", "०") and digits >= 10  # ASCII or Devanagari zero
+    if text.startswith("+") or max(len(group) for group in groups) >= 5 or trunk:
         return PHONE_MARK
-    return match.group()
+    return text
 
 
 def redact_contacts(text: str) -> str:
