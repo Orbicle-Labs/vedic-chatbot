@@ -112,7 +112,10 @@ class Services:
     attribution: Attribution = "check"
     # C4.2: when the writer may report a gap. any: as measured (v2). missing_only: only when
     # a part the question asks for is covered by no document (the judge found the writer
-    # reports gaps in answers that are complete). Off by default until measured.
+    # reports gaps in answers that are complete), on both paths. missing_only_normal: the same
+    # on the normal path only, the deep path as in any. #180 measured missing_only: fewer gaps
+    # reported for nothing on both paths, but the deep path's answers covered less, so any
+    # stays the default and missing_only_normal is measured next.
     gap_rule: GapRule = "any"
     # C4.2: what a selector's "cannot answer" does when it still kept passages it labelled as
     # answering. decline: the whole question is declined, as measured. write: the writer
@@ -146,7 +149,9 @@ class Part(BaseModel):
 # The service's operating modes (ARCHITECTURE 11 and 13), as in config/app.yaml.
 Mode = Literal["normal", "approved_only", "passages_only", "off"]
 Attribution = Literal["off", "check", "name_and_check"]
-GapRule = Literal["any", "missing_only"]
+GapRule = Literal["any", "missing_only", "missing_only_normal"]
+STRICT_GAP_NORMAL: frozenset[GapRule] = frozenset({"missing_only", "missing_only_normal"})
+STRICT_GAP_DEEP: frozenset[GapRule] = frozenset({"missing_only"})
 SelectorDoubt = Literal["decline", "write"]
 PASSAGES_SHOWN = 8  # passages_only: as many as the selector would keep
 
@@ -580,10 +585,11 @@ async def _answer(
         return
     find_references = _once(services.find_references)
     find_list = _once(services.find_list)
-    if mode == "normal" and not earlier:
+    if mode == "normal" and not earlier and not detailed:
         # D-64: only the normal mode calls a model in the understand step. In the other modes
         # code routes alone, and the exact match after it reads the same language. A follow-up
-        # is never matched by its words, which lean on earlier turns.
+        # is never matched by its words, which lean on earlier turns. A press of the detailed
+        # button is never matched either: see the approved step below.
         async for event in _early_exact(run, services, find_references, find_list):
             yield event
         if run.approved_by is not None:
@@ -629,8 +635,12 @@ async def _answer(
         yield run.done(Decision.ANSWERED, references=references, text=text)
         return
 
-    if services.approved is not None:
+    if services.approved is not None and not detailed:
         # An answer the committee approved for the same question is served as it was approved.
+        # Not for a press of the detailed button: the page offers it only under an answered or
+        # partial plain answer, so the plain run just looked and found no approved answer. A
+        # second look would pay for a match and could serve a flat answer instead of the deep
+        # one (C on #211).
         yield run.stage("approved", "start")
         # The exact match reads the question as typed, so it is skipped for a follow-up: its
         # words lean on earlier turns, and the same words could mean another question. It is
@@ -753,7 +763,9 @@ async def _answer(
         return out
 
     naming = services.attribution == "name_and_check"
-    writer_prompt = write_prompt_for(naming=naming, strict_gap=services.gap_rule == "missing_only")
+    writer_prompt = write_prompt_for(
+        naming=naming, strict_gap=services.gap_rule in STRICT_GAP_NORMAL
+    )
     yield run.stage("write", "start")
     try:
         try:
@@ -870,7 +882,7 @@ async def _deep(
     yield run.stage("write", "start")
     deep_prompt = deep_prompt_for(
         naming=services.attribution == "name_and_check",
-        strict_gap=services.gap_rule == "missing_only",
+        strict_gap=services.gap_rule in STRICT_GAP_DEEP,
     )
     written = await write_parts(
         u.standalone_question,

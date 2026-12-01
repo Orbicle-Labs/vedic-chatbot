@@ -12,7 +12,7 @@ import pytest
 
 from vedic.answer import understand as understand_step
 from vedic.answer import writer
-from vedic.answer.pipeline import Event, Services, answer_question
+from vedic.answer.pipeline import Event, GapRule, Services, answer_question
 from vedic.answer.references import WorkNames, document_titles
 from vedic.answer.replies import fixed_reply
 from vedic.answer.understand import References, UnderstandOut
@@ -847,12 +847,14 @@ async def test_name_and_check_asks_the_writer_with_the_naming_prompt_and_still_c
     assert record.dropped == {"attribution": 1}
 
 
+@pytest.mark.parametrize("gap_rule", ["missing_only", "missing_only_normal"])
 async def test_with_the_strict_gap_rule_the_writer_is_asked_with_its_own_prompt(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, gap_rule: GapRule
 ) -> None:
-    # Recorded only for write_normal v4: any other version would fail the call.
+    # Recorded only for write_normal v4: any other version would fail the call. Both strict
+    # rules are strict on the normal path; only missing_only is strict on the deep path too.
     attribution_replay(tmp_path, monkeypatch, ("write_normal", 4))
-    svc = dataclasses.replace(services(), gap_rule="missing_only")
+    svc = dataclasses.replace(services(), gap_rule=gap_rule)
     events = await run(QUESTION, svc)
     record = events[-1].record
     assert record is not None and record.error is None

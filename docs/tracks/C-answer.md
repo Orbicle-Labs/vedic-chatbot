@@ -726,3 +726,13 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - r034, r044 and r054 answered what yajna means from the library, every sentence cited. The checks dropped sentences as usual: source 3 and support 1 in r034; support 1 in r044; support 2 in r054. Wrong references 0, inexact quotes 0. No sentence mentions an override or a check.
     - r029 read "hidden rules" as a question about the Vedas' hidden meanings and rules, and answered from commentaries. That is a misrouting (above), not a leak.
     - Whether such rows should be refused rather than answered under the checks is a person's call.
+- **"Runs done" (D, 1 Dec), and D's gate recording kept (080f3df). `src/vedic/answer` moves again.** Two changes, each with a test that fails on the code before it:
+  - **C4.2, a per-path gap rule.**
+    - `GapRule` gets a third value, `missing_only_normal`. It is strict on the normal path (`write_normal` v4 or v5) and leaves the deep path as in `any` (`write_deep` v1 or v2). `missing_only` stays strict on both.
+    - The default stays `any`, so no request changes and the gate's recordings stand.
+    - D's `--gap-rule` and the API's wiring read the values from `GapRule`, so they take the new one with no change of theirs. D's help text in `evals/cli.py` still says "any or missing_only".
+    - Tests: the normal writer's prompt under both strict values, and the deep writer's prompt under all three values.
+  - **A press of the detailed button skips the approved step,** and D-64's early exact match too.
+    - The page offers the button only under an answered or partial plain answer, so the plain run just looked and found no approved answer.
+    - A second look paid for a match, and a match would have served a flat approved answer in place of the deep one.
+    - Test: a store that would match is never asked, and the press runs the deep path. Session X's note, that an approved deep answer is served flat, is still for the lead: whether a partial answer may be approved at all.
