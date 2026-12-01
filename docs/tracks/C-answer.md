@@ -1014,3 +1014,9 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - An invented Hindi passage of 3 blocks, each holding one private-use character. The live writer with the service's prompt, call `3597287df82f4132`, $0.00495.
     - Both citations (blocks 0:1 with U+F185, 1:2 with U+F11E) came back identical to the blocks, characters unchanged, and both pass `_exact`.
     - So rule 6 does not drop such a quote. What the page shows for the characters stays with the lead and the society.
+- **#240 (landing 44) cross-checked, read to dcc0c0f** (7311738454): OK, with one fix asked in D's runbook section 6 (9308446).
+  - **Right:** where D-67 runs. The intake does the question, earlier turns and the report note; `answer_question` does them again; the routes command in section 9.
+  - **Not right:** the rule after #230 is not stated, and two sentences say more than the code does.
+    - "A phone becomes `[phone]`": a local number in two groups of four stays whole, and a five-group phone keeps its last groups.
+    - "Ranges are left": a five-digit serial range is caught.
+    - Both are D's strict expected failures. Wording for two lines is on the PR.
