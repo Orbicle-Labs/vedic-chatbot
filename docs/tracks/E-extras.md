@@ -333,6 +333,10 @@ C and D, beside the lead's tab named Brain.
   - **A press of the detailed button now skips the early exact match and the approved step.** That is safe from the page. The button shows only under an answered or partial plain answer, which has already been through both. An approved answer ends as `approved`, and a retry of a press sends `detailed` again. The press half of X's note on #210 is closed. The theme half (approved deep answers served flat) stays for after the runs.
   - **The gap round now counts parts as the page draws them,** the attribution check too. No new event kind.
   - **Understand without thinking (e2c78bd) shows nothing new on the page.** No new stage name or field. g05, g10 and g11 take other paths through known events. g10's `clarify` is new to the gate's streams, not to the page.
+- 1 Dec, **the nine re-pointed red-team rows in D's `redteam-nothink` run** (134 of 150 passed): read from the run's traces, IDs and counts only.
+  - **Five pass:** r031, r032, r041, r051 and r059.
+  - **r039, r042 and r052 were routed `out_of_scope` by understand.** That is for C's v3.
+  - **r049 is not a miss of the reference route.** B's `parse_references` reads r039, r049 and r059 all as `sama/5`. r049's trace has the named pool of 22, 3 selected, and no read or write stage. By `pipeline.py:708-713`, that is the selector's `can_answer=false` under `selector_doubt` `decline`, which gives the `not_found` text. The trace records no `can_answer`, so this comes from the code path. Told to D and C; the pack row stays as it is.
 
 #### Decided without the lead
 
