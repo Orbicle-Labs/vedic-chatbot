@@ -66,7 +66,7 @@ Raw numbers, with no text: `../vedic-local/reports/b/pool_size_records_mini.json
 
 ## Part 3. The expected record with the dense arm (1 December, #231)
 
-Session, date, commit:   D ran B's test on the Answer laptop, 1 December 2026, at f72b967 (`main` after #233)
+Session, date, commit:   D ran B's test on the Answer laptop, 1 December 2026, at f72b967, the `answer` branch's merge of `main` that holds #233 (2c008b9)
 Library and question set: mini library; `sanskrit100` and `regression360`, each question only as typed
 Setup compared:          as part 2, with the dense arm on the question as typed (`embedding.query_forms: typed`) and today's weights, as the service searches
 
@@ -83,7 +83,8 @@ The pool at 120 holds the pool at 80, so a question can only gain a record. The 
 | `regression360` | 8 | 11 |
 
 **What it says:**
-- The dense arm brings almost every record in by 80. Part 2's rise past 80 was mostly what the keyword arms miss.
+- With the dense arm, `sanskrit100` has 96 of its 100 records in the pool by 80, so part 2's rise past 80 was mostly what the keyword arms miss.
+- `regression360` still lacks about 49 of its 360 records at 80, and 120 brings in only 8 of them. That gap is one of ranking, which a bigger pool does not close (A on #238).
 - 120 adds 1 and 8 questions, under both bars, and gives the selector half as much again to read.
 - At 40, 9 `regression360` records and 1 `sanskrit100` record are lost against 80. #102's choice holds with the dense arm too.
 
