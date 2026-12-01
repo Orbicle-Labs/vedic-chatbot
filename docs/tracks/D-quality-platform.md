@@ -723,7 +723,11 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
 - 2 Dec, **#140 answered at last (7329107048).** A's question from 30 Nov, 07:14 UTC had no answer: A2.4 was parked on it. The answer is read from the pilot's `cards.jsonl`, with no paid call.
   - **10 failing points of 1,447, one per card.** Each names the right passage of its own mantra, and none is out of range. Each quote is a near miss: 5 of 6 to 14 of 19 words stand in a row in the named passage, and fewer in any other passage. No prompt change is needed: `exact_points` drops them.
   - **The 5 unknown topics are real IDs without the leading zero:** `t66` for `t066`, and `t34`, `t18`, `t87` and `t80` the same way. If A pads them in `card_row`'s check, 190 of 200 pass both checks, with nothing paid again.
-  - Passed back with `to-a`.
+  - Passed back with `to-a`. A had already added `topic_id` and `listed_topics` in #251, and confirmed 190 of 200 on #139.
+- 2 Dec, **#252 read** (7329778640). The Data laptop's 69b2779 adds the card and set-question search arms, all off. It comes with landing 48's sync.
+  - B's `vedic embed cards` and `vedic embed questions` take `--max-usd` and go through the gateway.
+  - On the lead's yes on #139, I run A's cards for mini first. Then the cards embed (estimate, pilot, rest), the load and `card-keywords`. The questions embed waits for #38.
+  - B's note for #168: the filter also covers card documents and set questions before indexing, as D2.4 says. It stays with the lead.
 
 ### Decided without the lead
 
