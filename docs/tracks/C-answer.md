@@ -761,3 +761,14 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - **What stays open, outside the done line:**
     - **Nothing is shown before the end.** A deep answer's first sentence comes with its last, about 23 s. Whether each part is checked and shown as it is written is with the lead.
     - **40 s is not a hard stop.** Only the gap round reads the clock, and it runs only before half the limit. A round took 23.1 s after a first round of about 17 s. So a fast first round with an empty part could end near 43 s. It happened in none of the 61.
+- **Gate g11 under `no_thinking` read for landing 39** (D's 26dc04b; invented questions, replayed at no cost).
+  - **The cause is v2 and the new wording, not the missing thinking.**
+    - On main, with thinking allowed, none of the 18 understand recordings thought, and g11's old wording went `specific` with 0 thinking tokens.
+    - The off switch changes the request, so every understand reply is a fresh draw. g10 took four routes in four passes.
+  - **Kept as a named miss: acceptable.** The gate guards the code, and the row is named in `gate.py`. One thing is lost: g11 was the only row citing mantra `rig/90/3/2`. The river work stays covered by g09 and g12, and the reference is built by the same code.
+  - **v3 gets one more line, still not wired:** a question about rites, offerings, priests, hymns, gods, or fire, water and dawn is about the Vedas even with no Vedic word, and when unsure between specific and out_of_scope the step chooses specific, since code declines when the library has no answer. The red team's before and after numbers, and the gate's next recording, measure it.
+- **C4.2, the misses that repeat in all three judged runs** (D's misses command on `p174-r80-v2` and `p180-r80-missing`, at no cost; IDs only):
+  - **At B's stages:** search q1005, q1016, q1050 and q1055; selector q1032 and q1077.
+  - **At C's stages:** q1021 (support check, and the writer names a gap each time), q1023 (code route, for a person), q1024 (decline rule) and q1048 (deep path: the expected record was never read).
+  - **q1024 is a selector-doubt decline each time:** the selector keeps the expected record and says `can_answer` false, so no writer runs. Such declines are 6, 4 and 2 of 80, every one judged wrong, since the set holds only answerable questions. `selector_doubt` stays `decline` until a set of questions the library cannot answer exists (#61).
+  - The run files keep only the shown sentences, so the support check's drops in q1021 cannot be read from them.
