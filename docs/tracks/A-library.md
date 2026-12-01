@@ -259,7 +259,7 @@ named B.
 - **#224, D-59 (1 Dec):** the lead's file for the society finds no numbering offset, and one column order explains 659 of the 663. A checked its point 3 on the full library, read only:
   - with each name's home column counted outside Atharvaveda kands 14 to 19, the rule flags 724, with nothing outside the block;
   - 52 rows of the block stay unflagged, and a third sign would flag 162 rows outside it, so A does not add one.
-  - Choices for the lead on #224: D-59 as it is (663), homes counted outside the block (724), or the whole block by reference (775). A changes nothing until the lead decides.
+  - Choices for the lead on #224: D-59 as it is (663), homes counted outside the block (724), or the whole block by reference (775, and 776 with 19/71/1, which L advises keeping out until the society answers). The choice is before the lead in L's tab; L writes the answer on #224. A changes nothing until then.
 
 ### Decided without the lead
 
