@@ -383,6 +383,10 @@ C and D, beside the lead's tab named Brain.
   - One harmless point for D: in `redteam` the name check comes after `approve()`.
   - B's private-use test from #243 is a data test with counts only.
   - r145 of X's pack is with the lead on #222, and the row stays.
+- 2 Dec, **#249 (landing 47), read up to c62b5d9:** OK to merge, and nothing reaches the page (comment 7328791284).
+  - D's 446abcd closes X's and C's point from #245: `redteam` refuses a taken run name before the yes. The test asks without `--max-usd`.
+  - The runbook line (d335743) says the same for all three commands.
+  - The sync's b31df86 widens B's private-use data test to the pada and accented texts. Counts only.
 
 #### Decided without the lead
 
