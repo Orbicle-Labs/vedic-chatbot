@@ -14,7 +14,9 @@ from vedic.knowledge.cards import (
     estimate,
     exact_points,
     item_key,
+    listed_topics,
     shared_text,
+    topic_id,
     topic_lines,
     user_message,
 )
@@ -97,6 +99,40 @@ def test_a_good_card_passes_both_checks() -> None:
     )
     row = card_row(MANTRA, "key", output, frozenset({"t001"}))
     assert row["points_ok"] and row["topics_ok"]
+
+
+def test_a_topic_id_without_its_leading_zeros_is_read_as_the_list_writes_it() -> None:
+    assert [topic_id(t) for t in ("t66", "t6", "t066", "t392")] == ["t066", "t006", "t066", "t392"]
+    # only the short form is mended; anything else stays as written, so it stays unknown
+    assert [topic_id(t) for t in ("t0066", "T066", "t66a", "66", " t66")] == [
+        "t0066",
+        "T066",
+        "t66a",
+        "66",
+        " t66",
+    ]
+
+
+def test_a_card_with_short_topic_ids_passes_and_counts_each_topic_once() -> None:
+    output = CardOutput(
+        gist_hi="जल",
+        gist_en="Water",
+        points=[
+            CardPoint(
+                point_hi="जल", point_en="Water", passage=2, quote="The river gives life to all."
+            )
+        ],
+        key_terms=[],
+        topics=["t1", "t001", "t2", "t12"],
+    )
+    row = card_row(MANTRA, "key", output, frozenset({"t001", "t002"}))
+    assert row["topics"] == ["t001", "t002"] and row["topics_unknown"] == ["t012"]
+    assert row["topics_ok"] is False  # t012 is not in this list, short or not
+
+
+def test_a_card_stored_before_the_mend_gives_search_its_listed_topics() -> None:
+    stored = {"topics": ["t001"], "topics_unknown": ["t2", "t999"], "topics_ok": False}
+    assert listed_topics(stored, frozenset({"t001", "t002"})) == ["t001", "t002"]
 
 
 PRICES = {

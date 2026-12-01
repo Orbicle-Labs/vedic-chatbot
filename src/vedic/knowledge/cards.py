@@ -16,6 +16,7 @@ its own block, and cached with the prompt file. Each item's own text starts with
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any
@@ -36,6 +37,9 @@ OUT_TOKENS = 1_500  # a card, with room for thinking; to be measured by the pilo
 # hits are best effort, 30 to 98 % by the provider's batch page (D on #121). The pilot of 200
 # cards read it in 199 requests (D on #140); the estimate takes a little less, to err high.
 CACHE_HIT = 0.90
+# A topic ID with its leading zeros dropped, such as t66 for t066 (5 of the pilot's cards, D on
+# #140). The list writes every ID with three digits (`vedic.knowledge.topics`).
+_SHORT_TOPIC = re.compile(r"t(\d{1,2})")
 
 
 class CardPoint(BaseModel):
@@ -115,6 +119,13 @@ def user_message(mantra: MantraForCard) -> str:
     return "\n\n".join(parts)
 
 
+def topic_id(written: str) -> str:
+    """A topic ID as the list writes it: a short one such as t66 becomes t066. Anything else
+    stays as the model wrote it, so an ID not in the list is still found unknown."""
+    short = _SHORT_TOPIC.fullmatch(written)
+    return f"t{int(short.group(1)):03d}" if short else written
+
+
 def card_row(
     mantra: MantraForCard, key: str, output: CardOutput, topic_ids: frozenset[str]
 ) -> dict[str, Any]:
@@ -138,8 +149,9 @@ def card_row(
                 "quote_span": list(span) if span else None,
             }
         )
-    known = [t for t in dict.fromkeys(output.topics) if t in topic_ids]
-    unknown = [t for t in dict.fromkeys(output.topics) if t not in topic_ids]
+    topics = list(dict.fromkeys(topic_id(t) for t in output.topics))
+    known = [t for t in topics if t in topic_ids]
+    unknown = [t for t in topics if t not in topic_ids]
     return {
         "card_id": key,
         "mantra_id": mantra.mantra_id,
@@ -157,8 +169,16 @@ def card_row(
 def exact_points(row: dict[str, Any]) -> list[dict[str, Any]]:
     """The points of a stored card that search may use: each with its passage and its quote
     found word for word there (rule 6, A2.4's "done when"). A failing point stays in the file
-    for the record and is left out here. The card's `topics` hold only topics in the list."""
+    for the record and is left out here."""
     return [point for point in row["points"] if point["quote_ok"] and point["passage_id"]]
+
+
+def listed_topics(row: dict[str, Any], topic_ids: frozenset[str]) -> list[str]:
+    """The topics of a stored card that search may use: those in the list (A2.4's "done when").
+    A card stored before `topic_id` (the pilot's, #140) may hold a short ID among its unknown
+    topics, so both fields are read through it again, and no card is paid for twice."""
+    written = [*row["topics"], *row["topics_unknown"]]
+    return [t for t in dict.fromkeys(topic_id(t) for t in written) if t in topic_ids]
 
 
 @dataclass(frozen=True)
