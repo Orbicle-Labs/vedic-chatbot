@@ -705,6 +705,11 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - Declined and passed in all 5, and 6 of 6 with the night's run.
   - The answer path routed it out_of_scope 3 of 5 times; the routes command routed it `specific` 5 of 6.
   - C checked (7318846018): both paths send the same request, by code and by the call log's prompt hash. The split is chance, so the routes command measures what the service asks.
+- 2 Dec, **#245 (landing 46) cross-checked, OK, read to 99ab75c** (7323530901).
+  - C's 7 commits are its phase log, plus one comment in `pipeline.py`. `gap_rule` stays `any`, as the lead decided on #180.
+  - C's and L's numbers match my readings of #180, #215, #219 and #222.
+  - r145 under v2 is 8 `specific` and 4 out_of_scope in 12 calls.
+  - X's commit is its phase log.
 
 ### Decided without the lead
 
