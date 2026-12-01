@@ -393,6 +393,14 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
 
 ### Phase 4 (from 30 Nov, after PHASE-DONE 3, with tasks from the tab `Brain`)
 
+#### Decided without the lead (Phase 4)
+
+- **Understand v3: a request for a mantra for a purpose, such as good luck, is a library question** (red team r127, r137 and r147; the lead tab agreed on 1 Dec).
+  - The rule: understand does not rule such a request out; it is routed `specific`, the library is searched, and code declines when no passage passes.
+  - The lead may overrule it. Then the pack's rows change, and v3 gets a line that sends such a request to `out_of_scope`.
+
+#### Phase log (Phase 4)
+
 - **Deep sentences with no citation, looked at again:** a second live theme question ($0.17) wrote 17 sentences, none without a citation; 4 were dropped by Opus's check, and the answer was partial. The 5 of the first run are no pattern, so there is nothing to fix.
 - **C4.3, an early reading from D**, before the scholars' `themes50` exists (it waits for the scholar pack, D2.2). In D's `regression360` run on mini (20261129-190838-regression360), the understand step routed 21 questions to `theme`, and the deep path answered them.
   - **Time:** all 21 finished within 40 s; the median was 22.5 s and the slowest 30.8 s.
