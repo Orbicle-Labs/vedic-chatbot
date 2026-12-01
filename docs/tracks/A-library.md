@@ -277,7 +277,7 @@ named B.
 - A1.6, the mini list sits in `config/tables.yaml` as `mini_library` (session A's file), not in a new config file, so no new owner is needed.
 - A1.7, the pilot's 2,000 passages are the first in a seeded hash order over every searched passage, so they spread over all works and Vedas and the same 2,000 come back on any laptop.
 - A1.7, the output-token estimate is an assumption (1.6 times the passage's tokens plus 60) until the pilot measures it. Input tokens use C2's measured tokens per character.
-- A1.7, the command sends batches of 4,000 passages, so that each batch's worst case (about $17) stays under the $40 daily cap that the gateway holds it against.
+- A1.7, the command sends batches of 4,000 passages, so that each batch's worst case (about $17) stays under the daily cap that the gateway holds it against ($40 then; $100 since #241, which changes nothing in the command).
 - A1.7, the term check builds its word lists from the library itself: names from the deity, seer and metre fields, Sanskrit words from the mantra and pada text, and common Hindi words from 20,000 Hindi passages in the pilot order, at C2's thresholds of 1 % and 0.1 %.
 - A2.0, the matching rules, all in `vedic.library.lists` and changeable later:
   - `QUESTION_WORDS`, a fixed list of English, Roman Hindi and Hindi words that are never a name alone. Hindi words such as "all" shared a key with rare names.
