@@ -61,7 +61,8 @@ def test_the_issue_rows_match_the_821_rows_of_c2(conn: Connection) -> None:
 
 
 def test_the_shifted_atharvaveda_mantras_have_their_issue(conn: Connection) -> None:
-    """D-59: one issue per shifted mantra, all in the Atharvaveda table, none in a work."""
+    """D-59 and D-66: one issue per left-out mantra, all in the Atharvaveda table, none in a
+    work."""
     rows = conn.execute(
         select(lib.data_issues.c.mantra_table, lib.data_issues.c.work_id).where(
             lib.data_issues.c.kind == SHIFTED_KIND
@@ -69,7 +70,7 @@ def test_the_shifted_atharvaveda_mantras_have_their_issue(conn: Connection) -> N
     ).all()
     if not rows:
         pytest.skip("run the ingest with A2.0's code first")
-    assert len(rows) == 663
+    assert len(rows) == 776  # D-66 (#224)
     assert {(row.mantra_table, row.work_id) for row in rows} == {("atharva", None)}
 
 

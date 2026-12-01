@@ -1,5 +1,5 @@
 """A2.0 on the real library: the lists of D-54 through `vedic.db.lib_read.mantras_listed`, with
-the metre families of D-58 and the shifted Atharvaveda mantras of D-59. Reads the local
+the metre families of D-58 and the left-out Atharvaveda mantras of D-59 and D-66. Reads the local
 database.
 
     uv run pytest -m data tests/integration/library/test_lists_data.py -s
@@ -31,13 +31,15 @@ from vedic.library.lists import (
     split_names,
     word_key,
 )
-from vedic.library.shifted import DetailCells, shifted_mantras
+from vedic.library.shifted import DetailCells, name_signs, shifted_mantras
 
 pytestmark = pytest.mark.data
 
 MANTRAS = 20_380
 MINI = 1_012
-SHIFTED = 663  # #62, all in Atharvaveda kands 14 to 19
+SHIFTED = 776  # D-66 (#224): Atharvaveda kands 14 to 18, and 19/71/1
+BY_KAND = {14: 139, 15: 220, 16: 103, 17: 30, 18: 283, 19: 1}
+NAME_SIGNS = 663  # D-59's name check on the export of 17 November (#62)
 BUILD_SECONDS = 30  # the full index, read once per process; it took 4 to 8 s on the Data laptop
 
 # Questions that name no deity, seer or metre, in English, Roman Hindi and Hindi.
@@ -104,12 +106,23 @@ def test_the_index_reads_every_mantra_of_a_scope_once(engine: Engine) -> None:
     assert list_index(engine, "mini").counts()["mantras"] == MINI
 
 
-def test_the_shifted_mantras_are_the_663_of_issue_62(ordered: list[Row], shifted: set[str]) -> None:
+def test_the_left_out_mantras_are_the_776_of_d66(ordered: list[Row], shifted: set[str]) -> None:
     kands = Counter(r.ref_parts[0] for r in ordered if r.mantra_id in shifted)
-    print(f"\nshifted by kand: {dict(sorted(kands.items()))}")
+    print(f"\nleft out by kand: {dict(sorted(kands.items()))}")
     assert len(shifted) == SHIFTED
     assert all(mantra_id.startswith("atharva/") for mantra_id in shifted)
-    assert set(kands) == {14, 15, 16, 17, 18, 19}
+    assert dict(kands) == BY_KAND
+
+
+def test_the_name_check_finds_nothing_outside_the_left_out_mantras(
+    ordered: list[Row], shifted: set[str]
+) -> None:
+    # A fresh export with shifted cells elsewhere fails here and goes to the lead (D-66).
+    signs = name_signs([DetailCells(r.mantra_id, r.seer, r.deity, r.metre) for r in ordered])
+    outside = sorted(set(signs) - shifted)
+    print(f"\nname signs: {len(signs)}, outside the left-out mantras: {outside[:20]}")
+    assert outside == []
+    assert len(signs) == NAME_SIGNS
 
 
 @pytest.mark.parametrize("kind", NAME_KINDS)

@@ -260,6 +260,7 @@ named B.
   - with each name's home column counted outside Atharvaveda kands 14 to 19, the rule flags 724, with nothing outside the block;
   - 52 rows of the block stay unflagged, and a third sign would flag 162 rows outside it, so A does not add one.
   - Choices for the lead on #224: D-59 as it is (663), homes counted outside the block (724), or the whole block by reference (775, and 776 with 19/71/1, which L advises keeping out until the society answers). The choice is before the lead in L's tab; L writes the answer on #224. A changes nothing until then.
+  - **The lead chose (c) on 1 Dec: D-66.** The block of Excel rows 3793 to 4567 is exactly Atharvaveda kands 14 to 18 (775 mantras, one run in file order). `vedic.library.shifted` now leaves out every mantra of those kands and 19/71/1, 776 in all, by reference. D-59's name rule is kept as `name_signs`, and a data test asserts that it flags nothing outside the 776; today it flags the same 663. `data_issues` goes from 1,540 to 1,653 rows. A wrote D-66 in `docs/DECISIONS.md`, rewrote question 1 of `docs/DATA_SCOPE.md` section 8, and updated `docs/RUNBOOK.md` section 15.
 
 ### Decided without the lead
 
