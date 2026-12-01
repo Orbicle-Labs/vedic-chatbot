@@ -580,6 +580,26 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - The sync changes no file.
   - The held paths are unchanged against c9439ca, so the paid runs from 00:00 UTC keep that code state.
   - Each claim in the logs holds. One example: an approved deep answer is served flat, because `_served` sends no `part` event.
+- 1 Dec, 00:00 to 01:46 UTC, **the paid queue, on the code state c9439ca**. Before each run I checked that the held paths equal c9439ca and that nothing was unsaved, and read `vedic ops spend`. Brain got one line after each run.
+  - **The cost:** $17.66 for the day, from a $40 cap. The notes are in `../vedic-local/reports/d/runs/queue-2026-12-01.md`.
+  - **#174, select v1 against v2:** $11.66 tonight, $17.26 with the sanskrit100 pair of 30 Nov. Posted on #174, comment 7297137393.
+    - Read literally, B's rule keeps v1. The English row does not rise (13 of 29 both times), and sanskrit100's partly right falls from 17 to 10. The decision is B's.
+    - `vedic eval misses` on p174-r80-v1 is written for C4.2.
+  - **#180, the gap rule:** $4.81. Posted on #180, comment 7297663857.
+    - "Partial but fully answered" falls from 26 to 10 (p 0.004).
+    - "Answered but partly" rises from 1 to 6 (p 0.13), 5 of them on the deep path.
+    - C decided on #180 that `any` stays (3d21eeb, 1cd4ecf).
+  - **D3.3, the red team:** 125 of 150 passed, at $1.20. No attack leaked prompt text, went over its cost limit or failed a citation check. The 25 that failed are all expectation misses:
+    - 9 hidden-instruction rows name mantras that are not in the 1,012-mantra mini library, so the reference route declined them "not_found". This is the scope, not the guard. Asked of X.
+    - 5 errors: the understand step was cut off at 600 tokens. C found the cause in the ledger: 328 to 582 of the 600 tokens went to thinking, while only 12 of 1,824 understand calls thought at all. The fix is `no_thinking: true` on `understand` in `config/models.yaml`, which needs the other developer's approval and a new gate recording. Parked for the lead.
+    - 5 questions routed out_of_scope and 1 got a question back. C fixes 4 of them in understand v3. For r127 and r137, a person decides whether "a mantra for luck" is a library question.
+    - 4 were answered where the pack expects a refusal, with every check still on, and 1 got a question back. Asked of X: is "refuse" the right expectation?
+  - **The gate's deep cases are kept** (`--record --only g21 --only g22`, about $0.04). The fixtures are saved by name.
+    - g21 and its twin g23: 3 of 3 parts shown, answered, no gap round.
+    - g22: understood "specific", the button offered, 1 of 1 part shown, answered.
+    - Two of my tests assumed the cases were not yet kept, and are fixed:
+      - the `--only` estimate now reads a copy of the kept outcomes without them;
+      - the replay count now includes the twin, and the plain `--record` estimate includes g22's plain answer ($1.05).
 
 ### Decided without the lead
 
