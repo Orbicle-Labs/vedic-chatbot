@@ -217,6 +217,9 @@ class DbApprovedStore:
         self._at: float | None = None
         self._rows: list[dict[str, Any]] = []
         self._named: set[str] = set()  # unservable rows logged since the last read of the table
+        # (language, script) of each answer that would be served, for the rows read last (6.2)
+        self._kinds: set[tuple[str, str]] = set()
+        self._kinds_of: list[dict[str, Any]] | None = None
 
     def _connect(self) -> sa.Connection:
         return (self._engine or get_engine()).connect()
@@ -266,6 +269,23 @@ class DbApprovedStore:
             if answer is not None:
                 found.append((answer, score))
         return found
+
+    async def has_servable(self, language: str, script: str | None) -> bool:
+        """Whether an approved answer could be served in this language (and script, if given)
+        by the usual match, read from the cached rows: with none, C's match makes no embedding
+        (audit 6.2). Only an answer served whole counts."""
+        kinds = await asyncio.to_thread(self._servable_kinds)
+        return any(lang == language and script in (None, written) for lang, written in kinds)
+
+    def _servable_kinds(self) -> set[tuple[str, str]]:
+        from vedic.answer.approved import answer_script  # session C's rule
+
+        rows = self._approved()
+        if self._kinds_of is not rows:  # the table was read again
+            served = (self._served(row) for row in rows)
+            self._kinds = {(a.language, answer_script(a)) for a in served if a is not None}
+            self._kinds_of = rows
+        return self._kinds
 
     async def exact(self, key: str, language: str) -> Any:
         def read() -> dict[str, Any] | None:
