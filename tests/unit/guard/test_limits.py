@@ -64,8 +64,62 @@ def test_addresses_are_kept_only_as_salted_hashes_and_idle_ones_are_forgotten() 
     assert other.address_key("192.0.2.7") != key
     assert len(limits) == 3
     clock.now += DAY_S + 1
-    limits.check("198.51.100.1", "t")  # touching other keys does not drop these yet
+    limits.check("198.51.100.1", "t")  # another visitor's question sweeps the idle windows away
+    assert len(limits) == 3  # only the new visitor's three
     assert limits.check("192.0.2.7", "s") is None
+
+
+def test_visitors_who_never_come_back_leave_nothing_behind() -> None:
+    """The audit of 2 Dec: 1,000 visitors, one question each, all long gone, and 3,000 windows
+    still held, for as long as the process lived."""
+    clock = Clock()
+    limits = limiter(clock, minute=99, day=99, session=99)
+    for n in range(1000):
+        assert limits.check(f"192.0.2.{n}", f"session-{n}") is None
+    assert len(limits) == 3000
+    clock.now += DAY_S + 1
+    assert limits.check("198.51.100.1", "new") is None  # one question from anyone
+    assert len(limits) == 3
+
+
+def test_a_sweep_keeps_every_window_that_still_counts() -> None:
+    clock = Clock()
+    limits = limiter(clock, minute=2, day=3, session=99)
+    assert limits.check("busy", "s1") is None and limits.check("busy", "s1") is None
+    clock.now += MINUTE_S + 1  # the minute windows are over, the day window is not
+    assert limits.check("other", "s2") is None  # sweeps
+    # busy: its day window with two questions is kept, its minute and session windows are gone
+    assert len(limits) == 1 + 3
+    assert limits.check("busy", "s3") is None  # the third question of its day
+    refused = limits.check("busy", "s4")
+    assert refused is not None and refused.message_key == "limits.address_day"
+    # The first of the three leaves the day window first: retry when it has.
+    assert refused.retry_after_s == DAY_S - (MINUTE_S + 1) + 1
+
+
+def test_a_sweep_runs_at_most_once_a_minute_and_a_refusal_is_as_before() -> None:
+    clock = Clock()
+    limits = limiter(clock, minute=1, day=99, session=99)
+    assert limits.check("a", "s") is None
+    clock.now += 30
+    refused = limits.check("a", "s")  # inside the minute: no sweep has run, and none is needed
+    assert refused is not None and refused.retry_after_s == 31
+    clock.now += 31
+    assert limits.check("a", "s") is None
+    assert len(limits) == 3
+
+
+def test_new_sessions_from_one_address_do_not_pile_up() -> None:
+    """Every question may carry a new session ID, so the session windows are the ones a
+    visitor can multiply. They live one minute past their last question."""
+    clock = Clock()
+    limits = limiter(clock, minute=99, day=10_000, session=99)
+    for n in range(500):
+        clock.now += 1
+        assert limits.check("one-address", f"fresh-{n}") is None
+    # Two address windows, and the session windows of the last minute and of the stretch since
+    # the last sweep: never the 500 that were made.
+    assert len(limits) <= 2 + 2 * MINUTE_S
 
 
 def test_the_limits_come_from_config_and_must_be_above_zero() -> None:

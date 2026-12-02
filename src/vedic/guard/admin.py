@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import hmac
 import time
-from collections import defaultdict, deque
+from collections import deque
 from collections.abc import Callable, Mapping
 
 import structlog
@@ -60,21 +60,41 @@ def reviewer_for(header: str | None, tokens: Mapping[str, str]) -> str | None:
 
 
 class FailedAttempts:
-    """Failed token checks per address, in a sliding window."""
+    """Failed token checks per address, in a sliding window.
+
+    Only an address with a failure inside the window is held. Asking whether an address is
+    blocked keeps nothing, and an address whose failures have all left the window is dropped,
+    by its own next request or by the sweep a later failure runs. Before 2 Dec every address
+    that ever reached a review route was held for as long as the process lived."""
 
     def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
         self._clock = clock
-        self._seen: dict[str, deque[float]] = defaultdict(deque)
+        self._seen: dict[str, deque[float]] = {}
+        self._swept = clock()
 
-    def _recent(self, address: str) -> deque[float]:
-        now = self._clock()
-        times = self._seen[address]
+    def _recent(self, address: str, now: float) -> deque[float]:
+        times = self._seen.get(address)
+        if times is None:
+            return deque()
         while times and now - times[0] >= WINDOW_S:
             times.popleft()
+        if not times:
+            del self._seen[address]
+            return deque()
         return times
 
     def blocked(self, address: str) -> bool:
-        return len(self._recent(address)) >= FAILURES_PER_WINDOW
+        return len(self._recent(address, self._clock())) >= FAILURES_PER_WINDOW
 
     def failed(self, address: str) -> None:
-        self._recent(address).append(self._clock())
+        now = self._clock()
+        if now - self._swept >= WINDOW_S:  # at most once a window: forget who has stopped
+            self._swept = now
+            for seen in list(self._seen):
+                self._recent(seen, now)
+        self._recent(address, now)
+        self._seen.setdefault(address, deque()).append(now)
+
+    def __len__(self) -> int:
+        """How many addresses are held: for tests and for a memory check."""
+        return len(self._seen)
