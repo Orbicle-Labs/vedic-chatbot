@@ -1,11 +1,12 @@
 """Audit item 3.3: the pipeline handles a failed selector as a failure, not as a choice.
 
-`Services.selector_failure` says what a `SelectorFailure` does. write, the default, is today's
-behaviour: the pool's first passages go to the writer as answerable. partial: the same, with the
-answer partial at most. decline: the question is declined, with the mantras search found as
-related. Whichever applies, the record names the failure in `calls_ended` ("select.<kind>")
-and counts a paid call that ended. The selector's doubt (a valid reply that keeps passages but
-says they cannot answer) keeps its own policy, `selector_doubt`. Replayed calls, invented text."""
+`Services.selector_failure` says what a `SelectorFailure` does. partial, the default the lead
+chose on 2 Dec: the pool's first passages go to the writer, and the answer is partial at most.
+write: the same, as answerable, the behaviour before. decline: the question is declined, with
+the mantras search found as related. Whichever applies, the record names the failure in
+`calls_ended` ("select.<kind>") and counts a paid call that ended. The selector's doubt (a valid
+reply that keeps passages but says they cannot answer) keeps its own policy, `selector_doubt`.
+Replayed calls, invented text."""
 
 from __future__ import annotations
 
@@ -141,9 +142,18 @@ async def test_a_failed_selector_has_an_outcome_of_its_own(
         assert record.sentences_written == 0  # the writer was never called
 
 
-def test_today_s_behaviour_is_the_default() -> None:
+def test_partial_is_the_default_the_lead_chose_on_2_dec() -> None:
     svc = Services(retriever=Retriever(), selector=Selector(DOUBT), works=works)
-    assert svc.selector_failure == "write" and svc.selector_doubt == "decline"
+    assert svc.selector_failure == "partial" and svc.selector_doubt == "decline"
+
+
+async def test_by_default_a_failed_selector_gives_a_partial_answer(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    replay(tmp_path, monkeypatch)
+    events = await ask(FAILED)  # no setting: the lead's default
+    assert events[-1].decision is Decision.PARTIAL
+    assert events[-1].fixed_text == fixed_reply("partial", "en", "Latn")
 
 
 async def test_the_selector_s_doubt_keeps_its_own_policy_and_is_no_failure(

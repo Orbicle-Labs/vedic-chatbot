@@ -140,11 +140,12 @@ class Services:
     # partial at most. With no passage kept, the question is declined either way.
     selector_doubt: SelectorDoubt = "decline"
     # Audit 3.3: what a failed selector does (a reply that did not fit, was refused or was cut
-    # off; search.select.SelectorFailure), apart from its doubt above. write, the default and
-    # today's behaviour: the pool's first passages go to the writer as answerable. partial:
-    # the same, and the answer is partial at most. decline: the question is declined, with the
-    # mantras search found as related. The record names the failure in calls_ended either way.
-    selector_failure: SelectorFailurePolicy = "write"
+    # off; search.select.SelectorFailure), apart from its doubt above. partial, the default,
+    # the lead's decision of 2 Dec ("Partial"): the pool's first passages go to the writer, and
+    # the answer is partial at most. write: the same, as answerable, the behaviour before.
+    # decline: the question is declined, with the mantras search found as related. The record
+    # names the failure in calls_ended either way.
+    selector_failure: SelectorFailurePolicy = "partial"
     # Audit 3.1: the release policy for a sentence the support check gave no verdict (a
     # time-out, a failed or refused call, a reply that does not fit, a verdict left out).
     # withhold, the default, the lead's decision of 2 Dec ("Hold it back"): it is never shown;
