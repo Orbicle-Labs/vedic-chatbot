@@ -1162,3 +1162,4 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
 - 3 Dec, **#274 (landing 55) cross-checked, OK, read to f0cd5e6** (7357234033).
   - D, L and X: phase logs and one ledger clause. L's entry records C's test question and runs correctly.
   - The sync brought #268's and #272's 14 files, the same as on `main`.
+  - Merged as 809fde7 (01:38 IST).
