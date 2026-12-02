@@ -387,6 +387,9 @@ C and D, beside the lead's tab named Brain.
   - D's 446abcd closes X's and C's point from #245: `redteam` refuses a taken run name before the yes. The test asks without `--max-usd`.
   - The runbook line (d335743) says the same for all three commands.
   - The sync's b31df86 widens B's private-use data test to the pada and accented texts. Counts only.
+- 2 Dec, **#253 (landing 48), read up to da4efb0:** OK to merge, and nothing reaches the page (comment 7333276481). The laptop's commits are phase logs only.
+  - **The sync's card and set-question arms (#251) are all off** in `config/pipeline.yaml`, and the retriever asks only enabled arms.
+  - **A card or question hit carries IDs only.** The Qdrant payload holds IDs and the language. `kw_card` gives `passage_id=None`. Every text that can be shown comes from the passage store. So rule 7 holds even when an arm is turned on.
 
 #### Decided without the lead
 
