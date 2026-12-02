@@ -728,6 +728,16 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - B's `vedic embed cards` and `vedic embed questions` take `--max-usd` and go through the gateway.
   - On the lead's yes on #139, I run A's cards for mini first. Then the cards embed (estimate, pilot, rest), the load and `card-keywords`. The questions embed waits for #38.
   - B's note for #168: the filter also covers card documents and set questions before indexing, as D2.4 says. It stays with the lead.
+- 2 Dec, **#253 (landing 48) cross-checked, OK, read to da4efb0** (7333266526). C's, L's and X's commits are phase logs only. Merged as f32e5a2 at 08:23 IST.
+- 2 Dec, **"Skipped 1 broken line(s)" in `vedic ops spend`** (Brain asked). It is line 10389 of 20,005: the 83-byte tail of one record from 30 Nov, 09:37 UTC. Two runs (`p174-s100-v1`, `-v2`) appended at once then, and one record overwrote another.
+  - The cause was fixed the same morning: appends take a lock (5cdedbe). No broken line since.
+  - cd4ee76: the runbook's section 3 says a count of 1 is this line, and 2 or more is new.
+- 2 Dec, **#229, the five-group phone, fixed by C (f0d717c), and my strict xfail flipped (a225882).**
+  - After a `+`, a match now takes up to six groups, with a country code of one or more digits.
+  - `test_a_phone_in_five_groups_is_redacted_whole` is a plain test now, in Latin and Devanagari digits.
+  - I saved it straight after C's commit, so only one commit stood red, for minutes.
+  - Checked against `redact_contacts`: every example in C's runbook section 6 (bf25118) and the D-67 row (7793b04).
+  - The serial-range xfail stays.
 
 ### Decided without the lead
 
