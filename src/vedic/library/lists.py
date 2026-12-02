@@ -26,7 +26,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections import Counter, defaultdict
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Literal
@@ -98,11 +98,18 @@ _QUESTION_WORDS = """
     जिसके दिखाओ देवता पद बताइए बताइये बताओ ऋषि मंत्र मंत्रों मन्त्र मन्त्रों मुझे में यह या ये
     वह वाली वाले वे वेद शब्द सब सभी सारे सूक्त सूची से हमें है हैं छंद छन्द
     आता आते आया आए मिलता मिलते प्रयोग होता होते जाता जाते
+    का नाम पर भी पाता पाते पाती गये गया गए गई गयी
 """
-# The last line of each script: the verbs a word question ends with (4.6), those session B's
-# parser reads as cues and the auxiliaries of "... होता है" and "... पाया जाता है". Some are
-# stored forms too: होता exactly (session A, #262), आता with a visarga. A question word is still
+# The last lines of the Hindi: the verbs a word question ends with (4.6), those session B's
+# parser reads as cues and the auxiliaries of "... होता है" and "... पाया जाता है", then the
+# particles and forms of "X का प्रयोग", "X नाम का शब्द", "... भी आता है", "... किये गये हैं"
+# (session A, #262). Some are stored forms too: होता, का, नाम, पाता, गये exactly, आता, पर and
+# भी with a visarga. No deity, seer or metre name holds one as a word. A question word is still
 # found when it is asked with only question words around it (`ListIndex._best`).
+# The word that names what a word question asks for: the word asked stands just before the
+# Hindi ones and just after the English one.
+_WORD_CUE_BEFORE = frozenset({"शब्द", "पद"})
+_WORD_CUE_AFTER = frozenset({"word"})
 QUESTION_WORDS = frozenset(_QUESTION_WORDS.split())
 
 
@@ -344,6 +351,13 @@ def _joined_forms(key: str) -> tuple[str, ...]:
     return (key,)
 
 
+def _next_to_cue(tokens: Sequence[Token], i: int) -> bool:
+    """Whether the i-th word stands just before शब्द or पद, or just after "word"."""
+    after = i + 1 < len(tokens) and _plain(tokens[i + 1].text) in _WORD_CUE_BEFORE
+    before = i > 0 and tokens[i - 1].text.casefold() in _WORD_CUE_AFTER
+    return after or before
+
+
 def _holds(key: str, other: str) -> bool:
     return key != other and any(form in key for form in _joined_forms(other))
 
@@ -424,13 +438,19 @@ class ListIndex:
         best: _Best | None = None
         if kind == "word":
             asked = False  # the question holds a word that is not a question word
-            for token in tokens:
+            for i, token in enumerate(tokens):
                 question_word = is_question_word(token.text)
                 asked = asked or not question_word
                 found = self._word(token.text)
-                if found:
-                    key, rank = found
-                    rank = 0 if question_word else rank  # "में" is a form too
+                if not found:
+                    continue
+                key, rank = found
+                if question_word:
+                    # "में" is a form too. Among question words the one asked is the one next
+                    # to the cue, then the earliest; never the longest (session A, #262).
+                    near = _next_to_cue(tokens, i)
+                    best = _better((0, int(near), -token.start, key, token, token), best)
+                else:
                     best = _better((rank, len(key), -token.start, key, token, token), best)
             if best is not None and best[0] == 0 and asked:
                 # 4.6: only a question word is stored, and the word asked is not. A missed

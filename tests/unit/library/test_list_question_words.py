@@ -101,3 +101,74 @@ def test_the_verb_asked_with_only_question_words_around_it_is_still_found() -> N
     for question in ("होता", "होता शब्द किन मंत्रों में है?"):
         [row] = VERB.find("word", question)
         assert (row.name, row.mantra_ids) == ("होता", ["rig/2/1/1", "rig/2/1/2"])
+
+
+# Session A's cross-check of b8a65ca (#262, comment 7351695427): one more word of the same
+# question takes the list (का, a stored form), and among question words the longest key won,
+# not the word asked.
+PARTICLE = ListIndex(
+    [
+        mantra("rig/3/1/1", "का । कलमः ॥"),  # the particle, and a word stored with a visarga
+        mantra("rig/3/1/2", "आताः ॥"),  # a longer question word, stored with a visarga
+        mantra("rig/3/1/3", "नाम । भी ॥"),
+    ]
+)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "नवीनम् का प्रयोग किन मंत्रों में होता है?",  # session A's first test
+        "नवीनम् नाम का शब्द किन मंत्रों में आता है?",
+        "नवीनम् शब्द किन मंत्रों में भी आता है?",
+        "किन मंत्रों में नवीनम् शब्द लिया गया?",
+    ],
+)
+def test_a_word_not_stored_never_gets_the_list_of_a_particle_of_the_question(
+    question: str,
+) -> None:
+    assert PARTICLE.find("word", question) == []
+
+
+def test_a_word_typed_without_its_visarga_beats_the_particle() -> None:
+    [row] = PARTICLE.find("word", "कलम का प्रयोग किन मंत्रों में होता है?")
+    assert (row.name, row.typed) == ("कलमः", "कलम")
+
+
+@pytest.mark.parametrize(
+    "words", [("का", "नाम", "पर", "भी", "पाता", "गये"), ("पाते", "पाती", "गया", "गए", "गई", "गयी")]
+)
+def test_the_particles_of_a_word_question_are_question_words(words: tuple[str, ...]) -> None:
+    assert all(is_question_word(word) for word in words)
+
+
+@pytest.mark.parametrize(
+    ("question", "form"),
+    [
+        ("का शब्द किन मंत्रों में आता है?", "का"),  # session A's second test
+        ("किन मंत्रों में का शब्द आता है?", "का"),
+        ("Which mantras contain the word का?", "का"),
+        ("नाम शब्द किन मंत्रों में होता है?", "नाम"),
+        ("भी पद किन मंत्रों में आता है?", "भी"),
+    ],
+)
+def test_a_question_word_that_is_asked_gets_its_own_list_not_the_longest(
+    question: str, form: str
+) -> None:
+    rows = PARTICLE.find("word", question)
+    assert [row.typed for row in rows] == [form]
+
+
+def test_without_a_cue_the_earliest_question_word_is_the_one_asked() -> None:
+    [row] = PARTICLE.find("word", "का किन मंत्रों में आता है?")
+    assert row.typed == "का"
+
+
+@pytest.mark.parametrize(
+    ("question", "form"),
+    [("है शब्द किन मंत्रों में आता है?", "है"), ("में शब्द किन मंत्रों में आता है?", "में")],
+)
+def test_a_stored_question_word_that_is_asked_beats_a_longer_one(question: str, form: str) -> None:
+    # Before, the longest question word won: आताः here, whatever word was asked.
+    [row] = INDEX.find("word", question)
+    assert row.typed == form
