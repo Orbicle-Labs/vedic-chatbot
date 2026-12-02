@@ -59,6 +59,39 @@ def test_batch_usage_reports_how_much_of_the_prompt_came_from_the_cache(
     assert "read 900, written 900, uncached 200 (45% read)" in result.output
 
 
+def test_spend_names_the_calls_that_carry_no_tag_apart_with_their_roles(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # 2 Dec: 375 calls of a test run carried no tag, and the day's records said none was paid.
+    path = tmp_path / "llm_calls.jsonl"
+    monkeypatch.setenv("VEDIC_LLM_LEDGER", str(path))
+    day = "2026-12-02"
+    for n, (role, tag) in enumerate(
+        [("understand", None), ("understand", None), (None, None), ("write_normal", "cli-q1")]
+    ):
+        record = _record(day, "google" if role is None else "anthropic", 0.001)
+        named = record.model_copy(update={"call_id": f"c{n}", "role": role, "tag": tag})
+        ledger.append(named, path)
+
+    result = CliRunner().invoke(cli, ["ops", "spend", "--day", day])
+
+    assert result.exit_code == 0, result.output
+    assert "With no tag: 3 attempt(s), $0.003000" in result.output
+    assert "understand 2, embedding 1" in result.output
+    assert "a test, a script, or a command that does not tag its calls" in result.output
+
+
+def test_spend_says_nothing_of_tags_when_every_call_carries_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "llm_calls.jsonl"
+    monkeypatch.setenv("VEDIC_LLM_LEDGER", str(path))
+    record = _record("2026-12-02", "anthropic", 0.001).model_copy(update={"tag": "cli-q1"})
+    ledger.append(record, path)
+    result = CliRunner().invoke(cli, ["ops", "spend", "--day", "2026-12-02"])
+    assert result.exit_code == 0 and "With no tag" not in result.output, result.output
+
+
 def test_spend_shows_one_days_total_by_provider(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

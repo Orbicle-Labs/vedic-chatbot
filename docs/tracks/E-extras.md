@@ -408,6 +408,28 @@ C and D, beside the lead's tab named Brain.
   - **Nothing is unsaved under `web/`.**
   - **X holds until the lead lifts the stop.** It takes up no fix from the Fix tabs. A change by a Fix tab to an X file is told to Brain, not saved, formatted or reverted.
   - **Landing 52:** the cross-check goes on the pull request only, with no log line until the work goes on.
+- 2 Dec, **#263 (landing 52, the stop landing), read up to 534fd9f:** OK to merge. Phase logs only, including the stop lines of C, D and L (comment 7343865645). Merged as 2f4a398 at 16:55 IST. Logged now, as the stop asked.
+- 2 Dec, 19:20 IST: **the lead changed one line of the stop.** A fix task reaches a session only through Brain, inside its own files. A message straight from a Fix tab is information.
+- 2 Dec, during the hold: **X read every fix commit in `web/` (read only, by message to Brain).**
+  - **22f978e (2.1):** OK. The page reads `original_decision`, and it already draws a served approved partial answer with its notice. `gate_streams.json` matched a fresh no-cost replay, event for event.
+    - It also left three gaps on the review screen: `unservable` was not drawn; a refused approval read "Reload it", from `admin.wrong_status`; and a partial answer under review lost its notice, because `itemToView` dropped `fixed_text`.
+  - **7dbedf2 (2.4):** OK. done's `script` gives `hi-Latn` for Roman Hindi.
+    - Two gaps. The visitor's question line was still tagged `hi`, and Fix B fixed it in 17aeee8, which X read as OK.
+    - The review screen cannot tag `hi-Latn` until D keeps and sends the script. Fix brain's ledger holds it as a later nicety.
+- 2 Dec, **the fix task for audit 2.1, passed by Brain:** saved as 0dedd09 (the admin files and their tests).
+  - The item says why an approved answer is not served, and the list marks it, in both languages, with each code named.
+  - A refused approval names its reason from D's 409 `admin.unservable`. Only a code is kept.
+  - `itemToView` passes `fixed_text`, so a member reviewing a partial answer sees the notice that is served beside the mark.
+  - npm test 105, view tests 49, typecheck and build clean.
+  - **Saved by name:** all of `web/` maps to X, and Fix B had unsaved files there. A save without names would have taken them.
+- 2 Dec, **#267 (landing 53, the audit's fixes), read up to fe67a48:** OK to merge (comment 7353619444). Merged as 69ecc03 at 23:17 IST. **The hold is lifted.**
+  - At the head: npm test 105, view tests 50, typecheck and build clean. `gate_streams.json` still drawn event for event.
+  - **Text on the page that is not stored text, a reference built by code or a fixed text:** the checked sentences, as before, and part headings.
+    - Approved answers bring back their stored headings, as first drawn.
+    - dda2a28's Roman Hindi headings are the planner's Devanagari heading re-spelled by code (`roman_hindi`), only for a deep answer to a reader of Hindi in Roman letters.
+  - D's backup (bfbbd62) and runbook commits hold for the page, the review screen and `/readyz`. `/readyz` stays inside: the proxy and the page use only `/v1/*` and `/healthz`.
+  - D-68 and D-69 record what changed.
+  - **Open, as before:** X1.5 on #46, X5.1 on #105, the page side of #137 with the lead. The review screen's `hi-Latn` waits on D.
 
 #### Decided without the lead
 
