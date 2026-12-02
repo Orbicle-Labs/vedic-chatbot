@@ -23,7 +23,7 @@ from collections.abc import Sequence
 from typing import Literal
 
 import structlog
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from vedic.contracts.models import Candidate, Passage, Selection, Understanding
 from vedic.llm import BadOutput, CallEnded, complete_structured
@@ -51,7 +51,9 @@ class SelectorFailure(Selection):
     model_config = ConfigDict(frozen=True, extra="forbid", arbitrary_types_allowed=True)
 
     failure: str  # BadOutput, Refused or Truncated
-    ended: CallEnded | None = None  # the paid call that gave no answer, for the record
+    # The paid call that gave no answer, for the record. Left out of a dump: it is an
+    # exception, not data.
+    ended: CallEnded | None = Field(default=None, exclude=True)
 
 
 class SelectOut(BaseModel):

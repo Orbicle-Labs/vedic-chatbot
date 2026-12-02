@@ -89,3 +89,20 @@ def test_a_selector_that_keeps_passages_but_doubts_them_is_no_failure(
     selection = select(tmp_path, monkeypatch, json.dumps(out))
     assert not isinstance(selection, SelectorFailure)
     assert (selection.passage_ids, selection.can_answer) == (["p02"], False)
+
+
+def test_a_failure_can_be_dumped_without_the_exception_it_carries() -> None:
+    failure = SelectorFailure(
+        passage_ids=["p01"],
+        can_answer=True,
+        failure="Truncated",
+        ended=Truncated("cut off", call_id="c-select", cost_usd=0.001),
+    )
+    dumped = json.loads(failure.model_dump_json())
+    assert dumped == {
+        "passage_ids": ["p01"],
+        "can_answer": True,
+        "missing": None,
+        "failure": "Truncated",
+    }
+    assert failure.ended is not None  # still there for the record
