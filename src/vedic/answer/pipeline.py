@@ -45,7 +45,14 @@ from vedic.answer.deep_writer import prompt_for as deep_prompt_for
 from vedic.answer.family import DEFAULT_SETTINGS, with_family
 from vedic.answer.language import reply_language, small_talk, talk_language
 from vedic.answer.lists import ListFinder, Listing, ShownList, list_text, no_lists, shown_list
-from vedic.answer.paths import FROM_NAMED_MANTRAS, Library, coverage_text, named_pool
+from vedic.answer.paths import (
+    FROM_NAMED_MANTRAS,
+    NAMED_ALLOCATION,
+    Library,
+    NamedAllocation,
+    coverage_text,
+    named_pool,
+)
 from vedic.answer.planner import TopicShortlist, no_topics, plan
 from vedic.answer.references import (
     WorkNames,
@@ -131,6 +138,11 @@ class Services:
     # writes from them, its own NOT_IN_PASSAGES and the checks decide, and the answer is
     # partial at most. With no passage kept, the question is declined either way.
     selector_doubt: SelectorDoubt = "decline"
+    # 4.3: how the pool of a named mantra's commentaries is chosen (paths.NamedAllocation).
+    # storage, the default: the first passages in the library's order, as before. balanced:
+    # a named commentator first, then every mantra and work in turn. For measured runs; the
+    # lead changes the default.
+    named_allocation: NamedAllocation = NAMED_ALLOCATION
     # #222: the understand prompt the answer path sends. Always `understand.PROMPT` in the
     # service; a measured answer run (the red team) may set a newer version, so it can be
     # measured before it is wired. The default leaves every request as it was.
@@ -777,7 +789,9 @@ async def _answer(
     # and so does a theme question when the service has no deep path.
     yield run.stage("search", "start")
     if u.route in FROM_NAMED_MANTRAS and u.mantra_ids and library is not None:
-        candidates = named_pool(library, u.mantra_ids)
+        candidates = named_pool(
+            library, u.mantra_ids, allocation=services.named_allocation, work_ids=u.work_ids
+        )
     else:
         candidates = await services.retriever.retrieve(u)
     yield run.stage("search", "done", len(candidates))
@@ -1191,7 +1205,9 @@ async def _passages_only(
     as they are stored, with references built by code, and no written answer."""
     yield run.stage("search", "start")
     if u.mantra_ids and library is not None:
-        candidates = named_pool(library, u.mantra_ids)
+        candidates = named_pool(
+            library, u.mantra_ids, allocation=services.named_allocation, work_ids=u.work_ids
+        )
     else:
         candidates = await services.retriever.retrieve(u)
     run.candidate_ids = tuple(c.passage.passage_id for c in candidates)
