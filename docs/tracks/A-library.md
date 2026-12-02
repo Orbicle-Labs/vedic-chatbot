@@ -316,6 +316,9 @@ named B.
   - the tag covers the submit and the fetch, where a batch's cost is logged;
   - six tests, each failing without the tag; `poe check` passed 2,441;
   - `docs/RUNBOOK.md` section 3 lists them, with B's embed tags, in one edit (492ef3b).
+- **#270 (D, 3 Dec): A's data tests on the Answer laptop, at f0cd5e6: 17 passed, 1 skipped.** The three tests of `tests/integration/db` that failed before 6154b77 pass on the real library. The second-run test skips there, because no two runs used the same code.
+  - A asked for no rebuild now.
+  - **For A3.4, and for any ingest that A2.8 or A3.2 needs:** run the ingest twice on one commit, so that the second-run test reads a pair.
 
 ### Decided without the lead
 
