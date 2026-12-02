@@ -15,6 +15,9 @@ import vedic.search.index_cli as cli
 from vedic.core.config import load_config
 from vedic.db import lib_read
 from vedic.db.lib_read import IndexPassageRow, LookupMantraRow, PassageRow
+from vedic.knowledge.for_search import CardForSearch
+from vedic.search.keyword import build_indexes
+from vedic.search.sets_cards import card_rows, card_units
 from vedic.search.store import DbPassageStore
 
 runner = CliRunner()
@@ -211,6 +214,36 @@ def test_the_service_starts_without_the_dense_arms_when_qdrant_is_down(
         service = asyncio.run(build.build_search("full", qdrant=DownQdrant(), dense=True))  # type: ignore[arg-type]
     assert service.arms == ("exact_mantra", "kw_passage", "kw_roman")
     down = [entry for entry in logs if entry["event"] == "dense_unavailable"]
-    assert [entry["collection"] for entry in down] == ["passages_full", "translations_full"]
+    assert [entry["collection"] for entry in down] == [
+        "passages_full",
+        "translations_full",
+        "questions_full",
+        "cards_full",
+    ]
     assert {entry["error"] for entry in down} == {"ConnectionError"}
     assert all("invented" not in str(entry) for entry in down)  # the class, never the text
+
+
+def test_the_card_and_question_arms_are_wired_when_their_stores_exist(
+    fake_library: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """B2.1 and B2.2: `kw_card` from indexes/<scope>/cards/, and `dense_question` and
+    `dense_card` from their collections, each listed once the pipeline enables it."""
+    card = CardForSearch(
+        card_id="c1", mantra_id="rig/1/1/1", gist_hi="गढ़ा सार", gist_en="an invented gist",
+        key_terms=(), exact_points=(), listed_topics=(),
+    )  # fmt: skip
+    build_indexes(card_rows(card_units([card])), build.indexes_root("full") / "cards")
+    runner.invoke(cli.app, ["keyword", "--scope", "full"])
+    config = load_config("pipeline")
+    for name in ("kw_card", "dense_card", "dense_question"):
+        config["arms"][name]["enabled"] = True
+    settings = build.RetrieverSettings.from_pipeline(config)
+    monkeypatch.setattr(build.RetrieverSettings, "from_pipeline", lambda: settings)
+
+    class EveryCollection:
+        async def collection_exists(self, name: str) -> bool:
+            return True
+
+    service = asyncio.run(build.build_search("full", qdrant=EveryCollection(), dense=True))  # type: ignore[arg-type]
+    assert {"kw_card", "dense_passage", "dense_question", "dense_card"} <= set(service.arms)

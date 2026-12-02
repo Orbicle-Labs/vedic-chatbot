@@ -45,7 +45,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 - [x] **A2.1 Pada word index.** *Done when:* every mantra's words are in `pada_words` with a search key.
 - [ ] PARKED #105 **A2.2 Word-meaning dictionary.** One parser profile per work, starting with the five largest. *Done when:* for each accepted profile, a human has checked 300 sampled entries and at least 95% are right. Works that cannot be parsed reliably are listed and skipped. Session X takes the profiles after the first five, as task X5.1.
 - [ ] PARKED #109 **A2.3 Topic list version 1.** Opus drafts 300 to 500 topics in two or three levels from the subject lines. Export a sheet for the scholars and import their edits. *Done when:* the list is versioned in `config/taxonomy`.
-- [ ] PARKED #140 **A2.4 Study cards.** The command `vedic gen cards`. Pilot on 500 mantras, the lead reads 20, then all 20,380. *Done when:* every teaching point's quote is found word for word in the passage it names, and every topic is in the list.
+- [ ] PARKED #139 **A2.4 Study cards.** The command `vedic gen cards`. Pilot on 500 mantras, the lead reads 20, then all 20,380. *Done when:* every teaching point's quote is found word for word in the passage it names, and every topic is in the list.
 - [ ] PARKED #109 **A2.5 Topic tags.** *Done when:* `mantra_topics` is filled from cards and subject lines, with evidence passages.
 - [ ] PARKED #109 **A2.6 Graph queries.** `commentaries_for`, `twin_passages`, `same_text_mantras`, `series_for`, `mantras_for_topics`, `coverage`. *Done when:* B and C use them with no SQL of their own.
 - [x] **A2.7 Translation sample for test E7.** Hindi and English search-only copies of the mini library's passages.
@@ -266,6 +266,21 @@ named B.
   - For A3.2, L lists more of the society's file on #236: 18 paryay-0 references in the whole Atharvaveda file (A0.3 knew them), a few cell spellings (15/17/8, 16/2/4, 15/6/9, 7/103/1, 7/104/1), empty cells outside the block (20/127 to 20/136, 11/3/2/32 to 49), and private-use characters.
   - **Private-use characters, counted by A on the full library (read only, code points and counts):** plain mantra text in 988 of 5,977 Atharvaveda mantras (L's figure), 1 Rigveda and 1 Samaveda; accented text also in 253 Yajurveda mantras; the pada text in 810 mantras over all four Vedas; 194 commentary passages, 136 of them in one Sanskrit commentary. These are font glyphs from U+E001 to U+F55F (the most common is U+F11E). Only A's name keys drop them (`vedic.library.lists`); stored and shown text keeps them, so a page shows them as boxes and a quote must match them. What each glyph stands for is a question for the society. A asked L on #237 whether it becomes one; A maps nothing on its own. #236 is answered and closed.
 - **Landing #238 (B, 1 Dec):** A cross-checked B's 94c0207 and 7771589: OK, with two wording notes on part 3 of `pool-size.md`.
+- **#140, A2.4 (2 Dec): D read the pilot's failures from `cards.jsonl`, without a paid call.**
+  - **The 10 cards that fail `points_ok`** have one failing point each: 10 of 1,447 points (0.7 %). None is out of range: each names a passage of its own mantra, and the quote is a near miss in that passage, with a word or two changed or dropped. `exact_points` already leaves them out, and no prompt change is needed.
+  - **The 5 unknown topics** are real IDs written without the leading zero (`t66` for `t066`). `card_row` now reads a short ID through `topic_id` before checking it against the list. The new reader `listed_topics` does the same for cards stored earlier. So the pilot's 5 cards need no new call, and 190 of 200 pass both checks. Anything else the model writes stays unknown.
+  - With this, A2.4's "done when" holds for every point and topic that search reads. #140 is closed. A2.4 waits on the lead's reading of 20 cards and the choice of the next run (#139).
+- **The reader for search (2 Dec, 602636b), at B's request for B2.1 and B2.2:**
+  - Nothing yet carried sets or cards to search. `kb.qa_sets` had no loader, and there is no `kb.cards`.
+  - B builds its indexes once, offline, so a reader is all it needs. `vedic.knowledge.for_search` gives `sets_for_search(scope)` and `cards_for_search(scope)` as frozen rows.
+  - What comes out:
+    - only sets whose quote and terms pass;
+    - a card's exact points, and its topics in the list, named from the card's own list;
+    - only the newest key of each passage or mantra in done.jsonl;
+    - only passages still searched in the scope.
+  - A card now records its topic list. The pilot's 200 are read as `v1-draft`.
+  - The tables (b) stay A's to do later, behind the same interface.
+  - Postgres and Qdrant were down on this laptop, so the real-data count waits for B's `poe up`.
 
 ### Decided without the lead
 

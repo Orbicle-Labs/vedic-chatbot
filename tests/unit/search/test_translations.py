@@ -114,7 +114,7 @@ def test_loading_the_copies_without_archived_vectors_loads_nothing(library: Path
 
 
 def test_an_unknown_collection_is_refused(library: Path) -> None:
-    result = runner.invoke(index_cli.app, ["load", "--collection", "cards", "--scope", "mini"])
+    result = runner.invoke(index_cli.app, ["load", "--collection", "dictionary", "--scope", "mini"])
     assert result.exit_code == 2 and "Unknown collection" in result.output
 
 

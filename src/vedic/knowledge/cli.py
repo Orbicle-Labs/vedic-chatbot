@@ -258,10 +258,11 @@ def topic_list(max_usd: MaxUsd = None) -> None:
 
 
 def _fetch_cards(
-    jobs: list[dict[str, Any]], root: Path, topic_ids: frozenset[str]
+    jobs: list[dict[str, Any]], root: Path, topic_ids: frozenset[str], topics_version: str
 ) -> list[dict[str, Any]]:
-    """Fetch every card job that has ended, check its cards and store them under `root`.
-    Returns the jobs left."""
+    """Fetch every card job that has ended, check its cards against the run's topic list and
+    store them under `root`, each naming that list. A batch is fetched by a run with the
+    `--topics` it was sent with. Returns the jobs left."""
     left: list[dict[str, Any]] = []
     for job in jobs:
         polled = asyncio.run(poll_batch(job["job_id"]))
@@ -282,7 +283,9 @@ def _fetch_cards(
             if output is None or mantra is None:
                 failed += 1  # not marked done: the next run sends it again
                 continue
-            rows.append(card_rules.card_row(mantra, key, output, topic_ids))
+            rows.append(
+                card_rules.card_row(mantra, key, output, topic_ids, topics_version=topics_version)
+            )
             done.append({"key": key, "mantra_id": mantra_id, "job_id": job["job_id"]})
         sets_run.append_lines("cards.jsonl", rows, root)
         sets_run.append_lines("done.jsonl", done, root)
@@ -365,7 +368,7 @@ def cards(
         return
     if not todo:  # nothing to send, so nothing can be spent: fetch even at --max-usd 0 (rule 4)
         typer.echo("Nothing to send. Fetching the batches that have ended; no model is called.")
-    jobs = _fetch_cards(jobs, root, topic_ids)
+    jobs = _fetch_cards(jobs, root, topic_ids, topics_version)
     pending = list(todo.items())
     for start in range(0, len(pending), batch_items):
         part = pending[start : start + batch_items]

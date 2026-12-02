@@ -15,9 +15,13 @@ from __future__ import annotations
 
 import asyncio
 import math
+import unicodedata
+from collections import OrderedDict
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import cast
 
+from vedic.contracts.interfaces import Embedder
 from vedic.core.ids import content_hash, parse_mantra_id
 from vedic.llm import embed
 from vedic.llm.config import EmbeddingModel
@@ -197,3 +201,53 @@ class GeminiEmbedder:
         chunks = [sent[i : i + TEXTS_PER_CALL] for i in range(0, len(sent), TEXTS_PER_CALL)]
         parts = await asyncio.gather(*(one_call(chunk) for chunk in chunks))
         return [vector for part in parts for vector in part]
+
+
+SHARED_KEEP = 256  # question vectors kept at once by `SharedQueries`; the oldest goes first
+
+
+class SharedQueries:
+    """One query embedding per text for every dense arm (A on #149, B2.1, B2.2).
+
+    The passage, question and card arms all compare a `query-v1` vector of the question, so
+    they share it: the first arm that asks for a text starts the call, and every later arm
+    awaits the same result. A failed call is forgotten, so the next ask makes it again. Texts
+    are keyed in NFC with outer spaces taken off, and sent that way.
+    """
+
+    def __init__(self, embedder: Embedder, keep: int = SHARED_KEEP) -> None:
+        self._embedder = embedder
+        self._keep = keep
+        self._futures: OrderedDict[str, asyncio.Future[list[float]]] = OrderedDict()
+
+    async def embed_queries(self, texts: Sequence[str]) -> list[list[float]]:
+        keys = [unicodedata.normalize("NFC", text).strip() for text in texts]
+        new = [
+            key
+            for key in dict.fromkeys(keys)
+            if key not in self._futures or self._futures[key].cancelled()
+        ]
+        if new:
+            call = asyncio.ensure_future(self._embedder.embed_queries(new))
+            for position, key in enumerate(new):
+                self._futures[key] = asyncio.ensure_future(_nth(call, position))
+        futures = [self._futures[key] for key in keys]
+        while len(self._futures) > max(self._keep, len(new)):
+            self._futures.popitem(last=False)
+        # Shielded: one arm's cancelled wait must not cancel the call the other arms await.
+        waits = (asyncio.shield(future) for future in futures)
+        results = await asyncio.gather(*waits, return_exceptions=True)
+        failed = [result for result in results if isinstance(result, BaseException)]
+        if failed:
+            for key, future in zip(keys, futures, strict=True):
+                if self._futures.get(key) is future:
+                    del self._futures[key]
+            raise failed[0]
+        return [list(cast(list[float], result)) for result in results]
+
+    async def embed_documents(self, texts: Sequence[str]) -> list[list[float]]:
+        return await self._embedder.embed_documents(texts)
+
+
+async def _nth(call: asyncio.Future[list[list[float]]], position: int) -> list[float]:
+    return (await call)[position]
