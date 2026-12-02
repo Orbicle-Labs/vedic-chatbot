@@ -765,6 +765,32 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
     - My label is left only on #222 (the harm-request rule, with the lead).
     - With the lead and starting paid work for D: #139 (the cards for mini, then their embed for B's E3).
   - **Held until the lead lifts it.** A file of mine that a fix tab changes is not saved, formatted or reverted by me; I tell Brain.
+- 2 Dec, **landing 52, the stop landing:** merged as 2f4a398 at 16:55 IST. The cross-check was on the pull request only (7343866156).
+- 2 Dec, evening, **the lead's audit fixes, by the fix tabs (Fix brain, Fix A, Fix B).** From 19:20 IST, the lead's word let fix tasks reach the sessions through Brain. D's part, all inside D's files:
+  - **Reads, as the landing's cross-check,** each answered to Brain commit by commit. They covered:
+    - the manifest and run states (0919040, 181aa01, fc402d4);
+    - the guard and modes (5723034, 8846407, 0c18933);
+    - approved answers served whole (8c05953, 17c15ba, fe15f5f);
+    - the holds under the cap (bbfb050, 021c7f5, bc85af9, da6e87a);
+    - /readyz, the audit row off the loop and request IDs (41910da, 718aeb6);
+    - exact-v0's list scoring (9c7c118, 36534d4);
+    - the measured-run options and misses stages (d3413f3, 3d60cea, 01d295e);
+    - check-v0 meaning (d4df46e, 4c4b1e9), and smaller ones.
+  - **What the reads found,** and the fix tabs took:
+    - every red-team run read "interrupted";
+    - the estimate missed --deep-read-tokens;
+    - a resume was refused by any code or cap change;
+    - kept holds of abandoned answers would fill the cap;
+    - the release by hand left no lasting trace;
+    - the backup did not keep the money files;
+    - /readyz should stay inside;
+    - --reviews belongs with the set.
+  - **My fix tasks:**
+    - 6a02e4c: the review API answers 409 admin.unservable with a reason code;
+    - bfbbd62: `vedic ops backup` copies the call log and llm_hold_releases.jsonl under the call log's lock, with hashes the restore test checks. Tests first.
+  - **The runbook (D4.3), written so the landing carries code and runbook that agree:** 4be241e, a84ad77, bdb3e0e, ecd5351, 07e3679, e5bc122. It covers /readyz, holds and `vedic ops holds`, the night stopped at its ceiling, the serial run, run states and the manifest, the measured-run options, the drop keys and misses stages, the backup, and B's load options.
+  - **The lead's eight answers (D-69):** unchecked withhold, selector failure partial, lists in approved_only, extras counted until #265, resume narrowed, holds released by hand.
+  - **Three paid runs** wait for the lead's word in this tab: the meaning check, the full library's vectors (D-28's place first) and the baseline (mini or full).
 
 ### Decided without the lead
 
