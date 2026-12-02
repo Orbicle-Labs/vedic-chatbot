@@ -1104,3 +1104,12 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - L and X: logs only, and they match #253.
   - The sync brought #254's 4 files, the same as on `main`.
   - Merged as e1aa4e5 (09:36 IST). #229's phone fix is on `main`.
+- 2 Dec, **#258 (landing 50) cross-checked, OK, read to 0b67b12** (7337939546). D, L and X: phase logs only, and they match #255 and #256. The sync brought no file. Merged as e63a42c (12:45 IST).
+- 2 Dec, **C4.2, the two repeat misses at C's stages read: no fix the data supports now.** Thirteen runs from the run files, IDs and counts only, plus one live question ($0.0156, as `vedic answer`).
+  - **q1048 is a routing miss.** It is routed `theme` in all 13 runs, and its one gold mantra never reaches the deep path's search pool, so it is never read. The judge still marks it fully right in 6 of 13. It is one of the four questions #222's line wanted moved to `specific`, and v6 failed that line. Its fix waits with #222.
+  - **q1021 loses its answer to the code checks, by design.** The gold mantra is in the pool and selected in every `specific` run. Then 3 to 6 sentences a run are dropped (`source`, `support`, `attribution`), and twice nothing was left, so it declined.
+    - The live draw: partial. Its one `source` drop was a prose gap statement, uncited, written beside the `PARTLY_IN_PASSAGES` signal. Dropping it is right, since the page shows the fixed gap text.
+  - **`source` drops on the `specific` path, 4 runs:** 1.51 per answer that reports a gap (74% have one), against 0.60 per answer without a gap (40%). So prose gap statements are a real share, and the rest are other uncited sentences.
+    - The prompt already forbids uncited sentences (write_normal v2, line 5). A prompt change could save written tokens, but it would not change what is shown, so none is proposed.
+  - The rules judge a sentence more than once: as it streams, then again after the support check. Counts from a hook on `dropped_by` are not unique sentences. The traces count each drop once.
+- **#260 (the Data laptop's notice for #259, 10e1bc7) read** (7338628476). It brings one test of B's and A's log, with no change in `src/vedic`. Nothing in it is for C's files, and the label `to-c` is off.

@@ -395,6 +395,8 @@ C and D, beside the lead's tab named Brain.
   - **X's probes from #230 still pass,** and so does every example in the runbook's section 6, in both digit scripts.
   - **All 41 questions and reference displays in `gate_streams.json` are unchanged,** so the tap on a related mantra is untouched. The page needs no change.
   - **D-67's row was edited in place,** as e7061e6 was. Noted without a view.
+- 2 Dec, **landing 50 starts: what X can move.** Nothing. X1.5 is parked on #46 and X5.1 on #105. #137's page side waits on the lead's choice of form. No gate recording is due. Told to Brain. `to-x` taken off #55 and #28, both settled on 29 Nov. No `to-x` issue is open.
+- 2 Dec, **#258 (landing 50), read up to 0b67b12:** OK to merge. Phase logs only (comment 7337938380). One small wording point in L's log: the 41 strings X checked were the gate's questions and reference displays together.
 
 #### Decided without the lead
 

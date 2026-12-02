@@ -743,6 +743,10 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - C's pattern in f0d717c: a `+`, a code of 1 or more digits, then up to 5 groups. Without a `+`, up to 4 groups. The neighbour checks are unchanged and every repeat is bounded.
   - Eight invented probes beyond C's tests: a reference after a `+` stays, a phone goes.
   - D-67 edited in place (b7392ba): acceptable. The decision is unchanged, the row is dated, and it follows e7061e6.
+  - Merged as e1aa4e5 at 09:36 IST.
+- 2 Dec, **#258 (landing 50) cross-checked, OK, read to 0b67b12** (7337938700). Phase logs only.
+  - Told Brain that no task of mine can move. Every one is parked on the lead: #45, #46, #61, #168, #169 and #179. D4.1's report waits for the freeze.
+  - Two decisions would start paid work for me: #139 (the cards for mini, then their embed) and #222.
 
 ### Decided without the lead
 
