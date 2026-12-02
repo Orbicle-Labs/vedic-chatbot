@@ -155,7 +155,8 @@ This makes one more backup and repeats the free steps. A test run that already f
     - A local number in two groups of four, with no area code, such as `2345 6789`.
     - A number in short groups with no `+`, such as `98 76 54 32 10`.
     - A seventh group after a `+`, which stays: `+1 22 33 44 55 66 77` gives `[phone] 77`.
-  - No known edge is left. The tests in `tests/unit/test_redact.py` and `tests/unit/evals/test_redact_sets.py` pin each form above, in both digit scripts.
+    - A number written like a serial run, such as `10234 10567`, with no `+`: no phone in use is known to look so.
+  - The tests in `tests/unit/test_redact.py` and `tests/unit/evals/test_redact_sets.py` pin each phone and kept-whole form above in both digit scripts, and the not-caught forms in ASCII digits.
 - What a visitor typed is kept for 90 days, then removed by the nightly retention step. Each row keeps its numbers and IDs.
   - A question whose report is still open keeps its text until a reviewer handles it.
   - An approved answer keeps its own copy of the question, because the committee chose to keep it.
