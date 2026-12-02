@@ -71,16 +71,13 @@ def test_an_invented_range_year_date_or_reference_stays_whole(text: str) -> None
     assert redact_contacts(text) == text
 
 
-# Known edges (#229), pinned so that each one flips the day the rule changes.
-@pytest.mark.xfail(
-    strict=True,
-    reason="A match stops at four groups, so the last groups of a five-group phone are left "
-    "(a partial leak, #229); C's next change takes up to six groups after a leading '+'.",
-)
-def test_a_phone_in_five_groups_is_redacted_whole() -> None:
-    assert redact_contacts("call +91 98 76 54 32 10 today") == "call [phone] today"
+# #229: after a leading '+' a match takes up to six groups, so no last groups are left.
+@pytest.mark.parametrize("text", ["call +91 98 76 54 32 10 today", "call +९१ ९८ ७६ ५४ ३२ १० today"])
+def test_a_phone_in_five_groups_is_redacted_whole(text: str) -> None:
+    assert redact_contacts(text) == "call [phone] today"
 
 
+# A known edge (#229), pinned so that it flips the day the rule changes.
 @pytest.mark.xfail(
     strict=True,
     reason="Five-digit Rigveda serial ranges become [phone] (X's probe, #229). Harmless while no "
