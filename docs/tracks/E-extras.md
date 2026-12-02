@@ -397,6 +397,7 @@ C and D, beside the lead's tab named Brain.
   - **D-67's row was edited in place,** as e7061e6 was. Noted without a view.
 - 2 Dec, **landing 50 starts: what X can move.** Nothing. X1.5 is parked on #46 and X5.1 on #105. #137's page side waits on the lead's choice of form. No gate recording is due. Told to Brain. `to-x` taken off #55 and #28, both settled on 29 Nov. No `to-x` issue is open.
 - 2 Dec, **#258 (landing 50), read up to 0b67b12:** OK to merge. Phase logs only (comment 7337938380). One small wording point in L's log: the 41 strings X checked were the gate's questions and reference displays together.
+- 2 Dec, **#261 (landing 51), read up to b9428f9:** OK to merge. Phase logs and one test of B's, and nothing reaches the page (comment 7343130890). C's C4.2 note holds for the page: a partial answer draws `fixed_text` below its sentences (`AnswerCard.tsx:84-87`), so a dropped prose gap sentence loses the visitor nothing.
 
 #### Decided without the lead
 
