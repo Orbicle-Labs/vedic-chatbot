@@ -155,7 +155,7 @@ def _read_units(collection: str, scope: Scope) -> list[SearchUnit]:
             return question_units(sets_for_search(scope))
         return card_units(cards_for_search(scope))
     except FileNotFoundError as missing:
-        typer.echo(f"Session A's {collection} file is not here: {missing.filename}.")
+        typer.echo(f"Session A's {collection} are not readable: {missing}.")
         raise typer.Exit(1) from None
 
 

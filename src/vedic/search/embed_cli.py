@@ -266,7 +266,7 @@ def questions(scope: ScopeArg = "mini", limit: LimitArg = None, max_usd: MaxUsd 
     try:
         units = question_units(sets_for_search(chosen))[:limit]
     except FileNotFoundError as missing:
-        typer.echo(f"Session A's sets are not here: {missing.filename}. Nothing was sent.")
+        typer.echo(f"Session A's sets are not readable: {missing}. Nothing was sent.")
         raise typer.Exit(1) from None
     _embed_units(units, f"set questions of scope {chosen}", max_usd)
 
@@ -279,7 +279,7 @@ def cards(scope: ScopeArg = "mini", limit: LimitArg = None, max_usd: MaxUsd = No
     try:
         units = card_units(cards_for_search(chosen))[:limit]
     except FileNotFoundError as missing:
-        typer.echo(f"Session A's cards are not here: {missing.filename}. Nothing was sent.")
+        typer.echo(f"Session A's cards are not readable: {missing}. Nothing was sent.")
         raise typer.Exit(1) from None
     _embed_units(units, f"card documents of scope {chosen}", max_usd)
 
