@@ -106,6 +106,29 @@ test('an approved answer carries the committee mark', () => {
   assert.match(shown('approved'), /class="approved">Approved by the review committee</);
 });
 
+test('an approved partial answer is drawn whole: mark, parts, commentators, markers, notice', () => {
+  // Audit 2.1: the stream the live path serves for an approved two-part partial answer
+  // (tests/unit/api/test_approved_path.py checks that it is exactly that stream).
+  const events = recordedStream('approved_partial');
+  const view = foldEvents(events);
+  const html = card(view);
+  assert.match(html, /class="approved">Approved by the review committee</);
+  assert.equal(count(html, 'class="part"'), 2);
+  assert.equal(count(html, 'class="sentence"'), 3);
+  assert.equal(count(html, 'class="block"'), 3, 'each commentator in a block of its own');
+  // Every marker opens its own source: the numbers the references carry, in order.
+  assert.match(html, /lamp is lit\.<button[^>]*class="marker"[^>]*>\[1\]<\/button>/);
+  assert.match(html, /as care\.<button[^>]*class="marker"[^>]*>\[2\]<\/button>/);
+  assert.match(html, /runs east\.<button[^>]*class="marker"[^>]*>\[1\]\[3\]<\/button>/);
+  assert.match(html, /<li value="3">Invented Veda 1\.2\.4 · Work A<\/li>/);
+  // The partial notice survives, below the last sentence.
+  assert.ok(html.lastIndexOf('class="sentence"') < html.indexOf('class="fixed partial"'));
+  assert.match(html, /class="fixed partial"[^>]*>This invented reply stands in for the fixed partial text\.</);
+  assert.doesNotMatch(html, />Detailed answer<\/button>/);
+  const done = events.at(-1);
+  assert.ok(done?.event === 'done' && done.data.original_decision === 'partial');
+});
+
 test('a partial answer puts its fixed line below the sentences', () => {
   const html = shown('partial');
   assert.ok(html.indexOf('class="sentence"') < html.indexOf('class="fixed partial"'));

@@ -91,6 +91,9 @@ export interface DoneData {
   language: string | null;
   approved_answer_id: string | null;
   fixed_text: string | null; // the fixed reply chosen by code, shown as given
+  // An approved answer's own decision, the one it was approved with (audit 2.1). A partial one's
+  // fixed_text is its partial notice, drawn below its sentences beside the committee's mark.
+  original_decision?: 'answered' | 'partial';
 }
 
 export interface ErrorData {
