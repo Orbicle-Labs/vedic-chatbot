@@ -179,10 +179,17 @@ class SentenceRules:
     script: str
     passages: Mapping[str, Passage]  # what the writer read
     find: ReferenceFinder
+    # Audit 3.1: a sentence the support check gave no verdict (time-out, failure, a verdict
+    # left out) is dropped as "unchecked". False keeps D-57: it is shown as not checked.
+    withhold_unchecked: bool = False
 
-    def dropped_by(self, sentence: Sentence, previous: Sentence | None = None) -> str | None:
+    def dropped_by(
+        self, sentence: Sentence, previous: Sentence | None = None, *, judged: bool = True
+    ) -> str | None:
         """The first check the sentence fails, or None when it may be shown. `previous` is the
-        sentence shown just before it, for the attribution check; None skips that check."""
+        sentence shown just before it, for the attribution check; None skips that check.
+        `judged` False asks before the support check: its verdict is not judged yet, so a
+        sentence is not withheld for having none, and is sent to be checked."""
         checks = sentence.checks
         if not checks.id_ok:
             return "source"
@@ -196,8 +203,12 @@ class SentenceRules:
             return "uncited_mantra"
         if previous is not None and points_elsewhere(sentence, previous, self.passages):
             return "attribution"
+        if not judged:
+            return None
         if checks.support in DROPPED_SUPPORT:
             return "support"
+        if self.withhold_unchecked and checks.support is Support.NOT_CHECKED:
+            return "unchecked"
         return None
 
 

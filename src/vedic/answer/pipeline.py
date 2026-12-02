@@ -145,6 +145,12 @@ class Services:
     # the same, and the answer is partial at most. decline: the question is declined, with the
     # mantras search found as related. The record names the failure in calls_ended either way.
     selector_failure: SelectorFailurePolicy = "write"
+    # Audit 3.1: the release policy for a sentence the support check gave no verdict (a
+    # time-out, a failed or refused call, a reply that does not fit, a verdict left out). show,
+    # the default: D-57, it is shown as not checked. withhold: it is never shown; what is left
+    # is marked partial, or declined when nothing is. Only with the support check on. Which
+    # one is the default is the lead's decision.
+    unchecked_sentence: UncheckedPolicy = "show"
     # 4.3: how the pool of a named mantra's commentaries is chosen (paths.NamedAllocation).
     # storage, the default: the first passages in the library's order, as before. balanced:
     # a named commentator first, then every mantra and work in turn. For measured runs; the
@@ -186,6 +192,7 @@ STRICT_GAP_NORMAL: frozenset[GapRule] = frozenset({"missing_only", "missing_only
 STRICT_GAP_DEEP: frozenset[GapRule] = frozenset({"missing_only"})
 SelectorDoubt = Literal["decline", "write"]
 SelectorFailurePolicy = Literal["write", "partial", "decline"]
+UncheckedPolicy = Literal["show", "withhold"]
 PASSAGES_SHOWN = 8  # passages_only: as many as the selector would keep
 
 
@@ -586,7 +593,7 @@ async def _support(
 ) -> Supported:
     """The support check, only for a sentence that passed every code check: a sentence that
     code drops anyway is not paid for. With the check off, the sentence stays not checked."""
-    if not on or rules.dropped_by(sentence) is not None:
+    if not on or rules.dropped_by(sentence, judged=False) is not None:
         return Supported(sentence=sentence)
     return await check_support(sentence, titles)
 
@@ -849,7 +856,13 @@ async def _answer(
     titles = document_titles(read, works)
     by_id = {passage.passage_id: passage for passage in read}
     documents = {doc.passage_id: doc for doc in documents_for(read, titles)}
-    rules = SentenceRules(script=u.user_script, passages=by_id, find=services.find_references)
+    withhold = _withholds(services)
+    rules = SentenceRules(
+        script=u.user_script,
+        passages=by_id,
+        find=services.find_references,
+        withhold_unchecked=withhold,
+    )
     gap = False
     # Each sentence gets its code checks at once and its support check in the background,
     # beside the writing. Sentences are released in order, each when all its checks are done.
@@ -916,6 +929,7 @@ async def _answer(
     yield run.stage("write", "done", len(run.written))
 
     gap = gap or doubted  # the selector said the kept passages do not answer all of it
+    gap = gap or run.dropped["unchecked"] > 0  # 3.1: an unchecked sentence was withheld
     gap = gap or (failed is not None and services.selector_failure == "partial")
     run.gap_reported = gap
     outcome = decide(
@@ -1035,7 +1049,13 @@ async def _deep(
     run.end("write", *written.ended)
     yield run.stage("write", "done", len(written.sentences))
 
-    rules = SentenceRules(script=u.user_script, passages=by_id, find=services.find_references)
+    withhold = _withholds(services)
+    rules = SentenceRules(
+        script=u.user_script,
+        passages=by_id,
+        find=services.find_references,
+        withhold_unchecked=withhold,
+    )
     yield run.stage("check", "start")
     sentences, replies, ended = await check_parts(written.sentences, titles, rules)
     run.calls.extend(replies)
@@ -1075,7 +1095,10 @@ async def _deep(
             # makes the answer partial even when every part now has a sentence to show.
             gap = gap or again.gap_reported
             rules = SentenceRules(
-                script=u.user_script, passages=by_id, find=services.find_references
+                script=u.user_script,
+                passages=by_id,
+                find=services.find_references,
+                withhold_unchecked=withhold,
             )
             checked, replies, ended = await check_parts(again.sentences, titles, rules)
             run.calls.extend(replies)
@@ -1090,7 +1113,7 @@ async def _deep(
     # A part with nothing to show makes the answer partial, counted as the page draws the
     # parts: whether the gap round ran or its time had gone, and whatever check emptied the
     # part, the attribution check too (C and X on #210). The writer may not have said so.
-    gap = gap or len(shown) < len(parts)
+    gap = gap or len(shown) < len(parts) or reasons["unchecked"] > 0  # 3.1: withheld
     shown_ids = {id(s) for _, in_part in shown for s in in_part}
     for item in sentences:
         run.written.append(item.sentence)
@@ -1131,6 +1154,12 @@ async def _deep(
         references=built.references,
         related=related,
     )
+
+
+def _withholds(services: Services) -> bool:
+    """Audit 3.1: whether a sentence with no support verdict is withheld. Only when the support
+    check runs: a measuring run with it off shows every sentence as not checked."""
+    return services.unchecked_sentence == "withhold" and services.support_check
 
 
 def _checked_by(replies: Sequence[Reply]) -> str:
