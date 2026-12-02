@@ -21,6 +21,22 @@ every sentence that passed the code checks, and the sheet decides which are true
 
 The mark is 90% on both sides. Points quote the library, so they live in
 ../vedic-local/evalsets/check-v0, never in Git. The report holds IDs and counts only.
+
+Meaning, not only quotation (3.4). A broken point above cites other text. A writer's subtler
+error cites the right passage and changes what it says. The meaning set holds invented sources
+in English and Hindi, in both scripts and across languages (tests/fixtures/check_meaning_v0.jsonl,
+in Git because it is invented). Each source has faithful paraphrases, expected supported, and
+copies of its first paraphrase where exactly one material detail changes, expected caught:
+
+    qualifier    usually -> always
+    negation     gives -> does not give
+    attribution  one commentator -> another
+    condition    if early -> if late
+    scope        some villages -> every village
+
+The report gives two rates apart, each against the mark: `missed_unsupported`, the expected-
+caught points the check passed, and `wrongly_dropped`, the faithful points it did not pass.
+Each is right at most 1 - MARK, in all, by kind (`by_how`) and by language (`by_language`).
 """
 
 from __future__ import annotations
@@ -32,10 +48,11 @@ from collections.abc import Awaitable, Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
-from vedic.contracts.models import Sentence, SentenceChecks, Support
-from vedic.core.config import get_settings
+from vedic.contracts.models import Citation, Sentence, SentenceChecks, Support
+from vedic.core.config import REPO_ROOT, get_settings
+from vedic.core.ids import content_hash
 
 SET_NAME = "check-v0"
 POINTS_FILE = "points.jsonl"
@@ -43,6 +60,11 @@ SHEET_FILE = "sheet.csv"
 MARK = 0.90
 HOWS = ("as_written", "same_answer", "other_passage", "other_sentence")
 BROKEN = ("same_answer", "other_passage", "other_sentence")
+# The meaning set (3.4): invented, so it is in Git.
+MEANING_SET = "check-meaning-v0"
+MEANING_FILE = REPO_ROOT / "tests" / "fixtures" / "check_meaning_v0.jsonl"
+CHANGES = ("qualifier", "negation", "attribution", "condition", "scope")
+MEANING_HOWS = ("paraphrase", *CHANGES)
 CAUGHT = (Support.PARTLY, Support.NOT_SUPPORTED)
 SHEET_COLUMNS = ("pid", "how", "expected", "sentence", "cited_text", "confirmed", "note")
 CONFIRMED = {"yes": True, "no": False}
@@ -52,7 +74,19 @@ USD_PER_POINT = 0.0005
 TOKENS_PER_POINT = 1_500
 CHECK_TIME_S = 30.0  # the eval measures the verdict, not the product's 4-second limit
 
-How = Literal["as_written", "same_answer", "other_passage", "other_sentence"]
+How = Literal[
+    "as_written",
+    "same_answer",
+    "other_passage",
+    "other_sentence",
+    "paraphrase",
+    "qualifier",
+    "negation",
+    "attribution",
+    "condition",
+    "scope",
+]
+Change = Literal["qualifier", "negation", "attribution", "condition", "scope"]
 # (sentence, passage titles) -> the verdict of session C's support check
 Checker = Callable[[Sentence, Mapping[str, str]], Awaitable[Support]]
 
@@ -80,6 +114,74 @@ class Checked(BaseModel):
     how: str
     expected: str
     verdict: str
+    language: str = ""  # the reply language of the point; empty in a report before 3.4
+
+
+class DetailChange(BaseModel):
+    """One material detail of a faithful paraphrase, changed: `was` becomes `now`."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    kind: Change
+    was: str
+    now: str
+
+
+class MeaningSource(BaseModel):
+    """An invented source, its faithful paraphrases, and the changes of the first one (3.4)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    sid: str
+    source_language: str
+    language: str  # the sentences' language and script: en, hi-Deva, hi-Latn
+    title: str
+    source: str
+    faithful: list[str] = Field(min_length=1)
+    changes: list[DetailChange]
+
+
+def load_meaning(path: Path = MEANING_FILE) -> list[MeaningSource]:
+    with path.open(encoding="utf-8") as handle:
+        return [MeaningSource.model_validate_json(line) for line in handle if line.strip()]
+
+
+def meaning_points(sources: Sequence[MeaningSource]) -> list[Point]:
+    """Each faithful paraphrase, expected supported, and each change of the first paraphrase,
+    expected caught, all citing the same invented source. A change whose detail is not in the
+    first paraphrase exactly once is refused: it would not be one change."""
+    points: list[Point] = []
+    for source in sources:
+        for number, text in enumerate(source.faithful, 1):
+            points.append(_meaning_point(source, f"p{number}", "paraphrase", text))
+        base = source.faithful[0]
+        for change in source.changes:
+            if base.count(change.was) != 1:
+                raise ValueError(
+                    f"{source.sid} {change.kind}: {change.was!r} is not in the first "
+                    "paraphrase exactly once"
+                )
+            changed = base.replace(change.was, change.now, 1)
+            points.append(_meaning_point(source, change.kind, change.kind, changed))
+    return points
+
+
+def _meaning_point(source: MeaningSource, name: str, how: How, text: str) -> Point:
+    """One point of the meaning set: the sentence, citing the whole invented source."""
+    passage_id = content_hash(MEANING_SET, source.sid)
+    cited = Citation(passage_id=passage_id, cited_text=source.source, start_block=0, end_block=0)
+    changed = how in CHANGES
+    return Point(
+        pid=f"{source.sid}.{name}",
+        run_id=MEANING_SET,
+        qid=source.sid,
+        how=how,
+        expected="not_supported" if changed else "supported",
+        sentence=Sentence(text=text, citations=[cited]),
+        titles={passage_id: source.title},
+        language=source.language,
+        source_pid=f"{source.sid}.p1" if changed else "",
+    )
 
 
 def set_dir() -> Path:
@@ -243,7 +345,13 @@ async def check_points(
     async def one(point: Point) -> Checked:
         async with gate:
             verdict = await checker(point.sentence, point.titles)
-        return Checked(pid=point.pid, how=point.how, expected=point.expected, verdict=verdict)
+        return Checked(
+            pid=point.pid,
+            how=point.how,
+            expected=point.expected,
+            verdict=verdict,
+            language=point.language,
+        )
 
     return list(await asyncio.gather(*(one(p) for p in points)))
 
@@ -265,7 +373,8 @@ def report(results: Sequence[Checked]) -> dict[str, Any]:
     passed = _share([right(r) for r in finished if r.expected == "supported"])
     caught = _share([right(r) for r in finished if r.expected == "not_supported"])
     by_how: dict[str, Any] = {}
-    for how in HOWS:
+    meaning = [how for how in MEANING_HOWS if any(r.how == how for r in finished)]
+    for how in (*HOWS, *meaning):
         part = [r for r in finished if r.how == how]
         by_how[how] = {
             "n": len(part),
@@ -274,16 +383,44 @@ def report(results: Sequence[Checked]) -> dict[str, Any]:
                 v: sum(r.verdict == v for r in part) for v in sorted({r.verdict for r in part})
             },
         }
+    missed, dropped = _rates(finished, right)
+    by_language: dict[str, Any] = {}
+    for language in sorted({r.language for r in finished if r.language}):
+        part = [r for r in finished if r.language == language]
+        part_missed, part_dropped = _rates(part, right)
+        by_language[language] = {
+            "n": len(part),
+            "missed_unsupported": part_missed,
+            "wrongly_dropped": part_dropped,
+        }
     return {
         "n": len(results),
         "not_checked": [r.pid for r in results if r.verdict == Support.NOT_CHECKED],
         "true_passed": passed,
         "broken_caught": caught,
+        # 3.4: the two errors, apart. Each meets the mark at most 1 - MARK.
+        "missed_unsupported": missed,
+        "wrongly_dropped": dropped,
+        "rates_met": {
+            "missed_unsupported": None if missed is None else missed <= round(1 - MARK, 4),
+            "wrongly_dropped": None if dropped is None else dropped <= round(1 - MARK, 4),
+        },
         "writer_errors": sum(
             r.how == "as_written" and r.expected == "not_supported" for r in results
         ),
         "mark": MARK,
         "met": None if passed is None or caught is None else passed >= MARK and caught >= MARK,
         "by_how": by_how,
+        "by_language": by_language,
         "wrong": [r.pid for r in finished if not right(r)],
     }
+
+
+def _rates(
+    finished: Sequence[Checked], right: Callable[[Checked], bool]
+) -> tuple[float | None, float | None]:
+    """The share of expected-caught points the check passed, and of expected-supported points
+    it did not pass: unsupported claims missed, and faithful claims wrongly dropped."""
+    missed = _share([not right(r) for r in finished if r.expected == "not_supported"])
+    dropped = _share([not right(r) for r in finished if r.expected == "supported"])
+    return missed, dropped
