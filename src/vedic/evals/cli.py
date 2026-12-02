@@ -1834,6 +1834,22 @@ def _real_run(run: str) -> runner.RunInfo:
     return info
 
 
+def _unfinished(infos: Mapping[str, runner.RunInfo]) -> list[str]:
+    """One line for each named run that is not whole: its state and its questions done of the
+    set's. The red team's runs keep their own files and no traces of this kind, so a run
+    without a traces file is left to its own report."""
+    lines: list[str] = []
+    for name, info in infos.items():
+        folder = runner.runs_dir() / name
+        if not (folder / "traces.jsonl").is_file():
+            continue
+        state = runner.run_state(folder)
+        if state != "completed":
+            done = runner.traces_done(folder)
+            lines.append(f"{name}: {state}, {done} of {info.n_set or info.n_questions} questions")
+    return lines
+
+
 def _answerable(info: runner.RunInfo) -> dict[str, bool | None]:
     """Each question's flag: a set people wrote carries its own, and a question written from a
     passage (regression360, smoke) is answerable."""
@@ -1910,6 +1926,7 @@ def results_command(
     made = ledger.now_utc()
     git = versions()["git"]
     understand = {name: _understand_at(info.git) for name, info in infos.items()}
+    unfinished = _unfinished(infos)
     text = results.write_markdown(
         rows,
         list(infos.values()),
@@ -1917,6 +1934,7 @@ def results_command(
         made=made.isoformat(timespec="minutes"),
         git=git,
         understand=understand,
+        unfinished=unfinished,
     )
     out = runner.runs_dir().parent / "results"
     out.mkdir(parents=True, exist_ok=True)
@@ -1929,10 +1947,15 @@ def results_command(
         "splits": splits,
         "runs": [{**i.model_dump(), "understand": understand[n]} for n, i in infos.items()],
         "exact": exact_file.name if exact_file else None,
+        "unfinished": unfinished,
     }
     (out / f"{stem}.json").write_text(json.dumps(body, indent=2) + "\n", encoding="utf-8")
     for row in rows:
         typer.echo(f"  {row.measure:<64} {row.value:<34} {row.verdict}")
+    if unfinished:
+        typer.echo("NOT A RELEASE RESULT. These runs are not whole:")
+        for line in unfinished:
+            typer.echo(f"  {line}")
     typer.echo(f"Report: {out / f'{stem}.md'}")
 
 

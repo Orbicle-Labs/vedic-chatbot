@@ -478,14 +478,28 @@ def write_markdown(
     made: str,
     git: str,
     understand: Mapping[str, str] | None = None,
+    unfinished: Sequence[str] = (),
 ) -> str:
-    """The report as a person reads it. Numbers and IDs only."""
+    """The report as a person reads it. Numbers and IDs only. `unfinished` names, in a line
+    each, the runs that are not whole (`runner.run_state`): they stand before the table, so no
+    verdict below is read as the set's when its run stopped part of the way."""
     lines = [
         "# Results report",
         "",
         f"Made {made} from git {git}. The targets are BUILD_PLAN section 1 and EVALUATION "
         "section 2. Each line names the runs it read; a target no run measures says so.",
         "",
+    ]
+    if unfinished:
+        lines += ["**Not a release result.** These runs are not whole:", ""]
+        lines += [f"- {line}" for line in unfinished]
+        lines += [
+            "",
+            "A verdict that reads such a run stands for the questions it answered, not for "
+            "its set.",
+            "",
+        ]
+    lines += [
         "| Measure | Target | Measured | Verdict | Runs | Note |",
         "|---|---|---|---|---|---|",
     ]

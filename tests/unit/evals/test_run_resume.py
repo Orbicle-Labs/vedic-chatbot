@@ -423,6 +423,45 @@ def test_compare_says_when_a_run_is_not_whole(
     assert "Run new is partial: 2 of 4 questions" in out
 
 
+def test_the_results_report_says_when_a_run_it_reads_is_not_whole(
+    set_file: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("VEDIC_LLM_MODE", "live")
+    Live(monkeypatch)
+    spend = iter([0.0, 0.48])
+    monkeypatch.setattr(cli, "run_spend", lambda traces: next(spend))
+    code, out = invoke("run", "--set", str(set_file), "--run-id", "r1", "--max-usd", "0.5")
+    assert code == 0 and state_of(tmp_path) == "budget_stopped", out
+    folder = tmp_path / "runs" / "r1"
+    (folder / "marks.jsonl").write_text(
+        json.dumps({"qid": "q0", "label": "fully_right"}) + "\n", encoding="utf-8"
+    )
+    exact_file = tmp_path / "exact.json"
+    kinds = {"reference": {"target": 0.99, "share": 1.0, "checked": 5, "met": True}}
+    exact_file.write_text(json.dumps({"kinds": kinds}), encoding="utf-8")
+
+    code, out = invoke("results", "--main", "r1", "--exact", str(exact_file), "--max-usd", "0")
+    assert code == 0, out
+    # One question of four, all of it fully right: without the line below it reads as 100%.
+    assert "NOT A RELEASE RESULT" in out and "r1: budget_stopped, 1 of 4 questions" in out
+    [report] = (tmp_path / "results").glob("*.md")
+    text = report.read_text(encoding="utf-8")
+    assert "**Not a release result.**" in text
+    assert text.index("r1: budget_stopped, 1 of 4 questions") < text.index("| Measure |")
+    [body] = (tmp_path / "results").glob("*.json")
+    assert json.loads(body.read_text(encoding="utf-8"))["unfinished"] == [
+        "r1: budget_stopped, 1 of 4 questions"
+    ]
+
+    monkeypatch.setattr(cli, "run_spend", lambda traces: 0.0)
+    code, out = invoke(
+        "run", "--set", str(set_file), "--run-id", "r1", "--resume", "--max-usd", "0.5"
+    )
+    assert code == 0 and state_of(tmp_path) == "completed", out
+    code, out = invoke("results", "--main", "r1", "--exact", str(exact_file), "--max-usd", "0")
+    assert code == 0 and "NOT A RELEASE RESULT" not in out
+
+
 # ---------------------------------------------------------------- what this laptop holds
 
 
