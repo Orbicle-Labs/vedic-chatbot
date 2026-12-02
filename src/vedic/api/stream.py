@@ -19,7 +19,10 @@ The page sees nine kinds, and only what this module lets through:
                 with its count and its first mantras as references, and whether the list is
                 complete (D-59). The `done` that follows carries the reply text
     done       request_id, decision, language, approved_answer_id and fixed_text (the fixed
-                reply code chose for not found, out of scope, blocked or partial). Nothing else
+                reply code chose for not found, out of scope, blocked or partial). An approved
+                answer's adds original_decision, answered or partial, the decision it was
+                approved with: a partial one's fixed_text is then its partial notice. Nothing
+                else
     error       request_id and the safe text code chose, or else a safe message key. Never
                 the error's text
 
@@ -88,6 +91,9 @@ def client_event(event: Any, request_id: str) -> ClientEvent:
             "approved_answer_id": answer.approved_answer_id if answer is not None else None,
             "fixed_text": event.fixed_text,
         }
+        original = getattr(event, "original_decision", None)
+        if original is not None:  # an approved answer's own decision (audit 2.1)
+            data["original_decision"] = str(original)
     elif kind == "error":
         fixed = getattr(event, "fixed_text", None)
         data = {"request_id": request_id, "fixed_text": fixed}

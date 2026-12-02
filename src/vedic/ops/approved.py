@@ -20,6 +20,7 @@ Logs carry IDs, counts and the reviewer's label only.
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import math
 import statistics
 import time
@@ -139,19 +140,56 @@ def cited_passages(
     return out
 
 
+SHOWN_DECISIONS = ("answered", "partial")  # what an approved answer was shown as
+
+
+def original_decision(decision: str | None, answer: Mapping[str, Any]) -> str | None:
+    """The decision an answer was shown with, answered or partial. An answer that was itself
+    served as approved carries it in its shown body (audit 2.1); else it is not known."""
+    if decision in SHOWN_DECISIONS:
+        return decision
+    kept = answer.get("original_decision")
+    return kept if kept in SHOWN_DECISIONS else None
+
+
 def approved_answer(row: Mapping[str, Any]) -> Any:
-    """A stored approved answer as session C's `ApprovedAnswer`."""
+    """A stored approved answer as session C's `ApprovedAnswer`, with everything the page drew
+    (audit 2.1): each citation's number, each sentence's part, the parts, the decision it was
+    shown with and its partial notice. Raises on a row it cannot read; `DbApprovedStore` then
+    leaves the row out."""
     from vedic.answer.approved import ApprovedAnswer  # session C's model
 
     answer = row["answer"] or {}
+    items = list(answer.get("sentences") or [])
+    decision = original_decision(row.get("decision"), answer)
+    parts = tuple(item.get("part") for item in items)
     return ApprovedAnswer(
         approved_answer_id=row["approved_answer_id"],
         question=row["question"],
         language=row["language"],
-        sentences=tuple(item["sentence"] for item in answer.get("sentences") or []),
+        sentences=tuple(item["sentence"] for item in items),
         references=tuple(answer.get("references") or []),
         related=tuple(answer.get("related") or []),
+        reference_numbers=dict(answer.get("reference_numbers") or {}),
+        sentence_parts=parts if any(part is not None for part in parts) else (),
+        parts=tuple(answer.get("parts") or []),
+        decision=decision,
+        notice=answer.get("fixed_text") if decision == "partial" else None,
     )
+
+
+def servable(row: Mapping[str, Any]) -> tuple[Any, str | None]:
+    """The approved answer of a row and None, or None and why it cannot be served whole: a row
+    that cannot be read, or one that lost its numbers, its parts or its decision. Such a row is
+    not served (the question takes the mode's own way) and the review screen names it."""
+    from vedic.answer.approved import unservable  # session C's rule
+
+    try:
+        answer = approved_answer(row)
+    except (KeyError, TypeError, ValueError) as error:  # pydantic's errors are ValueErrors
+        return None, f"unreadable:{type(error).__name__}"
+    why = unservable(answer)
+    return (None, why) if why is not None else (answer, None)
 
 
 # ---------------------------------------------------------------- session C's store
@@ -194,13 +232,25 @@ class DbApprovedStore:
         it after a decision, so a retired answer stops being served at once (C on #165)."""
         self._at = None
 
+    @staticmethod
+    def _served(row: Mapping[str, Any]) -> Any:
+        """The row's answer, or None when it cannot be served whole (audit 2.1). The log names
+        the answer and why, never its text."""
+        answer, why = servable(row)
+        if why is not None:
+            log.warning(
+                "approved_unservable", approved_answer_id=row.get("approved_answer_id"), why=why
+            )
+        return answer
+
     async def nearest(self, vector: Sequence[float], k: int) -> list[tuple[Any, float]]:
         rows = await asyncio.to_thread(self._approved)
         scored = sorted(
             ((row, cosine(vector, row["vector"])) for row in rows),
             key=lambda pair: -pair[1],
         )
-        return [(approved_answer(row), score) for row, score in scored[:k]]
+        found = ((self._served(row), score) for row, score in scored)
+        return [(answer, score) for answer, score in found if answer is not None][:k]
 
     async def exact(self, key: str, language: str) -> Any:
         def read() -> dict[str, Any] | None:
@@ -214,7 +264,28 @@ class DbApprovedStore:
             return dict(row._mapping) if row is not None else None
 
         row = await asyncio.to_thread(read)
-        return approved_answer(row) if row is not None else None
+        return self._served(row) if row is not None else None
+
+    def _all_approved(self) -> list[dict[str, Any]]:
+        """Every approved answer, the exact-only ones (no vector) too."""
+        stmt = sa.select(approved_answers).where(approved_answers.c.status == "approved")
+        with self._connect() as conn:
+            return [dict(row._mapping) for row in conn.execute(stmt)]
+
+    def identity(self) -> dict[str, Any]:
+        """Which approved answers this store would serve, for a run's manifest (1.1): how many,
+        and a short hash over their IDs and approval times, sorted. No text. Never raises."""
+        try:
+            rows = self._all_approved()
+            served = sorted(
+                f"{row['approved_answer_id']}|{_iso(row.get('decided'))}"
+                for row in rows
+                if servable(row)[1] is None
+            )
+        except Exception as error:  # the database is down: say so, do not stop the run
+            return {"answers": None, "sha": None, "error": type(error).__name__}
+        sha = hashlib.sha256("\n".join(served).encode("utf-8")).hexdigest()[:12]
+        return {"answers": len(served), "sha": sha}
 
 
 # ---------------------------------------------------------------- the review
@@ -246,6 +317,8 @@ def _summary_of_answer(row: Mapping[str, Any], reports: int) -> dict[str, Any]:
         "reports": reports,
         "status": row["status"],
         "has_answer": True,
+        # why an approved answer is not served, so the committee can retire it (audit 2.1)
+        "unservable": servable(row)[1] if row["status"] == "approved" else None,
     }
 
 
@@ -373,6 +446,7 @@ def get_item(
                 "decision": stored["decision"],
                 "created_at": _iso(stored["created"]),
                 "approved_answer_id": item_id if stored["status"] != "draft" else None,
+                "unservable": servable(stored)[1] if stored["status"] == "approved" else None,
             }
             ids = [item_id, *([source] if source else [])]
             return _detail(
@@ -468,6 +542,9 @@ def approve(
         if row is not None:
             if row.status != "draft":
                 raise ReviewError("wrong_status", f"answer is {row.status}")
+            _, why = servable(dict(row._mapping))
+            if why is not None:  # it could not be served whole: approving it would change nothing
+                raise ReviewError("wrong_status", f"answer cannot be served whole: {why}")
             _set_status(conn, item_id, "approved")
             _log(conn, item_id, "approved", reviewer, note, item_id)
             return item_id
@@ -477,33 +554,42 @@ def approve(
         r = dict(asked._mapping)
         if not _open_reports(conn, [item_id]).get(item_id):
             raise ReviewError("wrong_status", "no open report")
-        shown = r.get("shown")
-        if not shown or not shown.get("sentences"):
-            raise ReviewError("wrong_status", "no shown answer kept")
-    record = r.get("record") or {}
-    typed = r["question"]
-    standalone = record.get("standalone_question") or typed
-    # C (D-62): the exact match keys the question as typed and skips follow-ups.
-    key = None if r.get("earlier") else _exact_key(typed)
-    vector = embed_question(standalone) if embed_question is not None else None
+    values = approved_values(r, embed_question=embed_question)
     new_id = uuid.uuid4().hex
     with db.begin() as conn:
-        _insert(
-            conn,
-            new_id,
-            status="approved",
-            source="reported",
-            source_request_id=item_id,
-            question=standalone,
-            question_key=key,
-            language=r["language"] or shown.get("language") or "",
-            decision=r["decision"],
-            answer=shown,
-            vector=vector,
-        )
+        _insert(conn, new_id, **values)
         _handle_reports(conn, item_id, reviewer)
         _log(conn, item_id, "approved", reviewer, note, new_id)
     return new_id
+
+
+def approved_values(asked: Mapping[str, Any], *, embed_question: Embed | None) -> dict[str, Any]:
+    """The approved answer's row, from a reported answer's ask-log row: the answer as the page
+    drew it, whole, and the decision it was shown with (audit 2.1). Refused before any
+    embedding when the answer cannot be served whole, such as a sentence with no citation or a
+    citation with no reference number: approving it would serve nothing."""
+    shown = asked.get("shown")
+    if not shown or not shown.get("sentences"):
+        raise ReviewError("wrong_status", "no shown answer kept")
+    record = asked.get("record") or {}
+    typed = asked["question"]
+    standalone = record.get("standalone_question") or typed
+    values: dict[str, Any] = {
+        "status": "approved",
+        "source": "reported",
+        "source_request_id": asked["request_id"],
+        "question": standalone,
+        # C (D-62): the exact match keys the question as typed and skips follow-ups.
+        "question_key": None if asked.get("earlier") else _exact_key(typed),
+        "language": asked["language"] or shown.get("language") or "",
+        "decision": original_decision(asked.get("decision"), shown),
+        "answer": shown,
+    }
+    _, why = servable({"approved_answer_id": asked["request_id"], **values})
+    if why is not None:
+        raise ReviewError("wrong_status", f"answer cannot be served whole: {why}")
+    values["vector"] = embed_question(standalone) if embed_question is not None else None
+    return values
 
 
 def _exact_key(question: str) -> str:

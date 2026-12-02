@@ -9,7 +9,8 @@ Every passage, sentence, title and reference here is made up. No library text.
     tests/fixtures/stream_invented_other.jsonl  the other endings, each line with a `stream`
                                                 name: clarify, not_found, error, partial,
                                                 approved, deep, list, declined_related,
-                                                passages, error_after_sentences, blocked
+                                                passages, error_after_sentences, blocked,
+                                                approved_partial
 
 Each line is what the page receives for one server-sent event: {"event": ..., "data": ...}.
 """
@@ -344,7 +345,108 @@ def _more_endings(request_id: str, record: AskRecord) -> dict[str, list[Event]]:
                 "This invented reply stands in for the fixed blocked text.",
             ),
         ],
+        "approved_partial": approved_partial(request_id, record),
     }
+
+
+# Audit 2.1: a two-part partial answer that the committee approved, served again whole. The
+# pieces are shared with tests/unit/api/test_approved_path.py, which checks that the live path
+# (review, approval, store, exact and usual match) sends exactly this stream.
+APPROVED_CHECKS = SentenceChecks(id_ok=True, span_ok=True, support=Support.SUPPORTED)
+
+
+def _approved_sentence(text: str, *passages: str) -> Sentence:
+    return Sentence(
+        text=text,
+        citations=[
+            Citation(passage_id=p, cited_text=f"Invented words of {p}.", start_block=0, end_block=1)
+            for p in passages
+        ],
+        checks=APPROVED_CHECKS,
+    )
+
+
+APPROVED_ID = "aa-partial"
+APPROVED_QUESTION = "What do the invented commentators say of the lamp and the river?"
+APPROVED_REFERENCES = (
+    Reference(mantra_id="rig/1/2/3", work_id="w-a", display="Invented Veda 1.2.3 · Work A"),
+    Reference(mantra_id="rig/1/2/3", work_id="w-b", display="Invented Veda 1.2.3 · Work B"),
+    Reference(mantra_id="rig/1/2/4", work_id="w-a", display="Invented Veda 1.2.4 · Work A"),
+)
+APPROVED_NUMBERS = {"p-lamp-a": 1, "p-lamp-b": 2, "p-river-a": 3}
+APPROVED_RELATED = (Reference(mantra_id="rig/1/2/5", display="Invented Veda 1.2.5"),)
+APPROVED_NOTICE = "This invented reply stands in for the fixed partial text."
+# (part number, part heading) -> its sentences, each with the works it cites
+APPROVED_PARTS: tuple[tuple[int, str, tuple[tuple[Sentence, tuple[str, ...]], ...]], ...] = (
+    (
+        1,
+        "What is said of the invented lamp?",
+        (
+            (
+                _approved_sentence("An invented commentator says the lamp is lit.", "p-lamp-a"),
+                ("w-a",),
+            ),
+            (
+                _approved_sentence("Another invented commentator reads it as care.", "p-lamp-b"),
+                ("w-b",),
+            ),
+        ),
+    ),
+    (
+        2,
+        "What is said of the invented river?",
+        (
+            (
+                _approved_sentence(
+                    "The first invented commentator says the river runs east.",
+                    "p-river-a",
+                    "p-lamp-a",
+                ),
+                ("w-a",),
+            ),
+        ),
+    ),
+)
+
+
+def approved_body_events() -> list[Event]:
+    """The parts, sentences and references, as first streamed and as served again."""
+    from vedic.answer.pipeline import Part
+
+    events: list[Event] = []
+    for number, heading, sentences in APPROVED_PARTS:
+        events.append(Event(kind="part", part=Part(number=number, question=heading)))
+        for sentence, works in sentences:
+            events.append(Event(kind="sentence", sentence=sentence, works=works))
+    events.append(
+        Event(
+            kind="references",
+            references=APPROVED_REFERENCES,
+            related=APPROVED_RELATED,
+            reference_numbers=APPROVED_NUMBERS,
+        )
+    )
+    return events
+
+
+def approved_partial(request_id: str, record: AskRecord) -> list[Event]:
+    """The approved partial answer as the pipeline serves it: the committee's mark, the
+    decision it was approved with, and its partial notice."""
+    sentences = [s for _, _, part in APPROVED_PARTS for s, _ in part]
+    done = _done(
+        request_id,
+        record,
+        Decision.APPROVED,
+        APPROVED_NOTICE,
+        sentences=sentences,
+        references=list(APPROVED_REFERENCES),
+        related_mantra_ids=[r.mantra_id for r in APPROVED_RELATED],
+        approved_answer_id=APPROVED_ID,
+    )
+    return [
+        *approved_body_events(),
+        done.model_copy(update={"original_decision": Decision.PARTIAL}),
+    ]
 
 
 async def invented_pipeline(

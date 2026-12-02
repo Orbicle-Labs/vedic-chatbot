@@ -20,16 +20,30 @@ from vedic.ops.audit import add_feedback, ask_log, feedback, write_ask
 
 pytestmark = pytest.mark.data
 
-SENTENCE = {"text": "An invented lamp is lit at dawn.", "citations": []}
+SENTENCE = {
+    "text": "An invented lamp is lit at dawn.",
+    "citations": [
+        {"passage_id": "p-invented", "cited_text": "lamp", "start_block": 0, "end_block": 1}
+    ],
+}
+REFERENCE = {"mantra_id": "rig/1/1/1", "work_id": "w-invented", "display": "Invented Veda 1.1.1"}
 SHOWN = {
     "sentences": [{"sentence": SENTENCE, "works": ["w-invented"], "part": None}],
     "parts": [],
-    "references": [],
+    "references": [REFERENCE],
     "related": [],
-    "reference_numbers": {},
+    "reference_numbers": {"p-invented": 1},
     "decision": "answered",
     "language": "en",
     "approved_answer_id": None,
+}
+# The old shape: a sentence with no citation and no reference number. It cannot be served whole,
+# so the review refuses it (audit 2.1).
+UNCITED = {
+    **SHOWN,
+    "sentences": [{"sentence": {**SENTENCE, "citations": []}, "works": [], "part": None}],
+    "references": [],
+    "reference_numbers": {},
 }
 
 
@@ -86,3 +100,15 @@ async def test_a_reported_answer_is_approved_served_and_retired(made: dict[str, 
     approved.retire(new_id, "Invented reviewer", "An invented reason.")
     assert await store.exact(exact_key(typed), "en") is None
     assert approved.get_item(new_id)["status"] == "retired"
+
+
+def test_an_answer_that_cannot_be_served_whole_is_not_approved(made: dict[str, Any]) -> None:
+    rid = made["request"]
+    record = {"question": f"An invented question {rid}", "language": "en", "decision": "answered"}
+    write_ask(rid, "s-invented", [], record, shown=UNCITED)
+    add_feedback(rid, "wrong", session_id="s-invented", note="An invented note.")
+    embedded: list[str] = []
+    with pytest.raises(approved.ReviewError) as refused:
+        approved.approve(rid, "Invented reviewer", embed_question=embedded.append)
+    assert refused.value.key == "wrong_status" and embedded == []
+    assert approved.get_item(rid)["status"] == "reported"  # its report is still open

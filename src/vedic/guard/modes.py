@@ -1,9 +1,12 @@
 """Operating modes (task D2.4, ARCHITECTURE 11 and 13), read on every request.
 
     normal         the full pipeline
-    approved_only  no Claude call: committee-approved answers, else a fixed reply
-    passages_only  no Claude call: the matching passages as they are stored
+    approved_only  committee-approved answers, else a fixed reply. Its only paid calls are the
+                   approved match's embedding and Haiku check, and none past the daily cap
+    passages_only  no Claude call: the matching passages as they are stored, or a list by code
     off            the API refuses every question
+
+tests/unit/answer/test_mode_table.py holds the whole table of what each mode gives (audit 2.2).
 
 The mode lives in the table ops.flags, under the key `mode` (migration 0001). `vedic ops mode`
 shows and sets it. Each set also writes ../vedic-local/work/ops/flags.json, a mirror read only

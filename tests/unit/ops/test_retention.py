@@ -20,6 +20,7 @@ KEPT = {
     "may_pay",
     "detailed",
     "approved_by",
+    "approved_decision",
     "route",
     "language",
     "candidate_ids",
