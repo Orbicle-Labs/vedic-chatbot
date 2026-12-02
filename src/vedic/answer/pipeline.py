@@ -151,6 +151,12 @@ class Services:
     # is marked partial, or declined when nothing is. Only with the support check on. Which
     # one is the default is the lead's decision.
     unchecked_sentence: UncheckedPolicy = "show"
+    # Audit 6.4: a deadline for the whole request, in seconds. None, the default: none, as
+    # today (deep.time_limit_s only decides whether the gap round runs). Past it, what still
+    # runs is cancelled, and the answer is the checked sentences already shown, partial with
+    # its notice, or the fixed busy reply when none was shown. Whether and how long are the
+    # lead's decision.
+    deadline_s: float | None = None
     # 4.3: how the pool of a named mantra's commentaries is chosen (paths.NamedAllocation).
     # storage, the default: the first passages in the library's order, as before. balanced:
     # a named commentator first, then every mantra and work in turn. For measured runs; the
@@ -274,6 +280,8 @@ class AskRecord(BaseModel):
     # The dense arm's query embedding was started beside the understand call, and the search
     # it was for never ran (another route, an approved answer, the deep path's own parts).
     prefetch_discarded: bool = False
+    # Audit 6.4: the stage the request-wide deadline cut, or None when it did not cut one.
+    deadline_stage: str | None = None
     error: str | None = None
     # The deep path: the mantras it read, its parts, and who checked it (opus, haiku).
     deep_mantras: tuple[str, ...] = ()
@@ -362,6 +370,11 @@ class _Run:
     stage_chars: Counter[str] = field(default_factory=Counter)
     prefetched: bool = False
     searched: bool = False  # the search the prefetch was for ran
+    # Audit 6.4: what a deadline needs to end the answer truthfully.
+    shown: list[Sentence] = field(default_factory=list)  # the sentences passed on, in order
+    by_id: Mapping[str, Passage] = field(default_factory=dict)  # what the writer read
+    works: Mapping[str, WorkNames] = field(default_factory=dict)
+    deadline_stage: str | None = None
 
     @property
     def language(self) -> str:
@@ -388,9 +401,23 @@ class _Run:
             self.stage_docs[stage] += 1
             self.stage_chars[stage] += len(passage.text)
 
-    def sentence_shown(self) -> None:
+    def sentence_shown(self, sentence: Sentence) -> None:
+        self.shown.append(sentence)
         if self.first_sentence_ms is None:
             self.first_sentence_ms = int((time.perf_counter() - self.began) * 1000)
+
+    def cut_short(self) -> list[Event]:
+        """The truthful end of a request the deadline cut (6.4): the checked sentences already
+        shown, as a partial answer with their references, or the busy reply when there are
+        none. A sentence whose check was still running was never shown, and is not now."""
+        self.deadline_stage = self.open_stage
+        if not self.shown:
+            return [self.done(Decision.DECLINED, "busy")]
+        built = build_references(self.shown, self.by_id, self.works, script=self.script)
+        return [
+            Event(kind="references", references=built.references, reference_numbers=built.numbers),
+            self.done(Decision.PARTIAL, "partial", shown=self.shown, references=built.references),
+        ]
 
     def end(self, stage: str, *ended: CallEnded) -> None:
         """Paid calls that gave no answer: counted in the record's cost and by stage."""
@@ -464,6 +491,7 @@ class _Run:
             retries=sum(max(0, reply.attempts - 1) for reply in self.calls),
             cache_read_tokens=sum(reply.usage.cache_read_tokens for reply in self.calls),
             prefetch_discarded=self.prefetched and not self.searched,
+            deadline_stage=self.deadline_stage,
             error=error,
             deep_mantras=self.deep_mantras,
             deep_parts=self.deep_parts,
@@ -697,9 +725,12 @@ async def answer_question(
         detailed=detailed,
     )
     try:
-        async for event in _answer(run, services, earlier, mode, may_pay, detailed):
-            if event.kind == "sentence":
-                run.sentence_shown()
+        events = _answer(run, services, earlier, mode, may_pay, detailed)
+        if services.deadline_s is not None:
+            events = _within(events, run, services.deadline_s)
+        async for event in events:
+            if event.kind == "sentence" and event.sentence is not None:
+                run.sentence_shown(event.sentence)
             yield event
     except Exception as error:  # the API returns the safe reply and logs the error
         if isinstance(error, CallEnded):  # a refused call was paid for: count it
@@ -710,6 +741,30 @@ async def answer_question(
             fixed_text=fixed_reply("error", run.language, run.script),
             record=run.record(None, error=type(error).__name__),
         )
+
+
+STEP_S = 0.001  # past the deadline, a step that needs no wait still finishes
+
+
+async def _within(events: AsyncIterator[Event], run: _Run, seconds: float) -> AsyncIterator[Event]:
+    """The events until the request's deadline (6.4). Each step gets the time that is left: a
+    step still waiting when it runs out, on a model call, a check or a read, is cancelled with
+    everything it started, and the run ends the answer truthfully (`_Run.cut_short`)."""
+    end = run.began + seconds
+    while True:
+        try:
+            event = await asyncio.wait_for(anext(events), max(end - time.perf_counter(), STEP_S))
+        except StopAsyncIteration:
+            return
+        except TimeoutError:
+            if time.perf_counter() < end:
+                raise  # a time-out of the step's own, not the deadline
+            await events.aclose()  # type: ignore[attr-defined]
+            log.warning("deadline_cut", request_id=run.request_id, stage=run.open_stage)
+            for ending in run.cut_short():
+                yield ending
+            return
+        yield event
 
 
 async def _answer(
@@ -914,6 +969,7 @@ async def _answer(
     works = await asyncio.to_thread(services.works, sorted({passage.work_id for passage in read}))
     titles = document_titles(read, works)
     by_id = {passage.passage_id: passage for passage in read}
+    run.by_id, run.works = by_id, works
     documents = {doc.passage_id: doc for doc in documents_for(read, titles)}
     withhold = _withholds(services)
     rules = SentenceRules(
@@ -1092,6 +1148,7 @@ async def _deep(
     by_id = {p.passage_id: p for p in read}
     works = dict(await asyncio.to_thread(services.works, sorted({p.work_id for p in read})))
     titles = document_titles(read, works)
+    run.by_id, run.works = by_id, works
     yield run.stage("write", "start")
     deep_prompt = deep_prompt_for(
         naming=services.attribution == "name_and_check",
