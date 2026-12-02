@@ -84,11 +84,21 @@ def passage_key(passage: DensePassage, model_id: str) -> str:
     return archive_key(model_id, "doc-v1", sent)
 
 
+def missing_vectors(
+    passages: Sequence[DensePassage], archive: VectorArchive, *, model_id: str
+) -> list[str]:
+    """The passages with no archived vector. A load calls this before it touches Qdrant: the
+    points are a stream, so a missing vector found while loading would leave a half-built
+    collection behind."""
+    return [p.passage_id for p in passages if passage_key(p, model_id) not in archive]
+
+
 def points_from_archive(
     passages: Sequence[DensePassage], archive: VectorArchive, *, model_id: str, dim: int
 ) -> Iterator[DensePoint]:
-    """Each passage with its archived vector, shortened to `dim`. Raises before yielding
-    anything if one vector is missing."""
+    """Each passage with its archived vector, shortened to `dim`, a batch at a time, so a load
+    never holds them all (4.4: 300,822 points of 1,536 floats are about 15 GB in Python).
+    Raises before yielding anything if one vector is missing."""
     keys = [passage_key(passage, model_id) for passage in passages]
     missing = [p.passage_id for p, key in zip(passages, keys, strict=True) if key not in archive]
     if missing:
@@ -100,10 +110,18 @@ def points_from_archive(
             yield DensePoint(passage, shorten(vector.tolist(), dim))
 
 
-async def create_collection(client: AsyncQdrantClient, name: str, dim: int) -> None:
+async def create_collection(
+    client: AsyncQdrantClient, name: str, dim: int, *, on_disk: bool = False
+) -> None:
+    """A collection of `dim` vectors, cosine, with an INT8 copy kept in RAM. With `on_disk`
+    the original vectors are `cold` (qdrant-client 1.20: `memory`, which replaces the
+    deprecated `on_disk` flag): kept on disk and read on use, for a library larger than the
+    RAM to spare. Search runs on the INT8 copy either way and rescores from the originals, so
+    the results are the same; a rescore may read from disk."""
+    memory = qm.Memory.COLD if on_disk else None
     await client.create_collection(
         name,
-        vectors_config=qm.VectorParams(size=dim, distance=qm.Distance.COSINE),
+        vectors_config=qm.VectorParams(size=dim, distance=qm.Distance.COSINE, memory=memory),
         quantization_config=qm.ScalarQuantization(
             scalar=qm.ScalarQuantizationConfig(
                 type=qm.ScalarType.INT8, quantile=QUANTILE, always_ram=True
@@ -114,23 +132,42 @@ async def create_collection(client: AsyncQdrantClient, name: str, dim: int) -> N
         await client.create_payload_index(name, field, qm.PayloadSchemaType.KEYWORD)
 
 
-async def load_collection(
-    client: AsyncQdrantClient, alias: str, points: Iterable[DensePoint], dim: int
-) -> str:
-    """Build a new collection from the points, move the alias to it, and drop old builds.
+KEEP_BUILDS = 2  # the live build and the one before it, for a quick way back
 
-    Returns the name of the new collection.
+
+async def load_collection(
+    client: AsyncQdrantClient,
+    alias: str,
+    points: Iterable[DensePoint],
+    dim: int,
+    *,
+    on_disk: bool = False,
+    keep: int = KEEP_BUILDS,
+) -> str:
+    """Build a new collection from the points, a batch at a time, move the alias to it, and
+    drop old builds but the `keep` newest. Returns the name of the new collection.
     """
-    return await load_structs(client, alias, (_point(point) for point in points), dim)
+    points_made = (_point(point) for point in points)
+    return await load_structs(client, alias, points_made, dim, on_disk=on_disk, keep=keep)
 
 
 async def load_structs(
-    client: AsyncQdrantClient, alias: str, structs: Iterable[qm.PointStruct], dim: int
+    client: AsyncQdrantClient,
+    alias: str,
+    structs: Iterable[qm.PointStruct],
+    dim: int,
+    *,
+    on_disk: bool = False,
+    keep: int = KEEP_BUILDS,
 ) -> str:
     """`load_collection` for points already made: the sets and cards (`vedic.search.sets_cards`)
-    carry a payload of their own. Returns the name of the new collection."""
+    carry a payload of their own. The points are read as a stream, never held all at once.
+    An old build goes only after the alias has moved to the new one. Returns the name of the
+    new collection."""
+    if keep < 1:
+        raise ValueError("keep must be at least 1: the live build")
     name = f"{alias}__{datetime.now(UTC):%Y%m%dT%H%M%S%f}"
-    await create_collection(client, name, dim)
+    await create_collection(client, name, dim, on_disk=on_disk)
     batch: list[qm.PointStruct] = []
     for struct in structs:
         batch.append(struct)
@@ -140,7 +177,7 @@ async def load_structs(
     if batch:
         await client.upsert(name, points=batch)
     await _move_alias(client, alias, name)
-    await _drop_old_builds(client, alias, keep=2)
+    await _drop_old_builds(client, alias, keep=keep)
     return name
 
 

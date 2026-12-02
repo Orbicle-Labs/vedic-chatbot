@@ -122,16 +122,32 @@ def card_rows(units: Iterable[SearchUnit]) -> Iterator[KeywordRow]:
         yield KeywordRow(unit.unit_id, unit.mantra_id, unit.lang, unit.text)
 
 
+def missing_units(
+    units: Sequence[SearchUnit], archive: VectorArchive, *, model_id: str
+) -> list[str]:
+    """The units with no archived vector. A load calls this before it touches Qdrant (4.4)."""
+    return [u.unit_id for u in units if u.item().key(model_id) not in archive]
+
+
 def unit_points(
     units: Sequence[SearchUnit], archive: VectorArchive, *, model_id: str, dim: int
 ) -> list[qm.PointStruct]:
-    """Each unit with its archived vector, shortened to `dim`. Raises before making any point
-    if one vector is missing: a load never pays."""
+    """Each unit with its archived vector, shortened to `dim`, as a list. Raises before making
+    any point if one vector is missing: a load never pays. For a small set; a load streams
+    them with `iter_unit_points`."""
+    return list(iter_unit_points(units, archive, model_id=model_id, dim=dim))
+
+
+def iter_unit_points(
+    units: Sequence[SearchUnit], archive: VectorArchive, *, model_id: str, dim: int
+) -> Iterator[qm.PointStruct]:
+    """Each unit with its archived vector, shortened to `dim`, a batch at a time, so a load
+    never holds them all (4.4: the full library's sets would be millions of points). Raises
+    before yielding anything if one vector is missing."""
     keys = [unit.item().key(model_id) for unit in units]
     missing = [u.unit_id for u, key in zip(units, keys, strict=True) if key not in archive]
     if missing:
         raise MissingVectors(missing)
-    points: list[qm.PointStruct] = []
     for start in range(0, len(units), UPSERT_BATCH):
         chunk = units[start : start + UPSERT_BATCH]
         vectors = archive.get(keys[start : start + UPSERT_BATCH])
@@ -142,12 +158,9 @@ def unit_points(
                 "passage_id": unit.passage_id,
                 "lang": unit.lang,
             }
-            points.append(
-                qm.PointStruct(
-                    id=unit.point_id(), vector=shorten(vector.tolist(), dim), payload=payload
-                )
+            yield qm.PointStruct(
+                id=unit.point_id(), vector=shorten(vector.tolist(), dim), payload=payload
             )
-    return points
 
 
 @dataclass(frozen=True)
