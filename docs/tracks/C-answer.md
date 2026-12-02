@@ -1071,3 +1071,16 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
 - **#244 (the Data laptop's notice for #243) read** (7323592075). Nothing in it is for C's files, and the label `to-c` is off.
 - **#248 (the Data laptop's notice for #247, d4eefc6) read** (7323881649). b31df86 widens only B's data test, to the pada and accented keys. Nothing in it is for C's files, and the label `to-c` is off.
 - D's 446abcd and d335743 act on C's nit from #245: `redteam` now refuses a used run name before the yes, and the runbook says so for all three commands.
+- 2 Dec, **#249 (landing 47) cross-checked, OK, read to c62b5d9** (7328794042).
+  - D's fix moves the name check before `approve()`, and its test would fail with the old order.
+  - L and X: logs only, and they match #245.
+  - The sync brought only B's data test, the same as on `main`.
+  - Merged as 5f0c700 (04:36 IST).
+- 2 Dec, **the bus cleared of settled items for C.**
+  - `to-c` is off 22 issues: 19 old MERGED notices, all long on `main` and in `answer`, and #60, #96 and #111, whose questions were answered days ago. #96 had no comment, so it got one (7328862744).
+  - C closed 5 of its own questions, each answered with the result on `main` (#88, #129, #144, #156), or handed on to the lead on #137 (#136).
+  - No open issue carries `to-c` now.
+- **#252 (the Data laptop's notice for #251, 69b2779) read** (7329785570). The label `to-c` is off.
+  - `build_search` gives all dense arms one `SharedQueries`. C's prefetch through `retriever.prepare` still starts the one call.
+  - Services are built and used in one event loop on every path, so its futures add no new hazard.
+  - Only `dense_passage` is wired, so nothing changes at run time. C reruns its checks in landing 48.
