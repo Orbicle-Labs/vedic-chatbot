@@ -146,11 +146,11 @@ class Services:
     # mantras search found as related. The record names the failure in calls_ended either way.
     selector_failure: SelectorFailurePolicy = "write"
     # Audit 3.1: the release policy for a sentence the support check gave no verdict (a
-    # time-out, a failed or refused call, a reply that does not fit, a verdict left out). show,
-    # the default: D-57, it is shown as not checked. withhold: it is never shown; what is left
-    # is marked partial, or declined when nothing is. Only with the support check on. Which
-    # one is the default is the lead's decision.
-    unchecked_sentence: UncheckedPolicy = "show"
+    # time-out, a failed or refused call, a reply that does not fit, a verdict left out).
+    # withhold, the default, the lead's decision of 2 Dec ("Hold it back"): it is never shown;
+    # what is left is marked partial, or declined when nothing is. show: D-57's rule, it is
+    # shown as not checked. Only with the support check on.
+    unchecked_sentence: UncheckedPolicy = "withhold"
     # Audit 6.4: a deadline for the whole request, in seconds. None, the default: none, as
     # today (deep.time_limit_s only decides whether the gap round runs). Past it, what still
     # runs is cancelled, and the answer is the checked sentences already shown, partial with

@@ -113,6 +113,9 @@ def services(
         selector=FakeSelector(selection),
         works=works,
         find_references=find,
+        # These replays record no support check, so every sentence is not checked: they test
+        # other rules under D-57's "show", not the lead's default "withhold" (2 Dec).
+        unchecked_sentence="show",
     )
 
 
@@ -439,6 +442,9 @@ async def test_a_named_mantra_is_answered_from_its_own_commentaries_without_sear
         works=works,
         find_references=names_mantras("rig/1/1/1", "rig/1/1/2"),
         library=FakeLibrary(),
+        # These replays record no support check, so every sentence is not checked: they test
+        # other rules under D-57's "show", not the lead's default "withhold" (2 Dec).
+        unchecked_sentence="show",
     )
     events = await run(question, svc)
     assert retriever.calls == 0

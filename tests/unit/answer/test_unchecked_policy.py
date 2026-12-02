@@ -1,8 +1,9 @@
 """Audit item 3.1: the release policy for a sentence the support check gave no verdict.
 
-D-57, today's default (`unchecked_sentence="show"`): a sentence whose check ran out of time or
-failed is shown as not checked. The stricter policy (`"withhold"`) never shows such a sentence:
-the answer is the checked sentences, marked partial, or a decline when none is left. The
+`unchecked_sentence="withhold"`, the default the lead chose on 2 Dec ("Hold it back"): such a
+sentence is never shown; the answer is the checked sentences, marked partial, or a decline when
+none is left. `"show"` keeps D-57's rule: a sentence whose check ran out of time or failed is
+shown as not checked. The
 event stream is read whole, so a withheld sentence cannot appear before the decision. Every way
 a verdict goes missing is tried: a time-out, a reply that does not fit, a refusal, a provider
 failure, and on the deep path a verdict the checker left out. Replayed and faked calls only."""
@@ -164,17 +165,17 @@ def shown(events: Sequence[Event]) -> list[str]:
     return [e.sentence.text for e in events if e.sentence is not None]
 
 
-def test_today_s_d_57_release_is_the_default() -> None:
+def test_holding_back_is_the_default_the_lead_chose_on_2_dec() -> None:
     svc = Services(retriever=Retriever(), selector=Selector(), works=works)
-    assert svc.unchecked_sentence == "show"
+    assert svc.unchecked_sentence == "withhold"
 
 
 @pytest.mark.parametrize("how", FAILURES)
-async def test_by_default_a_sentence_with_no_verdict_is_shown_as_not_checked(
+async def test_with_show_a_sentence_with_no_verdict_is_shown_as_not_checked(
     how: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     judged(monkeypatch, {"Another agrees": how})
-    events = await normal(tmp_path, monkeypatch)
+    events = await normal(tmp_path, monkeypatch, unchecked_sentence="show")  # D-57's rule
     assert shown(events) == [FIRST, SECOND]
     assert events[-1].decision is Decision.ANSWERED
     assert events[-1].record is not None
@@ -294,10 +295,10 @@ async def deep(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, **changes: Any) 
     return [e async for e in answer_question(QUESTION, request_id="t", services=svc)]
 
 
-async def test_on_the_deep_path_a_verdict_left_out_is_shown_by_default(
+async def test_with_show_on_the_deep_path_a_verdict_left_out_is_shown(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    events = await deep(tmp_path, monkeypatch)
+    events = await deep(tmp_path, monkeypatch, unchecked_sentence="show")
     assert len(shown(events)) == 2 and events[-1].decision is Decision.ANSWERED
 
 
@@ -309,3 +310,11 @@ async def test_on_the_deep_path_a_verdict_left_out_is_withheld_and_its_part_is_m
     assert [e.part.number for e in events if e.part is not None] == [1]
     assert events[-1].decision is Decision.PARTIAL
     assert events[-1].record is not None and events[-1].record.dropped == {"unchecked": 1}
+
+
+async def test_by_default_a_sentence_with_no_verdict_is_held_back(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    judged(monkeypatch, {"Another agrees": "timeout"})
+    events = await normal(tmp_path, monkeypatch)  # no setting: the lead's default
+    assert shown(events) == [FIRST] and events[-1].decision is Decision.PARTIAL

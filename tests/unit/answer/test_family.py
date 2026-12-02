@@ -165,6 +165,9 @@ async def test_the_writer_reads_the_family_and_a_sentence_citing_a_brother_is_sh
         works=works,
         library=OneRecordLibrary(),
         family=FamilySettings(scope="record", max_chars=350),
+        # These replays record no support check, so every sentence is not checked: they test
+        # other rules under D-57's "show", not the lead's default "withhold" (2 Dec).
+        unchecked_sentence="show",
     )
     events = [e async for e in answer_question(QUESTION, request_id="r", services=services)]
     shown = [e.sentence for e in events if e.sentence is not None]
