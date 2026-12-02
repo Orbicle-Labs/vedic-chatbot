@@ -1158,3 +1158,7 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - The 375 untagged calls of 2 Dec (about 0.09 US dollars) came from `pytest -m data`. None of C's runs was among them.
   - Merged as 98e1b92 (01:15 IST, 3 Dec).
 - **#270 (the Data laptop's notice for #268, a66953d) read** (7356733199). B's `qdrant.py` change touches only the load, and the DATA_SCOPE lines agree with D-68 (6). Nothing in it is for C's files, and the label `to-c` is off.
+- **#273 (the Data laptop's notice for #272, 4c3d8d1) read** (7357122431). The gen and embed calls carry their job as tag. Nothing in it is for C's files, and the label `to-c` is off.
+- 3 Dec, **#274 (landing 55) cross-checked, OK, read to f0cd5e6** (7357234033).
+  - D, L and X: phase logs and one ledger clause. L's entry records C's test question and runs correctly.
+  - The sync brought #268's and #272's 14 files, the same as on `main`.
