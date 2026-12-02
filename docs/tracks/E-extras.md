@@ -436,6 +436,7 @@ C and D, beside the lead's tab named Brain.
     - `gate_streams.py` is a script that sets replay and a temp call log itself.
     - A fresh replay at the head matches the committed fixture. npm test 105 and the view tests 50 pass.
   - **The rest:** D's call tags and runbook, and L's correction of the 375 untagged calls of 2 Dec in D-68 and the ledger. X's #267 comment said nothing about paid calls.
+- 3 Dec, **#274 (landing 55), read up to f0cd5e6:** OK to merge, and nothing reaches the page (comment 7357224536). The laptop's side is logs and one ledger clause. The sync's #268 and #272 touch only A's and B's commands, load code, tests and docs.
 
 #### Decided without the lead
 
