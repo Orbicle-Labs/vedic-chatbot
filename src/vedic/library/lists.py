@@ -90,12 +90,18 @@ _QUESTION_WORDS = """
     occurs of on or please poet revealed rishi rishis sage sages search seen seer seers show
     tell that the these this those to us veda vedas verse verses was were what where which
     who whose with word words you
+    comes contain contains found occurring used
     aur bataiye batao dikhao hai hain ka kaun kaunse ke ki kin kis kitne kitni ko kya me mein
     mantron sab sabhi saare sare se vale vali wale wali ya
+    aata aate milta
     आप इस उस और कितनी कितने किन किस किसका किसके की के को कौन कौनसे क्या जिनका जिनके जिसका
     जिसके दिखाओ देवता पद बताइए बताइये बताओ ऋषि मंत्र मंत्रों मन्त्र मन्त्रों मुझे में यह या ये
     वह वाली वाले वे वेद शब्द सब सभी सारे सूक्त सूची से हमें है हैं छंद छन्द
+    आता आते आया आए मिलता मिलते प्रयोग
 """
+# The last line of each script: the verbs a word question ends with, as session B's parser
+# reads them (4.6). "आता" is a stored form with a visarga too. A Vedic word that also ends a
+# Hindi sentence, such as होता, is no question word: a visitor may ask for it.
 QUESTION_WORDS = frozenset(_QUESTION_WORDS.split())
 
 
@@ -416,12 +422,19 @@ class ListIndex:
         tokens = question_tokens(text)
         best: _Best | None = None
         if kind == "word":
+            asked = False  # the question holds a word that is not a question word
             for token in tokens:
+                question_word = is_question_word(token.text)
+                asked = asked or not question_word
                 found = self._word(token.text)
                 if found:
                     key, rank = found
-                    rank = 0 if is_question_word(token.text) else rank  # "में" is a form too
+                    rank = 0 if question_word else rank  # "में" is a form too
                     best = _better((rank, len(key), -token.start, key, token, token), best)
+            if best is not None and best[0] == 0 and asked:
+                # 4.6: only a question word is stored, and the word asked is not. A missed
+                # list goes the normal way; the list of "में" would be a wrong one.
+                return None
         else:
             index = self._names[kind]
             for i, first in enumerate(tokens):
