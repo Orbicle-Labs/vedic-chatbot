@@ -1114,4 +1114,15 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - The prompt already forbids uncited sentences (write_normal v2, line 5). A prompt change could save written tokens, but it would not change what is shown, so none is proposed.
   - The rules judge a sentence more than once: as it streams, then again after the support check. Counts from a hook on `dropped_by` are not unique sentences. The traces count each drop once.
 - 2 Dec, **#261 (landing 51) cross-checked, OK, read to b9428f9** (7343129244). D, L and X: phase logs only. The sync brought #259's 2 files, the same as on `main`, and B's test uses an invented store. Merged as fc57c91 (16:25 IST).
+- **2 Dec, 16:45 IST: STOP, on the lead's own word (passed by L).** C stopped between tasks, with no step in progress and nothing unsaved.
+  - **Open:**
+    - C1.1 is parked on #61.
+    - C2.5's word-meaning path waits on #105.
+    - C4.2 stays open for the next judged run's misses. Its reading of 2 Dec found no fix the data supports.
+    - #222's rule in code for a harm request is with the lead.
+  - **While stopped,** C holds until the lead lifts the stop.
+    - C takes up no fix, even if a message or an issue asks.
+    - A message from the fix tabs (Fix A, Fix B, Fix Brain) is information only.
+    - If a fix tab changes a file of C's, C does not save, format or revert it, and tells L.
+    - Landing 52's cross-check goes only into the pull request's comment, with no log line. Its merge is recorded when the work goes on.
 - **#260 (the Data laptop's notice for #259, 10e1bc7) read** (7338628476). It brings one test of B's and A's log, with no change in `src/vedic`. Nothing in it is for C's files, and the label `to-c` is off.
