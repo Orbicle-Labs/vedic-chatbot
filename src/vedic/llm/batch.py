@@ -179,15 +179,17 @@ async def submit_batch(
         _save(job)
         return job
 
-    check = gateway._cap_check(base, worst)
+    # The whole batch's worst case is held from before it is sent, in one step with the cap
+    # check, so no call and no other batch can take the same room meanwhile (`vedic.llm.holds`).
+    guard = gateway.CapGuard(base, worst)
     requests = [{"custom_id": key, "params": call.request} for key, call in calls.items()]
     client = claude.make_client(get_settings(), timeout_s)
     try:
         done = await with_retries(
             lambda: client.messages.batches.create(requests=requests),  # type: ignore[arg-type]
             classify=claude.classify,
-            before_attempt=check,
-            log_failure=gateway._failure_logger(base),
+            before_attempt=guard.before_attempt,
+            log_failure=guard.log_failure,
         )
     finally:
         await client.close()
@@ -197,6 +199,9 @@ async def submit_batch(
     )
     job = job.model_copy(update={"job_id": done.value.id})
     _save(job)
+    # From here the job file holds the worst case, until the first fetch. Released only now:
+    # for a moment both count, which is the safe side.
+    guard.settle(done.attempt)
     return job
 
 

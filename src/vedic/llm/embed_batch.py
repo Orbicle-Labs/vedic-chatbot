@@ -155,23 +155,28 @@ async def submit_embed_batch(
         )
     )
     client = gemini.make_client(get_settings(), timeout_s)
+    # Held from before it is sent, in one step with the cap check (`vedic.llm.holds`).
+    guard = gateway.CapGuard(base, worst)
     try:
         done = await with_retries(
             lambda: client.aio.batches.create_embeddings(model=model.id, src=source),
             classify=gemini.classify,
-            before_attempt=gateway._cap_check(base, worst),
-            log_failure=gateway._failure_logger(base),
+            before_attempt=guard.before_attempt,
+            log_failure=guard.log_failure,
         )
     finally:
         await gemini.close(client)
     name = done.value.name or ""
     if not name:
+        # The batch may exist and cannot be fetched without its name: the hold stays.
+        guard.settle(done.attempt, unknown="NoJobName")
         raise GatewayError("Google returned a batch job without a name")
     gateway._write(
         base, done.attempt, "ok", stop_reason="batch_submitted", duration_ms=done.duration_ms
     )
     job = job.model_copy(update={"job_id": name})
     _save(job)
+    guard.settle(done.attempt)  # the job file holds the worst case from here to the fetch
     return job
 
 

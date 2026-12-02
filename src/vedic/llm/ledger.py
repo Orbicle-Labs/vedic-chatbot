@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import threading
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -155,18 +156,23 @@ def append(record: CallRecord, path: Path | None = None) -> None:
         _SPENT_BY_TAG[record.tag] = _SPENT_BY_TAG.get(record.tag, 0.0) + record.cost_usd
     target = path or ledger_path()
     target.parent.mkdir(parents=True, exist_ok=True)
-    data = (record.model_dump_json() + "\n").encode("utf-8")
     with locked(target):
-        if ends_mid_line(target):
-            data = b"\n" + data  # never glue a new record onto a broken line
-        flags = os.O_WRONLY | os.O_APPEND | os.O_CREAT | getattr(os, "O_BINARY", 0)
-        handle = os.open(target, flags, 0o644)
-        try:
-            written = os.write(handle, data)
-        finally:
-            os.close(handle)
+        write_line(target, record.model_dump_json())
+
+
+def write_line(target: Path, text: str) -> None:
+    """One line at the end of a log file, in one write. The caller holds the file's lock."""
+    data = (text + "\n").encode("utf-8")
+    if ends_mid_line(target):
+        data = b"\n" + data  # never glue a new record onto a broken line
+    flags = os.O_WRONLY | os.O_APPEND | os.O_CREAT | getattr(os, "O_BINARY", 0)
+    handle = os.open(target, flags, 0o644)
+    try:
+        written = os.write(handle, data)
+    finally:
+        os.close(handle)
     if written != len(data):
-        raise OSError(f"short write to the call log {target}")
+        raise OSError(f"short write to the log {target}")
 
 
 def read(path: Path | None = None) -> tuple[list[CallRecord], int]:
@@ -187,7 +193,93 @@ def read(path: Path | None = None) -> tuple[list[CallRecord], int]:
     return records, broken
 
 
+class Tail:
+    """Reads an append-only log once: each call gives only the whole lines added since the
+    last one. A line still being written (no line end yet) waits for the next call. A file
+    that shrank, or is another file under the same name, is read again from its start."""
+
+    SEAM = 128  # the bytes just before the place read up to, kept to know the file again
+
+    def __init__(self) -> None:
+        self.offset = 0
+        self._file: tuple[int, int] | None = None
+        self._seam = b""
+
+    def new_lines(self, path: Path) -> tuple[bool, list[bytes]]:
+        """(the file is read from its start, its new whole lines). "From its start" tells the
+        caller to forget what it had counted."""
+        try:
+            stat = path.stat()
+        except OSError:  # no file: nothing is counted
+            again = self.offset > 0
+            self.offset, self._file, self._seam = 0, None, b""
+            return again, []
+        with path.open("rb") as handle:
+            file = (stat.st_dev, stat.st_ino)
+            again = self._file != file or stat.st_size < self.offset
+            if not again and self._seam:
+                # The same name and at least as long, but is it the file that was read? What
+                # stood just before the place read up to must still stand there.
+                handle.seek(self.offset - len(self._seam))
+                again = handle.read(len(self._seam)) != self._seam
+            if again:
+                self.offset, self._seam = 0, b""
+            self._file = file
+            handle.seek(self.offset)
+            data = handle.read()
+        end = data.rfind(b"\n")
+        if end < 0:
+            return again, []
+        self.offset += end + 1
+        self._seam = (self._seam + data[: end + 1])[-self.SEAM :]
+        return again, data[:end].split(b"\n")
+
+
+class _Spent:
+    def __init__(self) -> None:
+        self.tail = Tail()
+        self.by_day: dict[str, float] = {}
+
+
+_SPENT: dict[str, _Spent] = {}
+_COUNTING = threading.Lock()  # the API reads the spend in a worker thread, the gateway in the loop
+
+
 def spent_on(day: str, path: Path | None = None) -> float:
+    """What the call log holds for the day. The log is read once: every call after the first
+    reads only the lines added since, so a cap check costs the same on the day's first call as
+    on its ten-thousandth (the audit of 2 Dec: every call read the whole log again). It counts
+    the very lines `spent_on_scan` counts, so the two agree to within the rounding of adding
+    floats one at a time: far below a millionth of a cent."""
+    source = path or ledger_path()
+    with _COUNTING:
+        spent = _SPENT.setdefault(str(source), _Spent())
+        again, lines = spent.tail.new_lines(source)
+        if again:
+            spent.by_day = {}
+        for raw in lines:
+            line = raw.decode("utf-8", errors="replace")
+            if not line.strip():
+                continue
+            try:
+                record = CallRecord.model_validate_json(line)
+            except ValidationError:
+                continue
+            spent.by_day[record.day] = spent.by_day.get(record.day, 0.0) + record.cost_usd
+        return spent.by_day.get(day, 0.0)
+
+
+def spent_by_tag(tag: str, path: Path | None = None) -> float:
+    """What the call log holds under one tag, such as a question's request ID: every attempt
+    of every call made for it, the selector's and the embeddings included. A request's own
+    total (`take_spent`) must agree with this."""
+    records, _ = read(path)
+    return sum(record.cost_usd for record in records if record.tag == tag)
+
+
+def spent_on_scan(day: str, path: Path | None = None) -> float:
+    """The same sum from a whole read of the call log: the authority `spent_on` must agree
+    with, and what a report of the day's money reads."""
     records, _ = read(path)
     return sum(record.cost_usd for record in records if record.day == day)
 
@@ -209,13 +301,37 @@ def reserved_usd(directory: Path | None = None) -> float:
     if not folder.is_dir():
         return 0.0
     total = 0.0
+    seen: set[str] = set()
     for path in folder.glob("*.json"):  # the results files end in .jsonl
-        try:
-            job = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            continue
-        if not isinstance(job, dict) or job.get("mode") == "replay":
-            continue
-        if job.get("status") in ("submitted", "ended"):
-            total += float(job.get("worst_usd", 0.0))
+        seen.add(str(path))
+        total += _job_hold(path)
+    for gone in [name for name in _JOB_HOLDS if name.startswith(str(folder)) and name not in seen]:
+        del _JOB_HOLDS[gone]
     return total
+
+
+# job file -> (its size and time when read, what it holds). A job file holds every key of its
+# batch, up to 100,000 of them, and was read whole before every model call (the audit of
+# 2 Dec). It is read again only when it has changed.
+_JOB_HOLDS: dict[str, tuple[tuple[int, int], float]] = {}
+
+
+def _job_hold(path: Path) -> float:
+    try:
+        stat = path.stat()
+    except OSError:
+        return 0.0
+    stamp = (stat.st_size, stat.st_mtime_ns)
+    known = _JOB_HOLDS.get(str(path))
+    if known is not None and known[0] == stamp:
+        return known[1]
+    held = 0.0
+    try:
+        job = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        job = None
+    live = isinstance(job, dict) and job.get("mode") != "replay"
+    if live and job.get("status") in ("submitted", "ended"):
+        held = float(job.get("worst_usd", 0.0))
+    _JOB_HOLDS[str(path)] = (stamp, held)
+    return held

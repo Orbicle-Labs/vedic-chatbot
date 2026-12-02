@@ -133,9 +133,13 @@ def effective_mode(stored: Mode, spent_today: float, daily_cap: float) -> Mode:
 
 
 def _spent_today() -> float:
-    from vedic.llm import ledger  # the gateway's call log
+    """Everything the gateway's cap counts for today: the spend in the call log, the holds for
+    calls in flight or of unknown charge, and the batches not yet fetched. Before 2 Dec only
+    the call log counted here, so with a large batch held the mode stayed normal while the
+    gateway refused every paid call, and a visitor got an error instead of the limited reply."""
+    from vedic.llm import holds  # the gateway's count under the daily cap
 
-    return ledger.spent_on(datetime.now(UTC).date().isoformat())
+    return holds.committed_on(datetime.now(UTC).date().isoformat())
 
 
 def _daily_cap() -> float:

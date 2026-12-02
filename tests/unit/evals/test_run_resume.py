@@ -322,6 +322,10 @@ def other_environment(monkeypatch: pytest.MonkeyPatch, **changes: Any) -> None:
     monkeypatch.setattr(manifests, "environment", environment)
 
 
+def change_the_code(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, live: Live) -> None:
+    (manifests.SOURCE_DIR / "invented.py").write_text("ANSWER = 2\n", encoding="utf-8")
+
+
 def edit_a_prompt(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, live: Live) -> None:
     (tmp_path / "prompts" / "write_normal" / "v2.md").write_text(
         "An invented prompt, edited in place.\n", encoding="utf-8"
@@ -358,6 +362,7 @@ Change = Callable[[Path, pytest.MonkeyPatch, Live], None]
 @pytest.mark.parametrize(
     ("change", "named"),
     [
+        (change_the_code, "code:"),
         (edit_a_prompt, "prompts: write_normal/v2"),
         (switch_the_support_check_off, "settings: support_check"),
         (another_library, "corpus:"),
