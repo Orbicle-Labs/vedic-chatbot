@@ -10,6 +10,10 @@ cost estimate, then:
 
 The budget gate checks every command that names `vedic` before it runs (WORKFLOW section 11).
 Only the pilots fit a phase budget; a bulk run waits for the lead.
+
+Every call a command makes, and the cost logged when a batch is fetched, carries the
+command's tag in the call log: `gen-sets` (or `gen-sets-<experiment>`), `gen-cards-<topics>`,
+`gen-translations` and `gen-topics`. So `vedic ops spend` names their origin (#271).
 """
 
 from __future__ import annotations
@@ -40,7 +44,7 @@ from vedic.knowledge.sets import (
     pilot_order,
     user_message,
 )
-from vedic.llm import UnknownRole, complete_structured
+from vedic.llm import UnknownRole, complete_structured, ledger
 from vedic.llm.batch import BatchItem, fetch_batch, parse_results, poll_batch, submit_batch
 from vedic.llm.config import model_book
 from vedic.llm.prompts import load_prompt
@@ -207,15 +211,16 @@ def sets(
         return
     if not todo:  # nothing to send, so nothing can be spent: fetch even at --max-usd 0 (rule 4)
         typer.echo("Nothing to send. Fetching the batches that have ended; no model is called.")
-    jobs = _fetch_ended(jobs, root)
-    pending = list(todo.items())
-    for start in range(0, len(pending), batch_items):
-        part = pending[start : start + batch_items]
-        items = [BatchItem(key=key, user=user_message(p)) for key, p in part]
-        job = asyncio.run(submit_batch(ROLE, PROMPT, items, schema=SetsOutput))
-        jobs.append({"job_id": job.job_id, "keys": {key: p.passage_id for key, p in part}})
-        sets_run.save_job_keys({job["job_id"]: job["keys"] for job in jobs}, root)  # each batch
-        typer.echo(f"Sent batch {job.job_id} with {len(items):,} passages. Run again to fetch it.")
+    with ledger.tagged(f"gen-sets-{experiment}" if experiment else "gen-sets"):
+        jobs = _fetch_ended(jobs, root)
+        pending = list(todo.items())
+        for start in range(0, len(pending), batch_items):
+            part = pending[start : start + batch_items]
+            items = [BatchItem(key=key, user=user_message(p)) for key, p in part]
+            job = asyncio.run(submit_batch(ROLE, PROMPT, items, schema=SetsOutput))
+            jobs.append({"job_id": job.job_id, "keys": {key: p.passage_id for key, p in part}})
+            sets_run.save_job_keys({job["job_id"]: job["keys"] for job in jobs}, root)
+            typer.echo(f"Sent batch {job.job_id} with {len(items):,} passages. Run again to fetch.")
     sets_run.save_job_keys({job["job_id"]: job["keys"] for job in jobs}, root)
 
 
@@ -244,9 +249,10 @@ def topic_list(max_usd: MaxUsd = None) -> None:
         )
         if not may_spend(usd, max_usd):
             return
-        draft = asyncio.run(
-            complete_structured(topics.ROLE, topics.PROMPT, user, topics.TopicListOutput)
-        ).value
+        with ledger.tagged("gen-topics"):
+            draft = asyncio.run(
+                complete_structured(topics.ROLE, topics.PROMPT, user, topics.TopicListOutput)
+            ).value
         topics_run.save_draft(key, draft)
     else:
         typer.echo("This draft exists already. Nothing is sent; the files are written again.")
@@ -368,23 +374,24 @@ def cards(
         return
     if not todo:  # nothing to send, so nothing can be spent: fetch even at --max-usd 0 (rule 4)
         typer.echo("Nothing to send. Fetching the batches that have ended; no model is called.")
-    jobs = _fetch_cards(jobs, root, topic_ids, topics_version)
-    pending = list(todo.items())
-    for start in range(0, len(pending), batch_items):
-        part = pending[start : start + batch_items]
-        items = [BatchItem(key=key, user=card_rules.user_message(m)) for key, m in part]
-        job = asyncio.run(
-            submit_batch(
-                card_rules.ROLE,
-                card_rules.PROMPT,
-                items,
-                schema=card_rules.CardOutput,
-                shared=shared,
+    with ledger.tagged(f"gen-cards-{topics_version}"):
+        jobs = _fetch_cards(jobs, root, topic_ids, topics_version)
+        pending = list(todo.items())
+        for start in range(0, len(pending), batch_items):
+            part = pending[start : start + batch_items]
+            items = [BatchItem(key=key, user=card_rules.user_message(m)) for key, m in part]
+            job = asyncio.run(
+                submit_batch(
+                    card_rules.ROLE,
+                    card_rules.PROMPT,
+                    items,
+                    schema=card_rules.CardOutput,
+                    shared=shared,
+                )
             )
-        )
-        jobs.append({"job_id": job.job_id, "keys": {key: m.mantra_id for key, m in part}})
-        sets_run.save_job_keys({j["job_id"]: j["keys"] for j in jobs}, root)
-        typer.echo(f"Sent batch {job.job_id} with {len(items):,} mantras. Run again to fetch it.")
+            jobs.append({"job_id": job.job_id, "keys": {key: m.mantra_id for key, m in part}})
+            sets_run.save_job_keys({j["job_id"]: j["keys"] for j in jobs}, root)
+            typer.echo(f"Sent batch {job.job_id} with {len(items):,} mantras. Run again to fetch.")
     sets_run.save_job_keys({j["job_id"]: j["keys"] for j in jobs}, root)
 
 
@@ -492,13 +499,14 @@ def translations(
         return
     if not todo:  # nothing to send, so nothing can be spent: fetch even at --max-usd 0 (rule 4)
         typer.echo("Nothing to send. Fetching the batches that have ended; no model is called.")
-    jobs = _fetch_translations(jobs, root)
-    pending = list(todo.items())
-    for start in range(0, len(pending), batch_items):
-        part = pending[start : start + batch_items]
-        items = [BatchItem(key=key, user=tr.user_message(p)) for key, p in part]
-        job = asyncio.run(submit_batch(tr.ROLE, tr.PROMPT, items, schema=tr.TranslationOutput))
-        jobs.append({"job_id": job.job_id, "keys": {key: p.passage_id for key, p in part}})
-        sets_run.save_job_keys({j["job_id"]: j["keys"] for j in jobs}, root)
-        typer.echo(f"Sent batch {job.job_id} with {len(items):,} passages. Run again to fetch it.")
+    with ledger.tagged("gen-translations"):
+        jobs = _fetch_translations(jobs, root)
+        pending = list(todo.items())
+        for start in range(0, len(pending), batch_items):
+            part = pending[start : start + batch_items]
+            items = [BatchItem(key=key, user=tr.user_message(p)) for key, p in part]
+            job = asyncio.run(submit_batch(tr.ROLE, tr.PROMPT, items, schema=tr.TranslationOutput))
+            jobs.append({"job_id": job.job_id, "keys": {key: p.passage_id for key, p in part}})
+            sets_run.save_job_keys({j["job_id"]: j["keys"] for j in jobs}, root)
+            typer.echo(f"Sent batch {job.job_id} with {len(items):,} passages. Run again to fetch.")
     sets_run.save_job_keys({j["job_id"]: j["keys"] for j in jobs}, root)

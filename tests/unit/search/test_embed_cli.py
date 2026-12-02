@@ -182,3 +182,43 @@ def test_a_passage_is_keyed_as_the_vector_index_load_reads_it() -> None:
 def test_an_unknown_scope_is_refused_before_anything_is_read(library: Path) -> None:
     result = runner.invoke(cli.app, ["passages", "--scope", "everything", "--max-usd", "0"])
     assert result.exit_code == 2 and "--scope must be one of" in result.output
+
+
+@pytest.mark.parametrize(
+    ("command", "tag"),
+    [
+        ("passages", "embed-passages-mini"),
+        ("questions", "embed-questions-mini"),
+        ("cards", "embed-cards-mini"),
+    ],
+)
+def test_every_paid_embed_call_carries_its_job_as_its_tag(
+    command: str, tag: str, library: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#271: a call with no tag is of unknown origin in `vedic ops spend`, so each embed
+    command names its job, as `vedic eval check` names its set."""
+    from vedic.knowledge.for_search import CardForSearch, SetForSearch
+    from vedic.llm import ledger
+    from vedic.search.embed import RunResult
+
+    one_set = SetForSearch(
+        set_id="s1", mantra_id="rig/1/1/1", passage_id="p01",
+        question_hi="गढ़ा प्रश्न", question_en="an invented question",
+    )  # fmt: skip
+    one_card = CardForSearch(
+        card_id="c1", mantra_id="rig/1/1/1", gist_hi="गढ़ा सार", gist_en="an invented gist",
+        key_terms=(), exact_points=(), listed_topics=(),
+    )  # fmt: skip
+    monkeypatch.setattr(cli, "sets_for_search", lambda scope: [one_set])
+    monkeypatch.setattr(cli, "cards_for_search", lambda scope: [one_card])
+    seen: list[str | None] = []
+
+    async def no_call(items: object, archive: object, *, model_id: str) -> RunResult:
+        seen.append(ledger._TAG.get())
+        return RunResult(embedded=1, already_archived=0, calls=1, input_tokens=None, cost_usd=0.0)
+
+    monkeypatch.setattr(cli, "embed_into_archive", no_call)
+    result = runner.invoke(cli.app, [command, "--scope", "mini", "--max-usd", "0.05"])
+    assert result.exit_code == 0, result.output
+    assert seen == [tag]
+    assert ledger._TAG.get() != tag  # the tag ends with the job

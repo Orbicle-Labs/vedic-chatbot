@@ -67,9 +67,11 @@ The check and the hold are one step under the call log's lock, so two callers, t
   - a question's request ID: the API, or `vedic answer ask` with `cli-`;
   - a run's question: `vedic eval run`, `redteam` and `routes`;
   - `check-<set>`, `judge-<run>`, `gate-record` or `gate-replay`;
+  - `vedic gen`: `gen-sets` (`gen-sets-<experiment>` for a comparison run), `gen-cards-<topics>`, `gen-translations` and `gen-topics`. A batch's cost is logged when it is fetched, under the tag of the run that fetches it;
+  - `vedic embed`: `embed-passages-<scope>`, `embed-translations-<scope>`, `embed-questions-<scope>`, `embed-cards-<scope>` and `embed-shortening-check`;
   - `pytest-<test>` for a paid test.
 
-  Untagged calls come from a test, a script, or a `vedic gen` or `vedic embed` command, whose calls are not tagged yet. On 2 December, 375 untagged calls were three runs of a paid search test.
+  Since 3 December (#271), no `vedic gen` or `vedic embed` call is untagged. A call with no tag comes from a script or another caller outside these commands. On 2 December, 375 untagged calls were three runs of a paid search test.
 - The operating mode counts the same sum. So when the holds fill the cap, visitors get the cap's reply below, not an error.
 
 **The holds, one by one.** `uv run vedic ops holds` lists the day's open holds, and `--day <date>` lists another day's. It costs nothing. Each line gives:

@@ -10,9 +10,11 @@ from typing import Any
 import pytest
 from typer.testing import CliRunner
 
-from vedic.knowledge import cards_run, cli, sets_run
+from vedic.knowledge import cards_run, cli, sets_run, topics_run
+from vedic.knowledge import translations as tr
 from vedic.knowledge.cards import CardPassage, MantraForCard
 from vedic.knowledge.sets import PassageForSets, item_key
+from vedic.llm import ledger
 
 PASSAGES = [
     PassageForSets(
@@ -143,25 +145,31 @@ def test_the_mini_scope_reaches_the_passage_read(monkeypatch: pytest.MonkeyPatch
     assert scopes == ["mini"] and "Items: 1" in result.output
 
 
+MANTRA = MantraForCard(
+    mantra_id="rig/1/1/1",
+    mantra_text="कखगा चछजा",
+    pada="कखगा । चछजा ॥",
+    deity="",
+    seer="",
+    metre="",
+    passages=(CardPassage("a" * 20, "River Notes English", "en", "The river runs."),),
+)
+
+
+def _one_mantra_for_cards(monkeypatch: pytest.MonkeyPatch, store: Any) -> None:
+    monkeypatch.setattr(cards_run, "load_topics", lambda version: [("t001", "Water", "जल")])
+    monkeypatch.setattr(cards_run, "mantra_ids", lambda conn, scope="full": [MANTRA.mantra_id])
+    monkeypatch.setattr(cards_run, "load_mantras", lambda conn, ids: [MANTRA])
+    monkeypatch.setattr(cards_run, "store_dir", lambda: store)
+    monkeypatch.setattr(sets_run, "save_job_keys", lambda jobs, root=None: None)
+
+
 def test_cards_send_the_topic_list_as_shared_text_and_each_mantra_on_its_own(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Any
 ) -> None:
     # #121: the gateway caches the shared text with the prompt file, so the topic list is not
     # paid in full in every request.
-    mantra = MantraForCard(
-        mantra_id="rig/1/1/1",
-        mantra_text="कखगा चछजा",
-        pada="कखगा । चछजा ॥",
-        deity="",
-        seer="",
-        metre="",
-        passages=(CardPassage("a" * 20, "River Notes English", "en", "The river runs."),),
-    )
-    monkeypatch.setattr(cards_run, "load_topics", lambda version: [("t001", "Water", "जल")])
-    monkeypatch.setattr(cards_run, "mantra_ids", lambda conn, scope="full": [mantra.mantra_id])
-    monkeypatch.setattr(cards_run, "load_mantras", lambda conn, ids: [mantra])
-    monkeypatch.setattr(cards_run, "store_dir", lambda: tmp_path)
-    monkeypatch.setattr(sets_run, "save_job_keys", lambda jobs, root=None: None)
+    _one_mantra_for_cards(monkeypatch, tmp_path)
     sent: list[tuple[Any, str]] = []
 
     class _Job:
@@ -177,3 +185,90 @@ def test_cards_send_the_topic_list_as_shared_text_and_each_mantra_on_its_own(
     [(items, shared)] = sent
     assert shared == "TOPICS\nt001\tWater\tजल"
     assert items[0].user.startswith("MANTRA\n") and "t001" not in items[0].user
+
+
+# Every call of `vedic gen` carries its command's tag, so `vedic ops spend` names its origin:
+# a call with no tag is of unknown origin (#271). The batch's cost is logged when it is fetched,
+# so the fetch must be inside the tag as well as the submit.
+
+
+class _Stop(Exception):
+    """Ends the command at its first call, once the call's tag is seen."""
+
+
+def _seeing_the_tag(seen: list[str | None]) -> Any:
+    async def call(*args: Any, **kwargs: Any) -> None:
+        seen.append(ledger._TAG.get())
+        raise _Stop
+
+    return call
+
+
+def test_a_sets_batch_is_sent_under_the_tag_gen_sets(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list[str | None] = []
+    monkeypatch.setattr(cli, "submit_batch", _seeing_the_tag(seen))
+    result = _run("--max-usd", "5", "--pilot", "3")
+    assert isinstance(result.exception, _Stop), result.output
+    assert seen == ["gen-sets"]
+
+
+def test_an_experiments_batch_is_fetched_under_its_own_tag(monkeypatch: pytest.MonkeyPatch) -> None:
+    class _Ended:
+        status = "ended"
+
+    seen: list[str | None] = []
+
+    async def poll(job_id: str, **kwargs: Any) -> _Ended:
+        seen.append(ledger._TAG.get())
+        return _Ended()
+
+    monkeypatch.setattr(sets_run, "done_keys", lambda root=None: _Everything())
+    monkeypatch.setattr(sets_run, "pending_job_keys", lambda root=None: {"msgbatch_ended": {}})
+    monkeypatch.setattr(cli, "poll_batch", poll)
+    monkeypatch.setattr(cli, "fetch_batch", _seeing_the_tag(seen))
+    result = _run("--max-usd", "0", "--pilot", "3", "--experiment", "no-thinking")
+    assert isinstance(result.exception, _Stop), result.output
+    assert seen == ["gen-sets-no-thinking", "gen-sets-no-thinking"]  # the poll, then the fetch
+
+
+def test_a_cards_batch_is_sent_under_the_tag_of_its_topic_list(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Any
+) -> None:
+    _one_mantra_for_cards(monkeypatch, tmp_path)
+    seen: list[str | None] = []
+    monkeypatch.setattr(cli, "submit_batch", _seeing_the_tag(seen))
+    result = CliRunner().invoke(cli.app, ["cards", "--max-usd", "5", "--pilot", "1"])
+    assert isinstance(result.exception, _Stop), result.output
+    assert seen == ["gen-cards-v1"]
+
+
+def test_a_translations_batch_is_sent_under_the_tag_gen_translations(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    passage = tr.PassageToTranslate("c" * 20, "en", "The river runs past the old mill.")
+    monkeypatch.setattr(cli, "_translation_passages", lambda scope, pilot: [passage])
+    seen: list[str | None] = []
+    monkeypatch.setattr(cli, "submit_batch", _seeing_the_tag(seen))
+    result = CliRunner().invoke(cli.app, ["translations", "--max-usd", "5"])
+    assert isinstance(result.exception, _Stop), result.output
+    assert seen == ["gen-translations"]
+
+
+def test_the_topic_lists_call_is_made_under_the_tag_gen_topics(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(topics_run, "subject_lines", lambda conn: ["Rivers and rain"] * 3)
+    monkeypatch.setattr(topics_run, "load_draft", lambda key: None)
+    seen: list[str | None] = []
+    monkeypatch.setattr(cli, "complete_structured", _seeing_the_tag(seen))
+    result = CliRunner().invoke(cli.app, ["topics", "--max-usd", "5"])
+    assert isinstance(result.exception, _Stop), result.output
+    assert seen == ["gen-topics"]
+
+
+def test_a_command_that_stops_leaves_no_tag_behind(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list[str | None] = []
+    monkeypatch.setattr(cli, "submit_batch", _seeing_the_tag(seen))
+    result = _run("--max-usd", "5", "--pilot", "3")
+    assert isinstance(result.exception, _Stop) and seen == ["gen-sets"]
+    assert ledger._TAG.get() is None
