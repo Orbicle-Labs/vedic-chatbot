@@ -90,6 +90,7 @@ from vedic.contracts.models import (
 from vedic.core.text import clean_text, redact_contacts
 from vedic.llm import CallEnded, Reply, Truncated
 from vedic.search.family import FamilySettings
+from vedic.search.select import SelectorFailure
 
 log = structlog.get_logger("vedic.answer")
 
@@ -138,6 +139,12 @@ class Services:
     # writes from them, its own NOT_IN_PASSAGES and the checks decide, and the answer is
     # partial at most. With no passage kept, the question is declined either way.
     selector_doubt: SelectorDoubt = "decline"
+    # Audit 3.3: what a failed selector does (a reply that did not fit, was refused or was cut
+    # off; search.select.SelectorFailure), apart from its doubt above. write, the default and
+    # today's behaviour: the pool's first passages go to the writer as answerable. partial:
+    # the same, and the answer is partial at most. decline: the question is declined, with the
+    # mantras search found as related. The record names the failure in calls_ended either way.
+    selector_failure: SelectorFailurePolicy = "write"
     # 4.3: how the pool of a named mantra's commentaries is chosen (paths.NamedAllocation).
     # storage, the default: the first passages in the library's order, as before. balanced:
     # a named commentator first, then every mantra and work in turn. For measured runs; the
@@ -178,6 +185,7 @@ GapRule = Literal["any", "missing_only", "missing_only_normal"]
 STRICT_GAP_NORMAL: frozenset[GapRule] = frozenset({"missing_only", "missing_only_normal"})
 STRICT_GAP_DEEP: frozenset[GapRule] = frozenset({"missing_only"})
 SelectorDoubt = Literal["decline", "write"]
+SelectorFailurePolicy = Literal["write", "partial", "decline"]
 PASSAGES_SHOWN = 8  # passages_only: as many as the selector would keep
 
 
@@ -808,8 +816,15 @@ async def _answer(
     run.selected_arms = dict(
         Counter(arm for p in selected for arm in found_by.get(p.passage_id, []))
     )
+    failed = selection if isinstance(selection, SelectorFailure) else None
+    if failed is not None:  # named in the record, whatever the policy (audit 3.3)
+        if failed.ended is not None:
+            run.end("select", failed.ended)
+        else:
+            run.calls_ended[f"select.{failed.failure}"] += 1
     doubted = not selection.can_answer and services.selector_doubt == "write"
-    if not selected or not (selection.can_answer or doubted):
+    declined = failed is not None and services.selector_failure == "decline"
+    if declined or not selected or not (selection.can_answer or doubted):
         # D-54: the mantras search found nearest are offered as related, best first.
         for event in run.declined(_related((c.passage.mantra_id for c in candidates), u)):
             yield event
@@ -901,6 +916,7 @@ async def _answer(
     yield run.stage("write", "done", len(run.written))
 
     gap = gap or doubted  # the selector said the kept passages do not answer all of it
+    gap = gap or (failed is not None and services.selector_failure == "partial")
     run.gap_reported = gap
     outcome = decide(
         can_answer=True,
