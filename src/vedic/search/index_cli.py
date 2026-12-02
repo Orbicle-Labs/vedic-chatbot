@@ -5,6 +5,8 @@
                                                load Qdrant from the vector archive only
     vedic index card-keywords --scope mini|full
                                                build the `kw_card` index from A's cards
+    vedic index preflight --scope mini|full    check, read only, that the dense arm covers
+                                               the scope, or name the lexical fallback (4.4)
 
 Both read session A's searched passages (`vedic.db.lib_read.searched_passages`). A load never
 embeds: a passage without an archived vector stops it before anything is written, and
@@ -15,17 +17,19 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Iterator
+from pathlib import Path
 from typing import Annotated, cast
 
 import typer
-from qdrant_client import AsyncQdrantClient
+from qdrant_client import AsyncQdrantClient, QdrantClient
 from qdrant_client import models as qm
 
-from vedic.core.config import get_settings
+from vedic.core.config import get_settings, load_config
 from vedic.db import lib_read
 from vedic.db.lib_read import Scope
-from vedic.knowledge.for_search import cards_for_search, sets_for_search
+from vedic.knowledge.for_search import cards_for_search, searched_passages, sets_for_search
 from vedic.llm.config import model_book
+from vedic.search import preflight as dense_preflight
 from vedic.search.build import dense_alias, indexes_root, vectors_root
 from vedic.search.keyword import PassageRow as KeywordRow
 from vedic.search.keyword import build_indexes
@@ -185,6 +189,69 @@ async def _load_points(alias: str, points: list[qm.PointStruct]) -> str:
         return await load_structs(client, alias, points, pipeline_dim())
     finally:
         await client.close()
+
+
+@app.command("preflight")
+def preflight(
+    scope: ScopeOption = "full",
+    sample: Annotated[
+        int, typer.Option("--sample", min=0, help="Stored vectors compared with the archive.")
+    ] = 50,
+    report: Annotated[
+        str | None, typer.Option("--report", help="Also write the report as JSON to this file.")
+    ] = None,
+) -> None:
+    """Check, read only, that the dense arm covers the scope's searched passages: the keyword
+    indexes, the vector archive and the local Qdrant collection. Names the lexical fallback.
+    Embeds nothing and costs nothing. Exits 1 unless the state is `dense`."""
+    chosen = _scope(scope)
+    expected = [
+        DensePassage(row.passage_id, row.mantra_id, row.work_id, row.lang, row.veda, row.text)
+        for batch in lib_read.searched_passages(chosen)
+        for row in batch
+    ]
+    own = {p.passage_id for p in expected}
+    other = frozenset() if chosen == "full" else frozenset(set(searched_passages("full")) - own)
+    model_id = model_book().embedding.id
+    root = vectors_root(model_id)
+    archive: VectorArchive | None = None
+    error = None
+    if not root.is_dir():  # a VectorArchive would make the folder; a preflight writes nothing
+        error = f"no folder {root}"
+    else:
+        try:
+            archive = VectorArchive(root, model_id=model_id)
+        except ValueError as wrong:  # a shard of another model or size
+            error = str(wrong)
+    alias = dense_alias(chosen)
+    client = QdrantClient(url=get_settings().qdrant_url, timeout=30)
+    try:
+        snapshot = dense_preflight.read_qdrant(
+            client, alias, dense_preflight.sample_ids(expected, sample)
+        )
+    finally:
+        client.close()
+    result = dense_preflight.assess(
+        scope=chosen,
+        expected=expected,
+        other_scope=other,
+        builds=dense_preflight.read_keyword_builds(indexes_root(chosen)),
+        archive=archive,
+        archive_error=error,
+        snapshot=snapshot,
+        model_id=model_id,
+        dim=pipeline_dim(),
+        dense_enabled=bool(load_config("pipeline")["arms"]["dense_passage"]["enabled"]),
+    )
+    for line in dense_preflight.summary(result):
+        typer.echo(line)
+    if report:
+        path = Path(report)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(result.model_dump_json(indent=2) + "\n", encoding="utf-8")
+        typer.echo(f"Report: {path}")
+    if result.state != "dense":
+        raise typer.Exit(1)
 
 
 @app.command("card-keywords")
