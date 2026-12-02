@@ -398,6 +398,16 @@ C and D, beside the lead's tab named Brain.
 - 2 Dec, **landing 50 starts: what X can move.** Nothing. X1.5 is parked on #46 and X5.1 on #105. #137's page side waits on the lead's choice of form. No gate recording is due. Told to Brain. `to-x` taken off #55 and #28, both settled on 29 Nov. No `to-x` issue is open.
 - 2 Dec, **#258 (landing 50), read up to 0b67b12:** OK to merge. Phase logs only (comment 7337938380). One small wording point in L's log: the 41 strings X checked were the gate's questions and reference displays together.
 - 2 Dec, **#261 (landing 51), read up to b9428f9:** OK to merge. Phase logs and one test of B's, and nothing reaches the page (comment 7343130890). C's C4.2 note holds for the page: a partial answer draws `fixed_text` below its sentences (`AnswerCard.tsx:84-87`), so a dropped prose gap sentence loses the visitor nothing.
+- **2 Dec, 16:45 IST, STOP on the lead's own word (passed on by Brain).** X stopped between tasks, in none. Its last step, the cross-check of #261, is done and saved.
+  - **Open, all with the lead:**
+    - X1.5 is PARKED on #46, the server.
+    - X5.1 is PARKED on #105, a person to mark the entries.
+    - The page side of #137 waits for the choice of mantra form. #237's private-use glyphs meet it there.
+    - Whether to tell a visitor that a contact detail was removed (#229 and #230) is the lead's call. Nothing is built.
+  - **Waits on D:** `web/test/fixtures/gate_streams.json` is regenerated when D records the gate again.
+  - **Nothing is unsaved under `web/`.**
+  - **X holds until the lead lifts the stop.** It takes up no fix from the Fix tabs. A change by a Fix tab to an X file is told to Brain, not saved, formatted or reverted.
+  - **Landing 52:** the cross-check goes on the pull request only, with no log line until the work goes on.
 
 #### Decided without the lead
 
