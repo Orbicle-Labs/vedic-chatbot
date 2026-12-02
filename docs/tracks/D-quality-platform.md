@@ -738,6 +738,11 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - I saved it straight after C's commit, so only one commit stood red, for minutes.
   - Checked against `redact_contacts`: every example in C's runbook section 6 (bf25118) and the D-67 row (7793b04).
   - The serial-range xfail stays.
+- 2 Dec, **#255 read** (7334496784). B's 7d46327 only rewords a missing store's error. `to-d` is off.
+- 2 Dec, **#256 (landing 49) cross-checked, OK, read to bc365da** (7334560283).
+  - C's pattern in f0d717c: a `+`, a code of 1 or more digits, then up to 5 groups. Without a `+`, up to 4 groups. The neighbour checks are unchanged and every repeat is bounded.
+  - Eight invented probes beyond C's tests: a reference after a `+` stays, a phone goes.
+  - D-67 edited in place (b7392ba): acceptable. The decision is unchanged, the row is dated, and it follows e7061e6.
 
 ### Decided without the lead
 
