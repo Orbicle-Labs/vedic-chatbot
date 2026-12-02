@@ -541,6 +541,11 @@ CI's `web` job runs the same build and the page's tests on every pull request.
    - Two options, each at today's default when left out:
      - `--vectors-on-disk` keeps the original vectors on disk, read on use, and only their INT8 copy in memory. The results are the same, with less memory.
      - `--keep N` keeps the N newest builds of the collection, the new one included: 2 by default, at least 1. An old build goes only after the alias has moved to the new one.
+   - **A load that stops partway can simply be run again** (since 3 December, #268):
+     - a load that fails removes its own half-built collection, unless the alias already points to it;
+     - if Qdrant moved the alias and only its reply was lost, that build is live and stays;
+     - if even that cannot be read, nothing is deleted;
+     - the next load first drops any build newer than the live one, so `--keep` never counts a build that was never live.
 4. **Restart the service**, so the exact index and the indexes above are read again.
 
 The full library's indexes are built on the server, not on a laptop (D-28: a laptop has too little memory for 300,000 passages).

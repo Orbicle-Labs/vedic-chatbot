@@ -430,6 +430,13 @@ C and D, beside the lead's tab named Brain.
   - D's backup (bfbbd62) and runbook commits hold for the page, the review screen and `/readyz`. `/readyz` stays inside: the proxy and the page use only `/v1/*` and `/healthz`.
   - D-68 and D-69 record what changed.
   - **Open, as before:** X1.5 on #46, X5.1 on #105, the page side of #137 with the lead. The review screen's `hi-Latn` waits on D.
+- 3 Dec, **#269 (landing 54), read up to 7de4947:** OK to merge, and nothing reaches the page (comment 7356645666).
+  - **D's c05a5ba (`tests/conftest.py`):** a paid test now runs only when `-m` asks for paid.
+    - Nothing of X's relies on the paid mark or the old replay setting. The page's tests are Node tests.
+    - `gate_streams.py` is a script that sets replay and a temp call log itself.
+    - A fresh replay at the head matches the committed fixture. npm test 105 and the view tests 50 pass.
+  - **The rest:** D's call tags and runbook, and L's correction of the 375 untagged calls of 2 Dec in D-68 and the ledger. X's #267 comment said nothing about paid calls.
+- 3 Dec, **#274 (landing 55), read up to f0cd5e6:** OK to merge, and nothing reaches the page (comment 7357224536). The laptop's side is logs and one ledger clause. The sync's #268 and #272 touch only A's and B's commands, load code, tests and docs.
 
 #### Decided without the lead
 
