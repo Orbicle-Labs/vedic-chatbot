@@ -547,6 +547,15 @@ LIST_CAUSES = (
     "total",  # the count the reply states is not the expected count
     "page",  # a first page is not the head of its row, in order
 )
+# The lead's decision of 2 Dec 2026 on #265, "count only": until session A's proposal (one row
+# for each stored form) is decided, an extra mantra in a deity or seer list is counted and
+# named, but does not mark the list wrong. Its count and first page are then judged with the
+# extras taken in. Every other cause fails a list as before; a metre or word list's extras too.
+EXTRAS_COUNT_ONLY = frozenset({"deity", "seer"})
+EXTRAS_NOTE = (
+    "extras in a deity or seer list are counted and named but do not fail it until #265 is "
+    "decided (the lead's decision of 2 Dec 2026)"
+)
 
 
 class Result(BaseModel):
@@ -636,8 +645,12 @@ def check_list(
     # holds one is wrong. Without the set nothing is counted.
     named = item.kind != "word" and left_out is not None
     left_in = sum(m in left_out for m in unique) if named and left_out is not None else 0
-    total_right = shown.total == len(wanted) if shown is not None else None
-    page_right = _pages_right(item, shown, family) if shown is not None else None
+    # #265: in a deity or seer list the extras are taken in for the count and the first page,
+    # so a list that differs only by its extras fails through neither.
+    count_only = item.kind in EXTRAS_COUNT_ONLY
+    known = wanted | (listed - wanted) if count_only else wanted
+    total_right = shown.total == len(known) if shown is not None else None
+    page_right = _pages_right(item, shown, family, known) if shown is not None else None
     failed = {
         "missing": missing > 0,
         "extra": extra > 0,
@@ -649,11 +662,12 @@ def check_list(
         "page": page_right is False,
     }
     causes = tuple(cause for cause in LIST_CAUSES if failed.get(cause))
+    failing = [cause for cause in causes if not (count_only and cause == "extra")]
     return Result(
         iid=item.iid,
         kind=item.kind,
         style=item.style,
-        right=not causes,
+        right=not failing,
         got=len(got),
         missing=missing,
         extra=extra,
@@ -666,18 +680,18 @@ def check_list(
     )
 
 
-def _pages_right(item: ExactItem, shown: ListAnswer, family: bool) -> bool:
-    """Every row's page holds expected mantras only, once each, in Veda and reference order.
-    For one name, the page is the head of the expected list: its first `first_page` mantras,
-    or all of them when there are fewer. A family's rows are not known here, only its
-    members, so each of its pages is checked for order and membership."""
-    wanted = set(item.expected)
+def _pages_right(item: ExactItem, shown: ListAnswer, family: bool, known: set[str]) -> bool:
+    """Every row's page holds known mantras only (the expected ones, and for #265 a deity or
+    seer list's extras), once each, in Veda and reference order. For one name, the page is the
+    head of the known list in that order: its first `first_page` mantras, or all of them when
+    there are fewer. A family's rows are not known here, only its members, so each of its
+    pages is checked for order and membership."""
     for page in shown.pages:
-        if not set(page) <= wanted or list(page) != sorted(set(page), key=mantra_order):
+        if not set(page) <= known or list(page) != sorted(set(page), key=mantra_order):
             return False
     if family:
         return True
-    head = list(item.expected[: shown.first_page])
+    head = sorted(known, key=mantra_order)[: shown.first_page]
     return len(shown.pages) == 1 and list(shown.pages[0]) == head
 
 
@@ -746,9 +760,13 @@ def report(results: Sequence[Result]) -> dict[str, Any]:
             "languages": _split(marked, "language"),
             "failed": [r.iid for r in marked if not r.right],
         }
-        if kind in LIST_KINDS:  # 4.2: how many lists fail for each cause
+        if kind in LIST_KINDS:  # 4.2: how many lists carry each cause
             counted_causes = Counter(cause for r in marked for cause in r.causes)
             kinds[kind]["causes"] = {c: counted_causes[c] for c in LIST_CAUSES if counted_causes[c]}
+            kinds[kind]["with_extras"] = [r.iid for r in marked if "extra" in r.causes]
+            kinds[kind]["extras_fail"] = kind not in EXTRAS_COUNT_ONLY
+            if kind in EXTRAS_COUNT_ONLY:
+                kinds[kind]["extras_note"] = EXTRAS_NOTE
     return kinds
 
 

@@ -33,11 +33,45 @@ def item_of(
     )
 
 
-def test_a_list_with_an_unexpected_mantra_is_wrong_and_says_why() -> None:
-    result = exact.check_list(item_of(), lambda i: ["rig/1/1/1", "rig/1/1/2", "sama/2"])
-    assert result.right is False
-    assert (result.missing, result.extra) == (0, 1)
-    assert result.causes == ("extra",)
+def test_an_extra_in_a_deity_or_seer_list_is_counted_and_named_but_fails_nothing() -> None:
+    # The lead's decision of 2 Dec (#265): count only, until session A's proposal is decided.
+    for kind in ("deity", "seer"):
+        listed = ["rig/1/1/1", "rig/1/1/2", "sama/2"]
+        result = exact.check_list(item_of(kind=kind), lambda i, listed=listed: listed)
+        assert result.right is True
+        assert (result.missing, result.extra) == (0, 1)
+        assert result.causes == ("extra",)
+
+
+def test_an_extra_in_a_metre_or_word_list_still_fails_it() -> None:
+    for kind, style in (("metre", "variant"), ("word", "pada_form")):
+        result = exact.check_list(
+            item_of(kind=kind, style=style), lambda i: ["rig/1/1/1", "rig/1/1/2", "sama/2"]
+        )
+        assert result.right is False and result.causes == ("extra",)
+
+
+def test_a_count_or_first_page_that_differs_only_by_the_extras_fails_nothing() -> None:
+    ids = [f"rig/1/1/{n}" for n in range(1, 61)]
+    expected = [m for m in ids if m != "rig/1/1/3"]  # rig/1/1/3 is the extra
+    item = item_of(expected)
+    with_extra = answer(ids, total=60, pages=[ids[:FIRST_ROW_SHOWN]])
+    result = exact.check_list(item, lambda i: with_extra)
+    assert result.right is True and result.causes == ("extra",)
+    assert result.total_right is True and result.page_right is True
+    # A count that matches neither the expected list nor what is listed still fails.
+    off = exact.check_list(item, lambda i: answer(ids, total=58, pages=[ids[:FIRST_ROW_SHOWN]]))
+    assert off.right is False and off.causes == ("extra", "total")
+    # So does a first page that is not the head of the list with its extras.
+    later = exact.check_list(item, lambda i: answer(ids, pages=[ids[1 : FIRST_ROW_SHOWN + 1]]))
+    assert later.right is False and later.causes == ("extra", "page")
+
+
+def test_the_other_causes_still_fail_a_list_with_extras() -> None:
+    twice = exact.check_list(item_of(), lambda i: ["rig/1/1/1", "rig/1/1/2", "sama/2", "sama/2"])
+    assert twice.right is False and twice.causes == ("extra", "duplicate")
+    short = exact.check_list(item_of(), lambda i: ["rig/1/1/1", "rig/1/1/2"])
+    assert short.right is False and short.causes == ("missing", "extra")
 
 
 def test_a_mantra_listed_twice_is_counted_and_wrong() -> None:
@@ -162,5 +196,15 @@ def test_the_report_counts_each_cause_over_a_kind() -> None:
         exact.check_list(item_of(), lambda i: None),
     ]
     deity = exact.report(results)["deity"]
-    assert deity["share"] == deity["share_all"] == 0.25
+    assert deity["share"] == deity["share_all"] == 0.5  # the list with only an extra is right
     assert deity["causes"] == {"extra": 2, "missing": 1, "not_a_list": 1}
+    assert deity["with_extras"] == [results[1].iid, results[2].iid]
+    assert deity["extras_fail"] is False and "#265" in deity["extras_note"]
+
+
+def test_the_report_says_extras_still_fail_a_metre_list() -> None:
+    result = exact.check_list(
+        item_of(kind="metre", style="variant"), lambda i: ["rig/1/1/1", "rig/1/1/2", "sama/2"]
+    )
+    metre = exact.report([result])["metre"]
+    assert metre["extras_fail"] is True and metre["share"] == 0.0

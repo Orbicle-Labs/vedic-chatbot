@@ -221,9 +221,10 @@ def test_a_list_is_right_when_it_holds_the_expected_mantras_in_order_and_no_othe
     item = item_of()
     assert exact.check_list(item, None).right is None
     assert exact.check_list(item, lambda i: ["rig/1/1/1", "sama/2"]).right
-    # 4.2: a mantra not expected makes the list wrong; before, it was only counted.
+    # The lead's decision of 2 Dec (#265): in a deity list a mantra not expected is counted
+    # and named, and fails nothing until session A's proposal is decided.
     more = exact.check_list(item, lambda i: ["rig/1/1/1", "rig/1/1/2", "sama/2"])
-    assert not more.right and more.extra == 1
+    assert more.right and more.extra == 1 and more.causes == ("extra",)
     turned = exact.check_list(item, lambda i: ["sama/2", "rig/1/1/1"])
     assert not turned.right
     short = exact.check_list(item, lambda i: ["rig/1/1/1"])
