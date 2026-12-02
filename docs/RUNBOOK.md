@@ -88,7 +88,7 @@ The numbers page reads its cost per day from the database, not from the call log
 
 **When the cap is reached** (the spend, the holds and the batches together):
 - A question whose text exactly matches an approved answer still gets that answer, at no cost (D-62). This holds in `normal` mode and in `approved_only`, whoever set it.
-- A list question (mantras by deity, seer or metre, or where a word occurs) still gets its list, by code, at no cost: the lead's decision of 2 December.
+- A list question (mantras by deity, seer or metre, or where a word occurs) still gets its list, by code, with no call at all, paid or free: the lead's decision of 2 December (D-69).
 - Every other question gets a fixed reply chosen by code, with no model call.
 - The cap starts again at 00:00 UTC (05:30 India time).
 - Never raise the cap to get past a busy day. The lead decides the cap.
@@ -200,6 +200,9 @@ Every question writes one row to `ops.ask_log`, with enough to replay it. If the
 - Each reviewer has a token in `VEDIC_ADMIN_TOKENS` in the keys file, as `label:token` pairs separated by commas. Only a person edits it (#161). `uv run vedic ops admin-tokens` shows how many tokens there are and their labels, never a token.
 - **Restart the API after a token change.** The API reads the tokens once, when it starts. Until it restarts, a new reviewer gets 401 and a removed token still works.
 - The review screen (`/admin.html`) calls `/v1/review/...` with the token. A reviewer approves or retires a reported answer or a draft there. Every decision goes into `qa.review_log` with the reviewer's label.
+- **An approved answer is served as it was stored**, as the page first drew it: its sentences, parts, reference numbers, and a partial answer's notice (D-68).
+  - An answer that cannot be served whole is refused at approval, with HTTP 409 `admin.unservable` and a reason's code, such as `sentence_uncited`. Examples are a sentence with no citation, a citation with no number, or an unknown decision.
+  - Such a stored answer is left out of the match and named on the review screen.
 - Ten wrong tokens from one address in ten minutes get HTTP 429.
 - The committee's own guide is `docs/COMMITTEE_GUIDE.md`.
 
@@ -289,10 +292,10 @@ One exception, by the lead's decision of 2 December, until #265 is decided: in a
 | `--mode <mode>` | Ask every question in that operating mode (section 3) | `normal` |
 | `--past-cap` | Ask as past the daily cap: no paid call is made | off |
 | `--named-allocation balanced` | A named mantra's pool of commentaries: a named commentator first, then each mantra and work in turn | `storage`, the library's order |
-| `--selector-failure write` or `decline` | What a failed selector does (a reply that did not fit, was refused or was cut off): the answer is written as usual, or declined | `partial` (since 2 December): the pool's first passages go to the writer, and the answer is partial at most |
+| `--selector-failure write` or `decline` | What a failed selector does (a reply that did not fit, was refused or was cut off): the answer is written as usual, or declined | `partial` (since 2 December, D-69): the pool's first passages go to the writer, and the answer is partial at most |
 | `--deep-reading bounded` | The deep path reads whole records within its token limit, the limit shared across the plan's parts | `rank` |
 | `--deep-read-tokens N` | The deep path's reading limit, in tokens | 60,000 (`deep.max_read_tokens` in `config/pipeline.yaml`) |
-| `--unchecked show` | A sentence the support check gave no verdict is shown, marked not checked, as D-57 had it | `withhold` (since 2 December): it is never shown, and what is left is partial, or declined when nothing is |
+| `--unchecked show` | A sentence the support check gave no verdict is shown, marked not checked, as D-57 had it | `withhold` (since 2 December, D-69): it is never shown, and what is left is partial, or declined when nothing is. It applies with the support check on, as the service runs it. A run with `--no-support-check` shows every sentence that passed the code checks |
 | `--deadline-s N` | A deadline for the whole request. Past it, the checked sentences already shown stand, as a partial answer, or the busy reply when none was shown | none |
 
 **The estimate counts a larger `--deep-read-tokens`.** It adds, for every question as if each took the deep path, the extra tokens above the configured limit. It counts them a third again for the gap round, at the deep writer's input price. A limit at or below the configured one adds nothing.
