@@ -146,6 +146,19 @@ class Trace(BaseModel):
     # Session C's record: "<stage>.<kind>" -> paid calls that ended without their answer
     # (Truncated or Refused), such as {"write.Truncated": 1}. Empty in older traces.
     calls_ended: dict[str, int] = Field(default_factory=dict)
+    # Session C's record of where the request's time and money went (audit 6.1): from the
+    # request's start to its first sentence and to its end, as the pipeline itself measures
+    # them; per stage the documents read and their characters; session C's paid calls, their
+    # retries and the tokens read from the cache; and whether an embedding was started and
+    # never used. Empty or None in a trace made before 2 Dec.
+    ms_to_first_sentence: int | None = None
+    ms_to_end: int | None = None
+    stage_docs: dict[str, int] = Field(default_factory=dict)
+    stage_chars: dict[str, int] = Field(default_factory=dict)
+    paid_calls: int = 0
+    retries: int = 0
+    cache_read_tokens: int = 0
+    prefetch_discarded: bool = False
     cost_usd: float = 0.0
     error: str | None = None
 
@@ -466,6 +479,14 @@ async def run_question(question: SetQuestion, answer: AnswerFn, run_id: str) -> 
         deep_parts=data.get("deep_parts"),
         parts_shown=len(parts),
         calls_ended=data.get("calls_ended", {}),
+        ms_to_first_sentence=data.get("ms_to_first_sentence"),
+        ms_to_end=data.get("ms_to_end"),
+        stage_docs=data.get("stage_docs", {}),
+        stage_chars=data.get("stage_chars", {}),
+        paid_calls=int(data.get("paid_calls", 0)),
+        retries=int(data.get("retries", 0)),
+        cache_read_tokens=int(data.get("cache_read_tokens", 0)),
+        prefetch_discarded=bool(data.get("prefetch_discarded", False)),
         # The call log's sum covers every call; the record's covers session C's calls only.
         cost_usd=max(logged, float(data.get("cost_usd", 0.0))),
         error=data.get("error") if record is not None else "no_record",
