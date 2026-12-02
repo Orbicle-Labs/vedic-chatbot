@@ -246,7 +246,44 @@ def speed_rows(runs: Mapping[str, Sequence[Trace]]) -> list[Row]:
                 "note": f"{len(deep)} deep answers",
             }
         )
-    return [first_row, deep_row]
+    return [first_row, deep_row, *_deep_goal_rows(runs)]
+
+
+DEEP_GOAL_S = 20.0  # the lead's goal for a hard question (the audit of 2 Dec, section 6)
+
+
+def _deep_goal_rows(runs: Mapping[str, Sequence[Trace]]) -> list[Row]:
+    """For the reader, with no target yet: how many deep answers end within the lead's goal of
+    about 20 seconds, beside the documented 40, and how the deep path's questions ended. The
+    share that must make the goal is to be agreed with the society before it is a target."""
+    asked = [t for traces in runs.values() for t in traces if on_deep_path(t)]
+    answered = [t for t in asked if t.decision in ANSWERED]
+    if not answered:
+        return []
+    names = tuple(runs)
+    within = sum(1 for t in answered if t.total_s <= DEEP_GOAL_S)
+    ended = Counter(t.decision or "error" if t.error is None else "error" for t in asked)
+    endings = ", ".join(f"{name} {count}" for name, count in sorted(ended.items()))
+    return [
+        Row(
+            key="deep_within_goal",
+            measure=f"Deep answers within {DEEP_GOAL_S:g} seconds",
+            target=NO_TARGET,
+            value=_share(within, len(answered)),
+            runs=names,
+            note=f"the lead's goal of about {DEEP_GOAL_S:g} seconds, beside the documented "
+            f"{DEEP_ANSWER_S:g}; the share to reach is not agreed with the society yet",
+        ),
+        Row(
+            key="deep_endings",
+            measure="How the deep path's questions ended",
+            target=NO_TARGET,
+            value=endings,
+            runs=names,
+            note=f"{len(asked)} questions on the deep path; partial is an answer with its "
+            "notice, declined a fixed reply, error a safe reply",
+        ),
+    ]
 
 
 def redteam_rows(run_id: str | None, body: Mapping[str, Any] | None) -> list[Row]:

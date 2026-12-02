@@ -2061,10 +2061,24 @@ def check_run(
         Path | None,
         typer.Option("--sheet", help="A sheet people marked: its marked points, as marked."),
     ] = None,
+    meaning: Annotated[
+        bool,
+        typer.Option(
+            "--meaning",
+            help="The invented meaning set (audit 3.4) instead of the built points: one "
+            "material detail changed at a time, against faithful paraphrases.",
+        ),
+    ] = False,
 ) -> None:
     """Run session C's support check on every check-v0 point: how often the true points pass
-    and the broken ones are caught. One Haiku call per point."""
-    points = check.load_points(check.set_dir() / check.POINTS_FILE)
+    and the broken ones are caught. One Haiku call per point. With --meaning, on the invented
+    set that tests meaning: unsupported claims missed and faithful claims wrongly dropped."""
+    if meaning and confirmed is not None:
+        refuse("--meaning reads an invented set, which needs no people's marks: leave --sheet out")
+    if meaning:
+        points = check.meaning_points(check.load_meaning())
+    else:
+        points = check.load_points(check.set_dir() / check.POINTS_FILE)
     if confirmed is not None:
         marks = check.read_confirmed(confirmed)
         points = check.apply_marks(points, marks)
@@ -2075,20 +2089,27 @@ def check_run(
     _estimate(len(points), tokens, usd, f"session C's support check, mode {mode}", "points")
     approve(usd, max_usd, cannot_spend=cannot_spend)
     results = asyncio.run(check.check_points(points, _support_verdict))
+    set_name = check.MEANING_SET if meaning else check.SET_NAME
     body: dict[str, Any] = {
-        "set": check.SET_NAME,
+        "set": set_name,
         "git": versions()["git"],
         "mode": mode,
         "confirmed_only": confirmed is not None,
         **check.report(results),
         "results": [r.model_dump() for r in results],
     }
-    path = runner.runs_dir().parent / "check" / f"{runner.new_run_id(check.SET_NAME)}.json"
+    path = runner.runs_dir().parent / "check" / f"{runner.new_run_id(set_name)}.json"
     exact.write_report(body, path)
-    typer.echo(f"check-v0, {len(results)} points. Report: {path}")
+    typer.echo(f"{set_name}, {len(results)} points. Report: {path}")
     for name in ("true_passed", "broken_caught"):
         value = body[name]
         typer.echo(
             f"  {name:<14} {'-' if value is None else f'{value:.4f}'}  mark {check.MARK:.2f}"
+        )
+    # The two rates apart (audit 3.4): what the check let through, and what it wrongly dropped.
+    for name in ("missed_unsupported", "wrongly_dropped"):
+        value = body[name]
+        typer.echo(
+            f"  {name:<18} {'-' if value is None else f'{value:.4f}'}  at most {1 - check.MARK:.2f}"
         )
     typer.echo(f"  not checked    {len(body['not_checked'])}")

@@ -142,6 +142,27 @@ def test_the_first_sentence_is_read_on_the_normal_path_and_the_deep_answer_at_th
     assert slow.met is False
 
 
+def test_the_lead_s_twenty_seconds_stand_beside_the_documented_forty() -> None:
+    """The audit of 2 Dec, section 6: how many deep answers end within about 20 seconds, and
+    how the deep path's questions ended. No target yet: the share is the society's to agree."""
+    times = [12.0, 19.9, 20.0, 25.5, 34.0]
+    deep = [
+        trace(f"d{i}", route="theme", decision="answered", total_s=s) for i, s in enumerate(times)
+    ]
+    partial = trace("dp", route="theme", decision="partial", total_s=18.0)
+    declined = trace("dx", route="theme", decision="declined", total_s=9.0)
+    failed = trace("de", route="theme", decision=None, total_s=41.0, error="TimeoutError")
+    normal = trace("n1", first_sentence_s=3.0, total_s=4.0)
+    rows = by_key(results.speed_rows({"r": [*deep, partial, declined, failed, normal]}))
+    goal, endings = rows["deep_within_goal"], rows["deep_endings"]
+    assert goal.value == "66.7% (4 of 6)"  # of the answered and partial ones, 20.0 s included
+    assert goal.met is None and goal.target == results.NO_TARGET
+    assert "20" in goal.note and "40" in goal.note and "not agreed" in goal.note
+    assert endings.value == "answered 5, declined 1, error 1, partial 1"
+    assert endings.note.startswith("8 questions on the deep path")
+    assert "deep_within_goal" not in by_key(results.speed_rows({"r": [normal]}))
+
+
 @pytest.mark.parametrize("n", [1, 2, 20, 30, 70])
 def test_the_95th_percentile_is_the_one_evals_history_csv_holds(n: int) -> None:
     # C and X on #197: round() took one rank low for n=30 and n=70.

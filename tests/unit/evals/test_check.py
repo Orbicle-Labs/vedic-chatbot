@@ -264,6 +264,37 @@ def test_check_in_replay_mode_writes_a_report_of_ids_only(
     assert "Invented" not in path.read_text(encoding="utf-8")
 
 
+def test_check_with_meaning_reads_the_invented_set_and_gives_both_rates_apart(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The audit of 2 Dec, 3.4: the command runs the invented meaning set, which needs no
+    built points and no library, and prints the two rates the audit asked for, each apart."""
+    monkeypatch.setattr(runner, "runs_dir", lambda: tmp_path / "runs")
+    monkeypatch.setenv("VEDIC_LLM_MODE", "live")
+    estimate = app_runner.invoke(cli.app, ["check", "--meaning", "--max-usd", "0"], env=GITHUB_LIKE)
+    assert estimate.exit_code == 0, estimate.output
+    assert "Items: 42 points" in estimate.output and "the estimate only" in estimate.output
+    assert "Cost (estimate): $0.03" in estimate.output
+
+    monkeypatch.setenv("VEDIC_LLM_MODE", "replay")
+    monkeypatch.setattr(cli, "_support_verdict", fake_checker)
+    result = app_runner.invoke(cli.app, ["check", "--meaning", "--max-usd", "0"], env=GITHUB_LIKE)
+    assert result.exit_code == 0, result.output
+    assert "missed_unsupported" in result.output and "wrongly_dropped" in result.output
+    assert result.output.count("at most 0.10") == 2
+    [path] = (tmp_path / "check").glob("*.json")
+    body = json.loads(path.read_text(encoding="utf-8"))
+    assert body["set"] == check.MEANING_SET and body["n"] == 42
+    assert {"missed_unsupported", "wrongly_dropped", "by_language", "by_how"} <= set(body)
+
+    both = app_runner.invoke(
+        cli.app,
+        ["check", "--meaning", "--sheet", str(tmp_path / "sheet.csv"), "--max-usd", "0"],
+        env=GITHUB_LIKE,
+    )
+    assert both.exit_code == 2 and "needs no people's marks" in both.output
+
+
 def test_check_build_refuses_a_run_whose_support_check_was_on(live_run: str) -> None:
     info = runner.load_info(live_run)
     folder = runner.runs_dir() / live_run
