@@ -299,6 +299,16 @@ named A.
   - B3.1 on #109.
 
   B2.1 and B2.2's code is on `main` (#251), all arms off. B lands everything on `main`, then holds until the lead lifts the hold on #262. B takes up no fix: the fixes are the lead's Fix tabs.
+- **The hold is lifted (#262, 2 Dec 17:47Z).** The audit's fixes are on `main` as 69ecc03 (#267, 87 commits).
+  - B read all eight that touched B's folders, before the landing:
+    - e1f8c86, b4ad443 and 4ca52f6: lists by Veda;
+    - 3b048dc: `vedic index preflight`;
+    - 25f107f: the exact index built once per scope;
+    - c938d4c and b75b3b3: `SelectorFailure`;
+    - 7765c19: the load streams, with `--vectors-on-disk` and `--keep`.
+  - B cross-checked `main` after the sync: the folders equal the last commit B read, and 2,403 tests passed.
+  - D-68 and D-69 are read. The full library's vectors are allowed as a paid run for D (at most $24). Where they load, against D-28, is with the lead (#266: B's advice is a stopgap load with `--vectors-on-disk --keep 1`).
+- **B's edge on 7765c19 fixed** (57ab5f1): a load that stops removes its half-built collection, and a load first drops any build newer than the live one, left by a killed load. So `--keep 2` never keeps a build that was never live. Tests: `tests/unit/search/test_failed_loads.py`.
 - **Docker Desktop is not running on this laptop (2 Dec, A found it).** `poe doctor` fails Postgres and Qdrant, and `poe up` cannot start them without Docker Desktop, which only a person starts. The data tests here wait for it.
 - **Needs the lead, before gate G2 (5 December):** pipeline version 1 freezes after E2 and E3, which wait on the sets and cards (#38). If they are not made by then, B's default is to freeze version 1 without them: the sets and cards arms off, and E2 and E3 written as not run. Noted on #38.
 
