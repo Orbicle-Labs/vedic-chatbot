@@ -30,6 +30,7 @@ KEPT = {
     "retries",
     "cache_read_tokens",
     "prefetch_discarded",
+    "deadline_stage",  # audit 6.4: the stage the request deadline cut
     "route",
     "language",
     "candidate_ids",
