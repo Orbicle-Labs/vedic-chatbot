@@ -173,6 +173,35 @@ async def test_a_trace_counts_the_checks_of_the_shown_sentences() -> None:
     assert result.error is None
 
 
+async def test_a_trace_keeps_where_the_request_s_time_and_money_went() -> None:
+    """The audit of 2 Dec, 6.1: session C's record measures the request itself. The trace
+    takes those numbers as they are, and an older record leaves them empty."""
+    q = question("q1")
+    fields = {
+        "decision": Decision.ANSWERED,
+        "ms_to_first_sentence": 5200,
+        "ms_to_end": 9100,
+        "stage_docs": {"select": 80, "write": 11},
+        "stage_chars": {"select": 41_000, "write": 9_300},
+        "paid_calls": 5,
+        "retries": 1,
+        "cache_read_tokens": 3000,
+        "prefetch_discarded": True,
+    }
+    measured = (await runner.run_question(q, fake_answer({q.question: ((), fields)}), "r")).trace
+    assert (measured.ms_to_first_sentence, measured.ms_to_end) == (5200, 9100)
+    assert measured.stage_docs == {"select": 80, "write": 11}
+    assert measured.stage_chars == {"select": 41_000, "write": 9_300}
+    assert (measured.paid_calls, measured.retries, measured.cache_read_tokens) == (5, 1, 3000)
+    assert measured.prefetch_discarded is True
+    plain = {"decision": Decision.DECLINED}
+    older = (await runner.run_question(q, fake_answer({q.question: ((), plain)}), "r")).trace
+    assert (older.ms_to_first_sentence, older.stage_docs, older.paid_calls) == (None, {}, 0)
+    # A trace line written before these fields loads as it is.
+    kept = runner.Trace.model_validate_json('{"qid": "q0", "group": "en", "request_id": "r0"}')
+    assert kept.ms_to_end is None and kept.prefetch_discarded is False
+
+
 async def test_a_stream_without_its_record_is_marked() -> None:
     async def silent(text: str, request_id: str) -> AsyncIterator[Event]:
         return
@@ -244,22 +273,70 @@ async def test_the_live_pipeline_is_built_once_for_a_whole_run(
         select_prompt: int | None = None,
         understand_prompt: int | None = None,
         on_services: Any = None,
+        approved: Any = None,
     ) -> Any:
         built.append(scope)
+        stores.append(approved)
         fake = fake_answer(plan)
 
-        async def pipeline(question: str, request_id: str, earlier: Any = ()) -> Any:
+        async def pipeline(
+            question: str,
+            request_id: str,
+            earlier: Any = (),
+            *,
+            mode: str = "normal",
+            may_pay: bool = True,
+        ) -> Any:
+            asked.append((mode, may_pay))
             async for event in fake(question, request_id):
                 yield event
 
         return pipeline
 
+    stores: list[Any] = []
+    asked: list[tuple[str, bool]] = []
     monkeypatch.setattr(wiring, "live_pipeline", fake_pipeline)
     answer = runner.live_answer(runner.PIPELINE_SETTINGS, "full")
     for text in ("first?", "second?"):
         events = [event async for event in answer(text, "r1")]
         assert events[-1].kind == "done"
     assert built == ["full"]
+    # A measured run serves no approved answer and asks in normal mode, as before.
+    assert stores == [None] and asked == [("normal", True)] * 2
+
+
+async def test_a_run_asks_as_the_api_does_when_told_the_store_and_the_mode(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The runner builds its pipeline with the function /v1/ask builds it with, hands in the
+    same approved-answer store, and asks with the mode and `may_pay` by name, as the API does."""
+    from vedic.api import wiring
+
+    seen: dict[str, Any] = {}
+    plan = {"first?": ((), {"decision": Decision.DECLINED})}
+
+    async def fake_pipeline(scope: str, **settings: Any) -> Any:
+        seen["approved"] = settings["approved"]
+        settings["on_services"]("the wired services")
+        fake = fake_answer(plan)
+
+        async def pipeline(question: str, request_id: str, earlier: Any = (), **how: Any) -> Any:
+            seen["how"] = how
+            async for event in fake(question, request_id):
+                yield event
+
+        return pipeline
+
+    monkeypatch.setattr(wiring, "live_pipeline", fake_pipeline)
+    store = object()
+    answer = runner.live_answer(
+        runner.PIPELINE_SETTINGS, "mini", approved=store, mode="approved_only", may_pay=False
+    )
+    events = [event async for event in answer("first?", "r1")]
+    assert events[-1].kind == "done"
+    assert seen["approved"] is store and answer.approved is store
+    assert seen["how"] == {"mode": "approved_only", "may_pay": False}
+    assert answer.services == "the wired services"  # what the run's manifest reads
 
 
 def test_resolve_asks_the_lookup_once_for_every_passage() -> None:

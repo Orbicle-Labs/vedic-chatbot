@@ -65,8 +65,8 @@ def cites_what_it_names(
 
     A mantra counts as cited when a cited passage is a commentary on it, or when a cited text
     itself names it (a commentator's own cross-reference, quoted). A reference to a hymn is
-    cited when one of its mantras is. A reference that resolves to no mantra is left alone:
-    it can claim nothing about a mantra of the library."""
+    cited when one of its mantras is. A reference that resolves to no mantra is not judged
+    here: `names_unknown_mantra` drops a sentence that names one mantra the library lacks."""
     named = find(sentence.text)
     groups = named.groups or tuple((mantra_id,) for mantra_id in named.mantra_ids)
     if not any(groups):
@@ -77,6 +77,19 @@ def cites_what_it_names(
     for citation in sentence.citations:
         cited.update(find(citation.cited_text).mantra_ids)
     return all(cited.intersection(group) for group in groups if group)
+
+
+def names_unknown_mantra(sentence: Sentence, find: ReferenceFinder) -> bool:
+    """Audit 3.2: the sentence names a mantra the library does not hold, such as a number
+    the writer made up, alone or beside real ones. Such a reference once passed as if the
+    sentence named none. It may stand when a cited text names the same reference itself: the
+    commentary's own cross-reference, repeated. A hymn or chapter that resolves to nothing is
+    left alone, as the finder cannot tell one that does not exist from one too large to list."""
+    named = find(sentence.text).unresolved
+    if not named:
+        return False
+    quoted = {key for c in sentence.citations for key in find(c.cited_text).unresolved}
+    return any(key not in quoted for key in named)
 
 
 # Words at the start of a sentence that point back to a source instead of naming it: he, they,
@@ -166,10 +179,17 @@ class SentenceRules:
     script: str
     passages: Mapping[str, Passage]  # what the writer read
     find: ReferenceFinder
+    # Audit 3.1: a sentence the support check gave no verdict (time-out, failure, a verdict
+    # left out) is dropped as "unchecked". False keeps D-57: it is shown as not checked.
+    withhold_unchecked: bool = False
 
-    def dropped_by(self, sentence: Sentence, previous: Sentence | None = None) -> str | None:
+    def dropped_by(
+        self, sentence: Sentence, previous: Sentence | None = None, *, judged: bool = True
+    ) -> str | None:
         """The first check the sentence fails, or None when it may be shown. `previous` is the
-        sentence shown just before it, for the attribution check; None skips that check."""
+        sentence shown just before it, for the attribution check; None skips that check.
+        `judged` False asks before the support check: its verdict is not judged yet, so a
+        sentence is not withheld for having none, and is sent to be checked."""
         checks = sentence.checks
         if not checks.id_ok:
             return "source"
@@ -177,12 +197,18 @@ class SentenceRules:
             return "quote"
         if not language_ok(sentence, self.script):
             return "language"
+        if names_unknown_mantra(sentence, self.find):
+            return "unknown_mantra"
         if not cites_what_it_names(sentence, self.passages, self.find):
             return "uncited_mantra"
         if previous is not None and points_elsewhere(sentence, previous, self.passages):
             return "attribution"
+        if not judged:
+            return None
         if checks.support in DROPPED_SUPPORT:
             return "support"
+        if self.withhold_unchecked and checks.support is Support.NOT_CHECKED:
+            return "unchecked"
         return None
 
 

@@ -18,7 +18,13 @@ from typing import Literal
 import structlog
 from pydantic import BaseModel, ConfigDict, Field
 
-from vedic.answer.approved import ApprovedAnswer, ApprovedStore, find_approved, find_exact
+from vedic.answer.approved import (
+    ApprovedAnswer,
+    ApprovedStore,
+    find_approved,
+    find_exact,
+    sentence_works,
+)
 from vedic.answer.checks import SentenceRules, check_sentence, decide
 from vedic.answer.collect import (
     DeepSettings,
@@ -39,7 +45,14 @@ from vedic.answer.deep_writer import prompt_for as deep_prompt_for
 from vedic.answer.family import DEFAULT_SETTINGS, with_family
 from vedic.answer.language import reply_language, small_talk, talk_language
 from vedic.answer.lists import ListFinder, Listing, ShownList, list_text, no_lists, shown_list
-from vedic.answer.paths import FROM_NAMED_MANTRAS, Library, coverage_text, named_pool
+from vedic.answer.paths import (
+    FROM_NAMED_MANTRAS,
+    NAMED_ALLOCATION,
+    Library,
+    NamedAllocation,
+    coverage_text,
+    named_pool,
+)
 from vedic.answer.planner import TopicShortlist, no_topics, plan
 from vedic.answer.references import (
     WorkNames,
@@ -49,6 +62,7 @@ from vedic.answer.references import (
     reference_display,
 )
 from vedic.answer.replies import FixedKind, fixed_reply
+from vedic.answer.script import detect_script, roman_hindi
 from vedic.answer.support import Supported, check_support, support_counts
 from vedic.answer.understand import PROMPT as UNDERSTAND_PROMPT
 from vedic.answer.understand import (
@@ -76,6 +90,7 @@ from vedic.contracts.models import (
 from vedic.core.text import clean_text, redact_contacts
 from vedic.llm import CallEnded, Reply, Truncated
 from vedic.search.family import FamilySettings
+from vedic.search.select import SelectorFailure
 
 log = structlog.get_logger("vedic.answer")
 
@@ -124,6 +139,30 @@ class Services:
     # writes from them, its own NOT_IN_PASSAGES and the checks decide, and the answer is
     # partial at most. With no passage kept, the question is declined either way.
     selector_doubt: SelectorDoubt = "decline"
+    # Audit 3.3: what a failed selector does (a reply that did not fit, was refused or was cut
+    # off; search.select.SelectorFailure), apart from its doubt above. partial, the default,
+    # the lead's decision of 2 Dec ("Partial"): the pool's first passages go to the writer, and
+    # the answer is partial at most. write: the same, as answerable, the behaviour before.
+    # decline: the question is declined, with the mantras search found as related. The record
+    # names the failure in calls_ended either way.
+    selector_failure: SelectorFailurePolicy = "partial"
+    # Audit 3.1: the release policy for a sentence the support check gave no verdict (a
+    # time-out, a failed or refused call, a reply that does not fit, a verdict left out).
+    # withhold, the default, the lead's decision of 2 Dec ("Hold it back"): it is never shown;
+    # what is left is marked partial, or declined when nothing is. show: D-57's rule, it is
+    # shown as not checked. Only with the support check on.
+    unchecked_sentence: UncheckedPolicy = "withhold"
+    # Audit 6.4: a deadline for the whole request, in seconds. None, the default: none, as
+    # today (deep.time_limit_s only decides whether the gap round runs). Past it, what still
+    # runs is cancelled, and the answer is the checked sentences already shown, partial with
+    # its notice, or the fixed busy reply when none was shown. Whether and how long are the
+    # lead's decision.
+    deadline_s: float | None = None
+    # 4.3: how the pool of a named mantra's commentaries is chosen (paths.NamedAllocation).
+    # storage, the default: the first passages in the library's order, as before. balanced:
+    # a named commentator first, then every mantra and work in turn. For measured runs; the
+    # lead changes the default.
+    named_allocation: NamedAllocation = NAMED_ALLOCATION
     # #222: the understand prompt the answer path sends. Always `understand.PROMPT` in the
     # service; a measured answer run (the red team) may set a newer version, so it can be
     # measured before it is wired. The default leaves every request as it was.
@@ -159,6 +198,8 @@ GapRule = Literal["any", "missing_only", "missing_only_normal"]
 STRICT_GAP_NORMAL: frozenset[GapRule] = frozenset({"missing_only", "missing_only_normal"})
 STRICT_GAP_DEEP: frozenset[GapRule] = frozenset({"missing_only"})
 SelectorDoubt = Literal["decline", "write"]
+SelectorFailurePolicy = Literal["write", "partial", "decline"]
+UncheckedPolicy = Literal["show", "withhold"]
 PASSAGES_SHOWN = 8  # passages_only: as many as the selector would keep
 
 
@@ -190,6 +231,9 @@ class AskRecord(BaseModel):
     # exact or match when an approved answer was served; exact_before_understand when it was
     # served before the understand step, with no model call and no route (D-64)
     approved_by: str | None = None
+    # The decision an approved answer was approved with, answered or partial: the record's
+    # `decision` is then approved (audit 2.1). None when no approved answer was served.
+    approved_decision: str | None = None
     route: Route | None = None
     language: str | None = None
     forms: tuple[str, ...] = ()
@@ -221,6 +265,24 @@ class AskRecord(BaseModel):
     # named by the stage left open, such as "select.Truncated", and `error` is set.
     calls_ended: dict[str, int] = Field(default_factory=dict)
     stage_ms: dict[str, int] = Field(default_factory=dict)
+    # Audit 6.1, where the time and the money went (all with defaults, so old rows load). From
+    # the request's start: to the first sentence event (None: none shown), and to the last event.
+    ms_to_first_sentence: int | None = None
+    ms_to_end: int | None = None
+    # Per stage, the documents it read and their characters: select (the pool), write (what
+    # the writer read), and on the deep path read and gap.
+    stage_docs: dict[str, int] = Field(default_factory=dict)
+    stage_chars: dict[str, int] = Field(default_factory=dict)
+    # Session C's paid calls, ended ones too, their retries (attempts beyond the first) and
+    # their cache-read tokens. The selector's calls and the embeddings are in the call log.
+    paid_calls: int = 0
+    retries: int = 0
+    cache_read_tokens: int = 0
+    # The dense arm's query embedding was started beside the understand call, and the search
+    # it was for never ran (another route, an approved answer, the deep path's own parts).
+    prefetch_discarded: bool = False
+    # Audit 6.4: the stage the request-wide deadline cut, or None when it did not cut one.
+    deadline_stage: str | None = None
     error: str | None = None
     # The deep path: the mantras it read, its parts, and who checked it (opus, haiku).
     deep_mantras: tuple[str, ...] = ()
@@ -264,6 +326,10 @@ class Event(BaseModel):
     passages: tuple[ShownPassage, ...] = ()  # on `passages`: passages_only mode
     listed: ShownList | None = None  # on `list`: the total, then each stored name (D-58)
     answer: Answer | None = None  # on `done`
+    # on `done` of an approved answer: the decision it was approved with (audit 2.1)
+    original_decision: Decision | None = None
+    # on `done`: the reply's script, such as Latn for Hindi in Roman letters (audit 2.4)
+    script: str | None = None
     record: AskRecord | None = None  # on `done` and `error`
 
 
@@ -277,6 +343,7 @@ class _Run:
     may_pay: bool = True
     detailed: bool = False
     approved_by: str | None = None
+    approved_decision: str | None = None
     understanding: Understanding | None = None
     routed: bool = True  # False when an answer was served before any route was chosen (D-64)
     tried_exact: str | None = None  # the language the early exact match has looked up (D-64)
@@ -297,19 +364,61 @@ class _Run:
     gap_reported: bool = False
     dropped: Counter[str] = field(default_factory=Counter)
     _started: dict[str, float] = field(default_factory=dict)
+    # Audit 6.1: the request's start, its first sentence, what each stage read, the prefetch.
+    began: float = field(default_factory=time.perf_counter)
+    first_sentence_ms: int | None = None
+    stage_docs: Counter[str] = field(default_factory=Counter)
+    stage_chars: Counter[str] = field(default_factory=Counter)
+    prefetched: bool = False
+    searched: bool = False  # the search the prefetch was for ran
+    # Audit 6.4: what a deadline needs to end the answer truthfully.
+    shown: list[Sentence] = field(default_factory=list)  # the sentences passed on, in order
+    by_id: Mapping[str, Passage] = field(default_factory=dict)  # what the writer read
+    works: Mapping[str, WorkNames] = field(default_factory=dict)
+    deadline_stage: str | None = None
 
     @property
     def language(self) -> str:
-        return self.understanding.user_language if self.understanding else "en"
+        """The reply's language. Before the question is read, code reads it from the question,
+        so a failure there replies in the user's language and script, not in English (2.4)."""
+        if self.understanding is not None:
+            return self.understanding.user_language
+        return reply_language(self.question)[0]
 
     @property
     def script(self) -> str:
-        return self.understanding.user_script if self.understanding else "Latn"
+        if self.understanding is not None:
+            return self.understanding.user_script
+        return reply_language(self.question)[1]
 
     @property
     def open_stage(self) -> str:
         """The stage started last and not yet done: where an uncaught failure happened."""
         return next(reversed(self._started), "answer")
+
+    def read(self, stage: str, passages: Iterable[Passage]) -> None:
+        """What a stage read, for the record (6.1): documents and characters."""
+        for passage in passages:
+            self.stage_docs[stage] += 1
+            self.stage_chars[stage] += len(passage.text)
+
+    def sentence_shown(self, sentence: Sentence) -> None:
+        self.shown.append(sentence)
+        if self.first_sentence_ms is None:
+            self.first_sentence_ms = int((time.perf_counter() - self.began) * 1000)
+
+    def cut_short(self) -> list[Event]:
+        """The truthful end of a request the deadline cut (6.4): the checked sentences already
+        shown, as a partial answer with their references, or the busy reply when there are
+        none. A sentence whose check was still running was never shown, and is not now."""
+        self.deadline_stage = self.open_stage
+        if not self.shown:
+            return [self.done(Decision.DECLINED, "busy")]
+        built = build_references(self.shown, self.by_id, self.works, script=self.script)
+        return [
+            Event(kind="references", references=built.references, reference_numbers=built.numbers),
+            self.done(Decision.PARTIAL, "partial", shown=self.shown, references=built.references),
+        ]
 
     def end(self, stage: str, *ended: CallEnded) -> None:
         """Paid calls that gave no answer: counted in the record's cost and by stage."""
@@ -352,6 +461,7 @@ class _Run:
             may_pay=self.may_pay,
             detailed=self.detailed,
             approved_by=self.approved_by,
+            approved_decision=self.approved_decision,
             route=u.route if u and self.routed else None,
             language=u.user_language if u else None,
             forms=tuple(u.forms.all()) if u else (),
@@ -374,6 +484,15 @@ class _Run:
             + sum(e.cost_usd for e in self.ended),
             calls_ended=dict(self.calls_ended),
             stage_ms=dict(self.stage_ms),
+            ms_to_first_sentence=self.first_sentence_ms,
+            ms_to_end=int((time.perf_counter() - self.began) * 1000),
+            stage_docs=dict(self.stage_docs),
+            stage_chars=dict(self.stage_chars),
+            paid_calls=len(self.calls) + len(self.ended),
+            retries=sum(max(0, reply.attempts - 1) for reply in self.calls),
+            cache_read_tokens=sum(reply.usage.cache_read_tokens for reply in self.calls),
+            prefetch_discarded=self.prefetched and not self.searched,
+            deadline_stage=self.deadline_stage,
             error=error,
             deep_mantras=self.deep_mantras,
             deep_parts=self.deep_parts,
@@ -392,6 +511,7 @@ class _Run:
         clarify: Clarify | None = None,
         text: str | None = None,
         approved_answer_id: str | None = None,
+        original: Decision | None = None,
     ) -> Event:
         answer = Answer(
             request_id=self.request_id,
@@ -408,6 +528,8 @@ class _Run:
             decision=decision,
             fixed_text=text or (fixed_reply(fixed, self.language, self.script) if fixed else None),
             answer=answer,
+            original_decision=original,
+            script=self.script,
             record=self.record(decision, shown, references),
         )
 
@@ -433,12 +555,19 @@ def _related(mantra_ids: Iterable[str], u: Understanding) -> list[str]:
     return [m for m in dict.fromkeys(mantra_ids) if m not in named][:RELATED_SHOWN]
 
 
-def _prefetch(services: Services) -> Callable[[str], None] | None:
+def _prefetch(services: Services, run: _Run) -> Callable[[str], None] | None:
     """Session B's `retriever.prepare(question)`, when the retriever has it: it starts the dense
     arm's query embedding at once and never raises (B3.3, #156). A retriever without it, such as
-    a test's fake, prefetches nothing."""
+    a test's fake, prefetches nothing. The run notes that it started, for the record (6.1)."""
     prepare = getattr(services.retriever, "prepare", None)
-    return prepare if callable(prepare) else None
+    if not callable(prepare):
+        return None
+
+    def started(question: str) -> None:
+        run.prefetched = True
+        prepare(question)
+
+    return started
 
 
 def _once[T](find: Callable[[str], T]) -> Callable[[str], T]:
@@ -470,10 +599,10 @@ async def _early_exact(
     if services.approved is None:
         return
     question = clean_text(run.question)
-    found = find_references(question)
+    found = await asyncio.to_thread(find_references, question)  # 5.3: reads off the loop
     if only_references(question, found.spans):
         return
-    if not found.spans and find_list(question) is not None:
+    if not found.spans and await asyncio.to_thread(find_list, question) is not None:
         return
     language, script = reply_language(question)
     yield run.stage("approved_exact", "start")
@@ -490,18 +619,43 @@ async def _early_exact(
 
 
 def _served(run: _Run, approved: ApprovedAnswer) -> list[Event]:
-    """An approved answer, served as the committee approved it."""
-    return [
-        *(Event(kind="sentence", sentence=sentence) for sentence in approved.sentences),
-        Event(kind="references", references=approved.references, related=approved.related),
+    """An approved answer, served as the committee approved it and as the page first drew it
+    (audit 2.1): each part's heading before its sentences, each sentence with the works it
+    cites, the references with each citation's number, so every marker opens its own source,
+    and a partial answer's notice beside the committee's mark."""
+    events: list[Event] = []
+    headings = {part.number: part.question for part in approved.parts}
+    parts = approved.sentence_parts or (None,) * len(approved.sentences)
+    current: int | None = None
+    for sentence, number in zip(approved.sentences, parts, strict=True):
+        if number is not None and number != current and number in headings:
+            events.append(Event(kind="part", part=Part(number=number, question=headings[number])))
+        current = number
+        works = sentence_works(approved, sentence)
+        events.append(Event(kind="sentence", sentence=sentence, works=works))
+    events.append(
+        Event(
+            kind="references",
+            references=approved.references,
+            related=approved.related,
+            reference_numbers=approved.reference_numbers,
+        )
+    )
+    partial = approved.decision == "partial"
+    notice = approved.notice or fixed_reply("partial", approved.language, run.script)
+    run.approved_decision = approved.decision
+    events.append(
         run.done(
             Decision.APPROVED,
             shown=approved.sentences,
             references=approved.references,
             related=approved.related,
             approved_answer_id=approved.approved_answer_id,
-        ),
-    ]
+            text=notice if partial else None,
+            original=Decision(approved.decision) if approved.decision else None,
+        )
+    )
+    return events
 
 
 def _works(sentence: Sentence, passages: Mapping[str, Passage]) -> tuple[str, ...]:
@@ -516,7 +670,7 @@ async def _support(
 ) -> Supported:
     """The support check, only for a sentence that passed every code check: a sentence that
     code drops anyway is not paid for. With the check off, the sentence stays not checked."""
-    if not on or rules.dropped_by(sentence) is not None:
+    if not on or rules.dropped_by(sentence, judged=False) is not None:
         return Supported(sentence=sentence)
     return await check_support(sentence, titles)
 
@@ -534,10 +688,22 @@ async def answer_question(
     """Answer one question as a stream of events, ending with `done` or `error`.
 
     `mode` is the service's operating mode for this request (ARCHITECTURE 11 and 13), read
-    by session D's API from `ops.flags`. Only `normal` makes Claude calls.
+    by session D's API from `ops.flags`. docs/RUNBOOK.md section 3 says what each gives, and
+    tests/unit/answer/test_mode_table.py holds the whole table (audit item 2.2):
+    - `normal`: approved answers, code's routes and the model's paths.
+    - `approved_only`: an approved answer for the question, else the fixed `limited` reply. A
+      list by code is given, past the cap too: it uses no model and costs nothing (the lead's
+      decision of 2 Dec, "Give lists"). Its only paid calls are the approved match's embedding
+      and check, while `may_pay`.
+    - `passages_only`: the passages as stored, or a list by code. Never an approved answer, which
+      is a written answer, and no Claude call; search's dense arm may embed.
+    - `off`: the fixed `busy` reply, with no call of any kind.
+    In a mode other than `normal` no model makes a follow-up stand alone, so a follow-up is
+    never matched to an approved answer there.
 
-    `may_pay` is False when the daily cap brought the mode: then an approved answer is
-    served only for the exact question, with no embedding and no model call (D-62).
+    `may_pay` is False when the daily cap is reached: then an approved answer is served only
+    for the exact question, with no embedding and no model call (D-62). The API sends it with
+    `approved_only`; `normal` is served as `approved_only` too, so no paid call is made.
     `detailed` is the page's "detailed answer" button (X1.3): a question routed to
     `specific` takes the deep path, when the service has one.
 
@@ -551,6 +717,8 @@ async def answer_question(
     earlier = [
         turn.model_copy(update={"question": redact_contacts(turn.question)}) for turn in earlier
     ]
+    if mode == "normal" and not may_pay:  # past the cap nothing is paid for (D-62, 2.2)
+        mode = "approved_only"
     run = _Run(
         request_id=request_id,
         question=question,
@@ -559,7 +727,12 @@ async def answer_question(
         detailed=detailed,
     )
     try:
-        async for event in _answer(run, services, earlier, mode, may_pay, detailed):
+        events = _answer(run, services, earlier, mode, may_pay, detailed)
+        if services.deadline_s is not None:
+            events = _within(events, run, services.deadline_s)
+        async for event in events:
+            if event.kind == "sentence" and event.sentence is not None:
+                run.sentence_shown(event.sentence)
             yield event
     except Exception as error:  # the API returns the safe reply and logs the error
         if isinstance(error, CallEnded):  # a refused call was paid for: count it
@@ -570,6 +743,30 @@ async def answer_question(
             fixed_text=fixed_reply("error", run.language, run.script),
             record=run.record(None, error=type(error).__name__),
         )
+
+
+STEP_S = 0.001  # past the deadline, a step that needs no wait still finishes
+
+
+async def _within(events: AsyncIterator[Event], run: _Run, seconds: float) -> AsyncIterator[Event]:
+    """The events until the request's deadline (6.4). Each step gets the time that is left: a
+    step still waiting when it runs out, on a model call, a check or a read, is cancelled with
+    everything it started, and the run ends the answer truthfully (`_Run.cut_short`)."""
+    end = run.began + seconds
+    while True:
+        try:
+            event = await asyncio.wait_for(anext(events), max(end - time.perf_counter(), STEP_S))
+        except StopAsyncIteration:
+            return
+        except TimeoutError:
+            if time.perf_counter() < end:
+                raise  # a time-out of the step's own, not the deadline
+            await events.aclose()  # type: ignore[attr-defined]
+            log.warning("deadline_cut", request_id=run.request_id, stage=run.open_stage)
+            for ending in run.cut_short():
+                yield ending
+            return
+        yield event
 
 
 async def _answer(
@@ -615,7 +812,7 @@ async def _answer(
         find_list=find_list,
         earlier=earlier,
         use_model=mode == "normal",
-        prefetch=_prefetch(services) if mode == "normal" else None,
+        prefetch=_prefetch(services, run) if mode == "normal" else None,
         prompt=services.understand_prompt,
     )
     u = run.understanding = understood.understanding
@@ -641,7 +838,9 @@ async def _answer(
         yield run.done(Decision.DECLINED, "not_found")  # the named mantra does not exist
         return
     if u.route is Route.LIST and understood.listed is not None:
-        # D-54: the list is answered by code from the library's tables, with no model.
+        # D-54: the list is answered by code from the library's tables, with no model. In every
+        # mode that answers, approved_only and past the cap too: it costs nothing (the lead's
+        # decision of 2 Dec, "Give lists"; audit 2.2 had held it back in approved_only).
         run.listing = listing = understood.listed
         shown = shown_list(listing, script=u.user_script)
         references = list({r.mantra_id: r for row in shown.rows for r in row.references}.values())
@@ -650,7 +849,11 @@ async def _answer(
         yield run.done(Decision.ANSWERED, references=references, text=text)
         return
 
-    if services.approved is not None and not detailed:
+    # passages_only never shows an approved answer: it is a written answer (RUNBOOK 3, audit
+    # 2.2). In the other modes without the understand model, a follow-up has no stand-alone
+    # form, so its vector is as unsafe to match as its words: it is not looked up at all.
+    looks = mode != "passages_only" and not (earlier and mode != "normal")
+    if services.approved is not None and not detailed and looks:
         # An answer the committee approved for the same question is served as it was approved.
         # Not for a press of the detailed button: the page offers it only under an answered or
         # partial plain answer, so the plain run just looked and found no approved answer. A
@@ -668,7 +871,10 @@ async def _answer(
         run.approved_by = "exact" if matched is not None else None
         if matched is None and may_pay:
             matched, replies, ended = await find_approved(
-                u.standalone_question, services.approved, language=u.user_language
+                u.standalone_question,
+                services.approved,
+                language=u.user_language,
+                script=u.user_script,
             )
             run.calls.extend(replies)
             run.end("approved", *ended)
@@ -691,7 +897,9 @@ async def _answer(
         # Which works comment on the mantra: code answers from the library, no model.
         mantra_id = u.mantra_ids[0]
         named = mantra_references([mantra_id], script=u.user_script)
-        text = coverage_text(library, mantra_id, language=u.user_language, script=u.user_script)
+        text = await asyncio.to_thread(
+            coverage_text, library, mantra_id, language=u.user_language, script=u.user_script
+        )
         yield Event(kind="references", references=tuple(named))
         yield run.done(Decision.ANSWERED, references=named, text=text)
         return
@@ -705,10 +913,18 @@ async def _answer(
     # and so does a theme question when the service has no deep path.
     yield run.stage("search", "start")
     if u.route in FROM_NAMED_MANTRAS and u.mantra_ids and library is not None:
-        candidates = named_pool(library, u.mantra_ids)
+        candidates = await asyncio.to_thread(
+            named_pool,
+            library,
+            u.mantra_ids,
+            allocation=services.named_allocation,
+            work_ids=u.work_ids,
+        )
     else:
         candidates = await services.retriever.retrieve(u)
+        run.searched = True
     yield run.stage("search", "done", len(candidates))
+    run.read("select", (candidate.passage for candidate in candidates))
     yield run.stage("select", "start")
     selection = await services.selector.select(u, candidates)
     pool = {candidate.passage.passage_id: candidate.passage for candidate in candidates}
@@ -722,8 +938,15 @@ async def _answer(
     run.selected_arms = dict(
         Counter(arm for p in selected for arm in found_by.get(p.passage_id, []))
     )
+    failed = selection if isinstance(selection, SelectorFailure) else None
+    if failed is not None:  # named in the record, whatever the policy (audit 3.3)
+        if failed.ended is not None:
+            run.end("select", failed.ended)
+        else:
+            run.calls_ended[f"select.{failed.failure}"] += 1
     doubted = not selection.can_answer and services.selector_doubt == "write"
-    if not selected or not (selection.can_answer or doubted):
+    declined = failed is not None and services.selector_failure == "decline"
+    if declined or not selected or not (selection.can_answer or doubted):
         # D-54: the mantras search found nearest are offered as related, best first.
         for event in run.declined(_related((c.passage.mantra_id for c in candidates), u)):
             yield event
@@ -743,12 +966,20 @@ async def _answer(
         )
         run.stage_ms["read"] = int((time.perf_counter() - started) * 1000)
     run.read_ids = tuple(passage.passage_id for passage in read)
+    run.read("write", read)
 
-    works = services.works(sorted({passage.work_id for passage in read}))
+    works = await asyncio.to_thread(services.works, sorted({passage.work_id for passage in read}))
     titles = document_titles(read, works)
     by_id = {passage.passage_id: passage for passage in read}
+    run.by_id, run.works = by_id, works
     documents = {doc.passage_id: doc for doc in documents_for(read, titles)}
-    rules = SentenceRules(script=u.user_script, passages=by_id, find=services.find_references)
+    withhold = _withholds(services)
+    rules = SentenceRules(
+        script=u.user_script,
+        passages=by_id,
+        find=services.find_references,
+        withhold_unchecked=withhold,
+    )
     gap = False
     # Each sentence gets its code checks at once and its support check in the background,
     # beside the writing. Sentences are released in order, each when all its checks are done.
@@ -815,6 +1046,8 @@ async def _answer(
     yield run.stage("write", "done", len(run.written))
 
     gap = gap or doubted  # the selector said the kept passages do not answer all of it
+    gap = gap or run.dropped["unchecked"] > 0  # 3.1: an unchecked sentence was withheld
+    gap = gap or (failed is not None and services.selector_failure == "partial")
     run.gap_reported = gap
     outcome = decide(
         can_answer=True,
@@ -847,12 +1080,18 @@ async def _answer(
     )
 
 
-def _heading(sub: Understanding, script: str) -> str:
-    """A part's sub-question as the page shows it: in Devanagari for a Devanagari reply,
-    else in English. The planner writes both."""
-    if script == "Deva" and sub.forms.devanagari:
-        return sub.forms.devanagari
-    return sub.forms.original
+def _heading(sub: Understanding, language: str, script: str) -> str:
+    """A part's sub-question as the page shows it, in the reply's language and script (audit
+    2.4). The planner writes it in English and in Devanagari Hindi: a Devanagari reply gets the
+    Devanagari, a Roman Hindi reply that Devanagari in Roman letters (`roman_hindi`), any other
+    the English. It was chosen by script alone, so a Roman Hindi reader got English."""
+    original = sub.forms.original
+    devanagari = sub.forms.devanagari or (original if detect_script(original) == "Deva" else None)
+    if script == "Deva" and devanagari:
+        return devanagari
+    if language == "hi" and script == "Latn" and devanagari:
+        return roman_hindi(devanagari)
+    return original
 
 
 def _headings(subs: Sequence[Understanding], asked: Understanding) -> list[str]:
@@ -860,7 +1099,10 @@ def _headings(subs: Sequence[Understanding], asked: Understanding) -> list[str]:
     words the user typed: that Devanagari form is understand's rendering for search, not a
     heading written to be shown (X on f5543f7)."""
     return [
-        asked.forms.original if sub == asked else _heading(sub, asked.user_script) for sub in subs
+        asked.forms.original
+        if sub == asked
+        else _heading(sub, asked.user_language, asked.user_script)
+        for sub in subs
     ]
 
 
@@ -895,7 +1137,15 @@ async def _deep(
         return
 
     yield run.stage("read", "start")
-    read = await read_chosen(library, chosen, max_tokens=deep.max_read_tokens)
+    read = await read_chosen(
+        library,
+        chosen,
+        max_tokens=deep.max_read_tokens,
+        reading=deep.reading,  # 6.3: rank, today's, or bounded across the plan's parts
+        parts=collected.rankings,
+    )
+    run.read("read", read)
+    run.searched = any(sub == u for sub in subs)  # the prefetch was for the question itself
     yield run.stage("read", "done", len(read))
     if not read:
         for event in run.declined(_related(chosen, u)):
@@ -904,8 +1154,9 @@ async def _deep(
 
     parts = _headings(subs, u)
     by_id = {p.passage_id: p for p in read}
-    works = dict(services.works(sorted({p.work_id for p in read})))
+    works = dict(await asyncio.to_thread(services.works, sorted({p.work_id for p in read})))
     titles = document_titles(read, works)
+    run.by_id, run.works = by_id, works
     yield run.stage("write", "start")
     deep_prompt = deep_prompt_for(
         naming=services.attribution == "name_and_check",
@@ -924,7 +1175,13 @@ async def _deep(
     run.end("write", *written.ended)
     yield run.stage("write", "done", len(written.sentences))
 
-    rules = SentenceRules(script=u.user_script, passages=by_id, find=services.find_references)
+    withhold = _withholds(services)
+    rules = SentenceRules(
+        script=u.user_script,
+        passages=by_id,
+        find=services.find_references,
+        withhold_unchecked=withhold,
+    )
     yield run.stage("check", "start")
     sentences, replies, ended = await check_parts(written.sentences, titles, rules)
     run.calls.extend(replies)
@@ -942,10 +1199,13 @@ async def _deep(
     half_left = time.perf_counter() - started < deep.time_limit_s / 2
     if missing and half_left and not written.not_in_passages:
         extra = next_mantras(collected, missing, {p.mantra_id for p in read})
-        more = await read_chosen(library, extra, max_tokens=deep.max_read_tokens // 3)
+        more = await read_chosen(
+            library, extra, max_tokens=deep.max_read_tokens // 3, reading=deep.reading
+        )
+        run.read("gap", more)
         if more:
             yield run.stage("gap", "start")
-            works.update(services.works(sorted({p.work_id for p in more})))
+            works.update(await asyncio.to_thread(services.works, sorted({p.work_id for p in more})))
             titles.update(document_titles(more, works))
             by_id.update({p.passage_id: p for p in more})
             again = await write_parts(
@@ -964,7 +1224,10 @@ async def _deep(
             # makes the answer partial even when every part now has a sentence to show.
             gap = gap or again.gap_reported
             rules = SentenceRules(
-                script=u.user_script, passages=by_id, find=services.find_references
+                script=u.user_script,
+                passages=by_id,
+                find=services.find_references,
+                withhold_unchecked=withhold,
             )
             checked, replies, ended = await check_parts(again.sentences, titles, rules)
             run.calls.extend(replies)
@@ -979,7 +1242,7 @@ async def _deep(
     # A part with nothing to show makes the answer partial, counted as the page draws the
     # parts: whether the gap round ran or its time had gone, and whatever check emptied the
     # part, the attribution check too (C and X on #210). The writer may not have said so.
-    gap = gap or len(shown) < len(parts)
+    gap = gap or len(shown) < len(parts) or reasons["unchecked"] > 0  # 3.1: withheld
     shown_ids = {id(s) for _, in_part in shown for s in in_part}
     for item in sentences:
         run.written.append(item.sentence)
@@ -1020,6 +1283,12 @@ async def _deep(
         references=built.references,
         related=related,
     )
+
+
+def _withholds(services: Services) -> bool:
+    """Audit 3.1: whether a sentence with no support verdict is withheld. Only when the support
+    check runs: a measuring run with it off shows every sentence as not checked."""
+    return services.unchecked_sentence == "withhold" and services.support_check
 
 
 def _checked_by(replies: Sequence[Reply]) -> str:
@@ -1110,7 +1379,13 @@ async def _passages_only(
     as they are stored, with references built by code, and no written answer."""
     yield run.stage("search", "start")
     if u.mantra_ids and library is not None:
-        candidates = named_pool(library, u.mantra_ids)
+        candidates = await asyncio.to_thread(
+            named_pool,
+            library,
+            u.mantra_ids,
+            allocation=services.named_allocation,
+            work_ids=u.work_ids,
+        )
     else:
         candidates = await services.retriever.retrieve(u)
     run.candidate_ids = tuple(c.passage.passage_id for c in candidates)
@@ -1121,7 +1396,7 @@ async def _passages_only(
         yield run.done(Decision.DECLINED, "not_found")
         return
     run.read_ids = tuple(p.passage_id for p in top)
-    works = services.works(sorted({p.work_id for p in top}))
+    works = await asyncio.to_thread(services.works, sorted({p.work_id for p in top}))
     shown = tuple(
         ShownPassage(
             passage_id=p.passage_id,

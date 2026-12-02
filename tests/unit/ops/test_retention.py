@@ -20,6 +20,17 @@ KEPT = {
     "may_pay",
     "detailed",
     "approved_by",
+    "approved_decision",
+    # audit 6.1: timings, reads and calls, no visitor text
+    "ms_to_first_sentence",
+    "ms_to_end",
+    "stage_docs",
+    "stage_chars",
+    "paid_calls",
+    "retries",
+    "cache_read_tokens",
+    "prefetch_discarded",
+    "deadline_stage",  # audit 6.4: the stage the request deadline cut
     "route",
     "language",
     "candidate_ids",

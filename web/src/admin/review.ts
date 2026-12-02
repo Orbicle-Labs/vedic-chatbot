@@ -2,7 +2,7 @@
 
 import { EMPTY_VIEW } from '../stream/answer.ts';
 import type { AnswerView } from '../stream/answer.ts';
-import type { ItemDetail, ItemKind, Numbers } from './types.ts';
+import type { ItemDetail, ItemKind, ItemSummary, Numbers } from './types.ts';
 
 export const MAX_NOTE_CHARS = 500; // approve's note and retire's reason (#101)
 
@@ -25,7 +25,15 @@ export function canSubmit(action: 'approve' | 'retire', text: string): boolean {
   return length <= MAX_NOTE_CHARS && (action === 'approve' || length > 0);
 }
 
-/** The item's answer as the chat page draws one, so the screen reuses the page's answer card. */
+/** Why an approved answer is not served to visitors, or null when it is (audit 2.1). */
+export function notServed(item: Pick<ItemSummary, 'unservable'>): string | null {
+  const why = item.unservable;
+  return typeof why === 'string' && why !== '' ? why : null;
+}
+
+/** The item's answer as the chat page draws one, so the screen reuses the page's answer card. A
+ *  partial answer keeps its notice below its sentences, as it was shown and as it is served once
+ *  approved (audit 2.1). */
 export function itemToView(item: ItemDetail): AnswerView {
   return {
     ...EMPTY_VIEW,
@@ -44,6 +52,7 @@ export function itemToView(item: ItemDetail): AnswerView {
     decision: item.decision,
     language: item.language,
     approvedAnswerId: item.approved_answer_id,
+    fixedText: item.fixed_text ?? null,
   };
 }
 

@@ -10,7 +10,7 @@ under, as the page's fold gives it: the last `part` event before it.
     parts              [Part]
     passages           [ShownPassage], in passages-only mode
     listed             ShownList, for a list answer
-    decision, language, approved_answer_id, fixed_text   from the done event
+    decision, language, approved_answer_id, fixed_text, original_decision   from the done event
 
 It holds library text (quotes and passages), so it lives in the database only, never in Git.
 """
@@ -68,4 +68,7 @@ class ShownAnswer:
             "language": self.done.get("language"),
             "approved_answer_id": self.done.get("approved_answer_id"),
             "fixed_text": self.done.get("fixed_text"),
+            # an approved answer's own decision, answered or partial (audit 2.1), so an answer
+            # reported and approved again keeps it
+            "original_decision": self.done.get("original_decision"),
         }

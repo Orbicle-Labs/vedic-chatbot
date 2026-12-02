@@ -44,6 +44,7 @@ export interface AnswerView {
   list: ListData | null;
   decision: Decision | null;
   language: string | null;
+  script: string | null; // set only when not the language's usual script, as Latn for Roman Hindi
   approvedAnswerId: string | null;
   fixedText: string | null; // shown exactly as given
   messageKey: string | null; // an error without a fixed text: the page's own text for it
@@ -63,6 +64,7 @@ export const EMPTY_VIEW: AnswerView = {
   list: null,
   decision: null,
   language: null,
+  script: null,
   approvedAnswerId: null,
   fixedText: null,
   messageKey: null,
@@ -133,6 +135,7 @@ export function foldEvent(view: AnswerView, event: StreamEvent): AnswerView {
         requestId: event.data.request_id || view.requestId,
         decision: event.data.decision,
         language: event.data.language,
+        script: event.data.script ?? null,
         approvedAnswerId: event.data.approved_answer_id,
         fixedText: event.data.fixed_text,
       };
@@ -151,6 +154,15 @@ export function foldEvent(view: AnswerView, event: StreamEvent): AnswerView {
 
 export function foldEvents(events: readonly StreamEvent[], view: AnswerView = EMPTY_VIEW): AnswerView {
   return events.reduce(foldEvent, view);
+}
+
+/** The reply's language tag: its language, and its script when the stream named one, as hi-Latn
+ *  for Hindi in Roman letters, so it is read with the right voice and form (audit 2.4). */
+export function replyTag(view: Pick<AnswerView, 'language' | 'script'>): string | null {
+  if (view.language === null) {
+    return null;
+  }
+  return view.script === null ? view.language : `${view.language}-${view.script}`;
 }
 
 /** The reference numbers to show after a sentence: one per reference it cites, in order. */

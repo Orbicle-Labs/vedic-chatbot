@@ -116,6 +116,18 @@ def reply_language(question: str) -> tuple[str, str]:
     return ("hi", "Latn") if words & _ROMAN_HINDI else ("en", "Latn")
 
 
+def own_words(sentence: Sentence) -> str:
+    """The sentence without what it quotes: the text in quotation marks, and each cited text
+    where it stands in the sentence. What is left is the writer's own words, in the reply's
+    script; the quotes are in the source's (session C on dda2a28)."""
+    text = _QUOTED.sub(" ", unicodedata.normalize("NFC", sentence.text))
+    for citation in sentence.citations:
+        cited = unicodedata.normalize("NFC", citation.cited_text).strip()
+        if cited:
+            text = text.replace(cited, " ")
+    return text
+
+
 def _is_quote(sentence: Sentence) -> bool:
     plain = _plain(sentence.text)
     return bool(plain) and any(plain in _plain(c.cited_text) for c in sentence.citations)

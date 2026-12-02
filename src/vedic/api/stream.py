@@ -19,7 +19,11 @@ The page sees nine kinds, and only what this module lets through:
                 with its count and its first mantras as references, and whether the list is
                 complete (D-59). The `done` that follows carries the reply text
     done       request_id, decision, language, approved_answer_id and fixed_text (the fixed
-                reply code chose for not found, out of scope, blocked or partial). Nothing else
+                reply code chose for not found, out of scope, blocked or partial). An approved
+                answer's adds original_decision, answered or partial, the decision it was
+                approved with: a partial one's fixed_text is then its partial notice. A
+                reply in another script than its language's usual one adds script, such as Latn
+                for Hindi in Roman letters. Nothing else
     error       request_id and the safe text code chose, or else a safe message key. Never
                 the error's text
 
@@ -32,6 +36,25 @@ import json
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
+
+# The script a language is written in unless `done` says otherwise. Hindi typed in Roman
+# letters is the case that matters: the page then tags the answer hi-Latn, not hi.
+USUAL_SCRIPT = {
+    "en": "Latn",
+    "hi": "Deva",
+    "sa": "Deva",
+    "mr": "Deva",
+    "ne": "Deva",
+    "gu": "Gujr",
+    "bn": "Beng",
+    "pa": "Guru",
+    "or": "Orya",
+    "ta": "Taml",
+    "te": "Telu",
+    "kn": "Knda",
+    "ml": "Mlym",
+    "ur": "Arab",
+}
 
 Kind = Literal[
     "stage", "clarify", "sentence", "part", "references", "passages", "list", "done", "error"
@@ -88,6 +111,12 @@ def client_event(event: Any, request_id: str) -> ClientEvent:
             "approved_answer_id": answer.approved_answer_id if answer is not None else None,
             "fixed_text": event.fixed_text,
         }
+        original = getattr(event, "original_decision", None)
+        if original is not None:  # an approved answer's own decision (audit 2.1)
+            data["original_decision"] = str(original)
+        script = getattr(event, "script", None)
+        if script and script != USUAL_SCRIPT.get(str(data["language"])):
+            data["script"] = script  # such as Latn for Hindi in Roman letters (audit 2.4)
     elif kind == "error":
         fixed = getattr(event, "fixed_text", None)
         data = {"request_id": request_id, "fixed_text": fixed}

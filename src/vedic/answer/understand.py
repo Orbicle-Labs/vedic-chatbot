@@ -7,6 +7,7 @@ the script the user typed, the mantra IDs (from session B's reference parser), t
 
 from __future__ import annotations
 
+import asyncio
 import re
 import unicodedata
 from collections.abc import Callable, Sequence
@@ -189,6 +190,10 @@ class References(BaseModel):
     # The mantra IDs of each reference on its own, in order: a hymn gives all its mantras,
     # a reference that resolves to nothing gives (). Empty when the finder does not say.
     groups: tuple[tuple[str, ...], ...] = ()
+    # References to one mantra that the library does not hold, by key ("rig/1/1/9"): an
+    # invented reference, unlike a hymn or chapter too large to list, which resolves to
+    # nothing too (audit 3.2). Empty when the finder does not say.
+    unresolved: tuple[str, ...] = ()
 
 
 ReferenceFinder = Callable[[str], References]
@@ -209,7 +214,14 @@ def reference_finder(index: MantraTextIndex) -> ReferenceFinder:
         groups = tuple(tuple(index.resolve(reference)) for reference in parsed)
         mantra_ids = dict.fromkeys(mantra_id for group in groups for mantra_id in group)
         spans = tuple(dict.fromkeys((reference.start, reference.end) for reference in parsed))
-        return References(mantra_ids=tuple(mantra_ids), spans=spans, groups=groups)
+        unresolved = dict.fromkeys(
+            reference.key
+            for reference, group in zip(parsed, groups, strict=True)
+            if reference.full and not group
+        )
+        return References(
+            mantra_ids=tuple(mantra_ids), spans=spans, groups=groups, unresolved=tuple(unresolved)
+        )
 
     return find
 
@@ -284,7 +296,8 @@ async def understand(
     it is wired (#222)."""
     question = clean_text(question)
     script = detect_script(question)
-    found = find_references(question)
+    # 5.3: the lookups are database reads in the live service, so they run off the event loop.
+    found = await asyncio.to_thread(find_references, question)
     facts = CodeFacts(
         user_script=script,
         mantra_ids=found.mantra_ids,
@@ -304,7 +317,7 @@ async def understand(
             mantra_ids=list(found.mantra_ids),
         )
         return Understood(understanding=bare, reply=None)
-    listing = None if found.spans else find_list(question)
+    listing = None if found.spans else await asyncio.to_thread(find_list, question)
     if listing is not None:
         language, reply_script = reply_language(question)
         listed = Understanding(
@@ -338,7 +351,7 @@ async def understand(
     if earlier and not found.spans:
         # A follow-up may name its mantra only in an earlier turn. The stand-alone question
         # carries it, so code reads the references from there.
-        again = find_references(structured.value.standalone_question)
+        again = await asyncio.to_thread(find_references, structured.value.standalone_question)
         facts = facts.model_copy(
             update={"mantra_ids": again.mantra_ids, "references_named": bool(again.spans)}
         )

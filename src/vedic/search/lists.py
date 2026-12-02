@@ -18,26 +18,42 @@ The split, as session C settled it on #57 and #60:
 With two kinds, the first one named wins. Anything not read for sure gives None, and the
 question goes the normal way: a missed list is answered by search, a wrong list never happens.
 
+A Veda named in the question ("in the Rigveda", "सामवेद के", "Rigved ke") limits the list to
+that Veda (4.1); two named give both, none named gives all four. The Veda's name is taken out
+of the text before a name is looked up, so "the Atharva Veda" never finds a seer "Atharva".
+
 An optional `lookup` (session A's `mantras_listed`, or a fake of it) also checks the name: then
 a kind whose name is not in the tables falls to the next kind, and the request carries the name.
 """
 
 from __future__ import annotations
 
+import re
+import unicodedata
 from collections.abc import Sequence
 from typing import Literal, Protocol
 
 from vedic.contracts.models import Frozen
+from vedic.core.ids import VEDAS
 from vedic.db.lib_read import Scope, mantras_listed
+from vedic.search.references import Veda, veda_names
 from vedic.search.tokens import tokens
 
 ListKind = Literal["deity", "seer", "metre", "word"]
+
+# What stands in for a Veda's name taken out of a question: a comma, so that the words on
+# either side are never read as one name of two words.
+_VEDA_GAP = " , "
+_DEVANAGARI = re.compile(r"[ऀ-ॿ]")
+_RIK = "ऋक्"  # the Rigveda, and also the word for a verse
+_SHORT_FORM = 3  # the most letters a Latin short form has: AVS
 
 
 class ListRequest(Frozen):
     kind: ListKind
     typed: str | None = None  # the words that named it, as typed, when a lookup checked it
     name: str | None = None  # the name as stored in session A's tables, when a lookup checked it
+    vedas: tuple[Veda, ...] = ()  # the Vedas the question names, in Veda order; () is all four
 
 
 class FoundName(Protocol):
@@ -119,10 +135,50 @@ def _kinds_in_order(words: Sequence[str]) -> list[ListKind]:
     return sorted(first, key=lambda kind: first[kind])
 
 
+def _counts_in_a_list(typed: str) -> bool:
+    """Whether a Veda's name, as typed, names the Veda in a list question, where no numbers
+    follow it to show that it does. A full name counts in any script and case, and so does a
+    Devanagari short form with its sign (ऋ०). A Latin short form counts only in bare capitals:
+    RV, SV, YV, AV, AVS, VS. Dotted or small, it may mean something else ("s.v." is "under
+    the word"), and ऋक् alone is also the word for a verse."""
+    if _DEVANAGARI.search(typed):
+        return typed != _RIK
+    letters = typed.replace(".", "").replace(" ", "")
+    return len(letters) > _SHORT_FORM or (letters.isupper() and "." not in typed)
+
+
+def _list_vedas(prepared: str) -> list[tuple[Veda, int, int]]:
+    """The Vedas named in an NFC question that count for a list, with their spans."""
+    return [
+        (veda, start, end)
+        for veda, start, end in veda_names(prepared)
+        if _counts_in_a_list(prepared[start:end])
+    ]
+
+
+def vedas_named(text: str) -> tuple[Veda, ...]:
+    """The Vedas a list question names, each once, in Veda order (rig, sama, yajur, atharva)."""
+    named = {veda for veda, _, _ in _list_vedas(unicodedata.normalize("NFC", text))}
+    return tuple(veda for veda in VEDAS if veda in named)
+
+
+def without_vedas(text: str) -> str:
+    """The question in NFC with each Veda's name that counts for a list taken out, for the
+    name lookup. Every other character keeps its place in the text."""
+    prepared = unicodedata.normalize("NFC", text)
+    parts: list[str] = []
+    done = 0
+    for _, start, end in _list_vedas(prepared):
+        parts += [prepared[done:start], _VEDA_GAP]
+        done = end
+    return "".join([*parts, prepared[done:]])
+
+
 def parse_list_request(
     text: str, *, lookup: NameLookup | None = None, scope: Scope = "full"
 ) -> ListRequest | None:
-    """The kind of list the question asks for, or None. With a lookup, the name is checked too."""
+    """The kind of list the question asks for, or None. With a lookup, the name is checked too.
+    The request carries the Vedas the question names."""
     words = tokens(text)
     if set(words) & _MEANING:
         return None  # "What does the word X mean in these mantras?" asks for a meaning
@@ -132,10 +188,12 @@ def parse_list_request(
     asks_for_word = "word" in kinds and bool(set(words) & _OCCURS)
     if not _has_list_cue(words) and not asks_for_word:
         return None
+    vedas = vedas_named(text)
     if lookup is None:
-        return ListRequest(kind=kinds[0])
+        return ListRequest(kind=kinds[0], vedas=vedas)
+    rest = without_vedas(text)
     for kind in kinds:
-        rows = lookup(kind, text, scope)
+        rows = lookup(kind, rest, scope)
         if rows:  # a metre's family gives several rows; the first names the list
-            return ListRequest(kind=kind, typed=rows[0].typed, name=rows[0].name)
+            return ListRequest(kind=kind, typed=rows[0].typed, name=rows[0].name, vedas=vedas)
     return None

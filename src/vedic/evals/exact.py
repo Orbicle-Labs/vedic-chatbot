@@ -12,14 +12,17 @@ Each item is a question and the mantras code must reach. Six kinds:
                a list of mantras by a name, asked in Hindi, English and Roman Hindi. Expected:
                every mantra whose stored field, split at its commas, holds exactly that name.
                For a metre (D-58), a main metre expects its whole family, every stored name
-               that holds it, and a variant expects itself only. A list that returns more is
-               not marked wrong for it: another spelling of a name may belong. The Atharvaveda
-               kandas 14 to 19 are left out (D-59): their name cells are shifted in the export
-               (#62), and a list that holds one of their mantras is wrong.
+               that holds it, and a variant expects itself only. The Atharvaveda kandas 14 to
+               19 are left out (D-59): their name cells are shifted in the export (#62), and a
+               list that holds one of their mantras is wrong.
     word       where a word occurs. Expected: every mantra whose pada text holds that exact form.
 
 A list item goes through session C's list route (`ListReader`), so the question's wording is
-tested as well as session A's reader.
+tested as well as session A's reader. A list is right only when it is whole (4.2): no expected
+mantra missing, none unexpected (another spelling of a name too, until the lead rules that one
+belongs), none listed twice, none of a Veda the item does not ask for, in Veda and reference
+order. With the route's count and pages (`ListAnswer`), the count the reply states and the
+first page shown are checked too. Each wrong list names its causes.
 
 The reference items hold IDs and references only, so they are in Git:
 `evals/sets/exact_v0_references.jsonl`. The other kinds hold library text and stay in
@@ -37,7 +40,7 @@ from __future__ import annotations
 import hashlib
 import json
 import unicodedata
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Callable, Container, Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, Literal
@@ -91,6 +94,7 @@ class ExactItem(BaseModel):
     text: str
     expected: tuple[str, ...]
     name: str = ""  # the name or word of a list item
+    vedas: tuple[str, ...] = ()  # the Vedas a list item's question names (4.1); () is all four
 
 
 class MantraFacts(BaseModel):
@@ -513,9 +517,45 @@ def build(facts: Sequence[MantraFacts], folder: Path | None = None) -> dict[str,
 
 # ---------------------------------------------------------------- the run
 
-# A list item -> the mantra IDs the list route answers with, in the order shown, or None
-# when the question does not reach the list route. Session C's `listed_ids` over A's readers.
-ListReader = Callable[[ExactItem], Sequence[str] | None]
+
+class ListAnswer(BaseModel):
+    """What the list route shows for an item (4.2): every mantra in the order shown, the count
+    the reply states, and each row's first page, row by row (D-58)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    ids: tuple[str, ...]
+    total: int
+    pages: tuple[tuple[str, ...], ...]
+    first_page: int  # how many mantras the route shows on a full first page
+
+
+# A list item -> the mantra IDs the list route answers with, in the order shown, or with the
+# count and the pages as a `ListAnswer`, or None when the question does not reach the list
+# route. `list_reader` makes one from session C's list route.
+ListReader = Callable[[ExactItem], Sequence[str] | ListAnswer | None]
+
+# Why a list is wrong, in the order a result names them.
+LIST_CAUSES = (
+    "not_a_list",  # the question did not reach the list route
+    "missing",  # an expected mantra is not listed
+    "extra",  # a mantra is listed that is not expected
+    "duplicate",  # a mantra is listed twice
+    "wrong_veda",  # a mantra of a Veda the question does not ask for
+    "order",  # not in Veda and reference order
+    "left_in",  # a mantra left out by D-59 and D-66
+    "total",  # the count the reply states is not the expected count
+    "page",  # a first page is not the head of its row, in order
+)
+# The lead's decision of 2 Dec 2026 on #265, "count only": until session A's proposal (one row
+# for each stored form) is decided, an extra mantra in a deity or seer list is counted and
+# named, but does not mark the list wrong. Its count and first page are then judged with the
+# extras taken in. Every other cause fails a list as before; a metre or word list's extras too.
+EXTRAS_COUNT_ONLY = frozenset({"deity", "seer"})
+EXTRAS_NOTE = (
+    "extras in a deity or seer list are counted and named but do not fail it until #265 is "
+    "decided (the lead's decision of 2 Dec 2026)"
+)
 
 
 class Result(BaseModel):
@@ -531,7 +571,12 @@ class Result(BaseModel):
     got: int = 0
     missing: int = 0
     extra: int = 0
+    duplicate: int = 0  # listed more than once
+    wrong_veda: int = 0  # listed from a Veda the item does not ask for
     left_in: int = 0  # mantras of the shifted kandas in a deity, seer or metre list (D-59)
+    total_right: bool | None = None  # None: the reader gave no count
+    page_right: bool | None = None  # None: the reader gave no pages
+    causes: tuple[str, ...] = ()  # why a list is wrong, from LIST_CAUSES
     first: str | None = None
 
 
@@ -565,34 +610,110 @@ def check_pasted(item: ExactItem, index: Any) -> Result:
 def check_list(
     item: ExactItem, reader: ListReader | None, left_out: Container[str] | None = None
 ) -> Result:
-    """Right when every expected mantra is listed, in Veda and reference order, and no mantra
-    of the shifted kandas is in a deity, seer or metre list. A metre family comes row by row,
-    so only its members are checked, not their order across rows. A question that does not
-    reach the list route is wrong."""
+    """Right when the list is whole (4.2): every expected mantra and no other, each once, none
+    of a Veda the item does not ask for, in Veda and reference order, and no mantra of the
+    shifted kandas in a deity, seer or metre list. A metre family comes row by row, so only
+    its members are checked, not their order across rows. With a `ListAnswer`, the count the
+    reply states and each row's first page are checked too. A question that does not reach
+    the list route is wrong."""
     if reader is None:
         return Result(iid=item.iid, kind=item.kind, style=item.style, right=None)
     answered = reader(item)
     if answered is None:
-        return Result(iid=item.iid, kind=item.kind, style=item.style, right=False)
-    got = list(answered)
+        return Result(
+            iid=item.iid, kind=item.kind, style=item.style, right=False, causes=("not_a_list",)
+        )
+    shown: ListAnswer | None = None
+    if isinstance(answered, ListAnswer):
+        shown = answered
+        got = list(answered.ids)
+    else:
+        got = list(answered)
+    unique = list(dict.fromkeys(got))
     wanted = set(item.expected)
-    missing = len(wanted - set(got))
-    ordered = item.style == "main_family" or [m for m in got if m in wanted] == list(item.expected)
+    missing = len(wanted - set(unique))
+    extra = len(set(unique) - wanted)
+    duplicate = len(got) - len(unique)
+    asked = set(item.vedas)
+    wrong_veda = sum(parse_mantra_id(m)[0] not in asked for m in unique) if asked else 0
+    family = item.style == "main_family"
+    listed = set(unique)  # the order of the expected mantras that are listed; missing is apart
+    ordered = family or [m for m in unique if m in wanted] == [
+        m for m in item.expected if m in listed
+    ]
     # D-59: with session A's set of the left-out mantras, a deity, seer or metre list that
     # holds one is wrong. Without the set nothing is counted.
     named = item.kind != "word" and left_out is not None
-    left_in = sum(m in left_out for m in got) if named and left_out is not None else 0
-    judged = named
+    left_in = sum(m in left_out for m in unique) if named and left_out is not None else 0
+    # #265: in a deity or seer list the extras are taken in for the count and the first page,
+    # so a list that differs only by its extras fails through neither.
+    count_only = item.kind in EXTRAS_COUNT_ONLY
+    known = wanted | (listed - wanted) if count_only else wanted
+    total_right = shown.total == len(known) if shown is not None else None
+    page_right = _pages_right(item, shown, family, known) if shown is not None else None
+    failed = {
+        "missing": missing > 0,
+        "extra": extra > 0,
+        "duplicate": duplicate > 0,
+        "wrong_veda": wrong_veda > 0,
+        "order": not ordered,
+        "left_in": named and left_in > 0,
+        "total": total_right is False,
+        "page": page_right is False,
+    }
+    causes = tuple(cause for cause in LIST_CAUSES if failed.get(cause))
+    failing = [cause for cause in causes if not (count_only and cause == "extra")]
     return Result(
         iid=item.iid,
         kind=item.kind,
         style=item.style,
-        right=missing == 0 and ordered and not (judged and left_in),
+        right=not failing,
         got=len(got),
         missing=missing,
-        extra=len(set(got) - wanted),
+        extra=extra,
+        duplicate=duplicate,
+        wrong_veda=wrong_veda,
         left_in=left_in,
+        total_right=total_right,
+        page_right=page_right,
+        causes=causes,
     )
+
+
+def _pages_right(item: ExactItem, shown: ListAnswer, family: bool, known: set[str]) -> bool:
+    """Every row's page holds known mantras only (the expected ones, and for #265 a deity or
+    seer list's extras), once each, in Veda and reference order. For one name, the page is the
+    head of the known list in that order: its first `first_page` mantras, or all of them when
+    there are fewer. A family's rows are not known here, only its members, so each of its
+    pages is checked for order and membership."""
+    for page in shown.pages:
+        if not set(page) <= known or list(page) != sorted(set(page), key=mantra_order):
+            return False
+    if family:
+        return True
+    head = sorted(known, key=mantra_order)[: shown.first_page]
+    return len(shown.pages) == 1 and list(shown.pages[0]) == head
+
+
+def list_reader(find: Callable[[str], Any]) -> ListReader:
+    """Session C's list route (`find_list`, as the service wires it) as exact-v0's reader: the
+    mantras in the order shown, the count the reply states, and each row's first page as the
+    page shows it."""
+    from vedic.answer.lists import FIRST_ROW_SHOWN, shown_list
+
+    def read(item: ExactItem) -> ListAnswer | None:
+        listing = find(item.text)
+        if listing is None:
+            return None
+        shown = shown_list(listing, script="Latn")
+        return ListAnswer(
+            ids=tuple(listing.ids()),
+            total=shown.total,
+            pages=tuple(tuple(r.mantra_id for r in row.references) for row in shown.rows),
+            first_page=FIRST_ROW_SHOWN,
+        )
+
+    return read
 
 
 def run_items(
@@ -639,6 +760,13 @@ def report(results: Sequence[Result]) -> dict[str, Any]:
             "languages": _split(marked, "language"),
             "failed": [r.iid for r in marked if not r.right],
         }
+        if kind in LIST_KINDS:  # 4.2: how many lists carry each cause
+            counted_causes = Counter(cause for r in marked for cause in r.causes)
+            kinds[kind]["causes"] = {c: counted_causes[c] for c in LIST_CAUSES if counted_causes[c]}
+            kinds[kind]["with_extras"] = [r.iid for r in marked if "extra" in r.causes]
+            kinds[kind]["extras_fail"] = kind not in EXTRAS_COUNT_ONLY
+            if kind in EXTRAS_COUNT_ONLY:
+                kinds[kind]["extras_note"] = EXTRAS_NOTE
     return kinds
 
 

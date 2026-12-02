@@ -91,6 +91,7 @@ def test_the_recorded_endings_hold_every_shape_the_page_shows() -> None:
         "passages",
         "error_after_sentences",
         "blocked",
+        "approved_partial",  # audit 2.1: an approved partial deep answer, served whole
     }
     kinds = {json.loads(line)["event"] for line in lines}
     assert {"part", "passages", "list", "references", "sentence", "error", "done"} <= kinds

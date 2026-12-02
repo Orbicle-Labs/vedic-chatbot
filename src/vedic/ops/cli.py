@@ -8,7 +8,7 @@ from datetime import timedelta
 
 import typer
 
-from vedic.llm import ledger
+from vedic.llm import holds, ledger
 from vedic.llm.config import model_book
 
 app = typer.Typer(no_args_is_help=True)
@@ -30,14 +30,38 @@ def spend(
     typer.echo(f"Attempts: {len(todays)}    Failed: {sum(r.status != 'ok' for r in todays)}")
     for provider in sorted(by_provider):
         typer.echo(f"  {provider:<10} ${by_provider[provider]:.6f}")
-    typer.echo(f"Total ${total:.6f} of the daily cap ${model_book().daily_cap_usd:.2f}")
+    cap = model_book().daily_cap_usd
+    typer.echo(f"Total ${total:.6f} of the daily cap ${cap:.2f}")
+    # What the cap counts beyond the spend (vedic.llm.holds): calls in flight or of unknown
+    # charge, for this day, and today the batches submitted and not yet fetched.
+    held = holds.open_holds(chosen)
+    batches = ledger.reserved_usd() if chosen == ledger.now_utc().date().isoformat() else 0.0
+    if held:
+        typer.echo(
+            f"Held for {len(held)} attempt(s) in flight or of unknown charge: "
+            f"${sum(held.values()):.6f}, until the day ends or the cost is logged."
+        )
+    if batches:
+        typer.echo(f"Held for batches not yet fetched: ${batches:.6f}.")
+    if held or batches:
+        counted = total + sum(held.values()) + batches
+        typer.echo(f"The cap counts ${counted:.6f}; room left ${max(0.0, cap - counted):.6f}.")
     incomplete = [record for record in todays if not record.cost_complete]
-    unknown = [r for r in incomplete if r.status != "ok"]  # failed before any usage came back
+    failed = [r for r in incomplete if r.status != "ok"]
+    bounded = [r for r in failed if r.cost_usd > 0]  # a stream that broke or was left early
+    unknown = [r for r in failed if r.cost_usd <= 0]  # failed before any usage came back
     unpriced = [r for r in incomplete if r.status == "ok"]
+    if bounded:
+        typer.echo(
+            f"Counted at an upper bound for {len(bounded)} stream(s) that broke or were left "
+            f"early: ${sum(r.cost_usd for r in bounded):.6f} of the total, the prompt and what "
+            "was written. The real charge is not higher."
+        )
     if unknown:
         typer.echo(
             f"Cost unknown for {len(unknown)} failed attempt(s): the provider reported no usage, "
-            "so they count as $0 here and in the cap."
+            "so they count as $0 in the total. The cap holds the worst case of a timed-out or "
+            "cancelled one for the rest of its day: vedic ops holds"
         )
     if unpriced:
         typer.echo(
@@ -46,6 +70,79 @@ def spend(
         )
     if broken:
         typer.echo(f"Skipped {broken} broken line(s) in the call log.")
+
+
+BY_MAX = 40  # the label of who gave a hold back
+
+
+def _can_type() -> bool:
+    import sys
+
+    return sys.stdin.isatty()
+
+
+@app.command("holds")
+def holds_command(
+    day: str = typer.Option("", help="A UTC date as YYYY-MM-DD. Today if left out."),
+    release: str = typer.Option(
+        "", "--release", help="Give one hold back, by its key. Only a person, after checking."
+    ),
+    by: str = typer.Option(
+        "", "--by", help="With --release: who gives it back, as a short label such as a name."
+    ),
+) -> None:
+    """What the daily cap holds beyond the spend, hold by hold (vedic.llm.holds). Costs nothing.
+
+    A hold is kept when a call's charge is unknown (a time-out, a cancel) and counts until
+    the UTC day ends. `--release <key> --by <label>` gives one back by hand. That loosens the
+    money guard, so it asks for a typed "yes" and refuses where nobody can type: first check
+    the provider's usage page that the call was not billed, or that its cost is already in the
+    call log. Every release is kept with its label in a file that is never removed."""
+    chosen = day or ledger.now_utc().date().isoformat()
+    listed = holds.listing(chosen)
+    typer.echo(f"Day (UTC): {chosen}    Holds: {holds.holds_path(chosen)}")
+    if not listed:
+        typer.echo("No open hold.")
+    for item in listed:
+        why = f" ({item.why})" if item.why else ""
+        typer.echo(f"  {item.key:<26} ${item.usd:.6f}  {item.role or '-':<14} {item.state}{why}")
+    if listed:
+        typer.echo(f"Held in all: ${sum(item.usd for item in listed):.6f}")
+    given_back = [line for line in holds.releases_by_hand() if line.get("day") == chosen]
+    for line in given_back:
+        typer.echo(
+            f"  given back by hand: {line.get('key')}  ${float(str(line.get('usd', 0))):.6f}  "
+            f"by {line.get('by')} at {line.get('ts')}"
+        )
+    if given_back:
+        typer.echo(f"Every release by hand is kept in {holds.releases_path()}")
+    if not release:
+        return
+    wanted = next((item for item in listed if item.key == release), None)
+    if wanted is None:
+        typer.echo(f"Refused: the day holds no open hold {release}.")
+        raise typer.Exit(2)
+    label = by.strip()
+    if not label or len(label) > BY_MAX or not all(c.isalnum() or c in " ._-" for c in label):
+        typer.echo(
+            "Refused: --release needs --by <label>, who gives the hold back: letters, digits, "
+            f"spaces, dots and dashes, at most {BY_MAX} characters. Never a key or a token."
+        )
+        raise typer.Exit(2)
+    if not _can_type():
+        typer.echo('Refused: a hold is given back only by a person who types "yes" here.')
+        raise typer.Exit(2)
+    typer.echo(
+        f"This gives ${wanted.usd:.6f} back to the cap for {wanted.role or 'a call'}. Do it only "
+        "after the provider's usage page shows the call was not billed, or is already counted."
+    )
+    answer = typer.prompt('Type "yes" to give it back', default="", show_default=False)
+    if answer.strip().lower() != "yes":
+        typer.echo("Nothing was changed.")
+        raise typer.Exit(1)
+    given = holds.release_by_hand(release, chosen, by=label)
+    typer.echo(f"Given back: ${given or 0.0:.6f}, by {label}. Kept in {holds.releases_path()}")
+    typer.echo("The room left shows in: vedic ops spend")
 
 
 @app.command()

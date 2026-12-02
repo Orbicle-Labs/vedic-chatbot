@@ -104,7 +104,9 @@ async def check_parts(
 ) -> tuple[list[PartSentence], tuple[Reply, ...], tuple[CallEnded, ...]]:
     """Opus's check on every sentence that passed the code checks. The others keep their
     failed checks and are not sent, so they are not paid for."""
-    to_check = [i for i, w in enumerate(written) if rules.dropped_by(w.sentence) is None]
+    to_check = [
+        i for i, w in enumerate(written) if rules.dropped_by(w.sentence, judged=False) is None
+    ]
     checked = await check_deep([written[i].sentence for i in to_check], titles)
     result = list(written)
     for index, sentence in zip(to_check, checked.sentences, strict=True):

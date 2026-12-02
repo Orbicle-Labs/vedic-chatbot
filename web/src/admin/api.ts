@@ -4,7 +4,9 @@
 import { KEY_GENERIC, KEY_NETWORK } from '../stream/events.ts';
 import type { ItemDetail, ItemKind, ItemList, Numbers } from './types.ts';
 
-export type Result<T> = { ok: true; data: T } | { ok: false; key: string; status: number };
+// `reason`: the code a refusal names, such as why an answer cannot be approved (admin.unservable,
+// audit 2.1). Only a code of letters and underscores is kept, so no free text reaches the screen.
+export type Result<T> = { ok: true; data: T } | { ok: false; key: string; status: number; reason?: string };
 
 export interface CallOptions {
   base?: string;
@@ -49,12 +51,13 @@ async function call<T>(
   if (response.ok) {
     return { ok: true, data: body as T };
   }
-  const sent =
-    typeof body === 'object' && body !== null && 'message_key' in body
-      ? (body as { message_key: unknown }).message_key
-      : null;
+  const fields = typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {};
+  const sent = fields['message_key'];
   const key = typeof sent === 'string' && sent !== '' ? sent : (KEY_BY_STATUS[response.status] ?? KEY_GENERIC);
-  return { ok: false, key, status: response.status };
+  const reason = fields['reason'];
+  return typeof reason === 'string' && /^[a-z_]{1,64}$/.test(reason)
+    ? { ok: false, key, status: response.status, reason }
+    : { ok: false, key, status: response.status };
 }
 
 export function listItems(

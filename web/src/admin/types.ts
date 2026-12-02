@@ -15,6 +15,7 @@ export interface ItemSummary {
   reports: number;
   status: ItemKind;
   has_answer?: boolean; // false: asked before the shown answer was stored (D's note on #101)
+  unservable?: string | null; // see ItemDetail
 }
 
 export interface ItemList {
@@ -65,7 +66,13 @@ export interface ItemDetail {
   reports: ReportRow[];
   history: HistoryRow[];
   approved_answer_id: string | null;
-  fixed_text?: string | null; // the reply the visitor saw when no sentence was shown (D, d4641c9)
+  // The fixed reply the visitor saw (D, d4641c9): alone when no sentence was shown, or a partial
+  // answer's notice below its sentences.
+  fixed_text?: string | null;
+  // Why an approved answer is not served to visitors (D, audit 2.1): a code such as
+  // citation_unnumbered, or unreadable:<Class> for a stored row that could not be read. Null or
+  // absent when the answer is served, or when the item is not approved.
+  unservable?: string | null;
 }
 
 export interface DayRow {

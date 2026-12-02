@@ -8,6 +8,7 @@ letter with a diacritic, a Harvard-Kyoto capital inside a word, or an ITRANS sig
 
 from __future__ import annotations
 
+import itertools
 import re
 import unicodedata
 from typing import Literal
@@ -186,3 +187,129 @@ def roman_sanskrit(text: str) -> list[RomanTerm]:
         for scheme, words, proven in runs
         if proven
     ]
+
+
+# Roman Hindi from Devanagari (audit 2.4): for text a model wrote only in English and Devanagari,
+# such as a deep answer's part headings, shown to a reader who typed Hindi in Roman letters. It
+# is plain Roman Hindi, not a scholarly scheme: no diacritics, long vowels as short ones, and the
+# inherent vowels Hindi does not say dropped by rule, as in "kalpit dipak kyon jalta hai".
+_CONSONANTS = dict(
+    zip(
+        "कखगघङचछजझञटठडढणतथदधनपफबभमयरलळवशषसह",
+        (
+            "k",
+            "kh",
+            "g",
+            "gh",
+            "n",
+            "ch",
+            "chh",
+            "j",
+            "jh",
+            "n",
+            "t",
+            "th",
+            "d",
+            "dh",
+            "n",
+            "t",
+            "th",
+            "d",
+            "dh",
+            "n",
+            "p",
+            "ph",
+            "b",
+            "bh",
+            "m",
+            "y",
+            "r",
+            "l",
+            "l",
+            "v",
+            "sh",
+            "sh",
+            "s",
+            "h",
+        ),
+        strict=True,
+    )
+)
+_CONSONANTS.update(
+    {"क़": "q", "ख़": "kh", "ग़": "g", "ज़": "z", "ड़": "r", "ढ़": "rh", "फ़": "f", "य़": "y"}
+)
+_NUKTA_OF = {"क": "क़", "ख": "ख़", "ग": "ग़", "ज": "ज़", "ड": "ड़", "ढ": "ढ़", "फ": "फ़", "य": "य़"}
+_VOWELS = dict(
+    zip(
+        "अआइईउऊऋएऐओऔऍऑ",
+        ("a", "a", "i", "i", "u", "u", "ri", "e", "ai", "o", "au", "e", "o"),
+        strict=True,
+    )
+)
+_MATRAS = dict(
+    zip("ािीुूृेैोौॅॉ", ("a", "i", "i", "u", "u", "ri", "e", "ai", "o", "au", "e", "o"), strict=True)
+)
+_LABIALS = frozenset("पफबभम")
+_DEVANAGARI_RUN = re.compile(r"[ऀ-ॣॐ]+")
+_DEVANAGARI_SIGNS = str.maketrans(
+    {"।": ".", "॥": ".", **{chr(0x0966 + d): str(d) for d in range(10)}}
+)
+
+
+def _units(word: str) -> list[dict[str, str]]:
+    """The syllables of one Devanagari word: consonant (as written), vowel, nasal, visarga.
+    `a*` is an inherent vowel that Hindi may drop; "" is none (a virama)."""
+    units: list[dict[str, str]] = []
+    for char in word:
+        if char in _CONSONANTS:
+            units.append({"c": char, "v": "a*", "n": "", "h": ""})
+        elif char == "़" and units and units[-1]["c"] in _NUKTA_OF:
+            units[-1]["c"] = _NUKTA_OF[units[-1]["c"]]
+        elif char == "्" and units and units[-1]["c"]:
+            units[-1]["v"] = ""
+        elif char in _MATRAS and units and units[-1]["v"] == "a*":
+            units[-1]["v"] = _MATRAS[char]
+        elif char in _VOWELS:
+            units.append({"c": "", "v": _VOWELS[char], "n": "", "h": ""})
+        elif char == "ॐ":
+            units.append({"c": "", "v": "om", "n": "", "h": ""})
+        elif char in "ंँ" and units:
+            units[-1]["n"] = "n"
+        elif char == "ः" and units:
+            units[-1]["h"] = "h"
+        # anything else, such as a Vedic accent or an avagraha, is not written
+    for first, second in itertools.pairwise(units):  # ज्ञ is said, and written, gy
+        if first["c"] == "ज" and first["v"] == "" and second["c"] == "ञ":
+            first["c"], second["c"] = "ग", "य"
+    return units
+
+
+def _say(units: list[dict[str, str]]) -> str:
+    """Drop the inherent vowels Hindi does not say, right to left: at the end of a word after
+    one consonant, and between a vowel-consonant and a consonant-vowel. Then write the word."""
+    for i in range(len(units) - 1, 0, -1):
+        unit, before = units[i], units[i - 1]
+        if unit["v"] != "a*" or unit["n"] or unit["h"] or before["v"] == "":
+            continue
+        last = i == len(units) - 1
+        after = None if last else units[i + 1]
+        if last or (after is not None and after["c"] and after["v"] != ""):
+            unit["v"] = ""
+    out: list[str] = []
+    for i, unit in enumerate(units):
+        vowel = "a" if unit["v"] == "a*" else unit["v"]
+        nasal = unit["n"]
+        if nasal:
+            following = units[i + 1]["c"] if i + 1 < len(units) else ""
+            nasal = "m" if following in _LABIALS else "n"
+            if vowel == "e" and i == len(units) - 1:  # में: mein
+                vowel = "ei"
+        out.append(_CONSONANTS.get(unit["c"], "") + vowel + nasal + unit["h"])
+    return "".join(out)
+
+
+def roman_hindi(text: str) -> str:
+    """Hindi in Devanagari written in Roman letters as Roman Hindi readers write it. Text in any
+    other script is left as it is."""
+    text = unicodedata.normalize("NFC", text).translate(_DEVANAGARI_SIGNS)
+    return _DEVANAGARI_RUN.sub(lambda match: _say(_units(match.group())), text)

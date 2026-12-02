@@ -7,6 +7,7 @@ from typer.testing import CliRunner
 
 from vedic.cli import app as cli
 from vedic.llm import ledger
+from vedic.llm.config import model_book
 from vedic.llm.ledger import CallRecord
 
 
@@ -77,6 +78,112 @@ def test_spend_shows_one_days_total_by_provider(
     assert "$0.000200" in result.output
     assert "Total $0.001200" in result.output
     assert "Skipped 1 broken line" in result.output
+
+
+def test_spend_shows_what_the_cap_holds_beyond_the_spend(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The cap refuses a call when the spend, the holds and the batches together pass it. An
+    operator who sees only the spend cannot tell why a call was refused under the cap."""
+    import json
+
+    from vedic.llm import holds
+
+    path = tmp_path / "llm_calls.jsonl"
+    jobs = tmp_path / "jobs"
+    jobs.mkdir()
+    monkeypatch.setenv("VEDIC_LLM_LEDGER", str(path))
+    monkeypatch.setenv("VEDIC_LLM_JOBS", str(jobs))
+    today = ledger.now_utc().date().isoformat()
+    ledger.append(_record(today, "anthropic", 1.5), path)
+    quiet = CliRunner().invoke(cli, ["ops", "spend"])
+    assert quiet.exit_code == 0 and "Held for" not in quiet.output  # nothing held: as before
+
+    kept = holds.take("timed-out:1", 0.25, cap=100.0)
+    assert isinstance(kept, holds.Hold)
+    holds.keep(kept, "ReadTimeout")
+    job = {"job_id": "j1", "mode": "live", "status": "submitted", "worst_usd": 4.0, "keys": []}
+    (jobs / "j1.json").write_text(json.dumps(job), encoding="utf-8")
+    result = CliRunner().invoke(cli, ["ops", "spend"])
+    assert result.exit_code == 0, result.output
+    assert "Total $1.500000" in result.output
+    assert "Held for 1 attempt(s) in flight or of unknown charge: $0.250000" in result.output
+    assert "Held for batches not yet fetched: $4.000000." in result.output
+    cap = model_book().daily_cap_usd
+    assert f"The cap counts $5.750000; room left ${cap - 5.75:.6f}." in result.output
+
+
+def test_only_a_person_who_types_yes_gives_a_hold_back(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The lead, 2 Dec: a command lists the day's holds and lets a person give one back. It
+    loosens the money guard, so it asks for a typed yes and refuses where nobody can type."""
+    from vedic.llm import holds
+    from vedic.ops import cli as ops_cli
+
+    monkeypatch.setenv("VEDIC_LLM_LEDGER", str(tmp_path / "llm_calls.jsonl"))
+    today = ledger.now_utc().date().isoformat()
+    assert "No open hold." in CliRunner().invoke(cli, ["ops", "holds"]).output
+    kept = holds.take("timed-out:1", 0.25, cap=100.0, role="write_deep")
+    assert isinstance(kept, holds.Hold)
+    holds.keep(kept, "ReadTimeout")
+
+    listed = CliRunner().invoke(cli, ["ops", "holds"])
+    assert listed.exit_code == 0, listed.output
+    assert "timed-out:1" in listed.output and "write_deep" in listed.output
+    assert "kept (ReadTimeout)" in listed.output and "Held in all: $0.250000" in listed.output
+
+    give_back = ["ops", "holds", "--release", "timed-out:1", "--by", "an invented reader"]
+    nobody = CliRunner().invoke(cli, give_back)
+    assert nobody.exit_code == 2 and "only by a person" in nobody.output
+    assert holds.held_on(today) == 0.25  # nothing changed
+
+    monkeypatch.setattr(ops_cli, "_can_type", lambda: True)
+    wrong = CliRunner().invoke(cli, ["ops", "holds", "--release", "no-such:1", "--by", "reader"])
+    assert wrong.exit_code == 2 and "no open hold no-such:1" in wrong.output
+    # Session D's read of bc85af9: a hand on the money guard names who it was.
+    for label in ([], ["--by", " "], ["--by", "x" * 41], ["--by", "a{b}"]):
+        unnamed = CliRunner().invoke(
+            cli, ["ops", "holds", "--release", "timed-out:1", *label], input="yes\n"
+        )
+        assert unnamed.exit_code == 2 and "needs --by" in unnamed.output
+    for typed in ("\n", "no\n"):
+        said = CliRunner().invoke(cli, give_back, input=typed)
+        assert said.exit_code == 1 and "Nothing was changed." in said.output
+    assert holds.held_on(today) == 0.25 and holds.releases_by_hand() == []
+    yes = CliRunner().invoke(cli, give_back, input="yes\n")
+    assert yes.exit_code == 0, yes.output
+    assert "Given back: $0.250000, by an invented reader" in yes.output
+    assert holds.held_on(today) == 0
+    [kept_line] = holds.releases_by_hand()
+    assert (kept_line["key"], kept_line["by"]) == ("timed-out:1", "an invented reader")
+    after = CliRunner().invoke(cli, ["ops", "holds"])
+    assert "No open hold." in after.output
+    assert "given back by hand: timed-out:1  $0.250000  by an invented reader" in after.output
+
+
+def test_spend_names_a_stream_counted_at_its_upper_bound_apart_from_an_unknown_cost(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Since 2 Dec a stream that broke or was left early is logged at its prompt and what it
+    wrote. It is in the total, so it must not be reported as counting for nothing."""
+    path = tmp_path / "llm_calls.jsonl"
+    monkeypatch.setenv("VEDIC_LLM_LEDGER", str(path))
+    left = _record("2026-11-29", "anthropic", 0.004).model_copy(
+        update={"status": "error", "cost_complete": False, "call_id": "left-early"}
+    )
+    ledger.append(left, path)
+    result = CliRunner().invoke(cli, ["ops", "spend", "--day", "2026-11-29"])
+    assert "Counted at an upper bound for 1 stream(s)" in result.output
+    assert "$0.004000 of the total" in result.output
+    assert "Cost unknown" not in result.output and "Total $0.004000" in result.output
+    timed_out = _record("2026-11-29", "anthropic", 0.0).model_copy(
+        update={"status": "timeout", "cost_complete": False, "call_id": "timed-out"}
+    )
+    ledger.append(timed_out, path)
+    result = CliRunner().invoke(cli, ["ops", "spend", "--day", "2026-11-29"])
+    assert "Counted at an upper bound for 1 stream(s)" in result.output
+    assert "Cost unknown for 1 failed attempt(s)" in result.output
 
 
 def test_a_failed_attempt_with_no_usage_is_named_apart_from_a_missing_price(

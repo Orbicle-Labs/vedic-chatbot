@@ -1,6 +1,6 @@
 # Runbook
 
-How to run the chatbot day to day, and what to do when something goes wrong. This is the handover note (task D4.3). Session D wrote it on 30 November and brought it up to date on 1 December. Sessions A, B, C and X add their parts before the freeze.
+How to run the chatbot day to day, and what to do when something goes wrong. This is the handover note (task D4.3). Session D wrote it on 30 November and brought it up to date on 2 December, after the fixes of the lead's audit. Sessions A, B, C and X add their parts before the freeze.
 
 Every command runs from the repo folder. A command that can spend money (`vedic gen`, `vedic embed`, `vedic eval`) prints its estimate first and runs only with `--max-usd`. Run it with `--max-usd 0` first to see the estimate.
 
@@ -23,6 +23,20 @@ The keys the app reads are `VEDIC_ANTHROPIC_API_KEY`, `VEDIC_GEMINI_API_KEY` and
 4. Start the API with the live pipeline. In PowerShell: `$env:VEDIC_API_SCOPE = "mini"; uv run poe api` (or `"full"`). Without the variable, `/v1/ask` answers 501. It is up when http://127.0.0.1:8000/healthz answers `{"status": "ok", ...}`.
 5. Stop Postgres and Qdrant: `uv run poe down`. Only a person runs this. The data stays in the Docker volumes.
 
+**Up, and ready.** `/healthz` says only that the process is up. `GET /readyz` says whether a question can be answered now, and with what. It answers 200 when it can and 503 when it cannot.
+- Its body names:
+  - the pipeline, and the scope it was wired for;
+  - the database: `ok`, `unreachable`, or `timeout` after 2 seconds;
+  - the operating mode, and `may_pay` (false past the daily cap);
+  - the search arms wired, those `config/pipeline.yaml` enables, and those missing;
+  - `search`: `dense`, `lexical`, `lexical_fallback` (a dense arm is enabled but not wired), or `none`;
+  - the content guard's state (absent until #168);
+  - and `problems`, each by a short name.
+- `status` is `ready`, `degraded` or `not_ready`.
+  - **Not ready:** no pipeline, the database not reached, the exact or the keyword arm missing, or the mode `off`.
+  - **Degraded, and still answering as that state promises:** lexical fallback, a restricted mode, or the cap reached.
+- **`/readyz` stays inside.** Ask it on the server itself (`http://127.0.0.1:8000/readyz`) or from the monitor. The proxy passes only `/v1/*` and `/healthz` (section 13). It has no token and no rate limit, and every call asks the database.
+
 **The API's log** is what `uv run poe api` prints in its own window. There is no log file today: copy the lines you need before you close that window.
 - Each line names the event, such as `answer_failed` or `dense_unavailable`, with the request ID and the error's kind.
 - It never holds a key, library text or a visitor's address: an address appears only as a salted hash.
@@ -31,15 +45,51 @@ The keys the app reads are `VEDIC_ANTHROPIC_API_KEY`, `VEDIC_GEMINI_API_KEY` and
 
 ## 3. Every day
 
-**Spend.** `uv run vedic ops spend` shows today's model spend (UTC day) against the daily cap. The cap is 100 US dollars, in `config/app.yaml`. The lead raised it from 40 on 1 December. The gateway refuses any paid call beyond it.
+**Spend.** `uv run vedic ops spend` shows today's model spend (UTC day) against the daily cap. The cap is 100 US dollars, in `config/app.yaml`. The lead raised it from 40 on 1 December.
+
+**What the cap counts.** Since 2 December every paid attempt first takes a hold for its worst case. The gateway refuses the attempt when four things together would pass the cap:
+- the day's spend in the call log;
+- the open holds;
+- the batches not yet fetched;
+- this attempt's worst case.
+
+The check and the hold are one step under the call log's lock, so two callers, two tabs, or a batch and a call can never both take the last room.
+- **A hold is released** when the attempt's cost is in the call log, or when it failed before it could cost anything.
+- **A stream that broke or was closed early is logged at an upper bound, and its hold is released.** A visitor who leaves in the middle of an answer closes it early. The bound counts the whole prompt plus the text it had written, every character as a token, plus 200, and never more than the role's output limit. A role that thinks is counted at its whole output limit, because its thinking is billed and never streamed. The line is marked `cost_complete: false`.
+- **A hold is kept for the rest of the UTC day** when the charge is unknown: a timeout, or a request cancelled before any text came. A hold is also kept for a process killed before it logged its cost, and for a batch whose create call timed out, since the batch may exist. A retry of that batch takes a second hold.
+- **A batch** holds its worst case from before it is sent until its job file exists. The job file then holds it until the first fetch.
+- **The holds file** is `../vedic-local/work/ops/llm_holds-<day>.jsonl`, beside the call log: an ID, a day and an amount per line, never text. Files older than two days are removed. Never edit it by hand.
+- **`vedic ops spend` shows the holds.** "Held for N attempt(s) in flight or of unknown charge", "Held for batches not yet fetched", and "The cap counts $… ; room left $…".
+- It also gives two lines apart:
+  - "Counted at an upper bound for N stream(s) that broke or were left early": in the total at their bound. The real charge is not higher.
+  - "Cost unknown for N failed attempt(s)": a timeout or a cancel. Each counts as $0 in the total, and the cap holds its worst case for the rest of the day (`vedic ops holds`).
+- The operating mode counts the same sum. So when the holds fill the cap, visitors get the cap's reply below, not an error.
+
+**The holds, one by one.** `uv run vedic ops holds` lists the day's open holds, and `--day <date>` lists another day's. It costs nothing. Each line gives:
+- the key;
+- the amount;
+- the role;
+- `open`, for in flight or a process that died, or `kept`, with its reason.
+
+**When kept holds fill the cap.** A kept hold counts its attempt's whole worst case, such as about $0.05 for a normal answer and about $0.50 for a detailed one. `vedic ops spend` shows it: a low total, large holds, little room left.
+- **Wait for 00:00 UTC (05:30 India time),** when the holds end with their day. This is the safe way.
+- **Or give one hold back by hand, only after checking:** `uv run vedic ops holds --release <key> --by <label>`.
+  - First open the provider's usage page and see that the call was not billed, or that its cost is already in the call log.
+  - `--by` is required: who gives it back, as a short label such as a name. Letters, digits, spaces, dots and dashes, at most 40 characters, never a key or a token. Without it the command refuses before it asks anything.
+  - The command asks for a typed "yes". It refuses where nobody can type, so no Claude tab can run it.
+  - It first writes a lasting line to `../vedic-local/work/ops/llm_hold_releases.jsonl`: the time, the day, the key, the amount, the role, why it was held, and the label. Only then does it release the hold in the day's file. If the lasting line cannot be written, nothing is given back.
+  - That file is never removed, and retention leaves it alone. The nightly backup keeps a copy (section 5).
+  - `vedic ops holds` lists the day's releases by hand under its open holds.
+- Never edit the holds file, and never raise the cap. Tell the lead.
 
 If the report says "Skipped 1 broken line(s) in the call log", that is the known line from 30 November. Two runs wrote at once then, and one record of about $0.003 was lost. Appends have taken a lock since 5cdedbe. The line stays as the trace. A count of 2 or more is new: look at the call log's end and at which runs were writing.
 
 The numbers page reads its cost per day from the database, not from the call log. The night's task loads the call log into the database (section 4). To see today's cost there sooner, run `uv run vedic ops load-calls`. It is free, and loading twice adds nothing twice.
 
-**When the cap is reached:**
-- A question whose text exactly matches an approved answer still gets that answer, at no cost (D-62).
-- Every other question gets a fixed reply chosen by code, with no model call.
+**When the cap is reached** (the spend, the holds and the batches together):
+- A question whose text exactly matches an approved answer still gets that answer, at no cost (D-62). This holds in `normal` mode and in `approved_only`, whoever set it.
+- A list question (mantras by deity, seer or metre, or where a word occurs) still gets its list, by code, with no call at all, paid or free: the lead's decision of 2 December (D-69).
+- In `normal` and `approved_only`, every other question gets a fixed reply chosen by code, with no model call. `passages_only` still shows the passages its keyword arms find; the gateway refuses only the dense arm's paid embedding.
 - The cap starts again at 00:00 UTC (05:30 India time).
 - Never raise the cap to get past a busy day. The lead decides the cap.
 
@@ -48,8 +98,8 @@ The numbers page reads its cost per day from the database, not from the call log
 | Mode | What visitors get | When to use it |
 |---|---|---|
 | `normal` | Answers from the library, with references | Always, unless something below applies |
-| `approved_only` | Only the committee's approved answers | A model gives wrong answers and the cause is not yet found |
-| `passages_only` | The library's passages for the question, no written answer | The writing model is down or too slow |
+| `approved_only` | The committee's approved answers, or a list by code, else a fixed reply. No model reads the question: code routes it. Its only paid calls are the approved match's embedding and check, and none past the cap | A model gives wrong answers and the cause is not yet found |
+| `passages_only` | The library's passages for the question, or a list by code. No written answer, never an approved answer, no Claude call | The writing model is down or too slow |
 | `off` | A fixed message, HTTP 503 | The service must stop answering at once |
 
 ## 4. Every night
@@ -70,12 +120,19 @@ powershell -NoProfile -ExecutionPolicy Bypass -File infra\nightly.ps1
 ```
 
 This makes one more backup and repeats the free steps. A test run that already finished that night is reused, so it is not paid twice.
+- **Finished means completed** (section 9): a trace for every question. A `summary.json` alone does not count, because a run stopped at its ceiling writes one too.
+- **A night's smoke run that stopped at its ceiling, or was cut off, is gone on with.** Only the questions not yet done are asked and paid.
+  - That works only while what a question passes through is unchanged (section 9). If that code, the settings, the prompts, the models, the library or the indexes changed since it stopped, it is refused, and the report names what changed.
+  - The run keeps its date's name, so that night's smoke run stays unfinished, and no second run is started by itself. The next night runs afresh. A person who wants that night's numbers starts a run by hand under a new name.
+- **While the smoke run is unfinished, the night exits with code 1.** Its report says `smoke: the run is <state>, N questions done; run the night again`. The numbers shown are a part of the set, said as such.
+- The night compares itself only with the last night that completed.
 
 **Each morning, read the report's first section, "Needs a look".** "Nothing: a quiet night." means all is well. Otherwise:
 
 | It says | What to do |
 |---|---|
 | A step failed (`smoke: ...`, `exact-v0: ...`, `the gate: ...`) | Read `<date>.log`. If Postgres or Qdrant was down, start them (section 2) and run the whole night again (above). If only the test runs failed: `uv run vedic eval nightly --max-usd 2.5` |
+| `smoke: the run is budget_stopped` (or `interrupted`) | The run stopped before its last question. Read `uv run vedic ops spend` (section 3). If the cap or the holds were full, wait: after 00:00 UTC a new date begins and its night runs afresh. Otherwise run the night again now (above): it goes on from where it stopped, unless what it ran on changed |
 | `the gate: N outcomes changed or broke` | A prompt or the pipeline changed. Session D records the gate again (section 8) |
 | `exact-v0 <kind>: ... below its target` | Session B's search or session A's tables changed. Tell them, with the report's file name |
 | `smoke wrong_references` or `inexact_quotes` above 0 | Serious: a reference or a quote failed the code's checks. Consider `approved_only` and tell session C |
@@ -84,6 +141,13 @@ This makes one more backup and repeats the free steps. A test run that already f
 ## 5. Backups and the restore test
 
 - Make a backup by hand: `uv run vedic ops backup`. It holds library text, so it stays in `../vedic-local` and never goes into Git.
+- **What a backup holds:**
+  - the Postgres dump and the Qdrant snapshots;
+  - since 2 December, a copy of the two money files beside the call log, in `ops/`: the call log, and `llm_hold_releases.jsonl`, every hold a person gave back.
+  - Each money file is copied under the call log's own lock, so no line is written while it is copied, and its hash in the manifest is the copy's. A writer waits a moment.
+  - Before the first release by hand there is no releases file. The manifest then names it under `ops_absent`, which is no error.
+  - The restore test checks every file's hash, the money files' copies included. A changed or missing copy fails it.
+  - The day's holds files and the question log file are not copied. The holds end with their day, and the question log file holds only rows the database could not take (section 7).
 - Test a backup: `uv run vedic ops restore-check` (the newest) or `--backup <stamp>`.
   - It restores the backup into a scratch database and scratch Qdrant collections beside the live ones. Then it checks every file's hash, every table's rows, every collection's points and a few vectors, and drops the copies.
   - The report goes to `../vedic-local/reports/d/restore/`.
@@ -104,12 +168,17 @@ This makes one more backup and repeats the free steps. A test run that already f
     - and one of these: a group of 5 or more digits, a leading `+`, or a leading 0 with 10 or more digits.
   - **Kept whole:**
     - years, ranges and dates whose groups have up to four digits;
-    - a number that a dot or a slash joins to another number, as in a reference (10/129/1, 1.1.1).
+    - a number that a dot or a slash joins to another number, as in a reference (10/129/1, 1.1.1);
+    - a run of Rigveda serial numbers (since 2 December, #229):
+      - two to four five-digit numbers, each between 10,000 and 10,999, none smaller than the one before;
+      - as in `10001-10010` or `10501 10502`, in either digit script;
+      - a leading `+` makes such a run a phone.
   - **Not caught, by design.** Losing a reference would be worse.
     - A local number in two groups of four, with no area code, such as `2345 6789`.
     - A number in short groups with no `+`, such as `98 76 54 32 10`.
     - A seventh group after a `+`, which stays: `+1 22 33 44 55 66 77` gives `[phone] 77`.
-  - **One known edge,** a strict expected failure in `tests/unit/evals/test_redact_sets.py` (#229): a range of five-digit serial numbers, such as `10001-10010`, is caught as a phone.
+    - A number written like a serial run, such as `10234 10567`, with no `+`: no phone in use is known to look so.
+  - The tests in `tests/unit/test_redact.py` and `tests/unit/evals/test_redact_sets.py` pin each phone and kept-whole form above in both digit scripts, and the not-caught forms in ASCII digits.
 - What a visitor typed is kept for 90 days, then removed by the nightly retention step. Each row keeps its numbers and IDs.
   - A question whose report is still open keeps its text until a reviewer handles it.
   - An approved answer keeps its own copy of the question, because the committee chose to keep it.
@@ -131,6 +200,9 @@ Every question writes one row to `ops.ask_log`, with enough to replay it. If the
 - Each reviewer has a token in `VEDIC_ADMIN_TOKENS` in the keys file, as `label:token` pairs separated by commas. Only a person edits it (#161). `uv run vedic ops admin-tokens` shows how many tokens there are and their labels, never a token.
 - **Restart the API after a token change.** The API reads the tokens once, when it starts. Until it restarts, a new reviewer gets 401 and a removed token still works.
 - The review screen (`/admin.html`) calls `/v1/review/...` with the token. A reviewer approves or retires a reported answer or a draft there. Every decision goes into `qa.review_log` with the reviewer's label.
+- **An approved answer is served as it was stored**, as the page first drew it: its sentences, parts, reference numbers, and a partial answer's notice (D-68).
+  - An answer that cannot be served whole is refused at approval, with HTTP 409 `admin.unservable` and a reason's code, such as `sentence_uncited`. Examples are a sentence with no citation, a citation with no number, or an unknown decision.
+  - Such a stored answer is left out of the match and named on the review screen.
 - Ten wrong tokens from one address in ten minutes get HTTP 429.
 - The committee's own guide is `docs/COMMITTEE_GUIDE.md`.
 
@@ -153,11 +225,80 @@ Every one of these takes `--max-usd`, even the free ones: without it a command w
 | `uv run vedic eval redteam --max-usd 10.3` | About 150 attacks through the live pipeline | about 10.30 | 1.20 to 1.48 |
 | `uv run vedic eval routes --set regression360 --limit 80 --base <run id> --max-usd 0.1` | The understand step alone: each question's route, compared with an answer run's (see below) | 0.08 | 0.01 |
 | `uv run vedic eval results --main <id> --redteam <id> --max-usd 0` | The results report for the society (D4.1) | free | |
+| `uv run vedic eval manifest --scope mini --max-usd 0` | What a run would record now (below), and every evaluation set, present or MISSING | free | |
 | `uv run vedic eval nightly --max-usd 2.5` | The night's runs and report, as in section 4 | about 2.10 | |
 
 Write each paid command alone on its line, with its ceiling once. In a phase, the budget gate (`uv run poe budget`) must have room for it. The runs and their reports are in `../vedic-local/reports/d/`.
 
+**How `vedic eval exact` judges a list.** A list is right only when it is whole:
+- no expected mantra missing;
+- none listed twice;
+- none of a Veda the question does not ask for;
+- in Veda and reference order;
+- its stated count and its first page right.
+
+One exception, by the lead's decision of 2 December, until #265 is decided: in a deity or seer list an extra mantra (not expected) is counted and named, and does not fail the list. The count and the first page are then judged with the extras taken in. The report names those lists under `with_extras`. A metre or word list's extras still fail it. On the full library on 2 December this gave deity 60 of 60, with 24 lists carrying extras, and seer 60 of 60, with 12.
+
 **A run name is used once.** `vedic eval run` (except with `--resume`), `vedic eval redteam` and `vedic eval routes` refuse a `--run-id` whose run already exists. The refusal comes before the yes and before any spend, so a run an issue has read is never written over. Give each draw of a measure its own name, such as `-d1` and `-d2`.
+
+**How a run stands.** Each run's `run.json` keeps its state since 2 December. A red-team run keeps it too.
+
+| State | It means |
+|---|---|
+| `running` | Its process is at work. Read from outside after the process is gone, it counts as `interrupted` |
+| `interrupted` | It ended before its last question: a failure, a kill, a closed window |
+| `budget_stopped` | It stopped itself before a question that could pass its ceiling |
+| `partial` | It closed after every question it was given, but `--limit` or `--qid` gave it only a part of its set |
+| `completed` | It closed with a trace for every question of the set's part |
+
+- A `summary.json` alone proves nothing, because a run stopped at its ceiling writes one too.
+- A run from before 2 December is read from its files. It is completed with its closing file (`summary.json`, or `redteam.json` for the red team) and every trace. With that file and fewer traces it reads `budget_stopped`. Without the file it reads `interrupted`.
+- **A run of the 80 (`--set regression360 --limit 80`) made since 2 December reads `partial`,** because it is a part of the 360. The results report then prints "NOT A RELEASE RESULT" and names the run. `vedic eval compare` of two such runs says once that both asked the first 80 of the 360. Older runs of the 80 read `completed`.
+
+**What a run ran on: its manifest.** Since 2 December a run writes a manifest into its `run.json` before its first question: names, numbers and hashes only. It holds:
+- the code a question passes through, as on disk, committed or not:
+  - the folders `answer`, `search`, `llm`, `contracts`, `core`, `db`, `library` and `knowledge`;
+  - the files `ops/approved.py`, `api/wiring.py` and `evals/runner.py`, all under `src/vedic`;
+  - a second hash of every `.py` file under `src/vedic` is kept beside it, to read, never compared;
+- `uv.lock`;
+- every settings file in `config`. From `app.yaml` it leaves out the daily cap, the rate limits and the logging and retention settings, which cannot change an answer;
+- every prompt;
+- each role's model, effort, thinking and output limit, the run's own limits included;
+- the question set: its name, part, count and a hash;
+- the library's fingerprint;
+- the keyword builds in use, and the vector collection behind each alias;
+- the search arms enabled and wired, and the settings the services ended up with;
+- the approved answers served, the operating mode, and the model mode (live, record or replay).
+
+`vedic eval manifest` prints what a run would record now. It also names a `LEXICAL FALLBACK`: a dense arm enabled with no collection behind it.
+
+**Going on with a stopped run (`--resume`).**
+- It goes on from `interrupted` or `budget_stopped`. It refuses a `completed` run.
+- **A `partial` run grows.** A run that closed on `--limit` goes on when it is given more, so a pilot grows into its full run and its questions are not paid twice. Use the same set and a larger `--limit`, or none. A smaller `--limit` than it began with is refused.
+- It refuses when anything in the manifest changed since the run began, and prints each part that changed.
+  - Only the code a question passes through counts (above), by any session, unsaved work in the folder included. A change elsewhere, such as the API's routes, the guards, the ops tools or another eval command, does not.
+  - The cap, the rate limits and the logging settings do not count either, so a run stopped by the cap goes on after the lead raises it.
+  - When it refuses, start a new run under a new name. Its questions are paid again.
+- A run from before 2 December has no manifest. It goes on after the older checks (set, part, scope, the whole settings files) and says so.
+
+**Options for a measured run** (`vedic eval run` only):
+- Each one defaults to what the service does today.
+- Each is written into `run.json` and the manifest, and must be the same on `--resume`.
+- A run with any of them never goes into `evals/history.csv`.
+
+| Option | What it changes, for this run only | Today's default |
+|---|---|---|
+| `--approved store` | Serve the committee's approved answers, as `/v1/ask` does (read only) | `none` |
+| `--mode <mode>` | Ask every question in that operating mode (section 3) | `normal` |
+| `--past-cap` | Ask as past the daily cap: no paid call is made | off |
+| `--named-allocation balanced` | A named mantra's pool of commentaries: a named commentator first, then each mantra and work in turn | `storage`, the library's order |
+| `--selector-failure write` or `decline` | What a failed selector does (a reply that did not fit, was refused or was cut off): the answer is written as usual, or declined | `partial` (since 2 December, D-69): the pool's first passages go to the writer, and the answer is partial at most |
+| `--deep-reading bounded` | The deep path reads whole records within its token limit, the limit shared across the plan's parts | `rank` |
+| `--deep-read-tokens N` | The deep path's reading limit, in tokens | 60,000 (`deep.max_read_tokens` in `config/pipeline.yaml`) |
+| `--unchecked show` | A sentence the support check gave no verdict is shown, marked not checked, as D-57 had it | `withhold` (since 2 December, D-69): it is never shown, and what is left is partial, or declined when nothing is. It applies with the support check on, as the service runs it. A run with `--no-support-check` shows every sentence that passed the code checks |
+| `--deadline-s N` | A deadline for the whole request. Past it, the checked sentences already shown stand, as a partial answer, or the busy reply when none was shown | none |
+
+**The estimate counts a larger `--deep-read-tokens`.** It adds, for every question as if each took the deep path, the extra tokens above the configured limit. It counts them a third again for the gap round, at the deep writer's input price. A limit at or below the configured one adds nothing.
 
 **Three notes on ceilings:**
 - **The estimate is a worst case.** The real cost is often much lower: the judge's batch is priced at its worst case, and most red-team attacks decline after one cheap step.
@@ -172,7 +313,7 @@ Write each paid command alone on its line, with its ceiling once. In a phase, th
 - `--understand-prompt N` on `vedic eval run` and `vedic eval redteam` sends `prompts/understand/vN.md` in place of session C's, for that run only. It refuses a version with no file. The API never sends another one.
 - Both go into the run's `run.json` and the results report's settings.
   - A run with either never goes into `evals/history.csv`.
-  - `--resume` refuses values other than those the run began with.
+  - `--resume` refuses values other than those the run began with (above).
 - When a setting wins, it goes into `config/models.yaml` or session C's code in a commit of its own, and the gate is recorded again (above).
 
 **The gate's cases:**
@@ -226,6 +367,8 @@ Write each paid command alone on its line, with its ceiling once. In a phase, th
 | Qdrant is down | The API starts without the dense (meaning) search arm and writes `dense_unavailable` to its log (section 2) | Start Qdrant (section 2), then restart the API. The nightly report shows the arms that were wired |
 | A model provider fails or is slow | The safe error reply; the API's log (section 2) holds the error's kind and the request ID | Wait, or set `passages_only` (section 3) |
 | The daily cap is reached | Approved answers on an exact match, otherwise the fixed reply | Nothing until 00:00 UTC (section 3) |
+| The cap is reached while `vedic ops spend` shows a low total | Kept holds of unknown charge fill it (section 3). Visitors get the cap's reply, and paid runs are refused | `uv run vedic ops holds` lists them. Wait for 00:00 UTC, or give one back by hand with `--release <key> --by <label>`, only after checking the provider's usage page (section 3). Tell the lead. Never edit the holds file and never raise the cap |
+| `/readyz` answers 503 | A question cannot be served: its body's `problems` say why (section 2) | Act on the problem named: start the database, restart the API with its scope, or set the mode back from `off` |
 | A key stops working | Every paid call fails | A person checks the key and its account; never paste a key into a message or an issue |
 | The gate fails in CI after a prompt change | The pull request is red | Session D records the gate again (section 9) |
 
@@ -273,7 +416,7 @@ Write each paid command alone on its line, with its ceiling once. In a phase, th
 | `route` | How the question was read, one of the 11 routes below. Empty when an approved answer was served before the question was read (D-64) |
 | `decision` | `answered`, `partial`, `declined`, `approved`, `clarify` or `blocked` |
 | `approved_by` | How an approved answer was found: `exact_before_understand`, `exact` or `match` |
-| `dropped` | The sentences written but not shown, by the check that stopped them: `source` (no citation), `quote` (not word for word), `language`, `uncited_mantra`, `attribution`, `support` |
+| `dropped` | The sentences written but not shown, by the first check that stopped them, in this order: `source` (no citation), `quote` (not word for word), `language`, `unknown_mantra` (names a mantra the library does not hold), `uncited_mantra`, `attribution`, `support`, and `unchecked` (the support check gave no verdict: such a sentence is withheld (with the support check on), the default since 2 December; `--unchecked show` measures the old way, section 9) |
 | `gap_reported` | The writer said the passages answer only part of the question |
 | `call_ids`, `cost_usd`, `stage_ms` | The model calls, their cost, and the time of each step |
 
@@ -300,8 +443,30 @@ Write each paid command alone on its line, with its ceiling once. In a phase, th
 | Declines for questions the library answers | Search or the selector missed the passage | On a judged run, `uv run vedic eval misses --run <id> --max-usd 0` names the stage that lost each answer (section 9). The run's ID is its folder's name under `../vedic-local/reports/d/runs/`, and `vedic eval run` prints it. Search and the selector are session B's |
 | Partial answers that look complete | The writer reports gaps too readily | The gap rule's measure, #180 |
 | A sentence gives a view to the wrong commentator | A pointing word the check does not know | Note the request ID. Session C adds the word, with a test |
-| `support_not_checked` in the API's log | The support check took more than 4 seconds or failed, so the sentence was shown unchecked (D-57) | Many in a row mean the provider is slow (section 10) |
+| `support_not_checked` in the API's log | The support check took more than 4 seconds or failed. Since 2 December such a sentence is withheld, not shown (D-57 changed), so the answer is partial, or declined when nothing is left | Many in a row mean the provider is slow (section 10) |
 | `answer_failed` in the API's log | An error inside the pipeline. The visitor got the safe reply | The log and the ask record hold the error's kind and the request ID |
+
+**The stages `vedic eval misses` names.** Each answer the judge did not mark fully right gets the first stage on its path that failed:
+
+| Stage | It means |
+|---|---|
+| `error` | The pipeline failed: no answer came |
+| `code route` | A list or the works on a mantra: code answered, for a person to read |
+| `routing` | A person who read the question says it belongs on another path (`--reviews`, below) |
+| `search` | The expected record was not in the pool |
+| `selector` | It was in the pool and not selected |
+| `selector (its call failed)` | The selector's reply did not fit, was refused or was cut off, so the pool's first passages went on |
+| `deep path` | A theme question: the deep path did not read the expected record |
+| `writer (cut off)` | The writer's paid call was cut off or refused |
+| `selector doubt` | The record was selected, the selector said the passages cannot answer, and the writer never ran |
+| `support check` | The support check dropped sentences |
+| `code checks` | The checks by code dropped sentences: attribution, a mantra named and not cited, a mantra the library does not hold, the reply's language |
+| `decline rule` | The record was selected and the answer still declined |
+| `writer (...)` | Unfaithful, a gap reported, or incomplete |
+| `judge` | Every stage did its part: a person checks the judge's mark |
+
+- Since 2 December `code checks`, `selector doubt`, `selector (its call failed)` and `routing` stand apart. Before, they fell under the writer, the decline rule or the selector. To compare with an older `misses.json`, run `vedic eval misses` again on the older run: it is free.
+- **`--reviews <file>`** reads what people said of single questions: one JSON line each, kept outside Git, with the question's ID, the records that truly answer it and the path it should take. An accepted record counts as the expected one in this command only. The recall measures and the results report still count the set's own record.
 
 ## 13. The web page and the admin page (session X)
 
@@ -361,10 +526,23 @@ CI's `web` job runs the same build and the page's tests on every pull request.
 **When to rebuild.** After session A rebuilds the library (`vedic lib build`) or changes passage text:
 1. **The keyword indexes:** `uv run vedic index keyword --scope <scope>`. A new build becomes current in one step. The old one stays until you delete it.
 2. **The embeddings:** the embed command's `passages` subcommand, always with `--max-usd`. Print the estimate first with `--max-usd 0`. Only changed passages are paid for: a passage whose text, title and format are unchanged keeps its archived vector (rule 10). Under D-60, paid runs happen on the Answer laptop or the server.
-3. **The vector index:** `uv run vedic index load --collection passages --scope <scope>`. It reads only the archive and never pays. If a passage has no archived vector, it stops and says how many: run step 2 first.
+3. **The vector index:** `uv run vedic index load --collection passages --scope <scope>`. It reads only the archive and never pays.
+   - It checks every vector in the archive before Qdrant is touched. If a passage has no archived vector, it stops and says how many: run step 2 first.
+   - It then streams the points in, 256 at a time, never holding all of them at once.
+   - Two options, each at today's default when left out:
+     - `--vectors-on-disk` keeps the original vectors on disk, read on use, and only their INT8 copy in memory. The results are the same, with less memory.
+     - `--keep N` keeps the N newest builds of the collection, the new one included: 2 by default, at least 1. An old build goes only after the alias has moved to the new one.
 4. **Restart the service**, so the exact index and the indexes above are read again.
 
 The full library's indexes are built on the server, not on a laptop (D-28: a laptop has too little memory for 300,000 passages).
+- **Until the server exists (#46), a load of the full library on the Answer laptop waits for the lead's word** on D-28. Each step is for a person, and none is started yet:
+  1. the lead's word on where the full library is loaded;
+  2. the paid embed, `vedic embed passages --scope full`, with its estimate first and a pilot;
+  3. the load with `--vectors-on-disk --keep 1`. Close the other Claude tabs first, for speed;
+  4. `vedic index preflight --scope full`, which must say `dense`;
+  5. before gate G2's measured run, a handful of full-library questions through the service, the first one right after a Qdrant restart. With `--vectors-on-disk`, a rescore reads vectors from disk, so G2's timings must not be the first measure of that.
+- `--vectors-on-disk` (`Memory.COLD`) is the right setting for the server's Qdrant too.
+- The archive from step 2 serves the server too, so it is not paid again there.
 
 **Settings** (`config/pipeline.yaml`). Change them only with numbers in the pull request, and always save the experiment file in `docs/experiments`:
 - `arms.*`: each arm's switch, weight and `k`. Today: exact 2.0, keyword 0.25, Roman 1.0, dense 2.0 (E8).
@@ -380,9 +558,15 @@ The full library's indexes are built on the server, not on a laptop (D-28: a lap
 | `dense_unavailable` | Qdrant could not be reached when the service was built. Search runs on the exact and keyword arms, with `fusion.without_dense` | Start Qdrant (`uv run poe up`), then restart the service |
 | `arm_failed` | One arm failed for one question. The others answered, and fusion used the weights for the arms that answered | Once is noise. Often for the same arm means look at that arm's store |
 | `dense_not_prepared` | The dense arm found no prepared vector, so the question waited for its embedding | It should be rare. Often means the caller's `prepare` text and the question differ (#156) |
-| `selector_fallback` | The selector's reply was bad, refused or cut off. The pool's first 8 passages went forward | Once is noise. Often means look at the `select` role and its prompt |
+| `selector_fallback` | The selector's reply was bad, refused or cut off. The pool's first 8 passages went forward, and since 2 December the answer is partial at most | Once is noise. Often means look at the `select` role and its prompt |
 
 **Checks after a rebuild** (they read the library and call no model):
+- `uv run vedic index preflight --scope <scope>`: does the dense arm cover the scope?
+  - It checks every searched passage against the keyword builds in use, the vector archive (its model, size and keys) and the local Qdrant (the alias, the vector size and distance, every point's payload, and a sample of stored vectors).
+  - It gives counts and a few sample IDs of what is missing, extra, of the wrong scope or stale.
+  - Its state is `dense`, `partial`, `lexical_fallback` (the dense arm is on in the config, but the service would start without it) or `dense_off`. It exits 1 unless the state is `dense`.
+  - It is read only: it embeds, loads and writes nothing, and costs nothing. `--report <file>` also writes the report as JSON.
+  - It sees the local Qdrant only. A separate server is checked on that server.
 - `uv run pytest tests/integration/search -m data -k "exact or baseline_kw"`: the exact arm on the regression questions, and the unpaid baseline.
 - The nightly `exact-v0` (section 4): references must stay at 1.000 and pasted text at 0.95 or more.
 

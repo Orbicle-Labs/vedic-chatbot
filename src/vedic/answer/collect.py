@@ -9,6 +9,12 @@
 - **Read (D4):** the chosen mantras' whole commentaries, mantra by mantra in rank order, each
   record whole and in its order, until `deep.max_read_tokens`. A record that does not fit is
   left out, never cut, and the next ones are still tried.
+- **Bounded reading (6.3), behind `DeepSettings.reading`:** `rank`, the default, is the reading
+  above. `bounded` shares the same limit across the plan's parts, an equal share each, and
+  within a part across every mantra's works, a whole record of each in turn, so one part or
+  one work cannot take it all. What a part leaves unused goes to the others. The passages come
+  out in the same order as `rank` reads them. Changing the default is the lead's, on a paired
+  run.
 
 Tokens are estimated from characters, on the safe side (docs/experiments/token-ratio.md), with
 an overhead for each passage as a cited document, so the limit holds for the real call.
@@ -19,7 +25,8 @@ from __future__ import annotations
 import asyncio
 from collections import Counter, defaultdict
 from collections.abc import Callable, Mapping, Sequence
-from typing import Any
+from dataclasses import dataclass
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
 
@@ -38,6 +45,8 @@ DOCUMENT_OVERHEAD_TOKENS = 150
 
 # Topic IDs -> the mantras tagged with them, strongest tag first. Session B's theme retrieval.
 TopicMantras = Callable[[Sequence[str]], Sequence[str]]
+# 6.3: rank, today's reading and the default; bounded, shared across parts and works.
+DeepReading = Literal["rank", "bounded"]
 
 
 def no_topic_mantras(topic_ids: Sequence[str]) -> Sequence[str]:
@@ -52,6 +61,9 @@ class DeepSettings(BaseModel):
     max_mantras: int = 20
     max_read_tokens: int = 60_000
     time_limit_s: float = 40.0  # the gap round runs only while half of it is left
+    # 6.3: how the chosen mantras are read. Not in config/pipeline.yaml: a measured run sets it,
+    # and the default changes only on the lead's word.
+    reading: DeepReading = "rank"
 
     @classmethod
     def from_pipeline(cls, pipeline: Mapping[str, Any] | None = None) -> DeepSettings:
@@ -150,9 +162,140 @@ def read_whole(
     return read
 
 
-async def read_chosen(
-    library: Library, mantra_ids: Sequence[str], *, max_tokens: int
+@dataclass(frozen=True, eq=False)  # one object per record, so it is kept by identity
+class _Record:
+    mantra_id: str
+    work_id: str
+    record_id: str
+    passages: tuple[Passage, ...]
+    cost: int
+
+
+def _records(passages: Sequence[Passage]) -> dict[str, list[_Record]]:
+    """Each mantra's records, whole, in the library's order, with their token cost."""
+    grouped: dict[str, dict[str, list[Passage]]] = defaultdict(dict)
+    for passage in passages:
+        grouped[passage.mantra_id].setdefault(passage.record_id, []).append(passage)
+    return {
+        mantra: [
+            _Record(
+                mantra_id=mantra,
+                work_id=record[0].work_id,
+                record_id=record_id,
+                passages=tuple(record),
+                cost=sum(estimate_tokens(p.text) + DOCUMENT_OVERHEAD_TOKENS for p in record),
+            )
+            for record_id, record in records.items()
+        ]
+        for mantra, records in grouped.items()
+    }
+
+
+def _part_of(mantra_ids: Sequence[str], parts: Sequence[Sequence[str]]) -> dict[str, int]:
+    """Each chosen mantra's part: the one where it ranks best, the earlier part on a tie. A
+    mantra in no part (a tagged one) belongs to one more part after them."""
+    found: dict[str, int] = {}
+    for mantra in mantra_ids:
+        ranks = [
+            (part.index(mantra), number) for number, part in enumerate(parts) if mantra in part
+        ]
+        found[mantra] = min(ranks)[1] if ranks else len(parts)
+    return found
+
+
+def _groups(records: Sequence[_Record], mantra_ids: Sequence[str]) -> list[list[_Record]]:
+    """The records by (mantra, work), each group in the library's order. The groups take turns
+    in the order of the work's place on its mantra, then the mantra's rank, so the first work
+    of every mantra comes before the second work of any."""
+    grouped: dict[tuple[str, str], list[_Record]] = {}
+    place: dict[tuple[str, str], int] = {}
+    for record in records:
+        key = (record.mantra_id, record.work_id)
+        place.setdefault(key, sum(1 for m, _ in place if m == record.mantra_id))
+        grouped.setdefault(key, []).append(record)
+    return [
+        grouped[key] for key in sorted(grouped, key=lambda k: (place[k], mantra_ids.index(k[0])))
+    ]
+
+
+@dataclass
+class _Shares:
+    """The records taken, and the tokens each work and each mantra has had so far."""
+
+    taken: set[_Record]
+    by_work: Counter[str]
+    by_mantra: Counter[str]
+
+
+def _in_turn(groups: Sequence[Sequence[_Record]], budget: int, shares: _Shares) -> int:
+    """Whole records while they fit `budget`, each group giving its records in its order. The
+    turn goes to the work that has had the fewest tokens so far, then the mantra, then the
+    groups' order, so no commentator fills the limit on every mantra. A record that does not
+    fit is left out, and the next ones are still tried. Returns the tokens taken."""
+    spent = 0
+    heads = [0] * len(groups)
+    while True:
+        waiting = [i for i, group in enumerate(groups) if heads[i] < len(group)]
+        if not waiting:
+            return spent
+        turn = min(
+            waiting,
+            key=lambda i: (
+                shares.by_work[groups[i][heads[i]].work_id],
+                shares.by_mantra[groups[i][heads[i]].mantra_id],
+                i,
+            ),
+        )
+        record = groups[turn][heads[turn]]
+        heads[turn] += 1
+        if record not in shares.taken and spent + record.cost <= budget:
+            shares.taken.add(record)
+            shares.by_work[record.work_id] += record.cost
+            shares.by_mantra[record.mantra_id] += record.cost
+            spent += record.cost
+
+
+def read_bounded(
+    passages: Sequence[Passage],
+    mantra_ids: Sequence[str],
+    *,
+    max_tokens: int,
+    parts: Sequence[Sequence[str]] = (),
 ) -> list[Passage]:
-    """Read the chosen mantras from the library, off the event loop."""
+    """6.3: the chosen mantras' commentaries, whole records only, within the token limit, the
+    limit shared equally across the parts (the plan's rankings; none: one part) and within a
+    part across every mantra's works in turn. What a part leaves unused is then shared by all.
+    The passages come in `read_whole`'s order: mantra by mantra in rank order, each in the
+    library's order."""
+    records = _records(passages)
+    chosen = [m for m in dict.fromkeys(mantra_ids) if m in records]
+    part_of = _part_of(chosen, parts)
+    by_part: dict[int, list[_Record]] = defaultdict(list)
+    for mantra in chosen:
+        by_part[part_of[mantra]].extend(records[mantra])
+    shares = _Shares(taken=set(), by_work=Counter(), by_mantra=Counter())
+    if by_part:
+        share = max_tokens // len(by_part)
+        spent = sum(
+            _in_turn(_groups(by_part[part], chosen), share, shares) for part in sorted(by_part)
+        )
+        everything = [record for part in sorted(by_part) for record in by_part[part]]
+        _in_turn(_groups(everything, chosen), max_tokens - spent, shares)
+    taken = shares.taken
+    return [p for mantra in chosen for r in records[mantra] if r in taken for p in r.passages]
+
+
+async def read_chosen(
+    library: Library,
+    mantra_ids: Sequence[str],
+    *,
+    max_tokens: int,
+    reading: DeepReading = "rank",
+    parts: Sequence[Sequence[str]] = (),
+) -> list[Passage]:
+    """Read the chosen mantras from the library, off the event loop: today's reading, or the
+    bounded one (6.3) with the plan's rankings as `parts`."""
     passages = await asyncio.to_thread(library.passages_of, list(mantra_ids))
+    if reading == "bounded":
+        return read_bounded(passages, mantra_ids, max_tokens=max_tokens, parts=parts)
     return read_whole(passages, mantra_ids, max_tokens=max_tokens)

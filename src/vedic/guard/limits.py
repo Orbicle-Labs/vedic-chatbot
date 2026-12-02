@@ -10,6 +10,13 @@ addresses, not even from a memory dump of another day.
 
 The counts live in this process's memory, which is right for one API process on one server.
 More processes would need a shared store; ARCHITECTURE 12 plans one.
+
+A window is forgotten once its last question has left it, whether or not its visitor ever
+comes back: a sweep runs at most once a minute, on a question, and drops every window that
+has gone empty. Without it each visitor left three windows behind for as long as the process
+lived, and each new session one more (the audit of 2 Dec: 3,000 windows from 1,000 visitors
+who had all left). A window that still holds a question inside its minute or its day is kept
+as it is, so a sweep never gives anyone a question back.
 """
 
 from __future__ import annotations
@@ -26,6 +33,7 @@ from vedic.core.config import load_config
 
 MINUTE_S = 60
 DAY_S = 24 * 60 * 60
+SWEEP_S = MINUTE_S  # how often, at most, every window is looked at and the empty ones dropped
 
 
 @dataclass(frozen=True)
@@ -65,6 +73,8 @@ class RateLimiter:
         self._clock = clock
         self._salt = salt if salt is not None else secrets.token_bytes(16)
         self._hits: dict[str, deque[float]] = {}
+        self._spans: dict[str, int] = {}  # each window's length, for the sweep
+        self._swept = clock()
 
     def address_key(self, address: str) -> str:
         """The address as it is counted and logged: a salted hash, never the address."""
@@ -73,6 +83,7 @@ class RateLimiter:
     def check(self, address: str, session: str) -> Refusal | None:
         """Count one question, or refuse it. A refused question is not counted."""
         now = self._clock()
+        self._sweep(now)
         who = self.address_key(address)
         windows = (
             (f"a:{who}:m", MINUTE_S, self.limits.per_ip_per_minute, "limits.address_minute"),
@@ -88,8 +99,9 @@ class RateLimiter:
             hits = self._recent(key, span, now)
             if len(hits) >= cap:
                 return Refusal(message_key, max(1, int(hits[0] + span - now) + 1))
-        for key, _, _, _ in windows:
+        for key, span, _, _ in windows:
             self._hits.setdefault(key, deque()).append(now)
+            self._spans[key] = span
         return None
 
     def _recent(self, key: str, span: int, now: float) -> deque[float]:
@@ -99,9 +111,22 @@ class RateLimiter:
         while hits and hits[0] <= now - span:
             hits.popleft()
         if not hits:
-            del self._hits[key]  # an idle key leaves no trace
+            self._forget(key)  # an idle key leaves no trace
             return deque()
         return hits
+
+    def _forget(self, key: str) -> None:
+        del self._hits[key]
+        self._spans.pop(key, None)
+
+    def _sweep(self, now: float) -> None:
+        """At most once in `SWEEP_S`: drop the questions that have left their window, and every
+        window that is then empty. A visitor who never comes back is forgotten here."""
+        if now - self._swept < SWEEP_S:
+            return
+        self._swept = now
+        for key in list(self._hits):
+            self._recent(key, self._spans.get(key, DAY_S), now)
 
     def __len__(self) -> int:
         """How many windows hold a count: for tests and for a memory check."""

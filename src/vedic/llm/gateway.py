@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import time
 import uuid
-from collections.abc import AsyncIterator, Callable, Sequence
+from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -23,7 +23,7 @@ import structlog
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from vedic.core.config import get_settings
-from vedic.llm import claude, cost, gemini, ledger, recording
+from vedic.llm import claude, cost, gemini, holds, ledger, recording
 from vedic.llm.citations import Citation, Document, Segment
 from vedic.llm.config import ClaudeModel, Role, model_book
 from vedic.llm.errors import (
@@ -232,37 +232,57 @@ def _write(base: dict[str, Any], attempt: int, status: Status, **fields: Any) ->
     )
 
 
-def _cap_check(base: dict[str, Any], worst_usd: float) -> Callable[[int], None]:
-    cap = model_book().daily_cap_usd
+class CapGuard:
+    """One call's place under the daily cap, attempt by attempt (rule 4, `vedic.llm.holds`).
 
-    def check(attempt: int) -> None:
-        spent = ledger.spent_on(ledger.now_utc().date().isoformat())
-        reserved = ledger.reserved_usd()  # batches submitted and not yet fetched
-        if spent + reserved + worst_usd > cap:
-            _write(base, attempt, "cap_refused", error="SpendCapReached")
+    Before each attempt it takes a hold for the attempt's worst case, in one step with the
+    check, so two callers can never both take the last room. When the attempt's outcome is in
+    the call log the hold is released. An attempt that timed out or was cancelled may still be
+    billed, so its hold is kept and counts for the rest of the day. Pass `before_attempt` and
+    `log_failure` to `with_retries`, and call `settle` once the cost is logged."""
+
+    def __init__(self, base: dict[str, Any], worst_usd: float) -> None:
+        self._base = base
+        self._worst = worst_usd
+        self._held: dict[int, holds.Hold] = {}
+
+    def before_attempt(self, attempt: int) -> None:
+        cap = model_book().daily_cap_usd
+        role = str(self._base.get("role") or self._base.get("provider") or "")
+        taken = holds.take(f"{self._base['call_id']}:{attempt}", self._worst, cap, role=role)
+        if isinstance(taken, holds.NoRoom):
+            _write(self._base, attempt, "cap_refused", error="SpendCapReached")
             raise SpendCapReached(
-                f"today's spend ${spent:.4f}, plus ${reserved:.4f} held for batches not yet "
-                f"fetched, plus this call's worst case ${worst_usd:.4f} passes the daily cap "
-                f"of ${cap:.2f} in config/app.yaml"
+                f"today's spend ${taken.spent:.4f}, plus ${taken.held:.4f} held for calls in "
+                f"flight or of unknown charge, plus ${taken.batches:.4f} held for batches not "
+                f"yet fetched, plus this call's worst case ${self._worst:.4f} passes the daily "
+                f"cap of ${cap:.2f} in config/app.yaml"
             )
+        self._held[attempt] = taken
 
-    return check
-
-
-def _failure_logger(base: dict[str, Any]) -> Callable[[int, Failure, int], None]:
-    def log_failure(attempt: int, failure: Failure, took_ms: int) -> None:
+    def log_failure(self, attempt: int, failure: Failure, took_ms: int) -> None:
         # A request that timed out or was cancelled may still be billed: its cost is unknown.
         unknown = failure.status == "timeout" or failure.detail == "Cancelled"
         _write(
-            base,
+            self._base,
             attempt,
             failure.status,
             duration_ms=took_ms,
             error=failure.detail,
             cost_complete=not unknown,
         )
+        self.settle(attempt, unknown=failure.detail if unknown else None)
 
-    return log_failure
+    def settle(self, attempt: int, *, unknown: str | None = None) -> None:
+        """The attempt's outcome is in the call log. With `unknown`, its charge is not known
+        (the reason, a class name): the hold stays. Asked twice, the second does nothing."""
+        hold = self._held.pop(attempt, None)
+        if hold is None:
+            return
+        if unknown:
+            holds.keep(hold, unknown)
+        else:
+            holds.release(hold)
 
 
 def _claude_base(call: ClaudeCall, call_id: str) -> dict[str, Any]:
@@ -281,6 +301,23 @@ def _claude_worst(call: ClaudeCall, user: str) -> float:
     chars += sum(len(block) for doc in call.documents for block in doc.blocks)
     max_tokens = call.request["max_tokens"]
     return cost.claude_worst_case(call.model, prompt_chars=chars, max_tokens=max_tokens)
+
+
+UNFINISHED_MARGIN_TOKENS = 200  # output a stream may have made and not yet handed over
+
+
+def _claude_bound(call: ClaudeCall, user: str, written_chars: int) -> float:
+    """The most a stream that did not finish can have cost: its whole prompt, and as output the
+    characters it had streamed (a character is never less than a token for our texts) plus a
+    margin, and never more than the role's output limit. A role that thinks is counted at its
+    whole limit: thinking is billed as output and is not among the streamed text."""
+    chars = len(call.prompt.text) + len(call.shared) + len(user)
+    chars += sum(len(block) for doc in call.documents for block in doc.blocks)
+    limit = int(call.request["max_tokens"])
+    output = min(limit, written_chars + UNFINISHED_MARGIN_TOKENS)
+    if not call.role.no_thinking:
+        output = limit
+    return cost.claude_worst_case(call.model, prompt_chars=chars, max_tokens=output)
 
 
 def _citation(raw: claude.RawCitation, documents: Sequence[Document]) -> Citation:
@@ -394,18 +431,20 @@ async def _complete(
     call_id = _new_call_id()
     base = _claude_base(call, call_id)
 
+    guard: CapGuard | None = None
     if mode == "replay":
         result = claude.ClaudeResult.model_validate(recording.load(call.key))
         attempt, took_ms = 1, 0
     else:
         wait_s = claude.timeout_for(call.request["max_tokens"], timeout_s)
         client = claude.make_client(get_settings(), wait_s)
+        guard = CapGuard(base, _claude_worst(call, user))
         try:
             done = await with_retries(
                 lambda: claude.send(client, call.request),
                 classify=claude.classify,
-                before_attempt=_cap_check(base, _claude_worst(call, user)),
-                log_failure=_failure_logger(base),
+                before_attempt=guard.before_attempt,
+                log_failure=guard.log_failure,
             )
         finally:
             await client.close()
@@ -413,9 +452,13 @@ async def _complete(
         if mode == "record":
             recording.save(call.key, result.model_dump())
 
-    return _finish(
-        call, result, mode=mode, call_id=call_id, base=base, attempt=attempt, took_ms=took_ms
-    )
+    try:
+        return _finish(
+            call, result, mode=mode, call_id=call_id, base=base, attempt=attempt, took_ms=took_ms
+        )
+    finally:
+        if guard is not None:  # the cost is logged, also for a refused or cut-off reply
+            guard.settle(attempt)
 
 
 async def complete(
@@ -467,14 +510,16 @@ async def stream(
         return
 
     client = claude.make_client(get_settings(), timeout_s)
+    guard = CapGuard(base, _claude_worst(call, user))
     opened_at: int | None = None  # the attempt that opened the stream
     finished = False
+    written_chars = 0  # the text streamed so far: the bound of a stream that does not finish
     try:
         opened = await with_retries(
             lambda: claude.open_stream(client, call.request),
             classify=claude.classify,
-            before_attempt=_cap_check(base, _claude_worst(call, user)),
-            log_failure=_failure_logger(base),
+            before_attempt=guard.before_attempt,
+            log_failure=guard.log_failure,
         )
         opened_at = opened.attempt
         live = opened.value
@@ -482,6 +527,7 @@ async def stream(
         try:
             async for number, piece in claude.stream_pieces(live):
                 if isinstance(piece, str):
+                    written_chars += len(piece)
                     yield StreamEvent(kind="text", segment=number, text=piece)
                 else:
                     cited = _citation(piece, call.documents)
@@ -490,8 +536,21 @@ async def stream(
         except Exception as error:  # a failure after the first event is logged, never retried
             failure = claude.classify(error) or Failure("error", type(error).__name__)
             took = opened.duration_ms + elapsed_ms(started)
-            _write(base, opened.attempt, failure.status, duration_ms=took, error=failure.detail)
+            # A stream that broke after it opened was billed for its prompt and for what it
+            # had written. That is counted as its cost, as an upper bound and marked so, and
+            # the hold is given back: the full worst case would overstate it (session D's read
+            # of bbfb050: abandoned answers would have filled the cap).
+            _write(
+                base,
+                opened.attempt,
+                failure.status,
+                duration_ms=took,
+                error=failure.detail,
+                cost_usd=_claude_bound(call, user, written_chars),
+                cost_complete=False,
+            )
             finished = True
+            guard.settle(opened.attempt)
             if claude.classify(error) is None:
                 raise
             raise ProviderError(failure.status, failure.detail) from error
@@ -500,16 +559,35 @@ async def stream(
         finished = True
     finally:
         if opened_at is not None and not finished:  # the caller stopped reading
-            _write(base, opened_at, "error", error="StreamClosedEarly", cost_complete=False)
+            # A visitor who leaves mid-answer: the prompt and what was written so far were
+            # billed. The same bound as above is its cost, and the hold is given back.
+            _write(
+                base,
+                opened_at,
+                "error",
+                error="StreamClosedEarly",
+                cost_usd=_claude_bound(call, user, written_chars),
+                cost_complete=False,
+            )
+            guard.settle(opened_at)
         await client.close()
 
     result = claude.result_from_message(message)
     if mode == "record":
         recording.save(call.key, result.model_dump())
     took_ms = opened.duration_ms + elapsed_ms(started)
-    reply = _finish(
-        call, result, mode=mode, call_id=call_id, base=base, attempt=opened.attempt, took_ms=took_ms
-    )
+    try:
+        reply = _finish(
+            call,
+            result,
+            mode=mode,
+            call_id=call_id,
+            base=base,
+            attempt=opened.attempt,
+            took_ms=took_ms,
+        )
+    finally:
+        guard.settle(opened.attempt)  # the cost is logged, also for a refused or cut-off reply
     yield StreamEvent(kind="done", reply=reply)
 
 
@@ -548,6 +626,7 @@ async def embed(
     }
     chars = sum(len(text) for text in items)
 
+    guard: CapGuard | None = None
     if mode == "replay":
         result = gemini.EmbedResult.model_validate(recording.load(key))
         attempt, took_ms = 1, 0
@@ -559,12 +638,13 @@ async def embed(
             )
         worst = cost.embedding_worst_case(model, chars=chars)
         client = gemini.make_client(get_settings(), timeout_s)
+        guard = CapGuard(base, worst)
         try:
             done = await with_retries(
                 lambda: gemini.send(client, model.id, items, dim),
                 classify=gemini.classify,
-                before_attempt=_cap_check(base, worst),
-                log_failure=_failure_logger(base),
+                before_attempt=guard.before_attempt,
+                log_failure=guard.log_failure,
                 # Many texts in one call is a bulk job, which waits out a per-minute quota. A
                 # visitor's question (one to three forms) keeps the short tries.
                 patience=BULK if len(items) > BULK_TEXTS else None,
@@ -591,6 +671,8 @@ async def embed(
             duration_ms=took_ms,
             error=None if shape_ok else "WrongShape",
         )
+    if guard is not None:
+        guard.settle(attempt)  # the cost is logged
     if not shape_ok:
         sizes = sorted({len(v) for v in result.vectors})
         raise GatewayError(

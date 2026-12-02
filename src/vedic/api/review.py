@@ -76,6 +76,43 @@ def _refuse(status: int, key: str) -> JSONResponse:
     return JSONResponse(status_code=status, content={"message_key": f"admin.{key}"})
 
 
+# Why an answer cannot be approved, because it cannot be served whole (audit 2.1): session C's
+# `unservable` codes, and `unreadable` for a stored row that could not be read. The review
+# screen names each by its code. Anything else goes out as `unknown`, so no free text reaches
+# the page; the log keeps the whole reason.
+UNSERVABLE_REASONS = frozenset(
+    {
+        "decision_unknown",
+        "no_sentence",
+        "parts_mismatch",
+        "part_unknown",
+        "sentence_uncited",
+        "citation_unnumbered",
+        "unreadable",
+    }
+)
+
+
+def unservable_reason(why: str) -> str:
+    """The code the page is told: `unreadable:KeyError` is `unreadable`, an unknown value is
+    `unknown`."""
+    code = why.split(":", 1)[0].strip()
+    return code if code in UNSERVABLE_REASONS else "unknown"
+
+
+def _refused(error: approved.ReviewError) -> JSONResponse:
+    """A store's refusal as its message key: not_found is 404, the others 409. An answer that
+    cannot be served whole has its own key and its reason's code, so the screen can say why
+    (session X's point, audit 2.1); reloading would not help it."""
+    key: str = error.key
+    if key == "unservable":
+        return JSONResponse(
+            status_code=409,
+            content={"message_key": "admin.unservable", "reason": unservable_reason(error.why)},
+        )
+    return _refuse(404 if key == "not_found" else 409, key)
+
+
 def _reviewer(request: Request) -> str | JSONResponse:
     """The reviewer's label, or the refusal to send."""
     attempts: FailedAttempts = request.app.state.admin_attempts
@@ -103,7 +140,7 @@ async def _call(fn: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
         return await asyncio.to_thread(fn, *args, **kwargs)
     except approved.ReviewError as error:
         log.info("review_refused", key=error.key, why=error.why)
-        return _refuse(404 if error.key == "not_found" else 409, error.key)
+        return _refused(error)
     except Exception as error:  # the database is down: say so, log only the class
         log.error("review_store_down", error=type(error).__name__)
         return _refuse(503, "store_down")

@@ -1,9 +1,13 @@
 """Operating modes (task D2.4, ARCHITECTURE 11 and 13), read on every request.
 
     normal         the full pipeline
-    approved_only  no Claude call: committee-approved answers, else a fixed reply
-    passages_only  no Claude call: the matching passages as they are stored
+    approved_only  committee-approved answers, or a list by code (the lead's decision of 2 Dec),
+                   else a fixed reply. Its only paid calls are the approved match's embedding
+                   and Haiku check, and none past the daily cap
+    passages_only  no Claude call: the matching passages as they are stored, or a list by code
     off            the API refuses every question
+
+tests/unit/answer/test_mode_table.py holds the whole table of what each mode gives (audit 2.2).
 
 The mode lives in the table ops.flags, under the key `mode` (migration 0001). `vedic ops mode`
 shows and sets it. Each set also writes ../vedic-local/work/ops/flags.json, a mirror read only
@@ -130,9 +134,13 @@ def effective_mode(stored: Mode, spent_today: float, daily_cap: float) -> Mode:
 
 
 def _spent_today() -> float:
-    from vedic.llm import ledger  # the gateway's call log
+    """Everything the gateway's cap counts for today: the spend in the call log, the holds for
+    calls in flight or of unknown charge, and the batches not yet fetched. Before 2 Dec only
+    the call log counted here, so with a large batch held the mode stayed normal while the
+    gateway refused every paid call, and a visitor got an error instead of the limited reply."""
+    from vedic.llm import holds  # the gateway's count under the daily cap
 
-    return ledger.spent_on(datetime.now(UTC).date().isoformat())
+    return holds.committed_on(datetime.now(UTC).date().isoformat())
 
 
 def _daily_cap() -> float:
@@ -156,15 +164,16 @@ class ModeReader:
         self._stored, self._spent, self._cap, self._clock = stored, spent, cap, clock
         self._at: float | None = None
         self._mode: Mode = "normal"
-        # True when the daily cap, not a person, brought approved_only (D-62): the pipeline then
-        # serves only an exact approved match, with no paid call (`may_pay=False`).
+        # True when the mode is approved_only and the day's spend has reached the cap, whether
+        # the cap brought the mode or a person set it (D-62, audit 2.2): the pipeline then serves
+        # only an exact approved match, with no paid call (`may_pay=False`).
         self.capped = False
 
     def __call__(self) -> Mode:
         now = self._clock()
         if self._at is None or now - self._at >= CACHE_S:
-            stored = self._stored()
-            self._mode = effective_mode(stored, self._spent(), self._cap())
-            self.capped = stored == "normal" and self._mode == SAFE
+            stored, spent, cap = self._stored(), self._spent(), self._cap()
+            self._mode = effective_mode(stored, spent, cap)
+            self.capped = self._mode == SAFE and spent >= cap
             self._at = now
         return self._mode

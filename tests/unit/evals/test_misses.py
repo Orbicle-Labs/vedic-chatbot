@@ -70,6 +70,74 @@ def test_each_miss_is_given_the_first_stage_on_its_path_that_failed() -> None:
         assert stage in misses.STAGES
 
 
+def test_the_stages_the_audit_named_are_told_apart() -> None:
+    """The audit of 2 Dec, 3.5: routing, a selector that failed, a selector that doubted, and
+    the checks by code each lose an answer in their own way, and were one stage or none."""
+    faithful = {"faithful": "yes", "answers": "fully", "unsupported": "none"}
+
+    def ran(qid: str, *stages: str, **fields: Any) -> runner.Trace:
+        base = trace(qid, dropped=fields.pop("dropped", None))
+        return base.model_copy(update={"stage_ms": dict.fromkeys(stages, 5), **fields})
+
+    doubted = ran("a", "understand", "search", "select", route="specific", decision="declined")
+    assert misses.stage_of("declined_wrong", hits(True, True), doubted, {}) == misses.SELECTOR_DOUBT
+    wrote = ran("b", "understand", "search", "select", "write", decision="declined")
+    assert misses.stage_of("declined_wrong", hits(True, True), wrote, {}) == "decline rule"
+
+    failed = ran("c", "select", "write", calls_ended={"select.Truncated": 1})
+    assert misses.stage_of("wrong", hits(True, False), failed, faithful) == misses.SELECTOR_FAILED
+    chose = ran("d", "select", "write")
+    assert misses.stage_of("wrong", hits(True, False), chose, faithful) == "selector"
+
+    by_code = ran("e", "select", "write", dropped={"attribution": 2, "unknown_mantra": 1})
+    assert misses.stage_of("partly_right", hits(True, True), by_code, faithful) == "code checks"
+    assert misses.stage_of("declined_wrong", hits(True, True), by_code, {}) == "code checks"
+    both = ran("f", "select", "write", dropped={"attribution": 1, "support": 1})
+    assert misses.stage_of("partly_right", hits(True, True), both, faithful) == "support check"
+
+    theme = ran("g", "plan", "search", route="theme")
+    said = misses.Review(qid="g", route="specific", by="reader-1")
+    assert misses.stage_of("wrong", hits(False, False), theme, {}, None, said) == misses.ROUTING
+    agrees = misses.Review(qid="g", route="theme", by="reader-1")
+    assert misses.stage_of("wrong", hits(False, False), theme, {}, None, agrees) == "deep path"
+    for stage in (misses.ROUTING, misses.SELECTOR_DOUBT, misses.SELECTOR_FAILED, "code checks"):
+        assert stage in misses.STAGES
+
+
+def test_a_record_a_person_accepted_counts_as_the_expected_one(tmp_path: Any) -> None:
+    """A scholar may find that another passage truly answers the question. The miss is then
+    no search or selector miss, and the next stage on the path is asked."""
+    path = tmp_path / "reviews.jsonl"
+    path.write_text(
+        '{"qid": "q1", "record_ids": ["OtherWork|rig/1/2/3|1"], "by": "reader-1"}\n'
+        '{"qid": "q2", "record_ids": ["OtherWork|rig/9/9/9|1"], "by": "reader-1"}\n'
+        '{"qid": "q2", "record_ids": ["OtherWork|rig/9/9/8|1"], "by": "reader-2"}\n',
+        encoding="utf-8",
+    )
+    reviews = misses.load_reviews(path)
+    assert reviews["q2"].by == "reader-2"  # a later line replaces an earlier one
+    missed = hits(False, False)
+    pool = ["Expected|rig/1/1/1|1", "OtherWork|rig/1/2/3|1"]
+    in_pool = misses.with_accepted(missed, reviews["q1"], pool, [])
+    assert (in_pool["record_in_pool"], in_pool["record_in_selected"]) == (True, False)
+    selected = misses.with_accepted(missed, reviews["q1"], pool, ["OtherWork|rig/1/2/3|1"])
+    assert (selected["record_in_pool"], selected["record_in_selected"]) == (True, True)
+    assert misses.with_accepted(missed, reviews["q2"], pool, pool) == missed  # not accepted
+    assert misses.with_accepted(missed, None, pool, pool) == missed
+
+    marked = {"q1": {"label": "wrong", "marks": {"faithful": "no"}}}
+    traces = {"q1": trace("q1")}
+    before = misses.label_misses(marked, traces, {"q1": missed})
+    after = misses.label_misses(marked, traces, {"q1": selected}, None, reviews)
+    assert before["items"][0]["stage"] == "search" and before["items"][0]["review"] is None
+    assert after["items"][0]["stage"] == "writer (unfaithful, passed the support check)"
+    assert after["items"][0]["review"] == {
+        "by": "reader-1",
+        "route": None,
+        "accepted_records": 1,
+    }
+
+
 def test_the_list_counts_stages_and_leaves_the_fully_right_out() -> None:
     marked = {
         "q1": {"label": "fully_right", "marks": {}},

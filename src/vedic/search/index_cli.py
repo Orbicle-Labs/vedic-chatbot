@@ -5,6 +5,8 @@
                                                load Qdrant from the vector archive only
     vedic index card-keywords --scope mini|full
                                                build the `kw_card` index from A's cards
+    vedic index preflight --scope mini|full    check, read only, that the dense arm covers
+                                               the scope, or name the lexical fallback (4.4)
 
 Both read session A's searched passages (`vedic.db.lib_read.searched_passages`). A load never
 embeds: a passage without an archived vector stops it before anything is written, and
@@ -15,26 +17,29 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Iterator
+from pathlib import Path
 from typing import Annotated, cast
 
 import typer
-from qdrant_client import AsyncQdrantClient
+from qdrant_client import AsyncQdrantClient, QdrantClient
 from qdrant_client import models as qm
 
-from vedic.core.config import get_settings
+from vedic.core.config import get_settings, load_config
 from vedic.db import lib_read
 from vedic.db.lib_read import Scope
-from vedic.knowledge.for_search import cards_for_search, sets_for_search
+from vedic.knowledge.for_search import cards_for_search, searched_passages, sets_for_search
 from vedic.llm.config import model_book
+from vedic.search import preflight as dense_preflight
 from vedic.search.build import dense_alias, indexes_root, vectors_root
 from vedic.search.keyword import PassageRow as KeywordRow
 from vedic.search.keyword import build_indexes
 from vedic.search.qdrant import (
+    KEEP_BUILDS,
     DensePassage,
     DensePoint,
-    MissingVectors,
     load_collection,
     load_structs,
+    missing_vectors,
     pipeline_dim,
     points_from_archive,
 )
@@ -44,8 +49,9 @@ from vedic.search.sets_cards import (
     SearchUnit,
     card_rows,
     card_units,
+    iter_unit_points,
+    missing_units,
     question_units,
-    unit_points,
 )
 from vedic.search.translations import copy_point_id, read_copies
 from vedic.search.vectors import VectorArchive
@@ -97,17 +103,34 @@ def load(
         str, typer.Option("--collection", help="passages, translations, questions or cards")
     ] = "passages",
     scope: ScopeOption = "mini",
+    vectors_on_disk: Annotated[
+        bool,
+        typer.Option(
+            "--vectors-on-disk",
+            help="Keep the original vectors on disk, read on use; the INT8 copy stays in RAM. "
+            "The same results, less RAM, a rescore may read from disk.",
+        ),
+    ] = False,
+    keep: Annotated[
+        int,
+        typer.Option(
+            "--keep", min=1, help="How many builds of the collection to keep, the new one too."
+        ),
+    ] = KEEP_BUILDS,
 ) -> None:
     """Load a Qdrant collection from the vector archive. Never embeds and never pays.
 
     `passages`: the searched passages. `translations`: their search-only copies (B2.6).
-    `questions` and `cards`: session A's checked sets and study cards (B2.1, B2.2)."""
+    `questions` and `cards`: session A's checked sets and study cards (B2.1, B2.2).
+
+    Every vector is checked in the archive before Qdrant is touched; then the points are
+    streamed in, a batch at a time, never held all at once (4.4)."""
     chosen = _scope(scope)
     if collection not in COLLECTIONS:
         typer.echo(f"Unknown collection {collection!r}. One of: {', '.join(COLLECTIONS)}.")
         raise typer.Exit(2)
     if collection in (QUESTIONS, CARDS):
-        _load_units(collection, chosen)
+        _load_units(collection, chosen, on_disk=vectors_on_disk, keep=keep)
         return
     if collection == "translations":
         passages = read_copies(chosen)
@@ -122,28 +145,32 @@ def load(
         raise typer.Exit(1)
     model_id = model_book().embedding.id
     archive = VectorArchive(vectors_root(model_id), model_id=model_id)
-    try:
-        points = list(points_from_archive(passages, archive, model_id=model_id, dim=pipeline_dim()))
-        if collection == "translations":  # two copies of one passage need two point IDs
-            points = [
-                DensePoint(p.passage, p.vector, copy_point_id(p.passage.passage_id, p.passage.lang))
-                for p in points
-            ]
-    except MissingVectors as missing:
+    missing = missing_vectors(passages, archive, model_id=model_id)
+    if missing:  # before Qdrant is touched: a streamed load would leave a half-built collection
         typer.echo(
-            f"{len(missing.passage_ids)} of {len(passages)} passages have no archived vector. "
+            f"{len(missing)} of {len(passages)} passages have no archived vector. "
             "Embed them first with vedic embed. Nothing was loaded."
         )
-        raise typer.Exit(1) from None
+        raise typer.Exit(1)
+    points: Iterator[DensePoint] = points_from_archive(
+        passages, archive, model_id=model_id, dim=pipeline_dim()
+    )
+    if collection == "translations":  # two copies of one passage need two point IDs
+        points = (
+            DensePoint(p.passage, p.vector, copy_point_id(p.passage.passage_id, p.passage.lang))
+            for p in points
+        )
     alias = dense_alias(chosen, collection)
-    name = asyncio.run(_load(alias, points))
-    typer.echo(f"Loaded {len(points)} passages into {name}. The alias {alias} points to it.")
+    name = asyncio.run(_load(alias, points, on_disk=vectors_on_disk, keep=keep))
+    typer.echo(f"Loaded {len(passages)} passages into {name}. The alias {alias} points to it.")
 
 
-async def _load(alias: str, points: list[DensePoint]) -> str:
+async def _load(alias: str, points: Iterator[DensePoint], *, on_disk: bool, keep: int) -> str:
     client = AsyncQdrantClient(url=get_settings().qdrant_url)
     try:
-        return await load_collection(client, alias, points, pipeline_dim())
+        return await load_collection(
+            client, alias, points, pipeline_dim(), on_disk=on_disk, keep=keep
+        )
     finally:
         await client.close()
 
@@ -159,32 +186,97 @@ def _read_units(collection: str, scope: Scope) -> list[SearchUnit]:
         raise typer.Exit(1) from None
 
 
-def _load_units(collection: str, scope: Scope) -> None:
+def _load_units(collection: str, scope: Scope, *, on_disk: bool, keep: int) -> None:
     units = _read_units(collection, scope)
     if not units:
         typer.echo(f"No {collection} in scope {scope}. Nothing was loaded.")
         raise typer.Exit(1)
     model_id = model_book().embedding.id
     archive = VectorArchive(vectors_root(model_id), model_id=model_id)
-    try:
-        points = unit_points(units, archive, model_id=model_id, dim=pipeline_dim())
-    except MissingVectors as missing:
+    missing = missing_units(units, archive, model_id=model_id)
+    if missing:  # before Qdrant is touched, as for the passages
         typer.echo(
-            f"{len(missing.passage_ids)} of {len(units)} {collection} texts have no archived "
+            f"{len(missing)} of {len(units)} {collection} texts have no archived "
             "vector. Embed them first (the embed group, which pays). Nothing was loaded."
         )
-        raise typer.Exit(1) from None
+        raise typer.Exit(1)
+    points = iter_unit_points(units, archive, model_id=model_id, dim=pipeline_dim())
     alias = dense_alias(scope, collection)
-    name = asyncio.run(_load_points(alias, points))
-    typer.echo(f"Loaded {len(points)} {collection} texts into {name}. Alias {alias} points to it.")
+    name = asyncio.run(_load_points(alias, points, on_disk=on_disk, keep=keep))
+    typer.echo(f"Loaded {len(units)} {collection} texts into {name}. Alias {alias} points to it.")
 
 
-async def _load_points(alias: str, points: list[qm.PointStruct]) -> str:
+async def _load_points(
+    alias: str, points: Iterator[qm.PointStruct], *, on_disk: bool, keep: int
+) -> str:
     client = AsyncQdrantClient(url=get_settings().qdrant_url)
     try:
-        return await load_structs(client, alias, points, pipeline_dim())
+        return await load_structs(client, alias, points, pipeline_dim(), on_disk=on_disk, keep=keep)
     finally:
         await client.close()
+
+
+@app.command("preflight")
+def preflight(
+    scope: ScopeOption = "full",
+    sample: Annotated[
+        int, typer.Option("--sample", min=0, help="Stored vectors compared with the archive.")
+    ] = 50,
+    report: Annotated[
+        str | None, typer.Option("--report", help="Also write the report as JSON to this file.")
+    ] = None,
+) -> None:
+    """Check, read only, that the dense arm covers the scope's searched passages: the keyword
+    indexes, the vector archive and the local Qdrant collection. Names the lexical fallback.
+    Embeds nothing and costs nothing. Exits 1 unless the state is `dense`."""
+    chosen = _scope(scope)
+    expected = [
+        DensePassage(row.passage_id, row.mantra_id, row.work_id, row.lang, row.veda, row.text)
+        for batch in lib_read.searched_passages(chosen)
+        for row in batch
+    ]
+    own = {p.passage_id for p in expected}
+    other = frozenset() if chosen == "full" else frozenset(set(searched_passages("full")) - own)
+    model_id = model_book().embedding.id
+    root = vectors_root(model_id)
+    archive: VectorArchive | None = None
+    error = None
+    if not root.is_dir():  # a VectorArchive would make the folder; a preflight writes nothing
+        error = f"no folder {root}"
+    else:
+        try:
+            archive = VectorArchive(root, model_id=model_id)
+        except ValueError as wrong:  # a shard of another model or size
+            error = str(wrong)
+    alias = dense_alias(chosen)
+    client = QdrantClient(url=get_settings().qdrant_url, timeout=30)
+    try:
+        snapshot = dense_preflight.read_qdrant(
+            client, alias, dense_preflight.sample_ids(expected, sample)
+        )
+    finally:
+        client.close()
+    result = dense_preflight.assess(
+        scope=chosen,
+        expected=expected,
+        other_scope=other,
+        builds=dense_preflight.read_keyword_builds(indexes_root(chosen)),
+        archive=archive,
+        archive_error=error,
+        snapshot=snapshot,
+        model_id=model_id,
+        dim=pipeline_dim(),
+        dense_enabled=bool(load_config("pipeline")["arms"]["dense_passage"]["enabled"]),
+    )
+    for line in dense_preflight.summary(result):
+        typer.echo(line)
+    if report:
+        path = Path(report)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(result.model_dump_json(indent=2) + "\n", encoding="utf-8")
+        typer.echo(f"Report: {path}")
+    if result.state != "dense":
+        raise typer.Exit(1)
 
 
 @app.command("card-keywords")

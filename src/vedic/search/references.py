@@ -166,6 +166,14 @@ class _Numbers:
     positional: bool  # numbers in a row, as opposed to numbers with labels
 
 
+def veda_names(text: str) -> list[tuple[Veda, int, int]]:
+    """Each Veda named in the text, with or without numbers after it, in the order typed: the
+    Veda and the span of its name. The text is read as `parse_references` reads it: in NFC,
+    with Devanagari digits as ASCII ones, so ऋ० is read as ऋ0. The spans hold for the NFC text."""
+    scan = unicodedata.normalize("NFC", text).translate(_DIGITS)  # same length
+    return [(cast(Veda, name.lastgroup), name.start(), name.end()) for name in _NAME.finditer(scan)]
+
+
 def parse_references(text: str) -> list[ParsedReference]:
     """Return every reference in the text, in order, each once."""
     prepared = unicodedata.normalize("NFC", text)

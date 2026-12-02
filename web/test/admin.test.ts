@@ -3,8 +3,8 @@ import type { AddressInfo } from 'node:net';
 import { after, before, test } from 'node:test';
 
 import { approveItem, getItem, getNumbers, listItems, retireItem } from '../src/admin/api.ts';
-import { actionsFor, canSubmit, itemToView, numberedPassages, stepDay, summarise } from '../src/admin/review.ts';
-import { adminKeys, at, code, stageName } from '../src/admin/texts.ts';
+import { actionsFor, canSubmit, itemToView, notServed, numberedPassages, stepDay, summarise } from '../src/admin/review.ts';
+import { adminKeys, at, code, refusalText, stageName, unservableName } from '../src/admin/texts.ts';
 import { markers } from '../src/stream/answer.ts';
 import { KEY_NETWORK } from '../src/stream/events.ts';
 import { FAKE_ADMIN_TOKEN, fakeNumbers } from '../fake/admin.ts';
@@ -253,6 +253,84 @@ test('the chart’s keys: the arrows move one day, Home and End jump, any other 
   assert.equal(stepDay(5, 'End', 14), 13);
   assert.equal(stepDay(5, 'Tab', 14), null, 'Tab still leaves the chart');
   assert.equal(stepDay(null, 'ArrowLeft', 0), null);
+});
+
+// Audit 2.1: why an approved answer is not served, and the refusal to approve one.
+const UNSERVABLE = [
+  'decision_unknown',
+  'no_sentence',
+  'parts_mismatch',
+  'part_unknown',
+  'sentence_uncited',
+  'citation_unnumbered',
+  'unreadable',
+  'unknown',
+];
+
+test('every reason an approved answer is not served has a name in English and Hindi; an unknown one shows as it came', () => {
+  for (const reason of UNSERVABLE) {
+    assert.notEqual(unservableName(reason, 'en'), reason, reason);
+    assert.notEqual(unservableName(reason, 'hi'), reason, reason);
+  }
+  assert.equal(unservableName('citation_unnumbered'), 'a citation has no reference number');
+  assert.equal(unservableName('unreadable:KeyError'), 'the stored answer cannot be read (KeyError)', 'the class as it came');
+  assert.equal(unservableName('unreadable:KeyError', 'hi'), 'सहेजा गया उत्तर पढ़ा नहीं जा सकता (KeyError)');
+  assert.equal(unservableName('an_invented_new_code', 'hi'), 'an_invented_new_code');
+});
+
+test('only an item with a reason is marked as not served', () => {
+  assert.equal(notServed({ unservable: 'part_unknown' }), 'part_unknown');
+  assert.equal(notServed({ unservable: null }), null);
+  assert.equal(notServed({ unservable: '' }), null);
+  assert.equal(notServed({}), null, 'an API without the field marks nothing');
+});
+
+test('a refused approval of an answer that cannot be served names its reason code, and never free text', async () => {
+  // D's 6a02e4c: 409 with {"message_key": "admin.unservable", "reason": <code>}.
+  const reply =
+    (status: number, body: unknown): typeof fetch =>
+    async () =>
+      new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+  const refused = await approveItem(token, 'draft-invented-lamp', '', {
+    base,
+    fetchFn: reply(409, { message_key: 'admin.unservable', reason: 'citation_unnumbered' }),
+  });
+  assert.deepEqual(refused, { ok: false, key: 'admin.unservable', status: 409, reason: 'citation_unnumbered' });
+  const prose = await approveItem(token, 'draft-invented-lamp', '', {
+    base,
+    fetchFn: reply(409, { message_key: 'admin.unservable', reason: 'An invented sentence, not a code.' }),
+  });
+  assert.deepEqual(prose, { ok: false, key: 'admin.unservable', status: 409 }, 'free text is dropped');
+  const wrong = await approveItem(token, 'draft-invented-lamp', '', {
+    base,
+    fetchFn: reply(409, { message_key: 'admin.wrong_status' }),
+  });
+  assert.deepEqual(wrong, { ok: false, key: 'admin.wrong_status', status: 409 }, 'as before');
+});
+
+test('the refusal reads with its reason by name, in English and Hindi, and other refusals as before', () => {
+  assert.equal(
+    refusalText('admin.unservable', 'citation_unnumbered'),
+    'This answer cannot be approved: it could not be served to visitors as it is shown here (a citation has no reference number).',
+  );
+  assert.match(refusalText('admin.unservable', 'sentence_uncited', 'hi'), /\(एक वाक्य किसी स्रोत का हवाला नहीं देता\)।$/);
+  assert.match(refusalText('admin.unservable', undefined), /\(the cause is not known\)\.$/, 'no reason sent');
+  assert.match(refusalText('admin.unservable', 'an_invented_new_code'), /\(an_invented_new_code\)\.$/);
+  for (const reason of UNSERVABLE) {
+    assert.doesNotMatch(refusalText('admin.unservable', reason, 'hi'), /\{why\}|[A-Za-z]/, reason);
+  }
+  assert.equal(refusalText('admin.wrong_status', undefined), at('admin.wrong_status'));
+  assert.equal(refusalText('admin.not_found', undefined, 'hi'), at('admin.not_found', {}, 'hi'));
+});
+
+test('a partial answer under review keeps its notice; an answer with none has none', async () => {
+  const result = await getItem(token, 'draft-invented-deep', { base });
+  assert.ok(result.ok);
+  assert.equal(itemToView(result.data).fixedText, null);
+  const notice = 'An invented partial notice.';
+  assert.equal(itemToView({ ...result.data, decision: 'partial', fixed_text: notice }).fixedText, notice);
+  const { fixed_text: _none, ...withoutField } = result.data;
+  assert.equal(itemToView(withoutField).fixedText, null, 'an API without the field');
 });
 
 test('the sums of the page of numbers', () => {

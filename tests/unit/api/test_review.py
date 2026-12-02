@@ -11,11 +11,44 @@ from fastapi.testclient import TestClient
 from vedic.api import review
 from vedic.api.app import app
 from vedic.guard.admin import FAILURES_PER_WINDOW, FailedAttempts
+from vedic.ops import approved
 from vedic.ops.approved import ReviewError
 
 TOKEN = "invented-admin-token"
 AUTH = {"Authorization": f"Bearer {TOKEN}"}
 ITEM = {"id": "a1", "kind": "draft", "status": "draft", "question": "An invented question?"}
+
+# An invented draft in the shown shape (audit 2.1), whole: one cited, numbered sentence.
+CITED = {
+    "text": "An invented lamp is lit at dawn.",
+    "citations": [{"passage_id": "p1", "cited_text": "lamp", "start_block": 0, "end_block": 1}],
+}
+WHOLE: dict[str, Any] = {
+    "sentences": [{"sentence": CITED, "works": ["w1"], "part": None}],
+    "parts": [],
+    "references": [{"mantra_id": "rig/1/1/1", "work_id": "w1", "display": "Invented Veda 1.1.1"}],
+    "related": [],
+    "reference_numbers": {"p1": 1},
+    "decision": "answered",
+    "language": "en",
+}
+
+
+def draft(answer: dict[str, Any], decision: str | None = "answered") -> dict[str, Any]:
+    return {
+        "approved_answer_id": "d1",
+        "question": "When is the invented lamp lit?",
+        "language": "en",
+        "decision": decision,
+        "status": "draft",
+        "answer": answer,
+    }
+
+
+# A draft whose one sentence cites nothing: it cannot be served whole.
+UNCITED_DRAFT = draft(
+    {**WHOLE, "sentences": [{"sentence": {"text": "No source.", "citations": []}}]}
+)
 
 
 class FakeStore:
@@ -42,6 +75,10 @@ class FakeStore:
         self._note("approve", item_id, who, note)
         if item_id == "done":
             raise ReviewError("wrong_status", "answer is approved")
+        if item_id == "uncited":  # refused as the store refuses it (vedic.ops.approved.approve)
+            _, why = approved.servable(UNCITED_DRAFT)
+            if why is not None:
+                raise ReviewError("unservable", why)
         return "new-id"
 
     def retire(self, item_id: str, who: str, reason: str) -> None:
@@ -134,6 +171,45 @@ def test_an_item_and_the_store_s_refusals_map_to_their_keys(store: FakeStore) ->
     assert down.status_code == 503 and down.json() == {"message_key": "admin.store_down"}
     nowhere = client.get("/v1/review/elsewhere", headers=AUTH)
     assert nowhere.status_code == 404 and nowhere.json() == {"message_key": "admin.not_found"}
+
+
+def test_an_answer_that_cannot_be_served_whole_is_refused_with_its_own_key_and_reason(
+    store: FakeStore,
+) -> None:
+    # Audit 2.1 (session X): before, the screen read admin.wrong_status and asked the member to
+    # reload, which cannot help. The reason is a code, never text.
+    served: Forgetful = app.state.approved_store
+    refused = client.post("/v1/review/items/uncited/approve", headers=AUTH, json={})
+    assert refused.status_code == 409
+    assert refused.json() == {"message_key": "admin.unservable", "reason": "sentence_uncited"}
+    assert served.forgotten == 0  # a refusal changes nothing that is served
+    wrong = client.post("/v1/review/items/done/approve", headers=AUTH, json={})
+    assert wrong.status_code == 409 and wrong.json() == {"message_key": "admin.wrong_status"}
+
+
+@pytest.mark.parametrize(
+    ("row", "code"),
+    [
+        (draft(WHOLE, decision=None), "decision_unknown"),
+        (draft({**WHOLE, "sentences": []}), "no_sentence"),
+        (draft({**WHOLE, "sentences": [{"sentence": CITED, "part": 2}]}), "part_unknown"),
+        (UNCITED_DRAFT, "sentence_uncited"),
+        (draft({**WHOLE, "reference_numbers": {}}), "citation_unnumbered"),
+        (draft({**WHOLE, "sentences": [{"no_sentence": True}]}), "unreadable"),
+    ],
+)
+def test_each_reason_the_store_gives_reaches_the_page_as_its_own_code(
+    row: dict[str, Any], code: str
+) -> None:
+    _, why = approved.servable(row)
+    assert why is not None and review.unservable_reason(why) == code
+
+
+def test_a_reason_the_page_does_not_know_goes_out_as_unknown_never_as_text() -> None:
+    assert review.unservable_reason("unreadable:KeyError") == "unreadable"
+    assert review.unservable_reason("answer cannot be served whole: no_sentence") == "unknown"
+    assert review.unservable_reason("an invented free text") == "unknown"
+    assert review.unservable_reason("") == "unknown"
 
 
 def test_approve_takes_an_optional_note_and_retire_a_required_reason(store: FakeStore) -> None:

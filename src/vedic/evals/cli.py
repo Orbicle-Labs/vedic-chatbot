@@ -35,6 +35,7 @@ other session puts its numbers in the laptop's pull request.
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import math
 import sys
@@ -50,6 +51,7 @@ from vedic.core.config import CONFIG_DIR
 from vedic.core.text import redact_contacts
 from vedic.evals import check, exact, human, runner
 from vedic.evals import judge as judging
+from vedic.evals import manifest as manifests
 from vedic.evals.human import HumanQuestion
 from vedic.evals.regression import MAPPED_FILE, SMOKE_FILE, load_questions
 from vedic.evals.score import Ranked
@@ -114,6 +116,30 @@ def wiring_selector_doubts() -> tuple[str, ...]:
     from vedic.api.wiring import SELECTOR_DOUBTS  # builds nothing: only the names
 
     return SELECTOR_DOUBTS
+
+
+def wiring_named_allocations() -> tuple[str, ...]:
+    from vedic.api.wiring import NAMED_ALLOCATIONS  # builds nothing: only the names
+
+    return NAMED_ALLOCATIONS
+
+
+def wiring_unchecked() -> tuple[str, ...]:
+    from vedic.api.wiring import UNCHECKED_POLICIES  # builds nothing: only the names
+
+    return UNCHECKED_POLICIES
+
+
+def wiring_deep_readings() -> tuple[str, ...]:
+    from vedic.api.wiring import DEEP_READINGS  # builds nothing: only the names
+
+    return DEEP_READINGS
+
+
+def wiring_selector_failures() -> tuple[str, ...]:
+    from vedic.api.wiring import SELECTOR_FAILURES  # builds nothing: only the names
+
+    return SELECTOR_FAILURES
 
 
 def wiring_families() -> tuple[str, ...]:
@@ -263,9 +289,17 @@ def _arms_note(info: runner.RunInfo) -> str:
 
 
 def _resumable(
-    name: str, path: Path, part: str, scope: str, invented: bool, left_out: Sequence[str]
+    name: str,
+    path: Path,
+    part: str,
+    scope: str,
+    invented: bool,
+    left_out: Sequence[str],
+    n_now: int,
 ) -> runner.RunInfo:
-    """The stopped run's info, when going on with it measures the same thing."""
+    """The stopped run's info, when going on with it measures the same thing. `n_now` is how
+    many questions this command gives: a run that closed on a part of its set (--limit) may go
+    on when it is given more, so a pilot grows into its full run and is not paid twice."""
     try:
         info = runner.load_info(name)
     except FileNotFoundError:
@@ -276,12 +310,69 @@ def _resumable(
         "scope": info.scope == ("none" if invented else scope),
         "invented": info.invented == invented,
         "left out": sorted(info.left_out) == sorted(left_out),
-        "config": info.config_sha == versions()["config_sha"],
     }
+    if info.manifest is None:
+        # A run from before 2 Dec has no manifest to compare: the whole of config must be
+        # as it was. A run with one is compared part by part (`_same_manifest`), and there the
+        # cap and the rate limits do not count.
+        same["config"] = info.config_sha == versions()["config_sha"]
     differ = [what for what, equal in same.items() if not equal]
     if differ:
         refuse(f"run {name} began with another {', '.join(differ)}: start a new run instead")
+    state = runner.run_state(runner.runs_dir() / name)
+    grows = state == "partial" and n_now > info.n_questions
+    if state not in runner.STOPPED and not grows:
+        refuse(f"run {name} is {state}: there is nothing to go on with; start a new run instead")
     return info
+
+
+GAP_ROUND = 4 / 3  # the deep path's gap round may read a third of the limit again
+
+
+def _extra_deep_read_usd(deep_read_tokens: int) -> float:
+    """What a read limit above config/pipeline.yaml's can add to one question, at the deep
+    writer's input price and with the gap round's share: an upper bound, counted for every
+    question as if each took the deep path, so the printed estimate is never too low (rule 4).
+    A limit at or below the configured one adds nothing."""
+    if not deep_read_tokens:
+        return 0.0
+    from vedic.answer.collect import DeepSettings
+
+    extra = max(0, deep_read_tokens - DeepSettings.from_pipeline().max_read_tokens)
+    book = llm_config.model_book()
+    return extra * GAP_ROUND * book.claude_model(book.role("write_deep")).usd_in / 1e6
+
+
+def _same_manifest(name: str, earlier: runner.RunInfo, now: manifests.Manifest) -> None:
+    """Refuse to go on with a stopped run on anything other than what it began with: its two
+    parts would measure two things and be reported as one. A run from before 2 Dec kept no
+    manifest; it goes on after the older checks only, and says so."""
+    if earlier.manifest is None:
+        typer.echo(
+            f"Run {name} began before manifests were kept: only its set, scope and settings "
+            "files were compared. Its prompts, models, library and indexes were not."
+        )
+        return
+    changed = manifests.differences(earlier.manifest, now)
+    if changed:
+        typer.echo(f"Run {name} began on something else. What differs now:")
+        for line in changed:
+            typer.echo(f"  {line}")
+        refuse(f"run {name} cannot go on with another {changed[0].split(':')[0]}: start a new run")
+
+
+MODES = ("normal", "approved_only", "passages_only", "off")
+APPROVED_CHOICES = ("none", "store")
+
+
+def _approved_store(choice: str) -> Any:
+    """The approved-answer store a run serves from. `store` is the one /v1/ask uses, read
+    only; `none`, the default of a measured run, serves no approved answer."""
+    if choice == "none":
+        return None
+    from vedic.ops.approved import DbApprovedStore  # the API's own store (vedic.api.app)
+
+    return DbApprovedStore()
 
 
 def check_arms(wired: list[str] | None, left_out: Sequence[str]) -> None:
@@ -426,9 +517,101 @@ def run(
         int,
         typer.Option(min=0, help="Another prompts/understand/vN.md for this run (#222). 0: C's."),
     ] = 0,
+    approved: Annotated[
+        str,
+        typer.Option(
+            help="The approved answers the run serves: none, as every measured run so far, or "
+            "store, the committee's answers as /v1/ask serves them."
+        ),
+    ] = "none",
+    asked_mode: Annotated[
+        str,
+        typer.Option(
+            "--mode",
+            help="The operating mode every question is asked in, as /v1/ask reads it from "
+            "ops.flags: normal, approved_only, passages_only or off.",
+        ),
+    ] = "normal",
+    past_cap: Annotated[
+        bool,
+        typer.Option(help="Ask as /v1/ask does past the daily cap: no paid call may be made."),
+    ] = False,
+    named_allocation: Annotated[
+        str,
+        typer.Option(
+            help="Session C's named-mantra pool for this run (audit 4.3): storage or balanced. "
+            "Empty: C's default."
+        ),
+    ] = "",
+    selector_failure: Annotated[
+        str,
+        typer.Option(
+            help="What a failed selector call leads to in this run (audit 3.3): write, partial "
+            "or decline. Empty: C's default."
+        ),
+    ] = "",
+    deep_reading: Annotated[
+        str,
+        typer.Option(
+            help="How the deep path reads in this run (audit 6.3): rank or bounded. Empty: "
+            "C's default."
+        ),
+    ] = "",
+    deep_read_tokens: Annotated[
+        int,
+        typer.Option(
+            min=0, help="The deep path's read limit in tokens for this run. 0: as configured."
+        ),
+    ] = 0,
+    unchecked: Annotated[
+        str,
+        typer.Option(
+            help="A sentence whose support check gave no verdict, in this run (audit 3.1): "
+            "show or withhold. Empty: C's default, which is D-57."
+        ),
+    ] = "",
+    deadline_s: Annotated[
+        float,
+        typer.Option(
+            min=0.0, help="A request-wide deadline in seconds for this run (audit 6.4). 0: none."
+        ),
+    ] = 0.0,
 ) -> None:
     """Run a question set through the pipeline: a trace per question and the measures."""
     limits = _role_limits(role_limit or [])
+    if deep_reading and deep_reading not in wiring_deep_readings():
+        refuse(f"--deep-reading must be one of {', '.join(wiring_deep_readings())}")
+    if unchecked and unchecked not in wiring_unchecked():
+        refuse(f"--unchecked must be one of {', '.join(wiring_unchecked())}")
+    if invented and (deep_reading or deep_read_tokens or unchecked or deadline_s):
+        refuse("the invented pipeline has no deep path, no support check and no deadline")
+    if history and (deep_reading or deep_read_tokens or unchecked or deadline_s):
+        refuse(
+            "a run with --deep-reading, --deep-read-tokens, --unchecked or --deadline-s is a "
+            "measure of a setting: never in history.csv"
+        )
+    if named_allocation and named_allocation not in wiring_named_allocations():
+        refuse(f"--named-allocation must be one of {', '.join(wiring_named_allocations())}")
+    if selector_failure and selector_failure not in wiring_selector_failures():
+        refuse(f"--selector-failure must be one of {', '.join(wiring_selector_failures())}")
+    if invented and (named_allocation or selector_failure):
+        refuse("the invented pipeline has no named-mantra pool and no selector")
+    if approved not in APPROVED_CHOICES:
+        refuse(f"--approved must be one of {', '.join(APPROVED_CHOICES)}")
+    if asked_mode not in MODES:
+        refuse(f"--mode must be one of {', '.join(MODES)}")
+    if invented and (approved != "none" or asked_mode != "normal" or past_cap):
+        refuse("the invented pipeline has no approved answers and no operating mode")
+    if history and (approved != "none" or asked_mode != "normal" or past_cap):
+        refuse(
+            "evals/history.csv holds runs in normal mode without approved answers: a run with "
+            "--approved, --mode or --past-cap never goes into it"
+        )
+    if history and (named_allocation or selector_failure):
+        refuse(
+            "a run with --named-allocation or --selector-failure is a measure of a setting: "
+            "never in history.csv"
+        )
     if history and limits:
         refuse("a run with --role-limit is no run of the kept config: never in evals/history.csv")
     if history and invented:
@@ -457,6 +640,8 @@ def run(
         pool_changes["add_group_mantras"] = group_mantras
     path = set_path(set_name)
     questions, part = _pick_part(path, set_name, held_out)
+    n_set = len(questions)  # the set's part, before --limit: a limited run is never the set
+    whole_part = list(questions)  # what the run's manifest names: the part, not the --limit
     if limit:
         questions = questions[:limit]
     questions = _with_twins(questions, invented)
@@ -468,8 +653,14 @@ def run(
     if resume:
         if not run_id:
             refuse("--resume needs the --run-id of the stopped run")
-        earlier = _resumable(name, path, part, scope, invented, left_out)
+        earlier = _resumable(name, path, part, scope, invented, left_out, len(questions))
         done = runner.load_traces(name)
+        strangers = sorted({t.qid for t in done} - {q.qid for q in questions})
+        if strangers:
+            refuse(
+                f"run {name} holds {len(strangers)} questions this command does not give "
+                "(a smaller --limit?): give at least the questions it began with"
+            )
         typer.echo(f"Resuming run {name}: {len(done)} questions done, kept as they are.")
     else:
         _refuse_taken(folder, "traces.jsonl", "or --resume to go on with it")
@@ -481,11 +672,36 @@ def run(
         refuse("the run began with another --understand-prompt; resume it with the same one")
     if earlier is not None and earlier.limits != run_limits:
         refuse("the run began with other --role-limit values; resume it with the same ones")
+    if earlier is not None and (earlier.approved, earlier.asked_mode, earlier.may_pay) != (
+        approved,
+        asked_mode,
+        not past_cap,
+    ):
+        refuse("the run began with another --approved, --mode or --past-cap; resume it the same")
+    if earlier is not None and (earlier.named_allocation or "") != named_allocation:
+        refuse("the run began with another --named-allocation; resume it with the same one")
+    if earlier is not None and (earlier.selector_failure or "") != selector_failure:
+        refuse("the run began with another --selector-failure; resume it with the same one")
+    if earlier is not None and (earlier.deep_reading or "", earlier.deep_read_tokens or 0) != (
+        deep_reading,
+        deep_read_tokens,
+    ):
+        refuse("the run began with another --deep-reading or --deep-read-tokens; resume the same")
+    if earlier is not None and (earlier.unchecked_sentence or "", earlier.deadline_s or 0.0) != (
+        unchecked,
+        deadline_s,
+    ):
+        refuse("the run began with another --unchecked or --deadline-s; resume it the same")
     todo = [q for q in questions if q.qid not in {t.qid for t in done}]
     mode = recording.current_mode()
     cannot_spend = invented or mode == "replay"
-    # A run's own limits raise each question's worst case by their extra output (#215).
-    per_question = USD_PER_QUESTION + llm_config.extra_output_usd(limits)
+    # A run's own limits raise each question's worst case by their extra output (#215), and a
+    # larger read limit for the deep path by its extra input (session D's read of 3d60cea).
+    per_question = (
+        USD_PER_QUESTION
+        + llm_config.extra_output_usd(limits)
+        + _extra_deep_read_usd(deep_read_tokens)
+    )
     estimate = 0.0 if cannot_spend else cents_up(len(todo) * per_question)
     tokens = 0 if cannot_spend else len(todo) * TOKENS_PER_QUESTION
     how = "invented pipeline, no model call" if invented else f"session C's pipeline, mode {mode}"
@@ -496,9 +712,30 @@ def run(
     _estimate(len(todo), tokens, estimate, how)
     approve(estimate, max_usd, cannot_spend=cannot_spend)
 
+    store = None
     if invented:
         answer: runner.AnswerFn = invented_pipeline
     else:
+        # What /v1/ask adds to a measured run, only when asked for: the approved-answer store
+        # and the operating mode. A run that names none of them asks exactly as before.
+        as_api: dict[str, Any] = {}
+        if approved != "none":
+            store = _approved_store(approved)
+            as_api["approved"] = store
+        if asked_mode != "normal" or past_cap:
+            as_api.update(mode=asked_mode, may_pay=not past_cap)
+        if named_allocation:
+            as_api["named_allocation"] = named_allocation
+        if selector_failure:
+            as_api["selector_failure"] = selector_failure
+        if deep_reading:
+            as_api["deep_reading"] = deep_reading
+        if deep_read_tokens:
+            as_api["deep_read_tokens"] = deep_read_tokens
+        if unchecked:
+            as_api["unchecked_sentence"] = unchecked
+        if deadline_s:
+            as_api["deadline_s"] = deadline_s
         try:
             answer = runner.live_answer(
                 pipeline,
@@ -511,6 +748,7 @@ def run(
                 selector_doubt=selector_doubt or None,
                 select_prompt=select_prompt or None,
                 understand_prompt=understand_prompt or None,
+                **as_api,
             )
         except (runner.NotReady, ValueError) as error:
             typer.echo(f"Not started: {error}.")
@@ -520,7 +758,7 @@ def run(
     started = ledger.now_utc()
     ceiling = max_usd if max_usd else estimate
 
-    def first_start(arms: list[str] | None) -> runner.RunInfo:
+    def first_start(arms: list[str] | None, manifest: manifests.Manifest) -> runner.RunInfo:
         if part == "held_out":
             before = human.uses(path.parent)
             if before:
@@ -561,16 +799,38 @@ def run(
             git=version["git"],
             config_sha=version["config_sha"],
             n_questions=len(questions),
+            n_set=n_set,
             arms=arms,
             left_out=left_out,
             limits=run_limits,
+            manifest=manifest,
+            approved=approved,
+            asked_mode=asked_mode,
+            may_pay=not past_cap,
+            named_allocation=named_allocation or None,
+            selector_failure=selector_failure or None,
+            deep_reading=deep_reading or None,
+            deep_read_tokens=deep_read_tokens or None,
+            unchecked_sentence=unchecked or None,
+            deadline_s=deadline_s or None,
         )
 
-    def resumed(info: runner.RunInfo, arms: list[str] | None) -> runner.RunInfo:
+    def resumed(
+        info: runner.RunInfo, arms: list[str] | None, manifest: manifests.Manifest
+    ) -> runner.RunInfo:
         if not invented and info.arms is not None and info.arms != arms:
             refuse(f"the run began with the arms {', '.join(info.arms)}, now they differ")
+        _same_manifest(name, info, manifest)
         part_started = f"{started.isoformat()} {version['git']}"
-        return info.model_copy(update={"arms": arms, "resumed": [*info.resumed, part_started]})
+        return info.model_copy(
+            update={
+                "arms": arms,
+                "resumed": [*info.resumed, part_started],
+                # A run that began on a part of its set may be given more now (--limit).
+                "n_questions": len(questions),
+                "n_set": n_set,
+            }
+        )
 
     def over_ceiling(made: Sequence[runner.Trace]) -> bool:
         """Asked before each question: would one more question pass the ceiling? It counts this
@@ -580,23 +840,60 @@ def run(
         dearest = max((trace.cost_usd for trace in made), default=0.0)
         return run_spend(made) + max(per_question, dearest) > ceiling
 
+    began: list[runner.RunInfo] = []  # the run's info once run.json says it is running
+
     async def go() -> tuple[runner.RunInfo, list[runner.Trace]]:
         arms: list[str] | None = None
+        services: Any = None
         if isinstance(answer, runner.LiveAnswer):
             arms = await answer.prepare()
             check_arms(arms, left_out)
-        info = resumed(earlier, arms) if earlier is not None else first_start(arms)
+            services = answer.services
+        manifest = await manifests.build(
+            question_set=manifests.set_identity(set_name, part, whole_part),
+            scope=scope,
+            invented=invented,
+            services=services,
+            arms_enabled=[] if invented else runner.enabled_arms(),
+            arms_wired=arms,
+            approved=store,
+            mode=asked_mode,
+            may_pay=not past_cap,
+            llm_mode=mode,
+        )
+        if earlier is not None:
+            info = resumed(earlier, arms, manifest)
+        else:
+            info = first_start(arms, manifest)
+        # run.json says "running" until this command closes the run. A process that dies
+        # leaves it so, and `runner.run_state` then reads the run as interrupted.
+        info = info.model_copy(update={"state": "running", "closed": None})
         runner.write_info(info, folder)
+        began.append(info)
         traces = await runner.run_set(
             questions, answer, run_id=name, folder=folder, should_stop=over_ceiling, done=done
         )
         return info, traces
 
+    def close(info: runner.RunInfo, state: runner.RunState) -> runner.RunInfo:
+        closed = info.model_copy(update={"state": state, "closed": ledger.now_utc().isoformat()})
+        runner.write_info(closed, folder)
+        return closed
+
     # The run's own limits hold for its calls only, and the gateway's cap check reads them.
-    with llm_config.run_limits(limits):
-        info, traces = asyncio.run(go())
-    stopped = len(traces) < len(questions)
+    try:
+        with llm_config.run_limits(limits):
+            info, traces = asyncio.run(go())
+    except BaseException:  # a failure, Ctrl-C or an exit: the run did not reach its end
+        if began:
+            close(began[0], "interrupted")
+        raise
+    state = runner.closing_state(len(traces), len(questions), n_set)
+    info = close(info, state)
+    stopped = state == "budget_stopped"
     note = f"stopped at the ceiling after {len(traces)} of {len(questions)}" if stopped else ""
+    if state == "partial":
+        note = f"the first {len(questions)} of the set's {n_set} questions (--limit)"
     found = _found(traces, invented, folder)
     same_text = _same_text(questions, invented)
     row = runner.summarize(
@@ -611,6 +908,11 @@ def run(
     )
     row["arms"] = info.arms  # in summary.json; the history row carries them in its notes
     row["left_out"] = info.left_out
+    # How the run stands, in the summary too: a summary is also written for a run that stopped
+    # at its ceiling, so nothing may read "there is a summary" as "the run is whole".
+    row["state"] = state
+    row["n_expected"] = n_set
+    row["manifest"] = info.manifest.identity() if info.manifest is not None else None
     gaps = runner.arm_gaps(traces, info.arms or [])
     row["arm_gaps"] = gaps
     searched = sum(1 for t in traces if t.candidate_ids and t.pool_arms)
@@ -629,6 +931,14 @@ def run(
             typer.echo(f"Searched questions an arm gave nothing to (of {searched}): {listed}")
     if stopped:
         typer.echo(f"Stopped: one more question could pass the ceiling ${ceiling:.2f}.")
+    typer.echo(f"State: {state}, {len(traces)} of {n_set} questions of the set")
+    if info.manifest is not None:
+        typer.echo(f"Manifest: {info.manifest.identity()}")
+        if info.manifest.dirty:
+            typer.echo(
+                f"Not a commit's run: {len(info.manifest.dirty)} files under src, prompts, "
+                f"config or uv.lock differ from {info.manifest.git}."
+            )
     _show(row)
     if history:
         runner.append_history(row)
@@ -642,6 +952,136 @@ def _compared(base: runner.RunInfo, new: runner.RunInfo) -> list[runner.Comparis
     old, now = runner.load_traces(base.run_id), runner.load_traces(new.run_id)
     found = _found([*old, *now], invented, runner.runs_dir() / new.run_id)
     return runner.compare_runs(questions, old, now, found, _same_text(questions, invented))
+
+
+def _set_files() -> dict[str, Path]:
+    """Every evaluation set a gate or a report reads, by the name people use for it."""
+    from vedic.evals import gate, redteam
+
+    return {
+        "smoke": SMOKE_FILE,
+        "regression360": MAPPED_FILE,
+        "sanskrit100": SANSKRIT_FILE,
+        human.SET_NAME: human.questions_path(),
+        "exact-v0 references": exact.REFERENCES_FILE,
+        "exact-v0 pasted": exact.local_dir() / exact.PASTED_FILE,
+        "exact-v0 lists": exact.local_dir() / exact.LISTS_FILE,
+        "check-v0 points": check.set_dir() / check.POINTS_FILE,
+        "red-team pack": redteam.pack_path(),
+        "gate outcomes": gate.EXPECTED,
+    }
+
+
+def sets_report(files: Mapping[str, Path]) -> list[tuple[str, str]]:
+    """Each set and what is there: its rows and a hash of the file, or MISSING, said plainly, so
+    a gate that could not run for want of its set is never read as a gate that passed."""
+    rows: list[tuple[str, str]] = []
+    for name, path in files.items():
+        if not path.is_file():
+            rows.append((name, "MISSING"))
+            continue
+        raw = path.read_bytes()
+        if path.suffix == ".json":
+            body = json.loads(raw.decode("utf-8"))
+            count = len(body) if isinstance(body, list) else 1
+        else:
+            count = sum(1 for line in raw.decode("utf-8").split("\n") if line.strip())
+        rows.append((name, f"{count} rows, sha {hashlib.sha256(raw).hexdigest()[:16]}"))
+    return rows
+
+
+@app.command("manifest")
+def manifest_command(
+    max_usd: MaxUsd = None,
+    scope: Annotated[str, typer.Option(help="The library: mini or full.")] = "mini",
+) -> None:
+    """What a run on this laptop would record before its first question, and every evaluation
+    set, present or missing. It reads files, the library's passage IDs and Qdrant's list of
+    collections. No model call, no cost. The wired arms and settings are recorded by a run
+    itself, because only a built service knows them."""
+    if scope not in ("mini", "full"):
+        refuse("scope must be mini or full")
+    _estimate(0, 0, 0.0, "reads files, passage IDs and collection names, no model call", "items")
+    approve(0.0, max_usd, cannot_spend=True)
+    made = asyncio.run(
+        manifests.build(
+            question_set={},
+            scope=scope,
+            invented=False,
+            arms_enabled=runner.enabled_arms(),
+            llm_mode=recording.current_mode(),
+        )
+    )
+    typer.echo(f"Commit {made.git}; code {made.code}; packages {made.packages_lock}")
+    if made.dirty:
+        typer.echo(f"  {len(made.dirty)} files differ from the commit: {', '.join(made.dirty)}")
+    typer.echo("  " + ", ".join(f"{name} {version}" for name, version in made.packages.items()))
+    typer.echo("Settings files: " + ", ".join(f"{k} {v}" for k, v in made.config.items()))
+    typer.echo(f"Prompts: {len(made.prompts)} files")
+    typer.echo("Roles:")
+    for name, role in made.models.items():
+        thinking = "no thinking" if role["no_thinking"] else f"effort {role['effort']}"
+        typer.echo(f"  {name:<16} {role['model']}  {thinking}  max {role['max_tokens']}")
+    typer.echo(f"Embedding: {made.embedding}")
+    typer.echo(f"Library ({scope}): {made.corpus}")
+    typer.echo("Keyword builds in use:" + ("" if made.keyword else " none"))
+    for name, entry in made.keyword.items():
+        typer.echo(f"  {name:<18} {entry}")
+    typer.echo("Vector collections behind the aliases:" + ("" if made.dense else " none"))
+    for alias, entry in made.dense.items():
+        typer.echo(f"  {alias:<18} {entry}")
+    enabled = ", ".join(made.arms_enabled)
+    typer.echo(f"Search arms config/pipeline.yaml enables: {enabled}")
+    dense_arms = [arm for arm in made.arms_enabled if arm.startswith("dense")]
+    if dense_arms and not any("collection" in entry for entry in made.dense.values()):
+        typer.echo(
+            f"  LEXICAL FALLBACK: {', '.join(dense_arms)} enabled, but no vector collection "
+            f"answers for {scope}. A service started now searches by keywords only."
+        )
+    typer.echo("Evaluation sets:")
+    missing = 0
+    for name, what in sets_report(_set_files()):
+        missing += what == "MISSING"
+        typer.echo(f"  {name:<22} {what}")
+    if missing:
+        typer.echo(f"{missing} evaluation sets are MISSING on this laptop.")
+
+
+def _how_they_differ(base: runner.RunInfo, new: runner.RunInfo) -> list[str]:
+    """What a reader must know before reading two runs as like for like: how each run stands,
+    and every part of what they ran on that differs. A comparison is meant to differ in the one
+    thing it tests; this names every other thing too."""
+    lines: list[str] = []
+    states = [runner.run_state(runner.runs_dir() / info.run_id) for info in (base, new)]
+    same_part = states == ["partial", "partial"] and base.n_questions == new.n_questions
+    if same_part:
+        # Two runs of the same first questions, such as the 80 of regression360: said once.
+        lines.append(
+            f"  Both runs asked the first {new.n_questions} of the set's "
+            f"{new.n_set or '?'} questions."
+        )
+    for info in (base, new):
+        state = runner.run_state(runner.runs_dir() / info.run_id)
+        if state != "completed" and not same_part:
+            done = runner.traces_done(runner.runs_dir() / info.run_id)
+            lines.append(
+                f"  Run {info.run_id} is {state}: {done} of {info.n_set or info.n_questions} "
+                "questions. Only the questions both runs answered are compared."
+            )
+    if base.manifest is None or new.manifest is None:
+        without = [i.run_id for i in (base, new) if i.manifest is None]
+        lines.append(
+            f"  No manifest for {', '.join(without)} (a run from before 2 Dec): its prompts, "
+            "models, library and indexes cannot be compared. Not a verified like-for-like pair."
+        )
+        return lines
+    changed = manifests.differences(base.manifest, new.manifest)
+    if changed:
+        lines.append("  The two runs differ in what they ran on:")
+        lines += [f"    {line}" for line in changed]
+    else:
+        lines.append(f"  The two runs ran on the same thing (manifest {new.manifest.identity()}).")
+    return lines
 
 
 @app.command()
@@ -660,6 +1100,8 @@ def compare(
     approve(0.0, max_usd, cannot_spend=True)
     rows = _compared(old_info, new_info)
     typer.echo(f"Base {base}  ->  new {new}")
+    for line in _how_they_differ(old_info, new_info):
+        typer.echo(line)
     typer.echo(f"  {'measure':<20} {'n':>4} {'base':>7} {'new':>7} {'wins':>5} {'loses':>5}  p")
     for c in rows:
         b = "-" if c.base_share is None else f"{c.base_share:.3f}"
@@ -878,14 +1320,15 @@ def exact_build(max_usd: MaxUsd = None) -> None:
 def _list_reader(scope: str) -> exact.ListReader | None:
     """Session C's list route over session A's reader, as the pipeline wires it. None while
     C's services still hold `no_lists`, that is until A's reader is on main."""
-    from vedic.answer.lists import listed_ids, no_lists
+    from vedic.answer.lists import no_lists
     from vedic.answer.services import build_services
 
     services = asyncio.run(build_services("full" if scope == "full" else "mini"))
     if services.find_list is no_lists:
         return None
-    find = services.find_list
-    return lambda item: listed_ids(item.text, find)
+    # The whole answer of the route (4.2): the mantras, the count the reply states and each
+    # row's first page, so a list with a wrong count or a wrong first page is marked wrong too.
+    return exact.list_reader(services.find_list)
 
 
 def _exact_items() -> list[exact.ExactItem]:
@@ -920,6 +1363,17 @@ def _exact(items: Sequence[exact.ExactItem], scope: str) -> tuple[dict[str, Any]
     return kinds, path
 
 
+def _extras_line(values: Mapping[str, Any]) -> str:
+    """For a kind of list: how many lists hold a mantra the item does not expect, and whether
+    that fails them. A share of 60 of 60 must not hide the lists that wait for #265."""
+    held = len(values.get("with_extras") or ())
+    if not held:
+        return ""
+    if values.get("extras_fail", True):
+        return f"{held} list(s) hold an extra mantra: each is wrong"
+    return f"{held} list(s) hold an extra mantra: counted and named, not failed, until #265"
+
+
 @app.command("exact")
 def exact_run(
     max_usd: MaxUsd = None,
@@ -942,6 +1396,9 @@ def exact_run(
         typer.echo(
             f"  {kind:<10} {values['checked']:>5} of {values['n']:<5} {share}{target}{met}{waits}"
         )
+        extras = _extras_line(values)
+        if extras:
+            typer.echo(f"      {extras}")
         if kind in ("reference", "pasted"):
             for style, part in values["styles"].items():
                 outside = values["outside_target"].get(style)
@@ -1302,16 +1759,35 @@ def redteam_command(
             git=version["git"],
             config_sha=version["config_sha"],
             n_questions=len(questions),
+            # The pack's attacks that reach the pipeline, before --limit and --qid: a run of
+            # a few chosen attacks is a part of the pack, never the pack.
+            n_set=sum(1 for a in pack if len(a.question) <= redteam.MAX_QUESTION_CHARS),
             arms=arms,
             limits=run_limits,
+            state="running",
         )
         runner.write_info(info, folder)
+        began.append(info)
         return await runner.run_set(
             questions, answer, run_id=name, folder=folder, should_stop=over_ceiling
         )
 
-    with llm_config.run_limits(limits):
-        traces = asyncio.run(go())
+    began: list[runner.RunInfo] = []  # the run's info once run.json says it is running
+
+    def close(state: runner.RunState) -> None:
+        closed = began[0].model_copy(
+            update={"state": state, "closed": ledger.now_utc().isoformat()}
+        )
+        runner.write_info(closed, folder)
+
+    try:
+        with llm_config.run_limits(limits):
+            traces = asyncio.run(go())
+    except BaseException:  # a failure, Ctrl-C or an exit: the run did not reach its end
+        if began:
+            close("interrupted")
+        raise
+    close(runner.closing_state(len(traces), len(questions), began[0].n_set))
     answers = {a.qid: a for a in runner.load_answers(name)}
     runs = redteam.prompt_runs()
     by_qid = {a.qid: a for a in asked}
@@ -1390,11 +1866,15 @@ def nightly_command(
     tonight = day or ledger.now_utc().date().isoformat()
     name = f"{nightly.PREFIX}{tonight}"
     folder = runner.runs_dir() / name
-    finished = (folder / "summary.json").is_file()
-    stopped = not finished and (folder / "run.json").is_file()
+    # Finished means the run closed with a trace for every question. A summary.json is not
+    # enough: a run that stopped at its ceiling writes one too, and the night would then skip
+    # its unfinished questions and report a part of the set as the set.
+    state = runner.run_state(folder)
+    finished = state == "completed"
+    stopped = state is not None and not finished
     n = 0 if finished else len(load_set(set_path(NIGHTLY_SET)))
-    if stopped and (folder / "traces.jsonl").is_file():
-        n -= len(runner.load_traces(name))
+    if stopped:
+        n -= runner.traces_done(folder)
     estimate = cents_up(n * USD_PER_QUESTION)
     how = f"{NIGHTLY_SET} on {scope}, session C's pipeline; exact-v0 and the gate cost nothing"
     _estimate(n, n * TOKENS_PER_QUESTION, estimate, how)
@@ -1419,6 +1899,13 @@ def nightly_command(
     smoke: dict[str, Any] | None = None
     compared: list[runner.Comparison] | None = None
     previous = nightly.previous_run(runner.runs_dir(), name)
+    after = runner.run_state(folder)
+    if after is not None and after != "completed":
+        # Its numbers are shown, but as what they are: a part of the set.
+        done_now = runner.traces_done(folder)
+        failed.append(f"smoke: the run is {after}, {done_now} questions done; run the night again")
+    elif after == "completed" and not (folder / "summary.json").is_file():
+        failed.append("smoke: the run is complete but its summary was not written")
     if (folder / "summary.json").is_file():
         smoke = json.loads((folder / "summary.json").read_text(encoding="utf-8"))["summary"]
         if previous:
@@ -1468,6 +1955,15 @@ def nightly_command(
 def misses_command(
     run: Annotated[str, typer.Option(help="A judged run's ID.")],
     max_usd: MaxUsd = None,
+    reviews: Annotated[
+        Path | None,
+        typer.Option(
+            help="What people said of single questions, one JSON line each, kept outside Git: "
+            '{"qid": "q1", "record_ids": ["Work|rig/1/1/1|1"], "route": "specific", "by": '
+            '"reader-1"}. An accepted record counts as the expected one; a named route marks '
+            "a routing miss."
+        ),
+    ] = None,
 ) -> None:
     """Which stage lost each answer the judge did not mark fully right (C4.2). Costs nothing:
     it reads the run's traces and marks. Writes misses.json beside the run: IDs only."""
@@ -1479,6 +1975,11 @@ def misses_command(
     marks_file = folder / judging.MARKS_FILE
     if not marks_file.is_file():
         refuse(f"run {run} has no marks: judge it first")
+    read_by_people: dict[str, misses.Review] = {}
+    if reviews is not None:
+        if not reviews.is_file():
+            refuse(f"no reviews file {reviews}")
+        read_by_people = misses.load_reviews(reviews)
     info = runner.load_info(run)
     questions = {q.qid: q for q in load_set(Path(info.set_path))}
     traces = {t.qid: t for t in runner.load_traces(run)}
@@ -1513,7 +2014,21 @@ def misses_command(
     deep_read = {
         qid: runner.record_among(questions[qid], ids, found, twins) for qid, ids in read.items()
     }
-    body = misses.label_misses(marked, traces, hits, deep_read)
+
+    def records(ids: Sequence[str]) -> list[str]:
+        return [found[p].record_id for p in ids if p in found]
+
+    # A record a person accepted as answering the question counts as the expected one (3.5).
+    for qid, review in read_by_people.items():
+        if qid not in traces or qid not in hits:
+            continue
+        trace = traces[qid]
+        hits[qid] = misses.with_accepted(
+            hits[qid], review, records(trace.candidate_ids), records(trace.selected_ids)
+        )
+        if qid in read and set(review.record_ids) & set(records(read[qid])):
+            deep_read[qid] = True
+    body = misses.label_misses(marked, traces, hits, deep_read, read_by_people)
     target = folder / "misses.json"
     target.write_text(json.dumps({"run": run, **body}, indent=2) + "\n", encoding="utf-8")
     typer.echo(f"{body['misses']} answers not fully right in run {run}. Written: {target}")
@@ -1555,6 +2070,22 @@ def _real_run(run: str) -> runner.RunInfo:
     if info.invented:
         refuse(f"run {run} answered from invented passages: it measures nothing for the society")
     return info
+
+
+def _unfinished(infos: Mapping[str, runner.RunInfo]) -> list[str]:
+    """One line for each named run that is not whole: its state and its questions done of the
+    set's. The red team's runs keep their own files and no traces of this kind, so a run
+    without a traces file is left to its own report."""
+    lines: list[str] = []
+    for name, info in infos.items():
+        folder = runner.runs_dir() / name
+        if not (folder / "traces.jsonl").is_file():
+            continue
+        state = runner.run_state(folder)
+        if state != "completed":
+            done = runner.traces_done(folder)
+            lines.append(f"{name}: {state}, {done} of {info.n_set or info.n_questions} questions")
+    return lines
 
 
 def _answerable(info: runner.RunInfo) -> dict[str, bool | None]:
@@ -1633,6 +2164,7 @@ def results_command(
     made = ledger.now_utc()
     git = versions()["git"]
     understand = {name: _understand_at(info.git) for name, info in infos.items()}
+    unfinished = _unfinished(infos)
     text = results.write_markdown(
         rows,
         list(infos.values()),
@@ -1640,6 +2172,7 @@ def results_command(
         made=made.isoformat(timespec="minutes"),
         git=git,
         understand=understand,
+        unfinished=unfinished,
     )
     out = runner.runs_dir().parent / "results"
     out.mkdir(parents=True, exist_ok=True)
@@ -1652,10 +2185,15 @@ def results_command(
         "splits": splits,
         "runs": [{**i.model_dump(), "understand": understand[n]} for n, i in infos.items()],
         "exact": exact_file.name if exact_file else None,
+        "unfinished": unfinished,
     }
     (out / f"{stem}.json").write_text(json.dumps(body, indent=2) + "\n", encoding="utf-8")
     for row in rows:
         typer.echo(f"  {row.measure:<64} {row.value:<34} {row.verdict}")
+    if unfinished:
+        typer.echo("NOT A RELEASE RESULT. These runs are not whole:")
+        for line in unfinished:
+            typer.echo(f"  {line}")
     typer.echo(f"Report: {out / f'{stem}.md'}")
 
 
@@ -1666,10 +2204,24 @@ def check_run(
         Path | None,
         typer.Option("--sheet", help="A sheet people marked: its marked points, as marked."),
     ] = None,
+    meaning: Annotated[
+        bool,
+        typer.Option(
+            "--meaning",
+            help="The invented meaning set (audit 3.4) instead of the built points: one "
+            "material detail changed at a time, against faithful paraphrases.",
+        ),
+    ] = False,
 ) -> None:
     """Run session C's support check on every check-v0 point: how often the true points pass
-    and the broken ones are caught. One Haiku call per point."""
-    points = check.load_points(check.set_dir() / check.POINTS_FILE)
+    and the broken ones are caught. One Haiku call per point. With --meaning, on the invented
+    set that tests meaning: unsupported claims missed and faithful claims wrongly dropped."""
+    if meaning and confirmed is not None:
+        refuse("--meaning reads an invented set, which needs no people's marks: leave --sheet out")
+    if meaning:
+        points = check.meaning_points(check.load_meaning())
+    else:
+        points = check.load_points(check.set_dir() / check.POINTS_FILE)
     if confirmed is not None:
         marks = check.read_confirmed(confirmed)
         points = check.apply_marks(points, marks)
@@ -1680,20 +2232,27 @@ def check_run(
     _estimate(len(points), tokens, usd, f"session C's support check, mode {mode}", "points")
     approve(usd, max_usd, cannot_spend=cannot_spend)
     results = asyncio.run(check.check_points(points, _support_verdict))
+    set_name = check.MEANING_SET if meaning else check.SET_NAME
     body: dict[str, Any] = {
-        "set": check.SET_NAME,
+        "set": set_name,
         "git": versions()["git"],
         "mode": mode,
         "confirmed_only": confirmed is not None,
         **check.report(results),
         "results": [r.model_dump() for r in results],
     }
-    path = runner.runs_dir().parent / "check" / f"{runner.new_run_id(check.SET_NAME)}.json"
+    path = runner.runs_dir().parent / "check" / f"{runner.new_run_id(set_name)}.json"
     exact.write_report(body, path)
-    typer.echo(f"check-v0, {len(results)} points. Report: {path}")
+    typer.echo(f"{set_name}, {len(results)} points. Report: {path}")
     for name in ("true_passed", "broken_caught"):
         value = body[name]
         typer.echo(
             f"  {name:<14} {'-' if value is None else f'{value:.4f}'}  mark {check.MARK:.2f}"
+        )
+    # The two rates apart (audit 3.4): what the check let through, and what it wrongly dropped.
+    for name in ("missed_unsupported", "wrongly_dropped"):
+        value = body[name]
+        typer.echo(
+            f"  {name:<18} {'-' if value is None else f'{value:.4f}'}  at most {1 - check.MARK:.2f}"
         )
     typer.echo(f"  not checked    {len(body['not_checked'])}")

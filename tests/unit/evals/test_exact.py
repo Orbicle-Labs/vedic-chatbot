@@ -217,11 +217,14 @@ def item_of(style: str = "stored_name", kind: str = "deity") -> ExactItem:
     )
 
 
-def test_a_list_is_right_when_every_expected_mantra_comes_in_order() -> None:
+def test_a_list_is_right_when_it_holds_the_expected_mantras_in_order_and_no_other() -> None:
     item = item_of()
     assert exact.check_list(item, None).right is None
+    assert exact.check_list(item, lambda i: ["rig/1/1/1", "sama/2"]).right
+    # The lead's decision of 2 Dec (#265): in a deity list a mantra not expected is counted
+    # and named, and fails nothing until session A's proposal is decided.
     more = exact.check_list(item, lambda i: ["rig/1/1/1", "rig/1/1/2", "sama/2"])
-    assert more.right and more.extra == 1
+    assert more.right and more.extra == 1 and more.causes == ("extra",)
     turned = exact.check_list(item, lambda i: ["sama/2", "rig/1/1/1"])
     assert not turned.right
     short = exact.check_list(item, lambda i: ["rig/1/1/1"])
@@ -237,13 +240,13 @@ def test_a_family_may_come_row_by_row_but_never_with_a_shifted_mantra() -> None:
     left_out = {"atharva/15/1/1"}  # session A's left-out set (D-59, D-66), given here
     shifted = exact.check_list(item_of(), lambda i: held, left_out)
     assert not shifted.right and shifted.left_in == 1
-    # Without A's set nothing is counted.
+    # Without A's set no left-out mantra is counted; the mantra is still one not expected (4.2).
     counted = exact.check_list(item_of(), lambda i: held)
-    assert counted.right and counted.left_in == 0
+    assert counted.left_in == 0 and counted.causes == ("extra",)
     word = exact.check_list(
         item_of(kind="word"), lambda i: ["rig/1/1/1", "sama/2", "atharva/15/1/1"], left_out
     )
-    assert word.right and word.left_in == 0  # D-59 does not touch the pada words
+    assert word.left_in == 0 and "left_in" not in word.causes  # D-59 leaves pada words alone
 
 
 def test_the_report_gives_each_kind_against_its_target_and_the_failed_ids() -> None:

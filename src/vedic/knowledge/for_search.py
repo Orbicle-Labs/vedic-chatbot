@@ -18,6 +18,10 @@ Only what passed A's checks comes out:
 A passage or a mantra that was sent again later, with a new prompt, model or topic list, gives
 only its newest result: the key of its last line in done.jsonl. A set or a point whose passage
 is no longer searched in the scope is left out.
+
+A card or a set of one of the 776 left-out mantras of D-66 comes out only when it was written
+without the mantra's deity, seer and metre cells (`details_left_out`, 4.5). One written before
+with them is never used, even while it is still the newest.
 """
 
 from __future__ import annotations
@@ -34,6 +38,7 @@ from vedic.core.database import get_engine
 from vedic.db import lib_tables as lib
 from vedic.knowledge import cards_run, sets_run
 from vedic.knowledge.cards import exact_points, listed_topics
+from vedic.library.shifted import is_left_out
 
 # The topic list of the cards stored before a card named its own: the pilot's 200 (#140).
 FIRST_TOPICS = "v1-draft"
@@ -104,6 +109,12 @@ def _newest_keys(root: Path, field: str) -> dict[str, str]:
     return {row[field]: row["key"] for row in _lines(root / "done.jsonl")}
 
 
+def _quarantine_kept(row: dict[str, Any], mantra_id: str) -> bool:
+    """False for a card or a set of a left-out mantra written with its deity, seer and metre
+    (D-66, 4.5): every one stored before 4.5, which has no `details_left_out`."""
+    return not is_left_out(mantra_id) or row.get("details_left_out") is True
+
+
 def sets_for_search(
     scope: str = "full", *, root: Path | None = None, passages: Mapping[str, str] | None = None
 ) -> Iterator[SetForSearch]:
@@ -116,6 +127,8 @@ def sets_for_search(
     for row in _lines(root / "sets.jsonl"):
         passage_id = row["passage_id"]
         if passage_id not in allowed or newest.get(passage_id) != row["key"]:
+            continue
+        if not _quarantine_kept(row, allowed[passage_id]):
             continue
         if row["quote_ok"] and row["terms_ok"]:
             yield SetForSearch(
@@ -141,6 +154,8 @@ def cards_for_search(
     for row in _lines(root / "cards.jsonl"):
         mantra_id = row["mantra_id"]
         if mantra_id not in mantras or newest.get(mantra_id) != row["card_id"]:
+            continue
+        if not _quarantine_kept(row, mantra_id):
             continue
         version = row.get("topics_version", FIRST_TOPICS)
         if version not in labels:

@@ -106,6 +106,29 @@ test('an approved answer carries the committee mark', () => {
   assert.match(shown('approved'), /class="approved">Approved by the review committee</);
 });
 
+test('an approved partial answer is drawn whole: mark, parts, commentators, markers, notice', () => {
+  // Audit 2.1: the stream the live path serves for an approved two-part partial answer
+  // (tests/unit/api/test_approved_path.py checks that it is exactly that stream).
+  const events = recordedStream('approved_partial');
+  const view = foldEvents(events);
+  const html = card(view);
+  assert.match(html, /class="approved">Approved by the review committee</);
+  assert.equal(count(html, 'class="part"'), 2);
+  assert.equal(count(html, 'class="sentence"'), 3);
+  assert.equal(count(html, 'class="block"'), 3, 'each commentator in a block of its own');
+  // Every marker opens its own source: the numbers the references carry, in order.
+  assert.match(html, /lamp is lit\.<button[^>]*class="marker"[^>]*>\[1\]<\/button>/);
+  assert.match(html, /as care\.<button[^>]*class="marker"[^>]*>\[2\]<\/button>/);
+  assert.match(html, /runs east\.<button[^>]*class="marker"[^>]*>\[1\]\[3\]<\/button>/);
+  assert.match(html, /<li value="3">Invented Veda 1\.2\.4 · Work A<\/li>/);
+  // The partial notice survives, below the last sentence.
+  assert.ok(html.lastIndexOf('class="sentence"') < html.indexOf('class="fixed partial"'));
+  assert.match(html, /class="fixed partial"[^>]*>This invented reply stands in for the fixed partial text\.</);
+  assert.doesNotMatch(html, />Detailed answer<\/button>/);
+  const done = events.at(-1);
+  assert.ok(done?.event === 'done' && done.data.original_decision === 'partial');
+});
+
 test('a partial answer puts its fixed line below the sentences', () => {
   const html = shown('partial');
   assert.ok(html.indexOf('class="sentence"') < html.indexOf('class="fixed partial"'));
@@ -243,6 +266,28 @@ test('the answer carries its own language, so a Hindi answer is read with a Hind
   assert.match(card({ ...view, language: null }), /<div class="body">/);
   assert.doesNotMatch(card({ ...view, language: 'not a tag' }), /lang="not a tag"/);
   assert.doesNotMatch(card({ ...view, language: 'hi' }), /<p class="approved" lang=/, 'the page’s own labels keep the page’s language');
+});
+
+test('a Roman Hindi answer is tagged hi-Latn, so it is not read as Devanagari Hindi', () => {
+  // Audit 2.4: done names the script when it is not the language's usual one.
+  const events = recordedStream('answer');
+  const last = events.at(-1);
+  if (last?.event !== 'done') throw new Error('the recorded answer ends in done');
+  const roman: StreamEvent = { event: 'done', data: { ...last.data, language: 'hi', script: 'Latn' } };
+  const view = foldEvents([...events.slice(0, -1), roman]);
+  assert.equal(view.script, 'Latn');
+  assert.match(card(view), /<div class="body" lang="hi-Latn">/);
+  assert.match(card(foldEvents(events)), /<div class="body" lang="en">/, 'no script: the language alone');
+});
+
+test('the question above a Roman Hindi answer is tagged hi-Latn too', () => {
+  // X on 7dbedf2: the question line once took the language alone, so it said hi.
+  const view = foldEvents(recordedStream('answer'));
+  const tag = (language: string | null, script: string | null): string =>
+    render.renderQuestion({ id: 1, question: 'Kya hai?', detailed: false, view: { ...view, language, script } });
+  assert.match(tag('hi', 'Latn'), /<span lang="hi-Latn">Kya hai\?<\/span>/);
+  assert.match(tag('hi', null), /<span lang="hi">Kya hai\?<\/span>/);
+  assert.match(tag(null, null), /<span>Kya hai\?<\/span>/);
 });
 
 test('the source marker is a button that says what it opens', () => {

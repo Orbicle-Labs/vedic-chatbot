@@ -17,11 +17,15 @@ from typing import Any, cast, get_args
 
 import structlog
 
+from vedic.answer.collect import DeepReading
+from vedic.answer.paths import NamedAllocation
 from vedic.answer.pipeline import (
     Attribution,
     GapRule,
     Mode,
     SelectorDoubt,
+    SelectorFailurePolicy,
+    UncheckedPolicy,
     answer_question,
 )
 from vedic.answer.services import build_services
@@ -64,6 +68,19 @@ GAP_RULES: tuple[str, ...] = get_args(GapRule)
 # Session C's selector doubt (ac14bd7): decline, or write from the passages the selector
 # kept when it doubts it can answer, partial at most.
 SELECTOR_DOUBTS: tuple[str, ...] = get_args(SelectorDoubt)
+# Session C's named-mantra pool (audit 4.3): storage, the library's order and today's default,
+# or balanced, a named commentator first and then every mantra and work in turn.
+NAMED_ALLOCATIONS: tuple[str, ...] = get_args(NamedAllocation)
+# What a selector whose call failed leads to (audit 3.3): write, today's default, sends the
+# pool's first passages to the writer as answerable; partial marks the answer partial at most;
+# decline declines with related mantras.
+SELECTOR_FAILURES: tuple[str, ...] = get_args(SelectorFailurePolicy)
+# How the deep path reads within its token limit (audit 6.3): rank, today's default, mantra by
+# mantra in rank order; bounded, the limit shared across the plan's parts and across works.
+DEEP_READINGS: tuple[str, ...] = get_args(DeepReading)
+# What happens to a sentence whose support check gave no verdict (audit 3.1): show, today's
+# rule (D-57) and the default, or withhold.
+UNCHECKED_POLICIES: tuple[str, ...] = get_args(UncheckedPolicy)
 # Session B's pool settings for a measured run: max_passages (#102), add_twins and
 # add_group_mantras (E4). Only the settings named change.
 PoolChanges = dict[str, int | bool]
@@ -91,6 +108,12 @@ async def live_pipeline(
     understand_prompt: int | None = None,
     on_services: Callable[[Any], None] | None = None,
     approved: Any = None,
+    named_allocation: str | None = None,
+    selector_failure: str | None = None,
+    deep_reading: str | None = None,
+    deep_read_tokens: int | None = None,
+    unchecked_sentence: str | None = None,
+    deadline_s: float | None = None,
 ) -> LivePipeline:
     """For measuring runs only; the API always takes the defaults. `support_check=False`, such
     as the run that gives check-v0 its points: session C's pipeline then makes no support call
@@ -128,10 +151,49 @@ async def live_pipeline(
         services = dataclasses.replace(
             services, understand_prompt=("understand", understand_prompt)
         )
-    if on_services is not None:  # a measured run records what was wired, such as the arms
-        on_services(services)
+    if named_allocation is not None:  # a measured run of the named-mantra pool (audit 4.3)
+        if named_allocation not in NAMED_ALLOCATIONS:
+            raise ValueError(f"named allocation must be one of {', '.join(NAMED_ALLOCATIONS)}")
+        services = dataclasses.replace(
+            services, named_allocation=cast(NamedAllocation, named_allocation)
+        )
+    if selector_failure is not None:  # a measured run of what a failed selector does (3.3)
+        if selector_failure not in SELECTOR_FAILURES:
+            raise ValueError(f"selector failure must be one of {', '.join(SELECTOR_FAILURES)}")
+        services = dataclasses.replace(
+            services, selector_failure=cast(SelectorFailurePolicy, selector_failure)
+        )
+    if unchecked_sentence is not None:  # a measured run of the release policy (audit 3.1)
+        if unchecked_sentence not in UNCHECKED_POLICIES:
+            raise ValueError(f"unchecked sentence must be one of {', '.join(UNCHECKED_POLICIES)}")
+        services = dataclasses.replace(
+            services, unchecked_sentence=cast(UncheckedPolicy, unchecked_sentence)
+        )
+    if deadline_s is not None:  # a measured run with a request-wide deadline (audit 6.4)
+        if deadline_s <= 0:
+            raise ValueError("the deadline must be above 0 seconds")
+        services = dataclasses.replace(services, deadline_s=float(deadline_s))
+    if deep_reading is not None or deep_read_tokens is not None:
+        # A measured run of the deep path's reading (audit 6.3): rank, today's, or bounded,
+        # and the token limit it reads within. Only the deep path's own settings change.
+        if services.deep is None:
+            raise ValueError("this service has no deep path: its reading cannot be set")
+        changes: dict[str, Any] = {}
+        if deep_reading is not None:
+            if deep_reading not in DEEP_READINGS:
+                raise ValueError(f"deep reading must be one of {', '.join(DEEP_READINGS)}")
+            changes["reading"] = deep_reading
+        if deep_read_tokens is not None:
+            if deep_read_tokens <= 0:
+                raise ValueError("the deep path's read tokens must be above 0")
+            changes["max_read_tokens"] = deep_read_tokens
+        services = dataclasses.replace(services, deep=services.deep.model_copy(update=changes))
     if pool:
         services = dataclasses.replace(services, retriever=retriever_with(services.retriever, pool))
+    # Last, so the caller sees the services exactly as every question will use them: a measured
+    # run records the arms and, in its manifest, every setting they ended up with.
+    if on_services is not None:
+        on_services(services)
 
     async def pipeline(
         question: str,

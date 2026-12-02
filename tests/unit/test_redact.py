@@ -109,6 +109,50 @@ def test_many_short_groups_without_a_leading_plus_stay_as_typed(question: str) -
     assert redact_contacts(question) == question
 
 
+@pytest.mark.parametrize(
+    "serials",
+    [
+        "10001-10010",  # a range
+        "10501 10502",  # two in a row
+        "10001 10002 10003",  # three
+        "10100 10200 10300 10400",  # four, the most one match holds
+        "10552-10552",  # one serial twice
+        "१०००१-१००१०",  # Devanagari digits
+        "१०५०१ १०५०२",
+    ],
+)
+@pytest.mark.parametrize(
+    "frame",
+    ["Rigveda serials {} ka arth", "ऋग्वेद क्रमांक {} का अर्थ", "{}"],
+)
+def test_a_run_of_five_digit_rigveda_serial_numbers_stays_whole(serials: str, frame: str) -> None:
+    """Until 2 Dec such a run became [phone] (#229, X's probe): ten digits with a group of
+    five. Only the Rigveda's last serial numbers have five digits, and they all begin with 10."""
+    assert redact_contacts(frame.format(serials)) == frame.format(serials)
+
+
+@pytest.mark.parametrize(
+    "phone",
+    [
+        "98765-43210",  # a mobile in two halves: not serial numbers
+        "10010-10001",  # falling: no range of serials runs backwards
+        "10001 98765",  # only the first half is a serial number
+        "98765 10001",
+        "10001-11000",  # the second is past any five-digit serial
+        "11000 11001",
+        "+10001 10010",  # a plus is a phone, whatever follows
+        "+91 10001 10002",
+        "010001 10002",  # a leading 0 makes the first group six digits
+        "100011 10002",
+        "९८७६५-४३२१०",  # Devanagari digits
+        "१००१०-१०००१",
+    ],
+)
+@pytest.mark.parametrize("frame", ["call {} today", "मेरा फ़ोन {} है", "{}"])
+def test_what_only_looks_like_serial_numbers_is_still_a_phone(phone: str, frame: str) -> None:
+    assert redact_contacts(frame.format(phone)) == frame.format(PHONE_MARK)
+
+
 def test_only_the_matches_change_with_no_normalising_and_no_spacing() -> None:
     # Two spaces, a trailing space and a decomposed character stay exactly as they were.
     typed = "Agni  and Soma: call 98765 43210 now  é "

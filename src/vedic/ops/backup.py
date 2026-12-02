@@ -3,6 +3,8 @@
     vedic ops backup          Postgres as one pg_dump file and each Qdrant collection as one
                               snapshot, with a manifest: sizes, hashes, each table's rows and
                               each collection's points. Into ../vedic-local/backups/<stamp>.
+                              With them, a copy of the money files beside the call log: the
+                              call log and the lasting record of holds given back by hand.
     vedic ops restore-check   Restore a backup beside the live data and compare: the dump into
                               a scratch database, each snapshot into a scratch collection. Every
                               table's rows and every collection's points must come back, and a
@@ -135,8 +137,43 @@ def collections(client: httpx.Client) -> dict[str, dict[str, Any]]:
     return out
 
 
+def money_files() -> dict[str, Path]:
+    """The files beside the call log a backup copies, by name: the call log, and the lasting
+    record of every hold a person gave back to the daily cap (`holds.releases_path`). The
+    second is a hand on the money guard; its trace must outlive a lost disk."""
+    from vedic.llm import holds, ledger
+
+    call_log = ledger.ledger_path()
+    releases = holds.releases_path(call_log)
+    return {call_log.name: call_log, releases.name: releases}
+
+
+def copy_money_files(folder: Path) -> tuple[dict[str, dict[str, Any]], list[str]]:
+    """Copy the money files into `folder`/ops. Returns each copy's size and hash, under
+    "ops/<name>", and the names that did not exist (no release by hand yet is no error).
+
+    Both files are appended to under the call log's lock (`ledger.locked`), so each is copied
+    while holding it: no line is written during the copy, a writer waits a moment, and the
+    hash names exactly what was copied, read back from the copy."""
+    from vedic.llm import ledger
+
+    target = folder / "ops"
+    target.mkdir(parents=True, exist_ok=True)
+    files: dict[str, dict[str, Any]] = {}
+    absent: list[str] = []
+    for name, source in money_files().items():
+        copy = target / name
+        with ledger.locked(ledger.ledger_path()):
+            if not source.is_file():
+                absent.append(name)
+                continue
+            copy.write_bytes(source.read_bytes())
+        files[f"ops/{name}"] = {"bytes": copy.stat().st_size, "sha256": sha256(copy)}
+    return files, absent
+
+
 def backup(stamp: str | None = None) -> Path:
-    """One backup: the dump, the snapshots and the manifest."""
+    """One backup: the dump, the snapshots, the money files and the manifest."""
     name = stamp or datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
     folder = backups_dir() / name
     (folder / "qdrant").mkdir(parents=True, exist_ok=False)
@@ -165,12 +202,15 @@ def backup(stamp: str | None = None) -> Path:
                 "bytes": target.stat().st_size,
                 "sha256": sha256(target),
             }
+    money, absent = copy_money_files(folder)
+    files.update(money)
     manifest = {
         "stamp": name,
         "seconds": round(time.perf_counter() - started, 1),
         "tables": counts,
         "collections": held,
         "files": files,
+        "ops_absent": absent,  # money files that did not exist yet: named, never an error
     }
     (folder / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     return folder
@@ -288,12 +328,21 @@ def _restore_qdrant(folder: Path, manifest: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def restore_check(folder: Path) -> dict[str, Any]:
-    """Restore one backup beside the live data, compare, and remove the copies."""
-    manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
-    changed = [
-        name for name, f in manifest["files"].items() if sha256(folder / name) != f["sha256"]
+def changed_files(folder: Path, manifest: dict[str, Any]) -> list[str]:
+    """The backup's files whose hash differs from the manifest's, or that are gone: the dump,
+    the snapshots and the money files alike."""
+    return [
+        name
+        for name, kept in manifest["files"].items()
+        if not (folder / name).is_file() or sha256(folder / name) != kept["sha256"]
     ]
+
+
+def restore_check(folder: Path) -> dict[str, Any]:
+    """Restore one backup beside the live data, compare, and remove the copies. Every file the
+    manifest names must hash as it did, the money files' copies included."""
+    manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+    changed = changed_files(folder, manifest)
     result: dict[str, Any] = {
         "backup": folder.name,
         "checked": datetime.now(UTC).isoformat(timespec="seconds"),
