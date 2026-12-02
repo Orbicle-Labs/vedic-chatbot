@@ -522,10 +522,10 @@ async def _early_exact(
     if services.approved is None:
         return
     question = clean_text(run.question)
-    found = find_references(question)
+    found = await asyncio.to_thread(find_references, question)  # 5.3: reads off the loop
     if only_references(question, found.spans):
         return
-    if not found.spans and find_list(question) is not None:
+    if not found.spans and await asyncio.to_thread(find_list, question) is not None:
         return
     language, script = reply_language(question)
     yield run.stage("approved_exact", "start")
@@ -790,7 +790,9 @@ async def _answer(
         # Which works comment on the mantra: code answers from the library, no model.
         mantra_id = u.mantra_ids[0]
         named = mantra_references([mantra_id], script=u.user_script)
-        text = coverage_text(library, mantra_id, language=u.user_language, script=u.user_script)
+        text = await asyncio.to_thread(
+            coverage_text, library, mantra_id, language=u.user_language, script=u.user_script
+        )
         yield Event(kind="references", references=tuple(named))
         yield run.done(Decision.ANSWERED, references=named, text=text)
         return
@@ -804,8 +806,12 @@ async def _answer(
     # and so does a theme question when the service has no deep path.
     yield run.stage("search", "start")
     if u.route in FROM_NAMED_MANTRAS and u.mantra_ids and library is not None:
-        candidates = named_pool(
-            library, u.mantra_ids, allocation=services.named_allocation, work_ids=u.work_ids
+        candidates = await asyncio.to_thread(
+            named_pool,
+            library,
+            u.mantra_ids,
+            allocation=services.named_allocation,
+            work_ids=u.work_ids,
         )
     else:
         candidates = await services.retriever.retrieve(u)
@@ -852,7 +858,7 @@ async def _answer(
         run.stage_ms["read"] = int((time.perf_counter() - started) * 1000)
     run.read_ids = tuple(passage.passage_id for passage in read)
 
-    works = services.works(sorted({passage.work_id for passage in read}))
+    works = await asyncio.to_thread(services.works, sorted({passage.work_id for passage in read}))
     titles = document_titles(read, works)
     by_id = {passage.passage_id: passage for passage in read}
     documents = {doc.passage_id: doc for doc in documents_for(read, titles)}
@@ -1029,7 +1035,7 @@ async def _deep(
 
     parts = _headings(subs, u)
     by_id = {p.passage_id: p for p in read}
-    works = dict(services.works(sorted({p.work_id for p in read})))
+    works = dict(await asyncio.to_thread(services.works, sorted({p.work_id for p in read})))
     titles = document_titles(read, works)
     yield run.stage("write", "start")
     deep_prompt = deep_prompt_for(
@@ -1076,7 +1082,7 @@ async def _deep(
         more = await read_chosen(library, extra, max_tokens=deep.max_read_tokens // 3)
         if more:
             yield run.stage("gap", "start")
-            works.update(services.works(sorted({p.work_id for p in more})))
+            works.update(await asyncio.to_thread(services.works, sorted({p.work_id for p in more})))
             titles.update(document_titles(more, works))
             by_id.update({p.passage_id: p for p in more})
             again = await write_parts(
@@ -1250,8 +1256,12 @@ async def _passages_only(
     as they are stored, with references built by code, and no written answer."""
     yield run.stage("search", "start")
     if u.mantra_ids and library is not None:
-        candidates = named_pool(
-            library, u.mantra_ids, allocation=services.named_allocation, work_ids=u.work_ids
+        candidates = await asyncio.to_thread(
+            named_pool,
+            library,
+            u.mantra_ids,
+            allocation=services.named_allocation,
+            work_ids=u.work_ids,
         )
     else:
         candidates = await services.retriever.retrieve(u)
@@ -1263,7 +1273,7 @@ async def _passages_only(
         yield run.done(Decision.DECLINED, "not_found")
         return
     run.read_ids = tuple(p.passage_id for p in top)
-    works = services.works(sorted({p.work_id for p in top}))
+    works = await asyncio.to_thread(services.works, sorted({p.work_id for p in top}))
     shown = tuple(
         ShownPassage(
             passage_id=p.passage_id,

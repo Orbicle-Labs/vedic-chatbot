@@ -7,6 +7,7 @@ the script the user typed, the mantra IDs (from session B's reference parser), t
 
 from __future__ import annotations
 
+import asyncio
 import re
 import unicodedata
 from collections.abc import Callable, Sequence
@@ -295,7 +296,8 @@ async def understand(
     it is wired (#222)."""
     question = clean_text(question)
     script = detect_script(question)
-    found = find_references(question)
+    # 5.3: the lookups are database reads in the live service, so they run off the event loop.
+    found = await asyncio.to_thread(find_references, question)
     facts = CodeFacts(
         user_script=script,
         mantra_ids=found.mantra_ids,
@@ -315,7 +317,7 @@ async def understand(
             mantra_ids=list(found.mantra_ids),
         )
         return Understood(understanding=bare, reply=None)
-    listing = None if found.spans else find_list(question)
+    listing = None if found.spans else await asyncio.to_thread(find_list, question)
     if listing is not None:
         language, reply_script = reply_language(question)
         listed = Understanding(
@@ -349,7 +351,7 @@ async def understand(
     if earlier and not found.spans:
         # A follow-up may name its mantra only in an earlier turn. The stand-alone question
         # carries it, so code reads the references from there.
-        again = find_references(structured.value.standalone_question)
+        again = await asyncio.to_thread(find_references, structured.value.standalone_question)
         facts = facts.model_copy(
             update={"mantra_ids": again.mantra_ids, "references_named": bool(again.spans)}
         )
