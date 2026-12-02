@@ -5,7 +5,8 @@
     selection = await service.selector.select(understanding, candidates)
 
 - `exact_mantra` always: its index is built from `mantras_for_lookup(scope)`, about 6 seconds
-  for 20,380 mantras, so build the service once and keep it.
+  for 20,380 mantras, once per scope and identity of those rows (6.2): a second service or a
+  second run in the same process reuses it, and a re-ingest builds it again.
 - `kw_passage` when the keyword indexes of the scope exist (`vedic index keyword`).
 - `kw_roman` when that build holds the Roman copy (B2.4; kept by experiment E5).
 - `dense_passage` only when asked for and its Qdrant collection exists (`vedic index load`).
@@ -22,6 +23,8 @@ A dense search embeds the question, which is a live Gemini call, once for every 
 from __future__ import annotations
 
 import asyncio
+import threading
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
@@ -31,6 +34,7 @@ from qdrant_client import AsyncQdrantClient
 
 from vedic.contracts.interfaces import SearchArm
 from vedic.core.config import get_settings, load_config
+from vedic.core.ids import content_hash
 from vedic.db import lib_read
 from vedic.db.lib_read import Scope
 from vedic.search.embed import GeminiEmbedder, SharedQueries
@@ -65,11 +69,36 @@ def dense_alias(scope: Scope, collection: str = "passages") -> str:
     return f"{collection}_{scope}"
 
 
+# 6.2: the exact index of each scope, with the identity of the rows it was built from. The rows
+# are read every time (0.3 s for the full library), so a re-ingest builds the index again; the
+# build itself (6.5 s) is done once per scope and identity, for every service and every run
+# of the process. The index is read only after its build, so the services share it.
+_EXACT: dict[Scope, tuple[str, MantraTextIndex]] = {}
+_EXACT_LOCK = threading.Lock()
+
+
+def exact_identity(rows: Sequence[lib_read.LookupMantraRow]) -> str:
+    """A hash of everything the exact index is built from, in the order read."""
+    return content_hash(
+        *(f"{r.mantra_id}\t{r.text}\t{r.pada}\t{r.text_accented}\t{r.group_id}" for r in rows),
+        length=32,
+    )
+
+
 def exact_index(scope: Scope) -> MantraTextIndex:
+    """The exact index of a scope, built once for the same rows (6.2)."""
     rows = lib_read.mantras_for_lookup(scope)
-    return MantraTextIndex(
+    identity = exact_identity(rows)
+    with _EXACT_LOCK:
+        held = _EXACT.get(scope)
+    if held is not None and held[0] == identity:
+        return held[1]
+    index = MantraTextIndex(
         MantraText(row.mantra_id, row.text, row.pada, row.text_accented) for row in rows
     )
+    with _EXACT_LOCK:
+        _EXACT[scope] = (identity, index)
+    return index
 
 
 async def _exists(qdrant: AsyncQdrantClient, alias: str) -> bool:
