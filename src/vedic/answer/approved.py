@@ -16,7 +16,8 @@ from xml.sax.saxutils import escape
 import structlog
 from pydantic import BaseModel, ConfigDict, Field
 
-from vedic.answer.script import detect_script
+from vedic.answer.language import own_words
+from vedic.answer.script import NO_SCRIPT, detect_script
 from vedic.contracts.models import Reference, Sentence
 from vedic.core.text import search_key
 from vedic.llm import CallEnded, GatewayError, Reply, complete_structured, embed
@@ -162,8 +163,14 @@ class Matched(BaseModel):
 
 
 def answer_script(answer: ApprovedAnswer) -> str:
-    """The script an approved answer is written in: that of most letters of its sentences."""
-    return detect_script(" ".join(sentence.text for sentence in answer.sentences))
+    """The script an approved answer is written in: that of most letters of its own words, its
+    quotes and cited texts left out, as they are in the source's script (session C on
+    dda2a28). An answer that is nothing but quotes is judged by them."""
+    own = " ".join(own_words(sentence) for sentence in answer.sentences)
+    script = detect_script(own)
+    if script == NO_SCRIPT:
+        return detect_script(" ".join(sentence.text for sentence in answer.sentences))
+    return script
 
 
 async def find_approved(
