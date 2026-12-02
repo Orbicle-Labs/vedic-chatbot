@@ -1112,4 +1112,5 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - **`source` drops on the `specific` path, 4 runs:** 1.51 per answer that reports a gap (74% have one), against 0.60 per answer without a gap (40%). So prose gap statements are a real share, and the rest are other uncited sentences.
     - The prompt already forbids uncited sentences (write_normal v2, line 5). A prompt change could save written tokens, but it would not change what is shown, so none is proposed.
   - The rules judge a sentence more than once: as it streams, then again after the support check. Counts from a hook on `dropped_by` are not unique sentences. The traces count each drop once.
+- 2 Dec, **#261 (landing 51) cross-checked, OK, read to b9428f9** (7343129244). D, L and X: phase logs only. The sync brought #259's 2 files, the same as on `main`, and B's test uses an invented store.
 - **#260 (the Data laptop's notice for #259, 10e1bc7) read** (7338628476). It brings one test of B's and A's log, with no change in `src/vedic`. Nothing in it is for C's files, and the label `to-c` is off.
