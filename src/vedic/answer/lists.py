@@ -13,7 +13,10 @@ name that is not in the tables gives no rows.
   same metre. Deity and seer names are exact: one row.
 - **D-59:** some Atharvaveda mantras are left out of the deity, seer and metre lists until the
   society answers (session A's reader does that). The reply says so, so it never promises a
-  complete list.
+  complete list. A list of other Vedas only leaves nothing out and does not say it.
+- **4.1:** a Veda named in the question limits the list to that Veda: the count, the mantras
+  shown, the reply's text and the references. Its name never reaches the name lookup. A name
+  with no mantra in the Veda asked goes the normal way, as a name not in the tables does.
 
 Every ID is ordered here by Veda and then by reference, so the order of an answer does not
 depend on the reader.
@@ -31,11 +34,12 @@ from vedic.answer.references import mantra_references
 from vedic.answer.script import roman_sanskrit
 from vedic.contracts.models import Reference
 from vedic.core.ids import VEDAS, content_hash, parse_mantra_id
-from vedic.search.lists import ListKind, ListRequest
+from vedic.search.lists import ListKind, ListRequest, without_vedas
 
 FIRST_ROW_SHOWN = 50  # mantras shown for the first (or only) name
 OTHER_ROW_SHOWN = 10  # mantras shown for each further name of a metre family
 LEFT_OUT_KINDS = frozenset({"deity", "seer", "metre"})  # D-59
+LEFT_OUT_VEDA = "atharva"  # D-59, D-66: every left-out mantra is of the Atharvaveda
 
 # Until session B's parser knows a meaning question ("what does the word X mean"), such a
 # question never goes to the list route (#66). It takes the normal path.
@@ -74,10 +78,20 @@ class Listing(BaseModel):
 
     kind: ListKind
     rows: tuple[ListRow, ...]
+    vedas: tuple[str, ...] = ()  # the Vedas asked for (4.1), in Veda order; () is all four
+    # The metre asked for, when its own row has no mantra in the Vedas asked and only variants
+    # are left (D-58). None when the first row is the name asked for.
+    family_of: str | None = None
 
     @property
     def name(self) -> str:
-        return self.rows[0].name
+        """The name the list is of: the first row's, or the metre asked for."""
+        return self.family_of or self.rows[0].name
+
+    @property
+    def may_leave_out(self) -> bool:
+        """Whether D-59 and D-66 may leave mantras out of this list."""
+        return self.kind in LEFT_OUT_KINDS and (not self.vedas or LEFT_OUT_VEDA in self.vedas)
 
     def ids(self) -> list[str]:
         """Every mantra, row by row, each at its first appearance."""
@@ -126,12 +140,23 @@ def list_finder(parse: ListParser, lookup: RowsLookup) -> ListFinder:
         request = parse(question)
         if request is None:
             return None
+        vedas = request.vedas
+        found = lookup(request.kind, with_devanagari(without_vedas(question)))
         rows = []
-        for row in lookup(request.kind, with_devanagari(question)):
-            ids = tuple(sorted(dict.fromkeys(row.mantra_ids), key=mantra_order))
+        for row in found:
+            wanted = (m for m in row.mantra_ids if not vedas or parse_mantra_id(m)[0] in vedas)
+            ids = tuple(sorted(dict.fromkeys(wanted), key=mantra_order))
             if ids:
                 rows.append(ListRow(name=row.name, mantra_ids=ids))
-        return Listing(kind=request.kind, rows=tuple(rows)) if rows else None
+        if not rows:
+            return None
+        asked = found[0].name
+        return Listing(
+            kind=request.kind,
+            rows=tuple(rows),
+            vedas=vedas,
+            family_of=asked if rows[0].name != asked else None,
+        )
 
     return find
 
@@ -185,7 +210,7 @@ def shown_list(listing: Listing, *, script: str) -> ShownList:
         kind=listing.kind,
         total=listing.total,
         rows=rows,
-        complete=listing.kind not in LEFT_OUT_KINDS,
+        complete=not listing.may_leave_out,
     )
 
 
@@ -252,6 +277,10 @@ _MORE: dict[str, dict[str, str]] = {
         "family": (
             "The library has {total} mantras under {names} metre names that contain {name}."
         ),
+        "family_in_veda": (
+            "The library has {total} mantras of {veda} under {names} metre names that contain "
+            "{name}."
+        ),
         "all": "They are listed below.",
         "first": "The first {shown} are listed below.",
         "each": "Each name is listed below with its count and its first mantras.",
@@ -259,6 +288,9 @@ _MORE: dict[str, dict[str, str]] = {
     },
     "hi-Deva": {
         "family": "पुस्तकालय में {total} मन्त्र छन्द के {names} ऐसे नामों में हैं जिनमें {name} आता है।",
+        "family_in_veda": (
+            "पुस्तकालय में {veda} के {total} मन्त्र छन्द के {names} ऐसे नामों में हैं जिनमें {name} आता है।"
+        ),
         "all": "वे नीचे दिए गए हैं।",
         "first": "पहले {shown} नीचे दिए गए हैं।",
         "each": "हर नाम अपनी संख्या और पहले मन्त्रों के साथ नीचे दिया गया है।",
@@ -267,6 +299,10 @@ _MORE: dict[str, dict[str, str]] = {
     "hi-Latn": {
         "family": (
             "Pustakalaya mein {total} mantra chhand ke {names} aise naamon mein hain "
+            "jinmein {name} aata hai."
+        ),
+        "family_in_veda": (
+            "Pustakalaya mein {veda} ke {total} mantra chhand ke {names} aise naamon mein hain "
             "jinmein {name} aata hai."
         ),
         "all": "Ve neeche diye gaye hain.",
@@ -279,22 +315,112 @@ _MORE: dict[str, dict[str, str]] = {
 }
 
 
+# The same, for a list of the Vedas named in the question (4.1). {veda} is their names.
+_KINDS_IN_VEDA: dict[str, dict[str, tuple[str, str]]] = {
+    "en": {
+        "deity": (
+            "The library has {count} mantras of {veda} whose deity is {name}.",
+            "The library has one mantra of {veda} whose deity is {name}.",
+        ),
+        "seer": (
+            "The library has {count} mantras of {veda} whose seer is {name}.",
+            "The library has one mantra of {veda} whose seer is {name}.",
+        ),
+        "metre": (
+            "The library has {count} mantras of {veda} whose metre is {name}.",
+            "The library has one mantra of {veda} whose metre is {name}.",
+        ),
+        "word": (
+            "The word {name} occurs in the pada text of {count} mantras of {veda} in the library.",
+            "The word {name} occurs in the pada text of one mantra of {veda} in the library.",
+        ),
+    },
+    "hi-Deva": {
+        "deity": (
+            "पुस्तकालय में {veda} के {count} मन्त्र हैं जिनके देवता {name} हैं।",
+            "पुस्तकालय में {veda} का एक मन्त्र है जिसके देवता {name} हैं।",
+        ),
+        "seer": (
+            "पुस्तकालय में {veda} के {count} मन्त्र हैं जिनके ऋषि {name} हैं।",
+            "पुस्तकालय में {veda} का एक मन्त्र है जिसके ऋषि {name} हैं।",
+        ),
+        "metre": (
+            "पुस्तकालय में {veda} के {count} मन्त्र हैं जिनका छन्द {name} है।",
+            "पुस्तकालय में {veda} का एक मन्त्र है जिसका छन्द {name} है।",
+        ),
+        "word": (
+            "{name} शब्द पुस्तकालय में {veda} के {count} मन्त्रों के पदपाठ में आता है।",
+            "{name} शब्द पुस्तकालय में {veda} के एक मन्त्र के पदपाठ में आता है।",
+        ),
+    },
+    "hi-Latn": {
+        "deity": (
+            "Pustakalaya mein {veda} ke {count} mantra hain jinke devata {name} hain.",
+            "Pustakalaya mein {veda} ka ek mantra hai jiske devata {name} hain.",
+        ),
+        "seer": (
+            "Pustakalaya mein {veda} ke {count} mantra hain jinke rishi {name} hain.",
+            "Pustakalaya mein {veda} ka ek mantra hai jiske rishi {name} hain.",
+        ),
+        "metre": (
+            "Pustakalaya mein {veda} ke {count} mantra hain jinka chhand {name} hai.",
+            "Pustakalaya mein {veda} ka ek mantra hai jiska chhand {name} hai.",
+        ),
+        "word": (
+            "{name} shabd pustakalaya mein {veda} ke {count} mantron ke padpaath mein aata hai.",
+            "{name} shabd pustakalaya mein {veda} ke ek mantra ke padpaath mein aata hai.",
+        ),
+    },
+}
+# Each Veda's name in the reply, and the word that joins the last two.
+_VEDA_NAME: dict[str, dict[str, str]] = {
+    "en": {
+        "rig": "the Rigveda",
+        "sama": "the Samaveda",
+        "yajur": "the Yajurveda",
+        "atharva": "the Atharvaveda",
+    },
+    "hi-Deva": {"rig": "ऋग्वेद", "sama": "सामवेद", "yajur": "यजुर्वेद", "atharva": "अथर्ववेद"},
+    "hi-Latn": {
+        "rig": "Rigveda",
+        "sama": "Samaveda",
+        "yajur": "Yajurveda",
+        "atharva": "Atharvaveda",
+    },
+}
+_AND = {"en": "and", "hi-Deva": "और", "hi-Latn": "aur"}
+
+
+def _vedas_text(vedas: Sequence[str], key: str) -> str:
+    """One Veda by its name, two joined by "and", more with commas and "and" before the last."""
+    names = [_VEDA_NAME[key][veda] for veda in vedas]
+    if len(names) == 1:
+        return names[0]
+    return f"{', '.join(names[:-1])} {_AND[key]} {names[-1]}"
+
+
 def list_text(listing: Listing, *, language: str, script: str) -> str:
     """The reply above the list, in the user's language, built by code."""
     key = ("hi-Latn" if script == "Latn" else "hi-Deva") if language == "hi" else "en"
     more = _MORE[key]
+    veda = _vedas_text(listing.vedas, key) if listing.vedas else ""
     if len(listing.rows) > 1:  # a metre family (D-58)
+        family = more["family_in_veda"] if veda else more["family"]
         parts = [
-            more["family"].format(total=listing.total, names=len(listing.rows), name=listing.name),
+            family.format(
+                total=listing.total, names=len(listing.rows), name=listing.name, veda=veda
+            ),
             more["each"],
         ]
     else:
         count = listing.total
-        many, one = _KINDS[key][listing.kind]
-        parts = [(one if count == 1 else many).format(count=count, name=listing.name)]
+        many, one = (_KINDS_IN_VEDA if veda else _KINDS)[key][listing.kind]
+        # The row's own stored name: a metre's variant left alone in a Veda is shown as itself.
+        name = listing.rows[0].name
+        parts = [(one if count == 1 else many).format(count=count, name=name, veda=veda)]
         parts.append(
             more["all"] if count <= FIRST_ROW_SHOWN else more["first"].format(shown=FIRST_ROW_SHOWN)
         )
-    if listing.kind in LEFT_OUT_KINDS:
+    if listing.may_leave_out:
         parts.append(more["left_out"])
     return " ".join(parts)
