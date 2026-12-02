@@ -64,6 +64,56 @@ def spend(
         typer.echo(f"Skipped {broken} broken line(s) in the call log.")
 
 
+def _can_type() -> bool:
+    import sys
+
+    return sys.stdin.isatty()
+
+
+@app.command("holds")
+def holds_command(
+    day: str = typer.Option("", help="A UTC date as YYYY-MM-DD. Today if left out."),
+    release: str = typer.Option(
+        "", "--release", help="Give one hold back, by its key. Only a person, after checking."
+    ),
+) -> None:
+    """What the daily cap holds beyond the spend, hold by hold (vedic.llm.holds). Costs nothing.
+
+    A hold is kept when a call's charge is unknown (a time-out, a cancel) and counts until
+    the UTC day ends. `--release <key>` gives one back by hand. That loosens the money guard,
+    so it asks for a typed "yes" and refuses where nobody can type: first check the provider's
+    usage page that the call was not billed, or that its cost is already in the call log."""
+    chosen = day or ledger.now_utc().date().isoformat()
+    listed = holds.listing(chosen)
+    typer.echo(f"Day (UTC): {chosen}    Holds: {holds.holds_path(chosen)}")
+    if not listed:
+        typer.echo("No open hold.")
+    for item in listed:
+        why = f" ({item.why})" if item.why else ""
+        typer.echo(f"  {item.key:<26} ${item.usd:.6f}  {item.role or '-':<14} {item.state}{why}")
+    if listed:
+        typer.echo(f"Held in all: ${sum(item.usd for item in listed):.6f}")
+    if not release:
+        return
+    wanted = next((item for item in listed if item.key == release), None)
+    if wanted is None:
+        typer.echo(f"Refused: the day holds no open hold {release}.")
+        raise typer.Exit(2)
+    if not _can_type():
+        typer.echo('Refused: a hold is given back only by a person who types "yes" here.')
+        raise typer.Exit(2)
+    typer.echo(
+        f"This gives ${wanted.usd:.6f} back to the cap for {wanted.role or 'a call'}. Do it only "
+        "after the provider's usage page shows the call was not billed, or is already counted."
+    )
+    answer = typer.prompt('Type "yes" to give it back', default="", show_default=False)
+    if answer.strip().lower() != "yes":
+        typer.echo("Nothing was changed.")
+        raise typer.Exit(1)
+    given = holds.release_by_hand(release, chosen, by="a person at the terminal")
+    typer.echo(f"Given back: ${given or 0.0:.6f}. The room left shows in: vedic ops spend")
+
+
 @app.command()
 def mode(
     set_to: str = typer.Option(

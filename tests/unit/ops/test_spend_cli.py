@@ -113,6 +113,42 @@ def test_spend_shows_what_the_cap_holds_beyond_the_spend(
     assert f"The cap counts $5.750000; room left ${cap - 5.75:.6f}." in result.output
 
 
+def test_only_a_person_who_types_yes_gives_a_hold_back(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The lead, 2 Dec: a command lists the day's holds and lets a person give one back. It
+    loosens the money guard, so it asks for a typed yes and refuses where nobody can type."""
+    from vedic.llm import holds
+    from vedic.ops import cli as ops_cli
+
+    monkeypatch.setenv("VEDIC_LLM_LEDGER", str(tmp_path / "llm_calls.jsonl"))
+    today = ledger.now_utc().date().isoformat()
+    assert "No open hold." in CliRunner().invoke(cli, ["ops", "holds"]).output
+    kept = holds.take("timed-out:1", 0.25, cap=100.0, role="write_deep")
+    assert isinstance(kept, holds.Hold)
+    holds.keep(kept, "ReadTimeout")
+
+    listed = CliRunner().invoke(cli, ["ops", "holds"])
+    assert listed.exit_code == 0, listed.output
+    assert "timed-out:1" in listed.output and "write_deep" in listed.output
+    assert "kept (ReadTimeout)" in listed.output and "Held in all: $0.250000" in listed.output
+
+    nobody = CliRunner().invoke(cli, ["ops", "holds", "--release", "timed-out:1"])
+    assert nobody.exit_code == 2 and "only by a person" in nobody.output
+    assert holds.held_on(today) == 0.25  # nothing changed
+
+    monkeypatch.setattr(ops_cli, "_can_type", lambda: True)
+    wrong = CliRunner().invoke(cli, ["ops", "holds", "--release", "no-such:1"])
+    assert wrong.exit_code == 2 and "no open hold no-such:1" in wrong.output
+    for typed in ("\n", "no\n"):
+        said = CliRunner().invoke(cli, ["ops", "holds", "--release", "timed-out:1"], input=typed)
+        assert said.exit_code == 1 and "Nothing was changed." in said.output
+    assert holds.held_on(today) == 0.25
+    yes = CliRunner().invoke(cli, ["ops", "holds", "--release", "timed-out:1"], input="yes\n")
+    assert yes.exit_code == 0, yes.output
+    assert "Given back: $0.250000" in yes.output and holds.held_on(today) == 0
+
+
 def test_a_failed_attempt_with_no_usage_is_named_apart_from_a_missing_price(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

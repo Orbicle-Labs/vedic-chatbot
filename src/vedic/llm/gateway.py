@@ -248,7 +248,8 @@ class CapGuard:
 
     def before_attempt(self, attempt: int) -> None:
         cap = model_book().daily_cap_usd
-        taken = holds.take(f"{self._base['call_id']}:{attempt}", self._worst, cap)
+        role = str(self._base.get("role") or self._base.get("provider") or "")
+        taken = holds.take(f"{self._base['call_id']}:{attempt}", self._worst, cap, role=role)
         if isinstance(taken, holds.NoRoom):
             _write(self._base, attempt, "cap_refused", error="SpendCapReached")
             raise SpendCapReached(
@@ -300,6 +301,20 @@ def _claude_worst(call: ClaudeCall, user: str) -> float:
     chars += sum(len(block) for doc in call.documents for block in doc.blocks)
     max_tokens = call.request["max_tokens"]
     return cost.claude_worst_case(call.model, prompt_chars=chars, max_tokens=max_tokens)
+
+
+UNFINISHED_MARGIN_TOKENS = 200  # output a stream may have made and not yet handed over
+
+
+def _claude_bound(call: ClaudeCall, user: str, written_chars: int) -> float:
+    """The most a stream that did not finish can have cost: its whole prompt, and as output the
+    characters it had streamed (a character is never less than a token for our texts) plus a
+    margin, and never more than the role's output limit."""
+    chars = len(call.prompt.text) + len(call.shared) + len(user)
+    chars += sum(len(block) for doc in call.documents for block in doc.blocks)
+    limit = int(call.request["max_tokens"])
+    output = min(limit, written_chars + UNFINISHED_MARGIN_TOKENS)
+    return cost.claude_worst_case(call.model, prompt_chars=chars, max_tokens=output)
 
 
 def _citation(raw: claude.RawCitation, documents: Sequence[Document]) -> Citation:
@@ -495,6 +510,7 @@ async def stream(
     guard = CapGuard(base, _claude_worst(call, user))
     opened_at: int | None = None  # the attempt that opened the stream
     finished = False
+    written_chars = 0  # the text streamed so far: the bound of a stream that does not finish
     try:
         opened = await with_retries(
             lambda: claude.open_stream(client, call.request),
@@ -508,6 +524,7 @@ async def stream(
         try:
             async for number, piece in claude.stream_pieces(live):
                 if isinstance(piece, str):
+                    written_chars += len(piece)
                     yield StreamEvent(kind="text", segment=number, text=piece)
                 else:
                     cited = _citation(piece, call.documents)
@@ -516,11 +533,21 @@ async def stream(
         except Exception as error:  # a failure after the first event is logged, never retried
             failure = claude.classify(error) or Failure("error", type(error).__name__)
             took = opened.duration_ms + elapsed_ms(started)
-            _write(base, opened.attempt, failure.status, duration_ms=took, error=failure.detail)
+            # A stream that broke after it opened was billed for its prompt and for what it
+            # had written. That is counted as its cost, as an upper bound and marked so, and
+            # the hold is given back: the full worst case would overstate it (session D's read
+            # of bbfb050: abandoned answers would have filled the cap).
+            _write(
+                base,
+                opened.attempt,
+                failure.status,
+                duration_ms=took,
+                error=failure.detail,
+                cost_usd=_claude_bound(call, user, written_chars),
+                cost_complete=False,
+            )
             finished = True
-            # A stream that broke after it opened was billed for what it wrote: how much is
-            # not known, so its hold stays for the day.
-            guard.settle(opened.attempt, unknown=failure.detail)
+            guard.settle(opened.attempt)
             if claude.classify(error) is None:
                 raise
             raise ProviderError(failure.status, failure.detail) from error
@@ -529,8 +556,17 @@ async def stream(
         finished = True
     finally:
         if opened_at is not None and not finished:  # the caller stopped reading
-            _write(base, opened_at, "error", error="StreamClosedEarly", cost_complete=False)
-            guard.settle(opened_at, unknown="StreamClosedEarly")
+            # A visitor who leaves mid-answer: the prompt and what was written so far were
+            # billed. The same bound as above is its cost, and the hold is given back.
+            _write(
+                base,
+                opened_at,
+                "error",
+                error="StreamClosedEarly",
+                cost_usd=_claude_bound(call, user, written_chars),
+                cost_complete=False,
+            )
+            guard.settle(opened_at)
         await client.close()
 
     result = claude.result_from_message(message)

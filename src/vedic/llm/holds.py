@@ -18,8 +18,12 @@ pass the cap.
 
 What stays open, and for how long:
 
-- A hold that is kept (an attempt of unknown charge) counts for the rest of its UTC day.
+- A hold that is kept (an attempt of unknown charge: a time-out, a cancel) counts for the
+  rest of its UTC day. A stream that broke or was left early is not kept: its prompt and what
+  it had written are logged as its cost, as an upper bound, and the hold is given back.
 - A hold whose process died counts the same way: the request may have reached the provider.
+- A person can list the day's holds and give one back by hand, after checking the provider's
+  usage page: `vedic ops holds` and `vedic ops holds --release <key>` (the lead, 2 Dec).
 - At the turn of the UTC day a new file starts, as the cap does. A call that began before
   midnight logs its cost on the day it ends, and its hold stays in the day it began.
 - A batch holds through `take` only while it is being submitted. Once its job file is saved,
@@ -112,9 +116,10 @@ def _today() -> str:
     return ledger.now_utc().date().isoformat()
 
 
-def take(key: str, worst_usd: float, cap: float) -> Hold | NoRoom:
+def take(key: str, worst_usd: float, cap: float, *, role: str = "") -> Hold | NoRoom:
     """A place under the cap for one attempt, or the reason there is none. Checked and written
-    under the call log's lock, so no two callers can both take the last room."""
+    under the call log's lock, so no two callers can both take the last room. `role` names
+    what the call was for, such as write_deep, for a person who lists the holds."""
     log_file = ledger.ledger_path()
     log_file.parent.mkdir(parents=True, exist_ok=True)
     day = _today()
@@ -126,7 +131,8 @@ def take(key: str, worst_usd: float, cap: float) -> Hold | NoRoom:
         if spent + held + batches + worst_usd > cap:
             return NoRoom(spent=spent, held=held, batches=batches, worst=worst_usd, cap=cap)
         first_of_the_day = not path.exists()
-        ledger.write_line(path, json.dumps({"op": "hold", "key": key, "usd": worst_usd}))
+        line = {"op": "hold", "key": key, "usd": worst_usd} | ({"role": role} if role else {})
+        ledger.write_line(path, json.dumps(line))
         if first_of_the_day:
             _drop_old_days(path, day)
     return Hold(key=key, day=day, usd=worst_usd)
@@ -167,6 +173,60 @@ def _drop_old_days(today_file: Path, day: str) -> None:
     with _COUNTING:
         for path in [key for key in _OPEN if Path(key).name < f"{PREFIX}{day}.jsonl"]:
             _OPEN.pop(path, None)
+
+
+@dataclass(frozen=True)
+class Listed:
+    """One open hold, for a person: what it is for, how much, and why it is still there."""
+
+    key: str
+    usd: float
+    role: str
+    state: str  # "kept": its charge is unknown; "open": in flight, or its process died
+    why: str  # for a kept hold, the reason as a class name or a status
+
+
+def listing(day: str, ledger_file: Path | None = None) -> list[Listed]:
+    """The day's open holds, oldest first, from a whole read of the day's file."""
+    path = holds_path(day, ledger_file)
+    found: dict[str, Listed] = {}
+    if not path.is_file():
+        return []
+    for raw in path.read_text(encoding="utf-8", errors="replace").split("\n"):
+        try:
+            line = json.loads(raw)
+            key, kind = str(line["key"]), line["op"]
+        except (ValueError, KeyError, TypeError):
+            continue
+        if kind == "hold":
+            found[key] = Listed(
+                key=key,
+                usd=float(line.get("usd", 0.0)),
+                role=str(line.get("role", "")),
+                state="open",
+                why="",
+            )
+        elif kind == "release":
+            found.pop(key, None)
+        elif kind == "keep" and key in found:
+            kept = found[key]
+            found[key] = Listed(kept.key, kept.usd, kept.role, "kept", str(line.get("why", "")))
+    return list(found.values())
+
+
+def release_by_hand(key: str, day: str, by: str) -> float | None:
+    """A person gives a hold back, after checking the provider's usage page that the call was
+    not billed or is already counted. Returns what was held, or None when the day holds no such
+    open hold. The line names who did it; nothing is removed from the file."""
+    log_file = ledger.ledger_path()
+    with ledger.locked(log_file):
+        usd = open_holds(day, log_file).get(key)
+        if usd is None:
+            return None
+        line = {"op": "release", "key": key, "by": by}
+        ledger.write_line(holds_path(day, log_file), json.dumps(line))
+    log.info("hold_released_by_hand", key=key, usd=round(usd, 6), by=by)
+    return usd
 
 
 def committed_on(day: str) -> float:

@@ -334,6 +334,100 @@ async def test_a_call_cut_by_the_callers_time_limit_keeps_its_hold(
     assert '"why": "Cancelled"' in holds.holds_path(TODAY).read_text(encoding="utf-8")
 
 
+class _Live:
+    async def close(self) -> None:
+        return None
+
+    async def get_final_message(self) -> Any:
+        raise AssertionError("the stream never reached its end")
+
+
+def stream_that(monkeypatch: pytest.MonkeyPatch, breaks: Exception | None) -> None:
+    """A fake Claude stream that hands over two pieces of text and then goes on for ever, or
+    breaks with `breaks`."""
+
+    async def open_stream(client: Any, request: dict[str, Any]) -> _Live:
+        return _Live()
+
+    async def pieces(live: _Live) -> Any:
+        yield 0, "An invented first sentence. "
+        yield 0, "A second one."
+        if breaks is not None:
+            raise breaks
+        await asyncio.sleep(30)
+
+    monkeypatch.setenv("VEDIC_LLM_MODE", "live")
+    monkeypatch.setattr(claude_module, "make_client", lambda settings, timeout_s: _FakeClient())
+    monkeypatch.setattr(claude_module, "open_stream", open_stream)
+    monkeypatch.setattr(claude_module, "stream_pieces", pieces)
+
+
+def bound_of(written: int) -> float:
+    call = gateway_module.claude_call("write_normal", PROMPT, USER, None)
+    return gateway_module._claude_bound(call, USER, written)
+
+
+async def test_a_visitor_who_leaves_mid_answer_costs_what_was_written_not_the_worst_case(
+    gateway_env: GatewayEnv, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Session D's read of bbfb050: every abandoned answer kept its full worst case until
+    midnight UTC, so a hundred of them could fill the cap while little was really spent."""
+    from vedic.llm import stream
+
+    stream_that(monkeypatch, breaks=None)
+    events = stream("write_normal", PROMPT, USER)
+    first = await events.__anext__()
+    assert first.kind == "text" and holds.held_on(TODAY) > 0  # in flight: held
+    await events.__anext__()
+    await events.aclose()  # the visitor is gone
+
+    [line] = ledger.read(gateway_env.ledger)[0]
+    written = len("An invented first sentence. A second one.")
+    assert (line.status, line.error, line.cost_complete) == ("error", "StreamClosedEarly", False)
+    assert line.cost_usd > 0 and line.cost_usd == pytest.approx(bound_of(written))
+    call = gateway_module.claude_call("write_normal", PROMPT, USER, None)
+    assert line.cost_usd < gateway_module._claude_worst(call, USER)  # not the full worst case
+    assert holds.held_on(TODAY) == 0  # given back: the bound is in the call log
+    assert ledger.spent_on(TODAY) == pytest.approx(line.cost_usd)
+
+
+async def test_a_stream_that_breaks_is_counted_the_same_way(
+    gateway_env: GatewayEnv, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from vedic.llm import stream
+
+    stream_that(monkeypatch, breaks=RuntimeError("an invented failure"))
+    with pytest.raises(RuntimeError):
+        async for _ in stream("write_normal", PROMPT, USER):
+            pass
+    [line] = ledger.read(gateway_env.ledger)[0]
+    assert (line.status, line.error, line.cost_complete) == ("error", "RuntimeError", False)
+    assert line.cost_usd == pytest.approx(
+        bound_of(len("An invented first sentence. A second one."))
+    )
+    assert holds.held_on(TODAY) == 0
+    # The bound never passes the worst case, however much was written.
+    call = gateway_module.claude_call("write_normal", PROMPT, USER, None)
+    assert bound_of(10_000_000) == pytest.approx(gateway_module._claude_worst(call, USER))
+
+
+def test_a_person_can_list_the_holds_and_give_one_back(gateway_env: GatewayEnv) -> None:
+    kept = holds.take("timed-out:1", 0.30, cap=1.0, role="write_deep")
+    open_one = holds.take("in-flight:1", 0.20, cap=1.0, role="support_check")
+    assert isinstance(kept, holds.Hold) and isinstance(open_one, holds.Hold)
+    holds.keep(kept, "ReadTimeout")
+    listed = holds.listing(TODAY)
+    assert [(i.key, i.usd, i.role, i.state, i.why) for i in listed] == [
+        ("timed-out:1", 0.30, "write_deep", "kept", "ReadTimeout"),
+        ("in-flight:1", 0.20, "support_check", "open", ""),
+    ]
+    assert holds.release_by_hand("no-such:1", TODAY, by="reader") is None
+    assert holds.release_by_hand("timed-out:1", TODAY, by="reader") == 0.30
+    assert [i.key for i in holds.listing(TODAY)] == ["in-flight:1"]
+    assert holds.held_on(TODAY) == pytest.approx(0.20)
+    assert '"by": "reader"' in holds.holds_path(TODAY).read_text(encoding="utf-8")
+
+
 async def test_a_refused_or_cut_off_reply_is_paid_for_and_its_hold_released(
     gateway_env: GatewayEnv, monkeypatch: pytest.MonkeyPatch
 ) -> None:
