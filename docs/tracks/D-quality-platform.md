@@ -806,6 +806,10 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - 35d9a34: the runbook.
   - Still untagged: A's `vedic gen` and B's `vedic embed` commands, for their owners.
 - 3 Dec, **#269 (landing 54) cross-checked, OK, read to 7de4947** (7356639328). Brain's corrections to D-68 and the ledger match the call log: 375 calls, $0.0892. Merged as 98e1b92 at 01:15 IST, so the paid-test guard is on main.
+- 3 Dec, **#270 and #273 read** (the Data laptop's #268 and #272: B's load cleans up a stopped build; every gen and embed call tagged). `to-d` is off both.
+  - A's four data tests here, after the sync: 17 passed and 1 skipped, nothing paid or kept (7357230124). The skip needs one more `vedic lib build` on this commit; it is left to A with the next rebuild.
+  - 3503de8: RUNBOOK section 14 says a stopped load can simply be run again.
+- 3 Dec, **#274 (landing 55) cross-checked, OK, read to f0cd5e6** (7357236620). Merged as 809fde7 at 01:38 IST.
 
 ### Decided without the lead
 
