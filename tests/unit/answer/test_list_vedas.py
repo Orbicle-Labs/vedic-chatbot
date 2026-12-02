@@ -228,6 +228,38 @@ def test_a_single_variant_left_in_the_veda_is_shown_by_its_own_stored_name() -> 
     )
 
 
+def test_a_word_list_for_the_bare_word_that_also_names_the_rigveda_keeps_that_word() -> None:
+    # ऋक् alone is also the word for a verse, so it does not narrow a list to the Rigveda and is
+    # not taken out of the text before the lookup (4ca52f6): its word list is found whole.
+    from vedic.library.lists import ListIndex, MantraNames
+
+    index = ListIndex(
+        [
+            MantraNames("rig/1/1/1", None, None, None, "ऋक् । कलम् ॥"),
+            MantraNames("sama/3", None, None, None, "ऋक् ॥"),
+        ]
+    )
+    find = list_finder(parse_list_request, lambda kind, text: index.find(kind, text))
+    for question in ("Where does the word ऋक् occur?", "ऋक् शब्द किन मंत्रों में आता है?"):
+        listing = find(question)
+        assert listing is not None, question
+        assert (listing.kind, listing.name, listing.vedas) == ("word", "ऋक्", ())
+        assert listing.ids() == ["rig/1/1/1", "sama/3"]
+
+
+def test_the_left_out_notice_follows_the_veda_of_session_a_s_left_out_mantras() -> None:
+    # LEFT_OUT_VEDA repeats what vedic.library.shifted decides: should D-66 ever reach another
+    # Veda, this fails and the notice must follow.
+    from vedic.answer.lists import LEFT_OUT_VEDA
+    from vedic.library.shifted import ALSO_LEFT_OUT, BLOCK_KANDS, is_left_out
+
+    left = [f"atharva/{kand}/1/1" for kand in BLOCK_KANDS] + sorted(ALSO_LEFT_OUT)
+    assert all(is_left_out(m) for m in left)
+    assert {parse_mantra_id(m)[0] for m in left} == {LEFT_OUT_VEDA}
+    for other in ("rig/1/1/1", "rig/10/14/1", "sama/14", "yajur/14/1", "yajur/18/1"):
+        assert not is_left_out(other)
+
+
 # The pipeline: the list for one Veda is answered by code, with no model call at all.
 
 
