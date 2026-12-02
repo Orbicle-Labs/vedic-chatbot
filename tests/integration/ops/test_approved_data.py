@@ -110,5 +110,5 @@ def test_an_answer_that_cannot_be_served_whole_is_not_approved(made: dict[str, A
     embedded: list[str] = []
     with pytest.raises(approved.ReviewError) as refused:
         approved.approve(rid, "Invented reviewer", embed_question=embedded.append)
-    assert refused.value.key == "wrong_status" and embedded == []
+    assert refused.value.key == "unservable" and embedded == []
     assert approved.get_item(rid)["status"] == "reported"  # its report is still open

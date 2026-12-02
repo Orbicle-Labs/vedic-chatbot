@@ -85,9 +85,13 @@ WRITER_CUT_OFF = "writer_cut_off"
 
 
 class ReviewError(Exception):
-    """A refusal the API maps to its message key: not_found (404) or wrong_status (409)."""
+    """A refusal the API maps to its message key: not_found (404), wrong_status (409), or
+    unservable (409): an answer that cannot be served whole is not approved, and `why` is
+    `servable()`'s code, such as sentence_uncited or unreadable:KeyError (audit 2.1)."""
 
-    def __init__(self, key: Literal["not_found", "wrong_status"], why: str = "") -> None:
+    def __init__(
+        self, key: Literal["not_found", "wrong_status", "unservable"], why: str = ""
+    ) -> None:
         super().__init__(key)
         self.key = key
         self.why = why  # for the log only: IDs and states, never text
@@ -212,6 +216,7 @@ class DbApprovedStore:
         self._cache_s = cache_s
         self._at: float | None = None
         self._rows: list[dict[str, Any]] = []
+        self._named: set[str] = set()  # unservable rows logged since the last read of the table
 
     def _connect(self) -> sa.Connection:
         return (self._engine or get_engine()).connect()
@@ -225,32 +230,42 @@ class DbApprovedStore:
             with self._connect() as conn:
                 self._rows = [dict(row._mapping) for row in conn.execute(stmt)]
             self._at = now
+            self._named = set()
         return self._rows
 
     def forget(self) -> None:
         """Read the approved answers again at the next nearest match: the review routes call
         it after a decision, so a retired answer stops being served at once (C on #165)."""
         self._at = None
+        self._named = set()
 
-    @staticmethod
-    def _served(row: Mapping[str, Any]) -> Any:
+    def _served(self, row: Mapping[str, Any]) -> Any:
         """The row's answer, or None when it cannot be served whole (audit 2.1). The log names
-        the answer and why, never its text."""
+        the answer and why, never its text, once for each read of the table, not on every
+        question that meets it."""
         answer, why = servable(row)
-        if why is not None:
-            log.warning(
-                "approved_unservable", approved_answer_id=row.get("approved_answer_id"), why=why
-            )
+        answer_id = str(row.get("approved_answer_id"))
+        if why is not None and answer_id not in self._named:
+            self._named.add(answer_id)
+            log.warning("approved_unservable", approved_answer_id=answer_id, why=why)
         return answer
 
     async def nearest(self, vector: Sequence[float], k: int) -> list[tuple[Any, float]]:
+        """The k closest approved answers that can be served whole. Rows are read closest
+        first, and no further than the k-th whole one."""
         rows = await asyncio.to_thread(self._approved)
         scored = sorted(
             ((row, cosine(vector, row["vector"])) for row in rows),
             key=lambda pair: -pair[1],
         )
-        found = ((self._served(row), score) for row, score in scored)
-        return [(answer, score) for answer, score in found if answer is not None][:k]
+        found: list[tuple[Any, float]] = []
+        for row, score in scored:
+            if len(found) >= k:
+                break
+            answer = self._served(row)
+            if answer is not None:
+                found.append((answer, score))
+        return found
 
     async def exact(self, key: str, language: str) -> Any:
         def read() -> dict[str, Any] | None:
@@ -544,7 +559,7 @@ def approve(
                 raise ReviewError("wrong_status", f"answer is {row.status}")
             _, why = servable(dict(row._mapping))
             if why is not None:  # it could not be served whole: approving it would change nothing
-                raise ReviewError("wrong_status", f"answer cannot be served whole: {why}")
+                raise ReviewError("unservable", why)
             _set_status(conn, item_id, "approved")
             _log(conn, item_id, "approved", reviewer, note, item_id)
             return item_id
@@ -587,7 +602,7 @@ def approved_values(asked: Mapping[str, Any], *, embed_question: Embed | None) -
     }
     _, why = servable({"approved_answer_id": asked["request_id"], **values})
     if why is not None:
-        raise ReviewError("wrong_status", f"answer cannot be served whole: {why}")
+        raise ReviewError("unservable", why)
     values["vector"] = embed_question(standalone) if embed_question is not None else None
     return values
 
@@ -665,7 +680,9 @@ def add_draft(
     vector: Sequence[float] | None = None,
     engine: sa.Engine | None = None,
 ) -> str:
-    """An answer waiting for the committee, such as a theme draft, in the shown shape."""
+    """An answer waiting for the committee, such as a theme draft, in the shown shape. It
+    must carry the whole shape (every sentence cited, reference_numbers, parts and a
+    decision, answered or partial), or approve() refuses it as unservable (audit 2.1)."""
     new_id = uuid.uuid4().hex
     with (engine or get_engine()).begin() as conn:
         _insert(

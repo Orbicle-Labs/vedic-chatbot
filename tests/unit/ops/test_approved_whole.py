@@ -101,7 +101,8 @@ def test_approval_refuses_an_answer_it_could_not_serve_before_paying_for_a_vecto
     embedded: list[str] = []
     with pytest.raises(approved.ReviewError) as refused:
         approved.approved_values(asked(UNCITED), embed_question=embedded.append)
-    assert refused.value.key == "wrong_status" and embedded == []
+    assert refused.value.key == "unservable" and embedded == []
+    assert refused.value.why == "sentence_uncited"
 
 
 def test_an_answer_served_as_approved_is_stored_with_the_decision_it_was_approved_with() -> None:
@@ -132,3 +133,30 @@ def test_identity_never_raises() -> None:
 
     store._all_approved = down  # type: ignore[method-assign]
     assert store.identity() == {"answers": None, "sha": None, "error": "OSError"}
+
+
+async def test_nearest_stops_at_k_whole_answers_and_names_a_bad_row_once_per_read() -> None:
+    from structlog.testing import capture_logs
+
+    store = approved.DbApprovedStore()
+    good, bad = row("whole", WHOLE), row("unnumbered", UNNUMBERED, vector=[0.0, 1.0])
+    store._approved = lambda: [good, bad]  # type: ignore[method-assign]
+    with capture_logs() as logs:
+        for _ in range(3):  # the bad row ranks below the one answer asked for: never read
+            assert [a.approved_answer_id for a, _ in await store.nearest([1.0, 0.0], 1)] == [
+                "whole"
+            ]
+    assert not [e for e in logs if e["event"] == "approved_unservable"]
+    with capture_logs() as logs:
+        for _ in range(3):  # now it ranks first: named once, not on every question
+            found = await store.nearest([0.0, 1.0], 1)
+            assert [a.approved_answer_id for a, _ in found] == ["whole"]
+    named = [e for e in logs if e["event"] == "approved_unservable"]
+    assert [(e["approved_answer_id"], e["why"]) for e in named] == [
+        ("unnumbered", "citation_unnumbered")
+    ]
+    store.forget()  # a new read of the table names it again, once
+    with capture_logs() as logs:
+        await store.nearest([0.0, 1.0], 1)
+        await store.nearest([0.0, 1.0], 1)
+    assert len([e for e in logs if e["event"] == "approved_unservable"]) == 1
