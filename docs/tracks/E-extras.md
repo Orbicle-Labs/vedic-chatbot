@@ -390,6 +390,11 @@ C and D, beside the lead's tab named Brain.
 - 2 Dec, **#253 (landing 48), read up to da4efb0:** OK to merge, and nothing reaches the page (comment 7333276481). The laptop's commits are phase logs only.
   - **The sync's card and set-question arms (#251) are all off** in `config/pipeline.yaml`, and the retriever asks only enabled arms.
   - **A card or question hit carries IDs only.** The Qdrant payload holds IDs and the language. `kw_card` gives `passage_id=None`. Every text that can be shown comes from the passage store. So rule 7 holds even when an arm is turned on.
+- 2 Dec, **#256 (landing 49, C's phone fix for #229), read up to bc365da:** OK to merge (comment 7334561181).
+  - **The pattern:** up to six groups after a leading `+`, with a country code of one digit or more; up to four groups without one. The guards against `/` and `.` are unchanged.
+  - **X's probes from #230 still pass,** and so does every example in the runbook's section 6, in both digit scripts.
+  - **All 41 questions and reference displays in `gate_streams.json` are unchanged,** so the tap on a related mantra is untouched. The page needs no change.
+  - **D-67's row was edited in place,** as e7061e6 was. Noted without a view.
 
 #### Decided without the lead
 

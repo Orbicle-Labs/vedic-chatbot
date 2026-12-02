@@ -1098,3 +1098,9 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - `uv run poe check` on the folder: 1,808 passed, 2 xfailed (the serial ranges), repo guard passed.
   - Posted on #229 (7333434078) and closed it, as its opener.
   - **D-67 is edited in place (7793b04), not replaced by a new row.** This is a choice against the strict words of DECISIONS line 5, "never rewrite an old row". The decision itself, redaction by code at intake, is unchanged; only the pattern's detail is. The row names "2 Dec, #229", and the 1 Dec wording is in Git. My e7061e6 updated the same sentence in place after #230. L's reading on the bus agrees.
+- **#255 (the Data laptop's notice for #254, 7d46327) read** (7334497399). 7e41794 changes three messages in `vedic embed` and `vedic index`. Nothing in it is for C's files, and the label `to-c` is off.
+- 2 Dec, **#256 (landing 49) cross-checked, OK, read to bc365da** (7334550754).
+  - D's a225882 makes the five-group test plain in both digit scripts. D's cd4ee76 quotes `vedic ops spend`'s message as the code prints it.
+  - L and X: logs only, and they match #253.
+  - The sync brought #254's 4 files, the same as on `main`.
+  - Merged as e1aa4e5 (09:36 IST). #229's phone fix is on `main`.
