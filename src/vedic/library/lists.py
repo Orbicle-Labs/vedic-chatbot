@@ -97,11 +97,12 @@ _QUESTION_WORDS = """
     आप इस उस और कितनी कितने किन किस किसका किसके की के को कौन कौनसे क्या जिनका जिनके जिसका
     जिसके दिखाओ देवता पद बताइए बताइये बताओ ऋषि मंत्र मंत्रों मन्त्र मन्त्रों मुझे में यह या ये
     वह वाली वाले वे वेद शब्द सब सभी सारे सूक्त सूची से हमें है हैं छंद छन्द
-    आता आते आया आए मिलता मिलते प्रयोग
+    आता आते आया आए मिलता मिलते प्रयोग होता होते जाता जाते
 """
-# The last line of each script: the verbs a word question ends with, as session B's parser
-# reads them (4.6). "आता" is a stored form with a visarga too. A Vedic word that also ends a
-# Hindi sentence, such as होता, is no question word: a visitor may ask for it.
+# The last line of each script: the verbs a word question ends with (4.6), those session B's
+# parser reads as cues and the auxiliaries of "... होता है" and "... पाया जाता है". Some are
+# stored forms too: होता exactly (session A, #262), आता with a visarga. A question word is still
+# found when it is asked with only question words around it (`ListIndex._best`).
 QUESTION_WORDS = frozenset(_QUESTION_WORDS.split())
 
 

@@ -59,10 +59,45 @@ def test_a_question_word_asked_with_only_question_words_around_it_is_still_found
     assert [row.name for row in rows] == [form]
 
 
-@pytest.mark.parametrize("word", ["आता", "आते", "आया", "आए", "मिलता", "मिलते", "प्रयोग"])
+@pytest.mark.parametrize(
+    "word", ["आता", "आते", "आया", "आए", "मिलता", "मिलते", "प्रयोग", "होता", "होते", "जाता", "जाते"]
+)
 def test_the_verbs_a_word_question_ends_with_are_question_words(word: str) -> None:
     assert is_question_word(word)
 
 
-def test_a_vedic_word_that_ends_a_hindi_sentence_too_is_not_a_question_word() -> None:
-    assert not is_question_word("होता")  # also a stored form that a visitor may ask for
+# होता is a stored form too, and the commonest Hindi word question ends with it ("... में होता
+# है?", "... पाया जाता है?"). Three ways it took the list from the word asked (session A, #262):
+VERB = ListIndex(
+    [
+        mantra("rig/2/1/1", "होता । कलमः ॥"),  # the word asked is stored with a visarga
+        mantra("rig/2/1/2", "होता । कल ॥"),  # the word asked has a shorter key than the verb
+        mantra("rig/2/1/3", "जाता ॥"),
+    ]
+)
+
+
+@pytest.mark.parametrize(
+    "question",
+    ["नवीनम् शब्द किन मंत्रों में होता है?", "नवीनम् शब्द किन मंत्रों में पाया जाता है?"],
+)
+def test_a_word_not_stored_never_gets_the_list_of_the_verb_that_ends_the_question(
+    question: str,
+) -> None:
+    assert VERB.find("word", question) == []
+
+
+def test_a_word_typed_without_its_visarga_beats_the_verb_that_ends_the_question() -> None:
+    [row] = VERB.find("word", "कलम शब्द किन मंत्रों में होता है?")
+    assert (row.name, row.typed, row.mantra_ids) == ("कलमः", "कलम", ["rig/2/1/1"])
+
+
+def test_a_word_shorter_than_the_verb_beats_the_verb_that_ends_the_question() -> None:
+    [row] = VERB.find("word", "कल शब्द किन मंत्रों में होता है?")
+    assert (row.name, row.mantra_ids) == ("कल", ["rig/2/1/2"])
+
+
+def test_the_verb_asked_with_only_question_words_around_it_is_still_found() -> None:
+    for question in ("होता", "होता शब्द किन मंत्रों में है?"):
+        [row] = VERB.find("word", question)
+        assert (row.name, row.mantra_ids) == ("होता", ["rig/2/1/1", "rig/2/1/2"])

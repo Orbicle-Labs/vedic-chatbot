@@ -121,6 +121,17 @@ def test_any_other_mantra_keeps_its_keys_and_is_never_paid_for_twice(mantra_id: 
     assert sets.item_key(passage, "sha", "model", "exp-a") == old_set_key(passage, "exp-a")
 
 
+def test_the_mark_of_the_quarantine_is_never_empty() -> None:
+    # An empty mark would give a left-out mantra its key from before 4.5 back (shifted.py).
+    from vedic.library.shifted import LEFT_OUT_KEY
+
+    assert LEFT_OUT_KEY.strip() == LEFT_OUT_KEY and len(LEFT_OUT_KEY) >= 8
+    mantra = a_mantra(LEFT_OUT[0])
+    for mark in ("", " "):
+        with_mark = content_hash(mantra.mantra_id, "a" * 20, "sha", "model", "topics", mark)
+        assert cards.item_key(mantra, "sha", "model", "topics") != with_mark
+
+
 def test_a_card_and_a_set_say_whether_they_were_written_under_the_quarantine() -> None:
     output = CardOutput(
         gist_hi="जल",

@@ -39,6 +39,11 @@ BLOCK_DETAIL = (
 ALSO_DETAIL = "the deity cell holds a metre (D-59); left out until the society answers (D-66, #224)"
 # Joins the key of a card or a set written for a left-out mantra without its three cells (4.5),
 # so that one written before with them is never taken for done. Other keys do not change.
+# The keys hold the IDs, not the cells that were sent. So a rule, for whatever changes the 776
+# (the society's answer, a widened or narrowed block): every mantra it touches gets a new mark,
+# never none. A mantra that left the 776 with no mark would take back its key from before 4.5,
+# and a card written then with the shifted cells would count as done and be served again. Do not
+# key on the cells instead: that would send all 200 pilot cards again.
 LEFT_OUT_KEY = "details-left-out:D-66"
 
 
