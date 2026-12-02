@@ -77,12 +77,16 @@ def test_a_phone_in_five_groups_is_redacted_whole(text: str) -> None:
     assert redact_contacts(text) == "call [phone] today"
 
 
-# A known edge (#229), pinned so that it flips the day the rule changes.
-@pytest.mark.xfail(
-    strict=True,
-    reason="Five-digit Rigveda serial ranges become [phone] (X's probe, #229). Harmless while no "
-    "parser reads a serial number; if one is added, the rule must keep these whole.",
+# The edge session X's probe found (#229), a strict expected failure until 2 Dec: the rule took
+# a range of five-digit Rigveda serial numbers for a phone. The rule now keeps them whole.
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Rigveda serials 10001-10010",
+        "serials 10501 10502",
+        "ऋग्वेद क्रमांक १०००१-१००१०",
+        "serials 10001 10002 10003",
+    ],
 )
-@pytest.mark.parametrize("text", ["Rigveda serials 10001-10010", "serials 10501 10502"])
 def test_a_range_of_five_digit_serial_numbers_stays_whole(text: str) -> None:
     assert redact_contacts(text) == text

@@ -10,6 +10,7 @@ are ported from legacy/c2/common/text.py and verses.py by session A.
 
 from __future__ import annotations
 
+import itertools
 import re
 import unicodedata
 
@@ -57,18 +58,41 @@ _PHONE = re.compile(
 )
 
 
+# The only serial numbers with five digits in the four Vedas are the Rigveda's last ones: they
+# begin at 10,000 and end a little above 10,500 in every count, so 10,999 leaves room.
+_SERIAL_FROM, _SERIAL_TO = 10_000, 10_999
+
+
+def _serial_run(groups: list[str]) -> bool:
+    """Two to four five-digit numbers, each one a Rigveda serial number and none smaller than
+    the one before: a range ("10001-10010") or serials in a row ("10501 10502"). No phone is
+    written so: a mobile's two halves are not both between 10,000 and 10,999 and rising. A
+    falling pair, a number outside the span or a group of another length is no such run."""
+    if len(groups) < 2 or any(len(group) != 5 for group in groups):
+        return False
+    numbers = [int(group) for group in groups]  # int reads Devanagari digits too
+    in_span = all(_SERIAL_FROM <= number <= _SERIAL_TO for number in numbers)
+    return in_span and all(a <= b for a, b in itertools.pairwise(numbers))
+
+
 def _phone(match: re.Match[str]) -> str:
     """A phone has 8 or more digits in all, and one of: a group of 5 or more, a leading "+",
     or a leading 0 with 10 or more digits (D on #230). So a Samaveda range such as
     "1107-1110", verse numbers such as "1107 1108 1109", a year range or a date stay whole.
-    A bare local number such as "2345 6789" is missed; that is the price."""
+    A run of five-digit Rigveda serial numbers stays whole too, unless a "+" leads it
+    (`_serial_run`; until 2 Dec it became the marker, #229). A bare local number such as
+    "2345 6789" is missed; that is the price."""
     text = match.group()
     groups = text.lstrip("+").replace("-", " ").split(" ")
     digits = sum(len(group) for group in groups)
     if digits < MIN_PHONE_DIGITS:
         return text
+    if text.startswith("+"):
+        return PHONE_MARK
+    if _serial_run(groups):
+        return text
     trunk = groups[0][0] in ("0", "०") and digits >= 10  # ASCII or Devanagari zero
-    if text.startswith("+") or max(len(group) for group in groups) >= 5 or trunk:
+    if max(len(group) for group in groups) >= 5 or trunk:
         return PHONE_MARK
     return text
 
