@@ -55,6 +55,9 @@ def test_a_wired_service_with_its_database_and_every_arm_is_ready(state: Any) ->
     assert (body["pipeline"], body["scope"], body["database"]) == (True, "mini", "ok")
     assert (body["mode"], body["may_pay"], body["search"]) == ("normal", True, "dense")
     assert body["arms"] == {"wired": ARMS, "enabled": ARMS, "missing": []}
+    # The content guard says of itself that it is absent (#168 is the lead's to decide). It is
+    # shown, and does not make the service unready: it blocks nothing today.
+    assert body["guard"]["ready"] is False and body["guard"]["guard"] == "absent"
 
 
 def test_the_process_can_be_up_and_not_ready(state: Any) -> None:

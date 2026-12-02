@@ -130,8 +130,20 @@ async def check(
         "may_pay": not capped,
         "arms": {"wired": arms, "enabled": turned_on, "missing": missing},
         "search": search,
+        "guard": _guard(),
         "problems": [*problems, *notes],
     }
+
+
+def _guard() -> dict[str, Any]:
+    """The content guard's own word on itself (vedic.guard.content, audit 5.1): which guard,
+    and whether it can check. Shown, and not yet a reason for "not ready": until the lead
+    decides #168 the guard is absent and blocks nothing, and a service that waited for it
+    would never be ready."""
+    from vedic.guard.content import readiness
+
+    state = readiness()
+    return {"ready": state.ready, "guard": state.guard, "detail": state.detail}
 
 
 def _dense(arms: Sequence[str]) -> bool:

@@ -24,7 +24,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from vedic.answer import writer
-from vedic.answer.approved import ApprovedAnswer, exact_key
+from vedic.answer.approved import ApprovedAnswer, ApprovedPart, exact_key, unservable
 from vedic.answer.family import DEFAULT_SETTINGS, with_family
 from vedic.answer.language import reply_language
 from vedic.answer.lists import Listing, ListRow
@@ -48,23 +48,40 @@ APPROVED = "Why is the invented lamp kept burning?"
 THEME = gate.DEEP_QUESTIONS[0][1]  # g21, kept with the gate's recordings
 UNANSWERABLE = dict(gate.QUESTIONS)["g15"]  # the passages do not answer it
 
+NOTICE = "An invented notice: this answer covers only a part of the question."
+
+
+def cited(text: str, passage_id: str) -> Sentence:
+    piece = Citation(
+        passage_id=passage_id, cited_text="An invented piece.", start_block=0, end_block=1
+    )
+    return Sentence(text=text, citations=[piece])
+
+
+# An approved answer as the committee approved it (audit 2.1): two parts, each sentence under
+# its part and numbered to its own reference, and partial, so its notice must come back too.
 STORED = ApprovedAnswer(
     approved_answer_id="aa-invented",
     question=APPROVED,
     language="en",
     sentences=(
-        Sentence(
-            text="An invented approved sentence about the lamp.",
-            citations=[
-                Citation(
-                    passage_id="g-p01", cited_text="An invented piece.", start_block=0, end_block=1
-                )
-            ],
-        ),
+        cited("An invented approved sentence about the lamp.", "g-p01"),
+        cited("An invented approved sentence about the dawn.", "g-p05"),
     ),
     references=(
         Reference(mantra_id=NAMED, work_id="w-fire", display="Rigveda 90.1.1 · An Invented Work"),
+        Reference(
+            mantra_id="rig/90/2/1", work_id="w-dawn", display="Rigveda 90.2.1 · Another Work"
+        ),
     ),
+    reference_numbers={"g-p01": 1, "g-p05": 2},
+    sentence_parts=(1, 2),
+    parts=(
+        ApprovedPart(number=1, question="An invented first part?"),
+        ApprovedPart(number=2, question="An invented second part?"),
+    ),
+    decision="partial",
+    notice=NOTICE,
 )
 
 
@@ -282,11 +299,22 @@ def test_each_question_takes_the_path_it_stands_for(harness: Store) -> None:
     listed = through_the_api(LIST)
     assert kinds(listed) == ["list", "done"] and done(listed)["decision"] == "answered"
 
+    # The approved partial answer comes back whole (audit 2.1): its two parts, each sentence
+    # with its work, every citation numbered to its reference, and the notice under the mark.
+    assert unservable(STORED) is None
     approved = through_the_api(APPROVED)
+    assert kinds(approved) == ["part", "sentence", "part", "sentence", "references", "done"]
     assert done(approved)["decision"] == "approved"
     assert done(approved)["approved_answer_id"] == "aa-invented"
-    assert [d["sentence"]["text"] for k, d in approved if k == "sentence"] == [
-        STORED.sentences[0].text
+    assert done(approved)["original_decision"] == "partial"
+    assert done(approved)["fixed_text"] == NOTICE
+    sentences = [d for k, d in approved if k == "sentence"]
+    assert [d["sentence"]["text"] for d in sentences] == [s.text for s in STORED.sentences]
+    assert [d["works"] for d in sentences] == [["w-fire"], ["w-dawn"]]
+    [references] = [d for k, d in approved if k == "references"]
+    assert references["reference_numbers"] == {"g-p01": 1, "g-p05": 2}
+    assert [r["display"] for r in references["references"]] == [
+        r.display for r in STORED.references
     ]
 
     theme = through_the_api(THEME)
