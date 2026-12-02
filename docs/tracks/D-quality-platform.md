@@ -791,6 +791,10 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - **The runbook (D4.3), written so the landing carries code and runbook that agree:** 4be241e, a84ad77, bdb3e0e, ecd5351, 07e3679, e5bc122. It covers /readyz, holds and `vedic ops holds`, the night stopped at its ceiling, the serial run, run states and the manifest, the measured-run options, the drop keys and misses stages, the backup, and B's load options.
   - **The lead's eight answers (D-69):** unchecked withhold, selector failure partial, lists in approved_only, extras counted until #265, resume narrowed, holds released by hand.
   - **Three paid runs** wait for the lead's word in this tab: the meaning check, the full library's vectors (D-28's place first) and the baseline (mini or full).
+- 2 Dec, **#267 (landing 53, the audit's fixes) cross-checked, OK, read to fe67a48** (7353637991).
+  - The 31 "L: for D:" commits, ab51507, and C's 7d81b76 are read. X's 0dedd09 is read against 6a02e4c, Brain's six (D-68, D-69, D-57's mark) against D's folders, and Fix brain's ledger.
+  - Three notes on the ledger's paid runs: the money word in this tab; the vectors' pilot step; the baseline needs every tab saved.
+  - Merged as 69ecc03 at 23:17 IST. **The hold is lifted.** Everything else of D's stays parked on the lead as before.
 
 ### Decided without the lead
 
