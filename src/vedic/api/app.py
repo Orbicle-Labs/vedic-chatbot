@@ -47,7 +47,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from vedic import __version__
 from vedic.answer.understand import Turn
 from vedic.api import review, wiring
-from vedic.api.sessions import SessionTurns
+from vedic.api.sessions import SessionTurns, answer_as_shown
 from vedic.api.shown import ShownAnswer
 from vedic.api.stream import client_event, safe_error, sse
 from vedic.core.text import redact_contacts
@@ -189,7 +189,7 @@ async def ask(request: Request, body: AskRequest | None = None) -> JSONResponse 
     ]
 
     async def events() -> AsyncIterator[str]:
-        shown: list[str] = []
+        asked_back: str | None = None  # a clarifying question, the turn's answer when there is one
         drawn = ShownAnswer()  # the answer as the page draws it, for the review (D2.5)
         try:
             async for event in pipeline(
@@ -204,13 +204,10 @@ async def ask(request: Request, body: AskRequest | None = None) -> JSONResponse 
                         request.app.state.audit(
                             request_id, session_id, earlier, record, drawn.body()
                         )
-                if kind == "sentence" and event.sentence is not None:
-                    shown.append(event.sentence.text)
-                elif kind == "clarify" and event.clarify is not None:
-                    shown.append(event.clarify.question)
-                elif kind == "done":  # the turn as the user saw it, for a follow-up
-                    answer = event.fixed_text or " ".join(shown)
-                    turns.remember(session_id, question, answer)
+                if kind == "clarify" and event.clarify is not None:
+                    asked_back = event.clarify.question
+                elif kind == "done":  # the turn as the user saw it, for a follow-up (audit 2.3)
+                    turns.remember(session_id, question, answer_as_shown(drawn.body(), asked_back))
                 yield sse(out)
         except Exception as error:  # the API returns the safe reply and logs the error
             log.error("ask_failed", request_id=request_id, error=type(error).__name__)
