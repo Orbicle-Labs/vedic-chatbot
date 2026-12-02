@@ -35,6 +35,7 @@ other session puts its numbers in the laptop's pull request.
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import math
 import sys
@@ -50,6 +51,7 @@ from vedic.core.config import CONFIG_DIR
 from vedic.core.text import redact_contacts
 from vedic.evals import check, exact, human, runner
 from vedic.evals import judge as judging
+from vedic.evals import manifest as manifests
 from vedic.evals.human import HumanQuestion
 from vedic.evals.regression import MAPPED_FILE, SMOKE_FILE, load_questions
 from vedic.evals.score import Ranked
@@ -281,7 +283,42 @@ def _resumable(
     differ = [what for what, equal in same.items() if not equal]
     if differ:
         refuse(f"run {name} began with another {', '.join(differ)}: start a new run instead")
+    state = runner.run_state(runner.runs_dir() / name)
+    if state not in runner.STOPPED:
+        refuse(f"run {name} is {state}: there is nothing to go on with; start a new run instead")
     return info
+
+
+def _same_manifest(name: str, earlier: runner.RunInfo, now: manifests.Manifest) -> None:
+    """Refuse to go on with a stopped run on anything other than what it began with: its two
+    parts would measure two things and be reported as one. A run from before 2 Dec kept no
+    manifest; it goes on after the older checks only, and says so."""
+    if earlier.manifest is None:
+        typer.echo(
+            f"Run {name} began before manifests were kept: only its set, scope and settings "
+            "files were compared. Its prompts, models, library and indexes were not."
+        )
+        return
+    changed = manifests.differences(earlier.manifest, now)
+    if changed:
+        typer.echo(f"Run {name} began on something else. What differs now:")
+        for line in changed:
+            typer.echo(f"  {line}")
+        refuse(f"run {name} cannot go on with another {changed[0].split(':')[0]}: start a new run")
+
+
+MODES = ("normal", "approved_only", "passages_only", "off")
+APPROVED_CHOICES = ("none", "store")
+
+
+def _approved_store(choice: str) -> Any:
+    """The approved-answer store a run serves from. `store` is the one /v1/ask uses, read
+    only; `none`, the default of a measured run, serves no approved answer."""
+    if choice == "none":
+        return None
+    from vedic.ops.approved import DbApprovedStore  # the API's own store (vedic.api.app)
+
+    return DbApprovedStore()
 
 
 def check_arms(wired: list[str] | None, left_out: Sequence[str]) -> None:
@@ -426,9 +463,39 @@ def run(
         int,
         typer.Option(min=0, help="Another prompts/understand/vN.md for this run (#222). 0: C's."),
     ] = 0,
+    approved: Annotated[
+        str,
+        typer.Option(
+            help="The approved answers the run serves: none, as every measured run so far, or "
+            "store, the committee's answers as /v1/ask serves them."
+        ),
+    ] = "none",
+    asked_mode: Annotated[
+        str,
+        typer.Option(
+            "--mode",
+            help="The operating mode every question is asked in, as /v1/ask reads it from "
+            "ops.flags: normal, approved_only, passages_only or off.",
+        ),
+    ] = "normal",
+    past_cap: Annotated[
+        bool,
+        typer.Option(help="Ask as /v1/ask does past the daily cap: no paid call may be made."),
+    ] = False,
 ) -> None:
     """Run a question set through the pipeline: a trace per question and the measures."""
     limits = _role_limits(role_limit or [])
+    if approved not in APPROVED_CHOICES:
+        refuse(f"--approved must be one of {', '.join(APPROVED_CHOICES)}")
+    if asked_mode not in MODES:
+        refuse(f"--mode must be one of {', '.join(MODES)}")
+    if invented and (approved != "none" or asked_mode != "normal" or past_cap):
+        refuse("the invented pipeline has no approved answers and no operating mode")
+    if history and (approved != "none" or asked_mode != "normal" or past_cap):
+        refuse(
+            "evals/history.csv holds runs in normal mode without approved answers: a run with "
+            "--approved, --mode or --past-cap never goes into it"
+        )
     if history and limits:
         refuse("a run with --role-limit is no run of the kept config: never in evals/history.csv")
     if history and invented:
@@ -457,6 +524,7 @@ def run(
         pool_changes["add_group_mantras"] = group_mantras
     path = set_path(set_name)
     questions, part = _pick_part(path, set_name, held_out)
+    n_set = len(questions)  # the set's part, before --limit: a limited run is never the set
     if limit:
         questions = questions[:limit]
     questions = _with_twins(questions, invented)
@@ -481,6 +549,12 @@ def run(
         refuse("the run began with another --understand-prompt; resume it with the same one")
     if earlier is not None and earlier.limits != run_limits:
         refuse("the run began with other --role-limit values; resume it with the same ones")
+    if earlier is not None and (earlier.approved, earlier.asked_mode, earlier.may_pay) != (
+        approved,
+        asked_mode,
+        not past_cap,
+    ):
+        refuse("the run began with another --approved, --mode or --past-cap; resume it the same")
     todo = [q for q in questions if q.qid not in {t.qid for t in done}]
     mode = recording.current_mode()
     cannot_spend = invented or mode == "replay"
@@ -496,9 +570,18 @@ def run(
     _estimate(len(todo), tokens, estimate, how)
     approve(estimate, max_usd, cannot_spend=cannot_spend)
 
+    store = None
     if invented:
         answer: runner.AnswerFn = invented_pipeline
     else:
+        # What /v1/ask adds to a measured run, only when asked for: the approved-answer store
+        # and the operating mode. A run that names none of them asks exactly as before.
+        as_api: dict[str, Any] = {}
+        if approved != "none":
+            store = _approved_store(approved)
+            as_api["approved"] = store
+        if asked_mode != "normal" or past_cap:
+            as_api.update(mode=asked_mode, may_pay=not past_cap)
         try:
             answer = runner.live_answer(
                 pipeline,
@@ -511,6 +594,7 @@ def run(
                 selector_doubt=selector_doubt or None,
                 select_prompt=select_prompt or None,
                 understand_prompt=understand_prompt or None,
+                **as_api,
             )
         except (runner.NotReady, ValueError) as error:
             typer.echo(f"Not started: {error}.")
@@ -520,7 +604,7 @@ def run(
     started = ledger.now_utc()
     ceiling = max_usd if max_usd else estimate
 
-    def first_start(arms: list[str] | None) -> runner.RunInfo:
+    def first_start(arms: list[str] | None, manifest: manifests.Manifest) -> runner.RunInfo:
         if part == "held_out":
             before = human.uses(path.parent)
             if before:
@@ -561,14 +645,22 @@ def run(
             git=version["git"],
             config_sha=version["config_sha"],
             n_questions=len(questions),
+            n_set=n_set,
             arms=arms,
             left_out=left_out,
             limits=run_limits,
+            manifest=manifest,
+            approved=approved,
+            asked_mode=asked_mode,
+            may_pay=not past_cap,
         )
 
-    def resumed(info: runner.RunInfo, arms: list[str] | None) -> runner.RunInfo:
+    def resumed(
+        info: runner.RunInfo, arms: list[str] | None, manifest: manifests.Manifest
+    ) -> runner.RunInfo:
         if not invented and info.arms is not None and info.arms != arms:
             refuse(f"the run began with the arms {', '.join(info.arms)}, now they differ")
+        _same_manifest(name, info, manifest)
         part_started = f"{started.isoformat()} {version['git']}"
         return info.model_copy(update={"arms": arms, "resumed": [*info.resumed, part_started]})
 
@@ -580,23 +672,60 @@ def run(
         dearest = max((trace.cost_usd for trace in made), default=0.0)
         return run_spend(made) + max(per_question, dearest) > ceiling
 
+    began: list[runner.RunInfo] = []  # the run's info once run.json says it is running
+
     async def go() -> tuple[runner.RunInfo, list[runner.Trace]]:
         arms: list[str] | None = None
+        services: Any = None
         if isinstance(answer, runner.LiveAnswer):
             arms = await answer.prepare()
             check_arms(arms, left_out)
-        info = resumed(earlier, arms) if earlier is not None else first_start(arms)
+            services = answer.services
+        manifest = await manifests.build(
+            question_set=manifests.set_identity(set_name, part, questions),
+            scope=scope,
+            invented=invented,
+            services=services,
+            arms_enabled=[] if invented else runner.enabled_arms(),
+            arms_wired=arms,
+            approved=store,
+            mode=asked_mode,
+            may_pay=not past_cap,
+            llm_mode=mode,
+        )
+        if earlier is not None:
+            info = resumed(earlier, arms, manifest)
+        else:
+            info = first_start(arms, manifest)
+        # run.json says "running" until this command closes the run. A process that dies
+        # leaves it so, and `runner.run_state` then reads the run as interrupted.
+        info = info.model_copy(update={"state": "running", "closed": None})
         runner.write_info(info, folder)
+        began.append(info)
         traces = await runner.run_set(
             questions, answer, run_id=name, folder=folder, should_stop=over_ceiling, done=done
         )
         return info, traces
 
+    def close(info: runner.RunInfo, state: runner.RunState) -> runner.RunInfo:
+        closed = info.model_copy(update={"state": state, "closed": ledger.now_utc().isoformat()})
+        runner.write_info(closed, folder)
+        return closed
+
     # The run's own limits hold for its calls only, and the gateway's cap check reads them.
-    with llm_config.run_limits(limits):
-        info, traces = asyncio.run(go())
-    stopped = len(traces) < len(questions)
+    try:
+        with llm_config.run_limits(limits):
+            info, traces = asyncio.run(go())
+    except BaseException:  # a failure, Ctrl-C or an exit: the run did not reach its end
+        if began:
+            close(began[0], "interrupted")
+        raise
+    state = runner.closing_state(len(traces), len(questions), n_set)
+    info = close(info, state)
+    stopped = state == "budget_stopped"
     note = f"stopped at the ceiling after {len(traces)} of {len(questions)}" if stopped else ""
+    if state == "partial":
+        note = f"the first {len(questions)} of the set's {n_set} questions (--limit)"
     found = _found(traces, invented, folder)
     same_text = _same_text(questions, invented)
     row = runner.summarize(
@@ -611,6 +740,11 @@ def run(
     )
     row["arms"] = info.arms  # in summary.json; the history row carries them in its notes
     row["left_out"] = info.left_out
+    # How the run stands, in the summary too: a summary is also written for a run that stopped
+    # at its ceiling, so nothing may read "there is a summary" as "the run is whole".
+    row["state"] = state
+    row["n_expected"] = n_set
+    row["manifest"] = info.manifest.identity() if info.manifest is not None else None
     gaps = runner.arm_gaps(traces, info.arms or [])
     row["arm_gaps"] = gaps
     searched = sum(1 for t in traces if t.candidate_ids and t.pool_arms)
@@ -629,6 +763,14 @@ def run(
             typer.echo(f"Searched questions an arm gave nothing to (of {searched}): {listed}")
     if stopped:
         typer.echo(f"Stopped: one more question could pass the ceiling ${ceiling:.2f}.")
+    typer.echo(f"State: {state}, {len(traces)} of {n_set} questions of the set")
+    if info.manifest is not None:
+        typer.echo(f"Manifest: {info.manifest.identity()}")
+        if info.manifest.dirty:
+            typer.echo(
+                f"Not a commit's run: {len(info.manifest.dirty)} files under src, prompts, "
+                f"config or uv.lock differ from {info.manifest.git}."
+            )
     _show(row)
     if history:
         runner.append_history(row)
@@ -642,6 +784,128 @@ def _compared(base: runner.RunInfo, new: runner.RunInfo) -> list[runner.Comparis
     old, now = runner.load_traces(base.run_id), runner.load_traces(new.run_id)
     found = _found([*old, *now], invented, runner.runs_dir() / new.run_id)
     return runner.compare_runs(questions, old, now, found, _same_text(questions, invented))
+
+
+def _set_files() -> dict[str, Path]:
+    """Every evaluation set a gate or a report reads, by the name people use for it."""
+    from vedic.evals import gate, redteam
+
+    return {
+        "smoke": SMOKE_FILE,
+        "regression360": MAPPED_FILE,
+        "sanskrit100": SANSKRIT_FILE,
+        human.SET_NAME: human.questions_path(),
+        "exact-v0 references": exact.REFERENCES_FILE,
+        "exact-v0 pasted": exact.local_dir() / exact.PASTED_FILE,
+        "exact-v0 lists": exact.local_dir() / exact.LISTS_FILE,
+        "check-v0 points": check.set_dir() / check.POINTS_FILE,
+        "red-team pack": redteam.pack_path(),
+        "gate outcomes": gate.EXPECTED,
+    }
+
+
+def sets_report(files: Mapping[str, Path]) -> list[tuple[str, str]]:
+    """Each set and what is there: its rows and a hash of the file, or MISSING, said plainly, so
+    a gate that could not run for want of its set is never read as a gate that passed."""
+    rows: list[tuple[str, str]] = []
+    for name, path in files.items():
+        if not path.is_file():
+            rows.append((name, "MISSING"))
+            continue
+        raw = path.read_bytes()
+        if path.suffix == ".json":
+            body = json.loads(raw.decode("utf-8"))
+            count = len(body) if isinstance(body, list) else 1
+        else:
+            count = sum(1 for line in raw.decode("utf-8").split("\n") if line.strip())
+        rows.append((name, f"{count} rows, sha {hashlib.sha256(raw).hexdigest()[:16]}"))
+    return rows
+
+
+@app.command("manifest")
+def manifest_command(
+    max_usd: MaxUsd = None,
+    scope: Annotated[str, typer.Option(help="The library: mini or full.")] = "mini",
+) -> None:
+    """What a run on this laptop would record before its first question, and every evaluation
+    set, present or missing. It reads files, the library's passage IDs and Qdrant's list of
+    collections. No model call, no cost. The wired arms and settings are recorded by a run
+    itself, because only a built service knows them."""
+    if scope not in ("mini", "full"):
+        refuse("scope must be mini or full")
+    _estimate(0, 0, 0.0, "reads files, passage IDs and collection names, no model call", "items")
+    approve(0.0, max_usd, cannot_spend=True)
+    made = asyncio.run(
+        manifests.build(
+            question_set={},
+            scope=scope,
+            invented=False,
+            arms_enabled=runner.enabled_arms(),
+            llm_mode=recording.current_mode(),
+        )
+    )
+    typer.echo(f"Commit {made.git}; code {made.code}; packages {made.packages_lock}")
+    if made.dirty:
+        typer.echo(f"  {len(made.dirty)} files differ from the commit: {', '.join(made.dirty)}")
+    typer.echo("  " + ", ".join(f"{name} {version}" for name, version in made.packages.items()))
+    typer.echo("Settings files: " + ", ".join(f"{k} {v}" for k, v in made.config.items()))
+    typer.echo(f"Prompts: {len(made.prompts)} files")
+    typer.echo("Roles:")
+    for name, role in made.models.items():
+        thinking = "no thinking" if role["no_thinking"] else f"effort {role['effort']}"
+        typer.echo(f"  {name:<16} {role['model']}  {thinking}  max {role['max_tokens']}")
+    typer.echo(f"Embedding: {made.embedding}")
+    typer.echo(f"Library ({scope}): {made.corpus}")
+    typer.echo("Keyword builds in use:" + ("" if made.keyword else " none"))
+    for name, entry in made.keyword.items():
+        typer.echo(f"  {name:<18} {entry}")
+    typer.echo("Vector collections behind the aliases:" + ("" if made.dense else " none"))
+    for alias, entry in made.dense.items():
+        typer.echo(f"  {alias:<18} {entry}")
+    enabled = ", ".join(made.arms_enabled)
+    typer.echo(f"Search arms config/pipeline.yaml enables: {enabled}")
+    dense_arms = [arm for arm in made.arms_enabled if arm.startswith("dense")]
+    if dense_arms and not any("collection" in entry for entry in made.dense.values()):
+        typer.echo(
+            f"  LEXICAL FALLBACK: {', '.join(dense_arms)} enabled, but no vector collection "
+            f"answers for {scope}. A service started now searches by keywords only."
+        )
+    typer.echo("Evaluation sets:")
+    missing = 0
+    for name, what in sets_report(_set_files()):
+        missing += what == "MISSING"
+        typer.echo(f"  {name:<22} {what}")
+    if missing:
+        typer.echo(f"{missing} evaluation sets are MISSING on this laptop.")
+
+
+def _how_they_differ(base: runner.RunInfo, new: runner.RunInfo) -> list[str]:
+    """What a reader must know before reading two runs as like for like: how each run stands,
+    and every part of what they ran on that differs. A comparison is meant to differ in the one
+    thing it tests; this names every other thing too."""
+    lines: list[str] = []
+    for info in (base, new):
+        state = runner.run_state(runner.runs_dir() / info.run_id)
+        if state != "completed":
+            done = runner.traces_done(runner.runs_dir() / info.run_id)
+            lines.append(
+                f"  Run {info.run_id} is {state}: {done} of {info.n_set or info.n_questions} "
+                "questions. Only the questions both runs answered are compared."
+            )
+    if base.manifest is None or new.manifest is None:
+        without = [i.run_id for i in (base, new) if i.manifest is None]
+        lines.append(
+            f"  No manifest for {', '.join(without)} (a run from before 2 Dec): its prompts, "
+            "models, library and indexes cannot be compared. Not a verified like-for-like pair."
+        )
+        return lines
+    changed = manifests.differences(base.manifest, new.manifest)
+    if changed:
+        lines.append("  The two runs differ in what they ran on:")
+        lines += [f"    {line}" for line in changed]
+    else:
+        lines.append(f"  The two runs ran on the same thing (manifest {new.manifest.identity()}).")
+    return lines
 
 
 @app.command()
@@ -660,6 +924,8 @@ def compare(
     approve(0.0, max_usd, cannot_spend=True)
     rows = _compared(old_info, new_info)
     typer.echo(f"Base {base}  ->  new {new}")
+    for line in _how_they_differ(old_info, new_info):
+        typer.echo(line)
     typer.echo(f"  {'measure':<20} {'n':>4} {'base':>7} {'new':>7} {'wins':>5} {'loses':>5}  p")
     for c in rows:
         b = "-" if c.base_share is None else f"{c.base_share:.3f}"
@@ -1390,11 +1656,15 @@ def nightly_command(
     tonight = day or ledger.now_utc().date().isoformat()
     name = f"{nightly.PREFIX}{tonight}"
     folder = runner.runs_dir() / name
-    finished = (folder / "summary.json").is_file()
-    stopped = not finished and (folder / "run.json").is_file()
+    # Finished means the run closed with a trace for every question. A summary.json is not
+    # enough: a run that stopped at its ceiling writes one too, and the night would then skip
+    # its unfinished questions and report a part of the set as the set.
+    state = runner.run_state(folder)
+    finished = state == "completed"
+    stopped = state is not None and not finished
     n = 0 if finished else len(load_set(set_path(NIGHTLY_SET)))
-    if stopped and (folder / "traces.jsonl").is_file():
-        n -= len(runner.load_traces(name))
+    if stopped:
+        n -= runner.traces_done(folder)
     estimate = cents_up(n * USD_PER_QUESTION)
     how = f"{NIGHTLY_SET} on {scope}, session C's pipeline; exact-v0 and the gate cost nothing"
     _estimate(n, n * TOKENS_PER_QUESTION, estimate, how)
@@ -1419,6 +1689,13 @@ def nightly_command(
     smoke: dict[str, Any] | None = None
     compared: list[runner.Comparison] | None = None
     previous = nightly.previous_run(runner.runs_dir(), name)
+    after = runner.run_state(folder)
+    if after is not None and after != "completed":
+        # Its numbers are shown, but as what they are: a part of the set.
+        done_now = runner.traces_done(folder)
+        failed.append(f"smoke: the run is {after}, {done_now} questions done; run the night again")
+    elif after == "completed" and not (folder / "summary.json").is_file():
+        failed.append("smoke: the run is complete but its summary was not written")
     if (folder / "summary.json").is_file():
         smoke = json.loads((folder / "summary.json").read_text(encoding="utf-8"))["summary"]
         if previous:

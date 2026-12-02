@@ -22,7 +22,8 @@ from pathlib import Path
 from typing import Any
 
 from vedic.core.config import get_settings
-from vedic.evals.runner import SEARCH_MEASURES, Comparison, RunInfo
+from vedic.evals.manifest import differences
+from vedic.evals.runner import SEARCH_MEASURES, Comparison, RunInfo, run_state
 
 PREFIX = "nightly-"
 SMOKE_MEASURES = (
@@ -60,11 +61,16 @@ def env(values: Mapping[str, str]) -> Iterator[None]:
 
 
 def previous_run(runs: Path, tonight: str) -> str | None:
-    """The newest earlier nightly run that finished, or None on the first night."""
+    """The newest earlier nightly run that finished, or None on the first night. Finished is
+    what `run_state` reads from the run's own state and traces, and a summary must be there to
+    compare with: a night that stopped at its ceiling left a summary too, and is no base."""
     earlier = sorted(
         p.name
         for p in runs.glob(f"{PREFIX}*")
-        if p.is_dir() and p.name < tonight and (p / "summary.json").is_file()
+        if p.is_dir()
+        and p.name < tonight
+        and (p / "summary.json").is_file()
+        and run_state(p) == "completed"
     )
     return earlier[-1] if earlier else None
 
@@ -167,4 +173,13 @@ def run_notes(base: RunInfo, new: RunInfo) -> list[str]:
         before, after = getattr(base, name), getattr(new, name)
         if before != after:
             notes.append(f"session C's or B's {name} changed: {before} then {after}")
+    # The manifests name everything else that decides what a night measured: the prompts, the
+    # models, the library, the keyword builds and the vector collections.
+    if base.manifest is not None and new.manifest is not None:
+        notes += [
+            f"changed between the two nights: {line}"
+            for line in differences(base.manifest, new.manifest)
+        ]
+    elif new.manifest is not None:
+        notes.append("the night before kept no manifest: what it ran on cannot be compared")
     return notes

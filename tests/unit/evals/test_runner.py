@@ -244,22 +244,70 @@ async def test_the_live_pipeline_is_built_once_for_a_whole_run(
         select_prompt: int | None = None,
         understand_prompt: int | None = None,
         on_services: Any = None,
+        approved: Any = None,
     ) -> Any:
         built.append(scope)
+        stores.append(approved)
         fake = fake_answer(plan)
 
-        async def pipeline(question: str, request_id: str, earlier: Any = ()) -> Any:
+        async def pipeline(
+            question: str,
+            request_id: str,
+            earlier: Any = (),
+            *,
+            mode: str = "normal",
+            may_pay: bool = True,
+        ) -> Any:
+            asked.append((mode, may_pay))
             async for event in fake(question, request_id):
                 yield event
 
         return pipeline
 
+    stores: list[Any] = []
+    asked: list[tuple[str, bool]] = []
     monkeypatch.setattr(wiring, "live_pipeline", fake_pipeline)
     answer = runner.live_answer(runner.PIPELINE_SETTINGS, "full")
     for text in ("first?", "second?"):
         events = [event async for event in answer(text, "r1")]
         assert events[-1].kind == "done"
     assert built == ["full"]
+    # A measured run serves no approved answer and asks in normal mode, as before.
+    assert stores == [None] and asked == [("normal", True)] * 2
+
+
+async def test_a_run_asks_as_the_api_does_when_told_the_store_and_the_mode(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The runner builds its pipeline with the function /v1/ask builds it with, hands in the
+    same approved-answer store, and asks with the mode and `may_pay` by name, as the API does."""
+    from vedic.api import wiring
+
+    seen: dict[str, Any] = {}
+    plan = {"first?": ((), {"decision": Decision.DECLINED})}
+
+    async def fake_pipeline(scope: str, **settings: Any) -> Any:
+        seen["approved"] = settings["approved"]
+        settings["on_services"]("the wired services")
+        fake = fake_answer(plan)
+
+        async def pipeline(question: str, request_id: str, earlier: Any = (), **how: Any) -> Any:
+            seen["how"] = how
+            async for event in fake(question, request_id):
+                yield event
+
+        return pipeline
+
+    monkeypatch.setattr(wiring, "live_pipeline", fake_pipeline)
+    store = object()
+    answer = runner.live_answer(
+        runner.PIPELINE_SETTINGS, "mini", approved=store, mode="approved_only", may_pay=False
+    )
+    events = [event async for event in answer("first?", "r1")]
+    assert events[-1].kind == "done"
+    assert seen["approved"] is store and answer.approved is store
+    assert seen["how"] == {"mode": "approved_only", "may_pay": False}
+    assert answer.services == "the wired services"  # what the run's manifest reads
 
 
 def test_resolve_asks_the_lookup_once_for_every_passage() -> None:

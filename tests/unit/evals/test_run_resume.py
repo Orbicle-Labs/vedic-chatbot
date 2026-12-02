@@ -1,0 +1,456 @@
+"""How a run stands and what it may go on with (the lead's audit of 2 Dec, section 1): an
+interrupted run, a run stopped at its ceiling, a run on a part of its set and a whole run are
+told apart; a stopped run goes on with every question once, and only on what it began with.
+Invented questions and the invented pipeline only: no model is called and no library is read."""
+
+from __future__ import annotations
+
+import dataclasses
+import json
+from collections.abc import AsyncIterator, Callable
+from pathlib import Path
+from typing import Any
+
+import pytest
+from typer.testing import CliRunner
+
+from vedic.api.demo import invented_pipeline
+from vedic.evals import cli, runner
+from vedic.evals import manifest as manifests
+from vedic.evals.regression import RegressionQuestion
+
+ARMS = ["exact_mantra", "kw_passage", "dense_passage"]
+
+
+@pytest.fixture(autouse=True)
+def no_live_services(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No test here may build the live services: they read this laptop's library and pay."""
+    from vedic.api import wiring
+
+    async def refuse(scope: str, **settings: object) -> None:
+        raise AssertionError("a unit test reached the live services")
+
+    monkeypatch.setattr(wiring, "live_pipeline", refuse)
+
+
+def question(qid: str) -> RegressionQuestion:
+    return RegressionQuestion(
+        qid=qid,
+        group="en",
+        question=f"Invented question {qid}?",
+        q_lang="en",
+        style="direct",
+        collection="rig",
+        mantra_id="rig/1/2/3",
+        twin_group="rig/1/2/3",
+        work_id="InventedWorkEnglish",
+        record_id="InventedWorkEnglish|rig/1/2/3|1",
+        char_start=0,
+        char_end=10,
+        chunk_lang="en",
+        c2_record_id="rig.InventedWorkEnglish#1",
+        c2_chunk_id="c1",
+        gen_model="model-h",
+    )
+
+
+@pytest.fixture
+def set_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Four invented questions, and the run folders in tmp_path."""
+    monkeypatch.setattr(runner, "runs_dir", lambda: tmp_path / "runs")
+    monkeypatch.setattr(runner, "HISTORY", tmp_path / "history.csv")
+    monkeypatch.setattr(runner, "enabled_arms", lambda: list(ARMS))
+    monkeypatch.setattr(runner, "library_lookup", lambda ids: {})
+    rows = [question(f"q{i}") for i in range(4)]
+    path = tmp_path / "set.jsonl"
+    path.write_text("\n".join(q.model_dump_json() for q in rows) + "\n", encoding="utf-8")
+    return path
+
+
+def invoke(*args: str) -> tuple[int, str]:
+    result = CliRunner().invoke(cli.app, list(args), env={"COLUMNS": "200"})
+    return result.exit_code, result.output
+
+
+@dataclasses.dataclass(frozen=True)
+class Wired:
+    """What the manifest reads of the wired services: here only the support check."""
+
+    support_check: bool = True
+
+
+class Live:
+    """A live answer as session C's services would wire it, over the invented pipeline. It
+    fails at the question named in `fails_at`, once, as a process that dies would."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        self.asked: list[str] = []
+        self.fails_at: str | None = None
+        self.services = Wired()
+        monkeypatch.setattr(runner, "live_answer", self.answer)
+
+    def answer(self, pipeline: Path, scope: str = "mini", **settings: object) -> runner.LiveAnswer:
+        async def build() -> tuple[object, list[str] | None]:
+            async def pipe(
+                text: str, request_id: str, earlier: object, **how: object
+            ) -> AsyncIterator[object]:
+                if self.fails_at is not None and self.fails_at in text:
+                    self.fails_at = None
+                    raise RuntimeError("an invented failure in the middle of a run")
+                self.asked.append(text)
+                async for event in invented_pipeline(text, request_id):
+                    yield event
+
+            return pipe, list(ARMS)
+
+        return runner.LiveAnswer(build, wired={"services": self.services})
+
+
+def run_args(set_file: Path, *more: str) -> tuple[str, ...]:
+    return ("run", "--set", str(set_file), "--run-id", "r1", "--max-usd", "0", *more)
+
+
+def qids(tmp_path: Path, name: str) -> list[str]:
+    lines = (tmp_path / "runs" / "r1" / name).read_text(encoding="utf-8").split("\n")
+    return [json.loads(line)["qid"] for line in lines if line.strip()]
+
+
+def state_of(tmp_path: Path) -> str | None:
+    return runner.run_state(tmp_path / "runs" / "r1")
+
+
+# ---------------------------------------------------------------- the states
+
+
+def test_a_run_interrupted_midway_goes_on_and_every_question_appears_once(
+    set_file: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    live = Live(monkeypatch)
+    live.fails_at = "q2"
+    code, _ = invoke(*run_args(set_file))
+    assert code != 0 and len(live.asked) == 2
+    folder = tmp_path / "runs" / "r1"
+    assert state_of(tmp_path) == "interrupted"
+    assert runner.load_info("r1", tmp_path / "runs").state == "interrupted"
+    assert not (folder / "summary.json").exists()  # an interrupted run reports no numbers
+
+    code, out = invoke(*run_args(set_file, "--resume"))
+    assert code == 0, out
+    assert "Resuming run r1: 2 questions done" in out
+    assert len(live.asked) == 4  # q0 and q1 were not asked again
+    assert qids(tmp_path, "traces.jsonl") == ["q0", "q1", "q2", "q3"]
+    assert qids(tmp_path, "answers.jsonl") == ["q0", "q1", "q2", "q3"]
+    assert state_of(tmp_path) == "completed"
+    summary = json.loads((folder / "summary.json").read_text(encoding="utf-8"))["summary"]
+    assert (summary["state"], summary["n_questions"], summary["n_expected"]) == ("completed", 4, 4)
+    assert "State: completed, 4 of 4 questions of the set" in out
+
+
+def test_a_run_killed_in_the_middle_of_a_line_goes_on_with_whole_lines_only(
+    set_file: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    live = Live(monkeypatch)
+    live.fails_at = "q2"
+    assert invoke(*run_args(set_file))[0] != 0
+    folder = tmp_path / "runs" / "r1"
+    # A kill while q2 was being written: its answer line and its trace line are both cut off,
+    # and run.json still says the run is running.
+    for name in ("answers.jsonl", "traces.jsonl"):
+        with (folder / name).open("a", encoding="utf-8") as handle:
+            handle.write('{"qid": "q2", "request_id": "r1-q2", "deci')
+    info = runner.load_info("r1", tmp_path / "runs")
+    runner.write_info(info.model_copy(update={"state": "running"}), folder)
+    assert state_of(tmp_path) == "interrupted"  # read from outside, running means it died
+    assert runner.traces_done(folder) == 2
+
+    code, out = invoke(*run_args(set_file, "--resume"))
+    assert code == 0, out
+    assert qids(tmp_path, "traces.jsonl") == ["q0", "q1", "q2", "q3"]
+    assert qids(tmp_path, "answers.jsonl") == ["q0", "q1", "q2", "q3"]
+    assert state_of(tmp_path) == "completed"
+
+
+def test_a_trace_whose_answer_is_gone_runs_again_with_both_lines(
+    set_file: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    live = Live(monkeypatch)
+    live.fails_at = "q2"
+    assert invoke(*run_args(set_file))[0] != 0
+    answers = tmp_path / "runs" / "r1" / "answers.jsonl"
+    first = answers.read_text(encoding="utf-8").split("\n")[0]
+    answers.write_text(first + "\n", encoding="utf-8")  # q1's answer line is lost
+    code, out = invoke(*run_args(set_file, "--resume"))
+    assert code == 0, out
+    assert sorted(qids(tmp_path, "traces.jsonl")) == ["q0", "q1", "q2", "q3"]
+    assert sorted(qids(tmp_path, "answers.jsonl")) == ["q0", "q1", "q2", "q3"]
+    assert live.asked.count("Invented question q1?") == 2  # asked again, kept once
+
+
+def test_a_run_stopped_at_its_ceiling_says_so_and_is_not_whole(
+    set_file: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("VEDIC_LLM_MODE", "live")
+    live = Live(monkeypatch)
+    spend = iter([0.0, 0.48])
+    monkeypatch.setattr(cli, "run_spend", lambda traces: next(spend))
+    code, out = invoke("run", "--set", str(set_file), "--run-id", "r1", "--max-usd", "0.5")
+    assert code == 0, out
+    assert len(live.asked) == 1
+    assert state_of(tmp_path) == "budget_stopped"
+    assert "State: budget_stopped, 1 of 4 questions of the set" in out
+    # Its summary is written, as before. The state in it says what the summary stands for.
+    summary = json.loads((tmp_path / "runs" / "r1" / "summary.json").read_text(encoding="utf-8"))[
+        "summary"
+    ]
+    assert (summary["state"], summary["n_questions"], summary["n_expected"]) == (
+        "budget_stopped",
+        1,
+        4,
+    )
+
+
+def test_a_limited_run_is_partial_and_never_stands_for_the_set(
+    set_file: Path, tmp_path: Path
+) -> None:
+    code, out = invoke(*run_args(set_file, "--invented", "--limit", "2"))
+    assert code == 0, out
+    assert state_of(tmp_path) == "partial"
+    assert "State: partial, 2 of 4 questions of the set" in out
+    summary = json.loads((tmp_path / "runs" / "r1" / "summary.json").read_text(encoding="utf-8"))[
+        "summary"
+    ]
+    assert (summary["state"], summary["n_expected"]) == ("partial", 4)
+    assert "the first 2 of the set's 4 questions" in summary["notes"]
+
+
+def test_a_whole_run_cannot_be_gone_on_with(set_file: Path, tmp_path: Path) -> None:
+    assert invoke(*run_args(set_file, "--invented"))[0] == 0
+    assert state_of(tmp_path) == "completed"
+    code, out = invoke(*run_args(set_file, "--invented", "--resume"))
+    assert code == 2 and "run r1 is completed: there is nothing to go on with" in out
+
+
+# ---------------------------------------------------------------- going on with the same thing
+
+
+def stopped_run(set_file: Path, live: Live) -> None:
+    live.fails_at = "q1"
+    assert invoke(*run_args(set_file))[0] != 0
+    assert len(live.asked) == 1
+
+
+def other_environment(monkeypatch: pytest.MonkeyPatch, **changes: Any) -> None:
+    held: dict[str, Any] = {
+        "corpus": "invented library: 12 passages, fingerprint aaaa",
+        "keyword": {"kw_latn": {"build": "20261201T000000-ffff", "fingerprint": "ffff"}},
+        "dense": {"passages_mini": {"collection": "passages_mini__1", "points": 12}},
+    }
+    held.update(changes)
+
+    async def environment(scope: str, qdrant: Any = None) -> tuple[Any, Any, Any]:
+        return held["corpus"], held["keyword"], held["dense"]
+
+    monkeypatch.setattr(manifests, "environment", environment)
+
+
+def edit_a_prompt(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, live: Live) -> None:
+    (tmp_path / "prompts" / "write_normal" / "v2.md").write_text(
+        "An invented prompt, edited in place.\n", encoding="utf-8"
+    )
+
+
+def switch_the_support_check_off(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, live: Live
+) -> None:
+    live.services = Wired(support_check=False)
+
+
+def another_library(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, live: Live) -> None:
+    other_environment(monkeypatch, corpus="invented library: 13 passages, fingerprint bbbb")
+
+
+def another_keyword_build(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, live: Live) -> None:
+    other_environment(monkeypatch, keyword={"kw_latn": {"build": "20261202T000000-eeee"}})
+
+
+def the_alias_moved(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, live: Live) -> None:
+    other_environment(
+        monkeypatch, dense={"passages_mini": {"collection": "passages_mini__2", "points": 12}}
+    )
+
+
+def qdrant_went_down(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, live: Live) -> None:
+    other_environment(monkeypatch, dense={"unreachable": {"error": "ConnectError"}})
+
+
+Change = Callable[[Path, pytest.MonkeyPatch, Live], None]
+
+
+@pytest.mark.parametrize(
+    ("change", "named"),
+    [
+        (edit_a_prompt, "prompts: write_normal/v2"),
+        (switch_the_support_check_off, "settings: support_check"),
+        (another_library, "corpus:"),
+        (another_keyword_build, "keyword: kw_latn"),
+        (the_alias_moved, "dense: passages_mini"),
+        (qdrant_went_down, "dense: passages_mini, unreachable"),
+    ],
+)
+def test_a_stopped_run_never_goes_on_with_something_else(
+    change: Change,
+    named: str,
+    set_file: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    prompts = tmp_path / "prompts" / "write_normal"
+    prompts.mkdir(parents=True)
+    (prompts / "v2.md").write_text("An invented prompt.\n", encoding="utf-8")
+    monkeypatch.setenv("VEDIC_PROMPTS_DIR", str(tmp_path / "prompts"))
+    other_environment(monkeypatch)
+    live = Live(monkeypatch)
+    stopped_run(set_file, live)
+
+    change(tmp_path, monkeypatch, live)
+    code, out = invoke(*run_args(set_file, "--resume"))
+    assert code == 2, out
+    assert "Run r1 began on something else. What differs now:" in out and named in out
+    assert "start a new run" in out
+    assert len(live.asked) == 1  # nothing more was asked
+    assert state_of(tmp_path) == "interrupted"  # and the stopped run is as it was
+    assert qids(tmp_path, "traces.jsonl") == ["q0"]
+
+
+def test_with_nothing_changed_the_stopped_run_goes_on(
+    set_file: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    other_environment(monkeypatch)
+    live = Live(monkeypatch)
+    stopped_run(set_file, live)
+    code, out = invoke(*run_args(set_file, "--resume"))
+    assert code == 0, out
+    assert "began on something else" not in out
+    assert qids(tmp_path, "traces.jsonl") == ["q0", "q1", "q2", "q3"]
+    info = runner.load_info("r1", tmp_path / "runs")
+    assert info.manifest is not None and info.manifest.settings["support_check"] is True
+    assert info.manifest.corpus == "invented library: 12 passages, fingerprint aaaa"
+    assert info.manifest.arms_wired == ARMS and info.manifest.question_set["n"] == 4
+
+
+def test_a_run_from_before_manifests_goes_on_after_the_older_checks_and_says_so(
+    set_file: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    live = Live(monkeypatch)
+    stopped_run(set_file, live)
+    path = tmp_path / "runs" / "r1" / "run.json"
+    old = json.loads(path.read_text(encoding="utf-8"))
+    for key in ("manifest", "state", "closed", "n_set", "approved", "asked_mode", "may_pay"):
+        del old[key]  # a run.json as written before 2 Dec
+    path.write_text(json.dumps(old), encoding="utf-8")
+    assert state_of(tmp_path) == "interrupted"  # no summary: it never closed
+
+    code, out = invoke(*run_args(set_file, "--resume"))
+    assert code == 0, out
+    assert "Run r1 began before manifests were kept" in out
+    assert qids(tmp_path, "traces.jsonl") == ["q0", "q1", "q2", "q3"]
+    assert state_of(tmp_path) == "completed"
+
+
+def test_a_run_goes_on_only_in_the_mode_and_with_the_store_it_began_with(
+    set_file: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    live = Live(monkeypatch)
+    live.fails_at = "q1"
+    assert invoke(*run_args(set_file, "--mode", "approved_only"))[0] != 0
+    assert runner.load_info("r1", tmp_path / "runs").asked_mode == "approved_only"
+    code, out = invoke(*run_args(set_file, "--resume"))
+    assert code == 2 and "began with another --approved, --mode or --past-cap" in out
+
+
+def test_a_run_as_the_api_asks_never_goes_into_the_history(set_file: Path, tmp_path: Path) -> None:
+    for option in (("--approved", "store"), ("--mode", "passages_only"), ("--past-cap",)):
+        code, out = invoke(*run_args(set_file, "--history", *option))
+        assert code == 2 and "never goes into it" in out, out
+    code, out = invoke(*run_args(set_file, "--mode", "sometimes"))
+    assert code == 2 and "--mode must be one of normal, approved_only, passages_only, off" in out
+    assert not (tmp_path / "history.csv").exists()
+
+
+# ---------------------------------------------------------------- reading two runs
+
+
+def test_compare_says_how_each_run_stands_and_what_they_ran_on_differs(
+    set_file: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    other_environment(monkeypatch)
+    live = Live(monkeypatch)
+    assert invoke("run", "--set", str(set_file), "--run-id", "base", "--max-usd", "0")[0] == 0
+    other_environment(monkeypatch, corpus="invented library: 13 passages, fingerprint bbbb")
+    live.services = Wired(support_check=False)
+    assert invoke("run", "--set", str(set_file), "--run-id", "new", "--max-usd", "0")[0] == 0
+    code, out = invoke("compare", "--base", "base", "--new", "new", "--max-usd", "0")
+    assert code == 0, out
+    assert "The two runs differ in what they ran on:" in out
+    assert "corpus:" in out and "settings: support_check" in out
+
+    code, out = invoke("compare", "--base", "base", "--new", "base", "--max-usd", "0")
+    assert code == 0 and "The two runs ran on the same thing (manifest " in out
+
+    path = tmp_path / "runs" / "base" / "run.json"
+    old = json.loads(path.read_text(encoding="utf-8"))
+    del old["manifest"]
+    path.write_text(json.dumps(old), encoding="utf-8")
+    code, out = invoke("compare", "--base", "base", "--new", "new", "--max-usd", "0")
+    assert code == 0 and "No manifest for base" in out
+    assert "Not a verified like-for-like pair" in out
+
+
+def test_compare_says_when_a_run_is_not_whole(
+    set_file: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    code, _ = invoke(
+        "run", "--set", str(set_file), "--invented", "--run-id", "base", "--max-usd", "0"
+    )
+    assert code == 0
+    code, _ = invoke(
+        "run", "--set", str(set_file), "--invented", "--limit", "2", "--run-id", "new",
+        "--max-usd", "0",
+    )  # fmt: skip
+    assert code == 0
+    code, out = invoke("compare", "--base", "base", "--new", "new", "--max-usd", "0")
+    assert code == 0, out
+    assert "Run new is partial: 2 of 4 questions" in out
+
+
+# ---------------------------------------------------------------- what this laptop holds
+
+
+def test_the_manifest_command_names_every_missing_set(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    there = tmp_path / "there.jsonl"
+    there.write_text('{"qid": "q1"}\n{"qid": "q2"}\n', encoding="utf-8")
+    kept = tmp_path / "kept.json"
+    kept.write_text('[{"qid": "g1"}]', encoding="utf-8")
+    monkeypatch.setattr(
+        cli,
+        "_set_files",
+        lambda: {"a set": there, "kept outcomes": kept, "a lost set": tmp_path / "lost.jsonl"},
+    )
+    other_environment(monkeypatch, dense={})
+    code, out = invoke("manifest", "--max-usd", "0")
+    assert code == 0, out
+    assert "a set                  2 rows, sha " in out
+    assert "kept outcomes          1 rows, sha " in out
+    assert "a lost set             MISSING" in out
+    assert "1 evaluation sets are MISSING on this laptop." in out
+    assert "Library (mini): invented library: 12 passages, fingerprint aaaa" in out
+    assert "kw_latn" in out
+    # The dense arm is enabled and no collection answers: said in so many words.
+    assert "LEXICAL FALLBACK: dense_passage" in out
+
+
+def test_the_manifest_command_costs_nothing_and_takes_only_a_known_scope() -> None:
+    code, out = invoke("manifest", "--scope", "everything", "--max-usd", "0")
+    assert code == 2 and "scope must be mini or full" in out

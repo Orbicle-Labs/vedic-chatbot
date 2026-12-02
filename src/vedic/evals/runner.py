@@ -39,7 +39,7 @@ from collections import defaultdict
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import sqlalchemy as sa
 from pydantic import BaseModel, ConfigDict, Field
@@ -48,6 +48,7 @@ from vedic.contracts.models import Sentence
 from vedic.core.config import REPO_ROOT, get_settings
 from vedic.core.database import get_engine
 from vedic.evals.human import HumanQuestion, expected_hit, full_keys
+from vedic.evals.manifest import Manifest
 from vedic.evals.regression import GENERATED_GROUPS, RegressionQuestion
 from vedic.evals.score import Ranked, first_rank, twin_map
 from vedic.llm import ledger
@@ -149,8 +150,22 @@ class Trace(BaseModel):
     error: str | None = None
 
 
+# How a run stands (the lead's audit of 2 Dec, section 1). A run's files alone never say it
+# is whole: `run_state` reads the state kept in run.json and counts the traces.
+#   running         its process is at work, or ended without closing the run
+#   interrupted     it ended before its last question: a failure, a kill, a closed window
+#   budget_stopped  it stopped itself before a question that could pass its ceiling
+#   partial         it closed after every question it was given, but --limit gave it only a
+#                   part of the set, so it cannot stand for the set
+#   completed       it closed with a trace for every question of the set's part
+RunState = Literal["running", "interrupted", "budget_stopped", "partial", "completed"]
+# The states a run may go on from with --resume.
+STOPPED: frozenset[str] = frozenset({"running", "interrupted", "budget_stopped"})
+
+
 class RunInfo(BaseModel):
-    """What a run was, written before its first question."""
+    """What a run was, written before its first question, and how it stands, written again
+    when it closes."""
 
     model_config = ConfigDict(frozen=True)
 
@@ -184,6 +199,19 @@ class RunInfo(BaseModel):
     git: str
     config_sha: str
     n_questions: int
+    # The questions of the set's part before --limit. None in a run from before 2 Dec.
+    n_set: int | None = None
+    # None in a run from before 2 Dec: `run_state` then reads what the files can show.
+    state: RunState | None = None
+    closed: str | None = None  # when the state was last written at the end of a part
+    # What the run ran on. None in a run from before 2 Dec: nothing to compare a resume with
+    # but the set, the scope and the settings files.
+    manifest: Manifest | None = None
+    # Whether the run served the committee's approved answers, and in which operating mode it
+    # asked, as /v1/ask does. A measured run serves none and asks in normal mode.
+    approved: str = "none"
+    asked_mode: str = "normal"
+    may_pay: bool = True
 
 
 def new_run_id(set_name: str) -> str:
@@ -221,12 +249,37 @@ def arms_missing(enabled: Sequence[str], wired: Sequence[str] | None) -> list[st
 
 class LiveAnswer:
     """Session C's pipeline on live services, built once by `prepare`, in the run's own event
-    loop, so the run can show and check the wired arms before its first question."""
+    loop, so the run can show and check the wired arms before its first question.
 
-    def __init__(self, build: Callable[[], Awaitable[tuple[Any, list[str] | None]]]) -> None:
+    Each question is asked as /v1/ask asks it (vedic.api.app): the question, the request ID,
+    the earlier turns (none: a set's questions stand alone), and the operating mode and
+    `may_pay` by name. `wired` is filled by `build` with what it wired: the services under
+    "services" and the approved-answer store under "approved", for the run's manifest."""
+
+    def __init__(
+        self,
+        build: Callable[[], Awaitable[tuple[Any, list[str] | None]]],
+        *,
+        mode: str = "normal",
+        may_pay: bool = True,
+        wired: dict[str, Any] | None = None,
+    ) -> None:
         self._build = build
         self._pipeline: Any = None
+        self._wired = wired if wired is not None else {}
         self.arms: list[str] | None = None
+        self.mode = mode
+        self.may_pay = may_pay
+
+    @property
+    def services(self) -> Any:
+        """The wired services once `prepare` has built them. None when the build reports none."""
+        return self._wired.get("services")
+
+    @property
+    def approved(self) -> Any:
+        """The approved-answer store the services serve from. None: no approved answer."""
+        return self._wired.get("approved")
 
     async def prepare(self) -> list[str] | None:
         if self._pipeline is None:
@@ -235,7 +288,9 @@ class LiveAnswer:
 
     async def __call__(self, question: str, request_id: str) -> AsyncIterator[Any]:
         await self.prepare()
-        async for event in self._pipeline(question, request_id, ()):
+        async for event in self._pipeline(
+            question, request_id, (), mode=self.mode, may_pay=self.may_pay
+        ):
             yield event
 
 
@@ -258,11 +313,19 @@ def live_answer(
     selector_doubt: str | None = None,
     select_prompt: int | None = None,
     understand_prompt: int | None = None,
+    approved: Any = None,
+    mode: str = "normal",
+    may_pay: bool = True,
 ) -> LiveAnswer:
-    """Session C's pipeline on live services (vedic.api.wiring), built once, at the first
-    question. Session B's search reads its settings from config/pipeline.yaml only, so another
-    settings file is refused until B's build takes one. `support_check=False` gives check-v0's
-    points: every sentence that passed the code checks, none support-checked."""
+    """Session C's pipeline on live services, built once, at the first question, by the same
+    function that builds it for /v1/ask (`vedic.api.wiring.live_pipeline`). Session B's search
+    reads its settings from config/pipeline.yaml only, so another settings file is refused
+    until B's build takes one. `support_check=False` gives check-v0's points: every sentence
+    that passed the code checks, none support-checked.
+
+    `approved` is the approved-answer store, as the API hands it in; None, the default of a
+    measured run, serves no approved answer. `mode` and `may_pay` are the operating mode every
+    question is asked in, which the API reads from ops.flags and the daily cap."""
     if pipeline.resolve() != PIPELINE_SETTINGS.resolve():
         raise NotReady(
             f"session B's search reads config/pipeline.yaml only, not {pipeline}; test another "
@@ -271,9 +334,9 @@ def live_answer(
     from vedic.api import wiring  # builds session B's search: only when a live run starts
 
     chosen = wiring.scope_from(scope)
+    wired: dict[str, Any] = {"approved": approved}
 
     async def build() -> tuple[Any, list[str] | None]:
-        seen: dict[str, list[str] | None] = {}
         pipeline = await wiring.live_pipeline(
             chosen,
             support_check=support_check,
@@ -284,11 +347,12 @@ def live_answer(
             selector_doubt=selector_doubt,
             select_prompt=select_prompt,
             understand_prompt=understand_prompt,
-            on_services=lambda services: seen.update(arms=arms_of(services)),
+            on_services=lambda services: wired.update(services=services),
+            approved=approved,
         )
-        return pipeline, seen.get("arms")
+        return pipeline, arms_of(wired.get("services"))
 
-    return LiveAnswer(build)
+    return LiveAnswer(build, mode=mode, may_pay=may_pay, wired=wired)
 
 
 class Answered(BaseModel):
@@ -418,9 +482,9 @@ async def run_set(
     on, both files are first cut back to exactly the done questions: a question that a stop
     cut off mid-flight left no trace, and it runs again without a second answer line."""
     folder.mkdir(parents=True, exist_ok=True)
-    skip = {trace.qid for trace in done}
     if done:
-        _keep_only(folder, done)
+        done = _keep_only(folder, done)
+    skip = {trace.qid for trace in done}
     traces: list[Trace] = []
     how = "a" if done else "w"
     with (
@@ -441,8 +505,10 @@ async def run_set(
     return [*done, *traces]
 
 
-def _keep_only(folder: Path, done: Sequence[Trace]) -> None:
-    """Rewrite a run's two files with the done questions only, each answer once."""
+def _keep_only(folder: Path, done: Sequence[Trace]) -> list[Trace]:
+    """Rewrite a run's two files with the done questions only, each answer once, and return
+    the traces kept. A trace whose answer line is gone is not kept: the answer is written
+    first, so such a trace is damage, and its question runs again with both lines."""
     keep = {trace.qid for trace in done}
     answers: dict[str, str] = {}
     path = folder / "answers.jsonl"
@@ -450,13 +516,17 @@ def _keep_only(folder: Path, done: Sequence[Trace]) -> None:
         # "\n" only: splitlines() also splits at U+2028, which model_dump_json leaves raw.
         for line in path.read_text(encoding="utf-8").split("\n"):
             if line.strip():
-                qid = Answered.model_validate_json(line).qid
+                try:
+                    qid = Answered.model_validate_json(line).qid
+                except ValueError:  # cut off by a kill: its question has no trace and runs again
+                    continue
                 if qid in keep:
                     answers.setdefault(qid, line)
-    lines = [answers[t.qid] for t in done if t.qid in answers]
-    path.write_text("".join(line + "\n" for line in lines), encoding="utf-8")
-    traces = "".join(trace.model_dump_json() + "\n" for trace in done)
+    whole = [trace for trace in done if trace.qid in answers]
+    path.write_text("".join(answers[t.qid] + "\n" for t in whole), encoding="utf-8")
+    traces = "".join(trace.model_dump_json() + "\n" for trace in whole)
     (folder / "traces.jsonl").write_text(traces, encoding="utf-8")
+    return whole
 
 
 def load_answers(run_id: str, base: Path | None = None) -> list[Answered]:
@@ -466,8 +536,65 @@ def load_answers(run_id: str, base: Path | None = None) -> list[Answered]:
 
 
 def write_info(info: RunInfo, folder: Path) -> None:
+    """Write run.json in one step, so a kill in the middle never leaves half a file."""
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / "run.json").write_text(info.model_dump_json(indent=2) + "\n", encoding="utf-8")
+    part = folder / "run.json.part"
+    part.write_text(info.model_dump_json(indent=2) + "\n", encoding="utf-8")
+    part.replace(folder / "run.json")
+
+
+def closing_state(done: int, given: int, n_set: int | None) -> RunState:
+    """How a run stands when its loop ends by itself: stopped at its ceiling with questions
+    left, closed on a part of the set (--limit), or whole."""
+    if done < given:
+        return "budget_stopped"
+    if n_set is not None and given < n_set:
+        return "partial"
+    return "completed"
+
+
+def traces_done(folder: Path) -> int:
+    """The questions with a trace in the run's folder, each counted once."""
+    path = folder / "traces.jsonl"
+    if not path.is_file():
+        return 0
+    qids: set[str] = set()
+    with path.open(encoding="utf-8") as handle:
+        for line in handle:
+            if line.strip():
+                try:
+                    qids.add(Trace.model_validate_json(line).qid)
+                except ValueError:  # a line cut off by a kill: no trace
+                    continue
+    return len(qids)
+
+
+def run_state(folder: Path) -> RunState | None:
+    """How the run in this folder stands, from its run.json and its traces. None: there is no
+    run here. A summary.json proves nothing by itself: a run stopped at its ceiling writes
+    one too.
+
+    - A state of `running` read from outside means the process ended without closing the run:
+      interrupted.
+    - `completed` holds only while the traces are all there; otherwise the files do not hold
+      what the state says, and the run counts as interrupted.
+    - A run from before 2 Dec kept no state. It counts as completed only with a summary and a
+      trace for every question, as stopped at its ceiling with a summary and fewer traces, and
+      as interrupted without a summary."""
+    try:
+        info = RunInfo.model_validate_json((folder / "run.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    done = traces_done(folder)
+    if info.state is None:
+        if not (folder / "summary.json").is_file():
+            return "interrupted"
+        return "completed" if done >= info.n_questions else "budget_stopped"
+    if info.state == "running":
+        return "interrupted"
+    if info.state in ("completed", "partial") and done < info.n_questions:
+        return "interrupted"
+    return info.state
 
 
 def load_info(run_id: str, base: Path | None = None) -> RunInfo:
@@ -476,9 +603,22 @@ def load_info(run_id: str, base: Path | None = None) -> RunInfo:
 
 
 def load_traces(run_id: str, base: Path | None = None) -> list[Trace]:
+    """A run's traces, each question once. A last line that a kill cut off in the middle is
+    no trace: its question has none and runs again when the run goes on. A broken line
+    anywhere else is damage, and fails loudly."""
     path = (base or runs_dir()) / run_id / "traces.jsonl"
-    with path.open(encoding="utf-8") as handle:
-        return [Trace.model_validate_json(line) for line in handle if line.strip()]
+    # "\n" only: splitlines() also splits at U+2028, which model_dump_json leaves raw.
+    lines = [line for line in path.read_text(encoding="utf-8").split("\n") if line.strip()]
+    traces: dict[str, Trace] = {}
+    for number, line in enumerate(lines, 1):
+        try:
+            trace = Trace.model_validate_json(line)
+        except ValueError:
+            if number == len(lines):
+                break
+            raise
+        traces.setdefault(trace.qid, trace)
+    return list(traces.values())
 
 
 def library_lookup(ids: Sequence[str], *, engine: sa.Engine | None = None) -> dict[str, Ranked]:

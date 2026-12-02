@@ -362,7 +362,9 @@ def wired_live(monkeypatch: pytest.MonkeyPatch, arms: list[str]) -> list[str]:
 
     def answer(pipeline: Path, scope: str = "mini", **_: object) -> runner.LiveAnswer:
         async def build() -> tuple[object, list[str] | None]:
-            async def pipe(text: str, request_id: str, earlier: object) -> AsyncIterator[object]:
+            async def pipe(
+                text: str, request_id: str, earlier: object, **how: object
+            ) -> AsyncIterator[object]:
                 asked.append(text)
                 async for event in invented_pipeline(text, request_id):
                     yield event

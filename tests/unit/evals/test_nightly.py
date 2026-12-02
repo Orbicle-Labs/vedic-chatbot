@@ -129,19 +129,86 @@ def test_what_needs_a_look_comes_first() -> None:
     assert not [line for line in look if "record_in_pool" in line or "mantra_recall" in line]
 
 
+def kept_run(
+    runs: Path,
+    name: str,
+    *,
+    done: int,
+    of: int = 3,
+    summary: bool = True,
+    state: runner.RunState | None = None,
+) -> None:
+    """A run folder as a night leaves it: run.json, a trace per done question, a summary."""
+    info = runner.RunInfo(
+        run_id=name,
+        question_set="smoke",
+        set_path="smoke.jsonl",
+        pipeline="config/pipeline.yaml",
+        invented=False,
+        mode="live",
+        started="2026-11-30T00:15:00+00:00",
+        git="invented",
+        config_sha="invented",
+        n_questions=of,
+        n_set=of,
+        state=state,
+    )
+    runner.write_info(info, runs / name)
+    traces = [runner.Trace(qid=f"q{i}", group="en", request_id=f"r{i}") for i in range(done)]
+    (runs / name / "traces.jsonl").write_text(
+        "".join(t.model_dump_json() + "\n" for t in traces), encoding="utf-8"
+    )
+    if summary:
+        (runs / name / "summary.json").write_text("{}", encoding="utf-8")
+
+
 def test_the_last_night_is_the_newest_earlier_finished_run(tmp_path: Path) -> None:
-    for name, finished in (
-        ("nightly-2026-11-28", True),
-        ("nightly-2026-11-29", False),  # stopped: no summary
-        ("nightly-2026-11-30", True),
-        ("nightly-2026-12-02", True),  # a later night
-        ("pool80", True),  # not a nightly run
-    ):
-        (tmp_path / name).mkdir()
-        if finished:
-            (tmp_path / name / "summary.json").write_text("{}", encoding="utf-8")
-    assert nightly.previous_run(tmp_path, "nightly-2026-12-01") == "nightly-2026-11-30"
-    assert nightly.previous_run(tmp_path, "nightly-2026-11-28") is None
+    kept_run(tmp_path, "nightly-2026-11-27", done=3, state="completed")
+    # A night before states were kept: whole, by its summary and a trace for every question.
+    kept_run(tmp_path, "nightly-2026-11-28", done=3)
+    kept_run(tmp_path, "nightly-2026-11-29", done=1, summary=False)  # died: no summary
+    # Stopped at its ceiling: a summary is there, and two questions are not (the audit, 2 Dec).
+    kept_run(tmp_path, "nightly-2026-11-30", done=1, state="budget_stopped")
+    kept_run(tmp_path, "nightly-2026-12-02", done=3, state="completed")  # a later night
+    kept_run(tmp_path, "pool80", done=3, state="completed")  # not a nightly run
+    (tmp_path / "nightly-2026-11-26").mkdir()  # a summary and nothing else proves nothing
+    (tmp_path / "nightly-2026-11-26" / "summary.json").write_text("{}", encoding="utf-8")
+    assert nightly.previous_run(tmp_path, "nightly-2026-12-01") == "nightly-2026-11-28"
+    assert nightly.previous_run(tmp_path, "nightly-2026-11-28") == "nightly-2026-11-27"
+    assert nightly.previous_run(tmp_path, "nightly-2026-11-27") is None
+
+
+def test_a_summary_alone_never_makes_a_run_finished(tmp_path: Path) -> None:
+    # Each run below has its summary.json. Only the first is finished.
+    kept_run(tmp_path, "whole", done=3, state="completed")
+    kept_run(tmp_path, "at-its-ceiling", done=2, state="budget_stopped")
+    kept_run(tmp_path, "died", done=2, state="running")  # the process never closed the run
+    kept_run(tmp_path, "limited", done=2, of=2, state="partial")
+    kept_run(tmp_path, "says-whole-but-is-not", done=2, state="completed")  # traces were lost
+    kept_run(tmp_path, "old-and-short", done=2)  # before states: a summary, a trace missing
+    (tmp_path / "bare").mkdir()
+    (tmp_path / "bare" / "summary.json").write_text("{}", encoding="utf-8")
+    states = {
+        name: runner.run_state(tmp_path / name)
+        for name in (
+            "whole",
+            "at-its-ceiling",
+            "died",
+            "limited",
+            "says-whole-but-is-not",
+            "old-and-short",
+            "bare",
+        )
+    }
+    assert states == {
+        "whole": "completed",
+        "at-its-ceiling": "budget_stopped",
+        "died": "interrupted",
+        "limited": "partial",
+        "says-whole-but-is-not": "interrupted",
+        "old-and-short": "budget_stopped",
+        "bare": None,
+    }
 
 
 def test_the_gate_replay_mode_does_not_outlive_its_step(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -216,6 +283,47 @@ def test_the_same_night_again_reuses_its_finished_run_and_spends_nothing(
     assert "Items: 0 questions" in out and len(night["asked"]) == 3
     report = (tmp_path / "nightly" / "2026-12-01.md").read_text(encoding="utf-8")
     assert "had finished tonight already; reused, nothing spent" in report
+
+
+def test_a_night_that_stopped_at_its_ceiling_is_gone_on_with_and_never_reused(
+    night: dict[str, Any], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The audit of 2 Dec: a smoke run that stops at its ceiling writes its summary too. The
+    same night again took that summary for a finished run, asked nothing more, and reported one
+    question of three as the night's smoke run."""
+    spend = iter([0.0, 0.25])  # before the second question, one more would pass $0.30
+    monkeypatch.setattr(cli, "run_spend", lambda traces: next(spend))
+    code, out = invoke("nightly", "--day", "2026-12-01", "--max-usd", "0.3")
+    folder = tmp_path / "runs" / "nightly-2026-12-01"
+    assert len(night["asked"]) == 1 and (folder / "summary.json").is_file()
+    assert runner.run_state(folder) == "budget_stopped"
+    assert code == 1, out  # a night with an unfinished smoke run needs a look
+    report = (tmp_path / "nightly" / "2026-12-01.md").read_text(encoding="utf-8")
+    assert "- smoke: the run is budget_stopped, 1 questions done; run the night again" in report
+
+    monkeypatch.setattr(cli, "run_spend", lambda traces: 0.0)
+    code, out = invoke("nightly", "--day", "2026-12-01", "--max-usd", "0.3")
+    assert code == 0, out
+    assert "Items: 2 questions" in out  # the two unfinished questions, not zero
+    assert len(night["asked"]) == 3  # each question asked once across the two parts
+    assert runner.run_state(folder) == "completed"
+    report = (tmp_path / "nightly" / "2026-12-01.md").read_text(encoding="utf-8")
+    assert "reused" not in report and "| n_questions | 3 |" in report
+    assert "Nothing: a quiet night." in report
+
+
+def test_a_night_stopped_at_its_ceiling_is_no_base_for_the_next_night(
+    night: dict[str, Any], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    spend = iter([0.0, 0.25])
+    monkeypatch.setattr(cli, "run_spend", lambda traces: next(spend))
+    assert invoke("nightly", "--day", "2026-11-30", "--max-usd", "0.3")[0] == 1
+    monkeypatch.setattr(cli, "run_spend", lambda traces: 0.0)
+    code, out = invoke("nightly", "--day", "2026-12-01", "--max-usd", "0.3")
+    assert code == 0, out
+    report = (tmp_path / "nightly" / "2026-12-01.md").read_text(encoding="utf-8")
+    assert "The first nightly run: nothing to compare with yet." in report
+    assert "Against nightly-2026-11-30" not in report
 
 
 def test_a_failed_step_is_named_in_the_report_and_the_night_ends_with_code_1(

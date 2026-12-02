@@ -128,10 +128,12 @@ async def live_pipeline(
         services = dataclasses.replace(
             services, understand_prompt=("understand", understand_prompt)
         )
-    if on_services is not None:  # a measured run records what was wired, such as the arms
-        on_services(services)
     if pool:
         services = dataclasses.replace(services, retriever=retriever_with(services.retriever, pool))
+    # Last, so the caller sees the services exactly as every question will use them: a measured
+    # run records the arms and, in its manifest, every setting they ended up with.
+    if on_services is not None:
+        on_services(services)
 
     async def pipeline(
         question: str,
