@@ -174,8 +174,19 @@ async def find_approved(
 
     Only an approved answer in the user's language is served, and, given `script`, only one
     written in that script (audit 2.4): Hindi typed in Roman letters is not answered in
-    Devanagari, nor the other way round. The check costs nothing and comes before the paid one."""
+    Devanagari, nor the other way round. The check costs nothing and comes before the paid one.
+
+    A store that can say it holds no servable answer in that language and script
+    (`has_servable`, audit 6.2) ends the match before the embedding: no call is paid for, and
+    none waited for. A store that cannot say, or fails to, is asked as before."""
     replies: list[Reply] = []
+    has_servable = getattr(store, "has_servable", None)
+    if callable(has_servable):
+        try:
+            if not await has_servable(language, script):
+                return None, (), ()
+        except Exception as error:  # the store cannot say: match the usual way
+            log.warning("approved_kinds_failed", error=type(error).__name__)
     try:
         vectors = await embed([question_text(question)], dim=EMBED_DIM)
         try:
