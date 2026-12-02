@@ -1103,3 +1103,4 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - D's a225882 makes the five-group test plain in both digit scripts. D's cd4ee76 quotes `vedic ops spend`'s message as the code prints it.
   - L and X: logs only, and they match #253.
   - The sync brought #254's 4 files, the same as on `main`.
+  - Merged as e1aa4e5 (09:36 IST). #229's phone fix is on `main`.
