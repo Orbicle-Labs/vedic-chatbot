@@ -77,6 +77,38 @@ def test_a_reference_or_a_plain_question_comes_back_exactly_as_typed(question: s
     assert redact_contacts(question) == question
 
 
+@pytest.mark.parametrize(
+    "phone",
+    [
+        "+91 98 76 54 32 10",  # five groups after the code (#229)
+        "+91-98-76-54-32-10",
+        "+1 222 333 44 55 66",  # six groups in all, the code of one digit
+        "+1 415 555 0100",  # a one-digit code was missed before #229's fix
+        "+७ ९८७ ६५४ ३२ १०",  # Devanagari digits, a one-digit code
+        "+९१ ९८ ७६ ५४ ३२ १०",  # Devanagari digits
+    ],
+)
+def test_a_phone_after_a_plus_is_redacted_whole_up_to_six_groups(phone: str) -> None:
+    assert redact_contacts(f"call {phone} today") == "call [phone] today"
+
+
+def test_a_seventh_group_after_a_plus_is_left_as_typed() -> None:
+    # Six groups is the cap, so no run of numbers is taken whole by a stray "+".
+    assert redact_contacts("+1 22 33 44 55 66 77") == "[phone] 77"
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "mantras 11 12 13 14 15 16 of the hymn",
+        "verses 10+11 12 13 14 15 16",  # a "+" after a digit starts no phone
+        "verses 10 + 11 12 13 14 15 16",  # a "+" before a space starts no phone
+    ],
+)
+def test_many_short_groups_without_a_leading_plus_stay_as_typed(question: str) -> None:
+    assert redact_contacts(question) == question
+
+
 def test_only_the_matches_change_with_no_normalising_and_no_spacing() -> None:
     # Two spaces, a trailing space and a decomposed character stay exactly as they were.
     typed = "Agni  and Soma: call 98765 43210 now  é "

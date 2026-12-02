@@ -44,11 +44,15 @@ PHONE_MARK = "[phone]"
 MIN_PHONE_DIGITS = 8
 _DIGIT = "0-9०-९"  # ASCII and Devanagari digits
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
-# An optional "+", then 1 to 4 groups of 2 or more digits joined by one space or hyphen. A
-# digit next to "/" or "." belongs to a reference (10/129/1, 1.1.1), so no run starts or ends
-# there; a full stop that ends a sentence is no digit's neighbour and does not stop a match.
+# Groups of 2 or more digits joined by one space or hyphen. After a leading "+", where a phone
+# is plain, up to 6 groups, the first of them a country code of 1 or more digits (+1, +91);
+# without one, up to 4, as in "+91 98 76 54 32 10" against "Atharva 20 127 14" (#229). A digit
+# next to "/" or "." belongs to a reference (10/129/1, 1.1.1), so no run starts or ends there;
+# a full stop that ends a sentence is no digit's neighbour and does not stop a match.
+_GROUP = rf"[{_DIGIT}]{{2,}}"
 _PHONE = re.compile(
-    rf"(?<![{_DIGIT}])(?<![{_DIGIT}][/.])\+?[{_DIGIT}]{{2,}}(?:[ -][{_DIGIT}]{{2,}}){{0,3}}"
+    rf"(?<![{_DIGIT}])(?<![{_DIGIT}][/.])"
+    rf"(?:\+[{_DIGIT}]+(?:[ -]{_GROUP}){{0,5}}|{_GROUP}(?:[ -]{_GROUP}){{0,3}})"
     rf"(?![{_DIGIT}])(?![/.][{_DIGIT}])"
 )
 
