@@ -805,6 +805,7 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - 03d16c6: `vedic ops spend` names untagged calls apart; `vedic eval check`, `judge` and `gate` tag theirs.
   - 35d9a34: the runbook.
   - Still untagged: A's `vedic gen` and B's `vedic embed` commands, for their owners.
+- 3 Dec, **#269 (landing 54) cross-checked, OK, read to 7de4947** (7356639328). Brain's corrections to D-68 and the ledger match the call log: 375 calls, $0.0892. Merged as 98e1b92 at 01:15 IST, so the paid-test guard is on main.
 
 ### Decided without the lead
 

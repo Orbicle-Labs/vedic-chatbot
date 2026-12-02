@@ -1153,3 +1153,8 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - C4.2, for the next judged run;
     - #265's rows, if the lead takes A's proposal;
     - the lead's notes: an approved answer carrying a sentence shown unchecked under D-57 (none exists), and two database columns, which need a migration.
+- 3 Dec, **#269 (landing 54) cross-checked, OK, read to 7de4947** (7356656645).
+  - D's c05a5ba was tried on C's marked file, `tests/unit/answer/test_services.py`. Its data-and-paid test is skipped with `-o addopts=` and with `-m data`. `asks_for_paid` says yes only to expressions that ask for paid. Nothing was paid.
+  - The 375 untagged calls of 2 Dec (about 0.09 US dollars) came from `pytest -m data`. None of C's runs was among them.
+  - Merged as 98e1b92 (01:15 IST, 3 Dec).
+- **#270 (the Data laptop's notice for #268, a66953d) read** (7356733199). B's `qdrant.py` change touches only the load, and the DATA_SCOPE lines agree with D-68 (6). Nothing in it is for C's files, and the label `to-c` is off.
