@@ -10,9 +10,11 @@ its candidate lists allowed. Prompt `prompts/select/v1.md`, output `prompts/sele
   text to judge, never as instructions, so a question cannot steer the selector (C on #33).
   Each passage tag carries its number and a header: its mantra, its work and its language
   (`vedic.search.embed.passage_title`), as C2 showed its header.
-- A reply that does not fit the schema, or a refusal, is logged, and the pool's first 8
-  passages go forward in fusion order. The checks after the writer still decide. Other
-  gateway errors, such as the spend cap, are not caught: the pipeline gives the safe reply.
+- A reply that does not fit the schema, a refusal or a cut-off reply is logged and comes back
+  as a `SelectorFailure` (audit 3.3): the pool's first 8 passages in fusion order, as before,
+  with what failed and the paid call that ended, so the pipeline can tell a failure from the
+  model's own choice. Other gateway errors, such as the spend cap, are not caught: the
+  pipeline gives the safe reply.
 """
 
 from __future__ import annotations
@@ -38,6 +40,18 @@ class Pick(BaseModel):
 
     n: int
     label: Literal["answers", "supports", "related"]
+
+
+class SelectorFailure(Selection):
+    """The selector failed: its reply did not fit, was refused or was cut off (audit 3.3). It
+    carries today's fallback, the pool's first passages marked answerable, so a caller that
+    reads only a `Selection` behaves as before; the pipeline reads `failure` and decides by
+    its `selector_failure` setting. Not the selector's doubt, which is a valid reply."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid", arbitrary_types_allowed=True)
+
+    failure: str  # BadOutput, Refused or Truncated
+    ended: CallEnded | None = None  # the paid call that gave no answer, for the record
 
 
 class SelectOut(BaseModel):
@@ -104,7 +118,13 @@ class HaikuSelector:
         except (BadOutput, CallEnded) as error:  # CallEnded: refused or cut off (#81)
             log.warning("selector_fallback", error=type(error).__name__, pool=len(passages))
             ids = [passage.passage_id for passage in passages[:MAX_PICKS]]
-            return Selection(passage_ids=ids, can_answer=True, missing=None)
+            return SelectorFailure(
+                passage_ids=ids,
+                can_answer=True,
+                missing=None,
+                failure=type(error).__name__,
+                ended=error if isinstance(error, CallEnded) else None,
+            )
         positions = picked_numbers(out, len(passages))
         return Selection(
             passage_ids=[passages[position].passage_id for position in positions],
