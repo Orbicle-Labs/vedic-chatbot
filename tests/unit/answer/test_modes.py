@@ -98,8 +98,16 @@ async def test_approved_only_without_an_approved_answer_says_so_and_calls_no_mod
     assert done.record is not None and done.record.call_ids == ()
 
 
-async def test_answers_by_code_still_work_in_approved_only() -> None:
+async def test_a_list_by_code_is_not_given_in_approved_only() -> None:
+    # Audit 2.2: approved_only gives only the committee's answers (RUNBOOK 3); a list by code
+    # once went out before the mode was read. The whole table is in test_mode_table.py.
     events = await run("Which mantras have the deity Testadeva?", services(), "approved_only")
+    assert [e.kind for e in events if e.kind != "stage"] == ["done"]
+    assert events[-1].fixed_text == fixed_reply("limited", "en", "Latn")
+
+
+async def test_a_list_by_code_is_still_given_in_passages_only() -> None:
+    events = await run("Which mantras have the deity Testadeva?", services(), "passages_only")
     assert [e.kind for e in events if e.kind != "stage"] == ["list", "done"]
     assert events[-1].decision is Decision.ANSWERED
 

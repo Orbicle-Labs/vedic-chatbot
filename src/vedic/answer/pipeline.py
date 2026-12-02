@@ -534,10 +534,21 @@ async def answer_question(
     """Answer one question as a stream of events, ending with `done` or `error`.
 
     `mode` is the service's operating mode for this request (ARCHITECTURE 11 and 13), read
-    by session D's API from `ops.flags`. Only `normal` makes Claude calls.
+    by session D's API from `ops.flags`. docs/RUNBOOK.md section 3 says what each gives, and
+    tests/unit/answer/test_mode_table.py holds the whole table (audit item 2.2):
+    - `normal`: approved answers, code's routes and the model's paths.
+    - `approved_only`: an approved answer for the question, else the fixed `limited` reply. A
+      list waits like any other question. Its only paid calls are the approved match's
+      embedding and check, while `may_pay`.
+    - `passages_only`: the passages as stored, or a list by code. Never an approved answer, which
+      is a written answer, and no Claude call; search's dense arm may embed.
+    - `off`: the fixed `busy` reply, with no call of any kind.
+    In a mode other than `normal` no model makes a follow-up stand alone, so a follow-up is
+    never matched to an approved answer there.
 
-    `may_pay` is False when the daily cap brought the mode: then an approved answer is
-    served only for the exact question, with no embedding and no model call (D-62).
+    `may_pay` is False when the daily cap is reached: then an approved answer is served only
+    for the exact question, with no embedding and no model call (D-62). The API sends it with
+    `approved_only`; `normal` is served as `approved_only` too, so no paid call is made.
     `detailed` is the page's "detailed answer" button (X1.3): a question routed to
     `specific` takes the deep path, when the service has one.
 
@@ -551,6 +562,8 @@ async def answer_question(
     earlier = [
         turn.model_copy(update={"question": redact_contacts(turn.question)}) for turn in earlier
     ]
+    if mode == "normal" and not may_pay:  # past the cap nothing is paid for (D-62, 2.2)
+        mode = "approved_only"
     run = _Run(
         request_id=request_id,
         question=question,
@@ -640,8 +653,10 @@ async def _answer(
     if u.route is Route.REFERENCE and not u.mantra_ids:
         yield run.done(Decision.DECLINED, "not_found")  # the named mantra does not exist
         return
-    if u.route is Route.LIST and understood.listed is not None:
-        # D-54: the list is answered by code from the library's tables, with no model.
+    if u.route is Route.LIST and understood.listed is not None and mode != "approved_only":
+        # D-54: the list is answered by code from the library's tables, with no model. Not in
+        # approved_only, which gives only the committee's answers (RUNBOOK 3, audit 2.2): the
+        # list question then looks for an approved answer like any other, else is limited.
         run.listing = listing = understood.listed
         shown = shown_list(listing, script=u.user_script)
         references = list({r.mantra_id: r for row in shown.rows for r in row.references}.values())
@@ -650,7 +665,11 @@ async def _answer(
         yield run.done(Decision.ANSWERED, references=references, text=text)
         return
 
-    if services.approved is not None and not detailed:
+    # passages_only never shows an approved answer: it is a written answer (RUNBOOK 3, audit
+    # 2.2). In the other modes without the understand model, a follow-up has no stand-alone
+    # form, so its vector is as unsafe to match as its words: it is not looked up at all.
+    looks = mode != "passages_only" and not (earlier and mode != "normal")
+    if services.approved is not None and not detailed and looks:
         # An answer the committee approved for the same question is served as it was approved.
         # Not for a press of the detailed button: the page offers it only under an answered or
         # partial plain answer, so the plain run just looked and found no approved answer. A
