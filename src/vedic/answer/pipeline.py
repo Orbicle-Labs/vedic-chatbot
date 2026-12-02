@@ -55,6 +55,7 @@ from vedic.answer.references import (
     reference_display,
 )
 from vedic.answer.replies import FixedKind, fixed_reply
+from vedic.answer.script import detect_script, roman_hindi
 from vedic.answer.support import Supported, check_support, support_counts
 from vedic.answer.understand import PROMPT as UNDERSTAND_PROMPT
 from vedic.answer.understand import (
@@ -275,6 +276,8 @@ class Event(BaseModel):
     answer: Answer | None = None  # on `done`
     # on `done` of an approved answer: the decision it was approved with (audit 2.1)
     original_decision: Decision | None = None
+    # on `done`: the reply's script, such as Latn for Hindi in Roman letters (audit 2.4)
+    script: str | None = None
     record: AskRecord | None = None  # on `done` and `error`
 
 
@@ -312,11 +315,17 @@ class _Run:
 
     @property
     def language(self) -> str:
-        return self.understanding.user_language if self.understanding else "en"
+        """The reply's language. Before the question is read, code reads it from the question,
+        so a failure there replies in the user's language and script, not in English (2.4)."""
+        if self.understanding is not None:
+            return self.understanding.user_language
+        return reply_language(self.question)[0]
 
     @property
     def script(self) -> str:
-        return self.understanding.user_script if self.understanding else "Latn"
+        if self.understanding is not None:
+            return self.understanding.user_script
+        return reply_language(self.question)[1]
 
     @property
     def open_stage(self) -> str:
@@ -423,6 +432,7 @@ class _Run:
             fixed_text=text or (fixed_reply(fixed, self.language, self.script) if fixed else None),
             answer=answer,
             original_decision=original,
+            script=self.script,
             record=self.record(decision, shown, references),
         )
 
@@ -727,7 +737,10 @@ async def _answer(
         run.approved_by = "exact" if matched is not None else None
         if matched is None and may_pay:
             matched, replies, ended = await find_approved(
-                u.standalone_question, services.approved, language=u.user_language
+                u.standalone_question,
+                services.approved,
+                language=u.user_language,
+                script=u.user_script,
             )
             run.calls.extend(replies)
             run.end("approved", *ended)
@@ -906,12 +919,18 @@ async def _answer(
     )
 
 
-def _heading(sub: Understanding, script: str) -> str:
-    """A part's sub-question as the page shows it: in Devanagari for a Devanagari reply,
-    else in English. The planner writes both."""
-    if script == "Deva" and sub.forms.devanagari:
-        return sub.forms.devanagari
-    return sub.forms.original
+def _heading(sub: Understanding, language: str, script: str) -> str:
+    """A part's sub-question as the page shows it, in the reply's language and script (audit
+    2.4). The planner writes it in English and in Devanagari Hindi: a Devanagari reply gets the
+    Devanagari, a Roman Hindi reply that Devanagari in Roman letters (`roman_hindi`), any other
+    the English. It was chosen by script alone, so a Roman Hindi reader got English."""
+    original = sub.forms.original
+    devanagari = sub.forms.devanagari or (original if detect_script(original) == "Deva" else None)
+    if script == "Deva" and devanagari:
+        return devanagari
+    if language == "hi" and script == "Latn" and devanagari:
+        return roman_hindi(devanagari)
+    return original
 
 
 def _headings(subs: Sequence[Understanding], asked: Understanding) -> list[str]:
@@ -919,7 +938,10 @@ def _headings(subs: Sequence[Understanding], asked: Understanding) -> list[str]:
     words the user typed: that Devanagari form is understand's rendering for search, not a
     heading written to be shown (X on f5543f7)."""
     return [
-        asked.forms.original if sub == asked else _heading(sub, asked.user_script) for sub in subs
+        asked.forms.original
+        if sub == asked
+        else _heading(sub, asked.user_language, asked.user_script)
+        for sub in subs
     ]
 
 

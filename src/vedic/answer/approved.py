@@ -16,6 +16,7 @@ from xml.sax.saxutils import escape
 import structlog
 from pydantic import BaseModel, ConfigDict, Field
 
+from vedic.answer.script import detect_script
 from vedic.contracts.models import Reference, Sentence
 from vedic.core.text import search_key
 from vedic.llm import CallEnded, GatewayError, Reply, complete_structured, embed
@@ -160,13 +161,20 @@ class Matched(BaseModel):
     replies: tuple[Reply, ...] = ()
 
 
+def answer_script(answer: ApprovedAnswer) -> str:
+    """The script an approved answer is written in: that of most letters of its sentences."""
+    return detect_script(" ".join(sentence.text for sentence in answer.sentences))
+
+
 async def find_approved(
-    question: str, store: ApprovedStore, *, language: str
+    question: str, store: ApprovedStore, *, language: str, script: str | None = None
 ) -> tuple[Matched | None, tuple[Reply, ...], tuple[CallEnded, ...]]:
     """The approved answer for this question, if one matches, the calls made, and a paid call
     that gave no answer (cut off or refused), for the record's cost.
 
-    Only an approved answer in the user's language is served."""
+    Only an approved answer in the user's language is served, and, given `script`, only one
+    written in that script (audit 2.4): Hindi typed in Roman letters is not answered in
+    Devanagari, nor the other way round. The check costs nothing and comes before the paid one."""
     replies: list[Reply] = []
     try:
         vectors = await embed([question_text(question)], dim=EMBED_DIM)
@@ -177,6 +185,8 @@ async def find_approved(
             return None, tuple(replies), ()
         for approved, score in found:
             if score < MIN_SCORE or approved.language != language:
+                continue
+            if script is not None and answer_script(approved) != script:
                 continue
             check = await complete_structured(
                 ROLE, PROMPT, user_message(question, approved.question), MatchOut
