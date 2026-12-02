@@ -10,6 +10,10 @@ never shown, never cited (rule 7).
 A card is keyed by a hash of its mantra's passages, the prompt, the model and the topic list
 (rule 10), so a mantra whose card is done is never paid for twice.
 
+The 776 left-out Atharvaveda mantras of D-66 are sent without their deity, seer and metre
+cells, which stand in other columns in the export. Their key holds a mark of that, so a card
+written before with the cells is not done for them, and the card says it was written so (4.5).
+
 The topic list goes to the gateway as the batch's shared text (#121): first in each request, as
 its own block, and cached with the prompt file. Each item's own text starts with the mantra.
 """
@@ -25,6 +29,7 @@ from pydantic import BaseModel, ConfigDict
 
 from vedic.core.ids import content_hash
 from vedic.knowledge.textkeys import find_quote
+from vedic.library.shifted import LEFT_OUT_KEY, is_left_out
 
 PROMPT = ("cards", 1)
 ROLE = "cards"
@@ -84,9 +89,13 @@ class MantraForCard:
 
 def item_key(mantra: MantraForCard, prompt_sha: str, model_id: str, shared_sha: str) -> str:
     """The batch key of one mantra: its passages, the prompt, the model and the topic list, by
-    the hash of the shared text, so an edited list makes new keys even under the same version."""
+    the hash of the shared text, so an edited list makes new keys even under the same version.
+    A left-out mantra's key holds the mark of D-66 too (4.5)."""
     passages = "|".join(p.passage_id for p in mantra.passages)
-    return content_hash(mantra.mantra_id, passages, prompt_sha, model_id, shared_sha)
+    parts = [mantra.mantra_id, passages, prompt_sha, model_id, shared_sha]
+    if is_left_out(mantra.mantra_id):
+        parts.append(LEFT_OUT_KEY)
+    return content_hash(*parts)
 
 
 def topic_lines(topics: Sequence[tuple[str, str, str]]) -> str:
@@ -101,16 +110,20 @@ def shared_text(topics: str) -> str:
 
 def user_message(mantra: MantraForCard) -> str:
     """One mantra's own text: the mantra and its numbered passages. The TOPICS block comes
-    before it, as the batch's shared text."""
+    before it, as the batch's shared text. A left-out mantra goes without its deity, seer and
+    metre (D-66, 4.5)."""
     veda, _, ref = mantra.mantra_id.partition("/")
     lines = [f"Mantra reference: {ref}", f"Veda: {veda}"]
-    for label, value in (
-        ("Mantra", mantra.mantra_text),
-        ("Pada form", mantra.pada),
-        ("Devata", mantra.deity),
-        ("Rishi", mantra.seer),
-        ("Chhanda", mantra.metre),
-    ):
+    details = (
+        ()
+        if is_left_out(mantra.mantra_id)
+        else (
+            ("Devata", mantra.deity),
+            ("Rishi", mantra.seer),
+            ("Chhanda", mantra.metre),
+        )
+    )
+    for label, value in (("Mantra", mantra.mantra_text), ("Pada form", mantra.pada), *details):
         if value:
             lines.append(f"{label}: {value}")
     parts = ["MANTRA\n" + "\n".join(lines), "PASSAGES"]
@@ -170,6 +183,9 @@ def card_row(
         "topics_version": topics_version,
         "points_ok": all(p["quote_ok"] for p in points) and bool(points),
         "topics_ok": not unknown,
+        # Written without the deity, seer and metre of a left-out mantra (D-66, 4.5). Search
+        # uses a left-out mantra's card only when this is true.
+        "details_left_out": is_left_out(mantra.mantra_id),
     }
 
 

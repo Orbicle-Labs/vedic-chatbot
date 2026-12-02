@@ -9,6 +9,8 @@ the society says which column is right, the lead decided (D-59, widened by D-66 
 - the left-out mantras are the whole block and 19/71/1, 776 in all, given by reference;
 - the ingest records each of them in `data_issues` with the kind `shifted_details`;
 - the lists of D-54 leave out their seer, deity and metre cells;
+- the study cards and the sets are written without those three cells, under a key of their
+  own, and search never uses a card or a set written before with them (4.5);
 - nothing else changes: the cells are stored as they are, and the mantras stay in search.
 
 `name_signs` is D-59's first rule, kept as a check of the export: a mantra whose deity cell
@@ -35,6 +37,9 @@ BLOCK_DETAIL = (
     " (asked of the society, D-66, #224)"
 )
 ALSO_DETAIL = "the deity cell holds a metre (D-59); left out until the society answers (D-66, #224)"
+# Joins the key of a card or a set written for a left-out mantra without its three cells (4.5),
+# so that one written before with them is never taken for done. Other keys do not change.
+LEFT_OUT_KEY = "details-left-out:D-66"
 
 
 class DetailCells(NamedTuple):
@@ -53,6 +58,11 @@ def in_block(mantra_id: str) -> bool:
         and parts[1].isdigit()
         and int(parts[1]) in BLOCK_KANDS
     )
+
+
+def is_left_out(mantra_id: str) -> bool:
+    """True for the 776 left-out mantras, by ID: the block and 19/71/1 (D-66)."""
+    return in_block(mantra_id) or mantra_id in ALSO_LEFT_OUT
 
 
 def shifted_mantras(mantras: Sequence[DetailCells]) -> dict[str, str]:

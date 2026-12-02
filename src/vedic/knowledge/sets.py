@@ -13,6 +13,11 @@ as the set's answer and checks each set:
 Sets are search-only: never shown, never cited (CLAUDE.md rule 7). A set is keyed by a hash of
 its passage, the prompt version and the model (rule 10), so a passage that has its sets is
 skipped on the next run and never paid for twice.
+
+A passage on one of the 776 left-out Atharvaveda mantras of D-66 is sent without the mantra's
+deity, seer and metre cells, and a question cannot take its names from them. Its key holds a
+mark of that, so sets written before with the cells are not done for it, and each set says it
+was written so (4.5).
 """
 
 from __future__ import annotations
@@ -28,6 +33,7 @@ from pydantic import BaseModel, ConfigDict
 from vedic.core.ids import content_hash
 from vedic.knowledge.terms import TermChecker
 from vedic.knowledge.textkeys import find_quote, norm
+from vedic.library.shifted import LEFT_OUT_KEY, is_left_out
 
 PROMPT = ("sets", 1)
 ROLE = "sets"
@@ -80,24 +86,31 @@ def item_key(
     passage: PassageForSets, prompt_sha: str, model_id: str, experiment: str | None = None
 ) -> str:
     """The batch key of one passage: a hash of its text and ID, the prompt and the model. An
-    experiment's name joins the hash, so its sets never share a key with a product set."""
-    if experiment is None:
-        return content_hash(passage.text, passage.passage_id, prompt_sha, model_id)
-    return content_hash(
-        passage.text, passage.passage_id, prompt_sha, model_id, f"experiment:{experiment}"
-    )
+    experiment's name joins the hash, so its sets never share a key with a product set. A
+    passage on a left-out mantra has the mark of D-66 in its key too (4.5)."""
+    parts = [passage.text, passage.passage_id, prompt_sha, model_id]
+    if experiment is not None:
+        parts.append(f"experiment:{experiment}")
+    if is_left_out(passage.mantra_id):
+        parts.append(LEFT_OUT_KEY)
+    return content_hash(*parts)
 
 
 def _context_lines(passage: PassageForSets) -> list[str]:
+    """The context about the mantra. A left-out mantra's deity, seer and metre are not in it
+    (D-66, 4.5)."""
     veda, _, ref = passage.mantra_id.partition("/")
     lines = [f"Mantra reference: {ref}", f"Veda: {veda}", f"Work: {passage.work_title}"]
-    for label, value in (
-        ("Mantra", passage.mantra_text),
-        ("Pada form", passage.pada),
-        ("Devata", passage.deity),
-        ("Rishi", passage.seer),
-        ("Chhanda", passage.metre),
-    ):
+    details = (
+        ()
+        if is_left_out(passage.mantra_id)
+        else (
+            ("Devata", passage.deity),
+            ("Rishi", passage.seer),
+            ("Chhanda", passage.metre),
+        )
+    )
+    for label, value in (("Mantra", passage.mantra_text), ("Pada form", passage.pada), *details):
         if value:
             lines.append(f"{label}: {value}")
     return lines
@@ -150,6 +163,9 @@ def build_sets(
                 "terms_ok": not missing,
                 "terms_missing": missing,
                 "search_ok": None,  # C2's filter 3 needs the passage vectors (#12)
+                # Written without a left-out mantra's deity, seer and metre (D-66, 4.5).
+                # Search uses a left-out mantra's set only when this is true.
+                "details_left_out": is_left_out(passage.mantra_id),
             }
         )
     stats["points_without_set"] = len(output.points) - len(used)
