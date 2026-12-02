@@ -7,6 +7,7 @@ from typer.testing import CliRunner
 
 from vedic.cli import app as cli
 from vedic.llm import ledger
+from vedic.llm.config import model_book
 from vedic.llm.ledger import CallRecord
 
 
@@ -77,6 +78,39 @@ def test_spend_shows_one_days_total_by_provider(
     assert "$0.000200" in result.output
     assert "Total $0.001200" in result.output
     assert "Skipped 1 broken line" in result.output
+
+
+def test_spend_shows_what_the_cap_holds_beyond_the_spend(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The cap refuses a call when the spend, the holds and the batches together pass it. An
+    operator who sees only the spend cannot tell why a call was refused under the cap."""
+    import json
+
+    from vedic.llm import holds
+
+    path = tmp_path / "llm_calls.jsonl"
+    jobs = tmp_path / "jobs"
+    jobs.mkdir()
+    monkeypatch.setenv("VEDIC_LLM_LEDGER", str(path))
+    monkeypatch.setenv("VEDIC_LLM_JOBS", str(jobs))
+    today = ledger.now_utc().date().isoformat()
+    ledger.append(_record(today, "anthropic", 1.5), path)
+    quiet = CliRunner().invoke(cli, ["ops", "spend"])
+    assert quiet.exit_code == 0 and "Held for" not in quiet.output  # nothing held: as before
+
+    kept = holds.take("timed-out:1", 0.25, cap=100.0)
+    assert isinstance(kept, holds.Hold)
+    holds.keep(kept, "ReadTimeout")
+    job = {"job_id": "j1", "mode": "live", "status": "submitted", "worst_usd": 4.0, "keys": []}
+    (jobs / "j1.json").write_text(json.dumps(job), encoding="utf-8")
+    result = CliRunner().invoke(cli, ["ops", "spend"])
+    assert result.exit_code == 0, result.output
+    assert "Total $1.500000" in result.output
+    assert "Held for 1 attempt(s) in flight or of unknown charge: $0.250000" in result.output
+    assert "Held for batches not yet fetched: $4.000000." in result.output
+    cap = model_book().daily_cap_usd
+    assert f"The cap counts $5.750000; room left ${cap - 5.75:.6f}." in result.output
 
 
 def test_a_failed_attempt_with_no_usage_is_named_apart_from_a_missing_price(

@@ -8,7 +8,7 @@ from datetime import timedelta
 
 import typer
 
-from vedic.llm import ledger
+from vedic.llm import holds, ledger
 from vedic.llm.config import model_book
 
 app = typer.Typer(no_args_is_help=True)
@@ -30,14 +30,30 @@ def spend(
     typer.echo(f"Attempts: {len(todays)}    Failed: {sum(r.status != 'ok' for r in todays)}")
     for provider in sorted(by_provider):
         typer.echo(f"  {provider:<10} ${by_provider[provider]:.6f}")
-    typer.echo(f"Total ${total:.6f} of the daily cap ${model_book().daily_cap_usd:.2f}")
+    cap = model_book().daily_cap_usd
+    typer.echo(f"Total ${total:.6f} of the daily cap ${cap:.2f}")
+    # What the cap counts beyond the spend (vedic.llm.holds): calls in flight or of unknown
+    # charge, for this day, and today the batches submitted and not yet fetched.
+    held = holds.open_holds(chosen)
+    batches = ledger.reserved_usd() if chosen == ledger.now_utc().date().isoformat() else 0.0
+    if held:
+        typer.echo(
+            f"Held for {len(held)} attempt(s) in flight or of unknown charge: "
+            f"${sum(held.values()):.6f}, until the day ends or the cost is logged."
+        )
+    if batches:
+        typer.echo(f"Held for batches not yet fetched: ${batches:.6f}.")
+    if held or batches:
+        counted = total + sum(held.values()) + batches
+        typer.echo(f"The cap counts ${counted:.6f}; room left ${max(0.0, cap - counted):.6f}.")
     incomplete = [record for record in todays if not record.cost_complete]
     unknown = [r for r in incomplete if r.status != "ok"]  # failed before any usage came back
     unpriced = [r for r in incomplete if r.status == "ok"]
     if unknown:
         typer.echo(
             f"Cost unknown for {len(unknown)} failed attempt(s): the provider reported no usage, "
-            "so they count as $0 here and in the cap."
+            "so they count as $0 in the total. The cap holds the worst case of a timed-out, "
+            "cancelled or broken one for the rest of its day."
         )
     if unpriced:
         typer.echo(
