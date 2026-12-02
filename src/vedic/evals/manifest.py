@@ -343,6 +343,7 @@ SERVICE_SETTINGS = (
     "attribution",
     "gap_rule",
     "selector_doubt",
+    "selector_failure",
     "named_allocation",
     "family",
     "deep",

@@ -23,6 +23,7 @@ from vedic.answer.pipeline import (
     GapRule,
     Mode,
     SelectorDoubt,
+    SelectorFailurePolicy,
     answer_question,
 )
 from vedic.answer.services import build_services
@@ -68,6 +69,10 @@ SELECTOR_DOUBTS: tuple[str, ...] = get_args(SelectorDoubt)
 # Session C's named-mantra pool (audit 4.3): storage, the library's order and today's default,
 # or balanced, a named commentator first and then every mantra and work in turn.
 NAMED_ALLOCATIONS: tuple[str, ...] = get_args(NamedAllocation)
+# What a selector whose call failed leads to (audit 3.3): write, today's default, sends the
+# pool's first passages to the writer as answerable; partial marks the answer partial at most;
+# decline declines with related mantras.
+SELECTOR_FAILURES: tuple[str, ...] = get_args(SelectorFailurePolicy)
 # Session B's pool settings for a measured run: max_passages (#102), add_twins and
 # add_group_mantras (E4). Only the settings named change.
 PoolChanges = dict[str, int | bool]
@@ -96,6 +101,7 @@ async def live_pipeline(
     on_services: Callable[[Any], None] | None = None,
     approved: Any = None,
     named_allocation: str | None = None,
+    selector_failure: str | None = None,
 ) -> LivePipeline:
     """For measuring runs only; the API always takes the defaults. `support_check=False`, such
     as the run that gives check-v0 its points: session C's pipeline then makes no support call
@@ -138,6 +144,12 @@ async def live_pipeline(
             raise ValueError(f"named allocation must be one of {', '.join(NAMED_ALLOCATIONS)}")
         services = dataclasses.replace(
             services, named_allocation=cast(NamedAllocation, named_allocation)
+        )
+    if selector_failure is not None:  # a measured run of what a failed selector does (3.3)
+        if selector_failure not in SELECTOR_FAILURES:
+            raise ValueError(f"selector failure must be one of {', '.join(SELECTOR_FAILURES)}")
+        services = dataclasses.replace(
+            services, selector_failure=cast(SelectorFailurePolicy, selector_failure)
         )
     if pool:
         services = dataclasses.replace(services, retriever=retriever_with(services.retriever, pool))

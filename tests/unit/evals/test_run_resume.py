@@ -479,6 +479,22 @@ def test_a_run_may_measure_the_balanced_named_mantra_pool_and_never_enters_the_h
     assert "named_allocation" not in asked[-1]  # a run that names none asks as before
     assert runner.load_info("usual", tmp_path / "runs").named_allocation is None
 
+    # The same for what a failed selector call leads to (audit 3.3).
+    code, out = invoke(*run_args(set_file, "--selector-failure", "ignore"))
+    assert code == 2 and "--selector-failure must be one of write, partial, decline" in out
+    code, out = invoke(
+        "run", "--set", str(set_file), "--run-id", "sf", "--selector-failure", "partial",
+        "--max-usd", "0",
+    )  # fmt: skip
+    assert code == 0, out
+    assert asked[-1]["selector_failure"] == "partial"
+    assert runner.load_info("sf", tmp_path / "runs").selector_failure == "partial"
+    code, out = invoke(
+        "run", "--set", str(set_file), "--run-id", "sf2", "--selector-failure", "partial",
+        "--history", "--max-usd", "0",
+    )  # fmt: skip
+    assert code == 2 and "never in history.csv" in out
+
 
 # ---------------------------------------------------------------- reading two runs
 

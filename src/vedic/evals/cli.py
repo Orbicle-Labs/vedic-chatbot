@@ -124,6 +124,12 @@ def wiring_named_allocations() -> tuple[str, ...]:
     return NAMED_ALLOCATIONS
 
 
+def wiring_selector_failures() -> tuple[str, ...]:
+    from vedic.api.wiring import SELECTOR_FAILURES  # builds nothing: only the names
+
+    return SELECTOR_FAILURES
+
+
 def wiring_families() -> tuple[str, ...]:
     from vedic.api.wiring import FAMILIES  # builds nothing: only the names
 
@@ -495,13 +501,22 @@ def run(
             "Empty: C's default."
         ),
     ] = "",
+    selector_failure: Annotated[
+        str,
+        typer.Option(
+            help="What a failed selector call leads to in this run (audit 3.3): write, partial "
+            "or decline. Empty: C's default."
+        ),
+    ] = "",
 ) -> None:
     """Run a question set through the pipeline: a trace per question and the measures."""
     limits = _role_limits(role_limit or [])
     if named_allocation and named_allocation not in wiring_named_allocations():
         refuse(f"--named-allocation must be one of {', '.join(wiring_named_allocations())}")
-    if invented and named_allocation:
-        refuse("the invented pipeline has no named-mantra pool")
+    if selector_failure and selector_failure not in wiring_selector_failures():
+        refuse(f"--selector-failure must be one of {', '.join(wiring_selector_failures())}")
+    if invented and (named_allocation or selector_failure):
+        refuse("the invented pipeline has no named-mantra pool and no selector")
     if approved not in APPROVED_CHOICES:
         refuse(f"--approved must be one of {', '.join(APPROVED_CHOICES)}")
     if asked_mode not in MODES:
@@ -513,8 +528,11 @@ def run(
             "evals/history.csv holds runs in normal mode without approved answers: a run with "
             "--approved, --mode or --past-cap never goes into it"
         )
-    if history and named_allocation:
-        refuse("a run with --named-allocation is a measure of a setting: never in history.csv")
+    if history and (named_allocation or selector_failure):
+        refuse(
+            "a run with --named-allocation or --selector-failure is a measure of a setting: "
+            "never in history.csv"
+        )
     if history and limits:
         refuse("a run with --role-limit is no run of the kept config: never in evals/history.csv")
     if history and invented:
@@ -576,6 +594,8 @@ def run(
         refuse("the run began with another --approved, --mode or --past-cap; resume it the same")
     if earlier is not None and (earlier.named_allocation or "") != named_allocation:
         refuse("the run began with another --named-allocation; resume it with the same one")
+    if earlier is not None and (earlier.selector_failure or "") != selector_failure:
+        refuse("the run began with another --selector-failure; resume it with the same one")
     todo = [q for q in questions if q.qid not in {t.qid for t in done}]
     mode = recording.current_mode()
     cannot_spend = invented or mode == "replay"
@@ -605,6 +625,8 @@ def run(
             as_api.update(mode=asked_mode, may_pay=not past_cap)
         if named_allocation:
             as_api["named_allocation"] = named_allocation
+        if selector_failure:
+            as_api["selector_failure"] = selector_failure
         try:
             answer = runner.live_answer(
                 pipeline,
@@ -677,6 +699,7 @@ def run(
             asked_mode=asked_mode,
             may_pay=not past_cap,
             named_allocation=named_allocation or None,
+            selector_failure=selector_failure or None,
         )
 
     def resumed(
@@ -1789,6 +1812,15 @@ def nightly_command(
 def misses_command(
     run: Annotated[str, typer.Option(help="A judged run's ID.")],
     max_usd: MaxUsd = None,
+    reviews: Annotated[
+        Path | None,
+        typer.Option(
+            help="What people said of single questions, one JSON line each, kept outside Git: "
+            '{"qid": "q1", "record_ids": ["Work|rig/1/1/1|1"], "route": "specific", "by": '
+            '"reader-1"}. An accepted record counts as the expected one; a named route marks '
+            "a routing miss."
+        ),
+    ] = None,
 ) -> None:
     """Which stage lost each answer the judge did not mark fully right (C4.2). Costs nothing:
     it reads the run's traces and marks. Writes misses.json beside the run: IDs only."""
@@ -1800,6 +1832,11 @@ def misses_command(
     marks_file = folder / judging.MARKS_FILE
     if not marks_file.is_file():
         refuse(f"run {run} has no marks: judge it first")
+    read_by_people: dict[str, misses.Review] = {}
+    if reviews is not None:
+        if not reviews.is_file():
+            refuse(f"no reviews file {reviews}")
+        read_by_people = misses.load_reviews(reviews)
     info = runner.load_info(run)
     questions = {q.qid: q for q in load_set(Path(info.set_path))}
     traces = {t.qid: t for t in runner.load_traces(run)}
@@ -1834,7 +1871,21 @@ def misses_command(
     deep_read = {
         qid: runner.record_among(questions[qid], ids, found, twins) for qid, ids in read.items()
     }
-    body = misses.label_misses(marked, traces, hits, deep_read)
+
+    def records(ids: Sequence[str]) -> list[str]:
+        return [found[p].record_id for p in ids if p in found]
+
+    # A record a person accepted as answering the question counts as the expected one (3.5).
+    for qid, review in read_by_people.items():
+        if qid not in traces or qid not in hits:
+            continue
+        trace = traces[qid]
+        hits[qid] = misses.with_accepted(
+            hits[qid], review, records(trace.candidate_ids), records(trace.selected_ids)
+        )
+        if qid in read and set(review.record_ids) & set(records(read[qid])):
+            deep_read[qid] = True
+    body = misses.label_misses(marked, traces, hits, deep_read, read_by_people)
     target = folder / "misses.json"
     target.write_text(json.dumps({"run": run, **body}, indent=2) + "\n", encoding="utf-8")
     typer.echo(f"{body['misses']} answers not fully right in run {run}. Written: {target}")

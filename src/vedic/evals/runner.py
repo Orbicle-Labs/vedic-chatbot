@@ -218,6 +218,9 @@ class RunInfo(BaseModel):
     # Session C's named-mantra pool for this run (audit 4.3): storage or balanced. None: C's
     # default, as every run before 2 Dec.
     named_allocation: str | None = None
+    # What a failed selector call leads to in this run (audit 3.3): write, partial or decline.
+    # None: C's default.
+    selector_failure: str | None = None
 
 
 def new_run_id(set_name: str) -> str:
@@ -323,6 +326,7 @@ def live_answer(
     mode: str = "normal",
     may_pay: bool = True,
     named_allocation: str | None = None,
+    selector_failure: str | None = None,
 ) -> LiveAnswer:
     """Session C's pipeline on live services, built once, at the first question, by the same
     function that builds it for /v1/ask (`vedic.api.wiring.live_pipeline`). Session B's search
@@ -348,6 +352,8 @@ def live_answer(
     more: dict[str, Any] = {}
     if named_allocation is not None:
         more["named_allocation"] = named_allocation
+    if selector_failure is not None:
+        more["selector_failure"] = selector_failure
 
     async def build() -> tuple[Any, list[str] | None]:
         pipeline = await wiring.live_pipeline(
