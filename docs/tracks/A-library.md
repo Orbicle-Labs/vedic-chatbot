@@ -285,6 +285,19 @@ named B.
   - On #251, A found that B's commands printed `missing.filename`. A's reader raises `FileNotFoundError` with a message only, so the commands printed `None`.
   - B now prints the error itself (7e41794), and A's reader stays as it is. The fix is on `main` as 7d46327.
   - B2.1 and B2.2 now note D's injection filter (#168) before indexing.
+- **Landing #259 (B, 2 Dec):** A cross-checked B's 3b2ee09: OK. Both embed commands now stop, with the reader's message, before any estimate. #257 (landing 49) was read and closed, with nothing to apply.
+- **STOP (#262, the lead's decision, 2 Dec 16:45 IST): A stopped in no task.**
+  - Every task of A's is parked:
+    - A2.4 on #139;
+    - A1.7 on #38;
+    - A2.2 on #105;
+    - A2.3, A2.5 and A2.6 on #109;
+    - A2.8 on #112;
+    - A3.1 on #46;
+    - A3.2 to A3.4 on #79.
+  - A's last step was the cross-check of landing #259.
+  - Left undone: the read-only count of the search reader on this laptop's stores. It waits for Docker Desktop, and was not started.
+  - A holds until the lead lifts the hold on #262, and takes up no fix.
 
 ### Decided without the lead
 

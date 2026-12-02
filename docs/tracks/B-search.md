@@ -291,6 +291,14 @@ named A.
   - `build_search` wires each arm when its store exists. All three stay off in `config/pipeline.yaml`.
   - The no-vectors fallback now applies only when no dense arm answered (A on #145).
   - Both tasks stay parked for the data and for E2 and E3.
+- **STOP, the lead's decision (#262, 2 Dec 16:45 IST).** B stops in no task. Every open B task is parked:
+  - B1.6, B3.3 and B3.4 on #46;
+  - B2.1, B2.7 and B2.8 on #38;
+  - B2.2 on #38 and #139;
+  - B2.10 on #61;
+  - B3.1 on #109.
+
+  B2.1 and B2.2's code is on `main` (#251), all arms off. B lands everything on `main`, then holds until the lead lifts the hold on #262. B takes up no fix: the fixes are the lead's Fix tabs.
 - **Docker Desktop is not running on this laptop (2 Dec, A found it).** `poe doctor` fails Postgres and Qdrant, and `poe up` cannot start them without Docker Desktop, which only a person starts. The data tests here wait for it.
 - **Needs the lead, before gate G2 (5 December):** pipeline version 1 freezes after E2 and E3, which wait on the sets and cards (#38). If they are not made by then, B's default is to freeze version 1 without them: the sets and cards arms off, and E2 and E3 written as not run. Noted on #38.
 
