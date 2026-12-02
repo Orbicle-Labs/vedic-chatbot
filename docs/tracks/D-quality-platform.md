@@ -795,6 +795,16 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - The 31 "L: for D:" commits, ab51507, and C's 7d81b76 are read. X's 0dedd09 is read against 6a02e4c, Brain's six (D-68, D-69, D-57's mark) against D's folders, and Fix brain's ledger.
   - Three notes on the ledger's paid runs: the money word in this tab; the vectors' pilot step; the baseline needs every tab saved.
   - Merged as 69ecc03 at 23:17 IST. **The hold is lifted.** Everything else of D's stays parked on the lead as before.
+- 3 Dec, **the three paid runs' estimates, at a ceiling of 0, for the lead:**
+  - the meaning check: 42 points, $0.03;
+  - the full library's vectors: 285,914 to embed, at most $24.00, likely about $9.6 at 0.401 tokens a character; the pilot `--limit 1000` is at most $0.08;
+  - the baseline: regression360, 360 questions, $25.20, likely $19 to $20.
+  - None starts before the lead's word in this tab, naming D-28's place and the baseline's library.
+- 3 Dec, **a paid test spent with no ceiling.** On 2 Dec, three runs of `pytest -m data` ran test_typed_form_data.py (100 understand calls each, 375 untagged calls, about $0.09). Brain asked; the call log pinned it.
+  - c05a5ba: `tests/conftest.py` runs a paid test only when the `-m` expression asks for paid, and tags its calls `pytest-<test>`. Tested by collection only. My first draft would have run the real paid file before the fix; Claude Code refused that run, and nothing ran.
+  - 03d16c6: `vedic ops spend` names untagged calls apart; `vedic eval check`, `judge` and `gate` tag theirs.
+  - 35d9a34: the runbook.
+  - Still untagged: A's `vedic gen` and B's `vedic embed` commands, for their owners.
 
 ### Decided without the lead
 
