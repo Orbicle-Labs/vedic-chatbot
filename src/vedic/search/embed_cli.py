@@ -25,7 +25,7 @@ import typer
 from vedic.db import lib_read
 from vedic.db.lib_read import IndexPassageRow, Scope
 from vedic.knowledge.for_search import cards_for_search, sets_for_search
-from vedic.llm import Embeddings, embed
+from vedic.llm import Embeddings, embed, ledger
 from vedic.llm.config import model_book
 from vedic.search.build import vectors_root
 from vedic.search.embed import (
@@ -138,7 +138,8 @@ def shortening_check(max_usd: MaxUsd = None) -> None:
     )
     if not may_spend(chars * model.usd_in / 1_000_000, max_usd):
         return
-    full, short = asyncio.run(_both_sizes(texts))
+    with ledger.tagged("embed-shortening-check"):  # every paid call names its job (#271)
+        full, short = asyncio.run(_both_sizes(texts))
     cosines = [
         cosine(shorten(long_vector, CHECK_DIM), short_vector)
         for long_vector, short_vector in zip(full.vectors, short.vectors, strict=True)
@@ -206,7 +207,8 @@ def passages(
     if plan.items == 0:
         typer.echo("Every passage is archived already. Nothing was sent.")
         return
-    done = asyncio.run(embed_into_archive(items, archive, model_id=model.id))
+    with ledger.tagged(f"embed-passages-{scope}"):  # every paid call names its job (#271)
+        done = asyncio.run(embed_into_archive(items, archive, model_id=model.id))
     per_char = "" if done.input_tokens is None else f", {done.input_tokens / plan.chars:.3f} a char"
     typer.echo(
         f"Embedded {done.embedded} in {done.calls} calls. Tokens: "
@@ -245,7 +247,8 @@ def translations(
     if plan.items == 0:
         typer.echo("Every copy is archived already. Nothing was sent.")
         return
-    done = asyncio.run(embed_into_archive(items, archive, model_id=model.id))
+    with ledger.tagged(f"embed-translations-{scope}"):  # every paid call names its job (#271)
+        done = asyncio.run(embed_into_archive(items, archive, model_id=model.id))
     typer.echo(
         f"Embedded {done.embedded} in {done.calls} calls. Paid: ${done.cost_usd:.6f}. "
         f"Archive: {archive.root}"
@@ -268,7 +271,9 @@ def questions(scope: ScopeArg = "mini", limit: LimitArg = None, max_usd: MaxUsd 
     except FileNotFoundError as missing:
         typer.echo(f"Session A's sets are not readable: {missing}. Nothing was sent.")
         raise typer.Exit(1) from None
-    _embed_units(units, f"set questions of scope {chosen}", max_usd)
+    _embed_units(
+        units, f"set questions of scope {chosen}", max_usd, tag=f"embed-questions-{chosen}"
+    )
 
 
 @app.command("cards")
@@ -281,7 +286,7 @@ def cards(scope: ScopeArg = "mini", limit: LimitArg = None, max_usd: MaxUsd = No
     except FileNotFoundError as missing:
         typer.echo(f"Session A's cards are not readable: {missing}. Nothing was sent.")
         raise typer.Exit(1) from None
-    _embed_units(units, f"card documents of scope {chosen}", max_usd)
+    _embed_units(units, f"card documents of scope {chosen}", max_usd, tag=f"embed-cards-{chosen}")
 
 
 def _scope_or_exit(scope: str) -> Scope:
@@ -291,7 +296,9 @@ def _scope_or_exit(scope: str) -> Scope:
     return cast(Scope, scope)
 
 
-def _embed_units(units: Sequence[SearchUnit], what: str, max_usd: float | None) -> None:
+def _embed_units(
+    units: Sequence[SearchUnit], what: str, max_usd: float | None, *, tag: str
+) -> None:
     if not units:
         typer.echo(f"No {what}. Nothing was sent.")
         raise typer.Exit(1)
@@ -308,7 +315,8 @@ def _embed_units(units: Sequence[SearchUnit], what: str, max_usd: float | None) 
     if plan.items == 0:
         typer.echo("Every text is archived already. Nothing was sent.")
         return
-    done = asyncio.run(embed_into_archive(items, archive, model_id=model.id))
+    with ledger.tagged(tag):  # every paid call names its job (#271)
+        done = asyncio.run(embed_into_archive(items, archive, model_id=model.id))
     typer.echo(
         f"Embedded {done.embedded} in {done.calls} calls. Paid: ${done.cost_usd:.6f}. "
         f"Archive: {archive.root}"

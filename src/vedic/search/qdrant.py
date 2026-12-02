@@ -16,6 +16,7 @@ A point's ID is the passage ID padded into a UUID; the passage ID is also in the
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import unicodedata
 import uuid
 from collections import OrderedDict
@@ -166,17 +167,29 @@ async def load_structs(
     new collection."""
     if keep < 1:
         raise ValueError("keep must be at least 1: the live build")
+    await _drop_failed_builds(client, alias)
     name = f"{alias}__{datetime.now(UTC):%Y%m%dT%H%M%S%f}"
     await create_collection(client, name, dim, on_disk=on_disk)
-    batch: list[qm.PointStruct] = []
-    for struct in structs:
-        batch.append(struct)
-        if len(batch) == UPSERT_BATCH:
+    try:
+        batch: list[qm.PointStruct] = []
+        for struct in structs:
+            batch.append(struct)
+            if len(batch) == UPSERT_BATCH:
+                await client.upsert(name, points=batch)
+                batch = []
+        if batch:
             await client.upsert(name, points=batch)
-            batch = []
-    if batch:
-        await client.upsert(name, points=batch)
-    await _move_alias(client, alias, name)
+        await _move_alias(client, alias, name)
+    except BaseException:
+        # A load that stops leaves no half-built collection: the alias still points to the
+        # build before, and this one goes at once, so `keep` never counts it (B on 7765c19).
+        # But if Qdrant moved the alias and only its reply was lost, this build is live and
+        # stays (A on #268). If even that cannot be read, nothing is deleted: a build left
+        # behind is dropped by the next load, a deleted live one takes the dense arm away.
+        with contextlib.suppress(Exception):
+            if await _alias_target(client, alias) != name:
+                await client.delete_collection(name)
+        raise
     await _drop_old_builds(client, alias, keep=keep)
     return name
 
@@ -204,6 +217,27 @@ async def _move_alias(client: AsyncQdrantClient, alias: str, name: str) -> None:
         qm.CreateAliasOperation(create_alias=qm.CreateAlias(collection_name=name, alias_name=alias))
     )
     await client.update_collection_aliases(change_aliases_operations=operations)
+
+
+async def _alias_target(client: AsyncQdrantClient, alias: str) -> str | None:
+    """The collection the alias points to, or None when there is no such alias."""
+    for found in (await client.get_aliases()).aliases:
+        if found.alias_name == alias:
+            return str(found.collection_name)
+    return None
+
+
+async def _drop_failed_builds(client: AsyncQdrantClient, alias: str) -> None:
+    """Drop every build newer than the one the alias points to. Such a build is left by a load
+    that was stopped before its alias moved and before its own clean-up ran, so it was never
+    live. Loads run one at a time, so no other load's build is in progress. Without an alias,
+    nothing is dropped here."""
+    live = await _alias_target(client, alias)
+    if live is None or not live.startswith(f"{alias}__"):
+        return
+    for collection in (await client.get_collections()).collections:
+        if collection.name.startswith(f"{alias}__") and collection.name > live:
+            await client.delete_collection(collection.name)
 
 
 async def _drop_old_builds(client: AsyncQdrantClient, alias: str, keep: int) -> None:
