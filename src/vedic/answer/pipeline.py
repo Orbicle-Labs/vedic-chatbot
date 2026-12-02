@@ -1135,7 +1135,13 @@ async def _deep(
         return
 
     yield run.stage("read", "start")
-    read = await read_chosen(library, chosen, max_tokens=deep.max_read_tokens)
+    read = await read_chosen(
+        library,
+        chosen,
+        max_tokens=deep.max_read_tokens,
+        reading=deep.reading,  # 6.3: rank, today's, or bounded across the plan's parts
+        parts=collected.rankings,
+    )
     run.read("read", read)
     run.searched = any(sub == u for sub in subs)  # the prefetch was for the question itself
     yield run.stage("read", "done", len(read))
@@ -1191,7 +1197,9 @@ async def _deep(
     half_left = time.perf_counter() - started < deep.time_limit_s / 2
     if missing and half_left and not written.not_in_passages:
         extra = next_mantras(collected, missing, {p.mantra_id for p in read})
-        more = await read_chosen(library, extra, max_tokens=deep.max_read_tokens // 3)
+        more = await read_chosen(
+            library, extra, max_tokens=deep.max_read_tokens // 3, reading=deep.reading
+        )
         run.read("gap", more)
         if more:
             yield run.stage("gap", "start")
