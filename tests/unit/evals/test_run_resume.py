@@ -323,7 +323,8 @@ def other_environment(monkeypatch: pytest.MonkeyPatch, **changes: Any) -> None:
 
 
 def change_the_code(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, live: Live) -> None:
-    (manifests.SOURCE_DIR / "invented.py").write_text("ANSWER = 2\n", encoding="utf-8")
+    # A file on a question's path (manifest.RUN_CODE): the answer package.
+    (manifests.SOURCE_DIR / "answer" / "invented.py").write_text("ANSWER = 2\n", encoding="utf-8")
 
 
 def edit_a_prompt(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, live: Live) -> None:
@@ -410,6 +411,90 @@ def test_with_nothing_changed_the_stopped_run_goes_on(
     assert info.manifest is not None and info.manifest.settings["support_check"] is True
     assert info.manifest.corpus == "invented library: 12 passages, fingerprint aaaa"
     assert info.manifest.arms_wired == ARMS and info.manifest.question_set["n"] == 4
+
+
+def test_a_change_that_no_question_passes_through_does_not_make_a_run_be_paid_again(
+    set_file: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The lead, 2 Dec, on session D's read: a stopped run must not be refused, and so paid
+    again, because a file changed that no question passes through, or because the daily cap
+    or a rate limit was changed. The run's manifest keeps the whole-tree hash to read."""
+    other_environment(monkeypatch)
+    live = Live(monkeypatch)
+    stopped_run(set_file, live)
+    before = runner.load_info("r1", tmp_path / "runs").manifest
+    assert before is not None
+    (manifests.SOURCE_DIR / "guard" / "other.py").write_text("ANSWER = 2\n", encoding="utf-8")
+    code, out = invoke(*run_args(set_file, "--resume"))
+    assert code == 0, out
+    assert qids(tmp_path, "traces.jsonl") == ["q0", "q1", "q2", "q3"]
+    after = runner.load_info("r1", tmp_path / "runs").manifest
+    assert after is not None and after.code == before.code  # what a question passes through
+    assert manifests.code_hash() != before.code_all  # the whole tree did change
+
+
+def test_the_cap_and_the_rate_limits_are_no_part_of_what_a_run_ran_on(tmp_path: Path) -> None:
+    config = tmp_path / "config"
+    config.mkdir()
+    (config / "pipeline.yaml").write_text("arms: {}\n", encoding="utf-8")
+    app = "scope: mini\nspend:\n  daily_cap_usd: {cap}\nrate_limits:\n  per_ip_per_minute: {n}\n"
+    (config / "app.yaml").write_text(app.format(cap=40, n=6), encoding="utf-8")
+    before = manifests.config_hashes(config)
+    (config / "app.yaml").write_text(app.format(cap=100, n=12), encoding="utf-8")
+    assert manifests.config_hashes(config) == before  # the cap was raised: the same run
+    (config / "app.yaml").write_text(
+        app.format(cap=100, n=12).replace("mini", "full"), encoding="utf-8"
+    )
+    assert manifests.config_hashes(config)["app.yaml"] != before["app.yaml"]  # another scope
+    (config / "pipeline.yaml").write_text("arms: {dense: 1}\n", encoding="utf-8")
+    assert manifests.config_hashes(config)["pipeline.yaml"] != before["pipeline.yaml"]
+
+
+def test_a_limited_run_grows_into_its_full_run_and_pays_for_no_question_twice(
+    set_file: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Rule 4 asks for a pilot before a bulk run. The pilot's questions are the head of the
+    full run, so the run goes on from them."""
+    live = Live(monkeypatch)
+    code, out = invoke(*run_args(set_file, "--limit", "2"))
+    assert code == 0 and state_of(tmp_path) == "partial" and len(live.asked) == 2, out
+    code, out = invoke(*run_args(set_file, "--limit", "1", "--resume"))
+    assert code == 2 and "there is nothing to go on with" in out  # fewer than it has
+    code, out = invoke(*run_args(set_file, "--limit", "3", "--resume"))
+    assert code == 0 and len(live.asked) == 3 and state_of(tmp_path) == "partial", out
+    code, out = invoke(*run_args(set_file, "--resume"))
+    assert code == 0, out
+    assert len(live.asked) == 4  # each question asked once across the three parts
+    assert qids(tmp_path, "traces.jsonl") == ["q0", "q1", "q2", "q3"]
+    assert state_of(tmp_path) == "completed"
+    info = runner.load_info("r1", tmp_path / "runs")
+    assert (info.n_questions, info.n_set, len(info.resumed)) == (4, 4, 2)
+
+
+def test_a_larger_read_limit_for_the_deep_path_shows_in_the_estimate(
+    set_file: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Session D's read of 3d60cea: the estimate must count what --deep-read-tokens can add."""
+    from vedic.answer.collect import DeepSettings
+    from vedic.llm import config as llm_config
+
+    monkeypatch.setenv("VEDIC_LLM_MODE", "live")
+    Live(monkeypatch)
+    configured = DeepSettings.from_pipeline().max_read_tokens
+    usual = invoke("run", "--set", str(set_file), "--max-usd", "0")[1]
+    same = invoke(
+        "run", "--set", str(set_file), "--deep-read-tokens", str(configured), "--max-usd", "0"
+    )[1]
+    assert "Cost (estimate): $0.28" in usual and "Cost (estimate): $0.28" in same  # 4 at $0.07
+    more = invoke(
+        "run", "--set", str(set_file), "--deep-read-tokens", str(configured + 300_000),
+        "--max-usd", "0",
+    )[1]  # fmt: skip
+    book = llm_config.model_book()
+    price = book.claude_model(book.role("write_deep")).usd_in
+    extra = 300_000 * cli.GAP_ROUND * price / 1e6
+    assert f"Cost (estimate): ${cli.cents_up(4 * (0.07 + extra)):.2f}" in more
+    assert cli._extra_deep_read_usd(configured - 10_000) == 0.0  # a smaller limit adds nothing
 
 
 def test_a_run_from_before_manifests_goes_on_after_the_older_checks_and_says_so(
@@ -578,6 +663,16 @@ def test_compare_says_when_a_run_is_not_whole(
     code, out = invoke("compare", "--base", "base", "--new", "new", "--max-usd", "0")
     assert code == 0, out
     assert "Run new is partial: 2 of 4 questions" in out
+    # Two runs of the same first questions, such as the 80 of regression360: said once.
+    code, _ = invoke(
+        "run", "--set", str(set_file), "--invented", "--limit", "2", "--run-id", "also",
+        "--max-usd", "0",
+    )  # fmt: skip
+    assert code == 0
+    code, out = invoke("compare", "--base", "also", "--new", "new", "--max-usd", "0")
+    assert code == 0, out
+    assert "Both runs asked the first 2 of the set's 4 questions." in out
+    assert "is partial" not in out
 
 
 def test_the_results_report_says_when_a_run_it_reads_is_not_whole(

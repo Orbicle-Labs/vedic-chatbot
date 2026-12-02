@@ -30,6 +30,7 @@ from importlib import metadata
 from pathlib import Path
 from typing import Any, Literal
 
+import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
 from vedic.core.config import CONFIG_DIR, REPO_ROOT, get_settings
@@ -88,7 +89,8 @@ class Manifest(BaseModel):
     # Files under src, prompts, config and uv.lock that differ from the commit. With any, the
     # commit alone does not name what ran; `code`, `config` and `prompts` still do.
     dirty: list[str] = Field(default_factory=list)
-    code: str  # every file under src/vedic, as on disk
+    code: str  # the code a question passes through (`RUN_CODE`), as on disk
+    code_all: str = ""  # every file under src/vedic, as on disk: to read, never compared
     packages_lock: str  # uv.lock: every package and its version
     packages: dict[str, str] = Field(default_factory=dict)
     python: str = ""
@@ -148,12 +150,41 @@ def _file_hash(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()[:16]
 
 
-def code_hash(root: Path | None = None) -> str:
-    """Every Python file under src/vedic as it is on disk, with its path: what runs, whether
-    or not it was committed."""
+# The code a question passes through, under src/vedic: the answer path, search, the gateway,
+# the contracts and core, the library's readers and tables, the knowledge readers, the store of
+# approved answers, and the two files that build and ask the pipeline for a run. A change in
+# any of them changes what a run measures. A change anywhere else (the API's routes, the
+# guards, the ops tools, the other eval commands) does not, and must not make a stopped run be
+# paid again (the lead, 2 Dec, on session D's read of 0919040).
+RUN_CODE = (
+    "answer",
+    "search",
+    "llm",
+    "contracts",
+    "core",
+    "db",
+    "library",
+    "knowledge",
+    "ops/approved.py",
+    "api/wiring.py",
+    "evals/runner.py",
+)
+
+
+def code_hash(root: Path | None = None, parts: Sequence[str] | None = None) -> str:
+    """Python files under src/vedic as they are on disk, with their paths: what runs, whether
+    or not it was committed. With `parts`, only those folders and files; else every file."""
     base = root or SOURCE_DIR
+    if parts is None:
+        files = sorted(base.rglob("*.py"))
+    else:
+        found: set[Path] = set()
+        for part in parts:
+            target = base / part
+            found.update(target.rglob("*.py") if target.is_dir() else [target])
+        files = sorted(path for path in found if path.is_file())
     digest = hashlib.sha256()
-    for path in sorted(base.rglob("*.py")):
+    for path in files:
         digest.update(path.relative_to(base).as_posix().encode("utf-8"))
         digest.update(b"\0")
         digest.update(path.read_bytes().replace(b"\r\n", b"\n"))
@@ -176,8 +207,29 @@ def installed(names: Sequence[str] = PACKAGES) -> dict[str, str]:
     return found
 
 
+# Parts of config/app.yaml that cannot change an answer: the daily cap, the rate limits and the
+# logging and retention settings. They stay out of a run's identity, so a run stopped by the cap
+# can go on after the lead has raised it.
+NOT_AN_ANSWERS = {"app.yaml": ("spend", "rate_limits", "logging")}
+
+
 def config_hashes(root: Path | None = None) -> dict[str, str]:
-    return {path.name: _file_hash(path) for path in sorted((root or CONFIG_DIR).glob("*.yaml"))}
+    """Each settings file's hash. Of config/app.yaml only the parts that can change an answer
+    count (`NOT_AN_ANSWERS` names the rest); every other file counts whole."""
+    found: dict[str, str] = {}
+    for path in sorted((root or CONFIG_DIR).glob("*.yaml")):
+        left_out = NOT_AN_ANSWERS.get(path.name)
+        if not left_out:
+            found[path.name] = _file_hash(path)
+            continue
+        try:
+            body = yaml.safe_load(path.read_text(encoding="utf-8"))
+            kept = {key: value for key, value in body.items() if key not in left_out}
+            text = json.dumps(kept, sort_keys=True, default=str)
+            found[path.name] = hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
+        except (yaml.YAMLError, AttributeError):  # not a mapping: count the file as it is
+            found[path.name] = _file_hash(path)
+    return found
 
 
 def prompt_hashes(root: Path | None = None) -> dict[str, str]:
@@ -245,8 +297,9 @@ def roles() -> tuple[dict[str, dict[str, Any]], dict[str, Any]]:
 
 
 def set_identity(name: str, part: str, questions: Sequence[Any]) -> dict[str, Any]:
-    """The questions a run asks: how many, and one hash of their IDs and texts in order. The
-    hash names the set without holding a question."""
+    """The set's part a run draws from: how many questions it holds, and one hash of their IDs
+    and texts in order. It is the whole part, before any --limit, so a run of the first 80 can
+    grow into the run of all of them. The hash names the set without holding a question."""
     digest = hashlib.sha256()
     for question in questions:
         digest.update(f"{question.qid}\x1f{question.question}\x1e".encode())
@@ -415,7 +468,8 @@ async def build(
         made=datetime.now(UTC).isoformat(timespec="seconds"),
         git=commit,
         dirty=dirty,
-        code=code_hash(),
+        code=code_hash(parts=RUN_CODE),
+        code_all=code_hash(),
         packages_lock=lock_hash(),
         packages=installed(),
         python=platform.python_version(),

@@ -23,8 +23,9 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from vedic.answer import writer
+from vedic.answer import support, writer
 from vedic.answer.approved import ApprovedAnswer, ApprovedPart, exact_key, unservable
+from vedic.answer.checks import check_sentence
 from vedic.answer.family import DEFAULT_SETTINGS, with_family
 from vedic.answer.language import reply_language
 from vedic.answer.lists import Listing, ListRow
@@ -146,12 +147,13 @@ def register_the_reference_answer(recordings: Path) -> None:
         pool, pool, family=DEFAULT_SETTINGS.scope, max_chars=DEFAULT_SETTINGS.max_chars
     )
     titles = document_titles(read, gate.works(sorted({p.work_id for p in read})))
+    documents = writer.documents_for(read, titles)
     register_reply(
         recordings,
         role=writer.ROLE,
         prompt=writer.PROMPT,
         user=writer.user_message(REFERENCE, language, script),
-        documents=writer.documents_for(read, titles),
+        documents=documents,
         segments=[
             ("The commentary says ", []),
             ("Agni is given the first share", [(pool[0].passage_id, 0, 1)]),
@@ -160,6 +162,30 @@ def register_the_reference_answer(recordings: Path) -> None:
             (".", []),
         ],
     )
+
+    # The support check's verdict for each sentence the writer's reply holds, so the answer is
+    # a checked one: since 2 Dec a sentence with no verdict is held back by default.
+    async def written() -> list[Sentence]:
+        out = []
+        async for piece in writer.write(
+            REFERENCE, read, language=language, script=script, titles=titles, prompt=writer.PROMPT
+        ):
+            if piece.sentence is not None:
+                out.append(piece.sentence)
+        return out
+
+    by_id = {p.passage_id: p for p in read}
+    by_document = {doc.passage_id: doc for doc in documents}
+    for sentence in asyncio.run(written()):
+        checked = check_sentence(sentence, by_id, by_document)
+        register_reply(
+            recordings,
+            role=support.ROLE,
+            prompt=support.PROMPT,
+            user=support.user_message(checked, titles),
+            text=json.dumps({"verdict": "supported"}),
+            schema=support.SupportOut,
+        )
 
 
 @pytest.fixture

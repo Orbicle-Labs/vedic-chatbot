@@ -289,9 +289,17 @@ def _arms_note(info: runner.RunInfo) -> str:
 
 
 def _resumable(
-    name: str, path: Path, part: str, scope: str, invented: bool, left_out: Sequence[str]
+    name: str,
+    path: Path,
+    part: str,
+    scope: str,
+    invented: bool,
+    left_out: Sequence[str],
+    n_now: int,
 ) -> runner.RunInfo:
-    """The stopped run's info, when going on with it measures the same thing."""
+    """The stopped run's info, when going on with it measures the same thing. `n_now` is how
+    many questions this command gives: a run that closed on a part of its set (--limit) may go
+    on when it is given more, so a pilot grows into its full run and is not paid twice."""
     try:
         info = runner.load_info(name)
     except FileNotFoundError:
@@ -302,15 +310,37 @@ def _resumable(
         "scope": info.scope == ("none" if invented else scope),
         "invented": info.invented == invented,
         "left out": sorted(info.left_out) == sorted(left_out),
-        "config": info.config_sha == versions()["config_sha"],
     }
+    if info.manifest is None:
+        # A run from before 2 Dec has no manifest to compare: the whole of config must be
+        # as it was. A run with one is compared part by part (`_same_manifest`), and there the
+        # cap and the rate limits do not count.
+        same["config"] = info.config_sha == versions()["config_sha"]
     differ = [what for what, equal in same.items() if not equal]
     if differ:
         refuse(f"run {name} began with another {', '.join(differ)}: start a new run instead")
     state = runner.run_state(runner.runs_dir() / name)
-    if state not in runner.STOPPED:
+    grows = state == "partial" and n_now > info.n_questions
+    if state not in runner.STOPPED and not grows:
         refuse(f"run {name} is {state}: there is nothing to go on with; start a new run instead")
     return info
+
+
+GAP_ROUND = 4 / 3  # the deep path's gap round may read a third of the limit again
+
+
+def _extra_deep_read_usd(deep_read_tokens: int) -> float:
+    """What a read limit above config/pipeline.yaml's can add to one question, at the deep
+    writer's input price and with the gap round's share: an upper bound, counted for every
+    question as if each took the deep path, so the printed estimate is never too low (rule 4).
+    A limit at or below the configured one adds nothing."""
+    if not deep_read_tokens:
+        return 0.0
+    from vedic.answer.collect import DeepSettings
+
+    extra = max(0, deep_read_tokens - DeepSettings.from_pipeline().max_read_tokens)
+    book = llm_config.model_book()
+    return extra * GAP_ROUND * book.claude_model(book.role("write_deep")).usd_in / 1e6
 
 
 def _same_manifest(name: str, earlier: runner.RunInfo, now: manifests.Manifest) -> None:
@@ -611,6 +641,7 @@ def run(
     path = set_path(set_name)
     questions, part = _pick_part(path, set_name, held_out)
     n_set = len(questions)  # the set's part, before --limit: a limited run is never the set
+    whole_part = list(questions)  # what the run's manifest names: the part, not the --limit
     if limit:
         questions = questions[:limit]
     questions = _with_twins(questions, invented)
@@ -622,8 +653,14 @@ def run(
     if resume:
         if not run_id:
             refuse("--resume needs the --run-id of the stopped run")
-        earlier = _resumable(name, path, part, scope, invented, left_out)
+        earlier = _resumable(name, path, part, scope, invented, left_out, len(questions))
         done = runner.load_traces(name)
+        strangers = sorted({t.qid for t in done} - {q.qid for q in questions})
+        if strangers:
+            refuse(
+                f"run {name} holds {len(strangers)} questions this command does not give "
+                "(a smaller --limit?): give at least the questions it began with"
+            )
         typer.echo(f"Resuming run {name}: {len(done)} questions done, kept as they are.")
     else:
         _refuse_taken(folder, "traces.jsonl", "or --resume to go on with it")
@@ -658,8 +695,13 @@ def run(
     todo = [q for q in questions if q.qid not in {t.qid for t in done}]
     mode = recording.current_mode()
     cannot_spend = invented or mode == "replay"
-    # A run's own limits raise each question's worst case by their extra output (#215).
-    per_question = USD_PER_QUESTION + llm_config.extra_output_usd(limits)
+    # A run's own limits raise each question's worst case by their extra output (#215), and a
+    # larger read limit for the deep path by its extra input (session D's read of 3d60cea).
+    per_question = (
+        USD_PER_QUESTION
+        + llm_config.extra_output_usd(limits)
+        + _extra_deep_read_usd(deep_read_tokens)
+    )
     estimate = 0.0 if cannot_spend else cents_up(len(todo) * per_question)
     tokens = 0 if cannot_spend else len(todo) * TOKENS_PER_QUESTION
     how = "invented pipeline, no model call" if invented else f"session C's pipeline, mode {mode}"
@@ -780,7 +822,15 @@ def run(
             refuse(f"the run began with the arms {', '.join(info.arms)}, now they differ")
         _same_manifest(name, info, manifest)
         part_started = f"{started.isoformat()} {version['git']}"
-        return info.model_copy(update={"arms": arms, "resumed": [*info.resumed, part_started]})
+        return info.model_copy(
+            update={
+                "arms": arms,
+                "resumed": [*info.resumed, part_started],
+                # A run that began on a part of its set may be given more now (--limit).
+                "n_questions": len(questions),
+                "n_set": n_set,
+            }
+        )
 
     def over_ceiling(made: Sequence[runner.Trace]) -> bool:
         """Asked before each question: would one more question pass the ceiling? It counts this
@@ -800,7 +850,7 @@ def run(
             check_arms(arms, left_out)
             services = answer.services
         manifest = await manifests.build(
-            question_set=manifests.set_identity(set_name, part, questions),
+            question_set=manifests.set_identity(set_name, part, whole_part),
             scope=scope,
             invented=invented,
             services=services,
@@ -1002,9 +1052,17 @@ def _how_they_differ(base: runner.RunInfo, new: runner.RunInfo) -> list[str]:
     and every part of what they ran on that differs. A comparison is meant to differ in the one
     thing it tests; this names every other thing too."""
     lines: list[str] = []
+    states = [runner.run_state(runner.runs_dir() / info.run_id) for info in (base, new)]
+    same_part = states == ["partial", "partial"] and base.n_questions == new.n_questions
+    if same_part:
+        # Two runs of the same first questions, such as the 80 of regression360: said once.
+        lines.append(
+            f"  Both runs asked the first {new.n_questions} of the set's "
+            f"{new.n_set or '?'} questions."
+        )
     for info in (base, new):
         state = runner.run_state(runner.runs_dir() / info.run_id)
-        if state != "completed":
+        if state != "completed" and not same_part:
             done = runner.traces_done(runner.runs_dir() / info.run_id)
             lines.append(
                 f"  Run {info.run_id} is {state}: {done} of {info.n_set or info.n_questions} "
