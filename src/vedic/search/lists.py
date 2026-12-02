@@ -28,6 +28,7 @@ a kind whose name is not in the tables falls to the next kind, and the request c
 
 from __future__ import annotations
 
+import re
 import unicodedata
 from collections.abc import Sequence
 from typing import Literal, Protocol
@@ -43,6 +44,9 @@ ListKind = Literal["deity", "seer", "metre", "word"]
 # What stands in for a Veda's name taken out of a question: a comma, so that the words on
 # either side are never read as one name of two words.
 _VEDA_GAP = " , "
+_DEVANAGARI = re.compile(r"[ऀ-ॿ]")
+_RIK = "ऋक्"  # the Rigveda, and also the word for a verse
+_SHORT_FORM = 3  # the most letters a Latin short form has: AVS
 
 
 class ListRequest(Frozen):
@@ -131,19 +135,40 @@ def _kinds_in_order(words: Sequence[str]) -> list[ListKind]:
     return sorted(first, key=lambda kind: first[kind])
 
 
+def _counts_in_a_list(typed: str) -> bool:
+    """Whether a Veda's name, as typed, names the Veda in a list question, where no numbers
+    follow it to show that it does. A full name counts in any script and case, and so does a
+    Devanagari short form with its sign (ऋ०). A Latin short form counts only in bare capitals:
+    RV, SV, YV, AV, AVS, VS. Dotted or small, it may mean something else ("s.v." is "under
+    the word"), and ऋक् alone is also the word for a verse."""
+    if _DEVANAGARI.search(typed):
+        return typed != _RIK
+    letters = typed.replace(".", "").replace(" ", "")
+    return len(letters) > _SHORT_FORM or (letters.isupper() and "." not in typed)
+
+
+def _list_vedas(prepared: str) -> list[tuple[Veda, int, int]]:
+    """The Vedas named in an NFC question that count for a list, with their spans."""
+    return [
+        (veda, start, end)
+        for veda, start, end in veda_names(prepared)
+        if _counts_in_a_list(prepared[start:end])
+    ]
+
+
 def vedas_named(text: str) -> tuple[Veda, ...]:
-    """The Vedas a question names, each once, in Veda order (rig, sama, yajur, atharva)."""
-    named = {veda for veda, _, _ in veda_names(text)}
+    """The Vedas a list question names, each once, in Veda order (rig, sama, yajur, atharva)."""
+    named = {veda for veda, _, _ in _list_vedas(unicodedata.normalize("NFC", text))}
     return tuple(veda for veda in VEDAS if veda in named)
 
 
 def without_vedas(text: str) -> str:
-    """The question in NFC with each Veda's name taken out, for the name lookup. Every other
-    character keeps its place in the text."""
+    """The question in NFC with each Veda's name that counts for a list taken out, for the
+    name lookup. Every other character keeps its place in the text."""
     prepared = unicodedata.normalize("NFC", text)
     parts: list[str] = []
     done = 0
-    for _, start, end in veda_names(prepared):
+    for _, start, end in _list_vedas(prepared):
         parts += [prepared[done:start], _VEDA_GAP]
         done = end
     return "".join([*parts, prepared[done:]])

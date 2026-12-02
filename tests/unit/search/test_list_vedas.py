@@ -37,6 +37,34 @@ def test_a_list_question_carries_the_vedas_it_names(question: str, vedas: tuple[
     assert request.vedas == vedas
 
 
+@pytest.mark.parametrize(
+    ("question", "vedas"),
+    [
+        # A short Latin form counts in a list question only as bare capitals.
+        ("Which mantras of AV have Kalpa as their deity?", ("atharva",)),
+        ("Which mantras of AVS have Kalpa as their deity?", ("atharva",)),
+        ("Which mantras of SV and YV have Kalpa as their deity?", ("sama", "yajur")),
+        ("Which mantras of VS have Kalpa as their deity?", ("yajur",)),
+        # Dotted or small letters may mean something else, such as "s.v." for "under the
+        # word": the list stays whole.
+        ("Which mantras, s.v. Kalpa, have Kalpa as their deity?", ()),
+        ("Which mantras of r.v. have Kalpa as their deity?", ()),
+        ("Which mantras of R.V. have Kalpa as their deity?", ()),
+        ("which mantras of rv have kalpa as their deity?", ()),
+        # A Devanagari short form with its sign counts; ऋक् alone is also the word for a verse.
+        ("ऋ० के कौन से मंत्र कल्प देवता के हैं?", ("rig",)),
+        ("साम० के कौन से मंत्र कल्प देवता के हैं?", ("sama",)),
+        ("कौन सी ऋक् कल्प देवता की है, कौन से मंत्र?", ()),
+    ],
+)
+def test_a_short_form_counts_in_a_list_question_only_where_it_can_mean_nothing_else(
+    question: str, vedas: tuple[str, ...]
+) -> None:
+    assert vedas_named(question) == vedas
+    if not vedas:
+        assert without_vedas(question) == question  # nothing is taken out of the text
+
+
 def test_without_vedas_takes_out_only_the_veda_names_and_keeps_names_apart() -> None:
     question = "Which mantras of the Rig Veda have Kalpa as their deity?"
     rest = without_vedas(question)
