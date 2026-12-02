@@ -33,6 +33,8 @@ The keys the app reads are `VEDIC_ANTHROPIC_API_KEY`, `VEDIC_GEMINI_API_KEY` and
 
 **Spend.** `uv run vedic ops spend` shows today's model spend (UTC day) against the daily cap. The cap is 100 US dollars, in `config/app.yaml`. The lead raised it from 40 on 1 December. The gateway refuses any paid call beyond it.
 
+If the report says "Skipped 1 broken line(s) in the call log", that is the known line from 30 November. Two runs wrote at once then, and one record of about $0.003 was lost. Appends have taken a lock since 5cdedbe. The line stays as the trace. A count of 2 or more is new: look at the call log's end and at which runs were writing.
+
 The numbers page reads its cost per day from the database, not from the call log. The night's task loads the call log into the database (section 4). To see today's cost there sooner, run `uv run vedic ops load-calls`. It is free, and loading twice adds nothing twice.
 
 **When the cap is reached:**
