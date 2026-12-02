@@ -1,8 +1,9 @@
 """Operating modes (task D2.4, ARCHITECTURE 11 and 13), read on every request.
 
     normal         the full pipeline
-    approved_only  committee-approved answers, else a fixed reply. Its only paid calls are the
-                   approved match's embedding and Haiku check, and none past the daily cap
+    approved_only  committee-approved answers, or a list by code (the lead's decision of 2 Dec),
+                   else a fixed reply. Its only paid calls are the approved match's embedding
+                   and Haiku check, and none past the daily cap
     passages_only  no Claude call: the matching passages as they are stored, or a list by code
     off            the API refuses every question
 
