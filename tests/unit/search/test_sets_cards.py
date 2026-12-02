@@ -306,3 +306,23 @@ def test_a_missing_store_is_named_in_the_message(monkeypatch: pytest.MonkeyPatch
     result = CliRunner().invoke(index_cli.app, ["card-keywords", "--scope", "mini"])
     assert result.exit_code == 1
     assert "no cards.jsonl in invented/store" in result.output and "None" not in result.output
+
+
+@pytest.mark.parametrize(("command", "reader"), [("questions", "sets"), ("cards", "cards")])
+def test_a_missing_store_stops_the_embed_command_before_anything_is_sent(
+    command: str, reader: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A on #254: the two embed commands name the reader's error too, and stop before the
+    estimate, so nothing is sent and nothing is spent."""
+    from typer.testing import CliRunner
+
+    import vedic.search.embed_cli as embed_cli
+
+    def no_store(scope: str = "full") -> list[object]:
+        raise FileNotFoundError(f"no {reader}.jsonl in invented/store")
+
+    monkeypatch.setattr(embed_cli, f"{reader}_for_search", no_store)
+    result = CliRunner().invoke(embed_cli.app, [command, "--scope", "mini", "--max-usd", "0"])
+    assert result.exit_code == 1
+    assert f"no {reader}.jsonl in invented/store" in result.output
+    assert "None" not in result.output and "Items:" not in result.output

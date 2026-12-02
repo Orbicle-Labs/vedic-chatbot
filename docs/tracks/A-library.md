@@ -281,6 +281,10 @@ named B.
   - A card now records its topic list. The pilot's 200 are read as `v1-draft`.
   - The tables (b) stay A's to do later, behind the same interface.
   - Postgres and Qdrant were down on this laptop, so the real-data count waits for B's `poe up`.
+- **Landings #251 and #254 (B, 2 Dec):** A cross-checked both: OK.
+  - On #251, A found that B's commands printed `missing.filename`. A's reader raises `FileNotFoundError` with a message only, so the commands printed `None`.
+  - B now prints the error itself (7e41794), and A's reader stays as it is. The fix is on `main` as 7d46327.
+  - B2.1 and B2.2 now note D's injection filter (#168) before indexing.
 
 ### Decided without the lead
 
