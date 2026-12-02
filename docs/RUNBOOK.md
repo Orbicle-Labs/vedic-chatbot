@@ -63,6 +63,13 @@ The check and the hold are one step under the call log's lock, so two callers, t
 - It also gives two lines apart:
   - "Counted at an upper bound for N stream(s) that broke or were left early": in the total at their bound. The real charge is not higher.
   - "Cost unknown for N failed attempt(s)": a timeout or a cancel. Each counts as $0 in the total, and the cap holds its worst case for the rest of the day (`vedic ops holds`).
+- **"With no tag: N attempt(s), $…"**, with the roles, names the calls of unknown origin. Every other call carries a tag:
+  - a question's request ID: the API, or `vedic answer ask` with `cli-`;
+  - a run's question: `vedic eval run`, `redteam` and `routes`;
+  - `check-<set>`, `judge-<run>`, `gate-record` or `gate-replay`;
+  - `pytest-<test>` for a paid test.
+
+  Untagged calls come from a test, a script, or a `vedic gen` or `vedic embed` command, whose calls are not tagged yet. On 2 December, 375 untagged calls were three runs of a paid search test.
 - The operating mode counts the same sum. So when the holds fill the cap, visitors get the cap's reply below, not an error.
 
 **The holds, one by one.** `uv run vedic ops holds` lists the day's open holds, and `--day <date>` lists another day's. It costs nothing. Each line gives:
@@ -568,6 +575,10 @@ The full library's indexes are built on the server, not on a laptop (D-28: a lap
   - It is read only: it embeds, loads and writes nothing, and costs nothing. `--report <file>` also writes the report as JSON.
   - It sees the local Qdrant only. A separate server is checked on that server.
 - `uv run pytest tests/integration/search -m data -k "exact or baseline_kw"`: the exact arm on the regression questions, and the unpaid baseline.
+- **A test marked `paid` spends money** with no `--max-usd`, no estimate and no budget gate. So it runs only when the mark expression asks for it, as in `-m "data and paid"` or `-m paid`.
+  - `-m data`, no `-m`, `-o addopts=`, or a file named alone skip it, with a reason that says how to ask (`tests/conftest.py`, since 2 December).
+  - Before you ask for one, read its docstring for its cost, such as about $0.30 for `test_typed_form_data.py`.
+  - Its calls carry the tag `pytest-<test>` in the call log.
 - The nightly `exact-v0` (section 4): references must stay at 1.000 and pasted text at 0.95 or more.
 
 ## 15. The library and its knowledge layers (session A)

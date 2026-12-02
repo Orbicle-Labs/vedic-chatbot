@@ -1126,3 +1126,30 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - If a fix tab changes a file of C's, C does not save, format or revert it, and tells L.
     - Landing 52's cross-check goes only into the pull request's comment, with no log line. Its merge is recorded when the work goes on.
 - **#260 (the Data laptop's notice for #259, 10e1bc7) read** (7338628476). It brings one test of B's and A's log, with no change in `src/vedic`. Nothing in it is for C's files, and the label `to-c` is off.
+- 2 Dec, **#263 (landing 52, the stop landing) cross-checked, OK, read to 534fd9f** (7343867365, on the pull request only). Merged as 2f4a398 (16:55 IST).
+- 2 Dec evening, **during the stop the lead's fix tabs (Fix A, Fix B, Fix brain) fixed the lead's audit.** From 19:20 IST, the lead let L pass a fix task to a session. C took up no fix of its own accord.
+  - **C read every fix commit in its folder for L,** commit by commit: the 22 written "L: for C:", 03781bc to b9a690d.
+  - **C's points that were taken:**
+    - an approved answer's script counted its quotes, so a quoting English or Roman Hindi answer was not matched (Fix B's f3afa95: own words only, as `language_ok` reads them);
+    - a list by code costs nothing in `approved_only` and past the cap (the lead's "Give lists");
+    - two withhold paths were untested (Fix B's b9a690d);
+    - D-67 and the runbook's section 6 no longer matched ab51507 (C's 7d81b76, D's 4be241e and a84ad77);
+    - the runbook's section 3 said every question past the cap gets a fixed reply, though `passages_only` still shows passages (D's e5bc122);
+    - four wordings in D-68 and D-69 (L's 2412b9f).
+  - **C's view on #265,** given to L: session A's one row for each stored form is the best of three choices, about half a day on C's side. It is with the lead.
+  - **C's one fix task:** 7d81b76, D-67's sentence names the serial run kept whole.
+- **C3.13's list choice was superseded, then restored.** 03781bc made `approved_only` give only approved answers, so a list waited. The lead's "Give lists" (5a66837, D-69 (2)) gives a list by code again, in `approved_only` and past the cap, with no call.
+- **What changed by default in C's folder** (D-68, D-69, `docs/experiments/audit-fixes-2026-12-02.md`):
+  - a sentence with no support verdict is withheld, with the support check on (`unchecked_sentence`; D-57's sentence replaced);
+  - a failed selector call gives an answer that is partial at most (`selector_failure`);
+  - a sentence that names a mantra the library does not hold is dropped (`unknown_mantra`);
+  - an approved answer is served whole, and matched by vector only in its own script;
+  - a Roman Hindi reader gets the headings in Roman Hindi;
+  - a list question that names a Veda lists that Veda only.
+  - These sit behind switches that keep the old behaviour: `named_allocation`, `DeepSettings.reading` and `deadline_s`.
+- 2 Dec, **#267 (landing 53, the audit's fixes) cross-checked, OK, read to fe67a48** (7353618667). It covers the 22 fix commits, the shared ab51507, D's nine commits and L's six. Merged as 69ecc03 (23:17 IST). **The hold is lifted.**
+  - **Still open:**
+    - with the lead: #222's harm rule, #61 and #105;
+    - C4.2, for the next judged run;
+    - #265's rows, if the lead takes A's proposal;
+    - the lead's notes: an approved answer carrying a sentence shown unchecked under D-57 (none exists), and two database columns, which need a migration.
