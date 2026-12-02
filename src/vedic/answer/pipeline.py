@@ -18,7 +18,13 @@ from typing import Literal
 import structlog
 from pydantic import BaseModel, ConfigDict, Field
 
-from vedic.answer.approved import ApprovedAnswer, ApprovedStore, find_approved, find_exact
+from vedic.answer.approved import (
+    ApprovedAnswer,
+    ApprovedStore,
+    find_approved,
+    find_exact,
+    sentence_works,
+)
 from vedic.answer.checks import SentenceRules, check_sentence, decide
 from vedic.answer.collect import (
     DeepSettings,
@@ -190,6 +196,9 @@ class AskRecord(BaseModel):
     # exact or match when an approved answer was served; exact_before_understand when it was
     # served before the understand step, with no model call and no route (D-64)
     approved_by: str | None = None
+    # The decision an approved answer was approved with, answered or partial: the record's
+    # `decision` is then approved (audit 2.1). None when no approved answer was served.
+    approved_decision: str | None = None
     route: Route | None = None
     language: str | None = None
     forms: tuple[str, ...] = ()
@@ -264,6 +273,8 @@ class Event(BaseModel):
     passages: tuple[ShownPassage, ...] = ()  # on `passages`: passages_only mode
     listed: ShownList | None = None  # on `list`: the total, then each stored name (D-58)
     answer: Answer | None = None  # on `done`
+    # on `done` of an approved answer: the decision it was approved with (audit 2.1)
+    original_decision: Decision | None = None
     record: AskRecord | None = None  # on `done` and `error`
 
 
@@ -277,6 +288,7 @@ class _Run:
     may_pay: bool = True
     detailed: bool = False
     approved_by: str | None = None
+    approved_decision: str | None = None
     understanding: Understanding | None = None
     routed: bool = True  # False when an answer was served before any route was chosen (D-64)
     tried_exact: str | None = None  # the language the early exact match has looked up (D-64)
@@ -352,6 +364,7 @@ class _Run:
             may_pay=self.may_pay,
             detailed=self.detailed,
             approved_by=self.approved_by,
+            approved_decision=self.approved_decision,
             route=u.route if u and self.routed else None,
             language=u.user_language if u else None,
             forms=tuple(u.forms.all()) if u else (),
@@ -392,6 +405,7 @@ class _Run:
         clarify: Clarify | None = None,
         text: str | None = None,
         approved_answer_id: str | None = None,
+        original: Decision | None = None,
     ) -> Event:
         answer = Answer(
             request_id=self.request_id,
@@ -408,6 +422,7 @@ class _Run:
             decision=decision,
             fixed_text=text or (fixed_reply(fixed, self.language, self.script) if fixed else None),
             answer=answer,
+            original_decision=original,
             record=self.record(decision, shown, references),
         )
 
@@ -490,18 +505,43 @@ async def _early_exact(
 
 
 def _served(run: _Run, approved: ApprovedAnswer) -> list[Event]:
-    """An approved answer, served as the committee approved it."""
-    return [
-        *(Event(kind="sentence", sentence=sentence) for sentence in approved.sentences),
-        Event(kind="references", references=approved.references, related=approved.related),
+    """An approved answer, served as the committee approved it and as the page first drew it
+    (audit 2.1): each part's heading before its sentences, each sentence with the works it
+    cites, the references with each citation's number, so every marker opens its own source,
+    and a partial answer's notice beside the committee's mark."""
+    events: list[Event] = []
+    headings = {part.number: part.question for part in approved.parts}
+    parts = approved.sentence_parts or (None,) * len(approved.sentences)
+    current: int | None = None
+    for sentence, number in zip(approved.sentences, parts, strict=True):
+        if number is not None and number != current and number in headings:
+            events.append(Event(kind="part", part=Part(number=number, question=headings[number])))
+        current = number
+        works = sentence_works(approved, sentence)
+        events.append(Event(kind="sentence", sentence=sentence, works=works))
+    events.append(
+        Event(
+            kind="references",
+            references=approved.references,
+            related=approved.related,
+            reference_numbers=approved.reference_numbers,
+        )
+    )
+    partial = approved.decision == "partial"
+    notice = approved.notice or fixed_reply("partial", approved.language, run.script)
+    run.approved_decision = approved.decision
+    events.append(
         run.done(
             Decision.APPROVED,
             shown=approved.sentences,
             references=approved.references,
             related=approved.related,
             approved_answer_id=approved.approved_answer_id,
-        ),
-    ]
+            text=notice if partial else None,
+            original=Decision(approved.decision) if approved.decision else None,
+        )
+    )
+    return events
 
 
 def _works(sentence: Sentence, passages: Mapping[str, Passage]) -> tuple[str, ...]:

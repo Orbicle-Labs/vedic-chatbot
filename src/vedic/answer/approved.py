@@ -14,7 +14,7 @@ from typing import Literal, Protocol
 from xml.sax.saxutils import escape
 
 import structlog
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from vedic.contracts.models import Reference, Sentence
 from vedic.core.text import search_key
@@ -33,8 +33,20 @@ NEAREST = 3  # approved questions checked, closest first
 MIN_SCORE = 0.85  # a vector match below this is not checked at all
 
 
+class ApprovedPart(BaseModel):
+    """A part of an approved deep answer: its number and its heading, as shown."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    number: int
+    question: str
+
+
 class ApprovedAnswer(BaseModel):
-    """An answer the committee approved, as stored (session D's `qa.approved_answers`)."""
+    """An answer the committee approved, as stored (session D's `qa.approved_answers`), with
+    everything the page drew (audit 2.1): each citation's reference number, each sentence's
+    part, the parts' headings, and the decision it was approved with, so a partial answer keeps
+    its notice. The works a sentence cites are read from its numbers (`sentence_works`)."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -44,6 +56,49 @@ class ApprovedAnswer(BaseModel):
     sentences: tuple[Sentence, ...]
     references: tuple[Reference, ...] = ()
     related: tuple[Reference, ...] = ()
+    reference_numbers: dict[str, int] = Field(default_factory=dict)  # passage_id -> n
+    sentence_parts: tuple[int | None, ...] = ()  # one per sentence, or () for none
+    parts: tuple[ApprovedPart, ...] = ()
+    # The decision it was shown with. None: not known, so it is not served (`unservable`).
+    decision: Literal["answered", "partial"] | None = "answered"
+    notice: str | None = None  # the partial line as shown, chosen by code
+
+
+def unservable(answer: ApprovedAnswer) -> str | None:
+    """Why the approved answer cannot be shown as it was approved, or None when it can.
+
+    It is served only whole: every sentence cited, every citation numbered to its own
+    reference, every sentence under a known part. An answer stored without them (an old row,
+    or one approved from an answer that had already lost them) is not served; the question
+    takes the mode's own way, and the committee sees why on the review screen."""
+    if answer.decision is None:
+        return "decision_unknown"
+    if not answer.sentences:
+        return "no_sentence"
+    if answer.sentence_parts and len(answer.sentence_parts) != len(answer.sentences):
+        return "parts_mismatch"
+    numbered = {part.number for part in answer.parts}
+    if any(part is not None and part not in numbered for part in answer.sentence_parts):
+        return "part_unknown"
+    for sentence in answer.sentences:
+        if not sentence.citations:
+            return "sentence_uncited"
+        for citation in sentence.citations:
+            number = answer.reference_numbers.get(citation.passage_id)
+            if number is None or not 1 <= number <= len(answer.references):
+                return "citation_unnumbered"
+    return None
+
+
+def sentence_works(answer: ApprovedAnswer, sentence: Sentence) -> tuple[str, ...]:
+    """The works a sentence cites, in order, each once: the work of each citation's numbered
+    reference, as the pipeline's own `_works` gives them from the passages."""
+    found = (
+        answer.references[answer.reference_numbers[c.passage_id] - 1].work_id
+        for c in sentence.citations
+        if c.passage_id in answer.reference_numbers
+    )
+    return tuple(dict.fromkeys(work for work in found if work is not None))
 
 
 class ApprovedStore(Protocol):
