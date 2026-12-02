@@ -55,18 +55,26 @@ The keys the app reads are `VEDIC_ANTHROPIC_API_KEY`, `VEDIC_GEMINI_API_KEY` and
 
 The check and the hold are one step under the call log's lock, so two callers, two tabs, or a batch and a call can never both take the last room.
 - **A hold is released** when the attempt's cost is in the call log, or when it failed before it could cost anything.
-- **A hold is kept for the rest of the UTC day** when the charge is unknown: a timeout, a cancelled request, a stream that broke, or a stream closed early. A visitor who leaves in the middle of an answer closes it early. A hold is also kept for a process killed before it logged its cost.
+- **A stream that broke or was closed early is logged at an upper bound, and its hold is released.** A visitor who leaves in the middle of an answer closes it early. The bound counts the whole prompt plus the text it had written, every character as a token, plus 200, and never more than the role's output limit. The line is marked `cost_complete: false`.
+- **A hold is kept for the rest of the UTC day** when the charge is unknown: a timeout, or a request cancelled before any text came. A hold is also kept for a process killed before it logged its cost, and for a batch whose create call timed out, since the batch may exist. A retry of that batch takes a second hold.
 - **A batch** holds its worst case from before it is sent until its job file exists. The job file then holds it until the first fetch.
 - **The holds file** is `../vedic-local/work/ops/llm_holds-<day>.jsonl`, beside the call log: an ID, a day and an amount per line, never text. Files older than two days are removed. Never edit it by hand.
 - **`vedic ops spend` shows the holds.** "Held for N attempt(s) in flight or of unknown charge", "Held for batches not yet fetched", and "The cap counts $… ; room left $…".
 - The operating mode counts the same sum. So when the holds fill the cap, visitors get the cap's reply below, not an error.
 
-**When kept holds fill the cap.** The holds count a whole attempt's worst case, such as about $0.05 for a normal answer and about $0.50 for a detailed one. Many visitors leaving mid-answer can therefore fill the cap while the real spend is far lower. `vedic ops spend` shows it: a low total, large holds, little room left.
-- **Today there is one thing to do: wait for 00:00 UTC (05:30 India time).** The holds then end with their day.
-- Do not edit the holds file, and do not raise the cap. Tell the lead.
-- Session D's proposals for this are with the lead:
-  - the gateway logs a measured charge for a stream closed early, instead of keeping the worst case;
-  - a command lists the day's kept holds and lets a person release one after checking the provider's usage page.
+**The holds, one by one.** `uv run vedic ops holds` lists the day's open holds, and `--day <date>` lists another day's. It costs nothing. Each line gives:
+- the key;
+- the amount;
+- the role;
+- `open`, for in flight or a process that died, or `kept`, with its reason.
+
+**When kept holds fill the cap.** A kept hold counts its attempt's whole worst case, such as about $0.05 for a normal answer and about $0.50 for a detailed one. `vedic ops spend` shows it: a low total, large holds, little room left.
+- **Wait for 00:00 UTC (05:30 India time),** when the holds end with their day. This is the safe way.
+- **Or give one hold back by hand, only after checking:** `uv run vedic ops holds --release <key>`.
+  - First open the provider's usage page and see that the call was not billed, or that its cost is already in the call log.
+  - The command asks for a typed "yes". It refuses where nobody can type, so no Claude tab can run it.
+  - It appends a `release` line to the day's holds file and prints `hold_released_by_hand` on the console. That file is removed after two days, so write the key, the amount and why in an issue for the lead (label `to-l`).
+- Never edit the holds file, and never raise the cap. Tell the lead.
 
 If the report says "Skipped 1 broken line(s) in the call log", that is the known line from 30 November. Two runs wrote at once then, and one record of about $0.003 was lost. Appends have taken a lock since 5cdedbe. The line stays as the trace. A count of 2 or more is new: look at the call log's end and at which runs were writing.
 
@@ -107,8 +115,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File infra\nightly.ps1
 This makes one more backup and repeats the free steps. A test run that already finished that night is reused, so it is not paid twice.
 - **Finished means completed** (section 9): a trace for every question. A `summary.json` alone does not count, because a run stopped at its ceiling writes one too.
 - **A night's smoke run that stopped at its ceiling, or was cut off, is gone on with.** Only the questions not yet done are asked and paid.
-  - That works only while what the run ran on is unchanged (section 9, the manifest). If code, settings, prompts, models, the library or the indexes changed since it stopped, it is refused, and the report names what changed.
-  - The run keeps its date's name, so that night's smoke run stays unfinished. The next night runs afresh.
+  - That works only while what a question passes through is unchanged (section 9). If that code, the settings, the prompts, the models, the library or the indexes changed since it stopped, it is refused, and the report names what changed.
+  - The run keeps its date's name, so that night's smoke run stays unfinished, and no second run is started by itself. The next night runs afresh. A person who wants that night's numbers starts a run by hand under a new name.
 - **While the smoke run is unfinished, the night exits with code 1.** Its report says `smoke: the run is <state>, N questions done; run the night again`. The numbers shown are a part of the set, said as such.
 - The night compares itself only with the last night that completed.
 
@@ -205,6 +213,15 @@ Every one of these takes `--max-usd`, even the free ones: without it a command w
 
 Write each paid command alone on its line, with its ceiling once. In a phase, the budget gate (`uv run poe budget`) must have room for it. The runs and their reports are in `../vedic-local/reports/d/`.
 
+**How `vedic eval exact` judges a list.** A list is right only when it is whole:
+- no expected mantra missing;
+- none listed twice;
+- none of a Veda the question does not ask for;
+- in Veda and reference order;
+- its stated count and its first page right.
+
+One exception, by the lead's decision of 2 December, until #265 is decided: in a deity or seer list an extra mantra (not expected) is counted and named, and does not fail the list. The count and the first page are then judged with the extras taken in. The report names those lists under `with_extras`. A metre or word list's extras still fail it. On the full library on 2 December this gave deity 60 of 60, with 24 lists carrying extras, and seer 60 of 60, with 12.
+
 **A run name is used once.** `vedic eval run` (except with `--resume`), `vedic eval redteam` and `vedic eval routes` refuse a `--run-id` whose run already exists. The refusal comes before the yes and before any spend, so a run an issue has read is never written over. Give each draw of a measure its own name, such as `-d1` and `-d2`.
 
 **How a run stands.** Each run's `run.json` keeps its state since 2 December. A red-team run keeps it too.
@@ -219,12 +236,15 @@ Write each paid command alone on its line, with its ceiling once. In a phase, th
 
 - A `summary.json` alone proves nothing, because a run stopped at its ceiling writes one too.
 - A run from before 2 December is read from its files. It is completed with its closing file (`summary.json`, or `redteam.json` for the red team) and every trace. With that file and fewer traces it reads `budget_stopped`. Without the file it reads `interrupted`.
-- **A run of the 80 (`--set regression360 --limit 80`) made since 2 December reads `partial`,** because it is a part of the 360. The results report then prints "NOT A RELEASE RESULT" and names the run. `vedic eval compare` names it too. Older runs of the 80 read `completed`.
+- **A run of the 80 (`--set regression360 --limit 80`) made since 2 December reads `partial`,** because it is a part of the 360. The results report then prints "NOT A RELEASE RESULT" and names the run. `vedic eval compare` of two such runs says once that both asked the first 80 of the 360. Older runs of the 80 read `completed`.
 
 **What a run ran on: its manifest.** Since 2 December a run writes a manifest into its `run.json` before its first question: names, numbers and hashes only. It holds:
-- the code: every `.py` file under `src/vedic`, as on disk, committed or not;
+- the code a question passes through, as on disk, committed or not:
+  - the folders `answer`, `search`, `llm`, `contracts`, `core`, `db`, `library` and `knowledge`;
+  - the files `ops/approved.py`, `api/wiring.py` and `evals/runner.py`, all under `src/vedic`;
+  - a second hash of every `.py` file under `src/vedic` is kept beside it, to read, never compared;
 - `uv.lock`;
-- every settings file in `config`, `app.yaml` included;
+- every settings file in `config`. From `app.yaml` it leaves out the daily cap, the rate limits and the logging and retention settings, which cannot change an answer;
 - every prompt;
 - each role's model, effort, thinking and output limit, the run's own limits included;
 - the question set: its name, part, count and a hash;
@@ -235,13 +255,14 @@ Write each paid command alone on its line, with its ceiling once. In a phase, th
 
 `vedic eval manifest` prints what a run would record now. It also names a `LEXICAL FALLBACK`: a dense arm enabled with no collection behind it.
 
-**Going on with a stopped run (`--resume`) is strict.**
-- It goes on only from `interrupted` or `budget_stopped`. It refuses a `completed` or `partial` run.
+**Going on with a stopped run (`--resume`).**
+- It goes on from `interrupted` or `budget_stopped`. It refuses a `completed` run.
+- **A `partial` run grows.** A run that closed on `--limit` goes on when it is given more, so a pilot grows into its full run and its questions are not paid twice. Use the same set and a larger `--limit`, or none. A smaller `--limit` than it began with is refused.
 - It refuses when anything in the manifest changed since the run began, and prints each part that changed.
-  - Any change of a `.py` file under `src/vedic` counts, by any session, even unsaved work in the folder. So does any change to a settings file, the daily cap's included.
-  - Then start a new run, under a new name. Its questions are paid again.
-  - Whether this stays so strict is with the lead.
-- A run from before 2 December has no manifest. It goes on after the older checks (set, part, scope, settings files) and says so.
+  - Only the code a question passes through counts (above), by any session, unsaved work in the folder included. A change elsewhere, such as the API's routes, the guards, the ops tools or another eval command, does not.
+  - The cap, the rate limits and the logging settings do not count either, so a run stopped by the cap goes on after the lead raises it.
+  - When it refuses, start a new run under a new name. Its questions are paid again.
+- A run from before 2 December has no manifest. It goes on after the older checks (set, part, scope, the whole settings files) and says so.
 
 **Options for a measured run** (`vedic eval run` only):
 - Each one defaults to what the service does today.
@@ -260,7 +281,7 @@ Write each paid command alone on its line, with its ceiling once. In a phase, th
 | `--unchecked withhold` | A sentence the support check gave no verdict is not shown. What is left is partial, or declined when nothing is | `show`: shown as not checked (D-57) |
 | `--deadline-s N` | A deadline for the whole request. Past it, the checked sentences already shown stand, as a partial answer, or the busy reply when none was shown | none |
 
-**Today the estimate does not count a larger `--deep-read-tokens`.** The run still stops at its ceiling, so give it room, or it ends `budget_stopped`.
+**The estimate counts a larger `--deep-read-tokens`.** It adds, for every question as if each took the deep path, the extra tokens above the configured limit. It counts them a third again for the gap round, at the deep writer's input price. A limit at or below the configured one adds nothing.
 
 **Three notes on ceilings:**
 - **The estimate is a worst case.** The real cost is often much lower: the judge's batch is priced at its worst case, and most red-team attacks decline after one cheap step.
@@ -329,7 +350,7 @@ Write each paid command alone on its line, with its ceiling once. In a phase, th
 | Qdrant is down | The API starts without the dense (meaning) search arm and writes `dense_unavailable` to its log (section 2) | Start Qdrant (section 2), then restart the API. The nightly report shows the arms that were wired |
 | A model provider fails or is slow | The safe error reply; the API's log (section 2) holds the error's kind and the request ID | Wait, or set `passages_only` (section 3) |
 | The daily cap is reached | Approved answers on an exact match, otherwise the fixed reply | Nothing until 00:00 UTC (section 3) |
-| The cap is reached while `vedic ops spend` shows a low total | Kept holds of unknown charge fill it (section 3). Visitors get the cap's reply, and paid runs are refused | Wait for 00:00 UTC, and tell the lead. Never edit the holds file and never raise the cap |
+| The cap is reached while `vedic ops spend` shows a low total | Kept holds of unknown charge fill it (section 3). Visitors get the cap's reply, and paid runs are refused | `uv run vedic ops holds` lists them. Wait for 00:00 UTC, or give one back by hand only after checking the provider's usage page (section 3). Tell the lead. Never edit the holds file and never raise the cap |
 | `/readyz` answers 503 | A question cannot be served: its body's `problems` say why (section 2) | Act on the problem named: start the database, restart the API with its scope, or set the mode back from `off` |
 | A key stops working | Every paid call fails | A person checks the key and its account; never paste a key into a message or an issue |
 | The gate fails in CI after a prompt change | The pull request is red | Session D records the gate again (section 9) |
