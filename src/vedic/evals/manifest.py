@@ -344,6 +344,8 @@ SERVICE_SETTINGS = (
     "gap_rule",
     "selector_doubt",
     "selector_failure",
+    "unchecked_sentence",
+    "deadline_s",
     "named_allocation",
     "family",
     "deep",

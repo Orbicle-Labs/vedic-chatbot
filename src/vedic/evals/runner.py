@@ -234,6 +234,15 @@ class RunInfo(BaseModel):
     # What a failed selector call leads to in this run (audit 3.3): write, partial or decline.
     # None: C's default.
     selector_failure: str | None = None
+    # The deep path's reading in this run (audit 6.3): rank or bounded, and its token limit.
+    # None: as config/pipeline.yaml and session C have them.
+    deep_reading: str | None = None
+    deep_read_tokens: int | None = None
+    # The release policy for an unchecked sentence (audit 3.1: show or withhold) and the
+    # request-wide deadline in seconds (audit 6.4) of this run. None: C's defaults, which are
+    # D-57 and no deadline.
+    unchecked_sentence: str | None = None
+    deadline_s: float | None = None
 
 
 def new_run_id(set_name: str) -> str:
@@ -340,6 +349,10 @@ def live_answer(
     may_pay: bool = True,
     named_allocation: str | None = None,
     selector_failure: str | None = None,
+    deep_reading: str | None = None,
+    deep_read_tokens: int | None = None,
+    unchecked_sentence: str | None = None,
+    deadline_s: float | None = None,
 ) -> LiveAnswer:
     """Session C's pipeline on live services, built once, at the first question, by the same
     function that builds it for /v1/ask (`vedic.api.wiring.live_pipeline`). Session B's search
@@ -367,6 +380,14 @@ def live_answer(
         more["named_allocation"] = named_allocation
     if selector_failure is not None:
         more["selector_failure"] = selector_failure
+    if deep_reading is not None:
+        more["deep_reading"] = deep_reading
+    if deep_read_tokens is not None:
+        more["deep_read_tokens"] = deep_read_tokens
+    if unchecked_sentence is not None:
+        more["unchecked_sentence"] = unchecked_sentence
+    if deadline_s is not None:
+        more["deadline_s"] = deadline_s
 
     async def build() -> tuple[Any, list[str] | None]:
         pipeline = await wiring.live_pipeline(

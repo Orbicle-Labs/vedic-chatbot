@@ -132,6 +132,64 @@ async def test_a_measuring_run_sets_c_s_named_mantra_pool_and_refuses_an_unknown
         await wiring.live_pipeline("mini", named_allocation="fair")
 
 
+async def test_a_measuring_run_sets_the_deep_path_s_reading_and_its_limit_only(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The audit's 6.3: rank is today's reading and the default; a run may measure bounded,
+    # and a lower read limit, without touching config/pipeline.yaml.
+    from vedic.answer.collect import DeepSettings
+
+    @dataclasses.dataclass(frozen=True)
+    class Services:
+        deep: DeepSettings | None
+        unchecked_sentence: str = "show"
+        deadline_s: float | None = None
+
+    seen: list[DeepSettings | None] = []
+    policies: list[tuple[str, float | None]] = []
+
+    async def build(scope: str) -> Services:
+        return Services(deep=DeepSettings(max_mantras=7))
+
+    async def answer(question: str, *, services: Any, **_: Any) -> AsyncIterator[str]:
+        seen.append(services.deep)
+        policies.append((services.unchecked_sentence, services.deadline_s))
+        yield "done"
+
+    monkeypatch.setattr(wiring, "build_services", build)
+    monkeypatch.setattr(wiring, "answer_question", answer)
+    measured = await wiring.live_pipeline(
+        "mini",
+        deep_reading="bounded",
+        deep_read_tokens=30_000,
+        unchecked_sentence="withhold",
+        deadline_s=30.0,
+    )
+    usual = await wiring.live_pipeline("mini")
+    assert [e async for e in measured("q?", "r1", ())] == ["done"]
+    assert [e async for e in usual("q?", "r2", ())] == ["done"]
+    assert seen[0] == DeepSettings(max_mantras=7, reading="bounded", max_read_tokens=30_000)
+    assert seen[1] == DeepSettings(max_mantras=7)  # rank, and the limit as it was
+    # The release policy for an unchecked sentence (3.1) and the request's deadline (6.4): a
+    # measured run names them, and every other run keeps D-57 and no deadline.
+    assert policies == [("withhold", 30.0), ("show", None)]
+    with pytest.raises(ValueError, match="unchecked sentence must be one of show, withhold"):
+        await wiring.live_pipeline("mini", unchecked_sentence="hide")
+    with pytest.raises(ValueError, match="deadline must be above 0"):
+        await wiring.live_pipeline("mini", deadline_s=0)
+    with pytest.raises(ValueError, match="deep reading must be one of rank, bounded"):
+        await wiring.live_pipeline("mini", deep_reading="wide")
+    with pytest.raises(ValueError, match="above 0"):
+        await wiring.live_pipeline("mini", deep_read_tokens=-5)
+
+    async def no_deep(scope: str) -> Services:
+        return Services(deep=None)  # a service with no deep path
+
+    monkeypatch.setattr(wiring, "build_services", no_deep)
+    with pytest.raises(ValueError, match="no deep path"):
+        await wiring.live_pipeline("mini", deep_reading="bounded")
+
+
 async def test_the_service_log_names_the_wired_arms(monkeypatch: pytest.MonkeyPatch) -> None:
     from structlog.testing import capture_logs
 

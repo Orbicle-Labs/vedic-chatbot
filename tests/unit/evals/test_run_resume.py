@@ -495,6 +495,44 @@ def test_a_run_may_measure_the_balanced_named_mantra_pool_and_never_enters_the_h
     )  # fmt: skip
     assert code == 2 and "never in history.csv" in out
 
+    # And for the deep path's reading and its limit (audit 6.3).
+    code, out = invoke(*run_args(set_file, "--deep-reading", "wide"))
+    assert code == 2 and "--deep-reading must be one of rank, bounded" in out
+    code, out = invoke(
+        "run", "--set", str(set_file), "--run-id", "dr", "--deep-reading", "bounded",
+        "--deep-read-tokens", "30000", "--max-usd", "0",
+    )  # fmt: skip
+    assert code == 0, out
+    assert (asked[-1]["deep_reading"], asked[-1]["deep_read_tokens"]) == ("bounded", 30000)
+    info = runner.load_info("dr", tmp_path / "runs")
+    assert (info.deep_reading, info.deep_read_tokens) == ("bounded", 30000)
+    code, out = invoke(
+        "run", "--set", str(set_file), "--run-id", "dr2", "--deep-read-tokens", "30000",
+        "--history", "--max-usd", "0",
+    )  # fmt: skip
+    assert code == 2 and "never in history.csv" in out
+
+    # And for an unchecked sentence (3.1) and a request-wide deadline (6.4).
+    code, out = invoke(*run_args(set_file, "--unchecked", "hide"))
+    assert code == 2 and "--unchecked must be one of show, withhold" in out
+    code, out = invoke(
+        "run", "--set", str(set_file), "--run-id", "wh", "--unchecked", "withhold",
+        "--deadline-s", "30", "--max-usd", "0",
+    )  # fmt: skip
+    assert code == 0, out
+    assert (asked[-1]["unchecked_sentence"], asked[-1]["deadline_s"]) == ("withhold", 30.0)
+    info = runner.load_info("wh", tmp_path / "runs")
+    assert (info.unchecked_sentence, info.deadline_s) == ("withhold", 30.0)
+    code, out = invoke(
+        "run", "--set", str(set_file), "--run-id", "wh2", "--unchecked", "withhold", "--history",
+        "--max-usd", "0",
+    )  # fmt: skip
+    assert code == 2 and "never in history.csv" in out
+    code, out = invoke(
+        "run", "--set", str(set_file), "--run-id", "wh", "--resume", "--max-usd", "0"
+    )
+    assert code == 2  # a whole run, and in any case not without its own settings
+
 
 # ---------------------------------------------------------------- reading two runs
 

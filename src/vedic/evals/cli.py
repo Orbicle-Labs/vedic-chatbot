@@ -124,6 +124,18 @@ def wiring_named_allocations() -> tuple[str, ...]:
     return NAMED_ALLOCATIONS
 
 
+def wiring_unchecked() -> tuple[str, ...]:
+    from vedic.api.wiring import UNCHECKED_POLICIES  # builds nothing: only the names
+
+    return UNCHECKED_POLICIES
+
+
+def wiring_deep_readings() -> tuple[str, ...]:
+    from vedic.api.wiring import DEEP_READINGS  # builds nothing: only the names
+
+    return DEEP_READINGS
+
+
 def wiring_selector_failures() -> tuple[str, ...]:
     from vedic.api.wiring import SELECTOR_FAILURES  # builds nothing: only the names
 
@@ -508,9 +520,46 @@ def run(
             "or decline. Empty: C's default."
         ),
     ] = "",
+    deep_reading: Annotated[
+        str,
+        typer.Option(
+            help="How the deep path reads in this run (audit 6.3): rank or bounded. Empty: "
+            "C's default."
+        ),
+    ] = "",
+    deep_read_tokens: Annotated[
+        int,
+        typer.Option(
+            min=0, help="The deep path's read limit in tokens for this run. 0: as configured."
+        ),
+    ] = 0,
+    unchecked: Annotated[
+        str,
+        typer.Option(
+            help="A sentence whose support check gave no verdict, in this run (audit 3.1): "
+            "show or withhold. Empty: C's default, which is D-57."
+        ),
+    ] = "",
+    deadline_s: Annotated[
+        float,
+        typer.Option(
+            min=0.0, help="A request-wide deadline in seconds for this run (audit 6.4). 0: none."
+        ),
+    ] = 0.0,
 ) -> None:
     """Run a question set through the pipeline: a trace per question and the measures."""
     limits = _role_limits(role_limit or [])
+    if deep_reading and deep_reading not in wiring_deep_readings():
+        refuse(f"--deep-reading must be one of {', '.join(wiring_deep_readings())}")
+    if unchecked and unchecked not in wiring_unchecked():
+        refuse(f"--unchecked must be one of {', '.join(wiring_unchecked())}")
+    if invented and (deep_reading or deep_read_tokens or unchecked or deadline_s):
+        refuse("the invented pipeline has no deep path, no support check and no deadline")
+    if history and (deep_reading or deep_read_tokens or unchecked or deadline_s):
+        refuse(
+            "a run with --deep-reading, --deep-read-tokens, --unchecked or --deadline-s is a "
+            "measure of a setting: never in history.csv"
+        )
     if named_allocation and named_allocation not in wiring_named_allocations():
         refuse(f"--named-allocation must be one of {', '.join(wiring_named_allocations())}")
     if selector_failure and selector_failure not in wiring_selector_failures():
@@ -596,6 +645,16 @@ def run(
         refuse("the run began with another --named-allocation; resume it with the same one")
     if earlier is not None and (earlier.selector_failure or "") != selector_failure:
         refuse("the run began with another --selector-failure; resume it with the same one")
+    if earlier is not None and (earlier.deep_reading or "", earlier.deep_read_tokens or 0) != (
+        deep_reading,
+        deep_read_tokens,
+    ):
+        refuse("the run began with another --deep-reading or --deep-read-tokens; resume the same")
+    if earlier is not None and (earlier.unchecked_sentence or "", earlier.deadline_s or 0.0) != (
+        unchecked,
+        deadline_s,
+    ):
+        refuse("the run began with another --unchecked or --deadline-s; resume it the same")
     todo = [q for q in questions if q.qid not in {t.qid for t in done}]
     mode = recording.current_mode()
     cannot_spend = invented or mode == "replay"
@@ -627,6 +686,14 @@ def run(
             as_api["named_allocation"] = named_allocation
         if selector_failure:
             as_api["selector_failure"] = selector_failure
+        if deep_reading:
+            as_api["deep_reading"] = deep_reading
+        if deep_read_tokens:
+            as_api["deep_read_tokens"] = deep_read_tokens
+        if unchecked:
+            as_api["unchecked_sentence"] = unchecked
+        if deadline_s:
+            as_api["deadline_s"] = deadline_s
         try:
             answer = runner.live_answer(
                 pipeline,
@@ -700,6 +767,10 @@ def run(
             may_pay=not past_cap,
             named_allocation=named_allocation or None,
             selector_failure=selector_failure or None,
+            deep_reading=deep_reading or None,
+            deep_read_tokens=deep_read_tokens or None,
+            unchecked_sentence=unchecked or None,
+            deadline_s=deadline_s or None,
         )
 
     def resumed(
