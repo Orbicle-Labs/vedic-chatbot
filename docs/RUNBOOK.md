@@ -89,7 +89,7 @@ The numbers page reads its cost per day from the database, not from the call log
 **When the cap is reached** (the spend, the holds and the batches together):
 - A question whose text exactly matches an approved answer still gets that answer, at no cost (D-62). This holds in `normal` mode and in `approved_only`, whoever set it.
 - A list question (mantras by deity, seer or metre, or where a word occurs) still gets its list, by code, with no call at all, paid or free: the lead's decision of 2 December (D-69).
-- Every other question gets a fixed reply chosen by code, with no model call.
+- In `normal` and `approved_only`, every other question gets a fixed reply chosen by code, with no model call. `passages_only` still shows the passages its keyword arms find; the gateway refuses only the dense arm's paid embedding.
 - The cap starts again at 00:00 UTC (05:30 India time).
 - Never raise the cap to get past a busy day. The lead decides the cap.
 
@@ -416,7 +416,7 @@ One exception, by the lead's decision of 2 December, until #265 is decided: in a
 | `route` | How the question was read, one of the 11 routes below. Empty when an approved answer was served before the question was read (D-64) |
 | `decision` | `answered`, `partial`, `declined`, `approved`, `clarify` or `blocked` |
 | `approved_by` | How an approved answer was found: `exact_before_understand`, `exact` or `match` |
-| `dropped` | The sentences written but not shown, by the first check that stopped them, in this order: `source` (no citation), `quote` (not word for word), `language`, `unknown_mantra` (names a mantra the library does not hold), `uncited_mantra`, `attribution`, `support`, and `unchecked` (the support check gave no verdict: such a sentence is withheld, the default since 2 December; `--unchecked show` measures the old way, section 9) |
+| `dropped` | The sentences written but not shown, by the first check that stopped them, in this order: `source` (no citation), `quote` (not word for word), `language`, `unknown_mantra` (names a mantra the library does not hold), `uncited_mantra`, `attribution`, `support`, and `unchecked` (the support check gave no verdict: such a sentence is withheld (with the support check on), the default since 2 December; `--unchecked show` measures the old way, section 9) |
 | `gap_reported` | The writer said the passages answer only part of the question |
 | `call_ids`, `cost_usd`, `stage_ms` | The model calls, their cost, and the time of each step |
 
@@ -538,8 +538,10 @@ The full library's indexes are built on the server, not on a laptop (D-28: a lap
 - **Until the server exists (#46), a load of the full library on the Answer laptop waits for the lead's word** on D-28. Each step is for a person, and none is started yet:
   1. the lead's word on where the full library is loaded;
   2. the paid embed, `vedic embed passages --scope full`, with its estimate first and a pilot;
-  3. the load with `--vectors-on-disk --keep 1`, with the other Claude tabs closed for memory;
-  4. `vedic index preflight --scope full`, which must say `dense`.
+  3. the load with `--vectors-on-disk --keep 1`. Close the other Claude tabs first, for speed;
+  4. `vedic index preflight --scope full`, which must say `dense`;
+  5. before gate G2's measured run, a handful of full-library questions through the service, the first one right after a Qdrant restart. With `--vectors-on-disk`, a rescore reads vectors from disk, so G2's timings must not be the first measure of that.
+- `--vectors-on-disk` (`Memory.COLD`) is the right setting for the server's Qdrant too.
 - The archive from step 2 serves the server too, so it is not paid again there.
 
 **Settings** (`config/pipeline.yaml`). Change them only with numbers in the pull request, and always save the experiment file in `docs/experiments`:
