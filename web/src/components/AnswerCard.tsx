@@ -5,7 +5,7 @@ import { useState } from 'react';
 
 import { useStageText, useT } from '../i18n.tsx';
 import { langTag } from '../strings.ts';
-import { canAskDetailed, canReport, commentatorBlocks, markers, stillWorking } from '../stream/answer.ts';
+import { canAskDetailed, canReport, commentatorBlocks, markers, replyTag, stillWorking } from '../stream/answer.ts';
 import type { AnswerView, ShownSentence, StageLine } from '../stream/answer.ts';
 import type { ListData, Reference, ShownPassage } from '../stream/events.ts';
 import { KEY_GENERIC } from '../stream/events.ts';
@@ -56,7 +56,7 @@ export function AnswerCard({ view, onAsk, onRetry, onDetailed, onReport }: Props
   // answer's line goes below the sentences it qualifies.
   const lineOnTop = view.list !== null || view.passages.length > 0 || view.sentences.length === 0;
   // The reply's own language, once the stream has said it; the page's labels keep the page's.
-  const replyLang = langTag(view.language);
+  const replyLang = langTag(replyTag(view));
   return (
     <div className="answer" aria-live="polite" aria-busy={view.phase === 'waiting'}>
       {stillWorking(view) && <Progress stages={view.stages} />}

@@ -268,6 +268,18 @@ test('the answer carries its own language, so a Hindi answer is read with a Hind
   assert.doesNotMatch(card({ ...view, language: 'hi' }), /<p class="approved" lang=/, 'the page’s own labels keep the page’s language');
 });
 
+test('a Roman Hindi answer is tagged hi-Latn, so it is not read as Devanagari Hindi', () => {
+  // Audit 2.4: done names the script when it is not the language's usual one.
+  const events = recordedStream('answer');
+  const last = events.at(-1);
+  if (last?.event !== 'done') throw new Error('the recorded answer ends in done');
+  const roman: StreamEvent = { event: 'done', data: { ...last.data, language: 'hi', script: 'Latn' } };
+  const view = foldEvents([...events.slice(0, -1), roman]);
+  assert.equal(view.script, 'Latn');
+  assert.match(card(view), /<div class="body" lang="hi-Latn">/);
+  assert.match(card(foldEvents(events)), /<div class="body" lang="en">/, 'no script: the language alone');
+});
+
 test('the source marker is a button that says what it opens', () => {
   const html = shown('answer');
   assert.match(html, /<button type="button" class="marker" aria-expanded="false" aria-label="Quoted text [\d, ]+">/);

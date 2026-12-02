@@ -94,6 +94,9 @@ export interface DoneData {
   // An approved answer's own decision, the one it was approved with (audit 2.1). A partial one's
   // fixed_text is its partial notice, drawn below its sentences beside the committee's mark.
   original_decision?: 'answered' | 'partial';
+  // The reply's script when it is not its language's usual one, such as Latn for Hindi typed in
+  // Roman letters (audit 2.4): the answer is then tagged hi-Latn, not hi.
+  script?: string;
 }
 
 export interface ErrorData {
