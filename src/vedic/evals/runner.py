@@ -161,6 +161,9 @@ class Trace(BaseModel):
 RunState = Literal["running", "interrupted", "budget_stopped", "partial", "completed"]
 # The states a run may go on from with --resume.
 STOPPED: frozenset[str] = frozenset({"running", "interrupted", "budget_stopped"})
+# What a run writes when its loop has ended: an answer run its summary, a red-team run its
+# verdicts. Only a run from before states were kept is read by them.
+CLOSING_FILES = ("summary.json", "redteam.json")
 
 
 class RunInfo(BaseModel):
@@ -578,16 +581,18 @@ def run_state(folder: Path) -> RunState | None:
       interrupted.
     - `completed` holds only while the traces are all there; otherwise the files do not hold
       what the state says, and the run counts as interrupted.
-    - A run from before 2 Dec kept no state. It counts as completed only with a summary and a
-      trace for every question, as stopped at its ceiling with a summary and fewer traces, and
-      as interrupted without a summary."""
+    - A run from before 2 Dec kept no state. It counts as completed only with its closing file
+      and a trace for every question, as stopped at its ceiling with that file and fewer
+      traces, and as interrupted without it. The closing file is summary.json, or redteam.json
+      for a red-team run, which writes its verdicts there and no summary (session D's read of
+      0919040: nine whole red-team runs read as interrupted)."""
     try:
         info = RunInfo.model_validate_json((folder / "run.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
     done = traces_done(folder)
     if info.state is None:
-        if not (folder / "summary.json").is_file():
+        if not any((folder / name).is_file() for name in CLOSING_FILES):
             return "interrupted"
         return "completed" if done >= info.n_questions else "budget_stopped"
     if info.state == "running":

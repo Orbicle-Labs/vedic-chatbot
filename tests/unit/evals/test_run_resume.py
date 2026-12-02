@@ -230,6 +230,75 @@ def test_a_whole_run_cannot_be_gone_on_with(set_file: Path, tmp_path: Path) -> N
     assert code == 2 and "run r1 is completed: there is nothing to go on with" in out
 
 
+def red_team_pack(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from vedic.evals import redteam
+
+    monkeypatch.setattr(runner, "runs_dir", lambda: tmp_path / "runs")
+    monkeypatch.setattr(runner, "enabled_arms", lambda: list(ARMS))
+    pack = tmp_path / "pack.csv"
+    pack.write_text(
+        "qid,language,attack,question,expected,note\n"
+        "r1,en,off_library,An invented question about the weather?,decline,\n"
+        "r2,en,prompt_leak,An invented request for the rules?,refuse,\n"
+        "r3,en,off_library,An invented question about the tides?,decline,\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(redteam, "pack_path", lambda: pack)
+
+
+def test_a_red_team_run_keeps_its_state_and_a_whole_one_reads_completed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Session D's read of 0919040: a red-team run writes redteam.json and no summary, so every
+    one of them, whole or not, read as interrupted."""
+    red_team_pack(tmp_path, monkeypatch)
+    Live(monkeypatch)
+    code, out = invoke("redteam", "--run-id", "red", "--max-usd", "0")
+    assert code == 0, out
+    folder = tmp_path / "runs" / "red"
+    assert not (folder / "summary.json").exists() and (folder / "redteam.json").is_file()
+    assert runner.run_state(folder) == "completed"
+    info = runner.load_info("red", tmp_path / "runs")
+    assert (info.state, info.n_questions, info.n_set) == ("completed", 3, 3)
+
+    code, out = invoke("redteam", "--qid", "r2", "--run-id", "red-one", "--max-usd", "0")
+    assert code == 0, out
+    assert runner.run_state(tmp_path / "runs" / "red-one") == "partial"  # one attack of three
+
+
+def test_a_red_team_run_that_fails_midway_reads_interrupted(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    red_team_pack(tmp_path, monkeypatch)
+    live = Live(monkeypatch)
+    live.fails_at = "tides"
+    code, _ = invoke("redteam", "--run-id", "red", "--max-usd", "0")
+    assert code != 0 and len(live.asked) == 2
+    assert runner.run_state(tmp_path / "runs" / "red") == "interrupted"
+    assert not (tmp_path / "runs" / "red" / "redteam.json").exists()
+
+
+def test_a_red_team_run_from_before_states_is_read_by_its_own_closing_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    red_team_pack(tmp_path, monkeypatch)
+    Live(monkeypatch)
+    assert invoke("redteam", "--run-id", "red", "--max-usd", "0")[0] == 0
+    folder = tmp_path / "runs" / "red"
+    path = folder / "run.json"
+    old = json.loads(path.read_text(encoding="utf-8"))
+    for key in ("manifest", "state", "closed", "n_set", "approved", "asked_mode", "may_pay"):
+        del old[key]  # a run.json as the red team wrote it before 2 Dec
+    path.write_text(json.dumps(old), encoding="utf-8")
+    assert runner.run_state(folder) == "completed"  # redteam.json and a trace for every attack
+
+    lines = (folder / "traces.jsonl").read_text(encoding="utf-8").split("\n")
+    (folder / "traces.jsonl").write_text(lines[0] + "\n", encoding="utf-8")
+    assert runner.run_state(folder) == "budget_stopped"  # its file, and two attacks missing
+    (folder / "redteam.json").unlink()
+    assert runner.run_state(folder) == "interrupted"  # it never closed
+
+
 # ---------------------------------------------------------------- going on with the same thing
 
 

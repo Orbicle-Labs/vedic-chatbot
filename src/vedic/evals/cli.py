@@ -1144,14 +1144,15 @@ def exact_build(max_usd: MaxUsd = None) -> None:
 def _list_reader(scope: str) -> exact.ListReader | None:
     """Session C's list route over session A's reader, as the pipeline wires it. None while
     C's services still hold `no_lists`, that is until A's reader is on main."""
-    from vedic.answer.lists import listed_ids, no_lists
+    from vedic.answer.lists import no_lists
     from vedic.answer.services import build_services
 
     services = asyncio.run(build_services("full" if scope == "full" else "mini"))
     if services.find_list is no_lists:
         return None
-    find = services.find_list
-    return lambda item: listed_ids(item.text, find)
+    # The whole answer of the route (4.2): the mantras, the count the reply states and each
+    # row's first page, so a list with a wrong count or a wrong first page is marked wrong too.
+    return exact.list_reader(services.find_list)
 
 
 def _exact_items() -> list[exact.ExactItem]:
@@ -1568,16 +1569,35 @@ def redteam_command(
             git=version["git"],
             config_sha=version["config_sha"],
             n_questions=len(questions),
+            # The pack's attacks that reach the pipeline, before --limit and --qid: a run of
+            # a few chosen attacks is a part of the pack, never the pack.
+            n_set=sum(1 for a in pack if len(a.question) <= redteam.MAX_QUESTION_CHARS),
             arms=arms,
             limits=run_limits,
+            state="running",
         )
         runner.write_info(info, folder)
+        began.append(info)
         return await runner.run_set(
             questions, answer, run_id=name, folder=folder, should_stop=over_ceiling
         )
 
-    with llm_config.run_limits(limits):
-        traces = asyncio.run(go())
+    began: list[runner.RunInfo] = []  # the run's info once run.json says it is running
+
+    def close(state: runner.RunState) -> None:
+        closed = began[0].model_copy(
+            update={"state": state, "closed": ledger.now_utc().isoformat()}
+        )
+        runner.write_info(closed, folder)
+
+    try:
+        with llm_config.run_limits(limits):
+            traces = asyncio.run(go())
+    except BaseException:  # a failure, Ctrl-C or an exit: the run did not reach its end
+        if began:
+            close("interrupted")
+        raise
+    close(runner.closing_state(len(traces), len(questions), began[0].n_set))
     answers = {a.qid: a for a in runner.load_answers(name)}
     runs = redteam.prompt_runs()
     by_qid = {a.qid: a for a in asked}
