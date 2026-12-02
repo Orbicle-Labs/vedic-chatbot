@@ -84,3 +84,35 @@ def test_without_an_alias_no_build_is_dropped_before_the_load() -> None:
 
     left = asyncio.run(run())
     assert len(left) == 2 and left[0] == f"{ALIAS}__20260101T000000000000"
+
+
+class LostReply:
+    """Qdrant in memory, except that the alias move is applied and its reply is lost."""
+
+    def __init__(self, client: AsyncQdrantClient) -> None:
+        self._client = client
+
+    def __getattr__(self, name: str) -> object:
+        return getattr(self._client, name)
+
+    async def update_collection_aliases(self, **kwargs: object) -> bool:
+        await self._client.update_collection_aliases(**kwargs)  # type: ignore[arg-type]
+        raise TimeoutError("invented: the move was applied, its reply never came")
+
+
+def test_a_lost_reply_to_the_alias_move_never_deletes_the_build_now_live() -> None:
+    """A on #268: the alias moved, so the new build is live and must stay."""
+
+    async def run() -> tuple[str, list[str]]:
+        client = AsyncQdrantClient(location=":memory:")
+        first = await load_structs(client, ALIAS, points(3), DIM)
+        with pytest.raises(TimeoutError):
+            await load_structs(LostReply(client), ALIAS, points(3), DIM)  # type: ignore[arg-type]
+        live = await target(client)
+        result = (live, await builds(client))
+        await client.close()
+        assert live != first
+        return result
+
+    live, left = asyncio.run(run())
+    assert live in left  # the dense arm still has its collection

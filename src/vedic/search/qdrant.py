@@ -183,8 +183,12 @@ async def load_structs(
     except BaseException:
         # A load that stops leaves no half-built collection: the alias still points to the
         # build before, and this one goes at once, so `keep` never counts it (B on 7765c19).
+        # But if Qdrant moved the alias and only its reply was lost, this build is live and
+        # stays (A on #268). If even that cannot be read, nothing is deleted: a build left
+        # behind is dropped by the next load, a deleted live one takes the dense arm away.
         with contextlib.suppress(Exception):
-            await client.delete_collection(name)
+            if await _alias_target(client, alias) != name:
+                await client.delete_collection(name)
         raise
     await _drop_old_builds(client, alias, keep=keep)
     return name
