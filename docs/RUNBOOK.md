@@ -97,16 +97,19 @@ This makes one more backup and repeats the free steps. A test run that already f
 - **Contacts are taken out first (D-67).** Code replaces an e-mail address with `[e-mail]`, and a phone number of the shape below with `[phone]`, before anything is stored, logged or sent to a model.
   - It applies to the question, the earlier turns and a report's note.
   - Code does it (`redact_contacts` in `vedic.core.text`), at the API's intake and again at the start of the answer pipeline.
-  - **A phone, for the rule** (#230):
-    - 8 or more digits, ASCII or Devanagari, in up to four groups joined by a space or a hyphen;
+  - **A phone, for the rule** (#230, #229):
+    - 8 or more digits, ASCII or Devanagari, in groups joined by a space or a hyphen;
+      - up to six groups after a leading `+`, whose country code may have one digit, as in `+1 415 555 0100` or `+91 98 76 54 32 10`;
+      - up to four groups without a `+`, each of 2 or more digits;
     - and one of these: a group of 5 or more digits, a leading `+`, or a leading 0 with 10 or more digits.
   - **Kept whole:**
     - years, ranges and dates whose groups have up to four digits;
     - a number that a dot or a slash joins to another number, as in a reference (10/129/1, 1.1.1).
-  - **Not caught, by design:** a local number in two groups of four, with no area code, such as `2345 6789`. Losing a reference would be worse.
-  - **Two known edges,** each a strict expected failure in `tests/unit/evals/test_redact_sets.py` (#229):
-    - a phone in five or more groups keeps its last groups: `+91 98 76 54 32 10` gives `[phone] 32 10`;
-    - a range of five-digit serial numbers, such as `10001-10010`, is caught as a phone.
+  - **Not caught, by design.** Losing a reference would be worse.
+    - A local number in two groups of four, with no area code, such as `2345 6789`.
+    - A number in short groups with no `+`, such as `98 76 54 32 10`.
+    - A seventh group after a `+`, which stays: `+1 22 33 44 55 66 77` gives `[phone] 77`.
+  - **One known edge,** a strict expected failure in `tests/unit/evals/test_redact_sets.py` (#229): a range of five-digit serial numbers, such as `10001-10010`, is caught as a phone.
 - What a visitor typed is kept for 90 days, then removed by the nightly retention step. Each row keeps its numbers and IDs.
   - A question whose report is still open keeps its text until a reviewer handles it.
   - An approved answer keeps its own copy of the question, because the committee chose to keep it.
