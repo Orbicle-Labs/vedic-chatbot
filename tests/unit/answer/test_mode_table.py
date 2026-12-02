@@ -7,7 +7,8 @@ not name cannot pass unseen. Fakes and invented text only.
 
     normal         as today: approved answers first (D-64), code's routes, the model's paths
     approved_only  an approved answer for the question, else the fixed `limited` reply. A list
-                   is no exception: it waits like any other question
+                   by code is given, as in normal mode: it uses no model and costs nothing
+                   (the lead's decision of 2 Dec, "Give lists"), past the cap too
     passages_only  the library's passages as stored, or a list by code; never an approved
                    answer, which is a written answer
     off            the fixed `busy` reply, nothing called (the API answers 503 before this)
@@ -285,7 +286,7 @@ NORMAL = {
 APPROVED_ONLY = {
     "exact": ("approved", ["exact"]),
     "semantic": ("approved", ["exact", "embed", "nearest", "approved_match"]),
-    "list": ("limited", ["exact", "embed", "nearest"]),
+    "list": ("list", []),  # the lead's decision of 2 Dec: a list by code, no call
     "reference": ("limited", ["exact", "embed", "nearest"]),
     "follow_up": ("limited", []),
     "detailed": ("limited", []),
@@ -296,7 +297,7 @@ APPROVED_ONLY = {
 CAPPED = {
     "exact": ("approved", ["exact"]),
     "semantic": ("limited", ["exact"]),
-    "list": ("limited", ["exact"]),
+    "list": ("list", []),  # past the cap too, with no call
     "reference": ("limited", ["exact"]),
     "follow_up": ("limited", []),
     "detailed": ("limited", []),
@@ -408,17 +409,21 @@ async def test_an_approved_answer_is_never_shown_in_passages_only(
     assert done.record is not None and done.record.approved_by is None
 
 
-async def test_a_list_waits_in_approved_only_like_any_other_question(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("may_pay", [True, False])
+async def test_a_list_is_given_in_approved_only_and_past_the_cap_with_no_call(
+    may_pay: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # The lead's decision of 2 Dec, "Give lists": a list uses no model and costs nothing.
     temp_gateway(tmp_path, monkeypatch.setenv)
     spy = Spy()
     install(spy, monkeypatch)
     svc = dataclasses.replace(services(spy), approved=None)  # no store at all
     events = [
-        e async for e in answer_question(LIST, request_id="t", services=svc, mode="approved_only")
+        e
+        async for e in answer_question(
+            LIST, request_id="t", services=svc, mode="approved_only", may_pay=may_pay
+        )
     ]
-    assert [e.kind for e in events if e.kind != "stage"] == ["done"]
-    assert events[-1].fixed_text == fixed_reply("limited", "en", "Latn")
-    assert events[-1].answer is not None and events[-1].answer.references == []
+    assert [e.kind for e in events if e.kind != "stage"] == ["list", "done"]
+    assert events[-1].decision is Decision.ANSWERED
     assert spy.calls == []

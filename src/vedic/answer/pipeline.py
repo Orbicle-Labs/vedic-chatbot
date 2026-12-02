@@ -692,8 +692,9 @@ async def answer_question(
     tests/unit/answer/test_mode_table.py holds the whole table (audit item 2.2):
     - `normal`: approved answers, code's routes and the model's paths.
     - `approved_only`: an approved answer for the question, else the fixed `limited` reply. A
-      list waits like any other question. Its only paid calls are the approved match's
-      embedding and check, while `may_pay`.
+      list by code is given, past the cap too: it uses no model and costs nothing (the lead's
+      decision of 2 Dec, "Give lists"). Its only paid calls are the approved match's embedding
+      and check, while `may_pay`.
     - `passages_only`: the passages as stored, or a list by code. Never an approved answer, which
       is a written answer, and no Claude call; search's dense arm may embed.
     - `off`: the fixed `busy` reply, with no call of any kind.
@@ -836,10 +837,10 @@ async def _answer(
     if u.route is Route.REFERENCE and not u.mantra_ids:
         yield run.done(Decision.DECLINED, "not_found")  # the named mantra does not exist
         return
-    if u.route is Route.LIST and understood.listed is not None and mode != "approved_only":
-        # D-54: the list is answered by code from the library's tables, with no model. Not in
-        # approved_only, which gives only the committee's answers (RUNBOOK 3, audit 2.2): the
-        # list question then looks for an approved answer like any other, else is limited.
+    if u.route is Route.LIST and understood.listed is not None:
+        # D-54: the list is answered by code from the library's tables, with no model. In every
+        # mode that answers, approved_only and past the cap too: it costs nothing (the lead's
+        # decision of 2 Dec, "Give lists"; audit 2.2 had held it back in approved_only).
         run.listing = listing = understood.listed
         shown = shown_list(listing, script=u.user_script)
         references = list({r.mantra_id: r for row in shown.rows for r in row.references}.values())
