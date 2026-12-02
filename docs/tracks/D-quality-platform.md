@@ -756,6 +756,15 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - q1048 and q1021 hold.
   - The `source` drops reproduce exactly.
   - Two notes for C: "3 to 6 dropped" holds in 7 of 9 `specific` runs, and q1021 is routed `theme` in 4 of 13.
+  - Merged as fc57c91 at 16:25 IST. C corrected its log on both notes (cd67f96).
+- **2 Dec, 16:50 IST: STOP, on the lead's word through Brain (16:45).** Every tab stops at its next step, and everything goes onto main. The lead then makes fixes in new tabs (Fix A, Fix B, Fix Brain). D takes up no fix and runs nothing for a fix tab.
+  - **Where D stopped:** in no task. No task of mine was in progress, no paid run was going, and nothing was queued. Today's spend: $0.00 of 100.
+  - **What is open:**
+    - Parked on the lead: D1.5 and D2.1 (#45); D1.7, D2.6, D3.5 and D3.6 (#46); D2.1, D2.2 and D3.2 (#61); D2.4 (#168); D3.1 (#179); D4.2 (#169).
+    - Standing: D2.13 (paid runs for the Data laptop, none asked), D4.1 (the results report, made at the freeze) and D4.3 (the runbook).
+    - My label is left only on #222 (the harm-request rule, with the lead).
+    - With the lead and starting paid work for D: #139 (the cards for mini, then their embed for B's E3).
+  - **Held until the lead lifts it.** A file of mine that a fix tab changes is not saved, formatted or reverted by me; I tell Brain.
 
 ### Decided without the lead
 
