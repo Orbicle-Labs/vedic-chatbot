@@ -189,6 +189,10 @@ class References(BaseModel):
     # The mantra IDs of each reference on its own, in order: a hymn gives all its mantras,
     # a reference that resolves to nothing gives (). Empty when the finder does not say.
     groups: tuple[tuple[str, ...], ...] = ()
+    # References to one mantra that the library does not hold, by key ("rig/1/1/9"): an
+    # invented reference, unlike a hymn or chapter too large to list, which resolves to
+    # nothing too (audit 3.2). Empty when the finder does not say.
+    unresolved: tuple[str, ...] = ()
 
 
 ReferenceFinder = Callable[[str], References]
@@ -209,7 +213,14 @@ def reference_finder(index: MantraTextIndex) -> ReferenceFinder:
         groups = tuple(tuple(index.resolve(reference)) for reference in parsed)
         mantra_ids = dict.fromkeys(mantra_id for group in groups for mantra_id in group)
         spans = tuple(dict.fromkeys((reference.start, reference.end) for reference in parsed))
-        return References(mantra_ids=tuple(mantra_ids), spans=spans, groups=groups)
+        unresolved = dict.fromkeys(
+            reference.key
+            for reference, group in zip(parsed, groups, strict=True)
+            if reference.full and not group
+        )
+        return References(
+            mantra_ids=tuple(mantra_ids), spans=spans, groups=groups, unresolved=tuple(unresolved)
+        )
 
     return find
 

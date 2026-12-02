@@ -156,7 +156,8 @@ def naming(text: str, cited_text: str = "वह मार्ग दिखात�
         ("It shows the way.", True),  # names no mantra
         ("Rigveda 1.1.2 says it shows the way.", False),  # names a mantra it does not cite
         ("Hymn Rigveda 1.1 says it shows the way.", True),  # a hymn holding the cited mantra
-        ("Rigveda 9.999.9 says it shows the way.", True),  # resolves to no mantra
+        # resolves to no mantra: names_unknown_mantra judges it (test_named_references.py)
+        ("Rigveda 9.999.9 says it shows the way.", True),
     ],
 )
 def test_a_sentence_that_names_a_mantra_it_does_not_cite_is_dropped(text: str, kept: bool) -> None:
