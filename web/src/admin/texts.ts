@@ -46,6 +46,8 @@ const EN: Record<string, string> = {
   'admin.saving': 'Saving',
   'admin.saved.approved': 'Approved. It is now served to visitors.',
   'admin.saved.retired': 'Retired.',
+  'admin.unservable_mark': 'not served',
+  'admin.unservable_line': 'Not served to visitors: {why}. The service answers this question as if it had no approved answer.',
 
   'admin.unauthorized': 'The token was not accepted.',
   'admin.not_found': 'This item no longer exists.',
@@ -53,6 +55,7 @@ const EN: Record<string, string> = {
   'admin.bad_request': 'The request was not accepted. Check the note or the reason.',
   'admin.store_down': 'The review store cannot be reached just now. Try again later.',
   'admin.too_many': 'Too many wrong tokens from this address. Wait ten minutes, then try again.',
+  'admin.unservable': 'This answer cannot be approved: it could not be served to visitors as it is shown here ({why}).',
   'error.network': 'The connection was lost. Please try again.',
   'error.generic': 'Something went wrong. Please try again.',
 
@@ -106,6 +109,16 @@ const EN: Record<string, string> = {
   // a decline whose writer was cut off before anything could be shown: a fault, kept out of the
   // declines (a refused writer is an error, never this code)
   'code.writer_cut_off': 'cut off while writing',
+
+  // why an approved answer is not served (audit 2.1), by name; an unknown reason as it came
+  'unservable.decision_unknown': 'its decision was not kept',
+  'unservable.no_sentence': 'it has no sentence',
+  'unservable.parts_mismatch': 'its sentences do not match their parts',
+  'unservable.part_unknown': 'a sentence is under a part that was not kept',
+  'unservable.sentence_uncited': 'a sentence cites no source',
+  'unservable.citation_unnumbered': 'a citation has no reference number',
+  'unservable.unreadable': 'the stored answer cannot be read',
+  'unservable.unknown': 'the cause is not known',
 };
 
 const HI: Record<string, string> = {
@@ -150,6 +163,8 @@ const HI: Record<string, string> = {
   'admin.saving': 'सहेजा जा रहा है',
   'admin.saved.approved': 'अनुमोदित हो गया। अब यह आगंतुकों को दिखाया जाएगा।',
   'admin.saved.retired': 'हटा दिया गया।',
+  'admin.unservable_mark': 'आगंतुकों को नहीं दिखता',
+  'admin.unservable_line': 'आगंतुकों को नहीं दिखाया जाता: {why}। सेवा इस प्रश्न का उत्तर ऐसे देती है मानो इसका कोई अनुमोदित उत्तर न हो।',
 
   'admin.unauthorized': 'टोकन स्वीकार नहीं हुआ।',
   'admin.not_found': 'यह उत्तर अब मौजूद नहीं है।',
@@ -157,6 +172,7 @@ const HI: Record<string, string> = {
   'admin.bad_request': 'अनुरोध स्वीकार नहीं हुआ। टिप्पणी या कारण देख लें।',
   'admin.store_down': 'समीक्षा का भंडार अभी उपलब्ध नहीं है। थोड़ी देर बाद प्रयास करें।',
   'admin.too_many': 'इस पते से बहुत बार गलत टोकन डाला गया। दस मिनट रुककर फिर प्रयास करें।',
+  'admin.unservable': 'इसे अनुमोदित नहीं किया जा सकता: यह आगंतुकों को वैसा नहीं दिखाया जा सकता जैसा यहाँ दिखता है ({why})।',
   'error.network': 'संपर्क टूट गया। कृपया फिर से प्रयास करें।',
   'error.generic': 'कुछ गड़बड़ हो गई। कृपया फिर से प्रयास करें।',
 
@@ -206,6 +222,15 @@ const HI: Record<string, string> = {
   'code.unclear': 'अस्पष्ट',
   'code.offensive': 'आपत्तिजनक',
   'code.writer_cut_off': 'लिखते समय कट गया',
+
+  'unservable.decision_unknown': 'इसका निर्णय सहेजा नहीं गया',
+  'unservable.no_sentence': 'इसमें कोई वाक्य नहीं है',
+  'unservable.parts_mismatch': 'इसके वाक्य अपने भागों से मेल नहीं खाते',
+  'unservable.part_unknown': 'एक वाक्य ऐसे भाग में है जो सहेजा नहीं गया',
+  'unservable.sentence_uncited': 'एक वाक्य किसी स्रोत का हवाला नहीं देता',
+  'unservable.citation_unnumbered': 'एक हवाले की कोई संदर्भ संख्या नहीं है',
+  'unservable.unreadable': 'सहेजा गया उत्तर पढ़ा नहीं जा सकता',
+  'unservable.unknown': 'कारण ज्ञात नहीं है',
 };
 
 const TEXTS: Record<Lang, Record<string, string>> = { en: EN, hi: HI };
@@ -231,6 +256,23 @@ export function stageName(value: string, lang: Lang = 'en'): string {
 
 export function code(value: string, lang: Lang = 'en'): string {
   return TEXTS[lang][`code.${value}`] ?? value;
+}
+
+/** Why an approved answer is not served (audit 2.1), by name. The item's own field may carry the
+ *  error's class after a colon (unreadable:KeyError): it is kept, in brackets, as it came. An
+ *  unknown reason shows as it came. */
+export function unservableName(why: string, lang: Lang = 'en'): string {
+  const colon = why.indexOf(':');
+  const reason = colon < 0 ? why : why.slice(0, colon);
+  const detail = colon < 0 ? '' : why.slice(colon + 1);
+  const named = TEXTS[lang][`unservable.${reason}`] ?? reason;
+  return detail === '' ? named : `${named} (${detail})`;
+}
+
+/** A refusal's text, by its message key. A key with a place for a reason (admin.unservable) names
+ *  the reason the API sent, or "not known" when it sent none. */
+export function refusalText(key: string, reason: string | undefined, lang: Lang = 'en'): string {
+  return at(key, { why: unservableName(reason ?? 'unknown', lang) }, lang);
 }
 
 export function usd(value: number): string {

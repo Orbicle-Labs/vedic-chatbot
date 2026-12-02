@@ -105,6 +105,18 @@
   color: var(--ok);
 }
 
+/* An approved answer that is not served (audit 2.1): on the item, and as a mark in the list. */
+.unservable {
+  padding: 0.4rem 0.6rem;
+  border-left: 3px solid var(--warn);
+  color: var(--text);
+}
+
+.unservable-mark {
+  color: var(--warn);
+  font-weight: 600;
+}
+
 .items {
   margin: 1rem 0;
   padding: 0;

@@ -12,8 +12,8 @@ import { AnswerCard } from '../components/AnswerCard.tsx';
 import { langTag } from '../strings.ts';
 import { approveItem, getItem, listItems, retireItem } from './api.ts';
 import type { Result } from './api.ts';
-import { MAX_NOTE_CHARS, actionsFor, canSubmit, itemToView, numberedPassages } from './review.ts';
-import { useAt, useCode } from './lang.tsx';
+import { MAX_NOTE_CHARS, actionsFor, canSubmit, itemToView, notServed, numberedPassages } from './review.ts';
+import { useAt, useCode, useRefusal, useUnservableName } from './lang.tsx';
 import { moment } from './texts.ts';
 import { ITEM_KINDS } from './types.ts';
 import type { ItemDetail, ItemKind, ItemSummary } from './types.ts';
@@ -138,12 +138,7 @@ export function ReviewScreen({ token, onUnauthorized }: Props) {
               <span className="item-question" lang={langTag(item.language)}>
                 {item.question}
               </span>
-              <span className="item-meta">
-                {moment(item.created_at)}
-                {item.language !== null && ` · ${item.language}`}
-                {item.reports > 0 && ` · ${at('admin.reports_count', { count: item.reports })}`}
-                {item.has_answer === false && ` · ${at('admin.no_answer')}`}
-              </span>
+              <ItemMeta item={item} />
             </button>
           </li>
         ))}
@@ -159,6 +154,26 @@ export function ReviewScreen({ token, onUnauthorized }: Props) {
   );
 }
 
+/** A list row's line under its question. An approved answer that is not served carries a mark,
+ *  so the committee finds it without opening each one (audit 2.1). Exported for the view tests. */
+export function ItemMeta({ item }: { item: ItemSummary }) {
+  const at = useAt();
+  return (
+    <span className="item-meta">
+      {moment(item.created_at)}
+      {item.language !== null && ` · ${item.language}`}
+      {item.reports > 0 && ` · ${at('admin.reports_count', { count: item.reports })}`}
+      {item.has_answer === false && ` · ${at('admin.no_answer')}`}
+      {notServed(item) !== null && (
+        <>
+          {' · '}
+          <span className="unservable-mark">{at('admin.unservable_mark')}</span>
+        </>
+      )}
+    </span>
+  );
+}
+
 interface PanelProps {
   token: string;
   id: string;
@@ -167,10 +182,17 @@ interface PanelProps {
   onUnauthorized: () => void;
 }
 
+// A refusal's message key, and the reason code it names, if any (admin.unservable, audit 2.1).
+interface Problem {
+  key: string;
+  reason?: string;
+}
+
 function ItemPanel({ token, id, onBack, onChanged, onUnauthorized }: PanelProps) {
   const at = useAt();
+  const refusal = useRefusal();
   const [item, setItem] = useState<ItemDetail | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblem] = useState<Problem | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
   const problemLine = useRef<HTMLParagraphElement | null>(null);
   const focusProblem = useRef(false);
@@ -181,7 +203,7 @@ function ItemPanel({ token, id, onBack, onChanged, onUnauthorized }: PanelProps)
       if (!live) return;
       if (result.ok) setItem(result.data);
       else if (result.key === 'admin.unauthorized') onUnauthorized();
-      else setProblem(result.key);
+      else setProblem({ key: result.key });
     });
     return () => {
       live = false;
@@ -205,7 +227,7 @@ function ItemPanel({ token, id, onBack, onChanged, onUnauthorized }: PanelProps)
       onUnauthorized();
     } else {
       focusProblem.current = true;
-      setProblem(result.key);
+      setProblem(result.reason === undefined ? { key: result.key } : { key: result.key, reason: result.reason });
     }
   };
 
@@ -216,7 +238,7 @@ function ItemPanel({ token, id, onBack, onChanged, onUnauthorized }: PanelProps)
       </button>
       {problem !== null && (
         <p className="problem" role="alert" tabIndex={-1} ref={problemLine}>
-          {at(problem)}
+          {refusal(problem.key, problem.reason)}
         </p>
       )}
       {item === null ? (
@@ -244,6 +266,8 @@ interface BodyProps {
 export function ItemBody({ item, saved, onApprove, onRetire }: BodyProps) {
   const at = useAt();
   const code = useCode();
+  const unservable = useUnservableName();
+  const why = notServed(item);
   const heading = useRef<HTMLHeadingElement | null>(null);
   const savedLine = useRef<HTMLParagraphElement | null>(null);
   const allowed = actionsFor(item.status);
@@ -267,6 +291,7 @@ export function ItemBody({ item, saved, onApprove, onRetire }: BodyProps) {
         {item.language !== null && ` · ${item.language}`}
         {item.decision !== null && ` · ${code(item.decision)}`}
       </p>
+      {why !== null && <p className="unservable">{at('admin.unservable_line', { why: unservable(why) })}</p>}
       {saved !== null && (
         <p className="saved" role="status" tabIndex={-1} ref={savedLine}>
           {at(saved)}

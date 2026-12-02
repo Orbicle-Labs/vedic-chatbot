@@ -9,13 +9,15 @@ import { createServer } from 'vite';
 import type { ViteDevServer } from 'vite';
 
 import { createAdminStore, fakeNumbers } from '../../fake/admin.ts';
-import type { ItemDetail } from '../../src/admin/types.ts';
+import type { ItemDetail, ItemSummary } from '../../src/admin/types.ts';
 import { STREAMS } from '../recorded.ts';
+import type * as AdminRender from './admin_render.ts';
 import type * as Render from './render.ts';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 let vite: ViteDevServer;
 let render: typeof Render;
+let rows: typeof AdminRender;
 const store = createAdminStore(STREAMS);
 
 function item(id: string): ItemDetail {
@@ -32,6 +34,7 @@ before(async () => {
     server: { middlewareMode: true, hmr: false, ws: false },
   });
   render = (await vite.ssrLoadModule('/test/view/render.ts')) as typeof Render;
+  rows = (await vite.ssrLoadModule('/test/view/admin_render.ts')) as typeof AdminRender;
 });
 
 after(async () => {
@@ -200,4 +203,63 @@ test('without top questions, the page shows no question text at all', () => {
   const { top_questions: _dropped, ...numbers } = fakeNumbers(7);
   const html = render.renderNumbers(numbers);
   assert.doesNotMatch(html, /Most asked questions|invented lamp/);
+});
+
+test('an approved answer that is not served says why, by name, in both languages, and can still be retired', () => {
+  // Audit 2.1: D's review API sends `unservable` on an approved item that cannot be served whole.
+  const approved = item('approved-invented-1');
+  const html = render.renderItem({ ...approved, unservable: 'citation_unnumbered' });
+  assert.match(
+    html,
+    /<p class="unservable">Not served to visitors: a citation has no reference number\. The service answers this question as if it had no approved answer\.<\/p>/,
+  );
+  assert.doesNotMatch(html, /citation_unnumbered/, 'the code by its name, never raw');
+  assert.match(html, />Retire<\/button>/, 'the committee can retire it');
+  const unread = render.renderItem({ ...approved, unservable: 'unreadable:KeyError' });
+  assert.match(unread, /Not served to visitors: the stored answer cannot be read \(KeyError\)\./);
+  const unknown = render.renderItem({ ...approved, unservable: 'an_invented_new_code' });
+  assert.match(unknown, /Not served to visitors: an_invented_new_code\./, 'an unknown code as it came');
+  const hindi = render.renderItem({ ...approved, unservable: 'sentence_uncited' }, null, 'hi');
+  assert.match(hindi, /<p class="unservable">आगंतुकों को नहीं दिखाया जाता: एक वाक्य किसी स्रोत का हवाला नहीं देता।/);
+  for (const served of [approved, { ...approved, unservable: null }, { ...approved, unservable: '' }]) {
+    assert.doesNotMatch(render.renderItem(served), /class="unservable"/);
+  }
+});
+
+test('in the list, an approved answer that is not served carries a mark, in both languages', () => {
+  const row: ItemSummary = {
+    id: 'approved-invented-row',
+    kind: 'approved',
+    question: 'An invented approved question?',
+    language: 'en',
+    decision: 'answered',
+    created_at: '2026-11-30T08:00:00Z',
+    reports: 0,
+    status: 'approved',
+    unservable: 'part_unknown',
+  };
+  assert.match(rows.renderItemMeta(row), /2026-11-30 08:00 · en · <span class="unservable-mark">not served<\/span>/);
+  assert.match(rows.renderItemMeta(row, 'hi'), /<span class="unservable-mark">आगंतुकों को नहीं दिखता<\/span>/);
+  for (const served of [{ ...row, unservable: null }, { ...row, unservable: undefined }]) {
+    assert.doesNotMatch(rows.renderItemMeta(served), /unservable-mark/);
+  }
+});
+
+test('a partial answer under review shows its notice below its sentences, as it was shown and is served', () => {
+  // Audit 2.1: what the committee approves is what is later served beside its mark.
+  // The fake's reported answer is the recorded partial stream: sentences, then its notice.
+  const reported = item('reqinventedreported1');
+  assert.equal(reported.decision, 'partial');
+  assert.ok(reported.sentences.length > 0 && typeof reported.fixed_text === 'string' && reported.fixed_text !== '');
+  const html = render.renderItem(reported);
+  const at = html.indexOf('class="fixed partial"');
+  assert.ok(at > html.lastIndexOf('class="sentence"'), 'below the last sentence');
+  assert.match(html, /<p class="fixed partial" lang="en">This invented reply stands in for the fixed partial text\.<\/p>/);
+  assert.doesNotMatch(html, /The visitor saw this reply/, 'not the caption of an answer with no sentence');
+  assert.match(html, />Approve<\/button>/);
+  const notice = 'An invented partial notice in another wording.';
+  assert.match(render.renderItem({ ...reported, fixed_text: notice }), /<p class="fixed partial" lang="en">An invented partial notice in another wording\.<\/p>/);
+  const answered = item('draft-invented-deep');
+  assert.ok(answered.sentences.length > 0);
+  assert.doesNotMatch(render.renderItem(answered), /class="fixed/, 'no notice where none was shown');
 });
