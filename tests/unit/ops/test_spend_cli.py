@@ -133,20 +133,57 @@ def test_only_a_person_who_types_yes_gives_a_hold_back(
     assert "timed-out:1" in listed.output and "write_deep" in listed.output
     assert "kept (ReadTimeout)" in listed.output and "Held in all: $0.250000" in listed.output
 
-    nobody = CliRunner().invoke(cli, ["ops", "holds", "--release", "timed-out:1"])
+    give_back = ["ops", "holds", "--release", "timed-out:1", "--by", "an invented reader"]
+    nobody = CliRunner().invoke(cli, give_back)
     assert nobody.exit_code == 2 and "only by a person" in nobody.output
     assert holds.held_on(today) == 0.25  # nothing changed
 
     monkeypatch.setattr(ops_cli, "_can_type", lambda: True)
-    wrong = CliRunner().invoke(cli, ["ops", "holds", "--release", "no-such:1"])
+    wrong = CliRunner().invoke(cli, ["ops", "holds", "--release", "no-such:1", "--by", "reader"])
     assert wrong.exit_code == 2 and "no open hold no-such:1" in wrong.output
+    # Session D's read of bc85af9: a hand on the money guard names who it was.
+    for label in ([], ["--by", " "], ["--by", "x" * 41], ["--by", "a{b}"]):
+        unnamed = CliRunner().invoke(
+            cli, ["ops", "holds", "--release", "timed-out:1", *label], input="yes\n"
+        )
+        assert unnamed.exit_code == 2 and "needs --by" in unnamed.output
     for typed in ("\n", "no\n"):
-        said = CliRunner().invoke(cli, ["ops", "holds", "--release", "timed-out:1"], input=typed)
+        said = CliRunner().invoke(cli, give_back, input=typed)
         assert said.exit_code == 1 and "Nothing was changed." in said.output
-    assert holds.held_on(today) == 0.25
-    yes = CliRunner().invoke(cli, ["ops", "holds", "--release", "timed-out:1"], input="yes\n")
+    assert holds.held_on(today) == 0.25 and holds.releases_by_hand() == []
+    yes = CliRunner().invoke(cli, give_back, input="yes\n")
     assert yes.exit_code == 0, yes.output
-    assert "Given back: $0.250000" in yes.output and holds.held_on(today) == 0
+    assert "Given back: $0.250000, by an invented reader" in yes.output
+    assert holds.held_on(today) == 0
+    [kept_line] = holds.releases_by_hand()
+    assert (kept_line["key"], kept_line["by"]) == ("timed-out:1", "an invented reader")
+    after = CliRunner().invoke(cli, ["ops", "holds"])
+    assert "No open hold." in after.output
+    assert "given back by hand: timed-out:1  $0.250000  by an invented reader" in after.output
+
+
+def test_spend_names_a_stream_counted_at_its_upper_bound_apart_from_an_unknown_cost(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Since 2 Dec a stream that broke or was left early is logged at its prompt and what it
+    wrote. It is in the total, so it must not be reported as counting for nothing."""
+    path = tmp_path / "llm_calls.jsonl"
+    monkeypatch.setenv("VEDIC_LLM_LEDGER", str(path))
+    left = _record("2026-11-29", "anthropic", 0.004).model_copy(
+        update={"status": "error", "cost_complete": False, "call_id": "left-early"}
+    )
+    ledger.append(left, path)
+    result = CliRunner().invoke(cli, ["ops", "spend", "--day", "2026-11-29"])
+    assert "Counted at an upper bound for 1 stream(s)" in result.output
+    assert "$0.004000 of the total" in result.output
+    assert "Cost unknown" not in result.output and "Total $0.004000" in result.output
+    timed_out = _record("2026-11-29", "anthropic", 0.0).model_copy(
+        update={"status": "timeout", "cost_complete": False, "call_id": "timed-out"}
+    )
+    ledger.append(timed_out, path)
+    result = CliRunner().invoke(cli, ["ops", "spend", "--day", "2026-11-29"])
+    assert "Counted at an upper bound for 1 stream(s)" in result.output
+    assert "Cost unknown for 1 failed attempt(s)" in result.output
 
 
 def test_a_failed_attempt_with_no_usage_is_named_apart_from_a_missing_price(

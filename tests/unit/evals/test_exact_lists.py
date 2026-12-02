@@ -208,3 +208,24 @@ def test_the_report_says_extras_still_fail_a_metre_list() -> None:
     )
     metre = exact.report([result])["metre"]
     assert metre["extras_fail"] is True and metre["share"] == 0.0
+
+
+def test_the_command_names_the_lists_with_extras_under_a_share_that_looks_whole() -> None:
+    """The lead's "count only" (2 Dec): deity can read 60 of 60 while lists hold extras. The
+    printed line says how many, so the full share never hides what waits for #265."""
+    from vedic.evals import cli
+
+    with_extra = exact.check_list(item_of(), lambda i: ["rig/1/1/1", "rig/1/1/2", "sama/2"])
+    whole = exact.check_list(item_of(), lambda i: ["rig/1/1/1", "sama/2"])
+    deity = exact.report([with_extra, whole])["deity"]
+    assert deity["share"] == 1.0
+    assert cli._extras_line(deity) == (
+        "1 list(s) hold an extra mantra: counted and named, not failed, until #265"
+    )
+    assert cli._extras_line(exact.report([whole])["deity"]) == ""
+    metre = exact.check_list(
+        item_of(kind="metre", style="variant"), lambda i: ["rig/1/1/1", "rig/1/1/2", "sama/2"]
+    )
+    assert cli._extras_line(exact.report([metre])["metre"]) == (
+        "1 list(s) hold an extra mantra: each is wrong"
+    )

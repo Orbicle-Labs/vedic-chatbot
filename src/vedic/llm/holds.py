@@ -23,7 +23,8 @@ What stays open, and for how long:
   it had written are logged as its cost, as an upper bound, and the hold is given back.
 - A hold whose process died counts the same way: the request may have reached the provider.
 - A person can list the day's holds and give one back by hand, after checking the provider's
-  usage page: `vedic ops holds` and `vedic ops holds --release <key>` (the lead, 2 Dec).
+  usage page: `vedic ops holds` and `vedic ops holds --release <key> --by <label>` (the lead,
+  2 Dec). Each such release is also a line in llm_hold_releases.jsonl, which is never removed.
 - At the turn of the UTC day a new file starts, as the cap does. A call that began before
   midnight logs its cost on the day it ends, and its hold stays in the day it began.
 - A batch holds through `take` only while it is being submitted. Once its job file is saved,
@@ -214,15 +215,54 @@ def listing(day: str, ledger_file: Path | None = None) -> list[Listed]:
     return list(found.values())
 
 
+RELEASES = "llm_hold_releases.jsonl"  # never removed: who gave which hold back, and when
+
+
+def releases_path(ledger_file: Path | None = None) -> Path:
+    """The lasting record of the holds given back by hand, beside the call log."""
+    return (ledger_file or ledger.ledger_path()).with_name(RELEASES)
+
+
+def releases_by_hand(ledger_file: Path | None = None) -> list[dict[str, object]]:
+    """Every hold a person gave back, oldest first: ts, day, key, usd, role, why and by."""
+    path = releases_path(ledger_file)
+    if not path.is_file():
+        return []
+    found: list[dict[str, object]] = []
+    for raw in path.read_text(encoding="utf-8", errors="replace").split("\n"):
+        try:
+            line = json.loads(raw)
+        except ValueError:
+            continue
+        if isinstance(line, dict) and "key" in line:
+            found.append(line)
+    return found
+
+
 def release_by_hand(key: str, day: str, by: str) -> float | None:
     """A person gives a hold back, after checking the provider's usage page that the call was
     not billed or is already counted. Returns what was held, or None when the day holds no such
-    open hold. The line names who did it; nothing is removed from the file."""
+    open hold. `by` is a label for who did it, never a key or a token.
+
+    It is a hand on the money guard, so its trace outlives the day: the lasting line is written
+    first, to a file that is never removed, and only then the release in the day's file. If
+    the lasting line cannot be written, nothing is given back."""
     log_file = ledger.ledger_path()
     with ledger.locked(log_file):
         usd = open_holds(day, log_file).get(key)
         if usd is None:
             return None
+        listed = next((item for item in listing(day, log_file) if item.key == key), None)
+        lasting = {
+            "ts": ledger.now_utc().isoformat(timespec="seconds"),
+            "day": day,
+            "key": key,
+            "usd": usd,
+            "role": listed.role if listed else "",
+            "why": listed.why if listed else "",
+            "by": by,
+        }
+        ledger.write_line(releases_path(log_file), json.dumps(lasting))
         line = {"op": "release", "key": key, "by": by}
         ledger.write_line(holds_path(day, log_file), json.dumps(line))
     log.info("hold_released_by_hand", key=key, usd=round(usd, 6), by=by)

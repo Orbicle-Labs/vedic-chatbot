@@ -1363,6 +1363,17 @@ def _exact(items: Sequence[exact.ExactItem], scope: str) -> tuple[dict[str, Any]
     return kinds, path
 
 
+def _extras_line(values: Mapping[str, Any]) -> str:
+    """For a kind of list: how many lists hold a mantra the item does not expect, and whether
+    that fails them. A share of 60 of 60 must not hide the lists that wait for #265."""
+    held = len(values.get("with_extras") or ())
+    if not held:
+        return ""
+    if values.get("extras_fail", True):
+        return f"{held} list(s) hold an extra mantra: each is wrong"
+    return f"{held} list(s) hold an extra mantra: counted and named, not failed, until #265"
+
+
 @app.command("exact")
 def exact_run(
     max_usd: MaxUsd = None,
@@ -1385,6 +1396,9 @@ def exact_run(
         typer.echo(
             f"  {kind:<10} {values['checked']:>5} of {values['n']:<5} {share}{target}{met}{waits}"
         )
+        extras = _extras_line(values)
+        if extras:
+            typer.echo(f"      {extras}")
         if kind in ("reference", "pasted"):
             for style, part in values["styles"].items():
                 outside = values["outside_target"].get(style)

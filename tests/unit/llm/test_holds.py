@@ -411,6 +411,23 @@ async def test_a_stream_that_breaks_is_counted_the_same_way(
     assert bound_of(10_000_000) == pytest.approx(gateway_module._claude_worst(call, USER))
 
 
+def test_an_unfinished_stream_of_a_role_that_thinks_is_counted_at_its_whole_limit(
+    gateway_env: GatewayEnv,
+) -> None:
+    """Session D's read of bc85af9: only streamed text is counted, and thinking is billed and
+    never streamed to us. Both streamed roles run without thinking today; a role that thinks
+    must not be counted too low, so its bound is its whole output limit."""
+    import dataclasses
+
+    call = gateway_module.claude_call("write_normal", PROMPT, USER, None)
+    assert call.role.no_thinking  # today's roles: the bound follows what was written
+    assert gateway_module._claude_bound(call, USER, 40) < gateway_module._claude_worst(call, USER)
+    thinks = dataclasses.replace(call, role=call.role.model_copy(update={"no_thinking": False}))
+    assert gateway_module._claude_bound(thinks, USER, 40) == pytest.approx(
+        gateway_module._claude_worst(thinks, USER)
+    )
+
+
 def test_a_person_can_list_the_holds_and_give_one_back(gateway_env: GatewayEnv) -> None:
     kept = holds.take("timed-out:1", 0.30, cap=1.0, role="write_deep")
     open_one = holds.take("in-flight:1", 0.20, cap=1.0, role="support_check")
@@ -426,6 +443,39 @@ def test_a_person_can_list_the_holds_and_give_one_back(gateway_env: GatewayEnv) 
     assert [i.key for i in holds.listing(TODAY)] == ["in-flight:1"]
     assert holds.held_on(TODAY) == pytest.approx(0.20)
     assert '"by": "reader"' in holds.holds_path(TODAY).read_text(encoding="utf-8")
+
+
+def test_a_release_by_hand_leaves_a_line_that_outlives_the_days_holds_file(
+    gateway_env: GatewayEnv,
+) -> None:
+    """Session D's read of bc85af9: the day's holds file is removed after two days, so nothing
+    showed afterwards who gave money back to the cap. Each release by hand is also a line in a
+    file that is never removed: when, which hold, how much, for which role, and who."""
+    import json
+
+    kept = holds.take("timed-out:1", 0.30, cap=1.0, role="write_deep")
+    assert isinstance(kept, holds.Hold)
+    holds.keep(kept, "ReadTimeout")
+    assert holds.releases_by_hand() == []
+    assert holds.release_by_hand("no-such:1", TODAY, by="reader") is None
+    assert holds.releases_by_hand() == []  # nothing given back, nothing written
+    assert holds.release_by_hand("timed-out:1", TODAY, by="reader") == 0.30
+
+    lasting = holds.releases_path()
+    assert lasting.parent == gateway_env.ledger.parent
+    assert not lasting.name.startswith(holds.PREFIX)  # the sweep of old days never takes it
+    [line] = [json.loads(raw) for raw in lasting.read_text(encoding="utf-8").splitlines()]
+    assert (line["day"], line["key"], line["usd"], line["role"], line["by"], line["why"]) == (
+        TODAY,
+        "timed-out:1",
+        0.30,
+        "write_deep",
+        "reader",
+        "ReadTimeout",
+    )
+    assert line["ts"].startswith(TODAY)
+    holds.holds_path(TODAY).unlink()  # the day's file is gone, as after two days
+    assert [(r["key"], r["by"]) for r in holds.releases_by_hand()] == [("timed-out:1", "reader")]
 
 
 async def test_a_refused_or_cut_off_reply_is_paid_for_and_its_hold_released(

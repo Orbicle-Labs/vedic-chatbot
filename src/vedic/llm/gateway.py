@@ -309,11 +309,14 @@ UNFINISHED_MARGIN_TOKENS = 200  # output a stream may have made and not yet hand
 def _claude_bound(call: ClaudeCall, user: str, written_chars: int) -> float:
     """The most a stream that did not finish can have cost: its whole prompt, and as output the
     characters it had streamed (a character is never less than a token for our texts) plus a
-    margin, and never more than the role's output limit."""
+    margin, and never more than the role's output limit. A role that thinks is counted at its
+    whole limit: thinking is billed as output and is not among the streamed text."""
     chars = len(call.prompt.text) + len(call.shared) + len(user)
     chars += sum(len(block) for doc in call.documents for block in doc.blocks)
     limit = int(call.request["max_tokens"])
     output = min(limit, written_chars + UNFINISHED_MARGIN_TOKENS)
+    if not call.role.no_thinking:
+        output = limit
     return cost.claude_worst_case(call.model, prompt_chars=chars, max_tokens=output)
 
 
