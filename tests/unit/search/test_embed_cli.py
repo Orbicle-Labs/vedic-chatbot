@@ -188,6 +188,7 @@ def test_an_unknown_scope_is_refused_before_anything_is_read(library: Path) -> N
     ("command", "tag"),
     [
         ("passages", "embed-passages-mini"),
+        ("translations", "embed-translations-mini"),
         ("questions", "embed-questions-mini"),
         ("cards", "embed-cards-mini"),
     ],
@@ -209,8 +210,10 @@ def test_every_paid_embed_call_carries_its_job_as_its_tag(
         card_id="c1", mantra_id="rig/1/1/1", gist_hi="गढ़ा सार", gist_en="an invented gist",
         key_terms=(), exact_points=(), listed_topics=(),
     )  # fmt: skip
+    one_copy = DensePassage("p01", "rig/1/1/1", "WorkA", "en", "rig", "an invented copy")
     monkeypatch.setattr(cli, "sets_for_search", lambda scope: [one_set])
     monkeypatch.setattr(cli, "cards_for_search", lambda scope: [one_card])
+    monkeypatch.setattr(cli, "read_copies", lambda scope: [one_copy])
     seen: list[str | None] = []
 
     async def no_call(items: object, archive: object, *, model_id: str) -> RunResult:
@@ -221,4 +224,29 @@ def test_every_paid_embed_call_carries_its_job_as_its_tag(
     result = runner.invoke(cli.app, [command, "--scope", "mini", "--max-usd", "0.05"])
     assert result.exit_code == 0, result.output
     assert seen == [tag]
-    assert ledger._TAG.get() != tag  # the tag ends with the job
+    assert ledger._TAG.get() is None  # the tag ends with the job (A on #272)
+
+
+def test_the_shortening_check_s_calls_carry_its_tag(
+    library: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#271: the one paid command without a scope names itself too (A on #272)."""
+    from types import SimpleNamespace
+
+    from vedic.llm import ledger
+
+    seen: list[str | None] = []
+    full = [full_vector(n) for n in range(len(TEXTS))]
+
+    async def both_sizes(texts: list[str]) -> tuple[SimpleNamespace, SimpleNamespace]:
+        seen.append(ledger._TAG.get())
+        short = [shorten(vector, cli.CHECK_DIM) for vector in full]
+        return SimpleNamespace(vectors=full, cost_usd=0.0), SimpleNamespace(
+            vectors=short, cost_usd=0.0
+        )
+
+    monkeypatch.setattr(cli, "_both_sizes", both_sizes)
+    result = runner.invoke(cli.app, ["shortening-check", "--max-usd", "0.05"])
+    assert result.exit_code == 0, result.output
+    assert seen == ["embed-shortening-check"]
+    assert ledger._TAG.get() is None
