@@ -1163,3 +1163,4 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - D, L and X: phase logs and one ledger clause. L's entry records C's test question and runs correctly.
   - The sync brought #268's and #272's 14 files, the same as on `main`.
   - Merged as 809fde7 (01:38 IST).
+- 3 Dec, **#275 (landing 56) cross-checked, OK, read to ff19fdf** (7361749248). D's runbook line on a stopped vector load matches B's clean-up (#268). The rest are phase logs, and the sync brought no file.
