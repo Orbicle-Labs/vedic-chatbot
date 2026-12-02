@@ -1,5 +1,5 @@
 """What `uv run vedic lib ingest` left in the local database. Reads only. Needs the ingest to
-have run twice on the real export, so it never runs in CI.
+have run twice on the real export with the same code, so it never runs in CI.
 
     uv run vedic lib ingest
     uv run vedic lib ingest
@@ -90,14 +90,23 @@ def test_every_work_language_is_stored_and_only_hi_sa_en_are_searched(conn: Conn
 
 
 def test_the_latest_run_over_an_unchanged_export_changed_nothing(conn: Connection) -> None:
+    # Only a second run of the same code over the same export must change nothing. A run on new
+    # code may change rows on purpose: the run for D-66 changed 776 data issues (#262).
     runs = conn.execute(
-        select(lib.ingest_runs.c.run_id, lib.ingest_runs.c.file_hashes, lib.ingest_runs.c.counts)
+        select(
+            lib.ingest_runs.c.run_id,
+            lib.ingest_runs.c.file_hashes,
+            lib.ingest_runs.c.code_commit,
+            lib.ingest_runs.c.counts,
+        )
         .where(lib.ingest_runs.c.status == "done")
         .order_by(lib.ingest_runs.c.run_id.desc())
         .limit(2)
     ).all()
     if len(runs) < 2 or runs[0].file_hashes != runs[1].file_hashes:
         pytest.skip("run the ingest twice on the same export first")
+    if runs[0].code_commit is None or runs[0].code_commit != runs[1].code_commit:
+        pytest.skip("the last two runs used different code: run the ingest again on this commit")
     latest = runs[0].counts
     print(f"\nrun {runs[0].run_id}: built {latest['built']}, changed {latest['changed']}")
     assert latest["built"] in (FULL_BUILT, MINI_BUILT)  # a full or a mini build, exactly

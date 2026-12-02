@@ -1,5 +1,7 @@
 """Writing lib rows: a second write of the same rows changes nothing. Needs Postgres with
-migration 0002. Everything happens in a transaction that is rolled back. Invented rows only.
+migration 0002. Everything happens in a transaction that is rolled back. Invented rows only,
+and the tests read back only their own invented work, so they pass on the scratch database
+and on one that holds the library alike.
 
     uv run pytest -m data tests/integration/db
 """
@@ -36,9 +38,13 @@ def conn() -> Iterator[Connection]:
     connection.close()
 
 
+WORK = "InventedWorkHindi"
+OURS = lib.works.c.work_id == WORK
+
+
 def _work(**change: Any) -> dict[str, Any]:
     row: dict[str, Any] = {
-        "work_id": "InventedWorkHindi",
+        "work_id": WORK,
         "veda": "rig",
         "lang": "hi",
         "files": ["bhashyas/rigved/InventedWorkHindi.xlsx"],
@@ -59,7 +65,7 @@ def test_a_second_write_of_the_same_rows_changes_nothing(conn: Connection) -> No
     assert lib_write.upsert(conn, "works", [_work()], first) == 1
     second = lib_write.start_run(conn, {"a.xlsx": "0" * 64}, None)
     assert lib_write.upsert(conn, "works", [_work()], second) == 0
-    stored = conn.execute(select(lib.works.c.ingest_run_id)).scalar_one()
+    stored = conn.execute(select(lib.works.c.ingest_run_id).where(OURS)).scalar_one()
     assert stored == first  # an unchanged row keeps the run that last changed it
 
 
@@ -68,7 +74,7 @@ def test_a_changed_row_is_updated_and_names_the_run_that_changed_it(conn: Connec
     lib_write.upsert(conn, "works", [_work()], first)
     second = lib_write.start_run(conn, {}, None)
     assert lib_write.upsert(conn, "works", [_work(data_rows=3)], second) == 1
-    row = conn.execute(select(lib.works.c.data_rows, lib.works.c.ingest_run_id)).one()
+    row = conn.execute(select(lib.works.c.data_rows, lib.works.c.ingest_run_id).where(OURS)).one()
     assert tuple(row) == (3, second)
 
 
