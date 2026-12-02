@@ -9,7 +9,8 @@ import { AdminApp } from '../../src/admin/AdminApp.tsx';
 import { NumbersBody } from '../../src/admin/NumbersScreen.tsx';
 import { ItemBody, ReviewScreen } from '../../src/admin/ReviewScreen.tsx';
 import type { ItemDetail, Numbers } from '../../src/admin/types.ts';
-import { App } from '../../src/App.tsx';
+import { App, QuestionLine } from '../../src/App.tsx';
+import type { Turn } from '../../src/App.tsx';
 import { AnswerCard } from '../../src/components/AnswerCard.tsx';
 import { LangContext } from '../../src/i18n.tsx';
 import type { Lang } from '../../src/strings.ts';
@@ -31,6 +32,11 @@ export function renderCard(view: AnswerView, options: CardOptions = {}): string 
       };
   const card = createElement(AnswerCard, { view, onAsk: () => {}, onRetry: () => {}, ...actions });
   return renderToStaticMarkup(createElement(LangContext.Provider, { value: options.lang ?? 'en' }, card));
+}
+
+/** The visitor's question line of one turn, as App draws it above the answer. */
+export function renderQuestion(turn: Turn): string {
+  return renderToStaticMarkup(createElement(QuestionLine, { turn, say: (key: string) => key }));
 }
 
 export function renderApp(): string {

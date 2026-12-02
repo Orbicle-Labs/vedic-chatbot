@@ -8,7 +8,7 @@ import { QuestionBox } from './components/QuestionBox.tsx';
 import { LANG_NAMES, LangContext, browserLanguages, saveLanguage, savedLanguage } from './i18n.tsx';
 import { LANGS, langTag, startLanguage, t } from './strings.ts';
 import type { Lang } from './strings.ts';
-import { EMPTY_VIEW, foldEvent } from './stream/answer.ts';
+import { EMPTY_VIEW, foldEvent, replyTag } from './stream/answer.ts';
 import type { AnswerView } from './stream/answer.ts';
 import { ask } from './stream/ask.ts';
 import { report } from './stream/report.ts';
@@ -19,6 +19,18 @@ export interface Turn {
   question: string;
   detailed: boolean; // asked again with the "detailed answer" button
   view: AnswerView;
+}
+
+/** The visitor's question above its answer, tagged like the answer: hi-Latn for Roman Hindi,
+ *  not hi (audit 2.4, X on 7dbedf2). */
+export function QuestionLine({ turn, say }: { turn: Turn; say: (key: string) => string }) {
+  return (
+    <p className="question">
+      <span className="visually-hidden">{say('ui.you')}: </span>
+      <span lang={langTag(replyTag(turn.view))}>{turn.question}</span>
+      {turn.detailed && <span className="tag">{say('ui.detailed_tag')}</span>}
+    </p>
+  );
 }
 
 export function App() {
@@ -109,11 +121,7 @@ export function App() {
         <main className="conversation">
           {turns.map((turn) => (
             <section className="turn" key={turn.id}>
-              <p className="question">
-                <span className="visually-hidden">{say('ui.you')}: </span>
-                <span lang={langTag(turn.view.language)}>{turn.question}</span>
-                {turn.detailed && <span className="tag">{say('ui.detailed_tag')}</span>}
-              </p>
+              <QuestionLine turn={turn} say={say} />
               <AnswerCard
                 view={turn.view}
                 onAsk={(question) => send(question)}

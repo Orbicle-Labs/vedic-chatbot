@@ -280,6 +280,16 @@ test('a Roman Hindi answer is tagged hi-Latn, so it is not read as Devanagari Hi
   assert.match(card(foldEvents(events)), /<div class="body" lang="en">/, 'no script: the language alone');
 });
 
+test('the question above a Roman Hindi answer is tagged hi-Latn too', () => {
+  // X on 7dbedf2: the question line once took the language alone, so it said hi.
+  const view = foldEvents(recordedStream('answer'));
+  const tag = (language: string | null, script: string | null): string =>
+    render.renderQuestion({ id: 1, question: 'Kya hai?', detailed: false, view: { ...view, language, script } });
+  assert.match(tag('hi', 'Latn'), /<span lang="hi-Latn">Kya hai\?<\/span>/);
+  assert.match(tag('hi', null), /<span lang="hi">Kya hai\?<\/span>/);
+  assert.match(tag(null, null), /<span>Kya hai\?<\/span>/);
+});
+
 test('the source marker is a button that says what it opens', () => {
   const html = shown('answer');
   assert.match(html, /<button type="button" class="marker" aria-expanded="false" aria-label="Quoted text [\d, ]+">/);
