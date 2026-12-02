@@ -309,6 +309,13 @@ named B.
     - The second-run test compares the last two runs only when both the export and the code commit match, and skips otherwise. A run on new code may change rows on purpose: run 3 for D-66 changed 776 data issues.
     - Postgres is down on this laptop, so the data tests could not run here. The Answer laptop's next data run shows them.
   - **A3.2's free guard:** `tests/unit/knowledge/test_quarantine.py` pins the rule of the 776 to `LEFT_OUT_KEY`. A changed block or a changed 19/71/1 under the same mark fails; the fix is a new mark in `shifted.py` and a new row in the test. It costs nothing to run.
+  - **`docs/DATA_SCOPE.md`** (8f49be8): sections 5 and 8 row 1 say that D-66 also covers the cards and the sets (D-68, point 6).
+  - **Landing #268 (B):** A cross-checked B's 57ab5f1, 17ae173 and 4bdb9d7. A found that a lost reply to the alias move deleted the build that was live, and B fixed it before the merge.
+- **#271 (L, 3 Dec): the calls of `vedic gen` carry tags** (dfdc7dc), so `vedic ops spend` names their origin:
+  - the tags are `gen-sets` (or `gen-sets-<experiment>`), `gen-cards-<topics>`, `gen-translations` and `gen-topics`;
+  - the tag covers the submit and the fetch, where a batch's cost is logged;
+  - six tests, each failing without the tag; `poe check` passed 2,441;
+  - `docs/RUNBOOK.md` section 3 lists them, with B's embed tags, in one edit (492ef3b).
 
 ### Decided without the lead
 
