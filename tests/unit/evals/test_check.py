@@ -295,6 +295,26 @@ def test_check_with_meaning_reads_the_invented_set_and_gives_both_rates_apart(
     assert both.exit_code == 2 and "needs no people's marks" in both.output
 
 
+def test_the_support_check_s_calls_carry_the_set_as_their_tag(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A call with no tag is of unknown origin in `vedic ops spend` (2 Dec): the check names its set.
+    from vedic.llm import ledger
+
+    monkeypatch.setattr(runner, "runs_dir", lambda: tmp_path / "runs")
+    monkeypatch.setenv("VEDIC_LLM_MODE", "replay")
+    seen: list[str | None] = []
+
+    async def watching(text: Sentence, titles: Mapping[str, str]) -> Support:
+        seen.append(ledger._TAG.get())
+        return await fake_checker(text, titles)
+
+    monkeypatch.setattr(cli, "_support_verdict", watching)
+    result = app_runner.invoke(cli.app, ["check", "--meaning", "--max-usd", "0"], env=GITHUB_LIKE)
+    assert result.exit_code == 0, result.output
+    assert seen and set(seen) == {f"check-{check.MEANING_SET}"}
+
+
 def test_check_build_refuses_a_run_whose_support_check_was_on(live_run: str) -> None:
     info = runner.load_info(live_run)
     folder = runner.runs_dir() / live_run

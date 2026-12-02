@@ -1170,7 +1170,9 @@ def judge(
         )
     approve(usd, max_usd, cannot_spend=cannot_spend)
     try:
-        marks = asyncio.run(judging.judge_cases(cases, sources, folder, wait_s=wait_min * 60))
+        # The batch's calls carry the run's name, so the call log says what they marked.
+        with ledger.tagged(f"judge-{run}"):
+            marks = asyncio.run(judging.judge_cases(cases, sources, folder, wait_s=wait_min * 60))
     except judging.NotDone as error:
         typer.echo(
             f"The batch {error.job_id} has not ended. Run the same command again later: it "
@@ -1527,7 +1529,8 @@ def gate_command(
         return
     os.environ[MODE_ENV] = "record" if record else "replay"
     os.environ[RECORDINGS_ENV] = str(gate.RECORDINGS)
-    outcomes = asyncio.run(gate.run_gate())
+    with ledger.tagged("gate-record" if record else "gate-replay"):  # a recording is paid
+        outcomes = asyncio.run(gate.run_gate())
     trouble = gate.problems(outcomes)
     for line in trouble:
         typer.echo(f"  {line}")
@@ -2231,8 +2234,9 @@ def check_run(
     tokens = 0 if cannot_spend else len(points) * check.TOKENS_PER_POINT
     _estimate(len(points), tokens, usd, f"session C's support check, mode {mode}", "points")
     approve(usd, max_usd, cannot_spend=cannot_spend)
-    results = asyncio.run(check.check_points(points, _support_verdict))
     set_name = check.MEANING_SET if meaning else check.SET_NAME
+    with ledger.tagged(f"check-{set_name}"):  # the support check's calls, by the set they read
+        results = asyncio.run(check.check_points(points, _support_verdict))
     body: dict[str, Any] = {
         "set": set_name,
         "git": versions()["git"],

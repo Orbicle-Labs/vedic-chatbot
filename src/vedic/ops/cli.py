@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import timedelta
 
 import typer
@@ -67,6 +67,18 @@ def spend(
         typer.echo(
             f"Some costs are incomplete for {len(unpriced)} call(s): a price is missing in "
             "config/models.yaml for " + ", ".join(sorted({r.model for r in unpriced})) + "."
+        )
+    # A call carries its origin as a tag: a question's request ID (the API, `vedic answer`),
+    # a run's question (`vedic eval run`, `redteam`, `routes`), or a paid test (pytest-<test>).
+    # One with none came from elsewhere, so it is named at once (2 Dec: a test run's 375 calls).
+    untagged = [record for record in todays if record.tag is None]
+    if untagged:
+        roles = Counter(record.role or "embedding" for record in untagged)
+        listed = ", ".join(f"{role} {count}" for role, count in roles.most_common())
+        typer.echo(
+            f"With no tag: {len(untagged)} attempt(s), "
+            f"${sum(r.cost_usd for r in untagged):.6f} ({listed}). They came from a test, a "
+            "script, or a command that does not tag its calls."
         )
     if broken:
         typer.echo(f"Skipped {broken} broken line(s) in the call log.")
