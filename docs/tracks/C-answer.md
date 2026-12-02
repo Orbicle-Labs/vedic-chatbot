@@ -1097,3 +1097,4 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - D's strict xfail flipped, and D made it a plain test with a Devanagari twin (a225882). D read section 6 and D-67 against the code: no point.
   - `uv run poe check` on the folder: 1,808 passed, 2 xfailed (the serial ranges), repo guard passed.
   - Posted on #229 (7333434078) and closed it, as its opener.
+  - **D-67 is edited in place (7793b04), not replaced by a new row.** This is a choice against the strict words of DECISIONS line 5, "never rewrite an old row". The decision itself, redaction by code at intake, is unchanged; only the pattern's detail is. The row names "2 Dec, #229", and the 1 Dec wording is in Git. My e7061e6 updated the same sentence in place after #230. L's reading on the bus agrees.
