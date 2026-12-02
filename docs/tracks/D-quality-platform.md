@@ -747,6 +747,15 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
 - 2 Dec, **#258 (landing 50) cross-checked, OK, read to 0b67b12** (7337938700). Phase logs only.
   - Told Brain that no task of mine can move. Every one is parked on the lead: #45, #46, #61, #168, #169 and #179. D4.1's report waits for the freeze.
   - Two decisions would start paid work for me: #139 (the cards for mini, then their embed) and #222.
+- 2 Dec, **#260 read** (7338627973). One test of B's and A's log. `to-d` is off.
+- 2 Dec, **for the lead's list, via Brain: the detailed path's share.** From results report 20261201-104102 on `p180-r80-any-think`:
+  - 20 of 80 questions (25%) and 77% of the cost;
+  - $0.165 an answer against $0.017;
+  - 25.5 s median against 11.1 s.
+- 2 Dec, **#261 (landing 51) cross-checked, OK, read to b9428f9** (7343159174). I checked C's C4.2 reading (21a0d88) against the 13 judged runs, with the misses command's own functions.
+  - q1048 and q1021 hold.
+  - The `source` drops reproduce exactly.
+  - Two notes for C: "3 to 6 dropped" holds in 7 of 9 `specific` runs, and q1021 is routed `theme` in 4 of 13.
 
 ### Decided without the lead
 
