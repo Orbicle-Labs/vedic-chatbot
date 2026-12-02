@@ -118,6 +118,12 @@ def wiring_selector_doubts() -> tuple[str, ...]:
     return SELECTOR_DOUBTS
 
 
+def wiring_named_allocations() -> tuple[str, ...]:
+    from vedic.api.wiring import NAMED_ALLOCATIONS  # builds nothing: only the names
+
+    return NAMED_ALLOCATIONS
+
+
 def wiring_families() -> tuple[str, ...]:
     from vedic.api.wiring import FAMILIES  # builds nothing: only the names
 
@@ -482,9 +488,20 @@ def run(
         bool,
         typer.Option(help="Ask as /v1/ask does past the daily cap: no paid call may be made."),
     ] = False,
+    named_allocation: Annotated[
+        str,
+        typer.Option(
+            help="Session C's named-mantra pool for this run (audit 4.3): storage or balanced. "
+            "Empty: C's default."
+        ),
+    ] = "",
 ) -> None:
     """Run a question set through the pipeline: a trace per question and the measures."""
     limits = _role_limits(role_limit or [])
+    if named_allocation and named_allocation not in wiring_named_allocations():
+        refuse(f"--named-allocation must be one of {', '.join(wiring_named_allocations())}")
+    if invented and named_allocation:
+        refuse("the invented pipeline has no named-mantra pool")
     if approved not in APPROVED_CHOICES:
         refuse(f"--approved must be one of {', '.join(APPROVED_CHOICES)}")
     if asked_mode not in MODES:
@@ -496,6 +513,8 @@ def run(
             "evals/history.csv holds runs in normal mode without approved answers: a run with "
             "--approved, --mode or --past-cap never goes into it"
         )
+    if history and named_allocation:
+        refuse("a run with --named-allocation is a measure of a setting: never in history.csv")
     if history and limits:
         refuse("a run with --role-limit is no run of the kept config: never in evals/history.csv")
     if history and invented:
@@ -555,6 +574,8 @@ def run(
         not past_cap,
     ):
         refuse("the run began with another --approved, --mode or --past-cap; resume it the same")
+    if earlier is not None and (earlier.named_allocation or "") != named_allocation:
+        refuse("the run began with another --named-allocation; resume it with the same one")
     todo = [q for q in questions if q.qid not in {t.qid for t in done}]
     mode = recording.current_mode()
     cannot_spend = invented or mode == "replay"
@@ -582,6 +603,8 @@ def run(
             as_api["approved"] = store
         if asked_mode != "normal" or past_cap:
             as_api.update(mode=asked_mode, may_pay=not past_cap)
+        if named_allocation:
+            as_api["named_allocation"] = named_allocation
         try:
             answer = runner.live_answer(
                 pipeline,
@@ -653,6 +676,7 @@ def run(
             approved=approved,
             asked_mode=asked_mode,
             may_pay=not past_cap,
+            named_allocation=named_allocation or None,
         )
 
     def resumed(

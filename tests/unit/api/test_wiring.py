@@ -104,6 +104,34 @@ async def test_a_measuring_run_may_send_another_understand_prompt(
     assert seen == [("understand", 6), PROMPT]
 
 
+async def test_a_measuring_run_sets_c_s_named_mantra_pool_and_refuses_an_unknown_one(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The audit's 4.3: storage is today's order and the default; a run may measure balanced.
+    @dataclasses.dataclass(frozen=True)
+    class Services:
+        named_allocation: str = "storage"
+
+    seen: list[str] = []
+
+    async def build(scope: str) -> Services:
+        return Services()
+
+    async def answer(question: str, *, services: Any, **_: Any) -> AsyncIterator[str]:
+        seen.append(services.named_allocation)
+        yield "done"
+
+    monkeypatch.setattr(wiring, "build_services", build)
+    monkeypatch.setattr(wiring, "answer_question", answer)
+    balanced = await wiring.live_pipeline("mini", named_allocation="balanced")
+    usual = await wiring.live_pipeline("mini")
+    assert [e async for e in balanced("q?", "r1", ())] == ["done"]
+    assert [e async for e in usual("q?", "r2", ())] == ["done"]
+    assert seen == ["balanced", "storage"]
+    with pytest.raises(ValueError, match="named allocation must be one of storage, balanced"):
+        await wiring.live_pipeline("mini", named_allocation="fair")
+
+
 async def test_the_service_log_names_the_wired_arms(monkeypatch: pytest.MonkeyPatch) -> None:
     from structlog.testing import capture_logs
 

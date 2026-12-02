@@ -451,6 +451,35 @@ def test_a_run_as_the_api_asks_never_goes_into_the_history(set_file: Path, tmp_p
     assert not (tmp_path / "history.csv").exists()
 
 
+def test_a_run_may_measure_the_balanced_named_mantra_pool_and_never_enters_the_history(
+    set_file: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The audit's 4.3: the default order of the named-mantra pool changes only on a measured
+    pair of runs, so the runner can ask for the other order, and says which it used."""
+    asked: list[dict[str, object]] = []
+    live = Live(monkeypatch)
+    real = live.answer
+
+    def answer(pipeline: Path, scope: str = "mini", **settings: object) -> runner.LiveAnswer:
+        asked.append(settings)
+        return real(pipeline, scope, **settings)
+
+    monkeypatch.setattr(runner, "live_answer", answer)
+    code, out = invoke(*run_args(set_file, "--named-allocation", "fair"))
+    assert code == 2 and "--named-allocation must be one of storage, balanced" in out
+    code, out = invoke(*run_args(set_file, "--named-allocation", "balanced", "--history"))
+    assert code == 2 and "never in history.csv" in out
+    code, out = invoke(*run_args(set_file, "--named-allocation", "balanced"))
+    assert code == 0, out
+    assert asked[-1]["named_allocation"] == "balanced"
+    assert runner.load_info("r1", tmp_path / "runs").named_allocation == "balanced"
+
+    code, out = invoke("run", "--set", str(set_file), "--run-id", "usual", "--max-usd", "0")
+    assert code == 0, out
+    assert "named_allocation" not in asked[-1]  # a run that names none asks as before
+    assert runner.load_info("usual", tmp_path / "runs").named_allocation is None
+
+
 # ---------------------------------------------------------------- reading two runs
 
 

@@ -215,6 +215,9 @@ class RunInfo(BaseModel):
     approved: str = "none"
     asked_mode: str = "normal"
     may_pay: bool = True
+    # Session C's named-mantra pool for this run (audit 4.3): storage or balanced. None: C's
+    # default, as every run before 2 Dec.
+    named_allocation: str | None = None
 
 
 def new_run_id(set_name: str) -> str:
@@ -319,6 +322,7 @@ def live_answer(
     approved: Any = None,
     mode: str = "normal",
     may_pay: bool = True,
+    named_allocation: str | None = None,
 ) -> LiveAnswer:
     """Session C's pipeline on live services, built once, at the first question, by the same
     function that builds it for /v1/ask (`vedic.api.wiring.live_pipeline`). Session B's search
@@ -339,6 +343,12 @@ def live_answer(
     chosen = wiring.scope_from(scope)
     wired: dict[str, Any] = {"approved": approved}
 
+    # Only a run that names it hands the setting on, so every other run builds its pipeline
+    # with exactly the call it made before.
+    more: dict[str, Any] = {}
+    if named_allocation is not None:
+        more["named_allocation"] = named_allocation
+
     async def build() -> tuple[Any, list[str] | None]:
         pipeline = await wiring.live_pipeline(
             chosen,
@@ -352,6 +362,7 @@ def live_answer(
             understand_prompt=understand_prompt,
             on_services=lambda services: wired.update(services=services),
             approved=approved,
+            **more,
         )
         return pipeline, arms_of(wired.get("services"))
 

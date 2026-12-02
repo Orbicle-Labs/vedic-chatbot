@@ -17,6 +17,7 @@ from typing import Any, cast, get_args
 
 import structlog
 
+from vedic.answer.paths import NamedAllocation
 from vedic.answer.pipeline import (
     Attribution,
     GapRule,
@@ -64,6 +65,9 @@ GAP_RULES: tuple[str, ...] = get_args(GapRule)
 # Session C's selector doubt (ac14bd7): decline, or write from the passages the selector
 # kept when it doubts it can answer, partial at most.
 SELECTOR_DOUBTS: tuple[str, ...] = get_args(SelectorDoubt)
+# Session C's named-mantra pool (audit 4.3): storage, the library's order and today's default,
+# or balanced, a named commentator first and then every mantra and work in turn.
+NAMED_ALLOCATIONS: tuple[str, ...] = get_args(NamedAllocation)
 # Session B's pool settings for a measured run: max_passages (#102), add_twins and
 # add_group_mantras (E4). Only the settings named change.
 PoolChanges = dict[str, int | bool]
@@ -91,6 +95,7 @@ async def live_pipeline(
     understand_prompt: int | None = None,
     on_services: Callable[[Any], None] | None = None,
     approved: Any = None,
+    named_allocation: str | None = None,
 ) -> LivePipeline:
     """For measuring runs only; the API always takes the defaults. `support_check=False`, such
     as the run that gives check-v0 its points: session C's pipeline then makes no support call
@@ -127,6 +132,12 @@ async def live_pipeline(
     if understand_prompt is not None:  # a measured run with another understand prompt (#222)
         services = dataclasses.replace(
             services, understand_prompt=("understand", understand_prompt)
+        )
+    if named_allocation is not None:  # a measured run of the named-mantra pool (audit 4.3)
+        if named_allocation not in NAMED_ALLOCATIONS:
+            raise ValueError(f"named allocation must be one of {', '.join(NAMED_ALLOCATIONS)}")
+        services = dataclasses.replace(
+            services, named_allocation=cast(NamedAllocation, named_allocation)
         )
     if pool:
         services = dataclasses.replace(services, retriever=retriever_with(services.retriever, pool))
