@@ -258,6 +258,22 @@ class AskRecord(BaseModel):
     # named by the stage left open, such as "select.Truncated", and `error` is set.
     calls_ended: dict[str, int] = Field(default_factory=dict)
     stage_ms: dict[str, int] = Field(default_factory=dict)
+    # Audit 6.1, where the time and the money went (all with defaults, so old rows load). From
+    # the request's start: to the first sentence event (None: none shown), and to the last event.
+    ms_to_first_sentence: int | None = None
+    ms_to_end: int | None = None
+    # Per stage, the documents it read and their characters: select (the pool), write (what
+    # the writer read), and on the deep path read and gap.
+    stage_docs: dict[str, int] = Field(default_factory=dict)
+    stage_chars: dict[str, int] = Field(default_factory=dict)
+    # Session C's paid calls, ended ones too, their retries (attempts beyond the first) and
+    # their cache-read tokens. The selector's calls and the embeddings are in the call log.
+    paid_calls: int = 0
+    retries: int = 0
+    cache_read_tokens: int = 0
+    # The dense arm's query embedding was started beside the understand call, and the search
+    # it was for never ran (another route, an approved answer, the deep path's own parts).
+    prefetch_discarded: bool = False
     error: str | None = None
     # The deep path: the mantras it read, its parts, and who checked it (opus, haiku).
     deep_mantras: tuple[str, ...] = ()
@@ -339,6 +355,13 @@ class _Run:
     gap_reported: bool = False
     dropped: Counter[str] = field(default_factory=Counter)
     _started: dict[str, float] = field(default_factory=dict)
+    # Audit 6.1: the request's start, its first sentence, what each stage read, the prefetch.
+    began: float = field(default_factory=time.perf_counter)
+    first_sentence_ms: int | None = None
+    stage_docs: Counter[str] = field(default_factory=Counter)
+    stage_chars: Counter[str] = field(default_factory=Counter)
+    prefetched: bool = False
+    searched: bool = False  # the search the prefetch was for ran
 
     @property
     def language(self) -> str:
@@ -358,6 +381,16 @@ class _Run:
     def open_stage(self) -> str:
         """The stage started last and not yet done: where an uncaught failure happened."""
         return next(reversed(self._started), "answer")
+
+    def read(self, stage: str, passages: Iterable[Passage]) -> None:
+        """What a stage read, for the record (6.1): documents and characters."""
+        for passage in passages:
+            self.stage_docs[stage] += 1
+            self.stage_chars[stage] += len(passage.text)
+
+    def sentence_shown(self) -> None:
+        if self.first_sentence_ms is None:
+            self.first_sentence_ms = int((time.perf_counter() - self.began) * 1000)
 
     def end(self, stage: str, *ended: CallEnded) -> None:
         """Paid calls that gave no answer: counted in the record's cost and by stage."""
@@ -423,6 +456,14 @@ class _Run:
             + sum(e.cost_usd for e in self.ended),
             calls_ended=dict(self.calls_ended),
             stage_ms=dict(self.stage_ms),
+            ms_to_first_sentence=self.first_sentence_ms,
+            ms_to_end=int((time.perf_counter() - self.began) * 1000),
+            stage_docs=dict(self.stage_docs),
+            stage_chars=dict(self.stage_chars),
+            paid_calls=len(self.calls) + len(self.ended),
+            retries=sum(max(0, reply.attempts - 1) for reply in self.calls),
+            cache_read_tokens=sum(reply.usage.cache_read_tokens for reply in self.calls),
+            prefetch_discarded=self.prefetched and not self.searched,
             error=error,
             deep_mantras=self.deep_mantras,
             deep_parts=self.deep_parts,
@@ -485,12 +526,19 @@ def _related(mantra_ids: Iterable[str], u: Understanding) -> list[str]:
     return [m for m in dict.fromkeys(mantra_ids) if m not in named][:RELATED_SHOWN]
 
 
-def _prefetch(services: Services) -> Callable[[str], None] | None:
+def _prefetch(services: Services, run: _Run) -> Callable[[str], None] | None:
     """Session B's `retriever.prepare(question)`, when the retriever has it: it starts the dense
     arm's query embedding at once and never raises (B3.3, #156). A retriever without it, such as
-    a test's fake, prefetches nothing."""
+    a test's fake, prefetches nothing. The run notes that it started, for the record (6.1)."""
     prepare = getattr(services.retriever, "prepare", None)
-    return prepare if callable(prepare) else None
+    if not callable(prepare):
+        return None
+
+    def started(question: str) -> None:
+        run.prefetched = True
+        prepare(question)
+
+    return started
 
 
 def _once[T](find: Callable[[str], T]) -> Callable[[str], T]:
@@ -650,6 +698,8 @@ async def answer_question(
     )
     try:
         async for event in _answer(run, services, earlier, mode, may_pay, detailed):
+            if event.kind == "sentence":
+                run.sentence_shown()
             yield event
     except Exception as error:  # the API returns the safe reply and logs the error
         if isinstance(error, CallEnded):  # a refused call was paid for: count it
@@ -705,7 +755,7 @@ async def _answer(
         find_list=find_list,
         earlier=earlier,
         use_model=mode == "normal",
-        prefetch=_prefetch(services) if mode == "normal" else None,
+        prefetch=_prefetch(services, run) if mode == "normal" else None,
         prompt=services.understand_prompt,
     )
     u = run.understanding = understood.understanding
@@ -815,7 +865,9 @@ async def _answer(
         )
     else:
         candidates = await services.retriever.retrieve(u)
+        run.searched = True
     yield run.stage("search", "done", len(candidates))
+    run.read("select", (candidate.passage for candidate in candidates))
     yield run.stage("select", "start")
     selection = await services.selector.select(u, candidates)
     pool = {candidate.passage.passage_id: candidate.passage for candidate in candidates}
@@ -857,6 +909,7 @@ async def _answer(
         )
         run.stage_ms["read"] = int((time.perf_counter() - started) * 1000)
     run.read_ids = tuple(passage.passage_id for passage in read)
+    run.read("write", read)
 
     works = await asyncio.to_thread(services.works, sorted({passage.work_id for passage in read}))
     titles = document_titles(read, works)
@@ -1027,6 +1080,8 @@ async def _deep(
 
     yield run.stage("read", "start")
     read = await read_chosen(library, chosen, max_tokens=deep.max_read_tokens)
+    run.read("read", read)
+    run.searched = any(sub == u for sub in subs)  # the prefetch was for the question itself
     yield run.stage("read", "done", len(read))
     if not read:
         for event in run.declined(_related(chosen, u)):
@@ -1080,6 +1135,7 @@ async def _deep(
     if missing and half_left and not written.not_in_passages:
         extra = next_mantras(collected, missing, {p.mantra_id for p in read})
         more = await read_chosen(library, extra, max_tokens=deep.max_read_tokens // 3)
+        run.read("gap", more)
         if more:
             yield run.stage("gap", "start")
             works.update(await asyncio.to_thread(services.works, sorted({p.work_id for p in more})))
