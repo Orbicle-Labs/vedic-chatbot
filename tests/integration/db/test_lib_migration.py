@@ -4,7 +4,9 @@
     uv run poe migrate
     uv run pytest -m data tests/integration/db
 
-Every write happens inside a transaction that is rolled back. Rows are invented.
+Every write happens inside a transaction that is rolled back. Rows are invented, with mantra
+IDs and order numbers that the library cannot hold, so the tests pass on the scratch database
+and on one that holds the library alike.
 """
 
 from __future__ import annotations
@@ -25,6 +27,10 @@ from vedic.db import lib_tables as lib
 pytestmark = pytest.mark.data
 
 DIALECT = postgresql.dialect()  # type: ignore[no-untyped-call]
+# The Atharvaveda has 20 kands and 5,977 mantras, so neither the IDs nor the order numbers can
+# meet a stored mantra. The shape keeps a paryay part 0, as 18 real IDs have.
+FIRST, SECOND = "atharva/99/16/0/3", "atharva/99/16/0/4"
+SEQ = 900_000
 
 
 @pytest.fixture(scope="module")
@@ -132,32 +138,32 @@ def _invented_rows(connection: Connection) -> dict[str, Any]:
         )
     )
     for seq, (mid, parts) in enumerate(
-        (("atharva/1/16/0/3", [1, 16, 0, 3]), ("atharva/1/16/0/4", [1, 16, 0, 4])), start=1
+        ((FIRST, [99, 16, 0, 3]), (SECOND, [99, 16, 0, 4])), start=1
     ):
         connection.execute(
             insert(lib.mantras).values(
                 mantra_id=mid,
                 veda="atharva",
                 ref_parts=parts,
-                seq=seq,
+                seq=SEQ + seq,
                 excel_row=seq + 1,
                 text="t",
                 text_accented="t",
                 pada="p",
                 pada_accented="p",
                 text_key="t",
-                group_id="atharva/1/16/0/3",
+                group_id=FIRST,
                 ingest_run_id=run,
             )
         )
-    record = f"{work}|atharva/1/16/0/3|1"
+    record = f"{work}|{FIRST}|1"
     connection.execute(
         insert(lib.records).values(
             record_id=record,
             work_id=work,
-            mantra_id="atharva/1/16/0/3",
+            mantra_id=FIRST,
             excel_row=2,
-            ref_cell="1/16/0/3",
+            ref_cell="99/16/0/3",
             text="invented words",
             text_hash="h",
             ingest_run_id=run,
@@ -172,7 +178,7 @@ def _passage(ids: dict[str, Any], **change: Any) -> dict[str, Any]:
         record_id=ids["record"],
         ordinal=1,
         work_id=ids["work"],
-        mantra_id="atharva/1/16/0/3",
+        mantra_id=FIRST,
         veda="atharva",
         lang="hi",
         start_pos=0,
@@ -228,9 +234,9 @@ def test_valid_rows_go_in_and_bad_rows_are_refused(connection: Connection) -> No
             "a second record for the same Excel row": (
                 lib.records,
                 dict(
-                    record_id=f"{ids['work']}|atharva/1/16/0/4|1",
+                    record_id=f"{ids['work']}|{SECOND}|1",
                     work_id=ids["work"],
-                    mantra_id="atharva/1/16/0/4",
+                    mantra_id=SECOND,
                     excel_row=2,
                     ref_cell="",
                     text="",

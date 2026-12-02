@@ -131,6 +131,52 @@ def test_the_mark_of_the_quarantine_is_a_real_word() -> None:
     assert LEFT_OUT_KEY.strip() == LEFT_OUT_KEY and len(LEFT_OUT_KEY) >= 8
 
 
+# The rule of the 776 and its mark change together (A3.2). Each mark that LEFT_OUT_KEY has had,
+# oldest first, with the probes that its rule leaves out. When the society's answer or the lead
+# changes the rule, give LEFT_OUT_KEY a new mark in shifted.py and add a row here; never edit a
+# row. A mantra that leaves the 776 needs a mark of its own too, never none (shifted.py).
+PROBES = (
+    *(f"atharva/{kand}/1/1" for kand in range(1, 21)),
+    *LEFT_OUT,
+    *CONTROLS,
+    "sama/14/1",
+    "yajur/18/1",
+)
+MARKS = {
+    "details-left-out:D-66": frozenset(
+        {*(f"atharva/{kand}/1/1" for kand in range(14, 19)), *LEFT_OUT}
+    ),
+}
+
+
+def rule_has_its_mark() -> bool:
+    from vedic.library.shifted import LEFT_OUT_KEY
+
+    left_out = frozenset(probe for probe in PROBES if is_left_out(probe))
+    return list(MARKS)[-1] == LEFT_OUT_KEY and MARKS[LEFT_OUT_KEY] == left_out
+
+
+def test_the_rule_of_the_776_has_not_changed_under_its_mark() -> None:
+    assert rule_has_its_mark(), "the 776 changed: give LEFT_OUT_KEY a new mark and a new row"
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("ALSO_LEFT_OUT", frozenset()),  # the society says 19/71/1 is as headed
+        ("BLOCK_KANDS", range(14, 18)),  # a narrowed block
+        ("BLOCK_KANDS", range(14, 20)),  # a widened block
+    ],
+)
+def test_a_changed_rule_under_the_same_mark_is_caught(
+    monkeypatch: pytest.MonkeyPatch, name: str, value: object
+) -> None:
+    from vedic.library import shifted
+
+    monkeypatch.setattr(shifted, name, value)
+    assert not rule_has_its_mark()
+
+
 def test_a_card_and_a_set_say_whether_they_were_written_under_the_quarantine() -> None:
     output = CardOutput(
         gist_hi="जल",

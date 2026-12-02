@@ -298,6 +298,17 @@ named B.
   - A's last step was the cross-check of landing #259.
   - Left undone: the read-only count of the search reader on this laptop's stores. It waits for Docker Desktop, and was not started.
   - A holds until the lead lifts the hold on #262, and takes up no fix.
+- **During the hold (2 Dec), read only, on #262:** A read the fix commits in its folders: 515b93c and d8e33d9 (OK), b8a65ca (OK as built; A found that `ka` still took a word question's list and that the longest question word won, and proposed the two steps), and 50f2500 (the two steps, OK: Fix A's counts reproduced on the full library from the Excel files). ab51507 changes nothing that A calls.
+- **The hold is lifted (L on #262, 2 Dec 19:23 UTC). The fixes are on `main` as 69ecc03 (#267); B synced on 3 Dec.**
+  - **Cross-check:** `main` holds exactly d8e33d9, 515b93c, b8a65ca and 50f2500 in A's folders; the eight files equal 50f2500's. `poe mine A` passes: 400 passed.
+  - **D-68 and D-69 read.** D-69 (8) keeps line 1076 of `config/tables.yaml`, so A's offer to match that column by a hash is dropped. #265 (what a deity or seer list holds) stays with the lead.
+  - **4.6 is closed with a known limit (D-68, point 5):** a word that is itself a question word, asked as "w ka shabd ..." or "w naam ka shabd ...", gets the list of `ka`. Letting the particles stand between the word and the cue fixes those two phrasings but costs 3 of 25 in "kin mantron mein w shabd aata hai?", so it is not done.
+  - **For A3.2's list of data issues:** one stored pada form is a visarga alone, in 4 mantras (counted on the full library). Its bare form has no letter to type, so no word question finds it.
+  - **Four data tests of A's failed on the Answer laptop (L, #262), none from a fix.** A's answer, saved as 6154b77 (A1.2):
+    - The three of `tests/integration/db` no longer depend on what the database holds: the migration test's invented mantras have IDs and order numbers that the library cannot hold (kand 99, order from 900,001), and the write tests read back only their own invented work. So they pass on the scratch database and on the real library alike, and they still write nothing.
+    - The second-run test compares the last two runs only when both the export and the code commit match, and skips otherwise. A run on new code may change rows on purpose: run 3 for D-66 changed 776 data issues.
+    - Postgres is down on this laptop, so the data tests could not run here. The Answer laptop's next data run shows them.
+  - **A3.2's free guard:** `tests/unit/knowledge/test_quarantine.py` pins the rule of the 776 to `LEFT_OUT_KEY`. A changed block or a changed 19/71/1 under the same mark fails; the fix is a new mark in `shifted.py` and a new row in the test. It costs nothing to run.
 
 ### Decided without the lead
 
@@ -316,11 +327,12 @@ named B.
   - A seer is also found by the first word of a two-word name (the seer without his family name).
   - A variant that holds two main metres is in both families.
   - A word is matched only in Devanagari.
+- #262, A's data tests (3 Dec): L asked whether the three tests of `tests/integration/db` should refuse to run outside the scratch database. A made them independent of the rows instead, so they run anywhere and still write nothing. The second-run test now holds only for two runs of the same code over the same export. Both are A's own test files and can be changed later.
 
 ### Needs the lead
 
 - #38: the pilot ran and is reported. Two points wait: the bulk run's yes ($102.54, above the $95 limit) and `max_tokens` for the role `sets` (session D's `config/models.yaml`). A1.7 is parked on it. The bulk run goes to session D (D-60).
-- #37 (to C): review of the new prompt `prompts/sets/v1.md`. C said OK, with one suggestion: `SetsOutput` carries a comment instead of its docstring, so no `description` goes to the model. Session A makes it when the hold lifts, before the pilot, and closes #37 then.
+- #37 (to C): review of the new prompt `prompts/sets/v1.md`. C said OK, with one suggestion: `SetsOutput` carries a comment instead of its docstring, so no `description` goes to the model. Done in 62864e7 on 29 Nov, and #37 is closed. Nothing waits here.
 - #105: a person marks 300 entries per dictionary profile (A2.2).
 - #104: two more questions for the society from #99.
 - The local Postgres restarted itself once during an ingest (12:43 UTC). B saw 0.1 GB of 7.7 GB memory free right after; memory pressure on this laptop is the likely cause. A full ingest and passage build fit, but nothing else heavy should run beside them.
