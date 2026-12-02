@@ -194,7 +194,7 @@ def test_the_api_wires_the_pipeline_at_start_only_when_a_scope_is_named(
     asked: list[str] = []
     stores: list[str] = []
 
-    async def fake(scope: str, approved: Any = None) -> str:
+    async def fake(scope: str, approved: Any = None, on_services: Any = None) -> str:
         asked.append(scope)
         stores.append(type(approved).__name__)
         return "a live pipeline"

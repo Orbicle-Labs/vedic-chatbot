@@ -13,7 +13,7 @@ import sys
 import threading
 import time
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from contextvars import ContextVar
 from datetime import UTC, datetime
 from pathlib import Path
@@ -138,7 +138,11 @@ def tagged(tag: str) -> Iterator[None]:
     try:
         yield
     finally:
-        _TAG.reset(token)
+        # ValueError: left from another context than it was entered in, as when the server
+        # closes a stream after its visitor went away. That context ends with its task, tag
+        # and all, so there is nothing to put back.
+        with suppress(ValueError):
+            _TAG.reset(token)
 
 
 def take_spent(tag: str) -> float:

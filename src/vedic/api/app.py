@@ -46,7 +46,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from vedic import __version__
 from vedic.answer.understand import Turn
-from vedic.api import review, wiring
+from vedic.api import ready, review, wiring
 from vedic.api.sessions import SessionTurns, answer_as_shown
 from vedic.api.shown import ShownAnswer
 from vedic.api.stream import client_event, safe_error, sse
@@ -55,6 +55,7 @@ from vedic.guard import accesslog
 from vedic.guard.admin import FailedAttempts
 from vedic.guard.limits import Limits, RateLimiter
 from vedic.guard.modes import Mode, ModeReader
+from vedic.llm import ledger
 from vedic.ops.approved import DbApprovedStore
 from vedic.ops.audit import add_feedback, record_question
 
@@ -85,9 +86,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     if scope and app.state.pipeline is None:
         # The committee's approved answers are served too (D2.5); measured runs never use them.
         # One store for the pipeline and the review routes, which clear its cache on a decision.
+        noted: dict[str, Any] = {}
         app.state.pipeline = await wiring.live_pipeline(
-            wiring.scope_from(scope), approved=app.state.approved_store
+            wiring.scope_from(scope),
+            approved=app.state.approved_store,
+            on_services=lambda services: noted.update(arms=list(getattr(services, "arms", ()))),
         )
+        # What was wired, for /readyz: the scope and the search arms a question will use.
+        app.state.wired = {"scope": scope, "arms": noted.get("arms", [])}
         log.info("pipeline_wired", scope=scope)
     yield
 
@@ -95,6 +101,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 accesslog.install()  # uvicorn's access lines hold a hash of the address, never the address
 app = FastAPI(title="Vedic chatbot", version=__version__, lifespan=lifespan)
 app.state.pipeline = None
+app.state.wired = None  # the scope and the search arms, once the live pipeline is wired
+app.state.db_ping = ready.database_ok  # /readyz asks the database with it; a test hands in its own
 app.state.turns = SessionTurns()
 app.state.limits = RateLimiter(Limits.from_config())  # config/app.yaml rate_limits
 app.state.mode = ModeReader()  # the operating mode, read on every request (vedic.guard.modes)
@@ -132,7 +140,18 @@ class ReportRequest(BaseModel):
 
 @app.get("/healthz")
 def healthz() -> dict[str, str]:
+    """The process is up. It says nothing about whether a question can be answered: that is
+    /readyz (vedic.api.ready)."""
     return {"status": "ok", "version": __version__}
+
+
+@app.get("/readyz", response_model=None)
+async def readyz(request: Request) -> JSONResponse:
+    """Whether POST /v1/ask can do its work now, and with what: 200 when it can, 503 when it
+    cannot. The body names the pipeline, the database, the search arms, a lexical fallback
+    and the operating mode (vedic.api.ready)."""
+    body = await ready.check(request.app.state)
+    return JSONResponse(status_code=200 if body["ready"] else 503, content=body)
 
 
 def _new_id() -> str:
@@ -192,26 +211,42 @@ async def ask(request: Request, body: AskRequest | None = None) -> JSONResponse 
         asked_back: str | None = None  # a clarifying question, the turn's answer when there is one
         drawn = ShownAnswer()  # the answer as the page draws it, for the review (D2.5)
         try:
-            async for event in pipeline(
-                question, request_id, earlier, mode=mode, may_pay=may_pay, detailed=detailed
-            ):
-                kind = getattr(event, "kind", None)
-                out = client_event(event, request_id)
-                drawn.add(out)
-                if kind in ("done", "error"):
-                    record = getattr(event, "record", None)
-                    if record is not None:  # every answer writes an audit row (rule 11)
-                        request.app.state.audit(
-                            request_id, session_id, earlier, record, drawn.body()
+            # Every model call of this question carries its request ID in the call log, the
+            # selector's, the embeddings' and the support checks' included, so a question's
+            # whole cost can be read from the log (`ledger.spent_by_tag`, audit 5.2).
+            with ledger.tagged(request_id):
+                async for event in pipeline(
+                    question, request_id, earlier, mode=mode, may_pay=may_pay, detailed=detailed
+                ):
+                    kind = getattr(event, "kind", None)
+                    out = client_event(event, request_id)
+                    drawn.add(out)
+                    if kind in ("done", "error"):
+                        record = getattr(event, "record", None)
+                        if record is not None:  # every answer writes an audit row (rule 11)
+                            # In a worker thread: the row goes to the database, and a slow or
+                            # hanging database must hold up this answer only, never the event
+                            # loop and the other visitors' streams (audit 5.3).
+                            await asyncio.to_thread(
+                                request.app.state.audit,
+                                request_id,
+                                session_id,
+                                earlier,
+                                record,
+                                drawn.body(),
+                            )
+                    if kind == "clarify" and event.clarify is not None:
+                        asked_back = event.clarify.question
+                    elif kind == "done":  # the turn as the user saw it, for a follow-up (2.3)
+                        turns.remember(
+                            session_id, question, answer_as_shown(drawn.body(), asked_back)
                         )
-                if kind == "clarify" and event.clarify is not None:
-                    asked_back = event.clarify.question
-                elif kind == "done":  # the turn as the user saw it, for a follow-up (audit 2.3)
-                    turns.remember(session_id, question, answer_as_shown(drawn.body(), asked_back))
-                yield sse(out)
+                    yield sse(out)
         except Exception as error:  # the API returns the safe reply and logs the error
             log.error("ask_failed", request_id=request_id, error=type(error).__name__)
             yield sse(safe_error(request_id))
+        finally:
+            ledger.take_spent(request_id)  # the sum lives in the call log: nothing is kept here
 
     headers = {
         "X-Request-ID": request_id,
@@ -243,8 +278,13 @@ async def report(request: Request, body: ReportRequest) -> JSONResponse:
     # before it is stored, as the question's are at /v1/ask.
     note = redact_contacts(body.note) if body.note is not None else None
     try:
-        new_id = request.app.state.feedback(
-            body.request_id, body.kind, session_id=body.session_id, note=note
+        # In a worker thread, as the audit row is: a slow database holds up this report only.
+        new_id = await asyncio.to_thread(
+            request.app.state.feedback,
+            body.request_id,
+            body.kind,
+            session_id=body.session_id,
+            note=note,
         )
     except Exception as error:  # the store is down: say so, and log only the class
         log.error("report_failed", request_id=body.request_id, error=type(error).__name__)
