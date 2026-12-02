@@ -747,6 +747,24 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
 - 2 Dec, **#258 (landing 50) cross-checked, OK, read to 0b67b12** (7337938700). Phase logs only.
   - Told Brain that no task of mine can move. Every one is parked on the lead: #45, #46, #61, #168, #169 and #179. D4.1's report waits for the freeze.
   - Two decisions would start paid work for me: #139 (the cards for mini, then their embed) and #222.
+- 2 Dec, **#260 read** (7338627973). One test of B's and A's log. `to-d` is off.
+- 2 Dec, **for the lead's list, via Brain: the detailed path's share.** From results report 20261201-104102 on `p180-r80-any-think`:
+  - 20 of 80 questions (25%) and 77% of the cost;
+  - $0.165 an answer against $0.017;
+  - 25.5 s median against 11.1 s.
+- 2 Dec, **#261 (landing 51) cross-checked, OK, read to b9428f9** (7343159174). I checked C's C4.2 reading (21a0d88) against the 13 judged runs, with the misses command's own functions.
+  - q1048 and q1021 hold.
+  - The `source` drops reproduce exactly.
+  - Two notes for C: "3 to 6 dropped" holds in 7 of 9 `specific` runs, and q1021 is routed `theme` in 4 of 13.
+  - Merged as fc57c91 at 16:25 IST. C corrected its log on both notes (cd67f96).
+- **2 Dec, 16:50 IST: STOP, on the lead's word through Brain (16:45).** Every tab stops at its next step, and everything goes onto main. The lead then makes fixes in new tabs (Fix A, Fix B, Fix Brain). D takes up no fix and runs nothing for a fix tab.
+  - **Where D stopped:** in no task. No task of mine was in progress, no paid run was going, and nothing was queued. Today's spend: $0.00 of 100.
+  - **What is open:**
+    - Parked on the lead: D1.5 and D2.1 (#45); D1.7, D2.6, D3.5 and D3.6 (#46); D2.1, D2.2 and D3.2 (#61); D2.4 (#168); D3.1 (#179); D4.2 (#169).
+    - Standing: D2.13 (paid runs for the Data laptop, none asked), D4.1 (the results report, made at the freeze) and D4.3 (the runbook).
+    - My label is left only on #222 (the harm-request rule, with the lead).
+    - With the lead and starting paid work for D: #139 (the cards for mini, then their embed for B's E3).
+  - **Held until the lead lifts it.** A file of mine that a fix tab changes is not saved, formatted or reverted by me; I tell Brain.
 
 ### Decided without the lead
 
