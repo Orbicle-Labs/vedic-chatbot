@@ -1084,3 +1084,6 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - `build_search` gives all dense arms one `SharedQueries`. C's prefetch through `retriever.prepare` still starts the one call.
   - Services are built and used in one event loop on every path, so its futures add no new hazard.
   - Only `dense_passage` is wired, so nothing changes at run time. C reruns its checks in landing 48.
+- 2 Dec, **#253 (landing 48) cross-checked, OK, read to da4efb0** (7333289721).
+  - D, L and X: phase logs only, and they match the issues.
+  - On the synced folder with #251: `poe mine C` passed 339, and the search and API unit tests passed 533. The prefetch still goes through `SharedQueries`.
