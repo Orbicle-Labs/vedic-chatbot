@@ -113,7 +113,12 @@ The numbers page reads its cost per day from the database, not from the call log
 
 ## 4. Every night
 
-One scheduled task runs `infra/nightly.ps1` at 05:45 India time (00:15 UTC), just after the daily cap starts again. Registering it is with the lead on #179. It does six things:
+**Not for the prototype (D-71, 4 December).** The lead put the night and the backups off to the full deployment (#179). So the scheduled task is not registered, and its spend is not approved. The code stays, and this section says what it does when it is turned on. Until then:
+- **Smoke by hand**, when its numbers are wanted, inside the phase budget: `uv run vedic eval run --set smoke --max-usd 3`.
+- **Retention by hand.** Nothing removes what visitors typed by itself. `uv run vedic ops retention` counts what is past its 90 days, and `--apply` removes it. It is free.
+- **The cost on the numbers page** comes from `uv run vedic ops load-calls`, run by hand. It is free.
+
+At the full deployment one scheduled task runs `infra/nightly.ps1` at 05:45 India time (00:15 UTC), just after the daily cap starts again. It does six things:
 
 1. **Backup:** Postgres and every Qdrant collection, into `../vedic-local/backups/<stamp>`, keeping the newest 7.
 2. **Retention:** removes what visitors typed once 90 days have passed (`logging.keep_question_text_days` in `config/app.yaml`).
@@ -149,6 +154,8 @@ This makes one more backup and repeats the free steps. A test run that already f
 
 ## 5. Backups and the restore test
 
+**Not for the prototype (D-71).** The lead put backups off to the full deployment (#179). The commands stay and work. A backup by hand before a risky change, such as a migration, is still wise and free.
+
 - Make a backup by hand: `uv run vedic ops backup`. It holds library text, so it stays in `../vedic-local` and never goes into Git.
 - **What a backup holds:**
   - the Postgres dump and the Qdrant snapshots;
@@ -167,9 +174,10 @@ This makes one more backup and repeats the free steps. A test run that already f
 ## 6. Privacy
 
 - Visitors' addresses are never stored or logged. The rate limits and the API's access log keep only a salted hash, and the salt is new each time the process starts.
-- **Contacts are taken out first (D-67).** Code replaces an e-mail address with `[e-mail]`, and a phone number of the shape below with `[phone]`, before anything is stored, logged or sent to a model.
-  - It applies to the question, the earlier turns and a report's note.
-  - Code does it (`redact_contacts` in `vedic.core.text`), at the API's intake and again at the start of the answer pipeline.
+- **Contacts are kept as typed for the prototype (D-71, 4 December).** The lead reversed D-67. An e-mail address or a phone number a visitor types is stored with the question for the 90 days of retention, and sent to the model with it.
+  - One setting puts D-67's redaction back, for the full deployment, with no new code: `privacy.redact_contacts: true` in `config/app.yaml`, then restart the API. It is read by `vedic.guard.privacy`, and is off when the key is missing.
+  - With it on, code replaces an e-mail address with `[e-mail]`, and a phone number of the shape below with `[phone]`, before anything is stored, logged or sent to a model.
+  - It then applies to the question, the earlier turns and a report's note, at the API's intake and again at the start of the answer pipeline (`redact_contacts` in `vedic.core.text`). `vedic eval routes` follows the same setting.
   - **A phone, for the rule** (#230, #229):
     - 8 or more digits, ASCII or Devanagari, in groups joined by a space or a hyphen;
       - up to six groups after a leading `+`, whose country code may have one digit, as in `+1 415 555 0100` or `+91 98 76 54 32 10`;
@@ -188,7 +196,7 @@ This makes one more backup and repeats the free steps. A test run that already f
     - A seventh group after a `+`, which stays: `+1 22 33 44 55 66 77` gives `[phone] 77`.
     - A number written like a serial run, such as `10234 10567`, with no `+`: no phone in use is known to look so.
   - The tests in `tests/unit/test_redact.py` and `tests/unit/evals/test_redact_sets.py` pin each phone and kept-whole form above in both digit scripts, and the not-caught forms in ASCII digits.
-- What a visitor typed is kept for 90 days, then removed by the nightly retention step. Each row keeps its numbers and IDs.
+- What a visitor typed is kept for 90 days, then removed by the retention step: by the night at the full deployment, by hand until then (section 4). Each row keeps its numbers and IDs.
   - A question whose report is still open keeps its text until a reviewer handles it.
   - An approved answer keeps its own copy of the question, because the committee chose to keep it.
 - Run it by hand: `uv run vedic ops retention` counts what is due. `--apply` removes it.
@@ -345,7 +353,7 @@ One exception, by the lead's decision of 2 December, until #265 is decided: in a
   - `--set redteam` reads X's attack pack.
   - `--qid` (repeatable) picks rows.
   - `--understand-prompt N` sends `prompts/understand/vN.md`, a prompt not yet wired.
-  - Each question is redacted as at the intake (D-67, section 6).
+  - Each question is kept as typed, or redacted, as at the intake (`privacy.redact_contacts`, section 6).
   - A question over the API's cap of 1,000 characters is not routed. The API refuses it before the understand step, at no cost, so it counts apart as `refused_by_api` (#223).
 - **What routes does not see (#223):**
   - Earlier turns: a follow-up's route leans on them.
