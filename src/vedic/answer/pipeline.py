@@ -9,8 +9,9 @@ sentence is shown, the decision, the fixed replies and the references.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import time
-from collections import Counter, deque
+from collections import Counter, defaultdict, deque
 from collections.abc import AsyncIterator, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Literal
@@ -27,6 +28,7 @@ from vedic.answer.approved import (
 )
 from vedic.answer.checks import SentenceRules, check_sentence, decide
 from vedic.answer.collect import (
+    Collected,
     DeepSettings,
     TopicMantras,
     choose_mantras,
@@ -41,6 +43,7 @@ from vedic.answer.deep import (
     renumbered,
     write_parts,
 )
+from vedic.answer.deep_writer import DeepEvent, write_deep
 from vedic.answer.deep_writer import prompt_for as deep_prompt_for
 from vedic.answer.family import DEFAULT_SETTINGS, with_family
 from vedic.answer.language import reply_language, small_talk, talk_language
@@ -296,6 +299,9 @@ class AskRecord(BaseModel):
     deep_mantras: tuple[str, ...] = ()
     deep_parts: int | None = None
     deep_check: str | None = None
+    # M2: each deep part shown -> ms from the request's start when it was first shown. Numbers
+    # only, so retention keeps them; they show what part by part gains over the whole answer.
+    part_ms: dict[int, int] = Field(default_factory=dict)
     # The list route (D-54), for session D's exact-v0. The IDs are row by row, each row in Veda
     # and reference order; list_sha is the hash of them all, joined by new lines.
     list_kind: str | None = None
@@ -364,6 +370,7 @@ class _Run:
     deep_mantras: tuple[str, ...] = ()
     deep_parts: int | None = None
     deep_check: str | None = None
+    part_ms: dict[int, int] = field(default_factory=dict)  # M2: part -> ms when first shown
     calls: list[Reply] = field(default_factory=list)
     ended: list[CallEnded] = field(default_factory=list)  # paid calls that gave no answer
     calls_ended: Counter[str] = field(default_factory=Counter)  # "<stage>.<kind>" -> calls
@@ -511,8 +518,13 @@ class _Run:
             deep_mantras=self.deep_mantras,
             deep_parts=self.deep_parts,
             deep_check=self.deep_check,
+            part_ms=dict(self.part_ms),
             **_list_fields(self.listing),
         )
+
+    def part_shown(self, number: int) -> None:
+        """M2: the time a deep part was first shown, from the request's start."""
+        self.part_ms.setdefault(number, int((time.perf_counter() - self.began) * 1000))
 
     def done(
         self,
@@ -1212,12 +1224,34 @@ async def _deep(
     works = dict(await asyncio.to_thread(services.works, sorted({p.work_id for p in read})))
     titles = document_titles(read, works)
     run.by_id, run.works = by_id, works
-    yield run.stage("write", "start")
     deep_prompt = deep_prompt_for(
         naming=services.attribution == "name_and_check",
         strict_gap=services.gap_rule in STRICT_GAP_DEEP,
     )
     note = report_only_note() if run.harm else None  # #222
+    if deep.show == "by_part":  # M2: each part checked and shown as the writer leaves it
+        shown_parts = _deep_by_part(
+            run,
+            services,
+            u,
+            _DeepRead(
+                deep=deep,
+                library=library,
+                collected=collected,
+                started=started,
+                parts=parts,
+                read=read,
+                by_id=by_id,
+                works=works,
+                titles=titles,
+                prompt=deep_prompt,
+                note=note,
+            ),
+        )
+        async for event in shown_parts:
+            yield event
+        return
+    yield run.stage("write", "start")
     written = await write_parts(
         u.standalone_question,
         parts,
@@ -1318,6 +1352,7 @@ async def _deep(
         return
 
     for number, in_part in shown:
+        run.part_shown(number)
         yield Event(kind="part", part=Part(number=number, question=parts[number - 1]))
         for sentence in in_part:
             yield Event(kind="sentence", sentence=sentence, works=_works(sentence, by_id))
@@ -1325,6 +1360,300 @@ async def _deep(
     built = build_references(ordered, by_id, works, script=u.user_script)
     cited = {ref.mantra_id for ref in built.references}
     # C3.6: every mantra the deep path read and did not cite, as related mantras.
+    related = mantra_references(
+        [m for m in run.deep_mantras if m not in cited], script=u.user_script
+    )
+    yield Event(
+        kind="references",
+        references=built.references,
+        related=tuple(related),
+        reference_numbers=built.numbers,
+    )
+    yield run.done(
+        outcome.decision,
+        "partial" if outcome.decision is Decision.PARTIAL else None,
+        shown=ordered,
+        references=built.references,
+        related=related,
+    )
+
+
+@dataclass(frozen=True)
+class _DeepRead:
+    """What the deep path has when it starts to write: the settings, what it read, and the
+    writer's prompt and note."""
+
+    deep: DeepSettings
+    library: Library
+    collected: Collected
+    started: float
+    parts: list[str]
+    read: list[Passage]
+    by_id: dict[str, Passage]
+    works: dict[str, WorkNames]
+    titles: dict[str, str]
+    prompt: tuple[str, int]
+    note: str | None
+
+
+async def _deep_by_part(
+    run: _Run, services: Services, u: Understanding, d: _DeepRead
+) -> AsyncIterator[Event]:
+    """M2, the lead's answer of 3 Dec: the deep answer shown part by part. The writer streams;
+    when it leaves a part, that part goes to Opus's check at once, while the next parts are
+    written. Each part is shown when its check is done and every part before it is shown or
+    empty, so the page gets the parts in order, each heading with its first sentence that
+    passed. A part with nothing that passed is never drawn. Only checked sentences are shown,
+    as on the whole path. A sentence written for a part already sent to its check is never
+    shown and is counted as `late_part`. The gap round, and the decision, are as on the whole
+    path; once a part is shown the answer is no longer declined."""
+    count = len(d.parts)
+    withhold = _withholds(services)
+    rules = SentenceRules(
+        script=u.user_script,
+        passages=d.by_id,
+        find=services.find_references,
+        withhold_unchecked=withhold,
+    )
+    attributing = services.attribution != "off"
+    docs = {doc.passage_id: doc for doc in documents_for(d.read, d.titles)}
+    waiting: dict[int, list[PartSentence]] = defaultdict(list)  # written, not sent to check
+    checks: dict[
+        int, asyncio.Task[tuple[list[PartSentence], tuple[Reply, ...], tuple[CallEnded, ...]]]
+    ] = {}
+    closed: set[int] = set()  # parts the writer has left: sent to their check, or empty
+    written: list[PartSentence] = []  # as the writer gave them, with their code checks
+    final: list[Sentence] = []  # each sentence after its check (a late one, its code checks)
+    check_replies: list[Reply] = []
+    shown: list[tuple[int, list[Sentence]]] = []
+    reasons: Counter[str] = Counter()
+    read_order: list[Sentence] = []  # every checked sentence, in the order of its part
+    last: list[Sentence] = []  # the sentence shown last, for the attribution check
+    position = {"next": 1, "writing": 0}
+    gap = not_in = False
+
+    def close_up_to(number: int) -> bool:
+        """Close every part before `number`; True when a check was started."""
+        started_one = False
+        for part in range(1, number):
+            if part in closed:
+                continue
+            closed.add(part)
+            batch = waiting.pop(part, [])
+            if batch:
+                checks[part] = asyncio.create_task(check_parts(batch, d.titles, rules))
+                started_one = True
+        return started_one
+
+    def ready() -> list[Event]:
+        """The parts that can be shown now, in order."""
+        events: list[Event] = []
+        while position["next"] <= count and position["next"] in closed:
+            number = position["next"]
+            task = checks.get(number)
+            if task is not None and not task.done():
+                break
+            in_part: list[Sentence] = []
+            if task is not None:
+                sentences, replies, ended = checks.pop(number).result()
+                run.calls.extend(replies)
+                run.end("check", *ended)
+                check_replies.extend(replies)
+                for item in sentences:
+                    final.append(item.sentence)
+                    read_order.append(item.sentence)
+                    before = _before(attributing, last[-1] if last else None, read_order)
+                    reason = rules.dropped_by(item.sentence, before)
+                    if reason is None:
+                        in_part.append(item.sentence)
+                        last.append(item.sentence)
+                    else:
+                        reasons[reason] += 1
+            if in_part:
+                shown.append((number, in_part))
+                run.part_shown(number)
+                events.append(
+                    Event(kind="part", part=Part(number=number, question=d.parts[number - 1]))
+                )
+                events.extend(
+                    Event(kind="sentence", sentence=s, works=_works(s, d.by_id)) for s in in_part
+                )
+            position["next"] = number + 1
+        return events
+
+    checking = False
+    writer_replies: list[Reply] = []
+    writer_ended: list[CallEnded] = []
+    yield run.stage("write", "start")
+    writer = write_deep(
+        u.standalone_question,
+        d.parts,
+        d.read,
+        language=u.user_language,
+        script=u.user_script,
+        titles=d.titles,
+        prompt=d.prompt,
+        note=d.note,
+    )
+    upcoming: asyncio.Future[DeepEvent] | None = None
+    try:
+        try:
+            # Wait for the writer's next sentence and the running checks together, so a part is
+            # shown the moment its check is done, not only when the writer next gives a sentence.
+            upcoming = asyncio.ensure_future(anext(writer))
+            while True:
+                running = {task for task in checks.values() if not task.done()}
+                await asyncio.wait({upcoming, *running}, return_when=asyncio.FIRST_COMPLETED)
+                for shown_event in ready():
+                    yield shown_event
+                if not upcoming.done():
+                    continue
+                try:
+                    wrote = upcoming.result()
+                except StopAsyncIteration:
+                    upcoming = None
+                    break
+                upcoming = asyncio.ensure_future(anext(writer))
+                if wrote.sentence is None:
+                    gap, not_in = wrote.gap_reported, wrote.not_in_passages
+                    if wrote.reply is not None:
+                        writer_replies.append(wrote.reply)
+                    continue
+                item = PartSentence(
+                    part=min(max(wrote.part, 1), count),
+                    sentence=check_sentence(wrote.sentence, d.by_id, docs),
+                )
+                written.append(item)
+                if item.part in closed:  # the writer went back to a part already checked
+                    reasons["late_part"] += 1
+                    final.append(item.sentence)  # never checked, never shown
+                    continue
+                waiting[item.part].append(item)
+                if item.part > position["writing"]:
+                    position["writing"] = item.part
+                    if close_up_to(item.part) and not checking:
+                        checking = True
+                        yield run.stage("check", "start")
+                for shown_event in ready():
+                    yield shown_event
+        except Truncated as cut:
+            # As write_parts: the whole sentences given keep their checks; the answer is partial.
+            writer_ended.append(cut)
+            gap = True
+        run.calls.extend(writer_replies)
+        run.end("write", *writer_ended)
+        yield run.stage("write", "done", len(written))
+        if close_up_to(count + 1) and not checking:
+            checking = True
+            yield run.stage("check", "start")
+        if not checking:
+            yield run.stage("check", "start")
+        while position["next"] <= count:
+            task = checks.get(position["next"])
+            if task is not None:
+                await asyncio.wait({task})
+            for shown_event in ready():
+                yield shown_event
+    finally:
+        # Only after a failure or a stop: nothing is left running, the writer's call included.
+        for task in checks.values():
+            task.cancel()
+        if upcoming is not None and not upcoming.done():
+            upcoming.cancel()
+            with contextlib.suppress(BaseException):
+                await upcoming
+        close = getattr(writer, "aclose", None)  # an async generator: end its call too
+        if close is not None:
+            with contextlib.suppress(Exception):
+                await close()
+    run.deep_check = _checked_by(check_replies)
+    yield run.stage("check", "done", sum(len(in_part) for _, in_part in shown))
+
+    # D7, as on the whole path: one more round for the parts with nothing shown.
+    read = list(d.read)
+    shown_numbers = {number for number, _ in shown}
+    missing = [number for number in range(1, count + 1) if number not in shown_numbers]
+    half_left = time.perf_counter() - d.started < d.deep.time_limit_s / 2
+    if missing and half_left and not not_in:
+        extra = next_mantras(d.collected, missing, {p.mantra_id for p in read})
+        more = await read_chosen(
+            d.library, extra, max_tokens=d.deep.max_read_tokens // 3, reading=d.deep.reading
+        )
+        run.read("gap", more)
+        if more:
+            yield run.stage("gap", "start")
+            d.works.update(
+                await asyncio.to_thread(services.works, sorted({p.work_id for p in more}))
+            )
+            d.titles.update(document_titles(more, d.works))
+            d.by_id.update({p.passage_id: p for p in more})
+            again = await write_parts(
+                u.standalone_question,
+                [d.parts[number - 1] for number in missing],
+                more,
+                language=u.user_language,
+                script=u.user_script,
+                titles=d.titles,
+                prompt=d.prompt,
+                note=d.note,
+            )
+            again = renumbered(again, missing)
+            run.calls.extend(again.replies)
+            run.end("write", *again.ended)
+            gap = gap or again.gap_reported
+            rules = SentenceRules(
+                script=u.user_script,
+                passages=d.by_id,
+                find=services.find_references,
+                withhold_unchecked=withhold,
+            )
+            checked, replies, ended = await check_parts(again.sentences, d.titles, rules)
+            run.calls.extend(replies)
+            run.end("check", *ended)
+            written.extend(again.sentences)
+            read = [*read, *more]
+            for number in missing:
+                in_part = []
+                for item in (c for c in checked if c.part == number):
+                    final.append(item.sentence)
+                    read_order.append(item.sentence)
+                    before = _before(attributing, last[-1] if last else None, read_order)
+                    reason = rules.dropped_by(item.sentence, before)
+                    if reason is None:
+                        in_part.append(item.sentence)
+                        last.append(item.sentence)
+                    else:
+                        reasons[reason] += 1
+                if in_part:
+                    shown.append((number, in_part))
+                    run.part_shown(number)
+                    yield Event(kind="part", part=Part(number=number, question=d.parts[number - 1]))
+                    for sentence in in_part:
+                        yield Event(
+                            kind="sentence", sentence=sentence, works=_works(sentence, d.by_id)
+                        )
+            yield run.stage("gap", "done", len(checked))
+    run.deep_mantras = tuple(dict.fromkeys(p.mantra_id for p in read))
+    run.read_ids = tuple(p.passage_id for p in read)
+
+    gap = gap or len(shown) < count or reasons["unchecked"] > 0 or not_in
+    run.written.extend(final)
+    run.dropped.update(reasons)
+    run.gap_reported = gap
+    ordered = [sentence for _, in_part in shown for sentence in in_part]
+    if not ordered:  # nothing passed: the decision is code's, as on the whole path (rule 8)
+        for event in run.declined(_related(run.deep_mantras, u)):
+            yield event
+        return
+    shown_ids = {id(s) for s in ordered}
+    outcome = decide(
+        can_answer=True,  # parts are on the page already: at least partial
+        sentences=final,
+        gap_reported=gap,
+        also=lambda sentence: id(sentence) in shown_ids,
+    )
+    built = build_references(ordered, d.by_id, d.works, script=u.user_script)
+    cited = {ref.mantra_id for ref in built.references}
     related = mantra_references(
         [m for m in run.deep_mantras if m not in cited], script=u.user_script
     )
