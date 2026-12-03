@@ -811,6 +811,7 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - 3503de8: RUNBOOK section 14 says a stopped load can simply be run again.
 - 3 Dec, **#274 (landing 55) cross-checked, OK, read to f0cd5e6** (7357236620). Merged as 809fde7 at 01:38 IST.
 - 3 Dec, **#275 (landing 56) cross-checked, OK, read to ff19fdf** (7361747339). Merged as 0c3f19b at 04:46 IST, with the runbook's line on a stopped load. Still no money word from the lead in this tab.
+- 3 Dec, **B's nuance taken** (fed57de): newer builds are dropped only when a live one exists. **#278 read** (7361991966). **#279 (landing 57) cross-checked, OK, read to 56f10bc** (7365552605). Merged as 297a5cf at 08:02 IST. The budget was kept at 02:26 UTC for 36 hours. Still no money word in this tab.
 
 ### Decided without the lead
 
