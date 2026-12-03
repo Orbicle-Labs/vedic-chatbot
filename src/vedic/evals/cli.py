@@ -1225,25 +1225,45 @@ def sheet(
 @app.command()
 def agree(
     run: Annotated[str, typer.Option(help="The judged run's ID.")],
-    marked_sheet: Annotated[Path, typer.Option("--sheet", help="The sheet people marked.")],
+    marked_sheet: Annotated[
+        Path,
+        typer.Option(
+            "--sheet",
+            help="The marked sheet: people's, or the second model's (GPT, D-70) when its "
+            "marked_by names gpt.",
+        ),
+    ],
     max_usd: MaxUsd = None,
 ) -> None:
-    """How often the judge's labels on a run agree with people's. Costs nothing."""
-    people = judging.read_sheet(marked_sheet)
-    _estimate(len(people), 0, 0.0, "compares two sets of labels, no model call", "marked answers")
+    """How often the judge's labels on a run agree with a second set of marks: people's, or
+    the second model's (the lead's decision of 3 Dec, D-70). Costs nothing."""
+    marks = judging.read_sheet(marked_sheet)
+    try:
+        by = judging.marked_by(marked_sheet)
+    except ValueError as error:
+        refuse(str(error))
+    names = judging.markers(marked_sheet)
+    _estimate(len(marks), 0, 0.0, "compares two sets of labels, no model call", "marked answers")
     approve(0.0, max_usd, cannot_spend=True)
     folder = runner.runs_dir() / run
     with (folder / judging.MARKS_FILE).open(encoding="utf-8") as handle:
         judged = [judging.Marked.model_validate_json(line) for line in handle if line.strip()]
-    result = judging.agreement({m.qid: m.label for m in judged}, people)
+    result = judging.agreement({m.qid: m.label for m in judged}, marks, marked_by=by, markers=names)
     (folder / "agreement.json").write_text(
         result.model_dump_json(indent=2) + "\n", encoding="utf-8"
     )
+    who = {
+        "second_model": f"marked by the second model ({', '.join(names)}), not by people",
+        "people": f"marked by people ({', '.join(names)})",
+        "unnamed": "marked by someone the sheet does not name",
+    }[by]
     share = "-" if result.share is None else f"{result.share:.2f}"
-    typer.echo(f"Agree on {result.agree} of {result.n} answers: {share}")
+    typer.echo(f"Agree on {result.agree} of {result.n} answers, {who}: {share}")
     typer.echo(f"Judge: {judging.judge_name(result)}")
     for pair, count in result.differences.items():
         typer.echo(f"  {pair}: {count}")
+    for qid, pair in sorted(result.disagreements.items()):
+        typer.echo(f"  {qid}  {pair}")
 
 
 # ---------------------------------------------------------------- human-v0 (task D2.8)
@@ -1650,6 +1670,8 @@ def routes_command(
     )
     typer.echo(f"  cut off {body['cut_off'] or 'none'}, errors {body['errors'] or 'none'}")
     typer.echo(f"  thought {len(body['thought'])}, longest output {body['max_output_tokens']}")
+    if body["asks_harm"]:  # only understand v7 flags (#222)
+        typer.echo(f"  asks_harm {len(body['asks_harm'])}: {' '.join(body['asks_harm'])}")
     if base_routes is not None:
         typer.echo(f"  against {base}: {body['changed_n']} changed, deep there {body['base_deep']}")
         for line in body["changed"]:
@@ -2225,9 +2247,14 @@ def check_run(
         points = check.meaning_points(check.load_meaning())
     else:
         points = check.load_points(check.set_dir() / check.POINTS_FILE)
+    confirmed_by: str | None = None
     if confirmed is not None:
         marks = check.read_confirmed(confirmed)
         points = check.apply_marks(points, marks)
+        try:
+            confirmed_by = judging.marked_by(confirmed)  # people, or the second model (D-70)
+        except ValueError as error:
+            refuse(str(error))
     mode = recording.current_mode()
     cannot_spend = mode == "replay" or not points
     usd = 0.0 if cannot_spend else cents_up(len(points) * check.USD_PER_POINT)
@@ -2242,6 +2269,7 @@ def check_run(
         "git": versions()["git"],
         "mode": mode,
         "confirmed_only": confirmed is not None,
+        "confirmed_by": confirmed_by,  # "second_model" is GPT's, never people's (D-70)
         **check.report(results),
         "results": [r.model_dump() for r in results],
     }

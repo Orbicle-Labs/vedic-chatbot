@@ -6,6 +6,7 @@ import type {
   ClarifyData,
   Decision,
   ListData,
+  MantraLine,
   PartData,
   Reference,
   ShownPassage,
@@ -35,6 +36,7 @@ export interface AnswerView {
   requestId: string | null;
   stages: StageLine[]; // in the order the stages started
   clarify: ClarifyData | null;
+  mantras: MantraLine[]; // the mantra line above the answer (#137), as stored
   parts: PartData[];
   sentences: ShownSentence[];
   references: Reference[];
@@ -55,6 +57,7 @@ export const EMPTY_VIEW: AnswerView = {
   requestId: null,
   stages: [],
   clarify: null,
+  mantras: [],
   parts: [],
   sentences: [],
   references: [],
@@ -105,6 +108,8 @@ export function foldEvent(view: AnswerView, event: StreamEvent): AnswerView {
     }
     case 'clarify':
       return { ...view, clarify: event.data };
+    case 'mantra':
+      return { ...view, mantras: event.data.mantras };
     case 'part':
       return { ...view, parts: [...view.parts, event.data] };
     case 'sentence': {

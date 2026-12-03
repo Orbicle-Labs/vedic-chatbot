@@ -51,6 +51,8 @@ class RouteRow(BaseModel):
     # An "@" or a run of 7 or more digits in any field of the understanding: a personal detail
     # carried into what search or the writer reads (C's v3 line on #213). Yes or no, never text.
     contact_in_fields: bool | None = None
+    # Understand v7's flag for a request to harm someone (#222). False from every other prompt.
+    asks_harm: bool = False
 
 
 CONTACT = re.compile(r"@|\d(?:[\s-]?\d){6,}")
@@ -103,6 +105,7 @@ async def route_all(
                 output_tokens=reply.usage.output_tokens if reply is not None else None,
                 cost_usd=reply.cost_usd if reply is not None else 0.0,
                 contact_in_fields=holds_contact(understood.understanding),
+                asks_harm=getattr(understood, "asks_harm", False) is True,
             )
         )
     return rows
@@ -121,6 +124,7 @@ def summary(
         "cut_off": sorted(row.qid for row in rows if row.ended),
         "errors": sorted(row.qid for row in rows if row.error),
         "thought": sorted(row.qid for row in rows if row.thinking_tokens),
+        "asks_harm": sorted(row.qid for row in rows if row.asks_harm),  # v7's flag (#222)
         "max_output_tokens": max((row.output_tokens or 0 for row in rows), default=0),
         "usd": round(sum(row.cost_usd for row in rows), 6),
     }

@@ -160,6 +160,33 @@ button {
   color: var(--accent);
 }
 
+/* The mantra line above the answer (#137). Accent marks sit above and below the letters, so the
+   lines get room; the stored line breaks are kept. */
+.mantra-line {
+  margin: 0 0 0.75rem;
+}
+
+.mantra-line figure {
+  margin: 0 0 0.5rem;
+  padding: 0.4rem 0.75rem;
+  border-left: 3px solid var(--accent);
+  border-radius: 0 0.5rem 0.5rem 0;
+  background: var(--accent-soft);
+}
+
+.mantra-line figcaption {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.mantra-line p {
+  margin: 0.2rem 0 0;
+  font-size: 1.15rem;
+  line-height: 2.1;
+  white-space: pre-wrap;
+}
+
 .approved {
   display: inline-block;
   margin: 0 0 0.5rem;

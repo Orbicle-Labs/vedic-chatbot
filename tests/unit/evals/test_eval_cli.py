@@ -570,9 +570,23 @@ def test_a_marking_sheet_is_written_once_and_agreement_is_counted(
         writer.writerows(rows)
     code, out = invoke("agree", "--run", "r1", "--sheet", str(sheet), "--max-usd", "0")
     assert code == 0, out
-    assert "of 2 answers" in out
+    assert "of 2 answers" in out and "marked by people (dev1)" in out
     assert "judge/v1 indicative" in out  # 2 answers are far fewer than 100
     assert (tmp_path / "runs" / "r1" / "agreement.json").is_file()
+
+    # D-70: the same sheet marked by GPT is the second model's, named so, never people's.
+    for row in rows:
+        row["marked_by"] = "gpt (invented model)"
+    with sheet.open("w", encoding="utf-8-sig", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=judging.SHEET_COLUMNS)
+        writer.writeheader()
+        writer.writerows(rows)
+    code, out = invoke("agree", "--run", "r1", "--sheet", str(sheet), "--max-usd", "0")
+    assert code == 0, out
+    assert "marked by the second model (gpt (invented model)), not by people" in out
+    assert "agrees with the second model" in out and "people" not in out.split("\n")[-2]
+    kept = json.loads((tmp_path / "runs" / "r1" / "agreement.json").read_text(encoding="utf-8"))
+    assert kept["marked_by"] == "second_model" and kept["trusted"] is False
 
 
 def test_misses_reads_a_judged_run_and_writes_ids_only(set_file: Path, tmp_path: Path) -> None:

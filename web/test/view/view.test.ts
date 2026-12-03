@@ -368,3 +368,46 @@ test('a tag in an answer, a fixed reply, a clarifying question or a reference sh
   assert.doesNotMatch(html, /<script|<img/);
   assert.ok(count(html, '&lt;script&gt;alert(&quot;invented&quot;)&lt;/script&gt;') >= 4, 'every place shows the tag as text');
 });
+
+// #137, D-70: the mantra line above the answer. Invented syllables, with accent marks and one
+// private-use glyph (#237), shown exactly as sent.
+const MANTRA_TEXT = 'कखग॑ चछज॒\u{F11E}\nटठड॑';
+const MANTRA_EVENT = {
+  event: 'mantra',
+  data: { mantras: [{ mantra_id: 'rig/1/2/3', display: 'Invented Veda 1.2.3', text: MANTRA_TEXT }] },
+} as const satisfies StreamEvent;
+
+test('the mantra line comes first, above the progress lines, tagged sa, exactly as sent', () => {
+  const events = recordedStream('answer');
+  const html = card(foldEvents([MANTRA_EVENT, ...events.slice(0, 2)]));
+  assert.match(
+    html,
+    /^<div class="answer"[^>]*><section class="mantra-line" aria-label="The mantra"><figure><figcaption>Invented Veda 1\.2\.3<\/figcaption><p lang="sa">/,
+    'first in the card, while the answer is still on its way',
+  );
+  assert.ok(html.includes(`<p lang="sa">${MANTRA_TEXT}</p>`), 'the text untouched: accents, the glyph, the line break');
+  assert.ok(html.indexOf('class="mantra-line"') < html.indexOf('class="progress"'));
+});
+
+test('the mantra line stays above a finished answer, and its label is in the page language', () => {
+  const finished = card(foldEvents([MANTRA_EVENT, ...recordedStream('answer')]));
+  assert.ok(finished.indexOf('class="mantra-line"') < finished.indexOf('class="sentence"'));
+  assert.match(finished, /<h2>References<\/h2>/, 'the references are drawn too: a mantra may be both');
+  const hindi = card(foldEvents([MANTRA_EVENT, ...recordedStream('answer')]), { lang: 'hi' });
+  assert.match(hindi, /<section class="mantra-line" aria-label="मन्त्र">/);
+  assert.doesNotMatch(card(foldEvents(recordedStream('answer'))), /mantra-line/, 'no event, no line');
+});
+
+test('a tag in a mantra line or its reference shows as text and never runs', () => {
+  const tag = '<script>alert("invented")</script>';
+  const html = card(
+    foldEvents([
+      {
+        event: 'mantra',
+        data: { mantras: [{ mantra_id: 'rig/1/2/3', display: `Invented Veda ${tag}`, text: `कखग ${tag}` }] },
+      },
+    ]),
+  );
+  assert.doesNotMatch(html, /<script/);
+  assert.equal(count(html, '&lt;script&gt;alert(&quot;invented&quot;)&lt;/script&gt;'), 2);
+});

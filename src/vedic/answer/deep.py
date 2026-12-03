@@ -61,9 +61,11 @@ async def write_parts(
     titles: Mapping[str, str],
     documents: Mapping[str, Document] | None = None,
     prompt: tuple[str, int] = DEEP_PROMPT,
+    note: str | None = None,
 ) -> Written:
     """Write the parts from these passages and set each sentence's source and exact-quote
-    checks. A cut-off writer keeps the whole sentences it gave and reports a gap."""
+    checks. A cut-off writer keeps the whole sentences it gave and reports a gap. `note` goes
+    with the question, such as the report-only note (#222)."""
     by_id = {p.passage_id: p for p in passages}
     docs = documents or {d.passage_id: d for d in documents_for(passages, titles)}
     out: list[PartSentence] = []
@@ -79,6 +81,7 @@ async def write_parts(
             script=script,
             titles=titles,
             prompt=prompt,
+            note=note,
         ):
             if event.sentence is not None:
                 checked = check_sentence(event.sentence, by_id, docs)

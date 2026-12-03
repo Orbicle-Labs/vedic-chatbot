@@ -324,6 +324,43 @@ def test_the_judge_is_trusted_only_at_85_percent_on_100_answers() -> None:
     assert judging.agreement({"q1": None}, {"q1": "wrong"}).n == 0
 
 
+def sheet_marked(tmp_path: Path, markers: list[str]) -> Path:
+    """An invented marks file, as the second model's pack has it: one row per marker."""
+    path = tmp_path / "marks.csv"
+    rows = ["qid,faithful,answers,unsupported,clear,label,marked_by,note"]
+    rows += [f"q{i},yes,fully,none,yes,fully_right,{m}," for i, m in enumerate(markers)]
+    path.write_text("\n".join(rows) + "\n", encoding="utf-8")
+    return path
+
+
+def test_a_sheet_marked_by_gpt_is_the_second_model_s_never_people_s(tmp_path: Path) -> None:
+    # The lead's decision of 3 Dec (D-70): no people mark the prototype's checks; GPT does, by
+    # the lead's hand. Its marks are reported as what they are.
+    assert judging.marked_by(sheet_marked(tmp_path, ["gpt (o3)", "GPT (o3)"])) == "second_model"
+    assert judging.marked_by(sheet_marked(tmp_path, ["dev1", "lead"])) == "people"
+    assert judging.marked_by(sheet_marked(tmp_path, ["", ""])) == "unnamed"
+    with pytest.raises(ValueError, match="one kind"):
+        judging.marked_by(sheet_marked(tmp_path, ["gpt (o3)", "dev1"]))
+
+
+def test_the_judge_is_never_called_trusted_on_a_second_model_s_marks() -> None:
+    gpt = {f"q{i}": "fully_right" for i in range(100)}
+    judge = dict(gpt) | {"q1": "wrong", "q2": "partly_right"}
+    result = judging.agreement(judge, gpt, marked_by="second_model", markers=["gpt (o3)"])
+    assert (result.n, result.agree, result.trusted) == (100, 98, False)
+    assert result.disagreements == {
+        "q1": "fully_right -> wrong",
+        "q2": "fully_right -> partly_right",
+    }
+    name = judging.judge_name(result)
+    assert "agrees with the second model 0.98 on 100" in name and "checked" not in name
+    # An agreement.json kept before 3 Dec has no marker: it was people's.
+    old = judging.Agreement.model_validate(
+        {"n": 1, "agree": 1, "share": 1.0, "trusted": False, "differences": {}}
+    )
+    assert old.marked_by == "people"
+
+
 def test_the_cap_room_a_batch_needs_is_its_worst_case_with_no_discount() -> None:
     # 1 Dec: a judge estimated at $3.30 (half price) was refused at the cap; the gateway held
     # $6.60, the same batch with no discount (rule 4). The print now names that room.

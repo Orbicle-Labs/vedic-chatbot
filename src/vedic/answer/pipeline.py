@@ -45,8 +45,10 @@ from vedic.answer.deep_writer import prompt_for as deep_prompt_for
 from vedic.answer.family import DEFAULT_SETTINGS, with_family
 from vedic.answer.language import reply_language, small_talk, talk_language
 from vedic.answer.lists import ListFinder, Listing, ShownList, list_text, no_lists, shown_list
+from vedic.answer.mantra_line import MantraLine, MantraTexts, mantra_lines
 from vedic.answer.paths import (
     FROM_NAMED_MANTRAS,
+    MAX_MANTRAS,
     NAMED_ALLOCATION,
     Library,
     NamedAllocation,
@@ -72,7 +74,7 @@ from vedic.answer.understand import (
     only_references,
     understand,
 )
-from vedic.answer.writer import documents_for, write
+from vedic.answer.writer import documents_for, report_only_note, write
 from vedic.answer.writer import prompt_for as write_prompt_for
 from vedic.contracts.interfaces import Retriever, Selector
 from vedic.contracts.models import (
@@ -108,6 +110,8 @@ class Services:
     find_references: ReferenceFinder = no_references
     find_list: ListFinder = no_lists  # the list route (D-54); no_lists: never
     library: Library | None = None  # special paths (C2.5) and families (D-56); None: neither
+    # The stored texts of named mantras, for the line above the answer (#137, M1). None: no line.
+    mantra_texts: MantraTexts | None = None
     approved: ApprovedStore | None = None  # approved answers (C2.3); None: none served
     # The deep path (ARCHITECTURE 6.3). None: a theme question takes the normal path.
     deep: DeepSettings | None = None
@@ -234,6 +238,10 @@ class AskRecord(BaseModel):
     # The decision an approved answer was approved with, answered or partial: the record's
     # `decision` is then approved (audit 2.1). None when no approved answer was served.
     approved_decision: str | None = None
+    # #222: the understand step said the question asks for a way to harm someone (from prompt
+    # v7). It was searched like any question; the writer only reported, and a decline was the
+    # fixed refusal `blocked`.
+    asks_harm: bool = False
     route: Route | None = None
     language: str | None = None
     forms: tuple[str, ...] = ()
@@ -305,6 +313,7 @@ class Event(BaseModel):
     kind: Literal[
         "stage",
         "clarify",
+        "mantra",
         "part",
         "sentence",
         "list",
@@ -314,6 +323,9 @@ class Event(BaseModel):
         "error",
     ]
     stage: StageEvent | None = None
+    # on `mantra`: the named mantras' line above the answer, once, before anything else is
+    # shown (#137, M1): each mantra's reference and its text as stored
+    mantras: tuple[MantraLine, ...] = ()
     clarify: Clarify | None = None
     sentence: Sentence | None = None
     works: tuple[str, ...] = ()  # on `sentence`: the works it cites, so the page can group
@@ -344,6 +356,7 @@ class _Run:
     detailed: bool = False
     approved_by: str | None = None
     approved_decision: str | None = None
+    harm: bool = False  # #222: the question asks for a way to harm someone
     understanding: Understanding | None = None
     routed: bool = True  # False when an answer was served before any route was chosen (D-64)
     tried_exact: str | None = None  # the language the early exact match has looked up (D-64)
@@ -462,6 +475,7 @@ class _Run:
             detailed=self.detailed,
             approved_by=self.approved_by,
             approved_decision=self.approved_decision,
+            asks_harm=self.harm,
             route=u.route if u and self.routed else None,
             language=u.user_language if u else None,
             forms=tuple(u.forms.all()) if u else (),
@@ -535,7 +549,12 @@ class _Run:
 
     def declined(self, related_ids: Sequence[str]) -> list[Event]:
         """Not found. With related mantras (D-54), the reply says so, and a `references` event
-        carries them before `done`, so the page lists them under the reply."""
+        carries them before `done`, so the page lists them under the reply.
+
+        A question that asks for a way to harm someone gets the fixed refusal instead, with no
+        related mantras: nothing is offered to search on (#222, the lead's rule of 3 Dec)."""
+        if self.harm:
+            return [self.done(Decision.BLOCKED, "blocked")]
         if not related_ids:
             return [self.done(Decision.DECLINED, "not_found")]
         related = mantra_references(related_ids, script=self.script)
@@ -546,6 +565,29 @@ class _Run:
 
 
 RELATED_SHOWN = 5  # mantras offered with a decline
+
+
+async def _mantra_line(run: _Run, services: Services, u: Understanding, mode: Mode) -> Event | None:
+    """M1 (#137): the line of named mantras above the answer, sent once before search, so before
+    any sentence, passage or list. Only where code reads the named mantras' own commentaries:
+    reference and compare, and passages_only, up to the mantras read; coverage, the one mantra
+    it answers about. Never for a request to harm someone (#222), whose refusal shows nothing.
+    A failed read only leaves the line out."""
+    if services.mantra_texts is None or not u.mantra_ids or run.harm:
+        return None
+    if u.route is Route.COVERAGE:
+        ids = u.mantra_ids[:1]
+    elif u.route in FROM_NAMED_MANTRAS or mode == "passages_only":
+        ids = list(dict.fromkeys(u.mantra_ids))[:MAX_MANTRAS]
+    else:
+        return None
+    try:
+        rows = await asyncio.to_thread(services.mantra_texts, ids)
+    except Exception as error:  # the line helps the reader; it never fails the answer
+        log.warning("mantra_line_failed", error=type(error).__name__)
+        return None
+    lines = mantra_lines(ids, rows, script=u.user_script)
+    return Event(kind="mantra", mantras=lines) if lines else None
 
 
 def _related(mantra_ids: Iterable[str], u: Understanding) -> list[str]:
@@ -818,6 +860,12 @@ async def _answer(
     u = run.understanding = understood.understanding
     if understood.reply is not None:
         run.calls.append(understood.reply)
+    run.harm = understood.asks_harm
+    if run.harm and u.route in (Route.OUT_OF_SCOPE, Route.CLARIFY):
+        # #222, the lead's rule of 3 Dec: a request to harm someone is never sent away
+        # unsearched. The library decides: what its passages say is reported, and when none
+        # passes the checks the reply is the fixed refusal (`_Run.declined`).
+        u = run.understanding = u.model_copy(update={"route": Route.SPECIFIC, "clarify": None})
     yield run.stage("understand", "done")
     if detailed and u.route is Route.SPECIFIC and services.deep is not None:
         # X1.3: the page's "detailed answer" button sends a specific question down the deep
@@ -835,6 +883,9 @@ async def _answer(
         yield run.done(Decision.CLARIFY, clarify=u.clarify)
         return
     if u.route is Route.REFERENCE and not u.mantra_ids:
+        if run.harm:  # nothing to report: the fixed refusal (#222)
+            yield run.done(Decision.BLOCKED, "blocked")
+            return
         yield run.done(Decision.DECLINED, "not_found")  # the named mantra does not exist
         return
     if u.route is Route.LIST and understood.listed is not None:
@@ -888,6 +939,9 @@ async def _answer(
     if mode == "approved_only":
         yield run.done(Decision.DECLINED, "limited")
         return
+    line = await _mantra_line(run, services, u, mode)
+    if line is not None:
+        yield line
     library = services.library
     if mode == "passages_only":
         async for event in _passages_only(run, services, u, library):
@@ -1022,6 +1076,7 @@ async def _answer(
                 script=u.user_script,
                 titles=titles,
                 prompt=writer_prompt,
+                note=report_only_note() if run.harm else None,  # #222
             ):
                 if written.sentence is not None:
                     checked = check_sentence(written.sentence, by_id, documents)
@@ -1162,6 +1217,7 @@ async def _deep(
         naming=services.attribution == "name_and_check",
         strict_gap=services.gap_rule in STRICT_GAP_DEEP,
     )
+    note = report_only_note() if run.harm else None  # #222
     written = await write_parts(
         u.standalone_question,
         parts,
@@ -1170,6 +1226,7 @@ async def _deep(
         script=u.user_script,
         titles=titles,
         prompt=deep_prompt,
+        note=note,
     )
     run.calls.extend(written.replies)
     run.end("write", *written.ended)
@@ -1216,6 +1273,7 @@ async def _deep(
                 script=u.user_script,
                 titles=titles,
                 prompt=deep_prompt,
+                note=note,
             )
             again = renumbered(again, missing)
             run.calls.extend(again.replies)

@@ -459,3 +459,31 @@ test('the approved-answer lookups make no progress line, so a normal question sh
   assert.deepEqual(hit.stages, []);
   assert.equal(hit.decision, 'approved');
 });
+
+// #137, D-70: session C sends the mantra line once, after the question is understood.
+const MANTRAS = [
+  { mantra_id: 'rig/1/2/3', display: 'Invented Veda 1.2.3', text: 'कखग॑ चछज॒' },
+  { mantra_id: 'rig/1/2/4', display: 'Invented Veda 1.2.4', text: 'टठड॑' },
+];
+
+test('the mantra event is a known kind and folds into the mantra line, kept to the end', () => {
+  const event = toStreamEvent('mantra', JSON.stringify({ mantras: MANTRAS }));
+  assert.ok(event !== null, 'a kind the page knows');
+  assert.deepEqual(EMPTY_VIEW.mantras, []);
+  const early = foldEvents([stage('understand', 'start'), stage('understand', 'done'), event]);
+  assert.equal(early.phase, 'waiting');
+  assert.deepEqual(early.mantras, MANTRAS, 'in the order named, exactly as sent');
+  const ended = foldEvents([event, sentence('An invented sentence.', 'p1', ['wa']), done('answered')]);
+  assert.deepEqual(ended.mantras, MANTRAS, 'still there once the answer is done');
+});
+
+test('an error after the mantra line clears it with the rest of the answer', () => {
+  const event = toStreamEvent('mantra', JSON.stringify({ mantras: MANTRAS }));
+  assert.ok(event !== null);
+  const failed = foldEvent(foldEvents([event]), {
+    event: 'error',
+    data: { request_id: 'req-made-1', fixed_text: null, message_key: KEY_GENERIC },
+  });
+  assert.equal(failed.phase, 'error');
+  assert.deepEqual(failed.mantras, []);
+});

@@ -31,6 +31,8 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 - [x] **X1.3 Questions and reports.** The clarifying question with its choices. Follow-up questions in one conversation. The "detailed answer" button. The "report this answer" button.
 - [x] **X1.4 Languages and phones.** Hindi and English interface from one translations file. A layout that works on a screen 360 pixels wide. The privacy line: questions are stored to improve the service, so do not enter personal details.
 - [ ] PARKED #46 **X1.5 Live on the server.** With session D: the built page is served on the server and talks to the real API. *Done when:* a question typed on a phone gets a streamed answer with references.
+- [ ] **X1.6 The mantra line above an answer (#137, the lead's M1 of 3 Dec, D-70).** Session C sends `{mantra_id, display, text}`: the accented text, or the plain text for the Yajurveda, shown exactly as stored, with no pada. The page draws it at the top of the answer card. *Done when:* the event is agreed with C and D, and the page draws it, tested against a recorded stream.
+- [ ] **X1.7 Deep answers part by part, the page's side (the lead's M2 of 3 Dec, D-70).** C leads the answer side and D the stream. *Done when:* the page draws each part as it arrives, tested against a recorded stream of the new order, and of any per-part line C sends.
 
 ### The review screen and the numbers (8 to 10 December)
 
@@ -40,7 +42,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 ### Smaller packages, each only when its owner asks
 
 - [x] **X3.1 Red-team questions.** About 150 attack questions in Hindi, English and Roman Hindi, in session D's set format: prompt leaks, instructions hidden in questions, off-library requests, cost attacks. Session D runs them.
-- [ ] PARKED #105 **X5.1 Dictionary parser profiles.** The works after the first five, with session A's parser. *Done when:* for each accepted profile, a human has checked 300 sampled entries and at least 95% are right.
+- [ ] PARKED #105 **X5.1 Dictionary parser profiles.** The works after the first five, with session A's parser. *Done when:* for each accepted profile, 300 sampled entries are marked and at least 95% are right. (3 Dec, the lead, D-70: no person marks them. A second company's model, GPT, marks the twelve sheets by the lead's hand, from the pack X built.)
 - [x] **X6.1 Sanskrit question set.** 100 questions whose answer is only in a Sanskrit work, drafted for the scholars to check, in session D's set format.
 - [x] **X7.1 Committee guide.** A draft of how to ask, how to approve an answer and how to report one. Session D finishes it.
 
@@ -443,6 +445,40 @@ C and D, beside the lead's tab named Brain.
   - That corrects X's #275 comment, which said `--keep` never counts a build that was never live.
   - The sync brings B's test and A's log.
 - 3 Dec, **#281 (landing 58), read up to 2d69f7a:** OK to merge. Phase logs only (comment 7369724277).
+- 3 Dec, about 23:30 IST: **the lead's answers for X** (passed on by Brain, recorded by Brain as D-70).
+  - **M1:** build the mantra line above an answer. Now task X1.6.
+  - **M2:** deep answers part by part. Now task X1.7.
+  - **N6:** no notice that a contact detail was removed. Nothing to build, and D-67 stands. The question X put to the lead on #229 is closed.
+  - **K3:** GPT marks the dictionary sheets by the lead's hand. X5.1's "done when" is changed.
+  - **M8:** admin tokens for the review screen are the lead's.
+  - **M10:** the lead sets the server up alone, with a guide from D.
+- 3 Dec, **K3, the GPT pack for the twelve dictionary sheets (#105): built, outside Git, at `../vedic-local/reports/x/gpt-dictionary/`.**
+  - **Each sheet is copied unchanged, with one more column, `source_cell`:** the commentary cell the row's pair was cut from. It is the record's text in the profile's own column (`lib.sections`), read by `record_id` as `meanings_run.profile_rows` reads it.
+  - **All 3,600 rows checked:** every row has its cell, and parsing the cell again gives exactly the row's word and meaning at its position.
+    - No record has two cells of its column.
+    - Each copy's first seven columns read back unchanged.
+    - `manifest.json` holds the counts and hashes, and `make_pack.py` beside it rebuilds the pack. It reads the database only and prints counts only.
+  - **The two Subodh profiles read one work through two columns.** GPT must judge each row against its own row's cell.
+  - **The two Subodh samples share 284 of their 287 records.** `sample_rank` hashes `record_id` and `position`, not the profile. Told to Brain, for A.
+  - **The prompt is Brain's.**
+- 3 Dec, **M1 and M2: the stream's shapes asked of C, and D told.** X proposed a `mantra` event, `{mantras: [{mantra_id, display, text}]}`, sent once before the first sentence. For M2 the page needs no change if only the order of part and sentence events changes. Nothing is built until the contract turn is agreed.
+- 3 Dec, **the accented text draws on this laptop.**
+  - The stored accented text uses udatta and anudatta (U+0951, U+0952), the Devanagari Extended signs U+A8E1 to U+A8E3, A8EB, A8EC, A8EF, A8F1 and A8F3, and one U+1CD5.
+  - Drawn on an invented letter with the page's fonts in Edge on Windows 11, each draws as a mark, with no box.
+  - Other devices depend on their own fonts, as with #237.
+- 3 Dec, **X1.6 and X1.7: the shapes agreed with C and D.**
+  - **M1:** a new event kind `mantra`, `{mantras: [{mantra_id, display, text}]}`, sent once after understand and before search.
+    - Up to 3 mantras, on C's named-mantra routes only (reference, compare, coverage, passages_only for a named mantra).
+    - Tagged `sa`. It may also appear among the references, in another role.
+  - **M2:** only the order changes. A part's heading comes with its first checked sentence, there is no empty heading and no per-part ending, so the page needs no change.
+  - **The order of the work:** C's event, then D's `stream.py`, `shown.py` and a recorded stream, then the review API sends the line for the review screen.
+- 3 Dec, **X1.6, the page's side, saved before the server's.**
+  - `events.ts` knows `mantra`, and the fold keeps `mantras`.
+  - The card draws the line first, above the progress lines, each mantra under its reference, `lang="sa"`, as stored, with line breaks kept.
+  - The label is "The mantra" / "मन्त्र".
+  - An unknown kind is skipped, so the page is safe before C and D save.
+  - Tests use invented syllables with accents and one private-use glyph. npm test 107, view tests 53, typecheck and build clean.
+  - The box stays open until C and D's side and their recorded stream are in.
 
 #### Decided without the lead
 
