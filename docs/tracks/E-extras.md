@@ -479,6 +479,10 @@ C and D, beside the lead's tab named Brain.
   - An unknown kind is skipped, so the page is safe before C and D save.
   - Tests use invented syllables with accents and one private-use glyph. npm test 107, view tests 53, typecheck and build clean.
   - The box stays open until C and D's side and their recorded stream are in.
+- 4 Dec, **#285 (landing 60), read up to b585665:** OK to merge (comment 7388647830).
+  - C's 87ac2a2 and D's a9381a3 send the `mantra` event with exactly the fields X's 9584604 reads. npm 107, view 53, typecheck and build clean. `gate_streams.json` is unchanged on a fresh replay.
+  - **Finding 1, to C and D.** An approved answer is served without the mantra line its first drawing showed: the line comes after the approved lookup, and `_served` replays none. But a9381a3 sends the line in the review detail. C and D choose: serve the stored line, or mark it on the review screen. X holds the review screen's drawing of `mantras` until then.
+  - **Finding 2, to D.** The gate never sends the line, because its services have no `mantra_texts`. A gate case would cover M1 and give X1.6 its recorded stream.
 
 #### Decided without the lead
 
