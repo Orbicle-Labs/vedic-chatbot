@@ -56,16 +56,27 @@ Opus 5.5 marks each answer against a written rubric: does the answer say what th
 
 The judge is not trusted until it has been checked. We compare its marks with the scholars' marks on at least 100 answers. If they agree on fewer than 85%, judge results are labelled "indicative" in every report. The code checks and the scholars' marks stay the real measure.
 
+**For the prototype, no people mark (D-70, 3 December).** The society has no scholars to spare, so a second model marks what people would have: GPT, used by hand by the lead, outside the gateway and at no cost to the project.
+- It marks the developers' 50 answers (#45), the `check-v0` points, the gate's answers and the set review.
+- Its marks carry `marked_by` beginning `gpt`. The code reports them as the second model's, never as people's or scholars' (`vedic eval agree`, `vedic eval check --sheet`).
+- **The judge is never called trusted on them.** A report says "agrees with the second model 0.xx on n". Two models agreeing is not a person's check: they may share blind spots, and neither can settle an answer where the passages are unclear.
+- Every disagreement is listed by question ID, for a developer to read.
+
 ## 5. When each test runs
 
 | When | What runs | Where | Cost |
 |---|---|---|---|
 | Before a pull request that touches search, prompts or the pipeline | `smoke`, and `exact-v0`, which costs nothing | Your laptop, mini library; `exact-v0` on the full library | Under a dollar |
 | Every night | `human-v0` (open part), `regression360`, `gold`, `themes50`, `sanskrit100` | Server, full library | A few dollars |
-| At each gate | Everything, on the full library. People read 40 answers, and the scholars a sample | Server, or a laptop with the full library until the server is up (#46) | |
+| At each gate | Everything, on the full library. The second model (GPT) marks 40 answers; since D-70 no person reads them, see below | Server, or a laptop with the full library until the server is up (#46) | |
 | CI | Unit tests only. No data, no paid calls | GitHub | None |
 
 **Every gate runs on the full library** (D-55). A small corpus says little: C2's mantra recall of 0.74 on its test corpus was 0.50 to 0.52 on the full library. The 40 answers that people read at a gate are marked on the judge's sheet (`vedic eval sheet --n 40`), so they also count toward the 100 answers that decide whether the judge is trusted.
+
+**Since D-70 no person reads the answers at a gate.** The second model (GPT, by the lead's hand) marks the 40 on the same sheet, and the scholars' sample is not taken.
+- A gate's quality numbers then rest on two models, Claude's judge and GPT, and on the code's checks. The code's checks (references, exact quotes, the support check, declines by rule) stay the firmest measure.
+- So each gate's report says plainly that no person read its answers. It lists every answer the two models disagree on, by ID.
+- Whether a developer reads those, or a small sample, before a gate is passed is the lead's decision.
 
 ```text
 uv run vedic eval run --set smoke --pipeline config/pipeline.yaml
