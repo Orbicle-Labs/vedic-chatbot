@@ -17,7 +17,7 @@ from typing import Any, cast, get_args
 
 import structlog
 
-from vedic.answer.collect import DeepReading
+from vedic.answer.collect import DeepReading, DeepShow
 from vedic.answer.paths import NamedAllocation
 from vedic.answer.pipeline import (
     Attribution,
@@ -79,6 +79,9 @@ SELECTOR_FAILURES: tuple[str, ...] = get_args(SelectorFailurePolicy)
 # How the deep path reads within its token limit (audit 6.3): rank, today's default, mantra by
 # mantra in rank order; bounded, the limit shared across the plan's parts and across works.
 DEEP_READINGS: tuple[str, ...] = get_args(DeepReading)
+# How a deep answer is shown (M2): whole, today's default, or by_part, each part as its check
+# is done.
+DEEP_SHOWS: tuple[str, ...] = get_args(DeepShow)
 # What happens to a sentence whose support check gave no verdict (audit 3.1): show, today's
 # rule (D-57) and the default, or withhold.
 UNCHECKED_POLICIES: tuple[str, ...] = get_args(UncheckedPolicy)
@@ -113,6 +116,7 @@ async def live_pipeline(
     selector_failure: str | None = None,
     deep_reading: str | None = None,
     deep_read_tokens: int | None = None,
+    deep_show: str | None = None,
     unchecked_sentence: str | None = None,
     deadline_s: float | None = None,
     redact_contacts: bool | None = None,
@@ -181,7 +185,7 @@ async def live_pipeline(
         if deadline_s <= 0:
             raise ValueError("the deadline must be above 0 seconds")
         services = dataclasses.replace(services, deadline_s=float(deadline_s))
-    if deep_reading is not None or deep_read_tokens is not None:
+    if deep_reading is not None or deep_read_tokens is not None or deep_show is not None:
         # A measured run of the deep path's reading (audit 6.3): rank, today's, or bounded,
         # and the token limit it reads within. Only the deep path's own settings change.
         if services.deep is None:
@@ -195,6 +199,10 @@ async def live_pipeline(
             if deep_read_tokens <= 0:
                 raise ValueError("the deep path's read tokens must be above 0")
             changes["max_read_tokens"] = deep_read_tokens
+        if deep_show is not None:  # M2's paired run: whole against by_part
+            if deep_show not in DEEP_SHOWS:
+                raise ValueError(f"deep show must be one of {', '.join(DEEP_SHOWS)}")
+            changes["show"] = deep_show
         services = dataclasses.replace(services, deep=services.deep.model_copy(update=changes))
     if pool:
         services = dataclasses.replace(services, retriever=retriever_with(services.retriever, pool))

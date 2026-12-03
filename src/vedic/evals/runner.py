@@ -238,6 +238,8 @@ class RunInfo(BaseModel):
     # None: as config/pipeline.yaml and session C have them.
     deep_reading: str | None = None
     deep_read_tokens: int | None = None
+    # How a deep answer is shown in this run (M2): whole or by_part. None: C's default, whole.
+    deep_show: str | None = None
     # The release policy for an unchecked sentence (audit 3.1: show or withhold) and the
     # request-wide deadline in seconds (audit 6.4) of this run. None: C's defaults, which are
     # D-57 and no deadline.
@@ -351,6 +353,7 @@ def live_answer(
     selector_failure: str | None = None,
     deep_reading: str | None = None,
     deep_read_tokens: int | None = None,
+    deep_show: str | None = None,
     unchecked_sentence: str | None = None,
     deadline_s: float | None = None,
 ) -> LiveAnswer:
@@ -384,6 +387,8 @@ def live_answer(
         more["deep_reading"] = deep_reading
     if deep_read_tokens is not None:
         more["deep_read_tokens"] = deep_read_tokens
+    if deep_show is not None:
+        more["deep_show"] = deep_show
     if unchecked_sentence is not None:
         more["unchecked_sentence"] = unchecked_sentence
     if deadline_s is not None:

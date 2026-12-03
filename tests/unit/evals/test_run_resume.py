@@ -597,6 +597,21 @@ def test_a_run_may_measure_the_balanced_named_mantra_pool_and_never_enters_the_h
     )  # fmt: skip
     assert code == 2 and "never in history.csv" in out
 
+    # And for how a deep answer is shown (M2's paired run: whole against by_part).
+    code, out = invoke(*run_args(set_file, "--deep-show", "parts"))
+    assert code == 2 and "--deep-show must be one of whole, by_part" in out
+    code, out = invoke(
+        "run", "--set", str(set_file), "--run-id", "ds", "--deep-show", "by_part", "--max-usd", "0"
+    )
+    assert code == 0, out
+    assert asked[-1]["deep_show"] == "by_part"
+    assert runner.load_info("ds", tmp_path / "runs").deep_show == "by_part"
+    code, out = invoke(
+        "run", "--set", str(set_file), "--run-id", "ds2", "--deep-show", "whole", "--history",
+        "--max-usd", "0",
+    )  # fmt: skip
+    assert code == 2 and "never in history.csv" in out
+
     # And for an unchecked sentence (3.1) and a request-wide deadline (6.4).
     code, out = invoke(*run_args(set_file, "--unchecked", "hide"))
     assert code == 2 and "--unchecked must be one of show, withhold" in out

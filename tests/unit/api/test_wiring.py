@@ -183,6 +183,13 @@ async def test_a_measuring_run_sets_the_deep_path_s_reading_and_its_limit_only(
     with pytest.raises(ValueError, match="above 0"):
         await wiring.live_pipeline("mini", deep_read_tokens=-5)
 
+    # M2: a measured run shows deep answers part by part; every other run shows them whole.
+    shown = await wiring.live_pipeline("mini", deep_show="by_part")
+    assert [e async for e in shown("q?", "r3", ())] == ["done"]
+    assert seen[-1] == DeepSettings(max_mantras=7, show="by_part")
+    with pytest.raises(ValueError, match="deep show must be one of whole, by_part"):
+        await wiring.live_pipeline("mini", deep_show="parts")
+
     async def no_deep(scope: str) -> Services:
         return Services(deep=None)  # a service with no deep path
 

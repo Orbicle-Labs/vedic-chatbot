@@ -136,6 +136,12 @@ def wiring_deep_readings() -> tuple[str, ...]:
     return DEEP_READINGS
 
 
+def wiring_deep_shows() -> tuple[str, ...]:
+    from vedic.api.wiring import DEEP_SHOWS  # builds nothing: only the names
+
+    return DEEP_SHOWS
+
+
 def wiring_selector_failures() -> tuple[str, ...]:
     from vedic.api.wiring import SELECTOR_FAILURES  # builds nothing: only the names
 
@@ -563,6 +569,13 @@ def run(
             min=0, help="The deep path's read limit in tokens for this run. 0: as configured."
         ),
     ] = 0,
+    deep_show: Annotated[
+        str,
+        typer.Option(
+            help="How a deep answer is shown in this run (M2): whole or by_part, each part as "
+            "its check is done. Empty: C's default, whole."
+        ),
+    ] = "",
     unchecked: Annotated[
         str,
         typer.Option(
@@ -583,12 +596,14 @@ def run(
         refuse(f"--deep-reading must be one of {', '.join(wiring_deep_readings())}")
     if unchecked and unchecked not in wiring_unchecked():
         refuse(f"--unchecked must be one of {', '.join(wiring_unchecked())}")
-    if invented and (deep_reading or deep_read_tokens or unchecked or deadline_s):
+    if deep_show and deep_show not in wiring_deep_shows():
+        refuse(f"--deep-show must be one of {', '.join(wiring_deep_shows())}")
+    if invented and (deep_reading or deep_read_tokens or deep_show or unchecked or deadline_s):
         refuse("the invented pipeline has no deep path, no support check and no deadline")
-    if history and (deep_reading or deep_read_tokens or unchecked or deadline_s):
+    if history and (deep_reading or deep_read_tokens or deep_show or unchecked or deadline_s):
         refuse(
-            "a run with --deep-reading, --deep-read-tokens, --unchecked or --deadline-s is a "
-            "measure of a setting: never in history.csv"
+            "a run with --deep-reading, --deep-read-tokens, --deep-show, --unchecked or "
+            "--deadline-s is a measure of a setting: never in history.csv"
         )
     if named_allocation and named_allocation not in wiring_named_allocations():
         refuse(f"--named-allocation must be one of {', '.join(wiring_named_allocations())}")
@@ -687,6 +702,8 @@ def run(
         deep_read_tokens,
     ):
         refuse("the run began with another --deep-reading or --deep-read-tokens; resume the same")
+    if earlier is not None and (earlier.deep_show or "") != deep_show:
+        refuse("the run began with another --deep-show; resume it with the same one")
     if earlier is not None and (earlier.unchecked_sentence or "", earlier.deadline_s or 0.0) != (
         unchecked,
         deadline_s,
@@ -732,6 +749,8 @@ def run(
             as_api["deep_reading"] = deep_reading
         if deep_read_tokens:
             as_api["deep_read_tokens"] = deep_read_tokens
+        if deep_show:
+            as_api["deep_show"] = deep_show
         if unchecked:
             as_api["unchecked_sentence"] = unchecked
         if deadline_s:
@@ -811,6 +830,7 @@ def run(
             selector_failure=selector_failure or None,
             deep_reading=deep_reading or None,
             deep_read_tokens=deep_read_tokens or None,
+            deep_show=deep_show or None,
             unchecked_sentence=unchecked or None,
             deadline_s=deadline_s or None,
         )
