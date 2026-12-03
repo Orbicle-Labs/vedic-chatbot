@@ -133,10 +133,10 @@ To make a long random password or token on the server: `openssl rand -base64 32`
 The library's files and the paid vectors are on the Answer laptop, in `../vedic-local`. Copy them once, from the laptop, in PowerShell from the folder that holds `vedic-local`. It is several GB and takes a while:
 
 ```powershell
-scp -r vedic-local/data vedic-local/work/vectors vedic@<server address>:/srv/vedic/vedic-local/
+scp -r vedic-local/data vedic-local/work/vectors vedic-local/models vedic@<server address>:/srv/vedic/vedic-local/
 ```
 
-Ask session D which other folders to copy before you start: the list depends on what is built by then. **Never copy `vedic-secrets`.** You typed it fresh in step 8.
+`vedic-local/models` holds the injection filter's model, which you downloaded by hand (D-71): about 1.1 GB. Ask session D which other folders to copy before you start: the list depends on what is built by then. **Never copy `vedic-secrets`.** You typed it fresh in step 8.
 
 ## 10. Start the services and build the library
 
