@@ -185,6 +185,14 @@ export interface CommentatorBlock {
 }
 
 /** Sentences grouped as the page draws them: a new block when the cited works or the part change. */
+/** A deep answer's sentences in plan order, by part number, each part's own sentences in the
+ *  order they came (M2, agreed with C). Shown part by part, a part the gap round fills arrives
+ *  after later parts: it is drawn in its place. A sentence with no part keeps its place first. */
+export function inPlanOrder(sentences: readonly ShownSentence[]): ShownSentence[] {
+  const rank = (sentence: ShownSentence) => sentence.part ?? Number.NEGATIVE_INFINITY;
+  return [...sentences].sort((a, b) => rank(a) - rank(b)); // a stable sort keeps each part's order
+}
+
 export function commentatorBlocks(sentences: readonly ShownSentence[]): CommentatorBlock[] {
   const blocks: CommentatorBlock[] = [];
   for (const sentence of sentences) {

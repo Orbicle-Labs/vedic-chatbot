@@ -9,6 +9,7 @@ import {
   commentatorBlocks,
   foldEvent,
   foldEvents,
+  inPlanOrder,
   markers,
   stillWorking,
 } from '../src/stream/answer.ts';
@@ -458,6 +459,44 @@ test('the approved-answer lookups make no progress line, so a normal question sh
   ]);
   assert.deepEqual(hit.stages, []);
   assert.equal(hit.decision, 'approved');
+});
+
+// M2, D-70, C's cfed4c7: a deep answer shown part by part. Parts come in plan order as each is
+// checked; a part the gap round fills comes after later parts. The page draws plan order (C).
+function part(number: number): StreamEvent {
+  return { event: 'part', data: { number, question: `Invented part ${number}?` } };
+}
+
+const BY_PART: StreamEvent[] = [
+  part(1),
+  sentence('Invented sentence 1a.', 'p1', ['wa']),
+  sentence('Invented sentence 1b.', 'p2', ['wa']),
+  part(3),
+  sentence('Invented sentence 3a.', 'p3', ['wb']),
+  part(2), // filled by the gap round, after part 3
+  sentence('Invented sentence 2a.', 'p4', ['wa']),
+  done('answered'),
+];
+
+test('part by part: each sentence keeps its part, and plan order puts a gap-filled part in its place', () => {
+  const view = foldEvents(BY_PART);
+  assert.deepEqual(
+    view.sentences.map((s) => [s.text, s.part]),
+    [
+      ['Invented sentence 1a.', 1],
+      ['Invented sentence 1b.', 1],
+      ['Invented sentence 3a.', 3],
+      ['Invented sentence 2a.', 2],
+    ],
+    'as they came',
+  );
+  assert.deepEqual(
+    inPlanOrder(view.sentences).map((s) => s.text),
+    ['Invented sentence 1a.', 'Invented sentence 1b.', 'Invented sentence 2a.', 'Invented sentence 3a.'],
+    'in plan order, each part in the order it came',
+  );
+  const plain = foldEvents([sentence('Invented one.', 'p1', ['wa']), sentence('Invented two.', 'p2', ['wb'])]);
+  assert.deepEqual(inPlanOrder(plain.sentences), plain.sentences, 'a normal answer keeps its order');
 });
 
 // #137, D-70: session C sends the mantra line once, after the question is understood.

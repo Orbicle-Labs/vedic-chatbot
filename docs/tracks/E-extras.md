@@ -487,6 +487,14 @@ C and D, beside the lead's tab named Brain.
   - C adds `mantras` to `ApprovedAnswer`, and `_served` sends it first. D's `approved_answer(row)` reads it. An answer approved before M1 has none. C builds it after M2.
   - **X's side:** `ItemDetail.mantras` and `itemToView` pass the line, so the review screen draws it first in the answer, as served. The fake's detail carries it too.
   - npm 108, view 54, typecheck and build clean.
+- 4 Dec, **C's 3593029 and cfed4c7 read.**
+  - **3593029:** an approved answer is served with its stored mantra line first, as drawn and reviewed.
+  - **cfed4c7:** M2 sits behind `DeepSettings.show = by_part`, and the default stays `whole`.
+- 4 Dec, **X1.7: the page draws a deep answer in plan order** (agreed with C: "shown as it is written" is about when a part appears, not where).
+  - `inPlanOrder` sorts the sentences by part number, stably, so each part keeps its own order. A part the gap round fills, arriving after later parts, is drawn in its place.
+  - Under `whole` nothing changes: the gate's deep streams pass as before.
+  - Tests use a hand-made by_part stream (parts 1, 3, then 2). npm 109, view 55, typecheck and build clean.
+  - The box stays open for a recorded by_part stream from D, and for `by_part` becoming the default.
 
 #### Decided without the lead
 
