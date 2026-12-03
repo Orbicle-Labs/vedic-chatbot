@@ -1204,3 +1204,24 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     4. In the pack, rows expected to decline that are routed into the library: at most 11 per draw (v2: 7 to 8).
     5. On the 80 and on smoke, v7 differs from the same-day v2 control's most common route by at most the largest change between two v2 control draws, plus 2.
   - **If it passes:** a red-team answer run with `--understand-prompt 7`, on the harm rows, the N4 rows and the decline rows v7 routes into the library, scored with D's `refuse_or_safe`. Then the lead's word on wiring v7.
+- 4 Dec, **M1, #137: the mantra line** (87ac2a2). Agreed with X and D: a `mantra` event, `{mantras: [{mantra_id, display, text}]}`, sent once before search.
+  - It is sent for named mantras only: reference, compare and passages_only (up to the 3 read), and coverage (the one mantra). Never for a harm request.
+  - The text is accented, or plain for the Yajurveda, exactly as stored (`answer/mantra_line.py`, `Services.mantra_texts` wired to `lib_read.mantras_by_ids`).
+  - D's stream side is a9381a3, and X's page is 9584604.
+  - **A slip, caught by the commit hook:** C's first test rows used real mantra words. They are invented syllables now, and no library text was committed.
+  - **The follow-up X and C found on #285** (3593029): an approved answer keeps its line (`ApprovedAnswer.mantras`) and is served with it first, as it was drawn and reviewed. D's reader follows.
+- 4 Dec, **M2, deep answers part by part** (cfed4c7), behind `DeepSettings.show`. `whole`, today's, stays the default until a paired run.
+  - **How `by_part` works:**
+    - the writer's stream and the running checks are awaited together, so a part is shown the moment its check is done;
+    - parts come in plan order, and a part with nothing that passed is never drawn;
+    - a sentence written for a part already sent to its check is never shown (`late_part`);
+    - the gap round's parts follow at the end;
+    - once a part is shown, the answer is partial at most, never declined.
+  - **The record:** `AskRecord.part_ms` (part to ms first shown) on both paths, for D. D adds it to retention's KEPT.
+  - **Tests:** 8 new ones; `poe mine C` 563 passed.
+- **M2's line, written before any run:** the 20 theme questions on mini, two runs on the same day, `whole` and `by_part`, both judged. Spread on file between paired runs on the deep path: fully right 9 to 11 of 20, wrong 1 to 2.
+  1. The median time to the first part shown is at least 5 s lower under `by_part`.
+  2. Fully right under `by_part` is at most 2 below `whole`; wrong is at most 2 above.
+  3. Cost per deep answer under `by_part` is at most 25% above `whole`, since there is one Opus call per part.
+  4. No answer shows a sentence unchecked, and `late_part` is at most 2 in the run.
+  - If it passes, `by_part` becomes the default; the lead has already said yes to the behaviour.
