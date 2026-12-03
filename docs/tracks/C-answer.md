@@ -1165,3 +1165,4 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - Merged as 809fde7 (01:38 IST).
 - 3 Dec, **#275 (landing 56) cross-checked, OK, read to ff19fdf** (7361749248). D's runbook line on a stopped vector load matches B's clean-up (#268). The rest are phase logs, and the sync brought no file. Merged as 0c3f19b (04:46 IST).
 - **#278 (the Data laptop's notice for #277, 5c2b349) read** (7361991237). It brings B's tag test and A's log. Nothing in it is for C's files, and the label `to-c` is off.
+- 3 Dec, **#279 (landing 57) cross-checked, OK, read to 56f10bc** (7365556882). D's fed57de matches `qdrant.py`'s load clean-up, including the first-ever failed load. The rest are phase logs, and the sync brought #277's 2 files.
