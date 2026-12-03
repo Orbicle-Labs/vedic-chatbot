@@ -115,6 +115,10 @@ class Services:
     library: Library | None = None  # special paths (C2.5) and families (D-56); None: neither
     # The stored texts of named mantras, for the line above the answer (#137, M1). None: no line.
     mantra_texts: MantraTexts | None = None
+    # D-67's redaction of e-mail addresses and phone numbers at the start of the answer path.
+    # Off: the lead reversed D-67 on 4 Dec (D-71); a visitor's contact details are kept as typed.
+    # The service sets it from session D's setting, so it can be switched on again.
+    redact_contacts: bool = False
     approved: ApprovedStore | None = None  # approved answers (C2.3); None: none served
     # The deep path (ARCHITECTURE 6.3). None: a theme question takes the normal path.
     deep: DeepSettings | None = None
@@ -767,13 +771,15 @@ async def answer_question(
     A failure anywhere ends the stream with an `error` event that carries a safe fixed text
     and the ask-log row. The error's type is logged, never its text.
 
-    E-mail addresses and phone numbers in the question and in each earlier turn's question
-    are redacted first (D-67), so nothing after this line reads them. Session D's API intake
-    redacts the same way before it logs; a second pass changes nothing."""
-    question = redact_contacts(question)
-    earlier = [
-        turn.model_copy(update={"question": redact_contacts(turn.question)}) for turn in earlier
-    ]
+    E-mail addresses and phone numbers a visitor types are kept as typed: the lead reversed
+    D-67 on 4 Dec (D-71). With `services.redact_contacts` on, they are redacted first, in the
+    question and in each earlier turn's question, as D-67 had it, so the rule can come back for
+    the full deployment without new code. Session D's API intake follows the same setting."""
+    if services.redact_contacts:
+        question = redact_contacts(question)
+        earlier = [
+            turn.model_copy(update={"question": redact_contacts(turn.question)}) for turn in earlier
+        ]
     if mode == "normal" and not may_pay:  # past the cap nothing is paid for (D-62, 2.2)
         mode = "approved_only"
     run = _Run(
