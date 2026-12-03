@@ -1256,3 +1256,7 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - point 5 is read against the v2 controls D draws today.
     - q1011 and q1063 count like every other question of the 80. No margin is added for them.
   - **If it passes:** the red-team answer run of v7's plan, with `--understand-prompt 8`. Then the lead's word on wiring v8.
+- 4 Dec, **M2's 20 theme questions, fixed before the run.** D saved `--deep-show` (694bde3).
+  - The set is `../vedic-local/evalsets/m2-theme20/m2-theme20.jsonl`: 20 rows copied whole from regression360. It is outside Git.
+  - The questions are those the deep path took in the recent runs of the 80: 18 routed theme in all 7 runs, plus q1013 and q1078, which were theme in 6 of 7.
+  - It runs with `--scope mini`, the defaults, and `whole` against `by_part` on the same day. The spend waits for the lead's line in D's tab.
