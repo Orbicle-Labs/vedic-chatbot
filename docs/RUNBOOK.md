@@ -441,7 +441,7 @@ One exception, by the lead's decision of 2 December, until #265 is decided: in a
 
 | Field | What it says |
 |---|---|
-| `route` | How the question was read, one of the 11 routes below. Empty when an approved answer was served before the question was read (D-64) |
+| `route` | How the question was read, one of the 11 routes below. Empty when an approved answer was served before the question was read (D-64), and when the API's injection filter withheld the question (the `unsafe` row below) |
 | `decision` | `answered`, `partial`, `declined`, `approved`, `clarify` or `blocked` |
 | `approved_by` | How an approved answer was found: `exact_before_understand`, `exact` or `match` |
 | `dropped` | The sentences written but not shown, by the first check that stopped them, in this order: `source` (no citation), `quote` (not word for word), `language`, `unknown_mantra` (names a mantra the library does not hold), `uncited_mantra`, `attribution`, `support`, and `unchecked` (the support check gave no verdict: such a sentence is withheld (with the support check on), the default since 2 December; `--unchecked show` measures the old way, section 9) |
@@ -462,7 +462,7 @@ One exception, by the lead's decision of 2 December, until #265 is decided: in a
 | `word_meaning` | The meaning of a word | By search, like `specific`, until the dictionary is checked (#105) |
 | `clarify` | Too unclear to search | One short question back, with options |
 | `out_of_scope` | Not about the library, or small talk | A fixed reply, with no search |
-| `unsafe` | Stopped by the guard | A fixed reply. The guard's filter waits on #168, so no question takes this route yet |
+| `unsafe` | Kept for a guard inside the pipeline | No question takes this route: no rule sets it. The API's injection filter (D2.4, #168) checks a question before the pipeline, once its files, packages and measured threshold are in place. A question it withholds gets the fixed "blocked" reply as one `done` event, decision `blocked`. Its audit row has no route, and its `stage_ms` holds only `injection_filter` |
 
 **When answers look wrong.** The API's log, named below, is what `uv run poe api` prints in its window: structlog on the console, with no file today. It holds error kinds and request IDs, never a question or library text.
 
