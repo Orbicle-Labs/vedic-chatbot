@@ -811,6 +811,18 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - 3503de8: RUNBOOK section 14 says a stopped load can simply be run again.
 - 3 Dec, **#274 (landing 55) cross-checked, OK, read to f0cd5e6** (7357236620). Merged as 809fde7 at 01:38 IST.
 - 3 Dec, **#275 (landing 56) cross-checked, OK, read to ff19fdf** (7361747339). Merged as 0c3f19b at 04:46 IST, with the runbook's line on a stopped load. Still no money word from the lead in this tab.
+- 3 to 4 Dec night, **the lead's answers of 3 Dec (D-70), D's part:**
+  - **Second model (GPT, by the lead's hand) in place of people's marks.**
+    - 5c2aca3: a sheet whose `marked_by` begins `gpt` is the second model's; a sheet that mixes kinds is refused. `vedic eval agree` names who marked and lists every disagreement by ID, and never calls the judge trusted on GPT's marks. check-v0's sheet gains `marked_by` and its report `confirmed_by`.
+    - 64e948d: EVALUATION.md sections 4 and 5. A gate now has no person's read; whether a developer reads the disagreements is the lead's to say.
+    - Brain's pack (`reports/l/gpt/1-answers-50`) fits the loader as it is.
+  - **M1, the mantra line (#137):** a9381a3. The stream lets C's `mantra` event through, the fold keeps it, and the review detail sends it (X). It saved straight after C's 87ac2a2, which without it would have given named-mantra questions the safe error.
+  - **#222, the harm rule:** 12fe2e9, routes rows record v7's `asks_harm`. 5c2aca3 also lets retention keep C's flag (cd1481f had turned my retention test red).
+  - **M13:** the exact match ignores only case, spacing, line breaks, NFC and invisible characters; punctuation, script, marks and digits count. A question that is not exact needs the vector match and the strict Haiku check.
+  - **Estimates at a ceiling of 0** (the runs wait for the lead's line and clicks):
+    - cards, mini: 820 to send (812 plus 8 pilot cards again), $10.63. They must go in batches of 400, one at a time, because one batch's worst case would pass the daily cap.
+    - sets, mini, with thinking: $5.06.
+    - sets, mini, without thinking: at most $5.06. This has no run option; it is on #283 for A.
 - 3 Dec, **B's nuance taken** (fed57de): newer builds are dropped only when a live one exists. **#278 read** (7361991966). **#279 (landing 57) cross-checked, OK, read to 56f10bc** (7365552605). Merged as 297a5cf at 08:02 IST. The budget was kept at 02:26 UTC for 36 hours. Still no money word in this tab.
 
 ### Decided without the lead
