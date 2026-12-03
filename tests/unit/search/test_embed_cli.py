@@ -211,7 +211,7 @@ def test_every_paid_embed_call_carries_its_job_as_its_tag(
         key_terms=(), exact_points=(), listed_topics=(),
     )  # fmt: skip
     one_copy = DensePassage("p01", "rig/1/1/1", "WorkA", "en", "rig", "an invented copy")
-    monkeypatch.setattr(cli, "sets_for_search", lambda scope: [one_set])
+    monkeypatch.setattr(cli, "sets_for_search", lambda scope, root=None: [one_set])
     monkeypatch.setattr(cli, "cards_for_search", lambda scope: [one_card])
     monkeypatch.setattr(cli, "read_copies", lambda scope: [one_copy])
     seen: list[str | None] = []
@@ -250,3 +250,46 @@ def test_the_shortening_check_s_calls_carry_its_tag(
     assert result.exit_code == 0, result.output
     assert seen == ["embed-shortening-check"]
     assert ledger._TAG.get() is None
+
+
+def test_an_experiment_s_set_questions_are_read_from_its_own_store_and_tagged(
+    library: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """E2 (#38): the two settings of the sets are kept apart by session A, so the embed reads
+    the one named and tags its calls with it."""
+    from vedic.knowledge import sets_run
+    from vedic.knowledge.for_search import SetForSearch
+    from vedic.llm import ledger
+    from vedic.search.embed import RunResult
+
+    one_set = SetForSearch(
+        set_id="s1", mantra_id="rig/1/1/1", passage_id="p01",
+        question_hi="गढ़ा प्रश्न", question_en="an invented question",
+    )  # fmt: skip
+    roots: list[object] = []
+
+    def reader(scope: str, root: object = None) -> list[SetForSearch]:
+        roots.append(root)
+        return [one_set]
+
+    seen: list[str | None] = []
+
+    async def no_call(items: object, archive: object, *, model_id: str) -> RunResult:
+        seen.append(ledger._TAG.get())
+        return RunResult(embedded=1, already_archived=0, calls=1, input_tokens=None, cost_usd=0.0)
+
+    monkeypatch.setattr(cli, "sets_for_search", reader)
+    monkeypatch.setattr(cli, "embed_into_archive", no_call)
+    args = ["questions", "--scope", "mini", "--experiment", "no-thinking", "--max-usd", "0.05"]
+    result = runner.invoke(cli.app, args)
+    assert result.exit_code == 0, result.output
+    assert roots == [sets_run.store_dir("no-thinking")]
+    assert seen == ["embed-questions-mini-no-thinking"]
+    assert "experiment no-thinking" in result.output
+
+
+def test_a_bad_experiment_name_is_refused_before_anything_is_read(library: Path) -> None:
+    result = runner.invoke(
+        cli.app, ["questions", "--scope", "mini", "--experiment", "../x", "--max-usd", "0"]
+    )
+    assert result.exit_code == 2 and "--experiment" in result.output
