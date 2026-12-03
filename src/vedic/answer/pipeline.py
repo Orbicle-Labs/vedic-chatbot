@@ -45,8 +45,10 @@ from vedic.answer.deep_writer import prompt_for as deep_prompt_for
 from vedic.answer.family import DEFAULT_SETTINGS, with_family
 from vedic.answer.language import reply_language, small_talk, talk_language
 from vedic.answer.lists import ListFinder, Listing, ShownList, list_text, no_lists, shown_list
+from vedic.answer.mantra_line import MantraLine, MantraTexts, mantra_lines
 from vedic.answer.paths import (
     FROM_NAMED_MANTRAS,
+    MAX_MANTRAS,
     NAMED_ALLOCATION,
     Library,
     NamedAllocation,
@@ -108,6 +110,8 @@ class Services:
     find_references: ReferenceFinder = no_references
     find_list: ListFinder = no_lists  # the list route (D-54); no_lists: never
     library: Library | None = None  # special paths (C2.5) and families (D-56); None: neither
+    # The stored texts of named mantras, for the line above the answer (#137, M1). None: no line.
+    mantra_texts: MantraTexts | None = None
     approved: ApprovedStore | None = None  # approved answers (C2.3); None: none served
     # The deep path (ARCHITECTURE 6.3). None: a theme question takes the normal path.
     deep: DeepSettings | None = None
@@ -309,6 +313,7 @@ class Event(BaseModel):
     kind: Literal[
         "stage",
         "clarify",
+        "mantra",
         "part",
         "sentence",
         "list",
@@ -318,6 +323,9 @@ class Event(BaseModel):
         "error",
     ]
     stage: StageEvent | None = None
+    # on `mantra`: the named mantras' line above the answer, once, before anything else is
+    # shown (#137, M1): each mantra's reference and its text as stored
+    mantras: tuple[MantraLine, ...] = ()
     clarify: Clarify | None = None
     sentence: Sentence | None = None
     works: tuple[str, ...] = ()  # on `sentence`: the works it cites, so the page can group
@@ -557,6 +565,29 @@ class _Run:
 
 
 RELATED_SHOWN = 5  # mantras offered with a decline
+
+
+async def _mantra_line(run: _Run, services: Services, u: Understanding, mode: Mode) -> Event | None:
+    """M1 (#137): the line of named mantras above the answer, sent once before search, so before
+    any sentence, passage or list. Only where code reads the named mantras' own commentaries:
+    reference and compare, and passages_only, up to the mantras read; coverage, the one mantra
+    it answers about. Never for a request to harm someone (#222), whose refusal shows nothing.
+    A failed read only leaves the line out."""
+    if services.mantra_texts is None or not u.mantra_ids or run.harm:
+        return None
+    if u.route is Route.COVERAGE:
+        ids = u.mantra_ids[:1]
+    elif u.route in FROM_NAMED_MANTRAS or mode == "passages_only":
+        ids = list(dict.fromkeys(u.mantra_ids))[:MAX_MANTRAS]
+    else:
+        return None
+    try:
+        rows = await asyncio.to_thread(services.mantra_texts, ids)
+    except Exception as error:  # the line helps the reader; it never fails the answer
+        log.warning("mantra_line_failed", error=type(error).__name__)
+        return None
+    lines = mantra_lines(ids, rows, script=u.user_script)
+    return Event(kind="mantra", mantras=lines) if lines else None
 
 
 def _related(mantra_ids: Iterable[str], u: Understanding) -> list[str]:
@@ -908,6 +939,9 @@ async def _answer(
     if mode == "approved_only":
         yield run.done(Decision.DECLINED, "limited")
         return
+    line = await _mantra_line(run, services, u, mode)
+    if line is not None:
+        yield line
     library = services.library
     if mode == "passages_only":
         async for event in _passages_only(run, services, u, library):
