@@ -71,6 +71,10 @@ PROMPTS_DIR = CONFIG_DIR.parent / "prompts"
 # question that could pass its --max-usd. With the dense arm on (#144) the regression runs
 # cost $0.058 to $0.060 a question (30 Nov), above the old $0.05, and stopped at 75 of 80.
 USD_PER_QUESTION = 0.07
+# A question on the deep path: the 20 theme questions of the 80 cost $3.36 and $3.30 in
+# p215-219-limits and p174-r80-v2, at most $0.22 each (4 Dec). A run that names a setting of the
+# deep path is a measure of that path, so each of its questions is counted at this.
+USD_PER_DEEP_QUESTION = 0.22
 TOKENS_PER_QUESTION = 40_000
 
 MaxUsd = Annotated[
@@ -713,9 +717,12 @@ def run(
     mode = recording.current_mode()
     cannot_spend = invented or mode == "replay"
     # A run's own limits raise each question's worst case by their extra output (#215), and a
-    # larger read limit for the deep path by its extra input (session D's read of 3d60cea).
+    # larger read limit for the deep path by its extra input (session D's read of 3d60cea). A
+    # measure of the deep path counts each question as deep: $1.40 for M2's 20 theme questions
+    # was less than half of what they cost (4 Dec).
+    measures_deep = bool(deep_reading or deep_read_tokens or deep_show)
     per_question = (
-        USD_PER_QUESTION
+        (USD_PER_DEEP_QUESTION if measures_deep else USD_PER_QUESTION)
         + llm_config.extra_output_usd(limits)
         + _extra_deep_read_usd(deep_read_tokens)
     )

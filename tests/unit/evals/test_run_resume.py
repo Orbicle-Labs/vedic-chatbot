@@ -485,7 +485,11 @@ def test_a_larger_read_limit_for_the_deep_path_shows_in_the_estimate(
     same = invoke(
         "run", "--set", str(set_file), "--deep-read-tokens", str(configured), "--max-usd", "0"
     )[1]
-    assert "Cost (estimate): $0.28" in usual and "Cost (estimate): $0.28" in same  # 4 at $0.07
+    assert "Cost (estimate): $0.28" in usual  # 4 at $0.07
+    # a measure of the deep path counts every question as deep: 4 at $0.22 (4 Dec)
+    assert "Cost (estimate): $0.88" in same
+    shown = invoke("run", "--set", str(set_file), "--deep-show", "by_part", "--max-usd", "0")[1]
+    assert "Cost (estimate): $0.88" in shown
     more = invoke(
         "run", "--set", str(set_file), "--deep-read-tokens", str(configured + 300_000),
         "--max-usd", "0",
@@ -493,7 +497,7 @@ def test_a_larger_read_limit_for_the_deep_path_shows_in_the_estimate(
     book = llm_config.model_book()
     price = book.claude_model(book.role("write_deep")).usd_in
     extra = 300_000 * cli.GAP_ROUND * price / 1e6
-    assert f"Cost (estimate): ${cli.cents_up(4 * (0.07 + extra)):.2f}" in more
+    assert f"Cost (estimate): ${cli.cents_up(4 * (0.22 + extra)):.2f}" in more
     assert cli._extra_deep_read_usd(configured - 10_000) == 0.0  # a smaller limit adds nothing
 
 
