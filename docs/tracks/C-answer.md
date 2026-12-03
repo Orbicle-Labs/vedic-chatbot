@@ -1232,3 +1232,11 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - D is asked for one key in `config/app.yaml` that sets it and also governs D's intake, the earlier turns, `/v1/report` and the routes command.
   - **What follows:** the exact key no longer folds a contact-only difference; markers no longer reach a heading; the pack's contact rows change their note.
   - The harm rule's gap is not answered yet, so C's default stands.
+- 4 Dec, about 00:33 IST, **the lead answered the harm rule's gap: "go with the passage"** (bc8e603).
+  - `prompts/report_only/v2`: the writer reports what the documents say, a rite they describe included, and adds nothing of its own. C's default "without the procedure" is replaced, and v1 is kept as it was.
+  - v7's line and its routes draws are not affected, since they never run the writer.
+- 4 Dec, **#265, the lead took A's proposal and C's: one row per stored form** (95a9bde).
+  - A deity or seer list with several rows reads "under K stored deity (seer) names that match {name}", in the three reply forms and the named-Veda form. It never says the forms are one deity or seer.
+  - At most 6 rows are shown, the named form first; with more, the reply says so. The total and exact-v0's IDs count every row.
+  - A metre family and today's single merged row read as before. 4 tests.
+  - What A's reader must give is written on #265 (7389204573) for when A's tab runs: one row per stored form, the named form first.
