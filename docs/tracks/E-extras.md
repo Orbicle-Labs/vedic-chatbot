@@ -438,6 +438,10 @@ C and D, beside the lead's tab named Brain.
   - **The rest:** D's call tags and runbook, and L's correction of the 375 untagged calls of 2 Dec in D-68 and the ledger. X's #267 comment said nothing about paid calls.
 - 3 Dec, **#274 (landing 55), read up to f0cd5e6:** OK to merge, and nothing reaches the page (comment 7357224536). The laptop's side is logs and one ledger clause. The sync's #268 and #272 touch only A's and B's commands, load code, tests and docs.
 - 3 Dec, **#275 (landing 56), read up to ff19fdf:** OK to merge, and nothing reaches the page (comment 7361749559). Phase logs, and D's runbook line on a stopped vector load, which matches `src/vedic/search/qdrant.py`.
+- 3 Dec, **#279 (landing 57), read up to 56f10bc:** OK to merge, and nothing reaches the page (comment 7365555973).
+  - D's fed57de matches `qdrant.py`: newer builds are dropped only when a live build exists, and a failed first-ever load may leave one build.
+  - That corrects X's #275 comment, which said `--keep` never counts a build that was never live.
+  - The sync brings B's test and A's log.
 
 #### Decided without the lead
 
