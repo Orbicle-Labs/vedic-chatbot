@@ -3,9 +3,12 @@
     event: sentence
     data: {"sentence": {...}}
 
-The page sees nine kinds, and only what this module lets through:
+The page sees ten kinds, and only what this module lets through:
 
     stage       the contracts' StageEvent: stage name, start or done, a message key
+    mantra      the named mantras' line above the answer (#137, M1): each mantra's ID, its
+                reference built by code (`display`) and its text exactly as stored. Sent once,
+                after the understand stage and before anything else is shown
     clarify     a question and its choices
     sentence    one checked sentence with its citations, and the works it cites
     (an answer that ends in `error` after sentences: the page clears what it showed)
@@ -57,7 +60,16 @@ USUAL_SCRIPT = {
 }
 
 Kind = Literal[
-    "stage", "clarify", "sentence", "part", "references", "passages", "list", "done", "error"
+    "stage",
+    "mantra",
+    "clarify",
+    "sentence",
+    "part",
+    "references",
+    "passages",
+    "list",
+    "done",
+    "error",
 ]
 SAFE_ERROR_KEY = "error.generic"
 
@@ -80,6 +92,9 @@ def client_event(event: Any, request_id: str) -> ClientEvent:
     kind = getattr(event, "kind", None)
     if kind == "stage":
         data = _dump(event.stage)
+    elif kind == "mantra":
+        # session C's MantraLine: mantra_id, display (built by code), text as stored (M1)
+        data = {"mantras": [_dump(line) for line in event.mantras]}
     elif kind == "clarify":
         data = _dump(event.clarify)
     elif kind == "sentence":

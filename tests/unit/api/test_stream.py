@@ -67,6 +67,32 @@ def test_passages_reach_the_page_whole_with_their_references() -> None:
     assert passage["reference"]["display"] == "Rigveda 1.1.1"
 
 
+def test_the_mantra_line_reaches_the_page_and_the_fold_keeps_it() -> None:
+    # M1 (#137): C's pipeline sends the named mantras once, before anything else is shown.
+    # An unknown kind would have turned the whole answer into the safe error.
+    from vedic.answer.mantra_line import MantraLine
+    from vedic.api.shown import ShownAnswer
+
+    line = MantraLine(
+        mantra_id="rig/1/1/1", display="Invented Veda 1.1.1", text="An invented line."
+    )
+    event = client_event(SimpleNamespace(kind="mantra", mantras=(line,)), "req-1")
+    assert event.event == "mantra"
+    assert event.data == {
+        "mantras": [
+            {
+                "mantra_id": "rig/1/1/1",
+                "display": "Invented Veda 1.1.1",
+                "text": "An invented line.",
+            }
+        ]
+    }
+    assert sse(event).startswith("event: mantra\n")
+    drawn = ShownAnswer()
+    drawn.add(event)
+    assert drawn.body()["mantras"] == event.data["mantras"]  # kept as shown, for the review
+
+
 def test_an_unknown_event_kind_never_reaches_the_page() -> None:
     with pytest.raises(ValueError, match="unknown pipeline event kind"):
         client_event(SimpleNamespace(kind="audit"), "req-1")

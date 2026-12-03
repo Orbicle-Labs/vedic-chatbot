@@ -130,6 +130,15 @@ def test_an_item_shows_the_fixed_reply_a_visitor_saw() -> None:
     detail = approved._detail({"id": "r1"}, fixed, [], [], lambda ids: {})
     assert detail["fixed_text"] == "Not found in the invented library."
     assert detail["sentences"] == [] and detail["passages"] == []
+    assert detail["mantras"] == []  # no line above an answer that names no mantra
+
+
+def test_an_item_shows_the_mantra_line_the_visitor_saw() -> None:
+    # M1 (X): the committee approves what is later served, the line above the answer too.
+    line = {"mantra_id": "rig/1/1/1", "display": "Invented Veda 1.1.1", "text": "An invented line."}
+    shown = {"sentences": [], "references": [], "mantras": [line]}
+    detail = approved._detail({"id": "r1"}, shown, [], [], lambda ids: {})
+    assert detail["mantras"] == [line]
 
 
 def test_a_decline_whose_writer_was_cut_off_is_no_decline_on_the_numbers_page() -> None:

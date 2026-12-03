@@ -453,6 +453,9 @@ def _detail(
         "related": list(answer.get("related") or []),
         # the fixed reply a visitor saw, such as "not found", when no sentence was shown (X)
         "fixed_text": answer.get("fixed_text"),
+        # the named mantras' line the visitor saw above the answer (M1), so the committee
+        # approves what is later served (X)
+        "mantras": list(answer.get("mantras") or []),
         "reports": reports,
         "history": history,
     }
