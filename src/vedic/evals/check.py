@@ -66,7 +66,17 @@ MEANING_FILE = REPO_ROOT / "tests" / "fixtures" / "check_meaning_v0.jsonl"
 CHANGES = ("qualifier", "negation", "attribution", "condition", "scope")
 MEANING_HOWS = ("paraphrase", *CHANGES)
 CAUGHT = (Support.PARTLY, Support.NOT_SUPPORTED)
-SHEET_COLUMNS = ("pid", "how", "expected", "sentence", "cited_text", "confirmed", "note")
+# `marked_by`: who confirmed a row. A name beginning with "gpt" is the second model (D-70).
+SHEET_COLUMNS = (
+    "pid",
+    "how",
+    "expected",
+    "sentence",
+    "cited_text",
+    "confirmed",
+    "marked_by",
+    "note",
+)
 CONFIRMED = {"yes": True, "no": False}
 # A support check is one Haiku call of about 1,000 tokens. The ceiling per point is set well
 # above the call log's figures for C's checks (about $0.00005 each) until a run measures it.
@@ -307,7 +317,7 @@ def write_sheet(points: Sequence[Point], path: Path) -> None:
         writer.writerow(SHEET_COLUMNS)
         for p in points:
             cited = "\n---\n".join(c.cited_text for c in p.sentence.citations)
-            writer.writerow([p.pid, p.how, p.expected, p.sentence.text, cited, "", ""])
+            writer.writerow([p.pid, p.how, p.expected, p.sentence.text, cited, "", "", ""])
 
 
 def read_confirmed(path: Path) -> dict[str, bool]:

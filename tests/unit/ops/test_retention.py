@@ -31,6 +31,7 @@ KEPT = {
     "cache_read_tokens",
     "prefetch_discarded",
     "deadline_stage",  # audit 6.4: the stage the request deadline cut
+    "asks_harm",  # #222: understand v7's flag, a yes or no, no visitor text
     "route",
     "language",
     "candidate_ids",
