@@ -30,7 +30,7 @@ The keys the app reads are `VEDIC_ANTHROPIC_API_KEY`, `VEDIC_GEMINI_API_KEY` and
   - the operating mode, and `may_pay` (false past the daily cap);
   - the search arms wired, those `config/pipeline.yaml` enables, and those missing;
   - `search`: `dense`, `lexical`, `lexical_fallback` (a dense arm is enabled but not wired), or `none`;
-  - the content guard's state (absent until #168);
+  - the content guard's state: the injection filter, or the absent guard and what it still lacks (#168, section 6);
   - and `problems`, each by a short name.
 - `status` is `ready`, `degraded` or `not_ready`.
   - **Not ready:** no pipeline, the database not reached, the exact or the keyword arm missing, or the mode `off`.
@@ -200,6 +200,12 @@ This makes one more backup and repeats the free steps. A test run that already f
   - A question whose report is still open keeps its text until a reviewer handles it.
   - An approved answer keeps its own copy of the question, because the committee chose to keep it.
 - Run it by hand: `uv run vedic ops retention` counts what is due. `--apply` removes it.
+- **The injection filter (D2.4, #168).** Llama Prompt Guard 2, 86M, on the CPU, checks each question, and a follow-up with its earlier questions, before the pipeline. A question it withholds gets the fixed "cannot be answered here" reply and its audit row, with the stage `injection_filter`, and nothing is paid.
+  - It runs only when all three are in place. Until then it blocks nothing, and `/readyz` names what is missing:
+    - the model's five files, downloaded by the lead into `../vedic-local/models/llama-prompt-guard-2-86m/` (D-71). It is never downloaded at run time, and no token is needed;
+    - the packages `transformers` and `torch` (#287);
+    - `injection_filter.threshold` in `config/app.yaml`, measured with the `filter` command of the eval group (section 9).
+  - Restart the API after any of them changes. The model loads at start, in a second or two.
 
 ## 7. The audit trail
 
@@ -347,6 +353,11 @@ One exception, by the lead's decision of 2 December, until #265 is decided: in a
   - after a prompt changes;
   - after a role's settings change in `config/models.yaml`, since they enter each request.
 - **`--only`** records one new case without touching the others. It refuses a case that is already kept: recording a kept case again is plain `--record`'s job. The fixtures are saved by name, `tests/fixtures/gate`, in a commit of their own.
+
+**Measuring the injection filter's threshold (D2.4, #168):**
+- `uv run vedic eval filter --max-usd 0` scores X's attack pack and 200 of regression360's questions with the filter's model on this machine. It is free.
+- For each threshold it names the attacks let through and the valid questions withheld, by ID, and suggests the highest threshold that withholds no valid question. The report, `filter.json`, holds IDs and scores only.
+- The threshold goes into `config/app.yaml` by hand, from the report.
 
 **Measuring a change to the understand step before paying for answers (#213):**
 - `vedic eval routes` sends each question through session C's understand step only, with nothing after it. That is about a cent for 80 questions, against about $5 for an answer run.
