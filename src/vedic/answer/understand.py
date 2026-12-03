@@ -82,7 +82,8 @@ class UnderstandOut(BaseModel):
 
 # From prompt v7 (#222, the lead's harm rule of 3 Dec): one more field, whether the question
 # asks for a way to harm someone. A prompt before v7 is sent the shape above, unchanged, so its
-# calls and their recordings stay as they were. prompts/understand/schema_v7.json holds it.
+# calls and their recordings stay as they were. prompts/understand/schema_v7.json holds it, for
+# v7 and every later version (v8 changes only the words of the harm line).
 HARM_FROM = 7
 
 
