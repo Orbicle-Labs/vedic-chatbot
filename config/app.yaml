@@ -25,5 +25,11 @@ logging:
   keep_question_text_days: 90
   hash_ip: true
 
+privacy:
+  # D-71, the lead on 4 Dec: D-67 is reversed for the prototype. An e-mail address or a phone
+  # number a visitor types is kept as typed, stored with the question and sent to the model.
+  # true puts D-67's redaction back everywhere at once (vedic.guard.privacy).
+  redact_contacts: false
+
 # "off" in quotes: YAML would read the bare word as the boolean false
 modes: [normal, approved_only, passages_only, "off"]

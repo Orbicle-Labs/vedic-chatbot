@@ -68,6 +68,15 @@ def events_of(body: str) -> list[tuple[str, dict[str, Any]]]:
     return found
 
 
+@pytest.fixture
+def redacting() -> Iterator[None]:
+    """D-67's redaction switched on for one test (privacy.redact_contacts), then back."""
+    saved = app.state.redact_contacts
+    app.state.redact_contacts = True
+    yield
+    app.state.redact_contacts = saved
+
+
 def test_without_a_pipeline_ask_answers_501() -> None:
     assert TestClient(app).post("/v1/ask", json={"question": "x"}).status_code == 501
 
@@ -193,11 +202,35 @@ def test_a_follow_up_gets_the_earlier_turns_of_its_session(wire: Any, ask_log: P
     assert turn.answer.startswith("An invented commentator says")
 
 
-def test_contact_details_are_redacted_at_intake_before_anything_holds_them(
+def test_contact_details_are_kept_as_typed_since_the_lead_reversed_d67(
     wire: Any, ask_log: Path
 ) -> None:
-    # D-67 (#229): invented details only. The pipeline, the audit row and the earlier turn
-    # all get the marker; the question as typed is never stored or passed on.
+    # D-71: invented details only. With privacy.redact_contacts off, the pipeline, the audit
+    # row and the earlier turn get the question as the visitor typed it.
+    seen: list[tuple[str, tuple[Any, ...]]] = []
+
+    async def remembering(
+        question: str, request_id: str, earlier: Any = (), mode: str = "normal", **_: Any
+    ) -> AsyncIterator[Any]:
+        seen.append((question, tuple(earlier)))
+        async for event in demo.invented_pipeline(question, request_id):
+            yield event
+
+    assert app.state.redact_contacts is False  # config/app.yaml, D-71
+    client = wire(remembering)
+    typed = "Mail me at an.invented@example.test or call 00000 00000: what is a lamp?"
+    client.post("/v1/ask", json={"question": typed, "session_id": "s8"})
+    client.post("/v1/ask", json={"question": "and then?", "session_id": "s8"})
+    first, (_, earlier) = seen[0][0], seen[1]
+    assert first == typed and earlier[0].question == typed
+    assert "an.invented@example.test" in ask_log.read_text(encoding="utf-8")
+
+
+def test_contact_details_are_redacted_at_intake_when_the_setting_is_on(
+    wire: Any, ask_log: Path, redacting: None
+) -> None:
+    # D-67 (#229), switched on again: invented details only. The pipeline, the audit row and
+    # the earlier turn all get the marker; the question as typed is never stored or passed on.
     seen: list[tuple[str, tuple[Any, ...]]] = []
 
     async def remembering(

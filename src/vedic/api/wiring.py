@@ -31,6 +31,7 @@ from vedic.answer.pipeline import (
 from vedic.answer.services import build_services
 from vedic.answer.understand import Turn
 from vedic.db.lib_read import Scope
+from vedic.guard import privacy
 from vedic.search.family import FamilyScope, FamilySettings
 
 log = structlog.get_logger("vedic.api")
@@ -114,14 +115,21 @@ async def live_pipeline(
     deep_read_tokens: int | None = None,
     unchecked_sentence: str | None = None,
     deadline_s: float | None = None,
+    redact_contacts: bool | None = None,
 ) -> LivePipeline:
     """For measuring runs only; the API always takes the defaults. `support_check=False`, such
     as the run that gives check-v0 its points: session C's pipeline then makes no support call
     and shows every sentence that passed the code checks as not checked. `family`: off, record
     or mantra in place of config/pipeline.yaml's, for the D-56 measure. `attribution`: off,
     check or name_and_check, session C's ways against a sentence that points to the wrong
-    source (docs/experiments/attribution.md), for the lead's choice."""
+    source (docs/experiments/attribution.md), for the lead's choice. `redact_contacts`: D-67's
+    redaction at the start of session C's answer path; None reads config/app.yaml's
+    privacy.redact_contacts (off since D-71), the setting the API's intake follows too."""
     services = await build_services(scope)
+    if redact_contacts is None:
+        redact_contacts = privacy.redact_contacts_on()
+    if getattr(services, "redact_contacts", False) != redact_contacts:
+        services = dataclasses.replace(services, redact_contacts=redact_contacts)
     # The service log names the search arms that were wired, so a start without the dense
     # arm shows in the log as plainly as in a measured run (#144).
     log.info("services_wired", scope=scope, arms=list(getattr(services, "arms", ())))

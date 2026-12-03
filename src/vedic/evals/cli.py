@@ -48,13 +48,13 @@ import typer
 from vedic.api.demo import invented_pipeline
 from vedic.contracts.models import Sentence, Support
 from vedic.core.config import CONFIG_DIR
-from vedic.core.text import redact_contacts
 from vedic.evals import check, exact, human, runner
 from vedic.evals import judge as judging
 from vedic.evals import manifest as manifests
 from vedic.evals.human import HumanQuestion
 from vedic.evals.regression import MAPPED_FILE, SMOKE_FILE, load_questions
 from vedic.evals.score import Ranked
+from vedic.guard import privacy
 from vedic.llm import config as llm_config
 from vedic.llm import ledger, recording
 from vedic.ops.audit import versions
@@ -1637,11 +1637,14 @@ def routes_command(
 
         services = await build_services(scope_from(scope))
 
+        redact = privacy.redact_contacts_on()
+
         async def one(question: str) -> Any:
-            # As the service: the API's intake redacts contact details before understand
-            # (D-67, #229), so the measure sees what understand sees there.
+            # As the service: the API's intake keeps contact details as typed since D-71, or
+            # redacts them before understand when privacy.redact_contacts is on (D-67), so the
+            # measure sees what understand sees there.
             return await understand(
-                redact_contacts(question),
+                privacy.kept(question, redact=redact),
                 find_references=services.find_references,
                 find_list=services.find_list,
                 prompt=prompt,

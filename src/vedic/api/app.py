@@ -50,8 +50,7 @@ from vedic.api import ready, review, wiring
 from vedic.api.sessions import SessionTurns, answer_as_shown
 from vedic.api.shown import ShownAnswer
 from vedic.api.stream import client_event, safe_error, sse
-from vedic.core.text import redact_contacts
-from vedic.guard import accesslog
+from vedic.guard import accesslog, privacy
 from vedic.guard.admin import FailedAttempts
 from vedic.guard.limits import Limits, RateLimiter
 from vedic.guard.modes import Mode, ModeReader
@@ -90,6 +89,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.pipeline = await wiring.live_pipeline(
             wiring.scope_from(scope),
             approved=app.state.approved_store,
+            redact_contacts=app.state.redact_contacts,  # as the intake, one setting
             on_services=lambda services: noted.update(arms=list(getattr(services, "arms", ()))),
         )
         # What was wired, for /readyz: the scope and the search arms a question will use.
@@ -116,6 +116,8 @@ app.state.audit = record_question
 app.state.review = review.Review()
 app.state.approved_store = DbApprovedStore()
 app.state.admin_attempts = FailedAttempts()
+# D-67's redaction of a visitor's contact details, off since D-71 (vedic.guard.privacy)
+app.state.redact_contacts = privacy.redact_contacts_on()
 app.include_router(review.router)
 
 
@@ -196,14 +198,16 @@ async def ask(request: Request, body: AskRequest | None = None) -> JSONResponse 
             },
             headers={"Retry-After": str(refusal.retry_after_s)},
         )
-    # D-67 (#229): e-mail addresses and phone numbers are redacted here, after the length
-    # check and before anything is stored or read, so no audit row, question log, earlier turn
-    # or model call holds them. The earlier turns too: the same rule, the same result twice.
-    question = redact_contacts(body.question)
+    # D-71 reversed D-67: a visitor's e-mail addresses and phone numbers are kept as typed.
+    # With config/app.yaml's privacy.redact_contacts on, they are redacted here, after the
+    # length check and before anything is stored or read, so no audit row, question log,
+    # earlier turn or model call holds them; the earlier turns too, by the same rule.
+    redact: bool = request.app.state.redact_contacts
+    question = privacy.kept(body.question, redact=redact)
     detailed = body.detailed
     turns: SessionTurns = request.app.state.turns
     earlier = [
-        turn.model_copy(update={"question": redact_contacts(turn.question)})
+        turn.model_copy(update={"question": privacy.kept(turn.question, redact=redact)})
         for turn in turns.earlier(session_id)
     ]
 
@@ -274,9 +278,10 @@ async def report(request: Request, body: ReportRequest) -> JSONResponse:
             },
             headers={"Retry-After": str(refusal.retry_after_s)},
         )
-    # D-67 (#229): the note is free text a visitor types, so its contact details are redacted
-    # before it is stored, as the question's are at /v1/ask.
-    note = redact_contacts(body.note) if body.note is not None else None
+    # The note is free text a visitor types: kept as typed since D-71, its contact details
+    # redacted before it is stored when the setting is on, as the question's at /v1/ask.
+    redact: bool = request.app.state.redact_contacts
+    note = privacy.kept(body.note, redact=redact) if body.note is not None else None
     try:
         # In a worker thread, as the audit row is: a slow database holds up this report only.
         new_id = await asyncio.to_thread(
