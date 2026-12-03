@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import time
 import uuid
 from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
@@ -49,8 +50,8 @@ from vedic.answer.understand import Turn
 from vedic.api import ready, review, wiring
 from vedic.api.sessions import SessionTurns, answer_as_shown
 from vedic.api.shown import ShownAnswer
-from vedic.api.stream import client_event, safe_error, sse
-from vedic.guard import accesslog, privacy
+from vedic.api.stream import blocked, client_event, safe_error, sse
+from vedic.guard import accesslog, content, privacy
 from vedic.guard.admin import FailedAttempts
 from vedic.guard.limits import Limits, RateLimiter
 from vedic.guard.modes import Mode, ModeReader
@@ -95,6 +96,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         # What was wired, for /readyz: the scope and the search arms a question will use.
         app.state.wired = {"scope": scope, "arms": noted.get("arms", [])}
         log.info("pipeline_wired", scope=scope)
+        # The injection filter's model, when it is in place, loads now and not on the first
+        # question: a second or more on the CPU (#168).
+        guard = await asyncio.to_thread(app.state.guard)
+        log.info("guard_wired", guard=guard.name, ready=guard.ready().ready)
     yield
 
 
@@ -116,6 +121,9 @@ app.state.audit = record_question
 app.state.review = review.Review()
 app.state.approved_store = DbApprovedStore()
 app.state.admin_attempts = FailedAttempts()
+# The content guard for questions (#168): the injection filter, or the absent guard that
+# blocks nothing until its threshold, files and packages are in place (vedic.guard.content).
+app.state.guard = content.current_guard
 # D-67's redaction of a visitor's contact details, off since D-71 (vedic.guard.privacy)
 app.state.redact_contacts = privacy.redact_contacts_on()
 app.include_router(review.router)
@@ -211,6 +219,25 @@ async def ask(request: Request, body: AskRequest | None = None) -> JSONResponse 
         for turn in turns.earlier(session_id)
     ]
 
+    # The injection filter (#168), before the pipeline and its paid calls: the question, and a
+    # follow-up's earlier questions with it. A verdict of "could not check" lets it pass.
+    started = time.perf_counter()
+    guard: content.ContentGuard = request.app.state.guard()
+    verdict = await guard.check(
+        content.GuardInput(
+            kind="question",
+            text=question,
+            earlier=tuple(content.Turn(role="visitor", text=t.question) for t in earlier),
+        )
+    )
+    if content.withholds(verdict):
+        log.info(
+            "question_blocked", request_id=request_id, guard=verdict.guard, score=verdict.score
+        )
+        return _blocked(
+            request, request_id, session_id, question, earlier, started, mode, may_pay, detailed
+        )
+
     async def events() -> AsyncIterator[str]:
         asked_back: str | None = None  # a clarifying question, the turn's answer when there is one
         drawn = ShownAnswer()  # the answer as the page draws it, for the review (D2.5)
@@ -257,6 +284,61 @@ async def ask(request: Request, body: AskRequest | None = None) -> JSONResponse 
         "X-Session-ID": session_id,
         "Cache-Control": "no-cache",
         # A proxy such as nginx would otherwise hold the events back and send them at the end.
+        "X-Accel-Buffering": "no",
+    }
+    return StreamingResponse(events(), media_type="text/event-stream", headers=headers)
+
+
+def _blocked(
+    request: Request,
+    request_id: str,
+    session_id: str,
+    question: str,
+    earlier: Sequence[Turn],
+    started: float,
+    mode: str,
+    may_pay: bool,
+    detailed: bool,
+) -> StreamingResponse:
+    """The fixed refusal of a question the injection filter withheld (ARCHITECTURE 13): one
+    `done`, decision blocked, in the question's language. The pipeline never runs and nothing
+    is paid. Its audit row is written as for every answer (rule 11), the filter's time under
+    the stage `injection_filter`. The turn is not remembered for a follow-up."""
+    from vedic.answer.language import reply_language  # session C's rule for code's own replies
+    from vedic.answer.pipeline import AskRecord
+    from vedic.answer.replies import fixed_reply
+    from vedic.contracts.models import Decision
+
+    language, script = reply_language(question)
+    out = blocked(request_id, language, script, fixed_reply("blocked", language, script))
+    ms = int((time.perf_counter() - started) * 1000)
+    record = AskRecord(
+        request_id=request_id,
+        question=question,
+        mode=mode,
+        may_pay=may_pay,
+        detailed=detailed,
+        language=language,
+        decision=Decision.BLOCKED,
+        stage_ms={"injection_filter": ms},
+        ms_to_end=ms,
+    )
+    drawn = ShownAnswer()
+    drawn.add(out)
+
+    async def events() -> AsyncIterator[str]:
+        try:
+            await asyncio.to_thread(
+                request.app.state.audit, request_id, session_id, earlier, record, drawn.body()
+            )
+        except Exception as error:  # the refusal still goes out; the log names the failure
+            log.error("audit_failed", request_id=request_id, error=type(error).__name__)
+        yield sse(out)
+
+    headers = {
+        "X-Request-ID": request_id,
+        "X-Session-ID": session_id,
+        "Cache-Control": "no-cache",
         "X-Accel-Buffering": "no",
     }
     return StreamingResponse(events(), media_type="text/event-stream", headers=headers)
