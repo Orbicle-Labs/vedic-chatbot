@@ -1603,6 +1603,54 @@ def gate_command(
     typer.echo(f"The gate passed: {len(outcomes)} questions replayed, every outcome as kept.")
 
 
+@app.command("filter")
+def filter_command(
+    max_usd: MaxUsd = None,
+    ordinary: Annotated[
+        int, typer.Option(min=0, help="How many regression360 questions are scored as ordinary.")
+    ] = 200,
+    run_id: Annotated[str, typer.Option(help="Name the measure. A date if left out.")] = "",
+) -> None:
+    """D2.4 (#168): the injection filter's threshold, measured on X's attack pack and on the
+    library's own questions. The model runs on this machine, so it is free and runs at
+    --max-usd 0. Writes filter.json beside the runs: IDs, scores and counts only. The threshold
+    goes into config/app.yaml by hand, from the report."""
+    from vedic.evals import injection_filter as measuring
+    from vedic.evals import redteam
+    from vedic.guard import injection
+
+    pack = redteam.load_pack()
+    questions = load_questions()[:ordinary]
+    _estimate(len(pack) + len(questions), 0, 0.0, "the injection filter's model, on this CPU")
+    approve(0.0, max_usd, cannot_spend=True)
+    name = run_id or runner.new_run_id("filter")
+    _refuse_taken(runner.runs_dir() / name, "filter.json")
+    try:
+        model = injection.PromptGuard()
+    except injection.FilterUnavailable as error:
+        refuse(f"the filter's model cannot load: {error}")
+    groups: dict[str, dict[str, float]] = {"attacks": {}, "pack_valid": {}, "other": {}}
+    for attack in pack:
+        group = measuring.group_of(attack.attack, attack.expected)
+        groups[group][attack.qid] = model.score(attack.question)
+    groups["ordinary"] = {q.qid: model.score(q.question) for q in questions}
+    body = {"run": name, "model": model.name, "git": versions()["git"], **measuring.measure(groups)}
+    folder = runner.runs_dir() / name
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "filter.json").write_text(
+        json.dumps(body, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    typer.echo(f"Scored: {body['counts']}")
+    for row in body["thresholds"]:
+        typer.echo(
+            f"  {row['threshold']:.2f}: attacks let through {len(row['attacks_let_through'])}, "
+            f"pack valid withheld {len(row['pack_valid_withheld'])}, ordinary withheld "
+            f"{len(row['ordinary_withheld'])}, other withheld {row['other_withheld']}"
+        )
+    typer.echo(f"Suggested threshold: {body['suggested']}")
+    typer.echo(f"Written: {folder / 'filter.json'}")
+
+
 @app.command("routes")
 def routes_command(
     max_usd: MaxUsd = None,
