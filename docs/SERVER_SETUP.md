@@ -216,7 +216,9 @@ Only `/v1/*` and `/healthz` reach the API. `/readyz` stays inside (RUNBOOK secti
 
 6. Check from your laptop: open `https://chat.example.org`, ask one question, and open `https://chat.example.org/admin.html` with a reviewer's token.
 
-## 12. The nightly task and the backups
+## 12. Later, at the full deployment: the nightly task and the backups
+
+**Skip this step for the prototype** (D-71, 4 December). The lead put the nightly run and the backups off to the full deployment. Until then, one free command by hand once a month removes what visitors typed after 90 days, in `/srv/vedic/vedic-chatbot`: `uv run vedic ops retention --apply`. At the full deployment:
 
 1. Run the night at 00:15 UTC. Type `crontab -e`, and add this line at the end:
 
@@ -248,4 +250,4 @@ cd /srv/vedic/vedic-chatbot && git pull --ff-only && uv sync && uv run poe migra
 
 - Which folders of `vedic-local` step 9 copies: session D says when the full library's vectors exist (D-28).
 - The page's security headers: session X.
-- A restore of a backup over live data has never been rehearsed. Do it once on the server, with session D, before visitors come.
+- A restore of a backup over live data has never been rehearsed. Do it once on the server, with session D, at the full deployment, before the public comes (D-71).
