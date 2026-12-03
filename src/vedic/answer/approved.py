@@ -17,6 +17,7 @@ import structlog
 from pydantic import BaseModel, ConfigDict, Field
 
 from vedic.answer.language import own_words
+from vedic.answer.mantra_line import MantraLine
 from vedic.answer.script import NO_SCRIPT, detect_script
 from vedic.contracts.models import Reference, Sentence
 from vedic.core.text import search_key
@@ -64,6 +65,9 @@ class ApprovedAnswer(BaseModel):
     # The decision it was shown with. None: not known, so it is not served (`unservable`).
     decision: Literal["answered", "partial"] | None = "answered"
     notice: str | None = None  # the partial line as shown, chosen by code
+    # The named mantras' line above the answer as the page drew it (M1, #137), sent again when
+    # the answer is served, so it is shown as approved. Empty for an answer that had none.
+    mantras: tuple[MantraLine, ...] = ()
 
 
 def unservable(answer: ApprovedAnswer) -> str | None:

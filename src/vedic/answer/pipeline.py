@@ -676,8 +676,11 @@ def _served(run: _Run, approved: ApprovedAnswer) -> list[Event]:
     """An approved answer, served as the committee approved it and as the page first drew it
     (audit 2.1): each part's heading before its sentences, each sentence with the works it
     cites, the references with each citation's number, so every marker opens its own source,
-    and a partial answer's notice beside the committee's mark."""
+    and a partial answer's notice beside the committee's mark. The named mantras' line comes
+    first, as it was drawn and as the committee saw it on review (M1, X and D on #285)."""
     events: list[Event] = []
+    if approved.mantras:
+        events.append(Event(kind="mantra", mantras=approved.mantras))
     headings = {part.number: part.question for part in approved.parts}
     parts = approved.sentence_parts or (None,) * len(approved.sentences)
     current: int | None = None
