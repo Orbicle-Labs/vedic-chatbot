@@ -1670,6 +1670,8 @@ def routes_command(
     )
     typer.echo(f"  cut off {body['cut_off'] or 'none'}, errors {body['errors'] or 'none'}")
     typer.echo(f"  thought {len(body['thought'])}, longest output {body['max_output_tokens']}")
+    if body["asks_harm"]:  # only understand v7 flags (#222)
+        typer.echo(f"  asks_harm {len(body['asks_harm'])}: {' '.join(body['asks_harm'])}")
     if base_routes is not None:
         typer.echo(f"  against {base}: {body['changed_n']} changed, deep there {body['base_deep']}")
         for line in body["changed"]:

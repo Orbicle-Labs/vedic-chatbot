@@ -65,6 +65,25 @@ async def test_a_question_over_the_apis_cap_is_refused_there_and_gets_no_call() 
     assert routes.summary(rows)["out_of_library"] == ["q2"]
 
 
+async def test_each_row_records_the_harm_flag_and_the_summary_lists_the_flagged() -> None:
+    # #222: understand v7 flags a request to harm someone; the line counts flags per question.
+    flagged = understood("specific")
+    flagged.asks_harm = True
+    answers = {
+        "An invented harm question?": flagged,
+        "An invented fire question?": understood("specific"),
+    }
+
+    async def fake(question: str) -> Any:
+        return answers[question]
+
+    rows = await routes.route_all(
+        [("q1", "An invented harm question?"), ("q2", "An invented fire question?")], fake, tag="t"
+    )
+    assert [r.asks_harm for r in rows] == [True, False]  # a result without the flag is False
+    assert routes.summary(rows)["asks_harm"] == ["q1"]
+
+
 def test_the_summary_names_each_route_that_changed_against_a_run() -> None:
     rows = [
         routes.RouteRow(qid="q1", route="theme"),
@@ -111,6 +130,7 @@ def test_no_text_of_a_question_is_kept() -> None:
         "ended",
         "error",
         "contact_in_fields",
+        "asks_harm",  # a yes or no, never text (#222)
     }
 
 
