@@ -159,8 +159,8 @@ def original_decision(decision: str | None, answer: Mapping[str, Any]) -> str | 
 def approved_answer(row: Mapping[str, Any]) -> Any:
     """A stored approved answer as session C's `ApprovedAnswer`, with everything the page drew
     (audit 2.1): each citation's number, each sentence's part, the parts, the decision it was
-    shown with and its partial notice. Raises on a row it cannot read; `DbApprovedStore` then
-    leaves the row out."""
+    shown with, its partial notice and its mantra line. Raises on a row it cannot read;
+    `DbApprovedStore` then leaves the row out."""
     from vedic.answer.approved import ApprovedAnswer  # session C's model
 
     answer = row["answer"] or {}
@@ -179,6 +179,9 @@ def approved_answer(row: Mapping[str, Any]) -> Any:
         parts=tuple(answer.get("parts") or []),
         decision=decision,
         notice=answer.get("fixed_text") if decision == "partial" else None,
+        # the named mantras' line the page drew above it (M1), served again first; none on a
+        # row stored before M1
+        mantras=tuple(answer.get("mantras") or []),
     )
 
 
