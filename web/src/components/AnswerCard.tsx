@@ -7,7 +7,7 @@ import { useStageText, useT } from '../i18n.tsx';
 import { langTag } from '../strings.ts';
 import { canAskDetailed, canReport, commentatorBlocks, markers, replyTag, stillWorking } from '../stream/answer.ts';
 import type { AnswerView, ShownSentence, StageLine } from '../stream/answer.ts';
-import type { ListData, Reference, ShownPassage } from '../stream/events.ts';
+import type { ListData, MantraLine, Reference, ShownPassage } from '../stream/events.ts';
 import { KEY_GENERIC } from '../stream/events.ts';
 import type { ReportKind } from '../stream/report.ts';
 import { ReportBox } from './ReportBox.tsx';
@@ -59,6 +59,7 @@ export function AnswerCard({ view, onAsk, onRetry, onDetailed, onReport }: Props
   const replyLang = langTag(replyTag(view));
   return (
     <div className="answer" aria-live="polite" aria-busy={view.phase === 'waiting'}>
+      {view.mantras.length > 0 && <Mantras mantras={view.mantras} />}
       {stillWorking(view) && <Progress stages={view.stages} />}
       {view.decision === 'approved' && <p className="approved">{t('ui.approved')}</p>}
       {view.fixedText !== null && lineOnTop && (
@@ -190,6 +191,23 @@ function ListAnswer({ list, onAsk }: { list: ListData; onAsk: (question: string)
         </details>
       ))}
     </div>
+  );
+}
+
+/** The mantra line above the answer (#137, D-70): each mantra the question names, under its
+ *  reference, exactly as stored. It comes first, before the progress lines, so nothing above it
+ *  moves when they go. Vedic Sanskrit, so tagged sa. */
+function Mantras({ mantras }: { mantras: MantraLine[] }) {
+  const t = useT();
+  return (
+    <section className="mantra-line" aria-label={t('ui.mantra')}>
+      {mantras.map((mantra, index) => (
+        <figure key={`${mantra.mantra_id}|${index}`}>
+          <figcaption>{mantra.display}</figcaption>
+          <p lang="sa">{mantra.text}</p>
+        </figure>
+      ))}
+    </section>
   );
 }
 

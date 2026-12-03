@@ -51,6 +51,19 @@ export interface ReferencesData {
   reference_numbers: Record<string, number>; // passage_id -> n, for the marker [n]
 }
 
+// The mantras a question names, shown above its answer exactly as stored (#137, D-70): the
+// accented text, or the plain text for the Yajurveda. Session C sends them once, after the
+// question is understood and before any sentence, passage or list: up to 3, in the order named.
+export interface MantraLine {
+  mantra_id: string;
+  display: string; // the mantra's reference, built by code (rule 5)
+  text: string; // as stored, NFC; it may hold a font's private-use glyphs (#237)
+}
+
+export interface MantraData {
+  mantras: MantraLine[];
+}
+
 export interface PartData {
   number: number;
   question: string; // the part's sub-question, a heading above its sentences
@@ -108,6 +121,7 @@ export interface ErrorData {
 export type StreamEvent =
   | { event: 'stage'; data: StageData }
   | { event: 'clarify'; data: ClarifyData }
+  | { event: 'mantra'; data: MantraData }
   | { event: 'sentence'; data: SentenceData }
   | { event: 'part'; data: PartData }
   | { event: 'references'; data: ReferencesData }
@@ -121,6 +135,7 @@ export type EventKind = StreamEvent['event'];
 export const EVENT_KINDS: readonly EventKind[] = [
   'stage',
   'clarify',
+  'mantra',
   'sentence',
   'part',
   'references',

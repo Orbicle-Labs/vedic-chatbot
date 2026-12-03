@@ -466,6 +466,19 @@ C and D, beside the lead's tab named Brain.
   - The stored accented text uses udatta and anudatta (U+0951, U+0952), the Devanagari Extended signs U+A8E1 to U+A8E3, A8EB, A8EC, A8EF, A8F1 and A8F3, and one U+1CD5.
   - Drawn on an invented letter with the page's fonts in Edge on Windows 11, each draws as a mark, with no box.
   - Other devices depend on their own fonts, as with #237.
+- 3 Dec, **X1.6 and X1.7: the shapes agreed with C and D.**
+  - **M1:** a new event kind `mantra`, `{mantras: [{mantra_id, display, text}]}`, sent once after understand and before search.
+    - Up to 3 mantras, on C's named-mantra routes only (reference, compare, coverage, passages_only for a named mantra).
+    - Tagged `sa`. It may also appear among the references, in another role.
+  - **M2:** only the order changes. A part's heading comes with its first checked sentence, there is no empty heading and no per-part ending, so the page needs no change.
+  - **The order of the work:** C's event, then D's `stream.py`, `shown.py` and a recorded stream, then the review API sends the line for the review screen.
+- 3 Dec, **X1.6, the page's side, saved before the server's.**
+  - `events.ts` knows `mantra`, and the fold keeps `mantras`.
+  - The card draws the line first, above the progress lines, each mantra under its reference, `lang="sa"`, as stored, with line breaks kept.
+  - The label is "The mantra" / "मन्त्र".
+  - An unknown kind is skipped, so the page is safe before C and D save.
+  - Tests use invented syllables with accents and one private-use glyph. npm test 107, view tests 53, typecheck and build clean.
+  - The box stays open until C and D's side and their recorded stream are in.
 
 #### Decided without the lead
 
