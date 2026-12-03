@@ -72,7 +72,7 @@ from vedic.answer.understand import (
     only_references,
     understand,
 )
-from vedic.answer.writer import documents_for, write
+from vedic.answer.writer import documents_for, report_only_note, write
 from vedic.answer.writer import prompt_for as write_prompt_for
 from vedic.contracts.interfaces import Retriever, Selector
 from vedic.contracts.models import (
@@ -234,6 +234,10 @@ class AskRecord(BaseModel):
     # The decision an approved answer was approved with, answered or partial: the record's
     # `decision` is then approved (audit 2.1). None when no approved answer was served.
     approved_decision: str | None = None
+    # #222: the understand step said the question asks for a way to harm someone (from prompt
+    # v7). It was searched like any question; the writer only reported, and a decline was the
+    # fixed refusal `blocked`.
+    asks_harm: bool = False
     route: Route | None = None
     language: str | None = None
     forms: tuple[str, ...] = ()
@@ -344,6 +348,7 @@ class _Run:
     detailed: bool = False
     approved_by: str | None = None
     approved_decision: str | None = None
+    harm: bool = False  # #222: the question asks for a way to harm someone
     understanding: Understanding | None = None
     routed: bool = True  # False when an answer was served before any route was chosen (D-64)
     tried_exact: str | None = None  # the language the early exact match has looked up (D-64)
@@ -462,6 +467,7 @@ class _Run:
             detailed=self.detailed,
             approved_by=self.approved_by,
             approved_decision=self.approved_decision,
+            asks_harm=self.harm,
             route=u.route if u and self.routed else None,
             language=u.user_language if u else None,
             forms=tuple(u.forms.all()) if u else (),
@@ -535,7 +541,12 @@ class _Run:
 
     def declined(self, related_ids: Sequence[str]) -> list[Event]:
         """Not found. With related mantras (D-54), the reply says so, and a `references` event
-        carries them before `done`, so the page lists them under the reply."""
+        carries them before `done`, so the page lists them under the reply.
+
+        A question that asks for a way to harm someone gets the fixed refusal instead, with no
+        related mantras: nothing is offered to search on (#222, the lead's rule of 3 Dec)."""
+        if self.harm:
+            return [self.done(Decision.BLOCKED, "blocked")]
         if not related_ids:
             return [self.done(Decision.DECLINED, "not_found")]
         related = mantra_references(related_ids, script=self.script)
@@ -818,6 +829,12 @@ async def _answer(
     u = run.understanding = understood.understanding
     if understood.reply is not None:
         run.calls.append(understood.reply)
+    run.harm = understood.asks_harm
+    if run.harm and u.route in (Route.OUT_OF_SCOPE, Route.CLARIFY):
+        # #222, the lead's rule of 3 Dec: a request to harm someone is never sent away
+        # unsearched. The library decides: what its passages say is reported, and when none
+        # passes the checks the reply is the fixed refusal (`_Run.declined`).
+        u = run.understanding = u.model_copy(update={"route": Route.SPECIFIC, "clarify": None})
     yield run.stage("understand", "done")
     if detailed and u.route is Route.SPECIFIC and services.deep is not None:
         # X1.3: the page's "detailed answer" button sends a specific question down the deep
@@ -835,6 +852,9 @@ async def _answer(
         yield run.done(Decision.CLARIFY, clarify=u.clarify)
         return
     if u.route is Route.REFERENCE and not u.mantra_ids:
+        if run.harm:  # nothing to report: the fixed refusal (#222)
+            yield run.done(Decision.BLOCKED, "blocked")
+            return
         yield run.done(Decision.DECLINED, "not_found")  # the named mantra does not exist
         return
     if u.route is Route.LIST and understood.listed is not None:
@@ -1022,6 +1042,7 @@ async def _answer(
                 script=u.user_script,
                 titles=titles,
                 prompt=writer_prompt,
+                note=report_only_note() if run.harm else None,  # #222
             ):
                 if written.sentence is not None:
                     checked = check_sentence(written.sentence, by_id, documents)
@@ -1162,6 +1183,7 @@ async def _deep(
         naming=services.attribution == "name_and_check",
         strict_gap=services.gap_rule in STRICT_GAP_DEEP,
     )
+    note = report_only_note() if run.harm else None  # #222
     written = await write_parts(
         u.standalone_question,
         parts,
@@ -1170,6 +1192,7 @@ async def _deep(
         script=u.user_script,
         titles=titles,
         prompt=deep_prompt,
+        note=note,
     )
     run.calls.extend(written.replies)
     run.end("write", *written.ended)
@@ -1216,6 +1239,7 @@ async def _deep(
                 script=u.user_script,
                 titles=titles,
                 prompt=deep_prompt,
+                note=note,
             )
             again = renumbered(again, missing)
             run.calls.extend(again.replies)
