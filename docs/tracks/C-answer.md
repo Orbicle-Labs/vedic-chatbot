@@ -1225,3 +1225,10 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   3. Cost per deep answer under `by_part` is at most 25% above `whole`, since there is one Opus call per part.
   4. No answer shows a sentence unchecked, and `late_part` is at most 2 in the run.
   - If it passes, `by_part` becomes the default; the lead has already said yes to the behaviour.
+  - D is asked for a `--deep-show` option for the run, and L queues it with the paid runs.
+  - X draws a by_part answer's parts in plan order (43249e8), so a part the gap round fills slides into its place. That was C's answer to X.
+- 4 Dec, **D-71: the lead reversed D-67.** A visitor's e-mail address or phone number is kept as typed (3e88e89).
+  - `answer_question` redacts only with `Services.redact_contacts` on, and it is off by default. D-67's rule and its tests are kept, so it can come back without new code.
+  - D is asked for one key in `config/app.yaml` that sets it and also governs D's intake, the earlier turns, `/v1/report` and the routes command.
+  - **What follows:** the exact key no longer folds a contact-only difference; markers no longer reach a heading; the pack's contact rows change their note.
+  - The harm rule's gap is not answered yet, so C's default stands.
