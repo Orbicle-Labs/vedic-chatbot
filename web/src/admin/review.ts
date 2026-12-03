@@ -53,6 +53,7 @@ export function itemToView(item: ItemDetail): AnswerView {
     language: item.language,
     approvedAnswerId: item.approved_answer_id,
     fixedText: item.fixed_text ?? null,
+    mantras: item.mantras ?? [], // the mantra line, served with an approved answer as first drawn
   };
 }
 

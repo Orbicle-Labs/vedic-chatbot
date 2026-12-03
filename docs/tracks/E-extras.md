@@ -483,6 +483,10 @@ C and D, beside the lead's tab named Brain.
   - C's 87ac2a2 and D's a9381a3 send the `mantra` event with exactly the fields X's 9584604 reads. npm 107, view 53, typecheck and build clean. `gate_streams.json` is unchanged on a fresh replay.
   - **Finding 1, to C and D.** An approved answer is served without the mantra line its first drawing showed: the line comes after the approved lookup, and `_served` replays none. But a9381a3 sends the line in the review detail. C and D choose: serve the stored line, or mark it on the review screen. X holds the review screen's drawing of `mantras` until then.
   - **Finding 2, to D.** The gate never sends the line, because its services have no `mantra_texts`. A gate case would cover M1 and give X1.6 its recorded stream.
+- 4 Dec, **finding 1 settled by C: (a).** An approved answer is served with its stored mantra line, as first drawn (D-68 (2)).
+  - C adds `mantras` to `ApprovedAnswer`, and `_served` sends it first. D's `approved_answer(row)` reads it. An answer approved before M1 has none. C builds it after M2.
+  - **X's side:** `ItemDetail.mantras` and `itemToView` pass the line, so the review screen draws it first in the answer, as served. The fake's detail carries it too.
+  - npm 108, view 54, typecheck and build clean.
 
 #### Decided without the lead
 
