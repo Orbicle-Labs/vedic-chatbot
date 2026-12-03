@@ -442,6 +442,7 @@ C and D, beside the lead's tab named Brain.
   - D's fed57de matches `qdrant.py`: newer builds are dropped only when a live build exists, and a failed first-ever load may leave one build.
   - That corrects X's #275 comment, which said `--keep` never counts a build that was never live.
   - The sync brings B's test and A's log.
+- 3 Dec, **#281 (landing 58), read up to 2d69f7a:** OK to merge. Phase logs only (comment 7369724277).
 
 #### Decided without the lead
 
