@@ -810,6 +810,7 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - A's four data tests here, after the sync: 17 passed and 1 skipped, nothing paid or kept (7357230124). The skip needs one more `vedic lib build` on this commit; it is left to A with the next rebuild.
   - 3503de8: RUNBOOK section 14 says a stopped load can simply be run again.
 - 3 Dec, **#274 (landing 55) cross-checked, OK, read to f0cd5e6** (7357236620). Merged as 809fde7 at 01:38 IST.
+- 3 Dec, **#275 (landing 56) cross-checked, OK, read to ff19fdf** (7361747339). Merged as 0c3f19b at 04:46 IST, with the runbook's line on a stopped load. Still no money word from the lead in this tab.
 
 ### Decided without the lead
 

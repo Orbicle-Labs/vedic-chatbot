@@ -545,7 +545,8 @@ CI's `web` job runs the same build and the page's tests on every pull request.
      - a load that fails removes its own half-built collection, unless the alias already points to it;
      - if Qdrant moved the alias and only its reply was lost, that build is live and stays;
      - if even that cannot be read, nothing is deleted;
-     - the next load first drops any build newer than the live one, so `--keep` never counts a build that was never live.
+     - the next load first drops any build newer than the live one (when there is one), so `--keep` never counts a build that was never live;
+     - on a first-ever load that fails while its alias cannot be read either, one build is left behind. `--keep` counts it once, and a later load clears it.
 4. **Restart the service**, so the exact index and the indexes above are read again.
 
 The full library's indexes are built on the server, not on a laptop (D-28: a laptop has too little memory for 300,000 passages).
