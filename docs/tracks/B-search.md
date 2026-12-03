@@ -319,7 +319,18 @@ named A.
     - The three keyword builds match the 14,759 searched passages, with their manifests OK.
     - This laptop holds no vector archive and no `passages_mini` collection: the vectors are made and kept on the Answer laptop (D-60). So search here uses the exact and keyword arms only, with `fusion.without_dense`.
   - The bus watch died once overnight on a GitHub timeout, and about six hours went unwatched. Only #280 arrived meanwhile, and it holds nothing to apply.
-- **Earlier, 2 Dec: Docker Desktop was not running on this laptop (A found it).** `poe doctor` fails Postgres and Qdrant, and `poe up` cannot start them without Docker Desktop, which only a person starts. The data tests here wait for it.
+- **Earlier, 2 Dec: Docker Desktop was not running on this laptop (A found it).**
+- **The lead's answers of 3 Dec (#283):**
+  - Yes to the mini library's cards (#139, about $9.80) and to its sets in both settings (#38, about $7.90). Session D runs them.
+  - The freeze waits for E2 and E3; gate G2 is not held to 5 December.
+  - B answered on #283: about one working day after the last files and their vectors arrive.
+- **B prepared E2 and E3 ahead of the files:**
+  - `vedic embed questions --experiment <name>` (0797e9b), so each sets setting is embedded from its own store.
+  - `test_e02_sets_data.py` and `test_e03_cards_data.py` (8a11418): today's arms on `regression360`, the new arm fused at a grid of weights, tuned on one half and confirmed on the other, won and lost counted.
+  - The new arm's search is an exact in-memory cosine over the archived vectors, so D loads no collection.
+  - Their `nearest` search was checked offline against a brute-force ranking with invented vectors.
+  - D's steps are on #284.
+  - **They wait for the Data laptop's next landing, which needs session A's cross-check. A's tab is not running.** `poe doctor` fails Postgres and Qdrant, and `poe up` cannot start them without Docker Desktop, which only a person starts. The data tests here wait for it.
 - **Needs the lead, before gate G2 (5 December):** pipeline version 1 freezes after E2 and E3, which wait on the sets and cards (#38). If they are not made by then, B's default is to freeze version 1 without them: the sets and cards arms off, and E2 and E3 written as not run. Noted on #38.
 
 #### Needs the lead
