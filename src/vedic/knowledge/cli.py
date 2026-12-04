@@ -37,6 +37,7 @@ from vedic.knowledge import translations as tr
 from vedic.knowledge.sets import (
     PROMPT,
     ROLE,
+    ROLE_NO_THINKING,
     SetsOutput,
     build_sets,
     estimate,
@@ -46,7 +47,7 @@ from vedic.knowledge.sets import (
 )
 from vedic.llm import UnknownRole, complete_structured, ledger
 from vedic.llm.batch import BatchItem, fetch_batch, parse_results, poll_batch, submit_batch
-from vedic.llm.config import model_book
+from vedic.llm.config import Role, model_book
 from vedic.llm.prompts import load_prompt
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
@@ -91,6 +92,12 @@ def may_spend(estimate_usd: float, max_usd: float | None) -> bool:
         typer.echo(f"Refused: the estimate is above --max-usd {max_usd}.")
         raise typer.Exit(1)
     return True
+
+
+def _only_thinking_differs(role: Role, base: Role) -> bool:
+    """True when `role` is `base` with thinking off and nothing else changed (#283)."""
+    same = {"name", "no_thinking"}
+    return role.no_thinking and role.model_dump(exclude=same) == base.model_dump(exclude=same)
 
 
 def _fetch_ended(jobs: list[dict[str, Any]], root: Path) -> list[dict[str, Any]]:
@@ -161,17 +168,47 @@ def sets(
             "comparison run with another setting (#38). Its sets are never product sets.",
         ),
     ] = None,
+    no_thinking: Annotated[
+        bool,
+        typer.Option(
+            "--no-thinking",
+            help="With --experiment only: send with the role sets_no_thinking, the role sets "
+            "with thinking off (#283). The experiment's store records its role, and a run with "
+            "the other setting into it is refused.",
+        ),
+    ] = False,
 ) -> None:
     """Question-and-answer sets for searched passages, through the batch interface. A passage
     that has its sets, or waits in a batch, is never sent again. Run it again to fetch."""
+    # Refusals are plain lines: rich's error box for typer.BadParameter wraps on a narrow terminal.
     try:
         root = sets_run.store_dir(experiment)
     except ValueError as error:
-        raise typer.BadParameter(str(error)) from error
-    if experiment:
-        typer.echo(f"Experiment {experiment}: kept apart in {root}.")
+        typer.echo(f"Refused: --experiment: {error}.")
+        raise typer.Exit(2) from None
+    if no_thinking and not experiment:
+        typer.echo("Refused: --no-thinking needs --experiment. Product sets keep the role sets.")
+        raise typer.Exit(2)
+    role = ROLE_NO_THINKING if no_thinking else ROLE
+    made_with = sets_run.recorded_role(root) if experiment else None
+    if made_with is not None and made_with != role:
+        typer.echo(f"Refused: {root} was made with the role {made_with}, not {role}.")
+        raise typer.Exit(2)
     book = model_book()
-    spec = book.role(ROLE)
+    try:
+        spec = book.role(role)
+    except UnknownRole as error:
+        typer.echo(f"Refused: {error}. Session D adds it: the role {ROLE} with no_thinking: true.")
+        raise typer.Exit(2) from None
+    if no_thinking and not _only_thinking_differs(spec, book.role(ROLE)):
+        typer.echo(
+            f"Refused: the role {role} must be the role {ROLE} with no_thinking: true and "
+            "nothing else changed, so that the comparison measures thinking alone."
+        )
+        raise typer.Exit(2)
+    if experiment:
+        thinking = f" Thinking off: role {role}." if no_thinking else ""
+        typer.echo(f"Experiment {experiment}: kept apart in {root}.{thinking}")
     model = book.claude_model(spec)
     prompt = load_prompt(PROMPT)
     with get_engine().connect() as conn:
@@ -214,10 +251,12 @@ def sets(
     with ledger.tagged(f"gen-sets-{experiment}" if experiment else "gen-sets"):
         jobs = _fetch_ended(jobs, root)
         pending = list(todo.items())
+        if pending and experiment:
+            sets_run.record_role(root, role)
         for start in range(0, len(pending), batch_items):
             part = pending[start : start + batch_items]
             items = [BatchItem(key=key, user=user_message(p)) for key, p in part]
-            job = asyncio.run(submit_batch(ROLE, PROMPT, items, schema=SetsOutput))
+            job = asyncio.run(submit_batch(role, PROMPT, items, schema=SetsOutput))
             jobs.append({"job_id": job.job_id, "keys": {key: p.passage_id for key, p in part}})
             sets_run.save_job_keys({job["job_id"]: job["keys"] for job in jobs}, root)
             typer.echo(f"Sent batch {job.job_id} with {len(items):,} passages. Run again to fetch.")
