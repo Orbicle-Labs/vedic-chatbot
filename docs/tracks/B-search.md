@@ -330,8 +330,14 @@ named A.
   - The new arm's search is an exact in-memory cosine over the archived vectors, so D loads no collection.
   - Their `nearest` search was checked offline against a brute-force ranking with invented vectors.
   - D's steps are on #284.
-  - **They wait for the Data laptop's next landing, which needs session A's cross-check. A's tab is not running.** `poe doctor` fails Postgres and Qdrant, and `poe up` cannot start them without Docker Desktop, which only a person starts. The data tests here wait for it.
-- **Needs the lead, before gate G2 (5 December):** pipeline version 1 freezes after E2 and E3, which wait on the sets and cards (#38). If they are not made by then, B's default is to freeze version 1 without them: the sets and cards arms off, and E2 and E3 written as not run. Noted on #38.
+  - They waited for the Data laptop's next landing, which needed session A's cross-check. A's tab was not running from 3 Dec until 4 Dec, 05:00Z.
+- **4 Dec: landing #290 merged** as 7dd2647, notice #291, once A's tab was back.
+  - It carried E2, E3 and `--experiment`. D's steps on #284 can run once the cards (#139) and both sets runs (#38) exist.
+  - A's no-thinking run writes to `sets-experiments/no-thinking/`, so that is the name for `--experiment`.
+  - A's note for E2's write-up: compare `passages_with_a_set` across the stores before a keep or drop, since a store with fewer passages covered is not a like-for-like setting.
+  - D-71 point 3 (#289): the full library's vectors load on the Answer laptop as a stopgap, with B's streaming load (#266).
+- **4 Dec, 05:30Z: Docker Desktop is down again on this laptop** (A saw it first). The data tests here wait for a person to start it.
+- **Superseded on 3 Dec by #283 and D-70:** the freeze waits for the sets and cards, and gate G2 is not held to 5 December. B's earlier default (freeze without them) no longer applies.
 
 #### Needs the lead
 

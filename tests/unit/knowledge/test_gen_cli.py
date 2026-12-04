@@ -5,6 +5,8 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from contextlib import contextmanager
+from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -13,8 +15,9 @@ from typer.testing import CliRunner
 from vedic.knowledge import cards_run, cli, sets_run, topics_run
 from vedic.knowledge import translations as tr
 from vedic.knowledge.cards import CardPassage, MantraForCard
-from vedic.knowledge.sets import PassageForSets, item_key
+from vedic.knowledge.sets import ROLE, ROLE_NO_THINKING, PassageForSets, item_key
 from vedic.llm import ledger
+from vedic.llm.config import Role, model_book
 
 PASSAGES = [
     PassageForSets(
@@ -36,7 +39,10 @@ class _Engine:
 
 
 @pytest.fixture(autouse=True)
-def _no_database(monkeypatch: pytest.MonkeyPatch) -> None:
+def _no_database(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    # The stores live under a temporary work folder: a test never reads or writes the real
+    # ones, such as an experiment's recorded setting on the laptop that runs the sets.
+    monkeypatch.setattr(sets_run, "get_settings", lambda: SimpleNamespace(work_dir=tmp_path))
     monkeypatch.setattr(cli, "get_engine", lambda: _Engine())
     monkeypatch.setattr(
         sets_run, "searched_ids", lambda conn, scope="full": [p.passage_id for p in PASSAGES]
@@ -130,6 +136,116 @@ def test_an_experiment_name_must_be_plain() -> None:
     result = _run("--max-usd", "0", "--experiment", "../sets")
     assert result.exit_code == 2
     assert "small letters, digits and hyphens" in result.output
+
+
+# #283: the sets without thinking are sent with their own role, so no run edits
+# config/models.yaml, and an experiment's store keeps the one setting it was made with.
+
+
+def _no_thinking_role(**changes: Any) -> Role:
+    base = model_book().role(ROLE)
+    return base.model_copy(update={"name": ROLE_NO_THINKING, "no_thinking": True, **changes})
+
+
+def _with_role(monkeypatch: pytest.MonkeyPatch, role: Role | None) -> None:
+    """The config's model book, with `role` as sets_no_thinking, or without that role."""
+    book = model_book()
+    roles = {name: r for name, r in book.roles.items() if name != ROLE_NO_THINKING}
+    if role is not None:
+        roles[ROLE_NO_THINKING] = role
+    patched = book.model_copy(update={"roles": roles})
+    monkeypatch.setattr(cli, "model_book", lambda: patched)
+
+
+def _sending(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """The roles of the batches sent, with no paid call."""
+    roles: list[str] = []
+
+    class _Job:
+        job_id = "msgbatch_test"
+
+    async def submit(role: str, prompt: Any, items: Any, **kwargs: Any) -> _Job:
+        roles.append(role)
+        return _Job()
+
+    monkeypatch.setattr(cli, "submit_batch", submit)
+    return roles
+
+
+def test_a_no_thinking_batch_goes_with_its_own_role_and_the_store_records_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _with_role(monkeypatch, _no_thinking_role())
+    roles = _sending(monkeypatch)
+    result = _run("--max-usd", "5", "--pilot", "3", "--experiment", "no-thinking", "--no-thinking")
+    assert result.exit_code == 0, result.output
+    assert roles == [ROLE_NO_THINKING]
+    assert "Thinking off: role sets_no_thinking" in result.output
+    assert sets_run.recorded_role(sets_run.store_dir("no-thinking")) == ROLE_NO_THINKING
+
+
+def test_the_product_run_still_goes_with_the_role_sets_and_records_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    roles = _sending(monkeypatch)
+    result = _run("--max-usd", "5", "--pilot", "3")
+    assert result.exit_code == 0, result.output
+    assert roles == [ROLE]
+    assert sets_run.recorded_role(sets_run.store_dir()) is None
+
+
+def test_an_estimate_only_records_no_setting(monkeypatch: pytest.MonkeyPatch) -> None:
+    _with_role(monkeypatch, _no_thinking_role())
+    result = _run("--max-usd", "0", "--pilot", "3", "--experiment", "no-thinking", "--no-thinking")
+    assert result.exit_code == 0, result.output
+    assert sets_run.recorded_role(sets_run.store_dir("no-thinking")) is None
+
+
+def test_no_thinking_needs_an_experiment(monkeypatch: pytest.MonkeyPatch) -> None:
+    _with_role(monkeypatch, _no_thinking_role())
+    result = _run("--max-usd", "0", "--no-thinking")
+    assert result.exit_code == 2
+    assert "--no-thinking needs --experiment" in result.output
+
+
+def test_no_thinking_is_refused_until_its_role_is_in_the_config(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _with_role(monkeypatch, None)
+    result = _run("--max-usd", "0", "--experiment", "no-thinking", "--no-thinking")
+    assert result.exit_code == 2
+    assert "Session D adds it" in result.output
+
+
+@pytest.mark.parametrize(
+    "change", [{"max_tokens": 4000}, {"effort": "medium"}, {"no_thinking": False}]
+)
+def test_a_no_thinking_role_that_changes_more_than_thinking_is_refused(
+    monkeypatch: pytest.MonkeyPatch, change: dict[str, Any]
+) -> None:
+    _with_role(monkeypatch, _no_thinking_role(**change))
+    result = _run("--max-usd", "0", "--experiment", "no-thinking", "--no-thinking")
+    assert result.exit_code == 2
+    assert "nothing else changed" in result.output
+
+
+@pytest.mark.parametrize(
+    ("made_with", "flags"), [(ROLE_NO_THINKING, ()), (ROLE, ("--no-thinking",))]
+)
+def test_a_store_made_with_one_setting_refuses_the_other(
+    monkeypatch: pytest.MonkeyPatch, made_with: str, flags: tuple[str, ...]
+) -> None:
+    _with_role(monkeypatch, _no_thinking_role())
+    sets_run.record_role(sets_run.store_dir("no-thinking"), made_with)
+    result = _run("--max-usd", "0", "--experiment", "no-thinking", *flags)
+    assert result.exit_code == 2
+    assert f"was made with the role {made_with}" in result.output
+
+
+def test_a_store_keeps_the_role_of_its_first_batch(tmp_path: Path) -> None:
+    sets_run.record_role(tmp_path, ROLE_NO_THINKING)
+    sets_run.record_role(tmp_path, ROLE)
+    assert sets_run.recorded_role(tmp_path) == ROLE_NO_THINKING
 
 
 def test_the_mini_scope_reaches_the_passage_read(monkeypatch: pytest.MonkeyPatch) -> None:
