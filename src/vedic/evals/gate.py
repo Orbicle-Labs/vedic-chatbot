@@ -291,10 +291,10 @@ class InventedLibrary:
         return list(works(ids).values())
 
 
-# C4.2's switch of the normal writer to v6, for one landing only: the gate is recorded with v6
-# before session C saves writer.PROMPT = v6, so every commit replays green. Once the switch is
-# saved this goes back to None, and the gate follows writer.PROMPT again.
-WRITE_PROMPT: tuple[str, int] | None = ("write_normal", 6)
+# None: the gate follows writer.PROMPT, so a change to the writer's prompt needs a new recording.
+# A version here pins it, only while a switch is saved in two steps (C4.2's v6: f9ce687, then
+# C's 15a4de2, then None again), so that every commit replays green.
+WRITE_PROMPT: tuple[str, int] | None = None
 
 
 def services() -> Any:

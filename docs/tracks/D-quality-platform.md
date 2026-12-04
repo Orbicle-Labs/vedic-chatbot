@@ -978,7 +978,15 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
 - 4 Dec, **C4.2's writer pair** (C's NEED, line in C's 4d25345), C's set `c42-writer80` (80 rows of regression360) on mini. Both arms on the same code: between 4a4524d and 2a0641e only C's track file changed.
   - A, the default writer v2 (`c42-writer80-v2-20261204`): 80 of 80, 0 errors, $0.01605 a question. The judge marked 63 for a $2.80 ceiling: fully right 0.5875, partly right 0.125, wrong 0.075, declined wrong 0.2125.
   - B, `--write-prompt 6` (`c42-writer80-v6-20261204`): 80 of 80, 0 errors, $0.01515 a question. The judge marked 67 for a $2.99 ceiling: fully right 0.625, partly right 0.1375, wrong 0.075, declined wrong 0.1625. The reading is C's.
-- 4 Dec, **#284 E3 on top of the sets for B** (7418065812), after Brain's sync of #347 (40a13d7), under a cent. With today's arms plus `dense_question` at 2.0, confirm is 0.920. B's tie-break setting (dense card 0.5, keyword card 0.5) gives 0.931: +0.011 against the rule's 0.03, 2 won and 0 lost. The reading is B's.
+- 4 Dec, **the gate recorded again with writer v6** (C's NEED; v6 passed all four points of C's line: source drops 101 to 32, fully right 47 to 50, wrong 6 to 6). C's switch to v6 broke `test_gate` (14 recordings missing). Brain and D agreed on this order so that every commit stays green:
+  1. `gate.services()` pins `write_prompt` to v6, and the gate is recorded again (24 outcomes, about $0.10; f9ce687).
+  2. C saves the switch.
+  3. The pin comes out, so the gate follows `writer.PROMPT` again.
+  - Pinning v2 was refused: the gate would test a writer that no longer ships.
+  - Source drops are gone in g01, g09, g13 and g24, and g09 went from partial to answered.
+  - The fresh recordings also moved g07 and g16 (the understand step's route), and g21 and g23 (the deep path, now partial).
+  - `test_parity` registers the writer the gate asks for.
+- 4 Dec, **#284 E3 on top of the sets for B** (7418065812), after Brain's sync of #347 (40a13d7), under a cent. With today's arms plus `dense_question` at 2.0, confirm is 0.920. B's tie-break setting (dense card 0.5, keyword card 0.5) gives 0.931: +0.011 against the rule's 0.03, 2 won and 0 lost. B's reading (7418132238): the card arms stay dropped, and E2 and E3 are closed on the mini library.
 
 ### Decided without the lead
 
