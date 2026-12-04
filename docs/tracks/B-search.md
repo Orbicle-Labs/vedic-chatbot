@@ -567,6 +567,8 @@ named A.
   - `fusion.with_floor` keeps each named arm's best `n` mantras in the top 12. At most 2 are lifted, so places 1 to 10 never move. It has unit tests, and it is not wired.
   - `test_e08b_keyword_floor_data.py` runs where the vectors are, under one cent. It measures `pool12` and `recall10` on E8's halves, on today's arms plus `dense_question` at 2.0.
   - The setting is kept if, on the confirming half, `pool12` rises by 0.03 or more, `recall10` does not fall, and no group loses more than one question. D runs it after landing 72.
+- **Landing 72: #366, merged at the reviewed head a4db1b9** (merge commit bf174ba, notice #367). A cross-checked B's 4 commits (7424932590, OK).
+  - A's nit, to fix if `with_floor` is ever wired: the docstring says a lifted mantra "takes the place of" the dropped one, but it is appended after the rest of the top. With [.., X11, K12], K12 moves up to 11 and the lifted one is 12th. `pool12` and `recall10` are the same either way.
 
 #### Needs the lead
 
