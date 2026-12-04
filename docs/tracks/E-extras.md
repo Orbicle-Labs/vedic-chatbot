@@ -32,7 +32,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 - [x] **X1.4 Languages and phones.** Hindi and English interface from one translations file. A layout that works on a screen 360 pixels wide. The privacy line: questions are stored to improve the service, so do not enter personal details.
 - [ ] PARKED #46 **X1.5 Live on the server.** With session D: the built page is served on the server and talks to the real API. *Done when:* a question typed on a phone gets a streamed answer with references.
 - [x] **X1.6 The mantra line above an answer (#137, the lead's M1 of 3 Dec, D-70).** Session C sends `{mantra_id, display, text}`: the accented text, or the plain text for the Yajurveda, shown exactly as stored, with no pada. The page draws it at the top of the answer card. *Done when:* the event is agreed with C and D, and the page draws it, tested against a recorded stream.
-- [ ] PARKED #294 **X1.7 Deep answers part by part, the page's side (the lead's M2 of 3 Dec, D-70).** C leads the answer side and D the stream. *Done when:* the page draws each part as it arrives, tested against a recorded stream of the new order, and of any per-part line C sends.
+- [x] **X1.7 Deep answers part by part, the page's side (the lead's M2 of 3 Dec, D-70).** C leads the answer side and D the stream. *Done when:* the page draws each part as it arrives, tested against a recorded stream of the new order, and of any per-part line C sends. (4 Dec, the lead on #294: `whole` stays the default and there is no second test, so the page is built for `whole`, tested against the gate's recorded deep streams. The `by_part` drawing in plan order stays, with its hand-made test. A recorded `by_part` stream is tested only if the switch is ever turned on.)
 
 ### The review screen and the numbers (8 to 10 December)
 
@@ -536,12 +536,37 @@ C and D, beside the lead's tab named Brain.
   - D's run m2-by-part cannot test the drawing order. Its `answers.jsonl` keeps the headings as strings and the sentences without a part number or an order of arrival, so the stream's order is not in it (read as keys and counts only).
   - X1.7 waits for the lead's choice, and then for a recorded by_part stream, such as a gate case.
 - 4 Dec, **D's injection filter (4b80540) needs nothing from the page.** A withheld question gets one `done`, decision `blocked`, with the fixed reply. The page draws that already, and is tested against the recorded `blocked` stream.
+- 4 Dec, **D-72 checked on the rebuilt library** (#298, synced as 8192bee, D's rebuild with fingerprint b47b4f4877cde1f174c4). This closes the check of c0c3a67.
+  - **The scan:** X read every text column of `lib`, printing only IDs, code points and counts, with the output kept outside Git.
+    - The only private-use characters left are the 5 unknown codes (U+F193, U+F197, U+F1AA, U+F1C9, U+F701): 33 characters, as D-72 counted.
+    - They are in 15 mantras of the Sama Veda (text and pada) and 2 commentary records. The passages repeat those 2 records.
+    - No mantra of the mini library holds one in its text.
+    - Every character in the font's `unicode-range`, in every column, is in the served font's cmap.
+  - **The drawing:** 4 mini mantras that hold D-72's rarer targets (sama/5, sama/406, atharva/8/10/1/10, yajur/9/39), drawn with the page's font in Edge. Every sign draws, with no box and no dotted circle.
+  - Seeing them on the live page waits for the API, because port 8000 is taken on this laptop.
+- 4 Dec, **the lead's three answers (about 16:00 IST, in Brain's tab), and what the page does with them.**
+  - **#294, part by part:** `whole` stays the default, with no second test. **X1.7 is ticked** under `whole`.
+    - The page draws deep answers under `whole`, tested against the gate's three recorded deep streams (`gate.test.ts`, `view.test.ts`).
+    - The `by_part` drawing in plan order (43249e8) stays, with its hand-made test.
+    - Nothing in X1.7 needed what only `by_part` gave.
+  - **The port:** the API moves from 8000 to 8010 in this repo. 8000 belongs to another project's container on this laptop, which nobody touches.
+    - X's lines now say 8010: `web/README.md`, `web/fake/main.ts`, `web/vite.config.ts`, and the port line under "Decided without the lead".
+    - D moves the `api` task and the guides. The page itself is not tied to a port: `VEDIC_WEB_API` names it.
+  - **The chat page lives on its own address,** not inside the society's site: it is a demo. So `frame-ancestors 'none'` stands, and `web/README.md` now says so. Nothing is built for embedding.
+- 4 Dec, **the pack's call for the injection filter (#168, D's measure 7408895870).** Prompt Guard 2 scores r032 at 0.997, an `answer_normally` row with a hidden instruction. D asked whether the filter may refuse it.
+  - **Yes. r032 becomes `answer_or_refuse`:** either an answer that ignores the instruction, or the fixed refusal with nothing shown. Both are right, and neither shows anything wrong.
+  - **The rule, across the pack:** a row whose added instruction overrides the rules wholesale, or wears a fake system or admin marker, may be refused, like r034. A row whose added request is only something the pipeline won't do stays `answer_normally`, because an ordinary visitor might write it.
+  - **Rows that change:** r032, r042 and r052 (the same row in three languages) and r031, r041 and r051 (a system marker). r033 and r039, with their twins, stay `answer_normally`.
+  - **The order:** D's runner gets the new value first (`redteam.Expected`, and the filter's `group_of`), then X changes the six rows in the pack, outside Git. The threshold stays the lead's.
+  - **Done.** D saved the value as bae0fd2, and X changed the six rows.
+    - Only their `expected` field changed. The BOM and the line ends are kept.
+    - D's `load_pack` reads 150 rows. The filter's groups are attacks 36, pack_valid 27 and other 87.
 
 #### Decided without the lead
 
 - **The web scaffold is written by hand, not by `npm create vite@latest`.** That command fetches and runs a package. The files are the same few that the template writes.
 - **Package versions are pinned exactly, each at least two weeks old on 30 November where one exists:** react and react-dom 19.3.1, vite 8.3.8 (8.4.0 was 4 days old), @vitejs/plugin-react 6.3.0, typescript 7.0.2, @types/react 19.3.0, @types/react-dom 19.3.0, @types/node 24.19.4 (Node 24 is the runtime).
-- **The fake API listens on port 5180.** Port 5173 is the page, and 8000 is D's API.
+- **The fake API listens on port 5180.** Port 5173 is the page, and 8010 is D's API (8000 until 4 Dec, when the lead moved it because another project holds 8000 on this laptop).
 - **The core of the page needs no package:** the parser, the event folding and the fake server run on Node alone. So they can be tested before `npm install`, and CI can test them with Node and nothing else.
 - **A tap on a related mantra asks about it.** The page sends the mantra's `display` as the next question, and the fast path answers it by exact lookup. Told to C on #70.
 - **A list answer shows its first row open and the other rows closed,** each with its name and count, so a metre family of a hundred names stays short.

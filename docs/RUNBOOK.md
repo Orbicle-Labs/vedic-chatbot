@@ -9,7 +9,7 @@ Every command runs from the repo folder. A command that can spend money (`vedic 
 | What | Where now | Where after the server exists (#46) |
 |---|---|---|
 | Postgres and Qdrant | Docker on the Answer laptop (`infra/docker-compose.yml`) | Docker on the server |
-| The API | `uv run poe api`, port 8000 | Behind Caddy, HTTPS |
+| The API | `uv run poe api`, port 8010 | Behind Caddy, HTTPS |
 | Data, backups, reports | `../vedic-local` | The same folder on the server |
 | Keys | `../vedic-secrets/.env`, never opened by a tool or printed | The same, on the server |
 
@@ -20,7 +20,7 @@ The keys the app reads are `VEDIC_ANTHROPIC_API_KEY`, `VEDIC_GEMINI_API_KEY` and
 1. Start Postgres and Qdrant: `uv run poe up`. It waits until both are healthy.
 2. Apply new database migrations after an update: `uv run poe migrate`.
 3. Check the machine: `uv run poe doctor`. It prints no secret.
-4. Start the API with the live pipeline. In PowerShell: `$env:VEDIC_API_SCOPE = "mini"; uv run poe api` (or `"full"`). Without the variable, `/v1/ask` answers 501. It is up when http://127.0.0.1:8000/healthz answers `{"status": "ok", ...}`.
+4. Start the API with the live pipeline. In PowerShell: `$env:VEDIC_API_SCOPE = "mini"; uv run poe api` (or `"full"`). Without the variable, `/v1/ask` answers 501. It is up when http://127.0.0.1:8010/healthz answers `{"status": "ok", ...}`.
 5. Stop Postgres and Qdrant: `uv run poe down`. Only a person runs this. The data stays in the Docker volumes.
 
 **Up, and ready.** `/healthz` says only that the process is up. `GET /readyz` says whether a question can be answered now, and with what. It answers 200 when it can and 503 when it cannot.
@@ -35,7 +35,7 @@ The keys the app reads are `VEDIC_ANTHROPIC_API_KEY`, `VEDIC_GEMINI_API_KEY` and
 - `status` is `ready`, `degraded` or `not_ready`.
   - **Not ready:** no pipeline, the database not reached, the exact or the keyword arm missing, or the mode `off`.
   - **Degraded, and still answering as that state promises:** lexical fallback, a restricted mode, or the cap reached.
-- **`/readyz` stays inside.** Ask it on the server itself (`http://127.0.0.1:8000/readyz`) or from the monitor. The proxy passes only `/v1/*` and `/healthz` (section 13). It has no token and no rate limit, and every call asks the database.
+- **`/readyz` stays inside.** Ask it on the server itself (`http://127.0.0.1:8010/readyz`) or from the monitor. The proxy passes only `/v1/*` and `/healthz` (section 13). It has no token and no rate limit, and every call asks the database.
 
 **The API's log** is what `uv run poe api` prints in its own window. There is no log file today: copy the lines you need before you close that window.
 - Each line names the event, such as `answer_failed` or `dense_unavailable`, with the request ID and the error's kind.
@@ -258,9 +258,16 @@ Write each paid command alone on its line, with its ceiling once. In a phase, th
 - none listed twice;
 - none of a Veda the question does not ask for;
 - in Veda and reference order;
-- its stated count and its first page right.
+- its stated count and its first page right;
+- in a deity, seer or metre list, no mantra still left out (D-59, D-66, cause `left_in`). Since D-70 (#283, 4 December) a left-out mantra counts under each field that a second source confirms, with the corrected value, as session A's lists read it (`vedic.library.corrections`). Its other fields stay out. The report's `left_out` is the number of mantras with no confirmed field. A word list reads every pada.
 
-One exception, by the lead's decision of 2 December, until #265 is decided: in a deity or seer list an extra mantra (not expected) is counted and named, and does not fail the list. The count and the first page are then judged with the extras taken in. The report names those lists under `with_extras`. A metre or word list's extras still fail it. On the full library on 2 December this gave deity 60 of 60, with 24 lists carrying extras, and seer 60 of 60, with 12.
+**A deity or seer list comes one row per stored form** (#265, the lead's answer of 4 December, read by sessions C and D the same day). It replaces the "count only" of 2 December.
+- The item is one stored form, as session A's `exact_form` reads a name (a final visarga or an anusvara before a consonant is no other form). It is asked by its commonest spelling and expects the mantras of every spelling of that form.
+- The item's own row is found by that form, not by its place, and is scored as a whole list above, with its own count and first page (50 when it is the first row, 10 otherwise).
+- The other rows are other stored names that match the words typed. The report names those lists under `with_other_forms`; they are never wrong.
+- A Hindi question in Devanagari typed the stored form, so its row must come first (cause `own_not_first`). A Roman or English one may find it anywhere.
+- An own row past the six rows the page shows is named under `own_row_hidden`, with its count and page unchecked, and is not wrong.
+- An extra mantra now fails every kind of list, and the report names those lists under `with_extras`.
 
 **A run name is used once.** `vedic eval run` (except with `--resume`), `vedic eval redteam` and `vedic eval routes` refuse a `--run-id` whose run already exists. The refusal comes before the yes and before any spend, so a run an issue has read is never written over. Give each draw of a measure its own name, such as `-d1` and `-d2`.
 
@@ -513,7 +520,7 @@ CI's `web` job runs the same build and the page's tests on every pull request.
 
 **Look at them on the laptop.**
 - With invented answers: `npm run fake` in one window and `npm run dev` in another, then open http://127.0.0.1:5173. The admin page is http://127.0.0.1:5173/admin.html, with the fake's token `fake-admin-token`.
-- With the real API (section 2): `$env:VEDIC_WEB_API = "http://127.0.0.1:8000"; npm run dev`.
+- With the real API (section 2): `$env:VEDIC_WEB_API = "http://127.0.0.1:8010"; npm run dev`.
 
 **Serve them (on the server, #46).**
 - Serve the files in `web/dist`: `index.html` and `admin.html` with `Cache-Control: no-cache`, and `assets/` with a long cache.

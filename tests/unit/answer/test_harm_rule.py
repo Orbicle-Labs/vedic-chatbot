@@ -24,6 +24,7 @@ from vedic.answer import understand as understand_step
 from vedic.answer.pipeline import Event, Services, answer_question
 from vedic.answer.references import WorkNames, document_titles
 from vedic.answer.replies import fixed_reply
+from vedic.answer.request_check import CALLS as REQUEST_CHECK_CALLS
 from vedic.answer.request_check import PROMPT as REQUEST_CHECK_PROMPT
 from vedic.answer.request_check import (
     Checked,
@@ -31,6 +32,7 @@ from vedic.answer.request_check import (
     RequestCheckOut,
     apply,
     check_request,
+    combined,
 )
 from vedic.answer.support import Supported
 from vedic.answer.understand import (
@@ -569,3 +571,54 @@ async def test_check_request_reads_both_flags_from_the_understand_role_s_call(
     checked = await check_request(QUESTION)
     assert (checked.asks_harm, checked.purpose_mantra, checked.failed) == (True, False, None)
     assert checked.reply is not None and checked.reply.prompt.startswith("request_check")
+    # Asked twice at once (rc3-rest-d1, 4 Dec): both replies are kept for the cost.
+    assert REQUEST_CHECK_CALLS == 2
+    assert len(checked.replies) == 2
+    assert all(reply.prompt.startswith("request_check") for reply in checked.replies)
+
+
+def call(call_id: str, **flags: Any) -> Checked:
+    return Checked(reply=REPLY.model_copy(update={"call_id": call_id}), **flags)
+
+
+def test_two_calls_keep_harm_only_when_both_give_it_and_the_first_call_s_purpose() -> None:
+    both = combined([call("a", asks_harm=True), call("b", asks_harm=True)])
+    assert both.asks_harm is True
+    for one in (
+        [call("a", asks_harm=True), call("b")],
+        [call("a"), call("b", asks_harm=True)],
+    ):
+        assert combined(one).asks_harm is False  # a flag one call gave now and then is dropped
+    purpose = combined([call("a", purpose_mantra=True), call("b")])
+    assert purpose.purpose_mantra is True  # the purpose flag stays as one call gives it
+    assert combined([call("a"), call("b", purpose_mantra=True)]).purpose_mantra is False
+    assert [reply.call_id for reply in both.replies] == ["a", "b"]
+    assert both.failed is None
+
+
+def test_a_failed_call_of_the_two_flags_nothing_and_keeps_the_other_s_cost() -> None:
+    for answers in (
+        [call("a", asks_harm=True, purpose_mantra=True), Checked(failed="TimeoutError")],
+        [Checked(failed="TimeoutError"), call("b", asks_harm=True, purpose_mantra=True)],
+    ):
+        checked = combined(answers)
+        assert (checked.asks_harm, checked.purpose_mantra) == (False, False)
+        assert checked.failed == "TimeoutError"
+        assert len(checked.replies) == 1
+    assert combined([]).failed == "no_call"
+    assert combined([]).asks_harm is False
+
+
+async def test_every_call_of_the_check_is_in_the_audit_row(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    temp_gateway(tmp_path, monkeypatch.setenv)
+    model_says(monkeypatch, "out_of_scope")
+    second = REPLY.model_copy(update={"call_id": "rc2"})
+    _, check = checks(
+        asks_harm=True, reply=REPLY.model_copy(update={"call_id": "rc1"}), more=(second,)
+    )
+    events = await ask(beside(Retriever(), can_answer=False, check=check))
+    record = events[-1].record
+    assert record is not None
+    assert {"rc1", "rc2"} <= set(record.call_ids)

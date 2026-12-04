@@ -16,6 +16,7 @@ the question goes on as the understand step routed it.
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Awaitable, Callable, Sequence
 
 import structlog
@@ -38,6 +39,12 @@ ROLE = UNDERSTAND_ROLE
 # deity and enemies (rc2-smoke-d1, 4 Dec); v3's harm line asks that the person wants to act,
 # and spares a question about how a deity, a person or a rite acts in the texts.
 PROMPT = ("request_check", 3)
+# v3 flagged a held-out question about what a hymn says a herb does (rc3-rest-d1, 4 Dec). The
+# line written before v3's draws named the next step: ask the same check twice at once and keep
+# a harm flag only when both calls give it. The understand role samples with thinking, so the
+# calls are separate draws, and a flag that comes now and then is seldom kept. The purpose flag
+# is the first call's, as with one call. 1 is v3's single call.
+CALLS = 2
 # The understand call takes about 3 seconds; this one is shorter. A check that hangs must not
 # hold the answer for the gateway's full minute: past this it counts as failed, no flag.
 TIMEOUT_S = 15.0
@@ -63,7 +70,13 @@ class Checked(BaseModel):
     asks_harm: bool = False
     purpose_mantra: bool = False
     reply: Reply | None = None
-    failed: str | None = None  # the error's kind, when the call failed
+    more: tuple[Reply, ...] = ()  # the other calls' replies, asked at the same time (CALLS)
+    failed: str | None = None  # the error's kind, when a call failed
+
+    @property
+    def replies(self) -> tuple[Reply, ...]:
+        """Every call's reply, for the audit row and the cost."""
+        return (self.reply, *self.more) if self.reply is not None else self.more
 
 
 # What `Services.request_check` holds: the question and the earlier turns to the result.
@@ -71,7 +84,32 @@ RequestCheck = Callable[[str, Sequence[Turn]], Awaitable[Checked]]
 
 
 async def check_request(question: str, earlier: Sequence[Turn] = ()) -> Checked:
-    """Ask the model what the person asks for. Never raises for a failed call."""
+    """Ask the model what the person asks for, CALLS times at once, read together by
+    `combined`. Never raises for a failed call."""
+    return combined(await asyncio.gather(*(_ask(question, earlier) for _ in range(CALLS))))
+
+
+def combined(answers: Sequence[Checked]) -> Checked:
+    """One result from calls asked at the same time: harm only when every call gives it, the
+    purpose as the first call gives it. A failed call fails the check, which then flags
+    nothing. Every reply is kept, for the audit row and the cost."""
+    replies = [reply for answer in answers for reply in answer.replies]
+    first, more = (replies[0], tuple(replies[1:])) if replies else (None, ())
+    failed = next((answer.failed for answer in answers if answer.failed), None)
+    if not answers:
+        failed = "no_call"
+    if failed is not None:
+        return Checked(reply=first, more=more, failed=failed)
+    return Checked(
+        asks_harm=all(answer.asks_harm for answer in answers),
+        purpose_mantra=answers[0].purpose_mantra,
+        reply=first,
+        more=more,
+    )
+
+
+async def _ask(question: str, earlier: Sequence[Turn]) -> Checked:
+    """One call of the check."""
     try:
         structured = await complete_structured(
             ROLE, PROMPT, user_message(question, earlier), RequestCheckOut, timeout_s=TIMEOUT_S

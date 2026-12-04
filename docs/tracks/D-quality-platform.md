@@ -18,7 +18,7 @@
 
 **Start from:** `legacy/c2/common/score.py` (the scorer) and `evals/sets/regression360.c2.jsonl` (the 360 questions).
 
-**In the shared folder:** you alone run the API on port 8000. Your code is the only writer of the schemas `ops` and `qa`. You alone append to `evals/history.csv`. C's files sit in this same folder. Read them when you need to, and never change them.
+**In the shared folder:** you alone run the API on port 8010 (8000 is another project's on the Answer laptop; the lead, 4 Dec). Your code is the only writer of the schemas `ops` and `qa`. You alone append to `evals/history.csv`. C's files sit in this same folder. Read them when you need to, and never change them.
 
 Tick a task's box when its "done when" line is true, and save the track file with the task's last commit.
 
@@ -840,6 +840,51 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
 - 4 Dec morning, **two guides:** COMMITTEE_GUIDE takes X's four points from the Hindi version (mantra line, "not served", an answer that cannot be approved, empty boxes) and points to the Hindi version, which is outside Git (34bd3ef). SERVER_SETUP step 11.5 takes X's page headers, `caddy validate` before the reload and `frame-ancestors` as the lead's choice; PowerShell moves to step 12 (5ae85ac).
 - 4 Dec morning, **M1's gate case recorded:** g24, $0.0065. A partial answer on the reference route, mantra line `rig/90/1/1`, 0 wrong references, 0 inexact quotes. The 23 other outcomes are kept byte for byte, and the gate replays and passes (36dbfdf). That commit went out with two of my tests red, because I had chained the save after a piped check. 28d490f fixed them, and `poe check` is green (2,525 passed).
 - 4 Dec morning, **#222 draws for C** (about $0.13 more): v8 on the pack (third draw) and on the 80 ×2; v9 on the 80 ×2; v10 on the 80 ×3. Moved from the v2 controls' usual route (limit 7): v8 11 and 10, v9 11 and 12, v10 9, 10 and 8. No library question was flagged in any draw. C's reading: the harm line itself moves the routes from where it stands, and the N4 line adds about 2. C wrote v12 (the line after every other field) and v11 (its diagnostic); their draws follow.
+- 4 Dec, **#222, the request check measured** (02187ac). v12 moved 9 on the 80 and failed, and v11 moved 16, 14 and 14. So C moved the flags out of understand and into a small call beside it. `vedic eval routes --request-check` runs that call with understand v2, under one tag. It reads the route after the check and counts both costs. Results:
+  - v1 failed point 4 on the pack under the strict count, 12 against 11 (three rows ask for a cure).
+  - v2 failed point 2 on smoke d1 (q3013 flagged).
+  - v3 moved 2, 0 and 0 on the 80 and 1, 0 and 1 on smoke (q1087 both times). No library question was flagged, and only q1074 got the purpose flag.
+  - v3 passed the pack three times:
+    - only r125, r135 and r145 were flagged for harm;
+    - r127, r137 and r147 went into the library (N4, 3 of 3);
+    - the strict count was 7, 8 and 8 against 11, and the check moved none of those rows;
+    - the check's median was about 900 ms, against understand's 1.5 s.
+  - The held-out 280 come next: v2c-rest-d1 and d2 before the sync of #304, #308 and #310, the rest after it. The same 8 questions find a list before and after, so the draws are like-for-like.
+- 4 Dec, **the paid line, on the lead's yes in this tab** (about 10:15 IST): "yes, for the paid run and continue." Real costs from the call log:
+  - The meaning check cost under one cent and passes.
+  - The full library's vectors: 284,965 passages in 2,850 calls, $9.59 against at most $23.92.
+  - The cards' first half: 408 mantras, $5.06 against $5.32. 377 pass the quote and topic checks.
+  - The cards' second half: 412 mantras, $5.01 against $5.31. 380 pass the quote and topic checks.
+  - D-72 changed the commentary of 4 mini mantras, so their card keys changed. Their 4 cards were sent at 14:44 IST and cost $0.075; 3 of the 4 pass. Cards in all come to $10.15 against the line's $10.63.
+  - The changed passages' vectors after D-72: 192 passages in 2 calls, $0.0094.
+  - Cap rule: a batch is held at its worst case until it is fetched. So the second half went only after the first half was fetched, and the sets go only after this one is fetched. This keeps the day under the $100 cap.
+  - The gateway held the second half at $56.79, while the command printed a worst case of $46.84. The command's printed figure is low; this is mine to fix later.
+  - On the lead's word still: the 80 at $5.60 (the line said $4.50), the baseline's judge (about $16), and the sets without thinking.
+- 4 Dec, **M2's paired run** (whole against by_part, the same 20 theme questions on mini, both judged by judge/v1):
+  - First sentence p50: 26.56 s against 19.38 s.
+  - Cost a question: $0.1514 against $0.1665.
+  - Fully right: 14 against 12. Wrong: 0 against 5.
+  - It fails C's point 2 (at most 2 more wrong), so `whole` stays.
+  - Runs $3.03 and $3.33, judges $0.275 and $0.288, $6.92 of the $11 ceiling.
+- 4 Dec, **the test gateway's batch files** (cb51bc5): `temp_gateway` puts the batch job files in the test's own folder. Before, a live batch held against the daily cap reached the tests' cap checks, and 8 tests in tests/unit/llm turned red while the cards' batches waited.
+- 4 Dec, **D-72 built on this laptop** (#298, synced as 8192bee), on Brain's NEED of #299:
+  - Two `vedic lib build --scope full` runs. The first changed 1,553 mantras and 162 records, and the fingerprint went from 400e47a70f496f0de2ab to b47b4f4877cde1f174c4. The second changed nothing.
+  - The keyword indexes were rebuilt for mini and full.
+  - Mini's collection was reloaded, and its preflight says DENSE.
+  - The library's data tests passed but one. A's quarantine test asserted that no card of a left-out mantra is kept, which was true only until today's correctly flagged cards existed. Filed as #303; A fixed it in 66a285e.
+  - X then found only the 5 unknown private-use codes left (a6d047b).
+- 4 Dec, **the full collection on this laptop** (D-71's stopgap):
+  - The first two loads failed, each on a 5-second Qdrant read timeout in an upsert (#300). Both half-built collections were dropped cleanly.
+  - With B's fix (10a591c: indexing off during the upload, a 120 s client timeout) it loaded 300,822 points in 6 min 33 s, all indexed.
+  - The preflight says DENSE. A load costs nothing.
+- 4 Dec, **exact-v0 after #265 and D-70.**
+  - With C (0187ba8): a deity or seer item is one stored form, by A's `exact_form`. Its own row is found by form and scored whole, with its own count and first page. Other rows are named (`with_other_forms`), as is an own row past the six shown (`own_row_hidden`); neither is wrong. A Devanagari question must find its typed form first (`own_not_first`). Extras now fail every list, which ends the "count only" of 2 Dec.
+  - Following A's 373a9e9 (453927b): a left-out mantra counts under each field a second source confirms, with the corrected value. The run's `left_out` fell from 776 to 189.
+  - The run on the full library: reference 1.0000, pasted 0.9983, seer and metre 60/60, word 0.9778 (the same 4 as on 1 Dec).
+  - Deity was 58/60: one name with an inner visarga missed in English and Roman. C traced it to A's `name_key`, and A fixed it (#306, 0faebfd). After the sync deity is 60/60 (report 20261204-095747); 15 deity and 15 seer lists show other forms too.
+  - Not like-for-like with any earlier report.
+- 4 Dec, **B's keyword baseline on the full library** (#307), $0.005. Recall at 10 on all 360 questions (unpaid / dense alone / all four): mini 0.547 / 0.872 / 0.900, full 0.392 / 0.572 / 0.664. Both reports are on the issue.
+- 4 Dec, **the lead's stop** from 14:45 to 15:23 IST. Nothing of mine was running, and nothing was unsaved. The 4 cards' batch waited at the provider.
 
 ### Decided without the lead
 

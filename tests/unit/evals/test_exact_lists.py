@@ -6,7 +6,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from vedic.answer.lists import FIRST_ROW_SHOWN, list_finder
+from vedic.answer.lists import FIRST_ROW_SHOWN, OTHER_ROW_SHOWN, list_finder
 from vedic.evals import exact
 from vedic.evals.exact import ExactItem, ListAnswer
 from vedic.search.lists import ListKind, parse_list_request
@@ -33,38 +33,98 @@ def item_of(
     )
 
 
-def test_an_extra_in_a_deity_or_seer_list_is_counted_and_named_but_fails_nothing() -> None:
-    # The lead's decision of 2 Dec (#265): count only, until session A's proposal is decided.
-    for kind in ("deity", "seer"):
-        listed = ["rig/1/1/1", "rig/1/1/2", "sama/2"]
-        result = exact.check_list(item_of(kind=kind), lambda i, listed=listed: listed)
-        assert result.right is True
-        assert (result.missing, result.extra) == (0, 1)
-        assert result.causes == ("extra",)
-
-
-def test_an_extra_in_a_metre_or_word_list_still_fails_it() -> None:
-    for kind, style in (("metre", "variant"), ("word", "pada_form")):
+def test_an_extra_mantra_fails_a_list_of_every_kind() -> None:
+    # #265, the lead's answer of 4 Dec, ends the "count only" of 2 Dec for a deity or seer.
+    kinds = (("deity", "stored_name"), ("seer", "stored_name"), ("metre", "variant"))
+    for kind, style in (*kinds, ("word", "pada_form")):
         result = exact.check_list(
             item_of(kind=kind, style=style), lambda i: ["rig/1/1/1", "rig/1/1/2", "sama/2"]
         )
         assert result.right is False and result.causes == ("extra",)
 
 
-def test_a_count_or_first_page_that_differs_only_by_the_extras_fails_nothing() -> None:
-    ids = [f"rig/1/1/{n}" for n in range(1, 61)]
-    expected = [m for m in ids if m != "rig/1/1/3"]  # rig/1/1/3 is the extra
-    item = item_of(expected)
-    with_extra = answer(ids, total=60, pages=[ids[:FIRST_ROW_SHOWN]])
-    result = exact.check_list(item, lambda i: with_extra)
-    assert result.right is True and result.causes == ("extra",)
+def row(
+    name: str, ids: Sequence[str], *, first: bool = True, shown: bool = True
+) -> exact.RowAnswer:
+    page = FIRST_ROW_SHOWN if first else OTHER_ROW_SHOWN
+    return exact.RowAnswer(
+        name=name,
+        ids=tuple(ids),
+        count=len(set(ids)) if shown else None,
+        page=tuple(ids[:page]) if shown else (),
+        first_page=page,
+    )
+
+
+def rows_answer(*rows: exact.RowAnswer) -> ListAnswer:
+    ids = [m for r in rows for m in r.ids]
+    return ListAnswer(
+        ids=tuple(dict.fromkeys(ids)),
+        total=len(set(ids)),
+        pages=tuple(r.page for r in rows if r.count is not None),
+        first_page=FIRST_ROW_SHOWN,
+        rows=rows,
+    )
+
+
+OWN = ("rig/1/1/1", "sama/2")  # item_of's expected mantras, the form "Testadeva"
+
+
+def test_a_deity_list_is_scored_on_its_own_forms_row_and_other_rows_are_no_fault() -> None:
+    other = row("Testadevah Kavi", ["rig/9/1/1", "rig/9/1/2", "rig/9/1/3"])
+    own = row("Testadeva", OWN, first=False)
+    result = exact.check_list(item_of(), lambda i: rows_answer(other, own))  # English: any place
+    assert result.right is True and result.causes == ()
+    assert result.other_forms == 1 and result.extra == 0 and result.own_row_hidden is False
     assert result.total_right is True and result.page_right is True
-    # A count that matches neither the expected list nor what is listed still fails.
-    off = exact.check_list(item, lambda i: answer(ids, total=58, pages=[ids[:FIRST_ROW_SHOWN]]))
-    assert off.right is False and off.causes == ("extra", "total")
-    # So does a first page that is not the head of the list with its extras.
-    later = exact.check_list(item, lambda i: answer(ids, pages=[ids[1 : FIRST_ROW_SHOWN + 1]]))
-    assert later.right is False and later.causes == ("extra", "page")
+
+
+def test_the_own_row_is_found_by_its_form_so_a_final_visarga_is_the_same_name() -> None:
+    item = item_of().model_copy(update={"name": "टेस्टदेव"})
+    result = exact.check_list(item, lambda i: rows_answer(row("टेस्टदेवः", OWN)))
+    assert result.right is True and result.other_forms == 0
+
+
+def test_the_own_row_must_be_whole() -> None:
+    extra = exact.check_list(item_of(), lambda i: rows_answer(row("Testadeva", [*OWN, "sama/3"])))
+    assert extra.right is False and extra.causes == ("extra", "total", "page")
+    short = exact.check_list(item_of(), lambda i: rows_answer(row("Testadeva", OWN[:1])))
+    assert short.right is False and short.causes == ("missing", "total", "page")
+    gone = exact.check_list(item_of(), lambda i: rows_answer(row("Otherdeva", OWN)))
+    assert gone.right is False and gone.causes == ("missing",) and gone.other_forms == 1
+
+
+def test_a_devanagari_question_must_find_the_form_it_typed_first() -> None:
+    hindi = item_of().model_copy(update={"language": "hi"})
+    first = rows_answer(row("Testadeva", OWN), row("Testadevah Kavi", ["rig/9/1/1"], first=False))
+    assert exact.check_list(hindi, lambda i: first).right is True
+    second = rows_answer(row("Testadevah Kavi", ["rig/9/1/1"]), row("Testadeva", OWN, first=False))
+    late = exact.check_list(hindi, lambda i: second)
+    assert late.right is False and late.causes == ("own_not_first",)
+    assert exact.check_list(item_of(), lambda i: second).right is True  # English
+
+
+def test_an_own_row_past_the_rows_shown_is_named_and_its_count_and_page_unchecked() -> None:
+    others = [row(f"Otherdeva{n}", [f"rig/9/{n}/1"], first=n == 0) for n in range(6)]
+    hidden = rows_answer(*others, row("Testadeva", OWN, first=False, shown=False))
+    result = exact.check_list(item_of(), lambda i: hidden)
+    assert result.right is True and result.own_row_hidden is True and result.other_forms == 6
+    assert result.total_right is None and result.page_right is None
+
+
+def test_the_own_rows_count_and_first_page_are_its_own() -> None:
+    ids = [f"rig/1/1/{n}" for n in range(1, 31)]
+    item = item_of(ids)
+    other = row("Otherdeva", ["sama/9"])
+    # Not first: the page holds the row's first 10 mantras.
+    right = exact.check_list(item, lambda i: rows_answer(other, row("Testadeva", ids, first=False)))
+    assert right.right is True and right.page_right is True
+    wrong_count = row("Testadeva", ids, first=False).model_copy(update={"count": 31})
+    counted = exact.check_list(item, lambda i: rows_answer(other, wrong_count))
+    assert counted.right is False and counted.causes == ("total",)
+    long_page = row("Testadeva", ids, first=False).model_copy(update={"page": tuple(ids[:12])})
+    paged = exact.check_list(item, lambda i: rows_answer(other, long_page))
+    assert paged.right is False and paged.causes == ("page",)
 
 
 def test_the_other_causes_still_fail_a_list_with_extras() -> None:
@@ -188,6 +248,25 @@ def test_c_s_list_route_as_the_reader_gives_the_count_and_the_pages() -> None:
     assert read(nothing) is None
 
 
+def test_c_s_list_route_gives_each_row_with_its_own_count_and_page() -> None:
+    own = tuple(f"rig/1/1/{n}" for n in range(1, 13))
+    others = [Row(f"Otherdeva{n}", (f"sama/{n}",)) for n in range(1, 7)]
+
+    def lookup(kind: ListKind, text: str) -> list[Row]:
+        return [others[0], Row("Testadeva", own), *others[1:]] if kind == "deity" else []
+
+    read = exact.list_reader(list_finder(parse_list_request, lookup))
+    asked = item_of(own).model_copy(update={"text": "Which mantras have Testadeva as their deity?"})
+    got = read(asked)
+    assert isinstance(got, ListAnswer)
+    second = got.rows[1]
+    assert (second.name, second.count, second.first_page) == ("Testadeva", 12, OTHER_ROW_SHOWN)
+    assert second.page == own[:OTHER_ROW_SHOWN]
+    assert got.rows[-1].count is None and got.rows[-1].page == ()  # the 7th row is not shown
+    result = exact.check_list(asked, read)
+    assert result.right is True and result.other_forms == 6
+
+
 def test_the_report_counts_each_cause_over_a_kind() -> None:
     results = [
         exact.check_list(item_of(), lambda i: ["rig/1/1/1", "sama/2"]),
@@ -196,36 +275,39 @@ def test_the_report_counts_each_cause_over_a_kind() -> None:
         exact.check_list(item_of(), lambda i: None),
     ]
     deity = exact.report(results)["deity"]
-    assert deity["share"] == deity["share_all"] == 0.5  # the list with only an extra is right
+    assert deity["share"] == deity["share_all"] == 0.25
     assert deity["causes"] == {"extra": 2, "missing": 1, "not_a_list": 1}
     assert deity["with_extras"] == [results[1].iid, results[2].iid]
-    assert deity["extras_fail"] is False and "#265" in deity["extras_note"]
+    assert "extras_fail" not in deity and "extras_note" not in deity
 
 
-def test_the_report_says_extras_still_fail_a_metre_list() -> None:
-    result = exact.check_list(
-        item_of(kind="metre", style="variant"), lambda i: ["rig/1/1/1", "rig/1/1/2", "sama/2"]
-    )
-    metre = exact.report([result])["metre"]
-    assert metre["extras_fail"] is True and metre["share"] == 0.0
+def test_the_report_names_the_lists_with_other_forms_or_a_hidden_own_row() -> None:
+    others = [row(f"Otherdeva{n}", [f"rig/9/{n}/1"], first=n == 0) for n in range(6)]
+    hidden = rows_answer(*others, row("Testadeva", OWN, first=False, shown=False))
+    beside = rows_answer(row("Testadeva", OWN), row("Otherdeva", ["sama/9"], first=False))
+    alone = rows_answer(row("Testadeva", OWN))
+    results = [
+        exact.check_list(item_of().model_copy(update={"iid": f"l{n}"}), lambda i, a=a: a)
+        for n, a in enumerate((hidden, beside, alone), 1)
+    ]
+    deity = exact.report(results)["deity"]
+    assert deity["share"] == 1.0
+    assert deity["with_other_forms"] == ["l1", "l2"] and deity["own_row_hidden"] == ["l1"]
+    metre = exact.report([exact.check_list(item_of(kind="metre"), lambda i: list(OWN))])
+    assert "with_other_forms" not in metre["metre"]
 
 
-def test_the_command_names_the_lists_with_extras_under_a_share_that_looks_whole() -> None:
-    """The lead's "count only" (2 Dec): deity can read 60 of 60 while lists hold extras. The
-    printed line says how many, so the full share never hides what waits for #265."""
+def test_the_command_names_extras_other_forms_and_hidden_own_rows() -> None:
     from vedic.evals import cli
 
     with_extra = exact.check_list(item_of(), lambda i: ["rig/1/1/1", "rig/1/1/2", "sama/2"])
     whole = exact.check_list(item_of(), lambda i: ["rig/1/1/1", "sama/2"])
-    deity = exact.report([with_extra, whole])["deity"]
-    assert deity["share"] == 1.0
-    assert cli._extras_line(deity) == (
-        "1 list(s) hold an extra mantra: counted and named, not failed, until #265"
+    beside = exact.check_list(
+        item_of(),
+        lambda i: rows_answer(row("Testadeva", OWN), row("Other", ["sama/9"], first=False)),
     )
     assert cli._extras_line(exact.report([whole])["deity"]) == ""
-    metre = exact.check_list(
-        item_of(kind="metre", style="variant"), lambda i: ["rig/1/1/1", "rig/1/1/2", "sama/2"]
-    )
-    assert cli._extras_line(exact.report([metre])["metre"]) == (
-        "1 list(s) hold an extra mantra: each is wrong"
+    assert cli._extras_line(exact.report([with_extra, beside])["deity"]) == (
+        "1 list(s) hold an extra mantra: each is wrong; "
+        "1 list(s) show other stored names too: named, not wrong (#265)"
     )

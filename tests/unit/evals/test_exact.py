@@ -146,6 +146,20 @@ def test_a_list_holds_every_mantra_whose_field_names_it_exactly() -> None:
     assert all(2 <= len(i.expected) <= exact.WORD_MAX_MANTRAS for i in items if i.kind == "word")
 
 
+def test_a_deity_item_is_one_stored_form_with_the_mantras_of_each_of_its_spellings() -> None:
+    # #265: a final visarga is no other form to session A's reader, so it is one row and one
+    # item, asked by its commonest spelling. Invented names.
+    rows = [
+        *facts(),
+        MantraFacts(mantra_id="rig/2/1/1", deity="कलपः"),
+        MantraFacts(mantra_id="rig/2/1/2", deity="कलपः"),
+    ]
+    deity = {i.name: i.expected for i in exact.list_items(rows) if i.kind == "deity"}
+    assert set(deity) == {"कलप", "खगम"}
+    assert {"rig/2/1/1", "rig/2/1/2"} <= set(deity["कलप"]) and len(deity["कलप"]) == 15
+    assert exact.name_forms({"कलपः": ["a"], "कलप": ["b", "c"]}) == {"कलप": ["कलप", "कलपः"]}
+
+
 def test_lists_leave_out_the_mantras_session_a_finds_shifted() -> None:
     # Session A's rule leaves out the two kand-14 mantras both ways: D-59 by their signs (a
     # deity cell holding a metre name, a metre cell holding a seer name; "मयर" is a metre 13
@@ -163,6 +177,57 @@ def test_lists_leave_out_the_mantras_session_a_finds_shifted() -> None:
     assert "atharva/20/1/1" in deity["कलप"]
     assert "घङच" not in {i.name for i in items if i.kind == "seer"}
     assert "atharva/14/1/1" not in {m for i in items if i.kind != "word" for m in i.expected}
+
+
+def test_a_left_out_mantra_counts_under_the_fields_a_second_source_confirms() -> None:
+    # D-70 on 4 Dec (#283), as session A's lists read it: a left-out mantra's confirmed field
+    # holds the corrected value; one with no confirmed field stays out of every name list.
+    from vedic.library.corrections import Correction
+
+    rows = [
+        *facts(),
+        MantraFacts(mantra_id="atharva/14/1/1", deity="मयर", seer="घङच", metre="तथद"),
+        MantraFacts(mantra_id="atharva/14/1/2", deity="मयर", seer="घङच", metre="तथद"),
+    ]
+    fix = Correction("atharva/14/1/1", "deity", "कलप", "Rishi", "invented-record")
+    listed, left_out = exact.listed_facts(rows, [fix])
+    assert left_out == {"atharva/14/1/2"}
+    fixed = next(f for f in listed if f.mantra_id == "atharva/14/1/1")
+    assert (fixed.deity, fixed.seer, fixed.metre) == ("कलप", None, None)
+    items = exact.list_items(rows, [fix])
+    deity = {i.name: i.expected for i in items if i.kind == "deity"}
+    assert "atharva/14/1/1" in deity["कलप"]
+    named = {m for i in items if i.kind != "word" for m in i.expected}
+    assert "atharva/14/1/2" not in named
+    # Without a fix both stay out, as before D-70.
+    assert exact.listed_facts(rows)[1] == {"atharva/14/1/1", "atharva/14/1/2"}
+
+
+def test_the_fixes_are_asked_with_the_name_words_of_the_mantras_outside_the_left_out_ones(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # #313: session A's `detail_corrections` takes the word keys of the stored names outside
+    # the left-out mantras, as `lib_read.list_index` builds them. A left-out mantra's own cells
+    # never count among them.
+    import vedic.db.lib_read as lib_read
+    from vedic.library.corrections import known_words
+    from vedic.library.shifted import DetailCells
+
+    rows = [
+        *facts(),
+        MantraFacts(mantra_id="atharva/14/1/1", deity="मयर", seer="घङच", metre="तथद"),
+    ]
+    monkeypatch.setattr(exact, "shifted_ids", lambda facts: {"atharva/14/1/1"})
+    asked: list[tuple[list[str], object]] = []
+
+    def detail_corrections(engine: object, mantras: list[MantraFacts], known: object) -> list[str]:
+        asked.append(([m.mantra_id for m in mantras], known))
+        return []
+
+    monkeypatch.setattr(lib_read, "detail_corrections", detail_corrections)
+    assert exact.read_fixes(rows, engine=object()) == []
+    outside = [DetailCells(f.mantra_id, f.seer, f.deity, f.metre) for f in facts()]
+    assert asked == [(["atharva/14/1/1"], known_words(outside))]
 
 
 def test_every_list_is_asked_in_hindi_english_and_roman_hindi() -> None:
@@ -221,10 +286,9 @@ def test_a_list_is_right_when_it_holds_the_expected_mantras_in_order_and_no_othe
     item = item_of()
     assert exact.check_list(item, None).right is None
     assert exact.check_list(item, lambda i: ["rig/1/1/1", "sama/2"]).right
-    # The lead's decision of 2 Dec (#265): in a deity list a mantra not expected is counted
-    # and named, and fails nothing until session A's proposal is decided.
+    # #265, the lead's answer of 4 Dec: a mantra not expected makes a deity list wrong too.
     more = exact.check_list(item, lambda i: ["rig/1/1/1", "rig/1/1/2", "sama/2"])
-    assert more.right and more.extra == 1 and more.causes == ("extra",)
+    assert not more.right and more.extra == 1 and more.causes == ("extra",)
     turned = exact.check_list(item, lambda i: ["sama/2", "rig/1/1/1"])
     assert not turned.right
     short = exact.check_list(item, lambda i: ["rig/1/1/1"])
@@ -285,6 +349,7 @@ def built(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[MantraFacts]:
     monkeypatch.setattr(exact, "local_dir", lambda: tmp_path / "exact-v0")
     monkeypatch.setattr(runner, "runs_dir", lambda: tmp_path / "reports" / "runs")
     monkeypatch.setattr(exact, "read_facts", lambda engine=None: rows)
+    monkeypatch.setattr(exact, "read_fixes", lambda facts, engine=None: [])
     import vedic.search.build as search_build
 
     monkeypatch.setattr(search_build, "exact_index", lambda scope: index_of(rows))

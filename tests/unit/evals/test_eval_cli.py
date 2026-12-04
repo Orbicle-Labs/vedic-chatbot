@@ -999,7 +999,8 @@ def test_routes_runs_the_understand_step_alone_and_compares_with_a_run(
     assert code == 0, out
     assert checked_texts == asked and len(asked) == 3  # beside understand, on the same text
     body = json.loads((tmp_path / "runs" / "rc" / "routes.json").read_text(encoding="utf-8"))
-    assert body["request_check"] == f"request_check/v{c_check.PROMPT[1]}"
+    # the label carries the number of calls C's check asks at once (223fd98)
+    assert body["request_check"] == f"request_check/v{c_check.PROMPT[1]} x{c_check.CALLS}"
     assert body["asks_harm"] == sorted(row["qid"] for row in body["rows"])
     assert all(row["route_after"] == "theme" for row in body["rows"])  # apply keeps theme
     assert "after the check" in out

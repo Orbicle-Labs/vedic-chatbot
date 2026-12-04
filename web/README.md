@@ -16,7 +16,7 @@ npm run dev          the page on http://127.0.0.1:5173, talking to the fake API
 
 The admin page, with the review screen and the page of numbers, is `http://127.0.0.1:5173/admin.html`. The fake API's admin token is `fake-admin-token`. The real tokens live only in the keys file outside the repo (#101). The admin page is its own build entry, so none of its code ships with the chat page.
 
-To talk to session D's real API instead, start it (`uv run poe api`) and run the page with `VEDIC_WEB_API=http://127.0.0.1:8000 npm run dev`.
+To talk to session D's real API instead, start it (`uv run poe api`, port 8010) and run the page with `VEDIC_WEB_API=http://127.0.0.1:8010 npm run dev`.
 
 The fake API replays the recorded streams in `../tests/fixtures`, which session D writes with `uv run python -m vedic.api.demo`. To see one ending, put its name as a word in the question, for example `show deep`, `clarify`, `list`, `declined_related`, `passages`, `error_after_sentences`. A question with no name replays the full answer. The word `busy` gives the API's 429, and `paused` its 503.
 
@@ -48,7 +48,7 @@ What the server needs:
 - **Static files** from `web/dist`. `index.html` and `admin.html` with `Cache-Control: no-cache`, and `assets/` with a long cache, because their names change with their content.
 - **`/v1/*` and `/healthz` passed on to the API** on the same address. The page then needs no CORS, and it can read the `X-Session-ID` and `X-Request-ID` headers.
 - **No buffering of the event stream.** `POST /v1/ask` answers `text/event-stream`, and each event must reach the visitor at once. In Caddy that means `flush_interval -1` on the route to `/v1/ask`. Compression must not hold the stream back either.
-- **A strict content security policy is possible.** The built pages hold no inline script and no inline style: `default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:`. `frame-ancestors` depends on where the page lives (ARCHITECTURE 15.6): `'none'` on its own address, or the society's site if the page is shown inside it.
+- **A strict content security policy is possible.** The built pages hold no inline script and no inline style: `default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:`. Add `frame-ancestors 'none'`: the page lives on its own address and is never shown inside another site (the lead, 4 Dec; ARCHITECTURE 15.6).
 - **One font file is served with the pages** (#237, D-72): Noto Sans Devanagari, v2.007 of notofonts/devanagari, the unhinted variable TTF, 276 KB, under the SIL Open Font License 1.1.
   - It covers Devanagari, Devanagari Extended and the Vedic Extensions, so the mantras' accents and Vedic signs draw on a phone or a computer whose own fonts lack them.
   - `unicode-range` keeps it to those blocks, so every other letter keeps the device's own font.
