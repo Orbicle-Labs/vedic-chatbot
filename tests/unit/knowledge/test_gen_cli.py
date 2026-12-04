@@ -3,6 +3,7 @@ sends. No database and no paid call: the reads and the batch calls are replaced.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -17,6 +18,7 @@ from vedic.knowledge import translations as tr
 from vedic.knowledge.cards import CardPassage, MantraForCard
 from vedic.knowledge.sets import ROLE, ROLE_NO_THINKING, PassageForSets, item_key
 from vedic.llm import ledger
+from vedic.llm.batch import batch_hold_usd
 from vedic.llm.config import Role, model_book
 
 PASSAGES = [
@@ -155,6 +157,9 @@ def _with_role(monkeypatch: pytest.MonkeyPatch, role: Role | None) -> None:
         roles[ROLE_NO_THINKING] = role
     patched = book.model_copy(update={"roles": roles})
     monkeypatch.setattr(cli, "model_book", lambda: patched)
+    # The gateway reads config/models.yaml itself, where this role is not, so its hold (#335)
+    # is left out of these tests of the role.
+    monkeypatch.setattr(cli, "batch_hold_usd", lambda *args, **kwargs: 0.0)
 
 
 def _sending(monkeypatch: pytest.MonkeyPatch) -> list[str]:
@@ -388,3 +393,84 @@ def test_a_command_that_stops_leaves_no_tag_behind(monkeypatch: pytest.MonkeyPat
     result = _run("--max-usd", "5", "--pilot", "3")
     assert isinstance(result.exception, _Stop) and seen == ["gen-sets"]
     assert ledger._TAG.get() is None
+
+
+# #335: a batch command prints what the gateway holds against the daily cap until the batches
+# are fetched, for the very batches it sends. The gateway's own test holds that the figure is
+# the one submit_batch takes.
+
+Batch = tuple[str, Any, list[str], Any, str]  # role, prompt, user turns, schema, shared text
+
+
+def _holding_and_sending(monkeypatch: pytest.MonkeyPatch) -> tuple[list[Batch], list[Batch]]:
+    """The batches the hold was asked for, and the batches sent, with no paid call."""
+    held: list[Batch] = []
+    sent: list[Batch] = []
+
+    def hold(role: str, prompt: Any, users: Any, *, schema: Any = None, shared: str = "") -> float:
+        held.append((role, prompt, list(users), schema, shared))
+        return batch_hold_usd(role, prompt, users, schema=schema, shared=shared)
+
+    class _Job:
+        job_id = "msgbatch_test"
+
+    async def submit(role: str, prompt: Any, items: Any, **kwargs: Any) -> _Job:
+        users = [item.user for item in items]
+        sent.append((role, prompt, users, kwargs.get("schema"), kwargs.get("shared", "")))
+        return _Job()
+
+    monkeypatch.setattr(cli, "batch_hold_usd", hold)
+    monkeypatch.setattr(cli, "submit_batch", submit)
+    return held, sent
+
+
+def _printed_hold(output: str) -> str:
+    [figure] = re.findall(r"The gateway holds at most \$([0-9.]+)", output)
+    return str(figure)
+
+
+def _hold_of(batches: list[Batch]) -> float:
+    return sum(batch_hold_usd(r, p, u, schema=s, shared=sh) for r, p, u, s, sh in batches)
+
+
+def test_the_sets_print_the_gateways_hold_for_the_batches_they_send(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    held, sent = _holding_and_sending(monkeypatch)
+    result = _run("--max-usd", "5", "--pilot", "3", "--batch-items", "2")
+    assert result.exit_code == 0, result.output
+    assert len(sent) == 2 and held == sent
+    assert _hold_of(sent) > 0 and _printed_hold(result.output) == f"{_hold_of(sent):.2f}"
+    assert "until the 2 batches are fetched" in result.output
+
+
+def test_max_usd_zero_prints_the_gateways_hold_too(monkeypatch: pytest.MonkeyPatch) -> None:
+    held, sent = _holding_and_sending(monkeypatch)
+    result = _run("--max-usd", "0", "--pilot", "3")
+    assert result.exit_code == 0, result.output
+    assert len(held) == 1 and not sent
+    assert "until the batch is fetched" in result.output and "estimate only" in result.output
+
+
+def test_the_cards_print_the_gateways_hold_with_their_shared_topic_list(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Any
+) -> None:
+    _one_mantra_for_cards(monkeypatch, tmp_path)
+    held, sent = _holding_and_sending(monkeypatch)
+    result = CliRunner().invoke(cli.app, ["cards", "--max-usd", "5", "--pilot", "1"])
+    assert result.exit_code == 0, result.output
+    assert held == sent and sent[0][4] == "TOPICS\nt001\tWater\tजल"
+    assert _printed_hold(result.output) == f"{_hold_of(sent):.2f}"
+
+
+def test_the_translations_print_the_gateways_hold_for_the_batches_they_send(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    passage = tr.PassageToTranslate("c" * 20, "en", "The river runs past the old mill.")
+    monkeypatch.setattr(cli, "_translation_passages", lambda scope, pilot: [passage])
+    monkeypatch.setattr(sets_run, "save_job_keys", lambda jobs, root=None: None)
+    held, sent = _holding_and_sending(monkeypatch)
+    result = CliRunner().invoke(cli.app, ["translations", "--max-usd", "5"])
+    assert result.exit_code == 0, result.output
+    assert len(sent) == 1 and held == sent
+    assert _printed_hold(result.output) == f"{_hold_of(sent):.2f}"
