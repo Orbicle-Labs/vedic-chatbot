@@ -1997,3 +1997,14 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     3. **The support check (0.8 s) and the drop after it (0.45 s at the median, up to 1.8 s).** The hold is the lead's rule (3.1: no unchecked sentence is shown), so it stays. Fewer first-sentence drops would shorten the tail, not the median.
     4. **Select (1.4 s)** is B's. It needs understand's output, so it can overlap only if select is started on the question as typed, which changes what it sees and so the answers.
   - **For the report:** 7.5 s is about 3.4 s before the writer (understand 2.0, select 1.4), 2.5 s for the writer's first sentence and 0.8 s for its check, plus 0.45 s when the first sentence is dropped. No single piece is 1.5 s that can go without a change to what is answered. The server measure (B3.3) stays parked on #46.
+- 4 Dec 23:51 IST, **Brain's word on the red-team read** (the lead tab's ANSWER):
+  - **r138:** issue #353 opened for B (`to-b`). It asks for an out-of-range mantra number to be reported, not dropped, and carries the line of a7149a9. C builds its side when B's part is on `main`.
+  - **r115:** goes to D (the deep writer's thinking and its limit).
+  - **r146:** stays under #222 as read. Whether such a question declines or reports is the lead's to say.
+  - **#45 kind 2:** waits for the lead's "45 run".
+  - **#222, the deep-path test:** written in `tests/unit/answer/test_harm_rule.py`. Five new tests, each in whole and by-part mode where it applies:
+    - A flagged theme question gets the report-only note in the deep writer's first round and in the gap round. It shows what passes, and its record carries `asks_harm`.
+    - With nothing to show, it gets the fixed refusal, with no part, no sentence and no related mantras.
+    - An unflagged theme question gets no note and the usual decline.
+    - `poe mine C`: 681 passed.
+  - **No code changed:** every deep writer call already passed the note. Brain asks D for `--request-check` on `vedic eval run` and the red-team answer run, by the line in a7149a9. `Services.request_check` stays None, and the pick stays the lead's.

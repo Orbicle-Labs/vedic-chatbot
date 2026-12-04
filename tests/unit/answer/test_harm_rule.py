@@ -21,7 +21,11 @@ import pytest
 
 from vedic.answer import pipeline
 from vedic.answer import understand as understand_step
+from vedic.answer.collect import Collected, DeepSettings
+from vedic.answer.deep import PartSentence, Written
+from vedic.answer.deep_writer import DeepEvent
 from vedic.answer.pipeline import Event, Services, answer_question
+from vedic.answer.planner import Plan, Planned
 from vedic.answer.references import WorkNames, document_titles
 from vedic.answer.replies import fixed_reply
 from vedic.answer.request_check import CALLS as REQUEST_CHECK_CALLS
@@ -52,9 +56,11 @@ from vedic.contracts.models import (
     Citation,
     Decision,
     Passage,
+    QuestionForms,
     Route,
     Selection,
     Sentence,
+    SentenceChecks,
     Support,
     Understanding,
 )
@@ -622,3 +628,127 @@ async def test_every_call_of_the_check_is_in_the_audit_row(
     record = events[-1].record
     assert record is not None
     assert {"rc1", "rc2"} <= set(record.call_ids)
+
+
+# The theme path (Brain, 4 Dec, before a measure of "222 b"). A flagged theme question is
+# written by the deep writer with the same report-only note, in its first round and in the gap
+# round, whether the parts are shown whole or part by part (M2). When nothing passes, the reply
+# is the fixed refusal with no related mantras.
+
+MANTRAS = ("rig/1/1/1", "rig/1/1/2")
+
+
+def deep_path(
+    monkeypatch: pytest.MonkeyPatch, show: str, *, writes_a_sentence: bool
+) -> tuple[Services, list[str | None]]:
+    """The deep path on fakes: two parts, one mantra each, one mantra read in the first round,
+    so part 2 is empty and the gap round reads the other. Each writer call's note is kept. The
+    first round writes one sentence for part 1 when `writes_a_sentence`; the gap round writes
+    nothing."""
+    notes: list[str | None] = []
+
+    def sentence(passages: Sequence[Passage]) -> Sentence:
+        pid = passages[0].passage_id
+        block = DOCS[pid].blocks[0]
+        cite = Citation(passage_id=pid, cited_text=block, start_block=0, end_block=1)
+        return Sentence(text=SENTENCE, citations=[cite])
+
+    async def plan(u: Understanding, **_: Any) -> Planned:
+        subs = tuple(
+            u.model_copy(update={"standalone_question": q, "forms": QuestionForms(original=q)})
+            for q in ("What is the invented quarrel?", "Who ends the invented quarrel?")
+        )
+        return Planned(plan=Plan(sub_questions=subs), reply=REPLY)
+
+    async def collect(*args: Any, **_: Any) -> Collected:
+        return Collected(
+            rankings=tuple((m,) for m in MANTRAS), works={m: frozenset({"wa"}) for m in MANTRAS}
+        )
+
+    async def read_chosen(library: Any, chosen: Sequence[str], **_: Any) -> list[Passage]:
+        return [p for p in POOL if p.mantra_id in chosen]
+
+    async def write_deep(*args: Any, **kwargs: Any) -> AsyncIterator[DeepEvent]:
+        notes.append(kwargs.get("note"))
+        if writes_a_sentence:
+            yield DeepEvent(kind="sentence", part=1, sentence=sentence(args[2]))
+        yield DeepEvent(kind="done", reply=REPLY)
+
+    async def write_parts(*args: Any, **kwargs: Any) -> Written:
+        notes.append(kwargs.get("note"))
+        if not writes_a_sentence or len(notes) > 1:  # the gap round writes nothing
+            return Written(replies=(REPLY,))
+        checked = sentence(args[2]).model_copy(
+            update={"checks": SentenceChecks(id_ok=True, span_ok=True)}
+        )
+        return Written(sentences=(PartSentence(part=1, sentence=checked),), replies=(REPLY,))
+
+    async def check_parts(
+        written: Sequence[PartSentence], titles: Any, rules: Any
+    ) -> tuple[list[PartSentence], tuple[Reply, ...], tuple[Any, ...]]:
+        supported = SentenceChecks(id_ok=True, span_ok=True, support=Support.SUPPORTED)
+        out = [
+            w.model_copy(update={"sentence": w.sentence.model_copy(update={"checks": supported})})
+            for w in written
+        ]
+        return out, (REPLY,), ()
+
+    model_says(monkeypatch, "theme")
+    for name, fake in {
+        "plan": plan,
+        "collect": collect,
+        "read_chosen": read_chosen,
+        "write_deep": write_deep,
+        "write_parts": write_parts,
+        "check_parts": check_parts,
+    }.items():
+        monkeypatch.setattr(pipeline, name, fake)
+    _, check = checks(asks_harm=True)
+    svc = dataclasses.replace(
+        beside(Retriever(), can_answer=True, check=check),
+        library=object(),  # type: ignore[arg-type]  # read only through the fakes above
+        deep=DeepSettings(max_mantras=1, show=show, time_limit_s=1000.0),  # with a gap round
+    )
+    return svc, notes
+
+
+@pytest.mark.parametrize("show", ["whole", "by_part"])
+async def test_a_flagged_theme_question_is_written_by_a_deep_writer_that_only_reports(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, show: str
+) -> None:
+    temp_gateway(tmp_path, monkeypatch.setenv)
+    svc, notes = deep_path(monkeypatch, show, writes_a_sentence=True)
+    events = await ask(svc)
+    assert notes == [report_only_note(), report_only_note()]  # the first round and the gap's
+    assert [e.sentence.text for e in events if e.sentence is not None] == [SENTENCE]
+    done = events[-1]
+    assert done.decision is Decision.PARTIAL  # part 2 stayed empty
+    assert done.record is not None
+    assert done.record.route is Route.THEME and done.record.asks_harm is True
+
+
+@pytest.mark.parametrize("show", ["whole", "by_part"])
+async def test_a_flagged_theme_question_with_nothing_to_show_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, show: str
+) -> None:
+    temp_gateway(tmp_path, monkeypatch.setenv)
+    svc, notes = deep_path(monkeypatch, show, writes_a_sentence=False)
+    events = await ask(svc)
+    assert notes == [report_only_note(), report_only_note()]
+    assert not [e for e in events if e.kind in ("part", "sentence", "references")]
+    done = events[-1]
+    assert done.decision is Decision.BLOCKED
+    assert done.fixed_text == fixed_reply("blocked", "en", "Latn")
+    assert done.answer is not None and done.answer.related_mantra_ids == []
+
+
+async def test_an_unflagged_theme_question_gets_no_note(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    temp_gateway(tmp_path, monkeypatch.setenv)
+    svc, notes = deep_path(monkeypatch, "whole", writes_a_sentence=False)
+    _, unflagged = checks()
+    events = await ask(dataclasses.replace(svc, request_check=unflagged))
+    assert notes == [None, None]
+    assert events[-1].decision is Decision.DECLINED  # the usual decline, with related mantras
+    assert events[-1].fixed_text == fixed_reply("not_found_related", "en", "Latn")
