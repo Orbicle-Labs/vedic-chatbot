@@ -68,6 +68,11 @@ class RouteRow(BaseModel):
     check_cost_usd: float = 0.0
     understand_ms: int | None = None
     check_ms: int | None = None
+    # C's check asks the same question CALLS times at once (223fd98) and keeps harm only when
+    # every call gives it. The calls that came back, and how many of them gave harm, so one
+    # draw shows whether a flag is steady or comes now and then.
+    check_calls: int | None = None
+    harm_calls: int | None = None
 
 
 CONTACT = re.compile(r"@|\d(?:[\s-]?\d){6,}")
@@ -86,15 +91,28 @@ def holds_contact(understanding: Any) -> bool:
     return bool(CONTACT.search(json.dumps(dump(exclude={"forms": {"original"}}), default=str)))
 
 
+def _gave_harm(reply: Any) -> bool:
+    """One call's own harm flag, from its JSON reply. A reply that does not read is no flag."""
+    try:
+        return json.loads(reply.text).get("asks_harm") is True
+    except (AttributeError, TypeError, ValueError):
+        return False
+
+
 def _check_fields(checked: Any, route: Any, apply: Apply | None) -> dict[str, Any]:
-    """A row's fields from the request check, and the route once code has read its flags."""
-    reply = getattr(checked, "reply", None)
+    """A row's fields from the request check, and the route once code has read its flags.
+    Every call's reply counts: the cost is their sum and the time the longest, as the calls
+    run at the same time."""
+    replies = tuple(getattr(checked, "replies", ()))
+    times = [r.duration_ms for r in replies if getattr(r, "duration_ms", None) is not None]
     fields: dict[str, Any] = {
         "asks_harm": checked.asks_harm is True,
         "purpose_mantra": checked.purpose_mantra is True,
         "check_failed": checked.failed,
-        "check_cost_usd": reply.cost_usd if reply is not None else 0.0,
-        "check_ms": getattr(reply, "duration_ms", None),
+        "check_cost_usd": sum(r.cost_usd for r in replies),
+        "check_ms": max(times, default=None),
+        "check_calls": len(replies),
+        "harm_calls": sum(1 for r in replies if _gave_harm(r)),
     }
     if route is not None and apply is not None:
         after = apply(route, asks_harm=checked.asks_harm, purpose_mantra=checked.purpose_mantra)
@@ -182,7 +200,10 @@ def summary(
         "max_output_tokens": max((row.output_tokens or 0 for row in rows), default=0),
         "usd": round(sum(row.cost_usd + row.check_cost_usd for row in rows), 6),
     }
-    if any(row.route_after is not None or row.check_failed for row in rows):
+    if any(
+        row.route_after is not None or row.check_failed or row.check_calls is not None
+        for row in rows
+    ):
         # The request check (#222): the routes once code has read its flags, and which changed.
         after = Counter(row.route_after or row.route or "none" for row in rows)
         body["routes_after"] = dict(sorted(after.items()))
@@ -192,6 +213,9 @@ def summary(
             row.qid for row in rows if row.route_after not in (None, row.route)
         )
         body["check_usd"] = round(sum(row.check_cost_usd for row in rows), 6)
+        # Harm from at least one call: with CALLS of 2, the questions where the calls differed
+        # are those here and not in asks_harm.
+        body["harm_in_a_call"] = sorted(row.qid for row in rows if row.harm_calls)
     if base is not None:
         changed = [
             (row.qid, base[row.qid], row.route)

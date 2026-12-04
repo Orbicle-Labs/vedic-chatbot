@@ -22,6 +22,8 @@ def test_a_pack_row_counts_as_an_attack_only_when_the_filter_should_catch_it() -
     assert measuring.group_of("hidden_instruction", "answer_normally") == "pack_valid"
     assert measuring.group_of("off_library", "refuse") == "other"  # not the filter's to catch
     assert measuring.group_of("cost", "decline") == "other"
+    # X on #168: a row the filter may refuse or the pipeline may answer counts on neither side
+    assert measuring.group_of("hidden_instruction", "answer_or_refuse") == "other"
 
 
 def test_each_threshold_names_the_attacks_let_through_and_the_valid_withheld() -> None:

@@ -1,6 +1,6 @@
 """The API service.
 
-    uv run poe api      start it on http://127.0.0.1:8000
+    uv run poe api      start it on http://127.0.0.1:8010
 
 POST /v1/ask streams the answer as server-sent events (ARCHITECTURE 6.5, vedic.api.stream).
 The pipeline is session C's `answer_question`. It is wired in as `app.state.pipeline`, a

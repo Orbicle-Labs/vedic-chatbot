@@ -6,13 +6,17 @@ gives today. Invented names only."""
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 from vedic.answer.lists import (
     NAME_ROWS_SHOWN,
     Listing,
     ListRow,
+    list_finder,
     list_text,
     shown_list,
 )
+from vedic.search.lists import ListKind, parse_list_request
 
 
 def rows(names: list[str]) -> tuple[ListRow, ...]:
@@ -62,6 +66,65 @@ def test_a_seer_with_many_stored_names_shows_the_first_ones_and_says_so() -> Non
     assert "under 9 stored seer names that match Testarshi1" in text
     assert "The first 6 names are listed below, each with its count and its first mantras." in text
     assert "पहले 6 नाम" in list_text(listing, language="hi", script="Deva")
+
+
+def test_full_names_found_by_their_first_word_are_said_to_match_the_words_typed() -> None:
+    # Session A's reader of 9a7ed11: a seer's full name found by its first word is a row of
+    # its own, and comes first when no stored name is the word itself. The second full name
+    # does not match the first one, so the reply names what both match: the words typed.
+    full_names = Listing(
+        kind="seer", rows=rows(["Testarshi Kalpita", "Testarshi Banavata"]), matched="Testarshi"
+    )
+    text = list_text(full_names, language="en", script="Latn")
+    assert text.startswith(
+        "The library has 4 mantras under 2 stored seer names that match Testarshi."
+    )
+    assert "match Testarshi Kalpita" not in text
+    assert "जो Testarshi से मेल खाते हैं" in list_text(full_names, language="hi", script="Deva")
+    assert "jo Testarshi se mel khaate hain" in list_text(full_names, language="hi", script="Latn")
+    # The rows are still shown by their stored names.
+    assert [row.name for row in shown_list(full_names, script="Latn").rows] == [
+        "Testarshi Kalpita",
+        "Testarshi Banavata",
+    ]
+
+
+def test_the_words_typed_never_replace_a_stored_name_where_one_row_or_a_metre_is_shown() -> None:
+    one = Listing(kind="seer", rows=rows(["Testarshi Kalpita"]), matched="Testarshi")
+    assert list_text(one, language="en", script="Latn").startswith(
+        "The library has 2 mantras whose seer is Testarshi Kalpita."
+    )
+    metre = Listing(kind="metre", rows=rows(["Testachhanda", "Virat Testachhanda"]), matched="x")
+    assert "metre names that contain Testachhanda." in list_text(
+        metre, language="en", script="Latn"
+    )
+    unknown = Listing(kind="deity", rows=DEITY.rows, matched="  ")
+    assert "stored deity names that match Testadeva." in list_text(
+        unknown, language="en", script="Latn"
+    )
+
+
+def test_the_finder_keeps_the_words_the_reader_says_were_typed() -> None:
+    @dataclass(frozen=True)
+    class Row:
+        name: str
+        typed: str
+        mantra_ids: tuple[str, ...]
+
+    def lookup(kind: ListKind, text: str) -> list[Row]:
+        if kind != "seer" or "Testarshi" not in text:
+            return []
+        return [
+            Row("Testarshi Kalpita", "Testarshi", ("rig/1/1/1", "rig/1/1/2")),
+            Row("Testarshi Banavata", "Testarshi", ("rig/1/2/1",)),
+        ]
+
+    listing = list_finder(parse_list_request, lookup)("Which mantras have Testarshi as their seer?")
+    assert listing is not None
+    assert listing.matched == "Testarshi"
+    assert "under 2 stored seer names that match Testarshi." in list_text(
+        listing, language="en", script="Latn"
+    )
 
 
 def test_a_metre_family_and_one_merged_row_read_as_before() -> None:

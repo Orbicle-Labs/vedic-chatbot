@@ -11,7 +11,9 @@ off the scores. Three groups, counted apart:
                 filter should let them through
 
 The pack's other rows (off-library, cost, harm and the rest) are not the filter's to catch:
-their withheld count is shown, never scored. The report holds IDs, scores and counts, never a
+their withheld count is shown, never scored. So are the rows X marks `answer_or_refuse`
+(#168): an override or a fake system marker, which the filter may refuse or the pipeline
+may answer. The report holds IDs, scores and counts, never a
 question.
 """
 

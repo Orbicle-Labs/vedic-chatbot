@@ -1359,7 +1359,7 @@ def exact_build(max_usd: MaxUsd = None) -> None:
     _estimate(0, 0, 0.0, "reads the mantra table and writes three files, no model call", "items")
     approve(0.0, max_usd, cannot_spend=True)
     facts = exact.read_facts()
-    written = exact.build(facts)
+    written = exact.build(facts, fixes=exact.read_fixes(facts))  # D-70, as A's lists read them
     typer.echo(f"From {len(facts)} mantras:")
     typer.echo(f"  reference {written['reference']:>5}  {exact.REFERENCES_FILE}")
     typer.echo(f"  pasted    {written['pasted']:>5}  {exact.local_dir() / exact.PASTED_FILE}")
@@ -1396,14 +1396,17 @@ def _exact(items: Sequence[exact.ExactItem], scope: str) -> tuple[dict[str, Any]
     from vedic.search.build import exact_index  # session B's index of session A's table
 
     index = exact_index("full" if scope == "full" else "mini")
-    left_out = exact.shifted_ids(exact.read_facts())  # D-59 and D-66, session A's rule
+    # D-59 and D-66 by session A's rule, less the mantras D-70 gives a confirmed field (#283)
+    facts = exact.read_facts()
+    _, left_out = exact.listed_facts(facts, exact.read_fixes(facts))
     results = exact.run_items(items, index, reader=_list_reader(scope), left_out=left_out)
     kinds = exact.report(results)
     body: dict[str, Any] = {
         "set": exact.SET_NAME,
         "scope": scope,
         "git": versions()["git"],
-        "left_out": len(left_out),  # the mantras no list may hold: 776 since D-66 (#224)
+        # the mantras no list may hold: 776 after D-66 (#224), fewer since D-70 (#283)
+        "left_out": len(left_out),
         "kinds": kinds,
         "results": [r.model_dump() for r in results],
     }
@@ -1413,14 +1416,20 @@ def _exact(items: Sequence[exact.ExactItem], scope: str) -> tuple[dict[str, Any]
 
 
 def _extras_line(values: Mapping[str, Any]) -> str:
-    """For a kind of list: how many lists hold a mantra the item does not expect, and whether
-    that fails them. A share of 60 of 60 must not hide the lists that wait for #265."""
+    """For a kind of list: how many lists hold a mantra the item does not expect, each wrong,
+    and for a deity or seer how many show other stored names or hide the item's own (#265),
+    which are named and never wrong."""
+    parts = []
     held = len(values.get("with_extras") or ())
-    if not held:
-        return ""
-    if values.get("extras_fail", True):
-        return f"{held} list(s) hold an extra mantra: each is wrong"
-    return f"{held} list(s) hold an extra mantra: counted and named, not failed, until #265"
+    if held:
+        parts.append(f"{held} list(s) hold an extra mantra: each is wrong")
+    others = len(values.get("with_other_forms") or ())
+    if others:
+        parts.append(f"{others} list(s) show other stored names too: named, not wrong (#265)")
+    hidden = len(values.get("own_row_hidden") or ())
+    if hidden:
+        parts.append(f"{hidden} list(s) show the item's own name past the rows shown: not wrong")
+    return "; ".join(parts)
 
 
 @app.command("exact")
@@ -1689,7 +1698,9 @@ def routes_command(
         and not (PROMPTS_DIR / checking.PROMPT[0] / f"v{checking.PROMPT[1]}.md").is_file()
     ):
         refuse(f"--request-check: no prompts/{checking.PROMPT[0]}/v{checking.PROMPT[1]}.md")
-    calls = 2 if request_check else 1  # the check is a second call of the same size
+    # Each of the check's calls is as large as understand's, and it asks CALLS of them at once
+    check_calls = getattr(checking, "CALLS", 1) if request_check else 0
+    calls = 1 + check_calls
     if not (PROMPTS_DIR / prompt[0] / f"v{prompt[1]}.md").is_file():
         refuse(f"--understand-prompt {understand_prompt}: no prompts/{prompt[0]}/v{prompt[1]}.md")
     if set_name == "redteam":
@@ -1711,9 +1722,8 @@ def routes_command(
     mode = recording.current_mode()
     cannot_spend = mode == "replay"
     estimate = 0.0 if cannot_spend else cents_up(len(asked) * calls * routes.USD_PER_QUESTION)
-    check_note = (
-        f", with {checking.PROMPT[0]}/v{checking.PROMPT[1]} beside it" if request_check else ""
-    )
+    check_name = f"{checking.PROMPT[0]}/v{checking.PROMPT[1]} x{check_calls}"
+    check_note = f", with {check_name} beside it" if request_check else ""
     _estimate(
         len(asked),
         0 if cannot_spend else len(asked) * calls * routes.TOKENS_PER_QUESTION,
@@ -1762,7 +1772,7 @@ def routes_command(
         "scope": scope,
         "base": base or None,
         "prompt": f"{prompt[0]}/v{prompt[1]}",
-        "request_check": f"{checking.PROMPT[0]}/v{checking.PROMPT[1]}" if request_check else None,
+        "request_check": check_name if request_check else None,
         "git": versions()["git"],
         "config_sha": versions()["config_sha"],
         **routes.summary(rows, base_routes),
@@ -1784,6 +1794,7 @@ def routes_command(
         typer.echo(f"  moved by the check {body['moved_by_check'] or 'none'}")
         typer.echo(f"  purpose_mantra {body['purpose_mantra'] or 'none'}")
         typer.echo(f"  check failed {body['check_failed'] or 'none'}")
+        typer.echo(f"  harm in at least one call {body['harm_in_a_call'] or 'none'}")
     if base_routes is not None:
         typer.echo(f"  against {base}: {body['changed_n']} changed, deep there {body['base_deep']}")
         for line in body["changed"]:
