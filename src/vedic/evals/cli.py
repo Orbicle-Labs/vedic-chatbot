@@ -1774,8 +1774,9 @@ def gate_command(
 ) -> None:
     """The CI gate (D2.3): twenty invented questions through session C's pipeline, and the deep
     cases kept so far through its deep path, replayed from tests/fixtures/gate with no paid
-    call and compared with the kept outcomes. --record asks the real models once (about a US
-    dollar) after a prompt changed; --record --only records a new case alone."""
+    call and compared with the kept outcomes. --record asks the real models, after a prompt
+    changed, for the requests not yet recorded (about a US dollar at most): every other call
+    replays as kept. --record --only records a new case alone."""
     import os
 
     from vedic.evals import gate

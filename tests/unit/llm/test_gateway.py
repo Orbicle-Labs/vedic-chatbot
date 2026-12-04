@@ -295,6 +295,34 @@ async def test_record_mode_saves_a_reply_that_replay_then_returns(
     assert (await complete("understand", PROMPT, USER)).text == "recorded answer"
 
 
+async def test_record_mode_asks_only_a_request_not_yet_recorded(
+    gateway_env: GatewayEnv, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # C on f9ce687: a gate recording asked every request again, and the models' own drift moved
+    # outcomes no prompt had changed. A recorded request is now replayed: not sent, not paid.
+    register_reply(gateway_env.recordings, role="understand", prompt=PROMPT, user=USER, text="kept")
+    sends = _go_live(monkeypatch, _ok(text="new answer"))
+    monkeypatch.setenv("VEDIC_LLM_MODE", "record")
+    assert (await complete("understand", PROMPT, USER)).text == "kept"
+    assert sends == [] and _lines(gateway_env) == []
+    other = "An invented second question?"
+    assert (await complete("understand", PROMPT, other)).text == "new answer"
+    assert sends == [1] and len(_lines(gateway_env)) == 1  # the missing one is asked and paid
+    monkeypatch.setenv("VEDIC_LLM_MODE", "replay")
+    assert (await complete("understand", PROMPT, other)).text == "new answer"  # and saved
+
+
+async def test_record_mode_replays_a_recorded_embedding(
+    gateway_env: GatewayEnv, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    texts = ["An invented line to embed."]
+    register_vectors(gateway_env.recordings, texts=texts, dim=128, vectors=[[0.3] * 128])
+    monkeypatch.setenv("VEDIC_LLM_MODE", "record")
+    monkeypatch.setattr(gemini_module, "make_client", _no_client)
+    embedded = await embed(texts, dim=128)
+    assert embedded.vectors == [[0.3] * 128] and _lines(gateway_env) == []
+
+
 async def test_a_live_embed_with_the_wrong_number_of_vectors_is_an_error(
     gateway_env: GatewayEnv, monkeypatch: pytest.MonkeyPatch
 ) -> None:

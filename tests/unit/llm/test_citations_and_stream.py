@@ -132,6 +132,28 @@ async def test_stream_replays_text_then_citations_then_the_reply(gateway_env: Ga
     )
 
 
+async def test_a_recorded_stream_in_record_mode_is_replayed_not_asked_again(
+    gateway_env: GatewayEnv, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    register_reply(
+        gateway_env.recordings,
+        role="understand",
+        prompt=PROMPT,
+        user=QUESTION,
+        documents=DOCS,
+        segments=SEGMENTS,
+    )
+
+    def no_client(*args: Any, **kwargs: Any) -> Any:
+        raise AssertionError("a recorded request was sent again")
+
+    monkeypatch.setenv("VEDIC_LLM_MODE", "record")
+    monkeypatch.setattr(claude_module, "make_client", no_client)
+    events = [event async for event in stream("understand", PROMPT, QUESTION, documents=DOCS)]
+    assert events[-1].kind == "done" and events[-1].reply is not None
+    assert ledger.read(gateway_env.ledger)[0] == []  # nothing paid, nothing logged
+
+
 @pytest.mark.parametrize(
     "bad",
     [
