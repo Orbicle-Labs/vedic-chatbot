@@ -1038,9 +1038,12 @@ async def _answer(
         candidates = await services.retriever.retrieve(u)
         run.searched = True
         if u.route is Route.WORD_MEANING and u.word_asked and services.dictionary is not None:
-            candidates = await asyncio.to_thread(
-                with_word_meanings, services.dictionary, u.word_asked, u.mantra_ids, candidates
-            )
+            try:
+                candidates = await asyncio.to_thread(
+                    with_word_meanings, services.dictionary, u.word_asked, u.mantra_ids, candidates
+                )
+            except Exception as error:  # the lookup only adds: search's pool answers without it
+                log.warning("word_lookup_failed", error=type(error).__name__)
     yield run.stage("search", "done", len(candidates))
     run.read("select", (candidate.passage for candidate in candidates))
     yield run.stage("select", "start")

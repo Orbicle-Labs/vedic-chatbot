@@ -1578,3 +1578,9 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - `services.DbDictionary(scope)` over `lib_read.word_meaning_passages`, with a test that holds it to the `Dictionary` protocol. `build_services` leaves it off.
     - A live check with no model call: all 36 words of c25-words find 1 to 5 passages on mini.
     - D adds `--word-lookup off|on` to its wiring and runs the three runs.
+  - **Read by C at 21:02 IST: point 1 FAILS, so the lookup stays off** (by the line's own rule). Both runs on 7661aab, mini, judged by judge/v1. `c25-words-off-20261204` ($0.0151 a question) and `c25-words-on-20261204` ($0.0160).
+    1. **The meaning is read in 33 of 36 both off and on** (line: on at least off + 6). With the mantra named, search already selects a passage that holds the meaning. The lookup put dictionary passages in all 36 pools and changed which 33: w25-019 and w25-020 on only, w25-015 and w25-021 off only.
+    2. **No answer worse: passes.** Fully right 26 off, 30 on (line: at least 25). Wrong 1 off, 0 on (line: at most 2). Declined wrongly 8 off, 4 on. Moved: 5 declines and 1 wrong became fully right, 1 fully right became a decline (w25-014) and 1 partly right (w25-032).
+    3. regression40 with it on: its judge is still running. It cannot change the verdict, and is read when it ends.
+    - The labels move the right way, +4 fully right and −4 declines. But point 1, the measure the line was built on, shows no more meaning read. With 36 questions that is within what a second run moves, so the line is not read again (rule 19). The counts go to the lead.
+  - **D's note on landing 65, fixed:** a dictionary lookup that fails, such as when the database is down, no longer fails the answer. It logs `word_lookup_failed`, and search's pool goes on as it was. Test.
