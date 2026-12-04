@@ -941,6 +941,19 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
 - 4 Dec, **#284 E3 for B** (7412284654): the 2,024 card documents of the mini library (1,012 cards) embedded in 21 calls, $0.14; B's test passed. With no card arms, confirm 0.888; B's tie-break setting (dense 0.5, kw 0.5) gives 0.915, +0.027 against the rule's 0.03. B drops the card arms for now (7412390325) and runs E3 again on top of the sets after E2.
 - 4 Dec, **landing 64 cross-checked, OK, read to 1d91043** (pull request 336, 7412315281). Merged as 243f33e.
 - 4 Dec, **C's note on 73c1244** (7412317677): when the twin lookup failed, `_with_twins` went back before reading the stored records. Each lookup now stands alone (6525b80); test.
+- 4 Dec, **exact-v0 on library version 1** (report 20261204-130850): the same as the morning's run on every kind. The reference file in Git did not change.
+- 4 Dec, **the run of 80 for check-v0** (`check80-20261204`, the lead's word, $5.60 ceiling): mini, `--no-support-check`, 80 of 80, 0 errors, $0.05701 a question.
+- 4 Dec, **D2.10's first reading** (report 20261204-132344, $0.044):
+  - 946 points from that run: as written 473, same answer 174, other passage 144, other sentence 155.
+  - C's support check passed 0.8774 of the true points, below the 0.90 mark: 56 "partly", 2 "not supported". It caught 0.9915 of the broken ones.
+  - The points are not confirmed by people (#61). The run had no support check, so some of the 58 may really be unsupported; the confirmed sheet decides.
+- 4 Dec, **the sets' second step** (#38): 8,000 more mini passages (`--pilot 12000`) in two batches at 20:10 IST, estimate $2.75, held at $34.58 until the fetch. The last 2,778 (held at $12.01) wait for room under the cap.
+- 4 Dec, **#335 seen**: the sets command prints the gateway's hold beside the estimate ($12.01 against $11.83 for the last 2,778), 7414940129.
+- 4 Dec, **C4.2's line read by a replay** (C's NEED, agreed with Brain), `vedic eval replay-checks` (83ea76a):
+  - Today's `points_elsewhere` over baseline-20261204-mini's shown sentences, the decision by `decide`'s rule, and only the changed answers judged again. The 16 questions C named are also replayed without their first shown sentence, checked as the pipeline's `_before` does.
+  - Touched: 59 answers, the same IDs and positions as C's own replay; 11 go to partial. Without the first sentence, 5 answers are emptied.
+  - 70 answers judged for $0.50. On the 270 questions outside Hindi: wrong 47 to 19 at both ends; fully right 155 to 184 and 178. On the 90 Hindi questions: wrong 6 to 3. All three points of C's line pass at both ends; q2033 and q3041 decide none.
+  - Only the changed answers were judged again, so some of the change may be the judge's own variation. The margins are far above it.
 
 ### Decided without the lead
 
