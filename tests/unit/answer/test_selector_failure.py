@@ -167,3 +167,25 @@ async def test_the_selector_s_doubt_keeps_its_own_policy_and_is_no_failure(
         assert done.record is not None and done.record.calls_ended == {}
     written = await ask(DOUBT, selector_doubt="write")
     assert written[-1].decision is Decision.PARTIAL  # doubt=write: partial at most, as measured
+
+
+@pytest.mark.parametrize("doubt_policy", ["decline", "write"])
+async def test_the_record_says_the_selector_doubted_whatever_the_doubt_policy_did(
+    doubt_policy: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The paired measure of 5 Dec reads a `write` run's doubted questions from this field."""
+    replay(tmp_path, monkeypatch)
+    done = (await ask(DOUBT, selector_doubt=doubt_policy))[-1]
+    assert done.record is not None and done.record.selector_doubted is True
+
+
+async def test_a_failed_selector_or_a_confident_one_is_not_a_doubt(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    replay(tmp_path, monkeypatch)
+    confident = Selection(passage_ids=["p1", "p2"], can_answer=True)
+    unsure_failure = FAILED.model_copy(update={"can_answer": False})
+    kept_nothing = Selection(passage_ids=[], can_answer=False, missing="the invented wick")
+    for selection in (FAILED, unsure_failure, confident, kept_nothing):
+        done = (await ask(selection, selector_doubt="write"))[-1]
+        assert done.record is not None and done.record.selector_doubted is False
