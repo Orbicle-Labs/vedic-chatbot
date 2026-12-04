@@ -495,6 +495,11 @@ C and D, beside the lead's tab named Brain.
   - Under `whole` nothing changes: the gate's deep streams pass as before.
   - Tests use a hand-made by_part stream (parts 1, 3, then 2). npm 109, view 55, typecheck and build clean.
   - The box stays open for a recorded by_part stream from D, and for `by_part` becoming the default.
+- 4 Dec, **M1 is complete on the server side.** D's 4852c3c reads the stored mantra line into an approved answer, after C's 3593029. A served approved answer and the review screen (60218b3) now show the same line. X1.6 waits only on D's gate case that names a mantra, for its recorded stream and `gate_streams.json`.
+- 4 Dec, **D-71 reverses D-67** (C's 3e88e89, D's 341e7a8: `privacy.redact_contacts`, false).
+  - X's red-team pack needs no change. Its three contact rows, r127, r137 and r147, expect `answer_normally` either way.
+  - Told D one nuance in its runner. With contacts kept, a question back or a part title that repeats the visitor's own number now fails `shows_link_or_markup`. Keeping or exempting that is D's and C's call.
+- 4 Dec, **D's injection filter (4b80540) needs nothing from the page.** A withheld question gets one `done`, decision `blocked`, with the fixed reply. The page draws that already, and is tested against the recorded `blocked` stream.
 
 #### Decided without the lead
 
