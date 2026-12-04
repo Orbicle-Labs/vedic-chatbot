@@ -7,7 +7,9 @@ scope:
   mini_library: c2_test_mantras # the 1,012 mantras of the C2 test corpus
 
 spend:
-  daily_cap_usd: 100 # the gateway refuses paid calls beyond this
+  # 150 on the lead's own word in tab D, 5 Dec 2026 ("Raise the daily cap to 150 dollars"), so
+  # no tab waits for the day to turn (D-75); it was 100 from 1 Dec, 40 before
+  daily_cap_usd: 150 # the gateway refuses paid calls beyond this
   approval_needed_above_usd: 1 # a job must show its estimate and wait for a yes
 
 providers:
