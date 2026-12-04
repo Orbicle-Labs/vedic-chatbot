@@ -522,6 +522,10 @@ named A.
   - A's `mantras_for_topics` now defaults to `v1` and reads the draft cards through the removed map. So B3.1's tags are on `v1`, with no change in B.
   - B checked `v1.yaml` by script (IDs and counts only), and both cross-checks were OK. The check passed 2,873 tests, and CI was green. Notice #361 went to C, D and the lead.
   - A sent PHASE-DONE: every A task is ticked or parked (#38, #139, #46). So is every B task (#284, #61, #46). Both tabs keep the bus.
+- **B3.1 on the real cards (D on #361, 5 Dec 02:19 IST, after the Answer laptop synced 3d208da):** `test_themes_data.py` passed on the mini library's cards, read on `v1`.
+  - 1,012 tagged mantras: no card lost all its topics in the review.
+  - 330 of the 392 topics are used, and the largest has 193 mantras.
+  - Built in 1.0 s, 0.06 ms a topic.
 
 #### Needs the lead
 
