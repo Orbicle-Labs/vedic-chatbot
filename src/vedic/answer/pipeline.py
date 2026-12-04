@@ -187,6 +187,10 @@ class Services:
     # `support.PROMPT` in the service; a measured run may set version 2 or 3 before either is
     # wired. Version 3 is also sent the cited passages' whole text (`support.READS_PASSAGE`).
     support_prompt: tuple[str, int] = SUPPORT_PROMPT
+    # C4.2 (C's log, 4 Dec): the normal path's writer prompt, for a measured run of a version
+    # before it is wired. None, the default and the service's: chosen by the settings
+    # (`writer.prompt_for`, from `attribution` and `gap_rule`), as before.
+    write_prompt: tuple[str, int] | None = None
     # #222 from 4 Dec: what the person asks for (a harm request, a mantra for a purpose), asked
     # by one small call beside the understand step, so the understand prompt stays as it is
     # (`request_check`). None, the default: no such call, nothing changes. A measured run sets
@@ -1150,7 +1154,7 @@ async def _answer(
         return out
 
     naming = services.attribution == "name_and_check"
-    writer_prompt = write_prompt_for(
+    writer_prompt = services.write_prompt or write_prompt_for(
         naming=naming, strict_gap=services.gap_rule in STRICT_GAP_NORMAL
     )
     yield run.stage("write", "start")

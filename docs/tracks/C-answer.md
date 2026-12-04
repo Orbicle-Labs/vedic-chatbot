@@ -1661,6 +1661,21 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - A version that passes all four goes to stage B. Stage B is an answer run, and its line is written before it runs. If both pass, both go.
     - If neither passes, v1 stays, the counts go to the lead, and C4.2 goes to the next stage, the code checks (12).
     - When people confirm the points (#61), the confirmed sheet is read the same way and decides over C's reading.
+  - **Stage A read (D's runs, about $0.13; reports 20261204-161003 and -161006 for check-v0, -160601 and -160617 for meaning; `--support-prompt` is D's f37d7c3). Neither version passes, so v1 stays and nothing is wired.**
+
+    | Point | v1 | v2 | v3 |
+    |---|---|---|---|
+    | 1. true passed, at least 0.90 | 0.8774 | 0.8710 fail | 0.8964 fail |
+    | 2. broken caught, at least 0.99 | 0.9915 | 0.9937 | 0.9894 fail |
+    | 3. meaning, 30 of 30 and 12 of 12 | 30, 12 | 30, 12 | 29, 12 fail |
+    | 4. of C's 17, at most 3 pass | 0 | 0 | 2 |
+
+    - C's 58, passed now, by group:
+      - v2: A 6 of 19, B 5 of 18, C 0, D 0, S 1 of 4.
+      - v3: A 12 of 19, B 11 of 18, C 1, D 1, S 3 of 4.
+    - **But each version also fails true points that v1 passed: v2 15, v3 19.** Some of this is likely the check's own variation from run to run.
+    - A second v1 run on check-v0 (about $0.05, asked of D) measures that variation, as data only; it changes no verdict. If it is near 15, check-v0 cannot tell a prompt change of this size from noise, and the next design of the support check needs a larger effect or repeated draws.
+    - The support check's misses go to the lead with these counts. C4.2 goes on to the next stage, the code checks.
   - **Of the 25, 11 are on the deep path.** There the drops come from the deep path's own check (Opus, `check_deep`), not this Haiku check. So v2 and v3 can reach only the 14 normal-path answers. Applying the same rule to `check_deep` would be a separate step with its own line, and only after this one.
   - **Built, not wired.**
     - `prompts/support_check/v2.md` and `v3.md`. v1 is unchanged and stays in use.
@@ -1680,3 +1695,14 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - `Services.on_drop` (None in the service) is called on the normal path with each dropped sentence and the check's name.
     - `vedic answer ask ... --show-dropped` prints them after the answer, to the terminal only. `--support-prompt N` sends a measured version for that one question.
     - Tests. One question costs about two cents and needs no approval (rule 4). Nothing goes to a log or a file.
+- 4 Dec 21:39 IST, **C4.2: what the `source` drops are, read live.** Four baseline questions with source drops were asked again through `vedic answer --show-dropped`: q2088 twice, q4058 and q2082. About 6 cents. What was read stays on the terminal; here are counts only.
+  - **Every `source` drop had no citation at all.** None cited a passage outside what the writer read.
+  - **The main pattern is a cascade.** The writer opens a new commentator with an uncited sentence of its own, such as "X's commentary reads it differently." That sentence is dropped for `source`. The cited sentences that follow begin "He …", and the attribution check rightly drops them: shown after the previous commentator's sentence, "He" would name the wrong person.
+    - So a whole commentator's view is lost. q2088 lost all 7 of 7 sentences and declined on its first asking, then showed 2 of 7 on its second; q2082 showed 2 of 7.
+    - The other uncited sentences are remarks ("so I give each view separately") and statements of what the documents lack ("He does not list them"). They lose nothing, but they count toward "more than half dropped", which makes an answer partial: q4058 showed 2 of 8.
+  - **The writer prompt in use (v2) asks for every sentence to be cited, and also says "Where the commentators differ, say so."** The model says so in a sentence of its own, with no citation. v3's naming rule was measured on 30 Nov (`name_and_check`) and scored worse than v2 with the code check (D-65).
+  - **Next:** a writer v6 = v2 with these rules changed:
+    - name the commentator inside the first cited sentence about him;
+    - never write a sentence that only names a commentator or only says that they differ;
+    - write nothing about what the documents lack, beyond `PARTLY_IN_PASSAGES`.
+    - It is tried on single questions first, then put to a paired judged run with its line written before it.

@@ -448,6 +448,32 @@ async def test_each_sentence_a_check_drops_goes_to_on_drop_with_the_check_s_name
     ]
 
 
+@pytest.mark.parametrize(
+    ("chosen", "sent"),
+    [(None, writer.PROMPT), (("write_normal", 6), ("write_normal", 6))],
+)
+async def test_the_writer_gets_the_service_s_write_prompt_or_else_the_settings_one(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    chosen: tuple[str, int] | None,
+    sent: tuple[str, int],
+) -> None:
+    # C4.2: a measured run may send a writer version before it is wired; None changes nothing.
+    from vedic.answer import pipeline
+
+    replay(tmp_path, monkeypatch, segments=GOOD)
+    prompts: list[tuple[str, int]] = []
+
+    async def write(*args: Any, **kwargs: Any) -> Any:
+        prompts.append(kwargs["prompt"])
+        yield writer.WriterEvent(kind="done")
+
+    monkeypatch.setattr(pipeline, "write", write)
+    assert services().write_prompt is None
+    await run(QUESTION, dataclasses.replace(services(), write_prompt=chosen))
+    assert prompts == [sent]
+
+
 # C2.5: a named mantra is read from the library, and coverage is answered by code.
 
 

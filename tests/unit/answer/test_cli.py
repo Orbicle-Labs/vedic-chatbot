@@ -145,8 +145,11 @@ def test_a_support_prompt_version_is_taken_only_when_its_file_exists() -> None:
     # C4.2: a version measured before wiring, for one question. 0 keeps C's.
     assert cli.support_prompt(0) is None
     assert cli.support_prompt(2) == ("support_check", 2)
+    assert cli.measured_prompt("write_normal", 6) == ("write_normal", 6)
     with pytest.raises(typer.BadParameter):
         cli.support_prompt(99)
+    with pytest.raises(typer.BadParameter):
+        cli.measured_prompt("write_normal", 99)
 
 
 def test_the_dropped_sentences_are_listed_with_their_check_and_verdict() -> None:

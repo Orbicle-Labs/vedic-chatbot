@@ -11,8 +11,9 @@ With --record it also prints the ask record, which holds the question and IDs, n
 text.
 
 For C4.2: --show-dropped also prints, after the answer, each sentence the normal path's checks
-dropped with the check's name, to this terminal only. --support-prompt N sends version N of the
-support check's prompt, as a measured run does, for this question only.
+dropped with the check's name, to this terminal only. --support-prompt N and --write-prompt N
+send version N of the support check's or the normal writer's prompt, as a measured run does,
+for this question only.
 
 Like the API, it writes the question's audit row (rule 11), with a `cli-` request ID and the
 session `cli`, so the numbers page can leave these rows out. It does not wire the committee's
@@ -114,14 +115,18 @@ def lines(event: Event) -> list[str]:
     return []
 
 
-def support_prompt(version: int) -> tuple[str, int] | None:
-    """The support check's prompt for --support-prompt, checked before anything is built.
-    0 keeps the service's."""
+def measured_prompt(name: str, version: int) -> tuple[str, int] | None:
+    """A prompt version for --support-prompt or --write-prompt, checked before anything is
+    built. 0 keeps the service's."""
     if not version:
         return None
-    if not (PROMPTS / SUPPORT_PROMPT[0] / f"v{version}.md").is_file():
-        raise typer.BadParameter(f"--support-prompt: no prompts/{SUPPORT_PROMPT[0]}/v{version}.md")
-    return (SUPPORT_PROMPT[0], version)
+    if not (PROMPTS / name / f"v{version}.md").is_file():
+        raise typer.BadParameter(f"no prompts/{name}/v{version}.md")
+    return (name, version)
+
+
+def support_prompt(version: int) -> tuple[str, int] | None:
+    return measured_prompt(SUPPORT_PROMPT[0], version)
 
 
 def _cites(sentence: Sentence, read_ids: tuple[str, ...]) -> str:
@@ -153,6 +158,7 @@ async def _ask(
     show_record: bool,
     show_dropped: bool = False,
     prompt: tuple[str, int] | None = None,
+    writer: tuple[str, int] | None = None,
 ) -> int:
     from vedic.answer.services import build_services  # the database and Qdrant: only here
     from vedic.api.shown import ShownAnswer
@@ -167,6 +173,9 @@ async def _ask(
     if prompt is not None:
         services = dataclasses.replace(services, support_prompt=prompt)
         typer.echo(f"Support check prompt: {prompt[0]} v{prompt[1]}")
+    if writer is not None:
+        services = dataclasses.replace(services, write_prompt=writer)
+        typer.echo(f"Writer prompt: {writer[0]} v{writer[1]}")
     typer.echo(f"Search arms: {', '.join(services.arms) or 'none'}")
     # A cli- request ID, so these rows are told apart from visitors' questions.
     request_id = f"{REQUEST_PREFIX}{uuid.uuid4().hex[:12]}"
@@ -220,6 +229,10 @@ def ask(
         int,
         typer.Option("--support-prompt", help="The support check prompt's version. 0: C's."),
     ] = 0,
+    write_prompt_version: Annotated[
+        int,
+        typer.Option("--write-prompt", help="The normal path's writer prompt version. 0: C's."),
+    ] = 0,
 ) -> None:
     """Ask one question, live. About two cents; the deep path about 17 cents. Writes its audit
     row with a cli- request ID. The committee's approved answers are not wired: a question that
@@ -230,6 +243,7 @@ def ask(
         raise typer.BadParameter(f"--mode must be one of {get_args(Mode)}")
     changes = switches(attribution, gap_rule, selector_doubt)
     prompt = support_prompt(support_prompt_version)
+    writer = measured_prompt("write_normal", write_prompt_version)
     code = asyncio.run(
         _ask(
             question,
@@ -240,6 +254,7 @@ def ask(
             show_record=record,
             show_dropped=show_dropped,
             prompt=prompt,
+            writer=writer,
         )
     )
     raise typer.Exit(code)
