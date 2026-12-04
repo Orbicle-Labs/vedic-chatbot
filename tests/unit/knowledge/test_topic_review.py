@@ -2,14 +2,25 @@
 
 from __future__ import annotations
 
-import pytest
+import csv
+from pathlib import Path
+from types import SimpleNamespace
 
+import pytest
+from typer.testing import CliRunner
+
+from vedic.knowledge import cards_run, topics_run
 from vedic.knowledge.topic_review import (
     apply_review,
     import_problems,
+    read_added,
     read_edits,
+    read_settled,
+    read_sheet,
+    summary,
 )
 from vedic.knowledge.topics import Topic, TopicListOutput
+from vedic.library import cli as lib_cli
 
 DIGITS = "०१२३४५६७८९"
 
@@ -154,3 +165,134 @@ def test_the_import_check_finds_a_lost_parent_a_lost_fold_and_a_repeated_label()
     assert any(p.startswith("t011: its parent t002") for p in found)
     assert "t030: a duplicate of t031, which is not kept" in found
     assert "t041: label_hi repeats that of t040" in found
+
+
+def test_a_settled_id_the_sheet_does_not_mark_unsure_fails_loudly() -> None:
+    draft = _draft()
+    with pytest.raises(ValueError, match=r"settled names \['t041'\]"):
+        apply_review(draft, _sheet(draft), settled={"t041": True})
+
+
+def test_the_summary_gives_ids_and_counts_and_no_label() -> None:
+    draft = _draft()
+    sheet = _sheet(
+        draft,
+        t020=("no", "", "duplicate of t030"),
+        t021=("no", "", "not a theme"),
+        t022=("yes", "नया विषय", "label_en: A Better Name; read the area again"),
+        t040=("no", "", "UNSURE: may be too narrow"),
+    )
+    new = Topic(id="t311", parent="t002", label_hi="नई बात", label_en="New", label_roman="nayi")
+    lines = summary(draft, apply_review(draft, sheet, added=[new]))
+    assert lines == [
+        "Draft 310 topics, version 1 309.",
+        "Removed 2: t020, t021; of them folded 1: t020 into t030.",
+        "Changed 1: parent 0, label_hi 1, label_en 1, label_roman 0",
+        "UNSURE, kept as the draft had them: t040.",
+        "Added 1: t311.",
+        "Notes with a comment to read: t022.",
+    ]
+    assert not any(label in line for line in lines for label in ("नया", "Better", "नई"))
+
+
+def _write_csv(path: Path, rows: list[dict[str, str]], bom: bool = True) -> Path:
+    with path.open("w", encoding="utf-8-sig" if bom else "utf-8", newline="") as handle:
+        sheet = csv.DictWriter(handle, fieldnames=list(rows[0]))
+        sheet.writeheader()
+        sheet.writerows(rows)
+    return path
+
+
+def test_the_files_are_read_with_or_without_a_byte_order_mark_and_need_their_columns(
+    tmp_path: Path,
+) -> None:
+    draft = _draft()
+    rows = _sheet(draft, t020=("no", "", "not a theme"))
+    assert read_sheet(_write_csv(tmp_path / "a.csv", rows)) == rows
+    assert read_sheet(_write_csv(tmp_path / "b.csv", rows, bom=False)) == rows
+    with pytest.raises(ValueError, match="no column note"):
+        read_sheet(
+            _write_csv(tmp_path / "c.csv", [{k: v for k, v in rows[0].items() if k != "note"}])
+        )
+    settled = [{"id": "t040", "take": "Yes", "why": "the lines name it often"}]
+    assert read_settled(_write_csv(tmp_path / "s.csv", settled)) == {"t040": True}
+    with pytest.raises(ValueError, match="t040: take is 'perhaps'"):
+        read_settled(_write_csv(tmp_path / "s2.csv", [{**settled[0], "take": "perhaps"}]))
+    added = [
+        {
+            "id": "t311",
+            "parent": "",
+            "label_hi": "नई बात",
+            "label_en": "New",
+            "label_roman": "nayi",
+            "why": "12 lines",
+        }
+    ]
+    assert read_added(_write_csv(tmp_path / "n.csv", added)) == [
+        Topic(id="t311", parent=None, label_hi="नई बात", label_en="New", label_roman="nayi")
+    ]
+
+
+@pytest.fixture
+def taxonomy(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """config/taxonomy and the local folders in tmp_path, with the invented draft in it."""
+    folder = tmp_path / "taxonomy"
+    monkeypatch.setattr(topics_run, "TAXONOMY_DIR", folder)
+    monkeypatch.setattr(cards_run, "TAXONOMY_DIR", folder)
+    local = SimpleNamespace(local_dir=tmp_path / "local", work_dir=tmp_path / "local" / "work")
+    monkeypatch.setattr(lib_cli, "get_settings", lambda: local)
+    topics_run.write_taxonomy(_draft(), "invented")
+    return tmp_path
+
+
+def test_the_import_command_checks_then_writes_version_1_with_its_map_from_the_draft(
+    taxonomy: Path,
+) -> None:
+    draft = _draft()
+    sheet = _write_csv(
+        taxonomy / "reviewed.csv",
+        _sheet(
+            draft,
+            t020=("no", "", "duplicate of t030"),
+            t021=("no", "", "too narrow"),
+            t040=("no", "", "UNSURE: may be too narrow"),
+        ),
+    )
+    topics = taxonomy / "local" / "work" / "knowledge" / "topics"
+    topics.mkdir(parents=True)
+    _write_csv(topics / "v1-settled.csv", [{"id": "t040", "take": "no", "why": "many lines"}])
+    run = CliRunner()
+    checked = run.invoke(lib_cli.app, ["topics-import", "--sheet", str(sheet)])
+    assert checked.exit_code == 0, checked.output
+    assert "Removed 2: t020, t021" in checked.output and "Nothing written" in checked.output
+    assert not (taxonomy / "taxonomy" / "v1.yaml").exists()
+    written = run.invoke(lib_cli.app, ["topics-import", "--sheet", str(sheet), "--write"])
+    assert written.exit_code == 0, written.output
+    v1 = topics_run.load_taxonomy("v1")
+    assert len(v1.topics) == 308 and any(t.id == "t040" for t in v1.topics)
+    assert cards_run.list_basis("v1") == cards_run.ListBasis(
+        "v1-draft", {"t020": "t030", "t021": None}
+    )
+    assert cards_run.list_basis("v1-draft") == cards_run.ListBasis(None, {})
+    assert "reviewed.csv, v1-settled.csv" in (taxonomy / "taxonomy" / "v1.yaml").read_text(
+        encoding="utf-8"
+    )
+
+
+def test_the_import_command_writes_nothing_while_a_check_fails(taxonomy: Path) -> None:
+    draft = _draft()
+    run = CliRunner()
+    missing = run.invoke(lib_cli.app, ["topics-import", "--write"])
+    assert missing.exit_code == 1 and "No reviewed sheet" in missing.output
+    folds_away = _sheet(draft, t030=("no", "", "duplicate of t031"), t031=("no", "", "not neutral"))
+    sheet = _write_csv(taxonomy / "reviewed.csv", folds_away)
+    failed = run.invoke(lib_cli.app, ["topics-import", "--sheet", str(sheet), "--write"])
+    assert failed.exit_code == 1
+    assert "Check: t030: a duplicate of t031, which is not kept" in failed.output
+    moved = _sheet(draft)
+    moved[3] = {**moved[3], "label_en": "Changed in the wrong column"}
+    refused = run.invoke(
+        lib_cli.app, ["topics-import", "--sheet", str(_write_csv(taxonomy / "m.csv", moved))]
+    )
+    assert refused.exit_code == 1 and "Refused: row t004" in refused.output
+    assert not (taxonomy / "taxonomy" / "v1.yaml").exists()

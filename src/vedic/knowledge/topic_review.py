@@ -23,15 +23,22 @@ Everything here is labels and IDs. Nothing reads or prints library text.
 
 from __future__ import annotations
 
+import csv
 import re
 import unicodedata
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from vedic.core.text import search_key
 from vedic.knowledge.topics import Topic, TopicListOutput, problems
 
 COLUMNS = ("id", "parent", "label_hi", "label_en", "label_roman", "keep", "new_label", "note")
+# A's files beside the sheet, outside Git: the UNSURE rows settled from the subject lines, and
+# the missing themes that hold. `why` says on what, for the lead.
+SETTLED_COLUMNS = ("id", "take", "why")
+ADDED_COLUMNS = ("id", "parent", "label_hi", "label_en", "label_roman", "why")
 REASONS = ("too narrow", "too broad", "not a theme", "not neutral", "unclear")
 _DUPLICATE = re.compile(r"duplicate of (t\d{3})", re.IGNORECASE)
 _MOVE = re.compile(r"move under (t\d{3})", re.IGNORECASE)
@@ -101,6 +108,7 @@ class Imported:
     removed: dict[str, str | None]  # a removed draft ID, and the kept topic it duplicates
     unsure: tuple[str, ...]  # UNSURE rows still as the draft had them, for the lead
     changed: dict[str, tuple[str, ...]] = field(default_factory=dict)  # ID: what changed
+    noted: tuple[str, ...] = ()  # rows whose note has a part kept as a comment, to be read
 
     def card_topic(self, draft_id: str) -> str | None:
         """What a card's draft topic is in version 1: itself while kept, the topic it
@@ -125,12 +133,15 @@ def apply_review(
     else fails loudly, before any edit."""
     settled = settled or {}
     _same_rows(draft, rows)
+    all_edits = [read_edits(row) for row in rows]
+    stray = sorted(set(settled) - {e.id for e in all_edits if e.unsure is not None})
+    if stray:
+        raise ValueError(f"settled names {stray}, which the sheet does not mark UNSURE")
     topics: list[Topic] = []
     removed: dict[str, str | None] = {}
     unsure: list[str] = []
     changed: dict[str, tuple[str, ...]] = {}
-    for topic, row in zip(draft.topics, rows, strict=True):
-        edits = read_edits(row)
+    for topic, edits in zip(draft.topics, all_edits, strict=True):
         if edits.unsure is not None and not settled.get(edits.id, False):
             if edits.id not in settled:
                 unsure.append(edits.id)
@@ -161,6 +172,7 @@ def apply_review(
         removed=removed,
         unsure=tuple(unsure),
         changed=changed,
+        noted=tuple(e.id for e in all_edits if e.comments),
     )
 
 
@@ -189,6 +201,70 @@ def import_problems(draft: TopicListOutput, imported: Imported) -> list[str]:
     if new_ids != expected:
         found.append(f"the added topics are {new_ids}, not {expected}")
     return found
+
+
+def summary(draft: TopicListOutput, imported: Imported) -> list[str]:
+    """What the import did, in IDs and counts: no label is printed."""
+    folded = {d: t for d, t in imported.removed.items() if t is not None}
+    whats = Counter(name for what in imported.changed.values() for name in what)
+    added = [t.id for t in imported.output.topics if t.id not in {d.id for d in draft.topics}]
+    return [
+        f"Draft {len(draft.topics)} topics, version 1 {len(imported.output.topics)}.",
+        f"Removed {len(imported.removed)}: {_ids(imported.removed)}; of them folded "
+        f"{len(folded)}: {', '.join(f'{d} into {t}' for d, t in folded.items()) or 'none'}.",
+        f"Changed {len(imported.changed)}: "
+        + ", ".join(f"{name} {whats[name]}" for name in ("parent", *_LABELS)),
+        f"UNSURE, kept as the draft had them: {_ids(imported.unsure)}.",
+        f"Added {len(added)}: {_ids(added)}.",
+        f"Notes with a comment to read: {_ids(imported.noted)}.",
+    ]
+
+
+def read_sheet(path: Path) -> list[dict[str, str]]:
+    """The reviewed sheet's rows, in its order. A sheet without the draft's columns fails."""
+    return _rows(path, COLUMNS)
+
+
+def read_settled(path: Path) -> dict[str, bool]:
+    """A's settled UNSURE rows: `take` yes takes the reviewer's edits, no keeps the draft's."""
+    settled: dict[str, bool] = {}
+    for row in _rows(path, SETTLED_COLUMNS):
+        take = row["take"].strip().lower()
+        if take not in ("yes", "no"):
+            raise ValueError(f"{path.name}, {row['id']}: take is {row['take']!r}, not yes or no")
+        settled[row["id"].strip()] = take == "yes"
+    return settled
+
+
+def read_added(path: Path) -> list[Topic]:
+    """A's missing themes that hold, in their order, as topics."""
+    return [
+        Topic(
+            id=row["id"].strip(),
+            parent=row["parent"].strip() or None,
+            label_hi=row["label_hi"],
+            label_en=row["label_en"],
+            label_roman=row["label_roman"],
+        )
+        for row in _rows(path, ADDED_COLUMNS)
+    ]
+
+
+def _rows(path: Path, columns: Sequence[str]) -> list[dict[str, str]]:
+    """A CSV file's rows, with or without a byte order mark. A missing column fails loudly."""
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        reader = csv.DictReader(handle)
+        missing = [c for c in columns if c not in (reader.fieldnames or ())]
+        if missing:
+            raise ValueError(f"{path.name} has no column {', '.join(missing)}")
+        return [{c: row.get(c) or "" for c in columns} for row in reader]
+
+
+_LABELS = ("label_hi", "label_en", "label_roman")
+
+
+def _ids(ids: Mapping[str, object] | Sequence[str]) -> str:
+    return ", ".join(ids) or "none"
 
 
 def _same_rows(draft: TopicListOutput, rows: Sequence[Mapping[str, str]]) -> None:

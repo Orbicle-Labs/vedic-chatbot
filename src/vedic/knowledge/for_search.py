@@ -220,32 +220,39 @@ def mantras_for_topics(
     rank, then by more evidence passages, then in Veda and reference order. A topic that no
     card names gets an empty list.
 
-    Only cards written on `topics_version` count, so a topic ID is never read against another
-    list. The tags come from the cards as `cards_for_search` gives them; nothing is stored. Each
+    A card counts when it was written on `topics_version`, or on the list that `topics_version`
+    was reviewed from (`based_on` in its YAML, task A2.3): such a card's topics are read through
+    the review, a kept ID as itself, a folded one as the topic it was folded into, a removed one
+    not at all, and its ranks are counted again over what is left. A card on any other list
+    does not count, so a topic ID is never read against a list it does not belong to. Every tag
+    names `topics_version`, the list of its topic ID; `card_id` names the card.
+
+    The tags come from the cards as `cards_for_search` gives them; nothing is stored. Each
     call reads the card store and the database again. `root`, `passages` and `works` (passage
     ID to work ID) are for tests."""
     if topic_ids is None:
         topic_ids = [tid for tid, _, _ in cards_run.load_topics(topics_version)]
     found: dict[str, list[TopicTag]] = {tid: [] for tid in dict.fromkeys(topic_ids)}
-    tagged = [
-        (card, tuple(dict.fromkeys(point.passage_id for point in card.exact_points)))
-        for card in cards_for_search(scope, root=root, passages=passages)
-        if card.topics_version == topics_version
-        and any(topic.topic_id in found for topic in card.listed_topics)
-    ]
+    basis = cards_run.list_basis(topics_version)
+    tagged: list[tuple[CardForSearch, list[str], tuple[str, ...]]] = []
+    for card in cards_for_search(scope, root=root, passages=passages):
+        on_list = _on_list(card, topics_version, basis)
+        if any(tid in found for tid in on_list):
+            evidence = tuple(dict.fromkeys(point.passage_id for point in card.exact_points))
+            tagged.append((card, on_list, evidence))
     if works is None:
-        works = _works_of({passage for _, evidence in tagged for passage in evidence})
-    for card, evidence in tagged:
+        works = _works_of({passage for _, _, evidence in tagged for passage in evidence})
+    for card, on_list, evidence in tagged:
         evidence_works = tuple(dict.fromkeys(works[p] for p in evidence if p in works))
-        for rank, topic in enumerate(card.listed_topics, start=1):
-            if topic.topic_id in found:
-                found[topic.topic_id].append(
+        for rank, topic_id in enumerate(on_list, start=1):
+            if topic_id in found:
+                found[topic_id].append(
                     TopicTag(
-                        topic_id=topic.topic_id,
+                        topic_id=topic_id,
                         mantra_id=card.mantra_id,
                         rank=rank,
                         card_id=card.card_id,
-                        topics_version=card.topics_version,
+                        topics_version=topics_version,
                         evidence=evidence,
                         evidence_works=evidence_works,
                     )
@@ -253,6 +260,16 @@ def mantras_for_topics(
     for tags in found.values():
         tags.sort(key=_strongest_first)
     return found
+
+
+def _on_list(card: CardForSearch, version: str, basis: cards_run.ListBasis) -> list[str]:
+    """A card's topics as IDs of the list `version`, the strongest first, each once."""
+    if card.topics_version == version:
+        return [topic.topic_id for topic in card.listed_topics]
+    if basis.based_on is None or card.topics_version != basis.based_on:
+        return []
+    read = (basis.removed.get(t.topic_id, t.topic_id) for t in card.listed_topics)
+    return [tid for tid in dict.fromkeys(read) if tid is not None]
 
 
 WORKS_CHUNK = 10_000  # passage IDs a query binds, far under PostgreSQL's 65,535 parameters

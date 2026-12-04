@@ -1,4 +1,4 @@
-"""Session A's command group `vedic lib`: ingest, passages and library builds.
+"""Session A's command group `vedic lib`: ingest, passages, library builds, and the topic import.
 
     uv run vedic lib ingest
 
@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from contextlib import contextmanager
+from pathlib import Path
 from typing import Annotated, Literal
 
 import typer
@@ -16,7 +17,18 @@ from sqlalchemy.exc import DBAPIError
 
 from vedic.core.config import get_settings
 from vedic.core.database import get_engine
+from vedic.core.ids import content_hash
+from vedic.knowledge.for_search import FIRST_TOPICS as FIRST_LIST
 from vedic.knowledge.meanings_run import run_meanings, write_recut, write_samples
+from vedic.knowledge.topic_review import (
+    apply_review,
+    import_problems,
+    read_added,
+    read_settled,
+    read_sheet,
+    summary,
+)
+from vedic.knowledge.topics_run import load_taxonomy, write_taxonomy
 from vedic.library.build import fingerprint as fingerprint_of
 from vedic.library.build import run_passages
 from vedic.library.ingest import Scope, run_ingest
@@ -161,3 +173,73 @@ def fingerprint(
     """Print one line made from every passage ID of the library. Two laptops with the same
     line hold the same passages."""
     typer.echo(fingerprint_of(get_engine(), _library(scope)))
+
+
+REVIEWED_SHEET = ("reports", "l", "gpt", "2-topics", "topics_reviewed.csv")  # the lead's copy
+
+
+def _beside(given: Path | None, default: Path) -> Path | None:
+    """A file named by an option, which must exist, or else the default file when it exists."""
+    if given is not None and not given.is_file():
+        raise typer.BadParameter(f"no file {given}")
+    return given or (default if default.is_file() else None)
+
+
+@app.command("topics-import")
+def topics_import(
+    sheet: Annotated[
+        Path | None,
+        typer.Option(help="The reviewed sheet. Default: the lead's copy in reports/l/gpt."),
+    ] = None,
+    settled: Annotated[
+        Path | None,
+        typer.Option(help="The UNSURE rows settled: id, take, why. Default: v1-settled.csv."),
+    ] = None,
+    added: Annotated[
+        Path | None,
+        typer.Option(help="The missing themes that hold, labelled. Default: v1-added.csv."),
+    ] = None,
+    write: Annotated[
+        bool, typer.Option("--write", help="Write config/taxonomy/v1.yaml. Else only check.")
+    ] = False,
+) -> None:
+    """Import the reviewed topic sheet as version 1 of the topic list (task A2.3, #109). Free:
+    no model call. Reads config/taxonomy/v1-draft.yaml and the sheet, with A's settled UNSURE
+    rows and added themes from the work folder's topics when they are there. Prints IDs and
+    counts, no label. Writes nothing while a check fails, and nothing without --write."""
+    settings = get_settings()
+    folder = settings.work_dir / "knowledge" / "topics"
+    sheet = sheet or settings.local_dir.joinpath(*REVIEWED_SHEET)
+    if not sheet.is_file():
+        typer.echo(f"No reviewed sheet at {sheet} yet.")
+        raise typer.Exit(1)
+    settled_file = _beside(settled, folder / "v1-settled.csv")
+    added_file = _beside(added, folder / "v1-added.csv")
+    draft = load_taxonomy(FIRST_LIST)
+    try:
+        imported = apply_review(
+            draft,
+            read_sheet(sheet),
+            settled=read_settled(settled_file) if settled_file else None,
+            added=read_added(added_file) if added_file else (),
+        )
+    except ValueError as error:
+        typer.echo(f"Refused: {error}")
+        raise typer.Exit(1) from None
+    for line in summary(draft, imported):
+        typer.echo(line)
+    found = import_problems(draft, imported)
+    for problem in found:
+        typer.echo(f"Check: {problem}")
+    if found:
+        raise typer.Exit(1)
+    if not write:
+        typer.echo("Every check passes. Nothing written: --write writes config/taxonomy/v1.yaml.")
+        return
+    inputs = [p for p in (sheet, settled_file, added_file) if p is not None]
+    key = content_hash(*(p.read_text(encoding="utf-8-sig") for p in inputs))
+    source = f"review of {FIRST_LIST}: {', '.join(p.name for p in inputs)} {key}"
+    path = write_taxonomy(
+        imported.output, source, "v1", based_on=FIRST_LIST, removed=imported.removed
+    )
+    typer.echo(f"Wrote {path}")
