@@ -291,6 +291,12 @@ class InventedLibrary:
         return list(works(ids).values())
 
 
+# C4.2's switch of the normal writer to v6, for one landing only: the gate is recorded with v6
+# before session C saves writer.PROMPT = v6, so every commit replays green. Once the switch is
+# saved this goes back to None, and the gate follows writer.PROMPT again.
+WRITE_PROMPT: tuple[str, int] | None = ("write_normal", 6)
+
+
 def services() -> Any:
     """Session B's selector over the invented retriever. `find_references` stays at
     `no_references`, so the gate cannot see a change to the D-54 drop of a sentence that names
@@ -298,7 +304,12 @@ def services() -> Any:
     from vedic.answer.pipeline import Services
     from vedic.search.select import HaikuSelector
 
-    return Services(retriever=InventedRetriever(), selector=HaikuSelector(), works=works)
+    return Services(
+        retriever=InventedRetriever(),
+        selector=HaikuSelector(),
+        works=works,
+        write_prompt=WRITE_PROMPT,
+    )
 
 
 def deep_settings() -> Any:

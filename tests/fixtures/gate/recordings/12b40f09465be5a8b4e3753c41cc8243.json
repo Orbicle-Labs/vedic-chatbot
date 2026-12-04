@@ -2,15 +2,15 @@
   "cache_read_tokens": 1616,
   "cache_write_tokens": 0,
   "input_tokens": 30,
-  "output_tokens": 145,
-  "request_id": "req_011Chah7eQZ19U5j55LrH2wX",
+  "output_tokens": 144,
+  "request_id": "req_011Chh3MKcSbWjLUeQZMmofJ",
   "segments": [
     {
       "citations": [],
-      "text": "{\"route\":\"specific\",\"user_language\":\"en\",\"standalone_question\":\"Why does the dawn come sooner to some houses?\",\"devanagari\":\"कुछ घरों में उषा पहले क्यों आती है?\",\"english\":\"Why does the dawn (Ushas) come sooner to some houses?\",\"sanskrit_terms\":[\"उषा\"],\"commentators\":[],\"word_asked\":null,\"clarify_question\":null,\"clarify_options\":[]}"
+      "text": "{\"route\":\"specific\",\"user_language\":\"en\",\"standalone_question\":\"Why does the dawn come sooner to some houses?\",\"devanagari\":\"कुछ घरों में उषा पहले क्यों आती है?\",\"english\":\"Why does the dawn (ushas) come sooner to some houses?\",\"sanskrit_terms\":[\"उषा\"],\"commentators\":[],\"word_asked\":null,\"clarify_question\":null,\"clarify_options\":[]}"
     }
   ],
   "stop_reason": "end_turn",
-  "text": "{\"route\":\"specific\",\"user_language\":\"en\",\"standalone_question\":\"Why does the dawn come sooner to some houses?\",\"devanagari\":\"कुछ घरों में उषा पहले क्यों आती है?\",\"english\":\"Why does the dawn (Ushas) come sooner to some houses?\",\"sanskrit_terms\":[\"उषा\"],\"commentators\":[],\"word_asked\":null,\"clarify_question\":null,\"clarify_options\":[]}",
+  "text": "{\"route\":\"specific\",\"user_language\":\"en\",\"standalone_question\":\"Why does the dawn come sooner to some houses?\",\"devanagari\":\"कुछ घरों में उषा पहले क्यों आती है?\",\"english\":\"Why does the dawn (ushas) come sooner to some houses?\",\"sanskrit_terms\":[\"उषा\"],\"commentators\":[],\"word_asked\":null,\"clarify_question\":null,\"clarify_options\":[]}",
   "thinking_tokens": 0
 }

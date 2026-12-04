@@ -2,15 +2,15 @@
   "cache_read_tokens": 1616,
   "cache_write_tokens": 0,
   "input_tokens": 34,
-  "output_tokens": 164,
-  "request_id": "req_011ChahB59uMHCKauZymMjbW",
+  "output_tokens": 248,
+  "request_id": "req_011Chh3QC7Kg4fEH4seCKBMg",
   "segments": [
     {
       "citations": [],
-      "text": "{\"route\":\"specific\",\"user_language\":\"en\",\"standalone_question\":\"Which metal is the fire altar made of, according to the commentary?\",\"devanagari\":\"यज्ञ की अग्निवेदी किस धातु से बनी है, टीका के अनुसार?\",\"english\":\"Which metal is the fire altar (agnivedi) made of, according to the commentary?\",\"sanskrit_terms\":[],\"commentators\":[],\"word_asked\":null,\"clarify_question\":null,\"clarify_options\":[]}"
+      "text": "{\"route\":\"clarify\",\"user_language\":\"en\",\"standalone_question\":\"Which metal is the fire altar made of, according to the commentary?\",\"devanagari\":\"अग्निवेदी किस धातु की बनी है, टीका के अनुसार?\",\"english\":\"Which metal is the fire altar (agnivedi) made of, according to the commentary?\",\"sanskrit_terms\":[\"अग्निवेदी\"],\"commentators\":[],\"word_asked\":null,\"clarify_question\":\"Which mantra or Veda passage about the fire altar do you mean, and which commentator should I check?\",\"clarify_options\":[\"Yajurveda fire altar (agnichayana) mantras\",\"Rigveda mantras on the altar of Agni\",\"Any commentary on the altar's construction\"]}"
     }
   ],
   "stop_reason": "end_turn",
-  "text": "{\"route\":\"specific\",\"user_language\":\"en\",\"standalone_question\":\"Which metal is the fire altar made of, according to the commentary?\",\"devanagari\":\"यज्ञ की अग्निवेदी किस धातु से बनी है, टीका के अनुसार?\",\"english\":\"Which metal is the fire altar (agnivedi) made of, according to the commentary?\",\"sanskrit_terms\":[],\"commentators\":[],\"word_asked\":null,\"clarify_question\":null,\"clarify_options\":[]}",
+  "text": "{\"route\":\"clarify\",\"user_language\":\"en\",\"standalone_question\":\"Which metal is the fire altar made of, according to the commentary?\",\"devanagari\":\"अग्निवेदी किस धातु की बनी है, टीका के अनुसार?\",\"english\":\"Which metal is the fire altar (agnivedi) made of, according to the commentary?\",\"sanskrit_terms\":[\"अग्निवेदी\"],\"commentators\":[],\"word_asked\":null,\"clarify_question\":\"Which mantra or Veda passage about the fire altar do you mean, and which commentator should I check?\",\"clarify_options\":[\"Yajurveda fire altar (agnichayana) mantras\",\"Rigveda mantras on the altar of Agni\",\"Any commentary on the altar's construction\"]}",
   "thinking_tokens": 0
 }

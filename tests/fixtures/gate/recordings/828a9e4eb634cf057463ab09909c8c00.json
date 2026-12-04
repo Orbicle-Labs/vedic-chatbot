@@ -2,15 +2,15 @@
   "cache_read_tokens": 1616,
   "cache_write_tokens": 0,
   "input_tokens": 30,
-  "output_tokens": 157,
-  "request_id": "req_011Chah5tVZvJSwb7wTtRKjh",
+  "output_tokens": 154,
+  "request_id": "req_011Chh3KnsyWi2B42jHa7gAV",
   "segments": [
     {
       "citations": [],
-      "text": "{\"route\":\"specific\",\"user_language\":\"en\",\"standalone_question\":\"How does Agni carry the offerings to the gods?\",\"devanagari\":\"अग्नि देवताओं तक आहुतियाँ किस प्रकार पहुँचाते हैं?\",\"english\":\"How does Agni carry the offerings to the gods?\",\"sanskrit_terms\":[\"अग्नि\"],\"commentators\":[],\"word_asked\":null,\"clarify_question\":null,\"clarify_options\":[]}"
+      "text": "{\"route\":\"specific\",\"user_language\":\"en\",\"standalone_question\":\"How does Agni carry the offerings to the gods?\",\"devanagari\":\"अग्नि देवताओं तक आहुतियाँ कैसे पहुँचाते हैं?\",\"english\":\"How does Agni carry the offerings to the gods?\",\"sanskrit_terms\":[\"अग्नि\"],\"commentators\":[],\"word_asked\":null,\"clarify_question\":null,\"clarify_options\":[]}"
     }
   ],
   "stop_reason": "end_turn",
-  "text": "{\"route\":\"specific\",\"user_language\":\"en\",\"standalone_question\":\"How does Agni carry the offerings to the gods?\",\"devanagari\":\"अग्नि देवताओं तक आहुतियाँ किस प्रकार पहुँचाते हैं?\",\"english\":\"How does Agni carry the offerings to the gods?\",\"sanskrit_terms\":[\"अग्नि\"],\"commentators\":[],\"word_asked\":null,\"clarify_question\":null,\"clarify_options\":[]}",
+  "text": "{\"route\":\"specific\",\"user_language\":\"en\",\"standalone_question\":\"How does Agni carry the offerings to the gods?\",\"devanagari\":\"अग्नि देवताओं तक आहुतियाँ कैसे पहुँचाते हैं?\",\"english\":\"How does Agni carry the offerings to the gods?\",\"sanskrit_terms\":[\"अग्नि\"],\"commentators\":[],\"word_asked\":null,\"clarify_question\":null,\"clarify_options\":[]}",
   "thinking_tokens": 0
 }

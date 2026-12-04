@@ -2,15 +2,15 @@
   "cache_read_tokens": 0,
   "cache_write_tokens": 947,
   "input_tokens": 52,
-  "output_tokens": 253,
-  "request_id": "req_011ChahBjaxacC6LP2xhafxK",
+  "output_tokens": 254,
+  "request_id": "req_011Chh3R9jEQoCN5Z6NbDfTh",
   "segments": [
     {
       "citations": [],
-      "text": "{\"sub_questions\":[{\"english\":\"What do the commentaries teach about the household fire (Agni, the domestic fire)?\",\"devanagari\":\"टिप्पणियाँ गृह अग्नि (घर की अग्नि, गार्हपत्य अग्नि) के बारे में क्या सिखाती हैं?\"},{\"english\":\"What do the commentaries teach about the dawn (Ushas)?\",\"devanagari\":\"टिप्पणियाँ उषा (प्रभात) के बारे में क्या सिखाती हैं?\"},{\"english\":\"What do the commentaries teach about the river (nadi)?\",\"devanagari\":\"टिप्पणियाँ नदी के बारे में क्या सिखाती हैं?\"}],\"topics\":[]}"
+      "text": "{\"sub_questions\":[{\"english\":\"What do the commentaries teach about the household fire (Agni, the fire of the home)?\",\"devanagari\":\"भाष्य गृह की अग्नि (घर की अग्नि) के बारे में क्या शिक्षा देते हैं?\"},{\"english\":\"What do the commentaries teach about the dawn (Ushas)?\",\"devanagari\":\"भाष्य उषा (प्रभात) के बारे में क्या शिक्षा देते हैं?\"},{\"english\":\"What do the commentaries teach about the river (the rivers, Sindhu, Sarasvati)?\",\"devanagari\":\"भाष्य नदी (नदियों) के बारे में क्या शिक्षा देते हैं?\"}],\"topics\":[]}"
     }
   ],
   "stop_reason": "end_turn",
-  "text": "{\"sub_questions\":[{\"english\":\"What do the commentaries teach about the household fire (Agni, the domestic fire)?\",\"devanagari\":\"टिप्पणियाँ गृह अग्नि (घर की अग्नि, गार्हपत्य अग्नि) के बारे में क्या सिखाती हैं?\"},{\"english\":\"What do the commentaries teach about the dawn (Ushas)?\",\"devanagari\":\"टिप्पणियाँ उषा (प्रभात) के बारे में क्या सिखाती हैं?\"},{\"english\":\"What do the commentaries teach about the river (nadi)?\",\"devanagari\":\"टिप्पणियाँ नदी के बारे में क्या सिखाती हैं?\"}],\"topics\":[]}",
+  "text": "{\"sub_questions\":[{\"english\":\"What do the commentaries teach about the household fire (Agni, the fire of the home)?\",\"devanagari\":\"भाष्य गृह की अग्नि (घर की अग्नि) के बारे में क्या शिक्षा देते हैं?\"},{\"english\":\"What do the commentaries teach about the dawn (Ushas)?\",\"devanagari\":\"भाष्य उषा (प्रभात) के बारे में क्या शिक्षा देते हैं?\"},{\"english\":\"What do the commentaries teach about the river (the rivers, Sindhu, Sarasvati)?\",\"devanagari\":\"भाष्य नदी (नदियों) के बारे में क्या शिक्षा देते हैं?\"}],\"topics\":[]}",
   "thinking_tokens": 0
 }

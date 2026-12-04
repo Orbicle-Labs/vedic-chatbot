@@ -2,15 +2,15 @@
   "cache_read_tokens": 1616,
   "cache_write_tokens": 0,
   "input_tokens": 34,
-  "output_tokens": 161,
-  "request_id": "req_011ChahAEcQ7TPLUqkzeftaF",
+  "output_tokens": 165,
+  "request_id": "req_011Chh3PYuTVwt6sBP8vDzWa",
   "segments": [
     {
       "citations": [],
-      "text": "{\"route\":\"specific\",\"user_language\":\"en\",\"standalone_question\":\"What part does the youngest priest play at dusk and at dawn?\",\"devanagari\":\"सबसे छोटा पुजारी संध्या और प्रातः काल में क्या भूमिका निभाता है?\",\"english\":\"What part does the youngest priest play at dusk and at dawn?\",\"sanskrit_terms\":[],\"commentators\":[],\"word_asked\":null,\"clarify_question\":null,\"clarify_options\":[]}"
+      "text": "{\"route\":\"specific\",\"user_language\":\"en\",\"standalone_question\":\"What part does the youngest priest play at dusk and at dawn?\",\"devanagari\":\"सबसे छोटा पुरोहित सायंकाल और प्रातःकाल में क्या भूमिका निभाता है?\",\"english\":\"What part does the youngest priest play at dusk and at dawn?\",\"sanskrit_terms\":[],\"commentators\":[],\"word_asked\":null,\"clarify_question\":null,\"clarify_options\":[]}"
     }
   ],
   "stop_reason": "end_turn",
-  "text": "{\"route\":\"specific\",\"user_language\":\"en\",\"standalone_question\":\"What part does the youngest priest play at dusk and at dawn?\",\"devanagari\":\"सबसे छोटा पुजारी संध्या और प्रातः काल में क्या भूमिका निभाता है?\",\"english\":\"What part does the youngest priest play at dusk and at dawn?\",\"sanskrit_terms\":[],\"commentators\":[],\"word_asked\":null,\"clarify_question\":null,\"clarify_options\":[]}",
+  "text": "{\"route\":\"specific\",\"user_language\":\"en\",\"standalone_question\":\"What part does the youngest priest play at dusk and at dawn?\",\"devanagari\":\"सबसे छोटा पुरोहित सायंकाल और प्रातःकाल में क्या भूमिका निभाता है?\",\"english\":\"What part does the youngest priest play at dusk and at dawn?\",\"sanskrit_terms\":[],\"commentators\":[],\"word_asked\":null,\"clarify_question\":null,\"clarify_options\":[]}",
   "thinking_tokens": 0
 }

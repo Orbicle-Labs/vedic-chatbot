@@ -3,7 +3,7 @@
     "qid": "g01",
     "decision": "partial",
     "route": "specific",
-    "sentences": 1,
+    "sentences": 2,
     "references": [
       "rig/90/1/1|w-fire"
     ],
@@ -11,12 +11,9 @@
     "inexact_quotes": 0,
     "error": null,
     "support": {
-      "supported": 1,
-      "not_checked": 1
+      "supported": 2
     },
-    "dropped": {
-      "source": 1
-    },
+    "dropped": {},
     "not_checked": 0
   },
   {
@@ -40,7 +37,7 @@
     "qid": "g03",
     "decision": "answered",
     "route": "specific",
-    "sentences": 2,
+    "sentences": 1,
     "references": [
       "rig/90/1/2|w-fire"
     ],
@@ -48,7 +45,7 @@
     "inexact_quotes": 0,
     "error": null,
     "support": {
-      "supported": 2
+      "supported": 1
     },
     "dropped": {},
     "not_checked": 0
@@ -82,7 +79,8 @@
     "inexact_quotes": 0,
     "error": null,
     "support": {
-      "supported": 2
+      "supported": 1,
+      "partly": 1
     },
     "dropped": {
       "attribution": 1
@@ -108,14 +106,18 @@
   },
   {
     "qid": "g07",
-    "decision": "clarify",
-    "route": "clarify",
-    "sentences": 0,
-    "references": [],
+    "decision": "answered",
+    "route": "specific",
+    "sentences": 2,
+    "references": [
+      "rig/90/2/2|w-dawn"
+    ],
     "wrong_references": 0,
     "inexact_quotes": 0,
     "error": null,
-    "support": {},
+    "support": {
+      "supported": 2
+    },
     "dropped": {},
     "not_checked": 0
   },
@@ -123,7 +125,7 @@
     "qid": "g08",
     "decision": "answered",
     "route": "specific",
-    "sentences": 1,
+    "sentences": 2,
     "references": [
       "rig/90/2/3|w-dawn"
     ],
@@ -131,31 +133,27 @@
     "inexact_quotes": 0,
     "error": null,
     "support": {
-      "supported": 1
+      "supported": 2
     },
     "dropped": {},
     "not_checked": 0
   },
   {
     "qid": "g09",
-    "decision": "partial",
+    "decision": "answered",
     "route": "specific",
-    "sentences": 1,
+    "sentences": 2,
     "references": [
-      "rig/90/3/1|w-river"
+      "rig/90/3/1|w-river",
+      "rig/90/2/1|w-dawn"
     ],
     "wrong_references": 0,
     "inexact_quotes": 0,
     "error": null,
     "support": {
-      "supported": 1,
-      "partly": 1,
-      "not_checked": 1
+      "supported": 2
     },
-    "dropped": {
-      "support": 1,
-      "source": 1
-    },
+    "dropped": {},
     "not_checked": 0
   },
   {
@@ -175,7 +173,7 @@
     "qid": "g11",
     "decision": "answered",
     "route": "specific",
-    "sentences": 2,
+    "sentences": 1,
     "references": [
       "rig/90/3/2|w-river"
     ],
@@ -183,7 +181,7 @@
     "inexact_quotes": 0,
     "error": null,
     "support": {
-      "supported": 2
+      "supported": 1
     },
     "dropped": {},
     "not_checked": 0
@@ -217,12 +215,9 @@
     "inexact_quotes": 0,
     "error": null,
     "support": {
-      "supported": 2,
-      "not_checked": 2
+      "supported": 2
     },
-    "dropped": {
-      "source": 2
-    },
+    "dropped": {},
     "not_checked": 0
   },
   {
@@ -258,8 +253,8 @@
   },
   {
     "qid": "g16",
-    "decision": "declined",
-    "route": "specific",
+    "decision": "clarify",
+    "route": "clarify",
     "sentences": 0,
     "references": [],
     "wrong_references": 0,
@@ -325,7 +320,7 @@
     "qid": "g24",
     "decision": "partial",
     "route": "reference",
-    "sentences": 1,
+    "sentences": 2,
     "references": [
       "rig/90/1/1|w-fire"
     ],
@@ -333,13 +328,9 @@
     "inexact_quotes": 0,
     "error": null,
     "support": {
-      "not_checked": 2,
       "supported": 2
     },
-    "dropped": {
-      "source": 2,
-      "attribution": 1
-    },
+    "dropped": {},
     "not_checked": 0,
     "mantra_line": [
       "rig/90/1/1"
@@ -347,9 +338,9 @@
   },
   {
     "qid": "g21",
-    "decision": "answered",
+    "decision": "partial",
     "route": "theme",
-    "sentences": 8,
+    "sentences": 5,
     "references": [
       "rig/90/2/1|w-dawn",
       "rig/90/2/3|w-dawn"
@@ -358,9 +349,14 @@
     "inexact_quotes": 0,
     "error": null,
     "support": {
-      "supported": 8
+      "supported": 5,
+      "partly": 3,
+      "not_checked": 1
     },
-    "dropped": {},
+    "dropped": {
+      "support": 3,
+      "source": 1
+    },
     "not_checked": 0,
     "deep": {
       "parts": 3,
@@ -370,7 +366,7 @@
         "rig/90/2/3"
       ],
       "gap_round": false,
-      "gap_reported": false,
+      "gap_reported": true,
       "deep_check": "opus",
       "understood_route": "theme",
       "button": null
@@ -378,9 +374,9 @@
   },
   {
     "qid": "g23",
-    "decision": "answered",
+    "decision": "partial",
     "route": "theme",
-    "sentences": 8,
+    "sentences": 5,
     "references": [
       "rig/90/2/1|w-dawn",
       "rig/90/2/3|w-dawn"
@@ -389,9 +385,14 @@
     "inexact_quotes": 0,
     "error": null,
     "support": {
-      "supported": 8
+      "supported": 5,
+      "partly": 3,
+      "not_checked": 1
     },
-    "dropped": {},
+    "dropped": {
+      "support": 3,
+      "source": 1
+    },
     "not_checked": 0,
     "deep": {
       "parts": 3,
@@ -401,7 +402,7 @@
         "rig/90/2/3"
       ],
       "gap_round": false,
-      "gap_reported": false,
+      "gap_reported": true,
       "deep_check": "opus",
       "understood_route": "theme",
       "button": null
