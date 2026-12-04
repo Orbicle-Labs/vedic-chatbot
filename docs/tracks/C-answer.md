@@ -20,7 +20,7 @@
 
 **Rules that are yours to protect:** a model never writes a reference, a quote is shown only after an exact match, and the decision to decline is made by code.
 
-**In the shared folder:** only session D runs the API on port 8000. Test your pipeline by calling it as a function. Both tabs draw on one daily spend cap. D's files sit in this same folder. Read them when you need to, and never change them.
+**In the shared folder:** only session D runs the API on port 8010 (the lead's word of 4 Dec; 8000 is held by another project). Test your pipeline by calling it as a function. Both tabs draw on one daily spend cap. D's files sit in this same folder. Read them when you need to, and never change them.
 
 Tick a task's box when its "done when" line is true, and save the track file with the task's last commit.
 
