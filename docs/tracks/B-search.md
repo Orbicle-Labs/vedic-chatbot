@@ -397,6 +397,25 @@ named A.
   - B's own `poe check` stopped at the type step on A's unsaved edit in the working tree. CI on the committed head was green.
   - **B's slip:** 90da942 was pushed after the PR opened. B re-read the head at merge time, so it landed without a cross-check. B cross-checked it after the merge and found it OK (#310), and corrected #311.
   - From now on B merges with exactly the head it cross-checked, and a later push waits for the next landing.
+- **4 Dec: the lead's stop (#312) was held and then lifted at 15:23 IST.** B landed nothing while it stood.
+- **4 Dec: landing #313 merged** as bfae874, notice #314.
+  - It carried A's stricter seer and deity confirmations (d6adf60, #283 point 1), which made deity 279 into 197. It also carried A's and B's track files.
+  - The merge broke D's call of `detail_corrections` in `vedic.evals.exact`. That call was on the `answer` branch, so this laptop could not see it. D fixed it on the Answer laptop, and nothing was needed from the Data laptop.
+- **4 Dec: landing #315 merged** as 25a145f, notice #316.
+  - It carried A's D-70 on the anthology rows (e3452fe): 97 records in searched works get passages for the first time, and no ID moves.
+  - It also carried B1.6 done (77095b7).
+  - The Answer laptop builds, rebuilds the keyword indexes, embeds the new passages, loads and runs a preflight.
+  - It was a hand-off: D's baseline waited for it.
+- **4 Dec: the lead's answers on #283** (16:00 IST). B answered points 2 to 4 on #283:
+  - the keys are set on this laptop, and no task of B waits for one;
+  - E2 is measured on the sets with thinking only, in the product store, and B's test needs no change;
+  - B's baseline (B1.6) is done, and the mini baseline after #316 is D's paid answer baseline.
+  - B's comment first went up with the text of 3 December, because the Write of its body failed and the post in the same batch still ran. B corrected it in place, by the comment's ID. From now on B posts a body only after its Write has succeeded, and gives each body file a fresh name.
+- **4 Dec: landing #317 merged** as 882076d, notice #318. A hand-off: the lead's yes on #283 changes live lists.
+  - It carried A's ed094db: the 80 deities of atharva/18/4 come back through `READ_BY_A_PERSON`, so deity 197 becomes 277.
+  - It also carried A's c74bc53, the recut for #105, which reads every place.
+  - B cross-checked both and found them OK. The merge used exactly the reviewed head, 793ffb0.
+  - The corrections are computed from the stored rows when the list index is built. So the Answer laptop only syncs and restarts the API, with no library build.
 
 #### Needs the lead
 
