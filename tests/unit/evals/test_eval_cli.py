@@ -982,6 +982,27 @@ def test_routes_runs_the_understand_step_alone_and_compares_with_a_run(
         "routes", "--set", str(set_file), "--understand-prompt", "99", "--max-usd", "0"
     )
     assert code == 2 and "v99.md" in out
+    # #222, C's 57d0bcc: the request check beside understand, one more call a question
+    from vedic.answer import request_check as c_check
+
+    checked_texts: list[str] = []
+
+    async def fake_check(question: str, earlier: object = ()) -> object:
+        checked_texts.append(question)
+        return c_check.Checked(asks_harm=True)
+
+    monkeypatch.setattr(c_check, "check_request", fake_check)
+    asked.clear()
+    code, out = invoke(
+        "routes", "--set", str(set_file), "--request-check", "--run-id", "rc", "--max-usd", "0"
+    )
+    assert code == 0, out
+    assert checked_texts == asked and len(asked) == 3  # beside understand, on the same text
+    body = json.loads((tmp_path / "runs" / "rc" / "routes.json").read_text(encoding="utf-8"))
+    assert body["request_check"] == f"request_check/v{c_check.PROMPT[1]}"
+    assert body["asks_harm"] == sorted(row["qid"] for row in body["rows"])
+    assert all(row["route_after"] == "theme" for row in body["rows"])  # apply keeps theme
+    assert "after the check" in out
 
 
 def test_the_gate_records_new_cases_alone_at_their_own_estimate(
