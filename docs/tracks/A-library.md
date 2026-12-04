@@ -44,10 +44,10 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 - [x] **A2.0 Lists by code (D-54, #55).** `mantras_listed(kind, text, scope)` in `vedic.db.lib_read`: the mantras of a deity, a seer or a metre, with the name found in the question across spellings and scripts, and the mantras where a word occurs by its exact pada form. Shape agreed with C on #57 and with B. *Done when:* it is on `main` and session C has been told on a `to-c` issue.
 - [x] **A2.1 Pada word index.** *Done when:* every mantra's words are in `pada_words` with a search key.
 - [x] **A2.2 Word-meaning dictionary.** One parser profile per work, starting with the five largest. *Done when:* for each accepted profile, a human has checked 300 sampled entries and at least 95% are right. Works that cannot be parsed reliably are listed and skipped. Session X takes the profiles after the first five, as task X5.1.
-- [ ] PARKED #109 **A2.3 Topic list version 1.** Opus drafts 300 to 500 topics in two or three levels from the subject lines. Export a sheet for the scholars and import their edits. *Done when:* the list is versioned in `config/taxonomy`.
+- [x] **A2.3 Topic list version 1.** Opus drafts 300 to 500 topics in two or three levels from the subject lines. Export a sheet for the scholars and import their edits. *Done when:* the list is versioned in `config/taxonomy`.
 - [ ] PARKED #139 **A2.4 Study cards.** The command `vedic gen cards`. Pilot on 500 mantras, the lead reads 20, then all 20,380. *Done when:* every teaching point's quote is found word for word in the passage it names, and every topic is in the list.
-- [ ] PARKED #109 **A2.5 Topic tags.** *Done when:* `mantra_topics` is filled from cards and subject lines, with evidence passages.
-- [ ] PARKED #109 **A2.6 Graph queries.** `commentaries_for`, `twin_passages`, `same_text_mantras`, `series_for`, `mantras_for_topics`, `coverage`. *Done when:* B and C use them with no SQL of their own.
+- [ ] PARKED #139 **A2.5 Topic tags.** *Done when:* `mantra_topics` is filled from cards and subject lines, with evidence passages.
+- [x] **A2.6 Graph queries.** `commentaries_for`, `twin_passages`, `same_text_mantras`, `series_for`, `mantras_for_topics`, `coverage`. *Done when:* B and C use them with no SQL of their own.
 - [x] **A2.7 Translation sample for test E7.** Hindi and English search-only copies of the mini library's passages.
 - [x] **A2.8 Fresh export**, if the data owner sends one. Falls away: the society sends none, and the prototype is built with the data we have (D-70, #283 point 2; #112 closed).
 
@@ -496,6 +496,15 @@ named B.
   - 5241754, `vedic.knowledge.topic_review`: the sheet in the format of the lead tab's comment 7420815940 becomes version 1. IDs never change. A removed topic is gone or folded into the one it duplicates; an UNSURE row stays as the draft had it until it is settled.
   - 723e7b8, `vedic lib topics-import`, free: it checks the sheet, A's settled UNSURE rows and A's added themes, prints IDs and counts, and writes `config/taxonomy/v1.yaml` only with `--write`. The file names the list it is `based_on` and the `removed` IDs, so `mantras_for_topics` on v1 reads the 1,012 v1-draft cards through the review, as A wrote on #357. No card is written again.
   - The default list of `mantras_for_topics` stays v1-draft until v1.yaml lands.
+- **Phase 4 (5 Dec): A2.3 done, 899ddc8.** The lead's copy reached this laptop (#109, comment 7421901016) and matches its counts: 392 rows, 377 yes, 15 no, 157 new Hindi labels.
+  - `config/taxonomy/v1.yaml` has 392 topics, 19 main, 234 middle and 139 fine: the 377 kept and 15 added themes, t393 to t407. 15 were removed, 2 of them folded (t183 into t180, t225 into t257), and 33 moved.
+  - The 61 free comments were read: none is an instruction the import missed.
+  - The commit check met two new Hindi labels, t015 and t388. Each is now four words with a hyphened pair, through A's `v1-reworded.csv`, which the import applies last.
+  - The 4 UNSURE rows stay as the draft had them, for the lead (below). 15 of the 18 missing themes hold by the subject lines (below).
+  - Answered on #109, with the counts per theme.
+- **Phase 4 (5 Dec): A2.6 done, f62010f.** `mantras_for_topics` asks on v1 by default and reads the 1,012 v1-draft cards through `v1.yaml`'s removed map, so B3.1's finder moves with it.
+  - B and C read the library only through A's functions: C's services import only the `Engine` type.
+  - A2.5 stays parked, now on #139: the whole library's tags come from its cards.
 - **Phase 4 (5 Dec): the local library rebuilt.** The full build ran again on this laptop:
   - fingerprint bff5ef10f579af5a9f9e and 379,156 passages, as version 1; a second run changed nothing;
   - `kb.word_meanings` 846,845 entries, every profile as the lead tab's table (#341).
@@ -538,6 +547,8 @@ named B.
   - The three cells inside the block follow the block's rule.
 - #105 (4 Dec), the hyphen after a bracket in `paren_equals` (harisharan-rig row 269): no rule. L counted under 0.1 % of harisharan-rig and about 0.5 % of harisharan-sama, as a lower bound, and agreed it is not worth a rule now.
 - #105 (4 Dec), row 230's guard (dayalmuni-rig-gu): left out. L read 20 of the 505 groups it would cut (10:53 UTC): 19 are right as one group, and only row 230 itself is that kind. L puts the kind at about 25 of 5,950 comma groups.
+- #109 (5 Dec), the missing themes: a theme holds when the subject lines of at least 10 mantras, in at least 3 works of the searched works, name it by its key words (Devanagari word starts, and English for the English works). 15 of 18 hold and are t393 to t407 in MISSING.md's order. Rows 2, 14 and 15 do not (3, 8 and 7 mantras) and are listed for the lead on #109.
+- #109 (5 Dec), the commit check: t015 and t388 are reworded to four words with a hyphened pair, the Roman label with it, the English label as the reviewer had it.
 - U+1CE1 (4 Dec, B on 387194b): C2 kept this spacing mark in the mantra key. Since D-72 writes it in the accented columns, the key drops it like the other accents. The plain text holds none, so no group changes.
 
 ### Needs the lead
@@ -547,4 +558,9 @@ named B.
 - #105: a second model marks 300 entries per dictionary profile (A2.2, D-70 point 2, the lead's #283 point 3). Session X builds the pack; the lead runs it.
   - Done: the lead tab accepted the twelve profiles as cut on `main` at f4f11f3 (comment 7412318800), and A2.2 is ticked. Nothing waits here.
 - #104: the two points stay as they are, written down as known (D-70 point 1). Section 8 of `docs/DATA_SCOPE.md` has the answers (f7fa59e); #79 and #104 are closed.
+- #109, the 4 UNSURE rows of the topic review. Each asks what a word means in the passages, which is not ours to decide, so each stays as the draft had it. All four are kept; only the labels differ. Counts from the subject lines are on #109:
+  - t095, the group or the sun;
+  - t204, the draft's word or the reviewer's;
+  - t288 and t289, whether the two names are one healing substance.
+  - Also on #109: whether rows 2, 14 and 15 of MISSING.md come in anyway, as t408 onward.
 - The local Postgres restarted itself once during an ingest (12:43 UTC). B saw 0.1 GB of 7.7 GB memory free right after; memory pressure on this laptop is the likely cause. A full ingest and passage build fit, but nothing else heavy should run beside them.
