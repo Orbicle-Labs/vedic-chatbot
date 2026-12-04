@@ -993,6 +993,11 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - Baseline: the check touches 60 of 360, da2e337's 59 plus q1037, and only q1037 was judged.
   - Writer pair: arm A q2010 and q3022, arm B q2010.
   - All 4 go from wrong to fully right; none is declined or emptied. Folders `replays/c42-gap2-*`. C's verdict (4e73dd5): the line passes, so the new words stay.
+- 4 Dec, **C4.2 gap 2b replayed** (C's NEED; the check of fc62cc9, which adds Roman "us/is bhashya" and "wah/vah/woh/wo" a little later), on 13d6cc7 with `--only`, about $0.05 real. 4 answers judged, none emptied. Folders `replays/c42-gap2b-*`.
+  - Baseline: the check touches 63 of 360. q3042 and q3072 go from wrong to fully right; q3089 stays partly right. Wrong 53 to 51.
+  - Writer pair, arm A: q3024 goes from wrong to fully right, with its answer now partial. Wrong 6 to 5. Arm B needs no run: its only touched answer, q2010, was judged in gap 2.
+  - Read against C's line: 3 of 3 wrong no longer wrong, q3089 neither wrong nor declined wrong. C's verdict (d1e317f): the line passes, so the words stay.
+  - Cross-check of 9a59468 and fc62cc9 for landing 67: the rules and the tests read sound, and `test_checks.py` passes on the head. Three comments dated "5 Dec" were corrected to 4 Dec in d1e317f.
 - 4 Dec, **D4.3 begun: RUNBOOK section 9** (708df3f, after a HEADS-UP). Today's measuring commands and switches, the two-step switch of a prompt with the gate's pin, and the real costs read from the call log: the writer pair about $1.25 a run and $0.47 a judge; the gate recording $0.08; check-v0 $0.04 to $0.08 a run.
 - 4 Dec, **G2's "no wrong reference", so far** (Brain's ask, free): 11 runs of 4 December, 824 answers, 0 wrong references, 0 inexact quotes and 0 errors. 7 of the runs have da2e337, and one writes with v6. The gate replays all 24 cases with every citation from the pool. The full run on today's code adds regression360 whole; the red team's last runs were on 1 December.
 - 4 Dec, **D4.1's frame** (Brain's ask, free): `vedic-local/reports/d/results/d41-frame-20261204.md`, outside Git. It holds:
