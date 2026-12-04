@@ -4,17 +4,22 @@ the scope. Invented rows only."""
 from __future__ import annotations
 
 import json
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 from pydantic import ValidationError
 
-from vedic.knowledge import cards_run
+from vedic.knowledge import cards_run, for_search
 from vedic.knowledge.for_search import (
     FIRST_TOPICS,
     CardForSearch,
+    TopicTag,
     cards_for_search,
+    mantras_for_topics,
     sets_for_search,
 )
 
@@ -106,13 +111,20 @@ def topic_lists(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     lists = {
         FIRST_TOPICS: [("t001", "Water", "जल"), ("t002", "Forest", "वन")],
         "v-next": [("t001", "Rivers", "नदियाँ")],
+        "v-base": [("t001", "Water", "जल"), ("t002", "Rain", "वर्षा"), ("t003", "Sky", "आकाश")],
+        # reviewed from v-base: t002 folded into t001, t003 removed, t004 added
+        "v-reviewed": [("t001", "Water", "जल"), ("t004", "Hills", "पहाड़")],
     }
+    bases = {"v-reviewed": cards_run.ListBasis("v-base", {"t002": "t001", "t003": None})}
 
     def load(version: str) -> list[tuple[str, str, str]]:
         asked.append(version)
         return lists[version]
 
     monkeypatch.setattr(cards_run, "load_topics", load)
+    monkeypatch.setattr(
+        cards_run, "list_basis", lambda version: bases.get(version, cards_run.ListBasis(None, {}))
+    )
     return asked
 
 
@@ -154,9 +166,156 @@ def test_cards_give_the_newest_card_with_exact_points_and_named_topics(
     assert isinstance(new, CardForSearch)
 
 
+def _tagged(tmp_path: Path, cards: list[dict[str, Any]]) -> None:
+    write_lines(tmp_path / "cards.jsonl", cards)
+    write_lines(
+        tmp_path / "done.jsonl",
+        [{"key": c["card_id"], "mantra_id": c["mantra_id"], "job_id": "j1"} for c in cards],
+    )
+
+
+TAG_PASSAGES = {**PASSAGES, "e" * 20: "rig/1/1/10", "f" * 20: "sama/1"}
+WORKS = {P1: "RiverNotesHindi", P3: "HillSongsHindi", "e" * 20: "RiverNotesHindi"}
+
+
+def test_a_topic_gives_the_mantras_whose_card_names_it_the_strongest_first(
+    tmp_path: Path, topic_lists: list[str]
+) -> None:
+    exact = {"point_hi": "जल", "point_en": "Water", "quote": "नदी", "quote_ok": True}
+    _tagged(
+        tmp_path,
+        [
+            a_card("c1", "rig/1/1/1", topics=["t002", "t001"], topics_unknown=[]),
+            a_card("c2", "rig/1/1/2", topics=["t001"], topics_unknown=[]),
+            a_card(
+                "c3", "rig/1/1/10", topics=["t001"], topics_unknown=[],
+                points=[{**exact, "passage_id": "e" * 20}, {**exact, "passage_id": "e" * 20}],
+            ),
+            a_card("c4", "sama/1", topics=["t001"], topics_unknown=[], points=[]),
+        ],
+    )  # fmt: skip
+    found = mantras_for_topics(
+        ["t001", "t002", "t404"],
+        "mini",
+        topics_version=FIRST_TOPICS,
+        root=tmp_path,
+        passages=TAG_PASSAGES,
+        works=WORKS,
+    )
+    # rank 1 first; at one rank, more evidence first, then Veda and reference order
+    assert [(t.mantra_id, t.rank, t.evidence, t.evidence_works) for t in found["t001"]] == [
+        ("rig/1/1/2", 1, (P3,), ("HillSongsHindi",)),
+        ("rig/1/1/10", 1, ("e" * 20,), ("RiverNotesHindi",)),
+        ("sama/1", 1, (), ()),
+        ("rig/1/1/1", 2, (P1,), ("RiverNotesHindi",)),
+    ]
+    assert [(t.mantra_id, t.rank, t.card_id) for t in found["t002"]] == [("rig/1/1/1", 1, "c1")]
+    assert found["t404"] == []  # a topic no card names
+    assert all(isinstance(t, TopicTag) and t.topics_version == FIRST_TOPICS for t in found["t001"])
+
+
+def test_no_topic_ids_give_every_topic_of_the_list(tmp_path: Path, topic_lists: list[str]) -> None:
+    _tagged(tmp_path, [a_card("c2", "rig/1/1/2", topics=["t002"], topics_unknown=[])])
+    found = mantras_for_topics(
+        None, "mini", topics_version=FIRST_TOPICS, root=tmp_path, passages=PASSAGES, works=WORKS
+    )
+    assert list(found) == ["t001", "t002"]  # the draft list's topics, in its order
+    assert found["t001"] == [] and [t.mantra_id for t in found["t002"]] == ["rig/1/1/2"]
+
+
+def test_only_cards_written_on_the_asked_topic_list_tag_a_mantra(
+    tmp_path: Path, topic_lists: list[str]
+) -> None:
+    _tagged(
+        tmp_path,
+        [
+            a_card("c1", "rig/1/1/1", topics_version="v-next"),
+            a_card("c2", "rig/1/1/2", topics=["t001"], topics_unknown=[]),
+        ],
+    )
+    on_draft = mantras_for_topics(
+        ["t001"], "mini", topics_version=FIRST_TOPICS, root=tmp_path, passages=PASSAGES, works=WORKS
+    )
+    assert [t.mantra_id for t in on_draft["t001"]] == ["rig/1/1/2"]
+    on_next = mantras_for_topics(
+        ["t001"], "mini", topics_version="v-next", root=tmp_path, passages=PASSAGES, works=WORKS
+    )
+    assert [(t.mantra_id, t.topics_version) for t in on_next["t001"]] == [("rig/1/1/1", "v-next")]
+
+
+def test_a_reviewed_list_reads_the_cards_of_its_draft_through_the_review(
+    tmp_path: Path, topic_lists: list[str]
+) -> None:
+    _tagged(
+        tmp_path,
+        [
+            # on the draft: t003 removed, t002 folded into t001, so t001 alone, at rank 1
+            a_card("c1", "rig/1/1/1", topics=["t003", "t002", "t001"], topics_version="v-base"),
+            a_card("c2", "rig/1/1/2", topics=["t002"], topics_version="v-base"),
+            a_card("c3", "rig/1/1/10", topics=["t004", "t001"], topics_version="v-reviewed"),
+            a_card("c4", "sama/1", topics=["t001"], topics_unknown=[]),  # another list's
+        ],
+    )
+    found = mantras_for_topics(
+        None, "mini", topics_version="v-reviewed", root=tmp_path, passages=TAG_PASSAGES, works=WORKS
+    )
+    assert list(found) == ["t001", "t004"]
+    assert [(t.mantra_id, t.rank, t.card_id) for t in found["t001"]] == [
+        ("rig/1/1/1", 1, "c1"),
+        ("rig/1/1/2", 1, "c2"),
+        ("rig/1/1/10", 2, "c3"),
+    ]
+    assert [(t.mantra_id, t.rank) for t in found["t004"]] == [("rig/1/1/10", 1)]
+    assert {t.topics_version for tags in found.values() for t in tags} == {"v-reviewed"}
+    on_base = mantras_for_topics(
+        ["t003"], "mini", topics_version="v-base", root=tmp_path, passages=TAG_PASSAGES, works=WORKS
+    )
+    assert [(t.mantra_id, t.rank) for t in on_base["t003"]] == [("rig/1/1/1", 1)]
+
+
+def test_cards_name_the_topic_list_they_were_written_on(
+    tmp_path: Path, topic_lists: list[str]
+) -> None:
+    _tagged(
+        tmp_path, [a_card("c1", "rig/1/1/1"), a_card("c2", "rig/1/1/2", topics_version="v-next")]
+    )
+    found = {c.mantra_id: c for c in cards_for_search("mini", root=tmp_path, passages=PASSAGES)}
+    assert found["rig/1/1/1"].topics_version == FIRST_TOPICS  # stored before a card named it
+    assert found["rig/1/1/2"].topics_version == "v-next"
+
+
 def test_a_missing_file_fails_loudly(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError, match=r"done\.jsonl"):
         list(sets_for_search("mini", root=tmp_path, passages=PASSAGES))
     write_lines(tmp_path / "done.jsonl", [])
     with pytest.raises(FileNotFoundError, match=r"cards\.jsonl"):
         list(cards_for_search("mini", root=tmp_path, passages=PASSAGES))
+
+
+class _Engine:
+    """Answers each query with the works of the passage IDs it binds, and keeps each list."""
+
+    def __init__(self, works: dict[str, str]) -> None:
+        self.works = works
+        self.bound: list[list[str]] = []
+
+    @contextmanager
+    def connect(self) -> Iterator[_Engine]:
+        yield self
+
+    def execute(self, stmt: Any) -> list[SimpleNamespace]:
+        (ids,) = stmt.compile().params.values()
+        self.bound.append(list(ids))
+        return [
+            SimpleNamespace(passage_id=p, work_id=self.works[p]) for p in ids if p in self.works
+        ]
+
+
+def test_the_works_of_many_passages_are_read_in_chunks(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(for_search, "WORKS_CHUNK", 2)
+    passages = {f"{n:020d}" for n in range(5)}
+    engine = _Engine({p: f"Work{p[-1]}" for p in passages if p != "0" * 20})
+    found = for_search._works_of(passages, engine)  # type: ignore[arg-type]
+    assert [len(chunk) for chunk in engine.bound] == [2, 2, 1]
+    assert sorted(found) == sorted(passages - {"0" * 20}) and found["0" * 19 + "3"] == "Work3"
+    assert for_search._works_of(set(), engine) == {} and len(engine.bound) == 3  # type: ignore[arg-type]

@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 from collections.abc import Iterable, Sequence
 from pathlib import Path
+from typing import NamedTuple
 
 import yaml
 from sqlalchemy import Connection, select
@@ -85,3 +86,19 @@ def load_topics(version: str) -> list[tuple[str, str, str]]:
         raise FileNotFoundError(f"no topic list {path.name} in config/taxonomy yet (task A2.3)")
     body = yaml.safe_load(path.read_text(encoding="utf-8"))
     return [(t["id"], t["label_en"], t["label_hi"]) for t in body["topics"]]
+
+
+class ListBasis(NamedTuple):
+    """The list a reviewed list was made from, and what became of that list's removed IDs."""
+
+    based_on: str | None  # None for a list made by the model
+    removed: dict[str, str | None]  # a removed ID: the kept topic it was folded into, or None
+
+
+def list_basis(version: str) -> ListBasis:
+    """Which list a version of config/taxonomy was `based_on`, with its `removed` IDs."""
+    path = TAXONOMY_DIR / f"{version}.yaml"
+    if not path.is_file():
+        raise FileNotFoundError(f"no topic list {path.name} in config/taxonomy yet (task A2.3)")
+    body = yaml.safe_load(path.read_text(encoding="utf-8"))
+    return ListBasis(body.get("based_on"), dict(body.get("removed") or {}))

@@ -55,10 +55,10 @@ The baseline row matches E2's chosen setting exactly (tune 0.948, confirm 0.920)
 
 **What it says.**
 - On top of the sets, the cards gain little. The chosen setting adds **0.011** on the confirming half: 2 questions won and none lost.
-- No setting reaches the rule. The best confirming score of any setting is +0.021.
+- None of the settings listed reaches the rule. The report lists the five settings that are best on the tuning half, and the best confirming gain among them is +0.021. The rule judges only the setting chosen on the tuning half, so the settings that are not listed do not change the decision.
 - The sets already took the Hindi gain that the cards showed alone: Hindi stays at 0.886 at the chosen setting. What is left is mostly English.
 
-**Decision, again: dropped.** `dense_card` and `kw_card` stay disabled. This time the drop is clear, not close: +0.011 against 0.03, and +0.021 at best.
+**Decision, again: dropped.** `dense_card` and `kw_card` stay disabled. This time the drop is clear, not close: +0.011 against 0.03, and +0.021 at best of the five settings listed.
 
 **For the full library's cards (#139, the lead's spend, about $245):** on the mini library, the cards do not pay their way once the sets are on. A full-library cards run is worth it only if the full library's own measure says otherwise.
 

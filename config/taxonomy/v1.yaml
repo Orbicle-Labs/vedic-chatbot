@@ -1,0 +1,1980 @@
+version: v1
+source: 'review of v1-draft: topics_reviewed.csv, v1-added.csv, v1-reworded.csv 3db25807f04de729e90c'
+based_on: v1-draft
+removed:
+  t016: null
+  t033: null
+  t122: null
+  t159: null
+  t183: t180
+  t211: null
+  t225: t257
+  t231: null
+  t251: null
+  t317: null
+  t323: null
+  t374: null
+  t380: null
+  t382: null
+  t383: null
+topics:
+- id: t001
+  parent: null
+  label_hi: परमेश्वर की अवधारणा
+  label_en: Conceptions of the Supreme God
+  label_roman: parameshwar ki avdharna
+- id: t002
+  parent: t001
+  label_hi: परमेश्वर के गुण
+  label_en: Attributes of God
+  label_roman: parameshwar ke gun
+- id: t003
+  parent: t001
+  label_hi: परमेश्वर का स्वरूप
+  label_en: Nature of God
+  label_roman: parameshwar ka swaroop
+- id: t004
+  parent: t002
+  label_hi: परमेश्वर की सर्वव्यापकता
+  label_en: Omnipresence of God
+  label_roman: parameshwar ki sarvavyapakta
+- id: t005
+  parent: t001
+  label_hi: अन्तर्यामी परमात्मा
+  label_en: God as Inner Controller
+  label_roman: antaryami paramatma
+- id: t006
+  parent: t001
+  label_hi: जगत्स्रष्टा परमेश्वर
+  label_en: God as Creator of the World
+  label_roman: jagatsrashta parameshwar
+- id: t007
+  parent: t001
+  label_hi: जगदाधार परमेश्वर
+  label_en: God as Support of the World
+  label_roman: jagadadhar parameshwar
+- id: t008
+  parent: t001
+  label_hi: सर्वस्वामी परमेश्वर
+  label_en: God as Lord of All
+  label_roman: sarvaswami parameshwar
+- id: t009
+  parent: t003
+  label_hi: एक अद्वितीय परमेश्वर
+  label_en: The One God without a Second
+  label_roman: ek advitiya parameshwar
+- id: t010
+  parent: t001
+  label_hi: परमेश्वर की महिमा और शक्ति
+  label_en: Glory and Power of God
+  label_roman: parameshwar ki mahima aur shakti
+- id: t011
+  parent: t001
+  label_hi: रक्षक परमेश्वर
+  label_en: God as Protector
+  label_roman: rakshak parameshwar
+- id: t012
+  parent: t001
+  label_hi: पिता के रूप में परमेश्वर
+  label_en: God as Father
+  label_roman: pita ke roop mein parameshwar
+- id: t013
+  parent: t001
+  label_hi: प्रभु की कृपा
+  label_en: Divine Grace
+  label_roman: prabhu ki kripa
+- id: t014
+  parent: t001
+  label_hi: परमेश्वर का न्याय-शासन
+  label_en: God's Just Governance
+  label_roman: parameshwar ka nyay shasan
+- id: t015
+  parent: t168
+  label_hi: राजा-परमेश्वर की तुलना
+  label_en: Comparisons between king and God
+  label_roman: raja-parameshwar ki tulna
+- id: t017
+  parent: t001
+  label_hi: परमेश्वर के लिए अग्नि नाम
+  label_en: Agni as a name for God
+  label_roman: parameshwar ke liye agni naam
+- id: t018
+  parent: t001
+  label_hi: परमेश्वर के लिए इन्द्र नाम
+  label_en: Indra as a name for God
+  label_roman: parameshwar ke liye indra naam
+- id: t019
+  parent: t001
+  label_hi: सोम के रूप में परमात्मा
+  label_en: Soma as the Supreme Self
+  label_roman: som ke roop mein paramatma
+- id: t020
+  parent: t001
+  label_hi: सूर्यवत् परमेश्वर
+  label_en: God Likened to the Sun
+  label_roman: suryavat parameshwar
+- id: t021
+  parent: t001
+  label_hi: मन्यु के रूप में परमेश्वर
+  label_en: God in the form of Manyu
+  label_roman: manyu ke roop mein parameshwar
+- id: t022
+  parent: t001
+  label_hi: दानशील प्रभु
+  label_en: Divine generosity
+  label_roman: daansheel prabhu
+- id: t023
+  parent: null
+  label_hi: ब्रह्मविद्या और आत्मा
+  label_en: Knowledge of Brahman and the self
+  label_roman: brahmavidya aur atma
+- id: t024
+  parent: t023
+  label_hi: ब्रह्मविद्या की साधना
+  label_en: Pursuit of knowledge of Brahman
+  label_roman: brahmavidya ki sadhana
+- id: t025
+  parent: t023
+  label_hi: ब्रह्म का स्वरूप
+  label_en: Nature of Brahman
+  label_roman: brahm ka swaroop
+- id: t026
+  parent: t024
+  label_hi: ब्रह्मज्ञान के फल
+  label_en: Fruits of knowing Brahman
+  label_roman: brahmagyan ke phal
+- id: t027
+  parent: t023
+  label_hi: ब्रह्म की प्राप्ति
+  label_en: Attaining Brahman
+  label_roman: brahm ki prapti
+- id: t028
+  parent: t023
+  label_hi: जीवात्मा और परमात्मा
+  label_en: Individual Soul and Supreme Self
+  label_roman: jivatma aur paramatma
+- id: t029
+  parent: t023
+  label_hi: जीव, ब्रह्म और प्रकृति
+  label_en: Individual soul, Brahman and Prakriti
+  label_roman: jiv brahm aur prakriti
+- id: t030
+  parent: t023
+  label_hi: आत्मज्ञान का स्वरूप
+  label_en: Nature of self-knowledge
+  label_roman: atmagyan ka swaroop
+- id: t031
+  parent: t023
+  label_hi: आत्मा की उन्नति
+  label_en: Elevation of the Soul
+  label_roman: atma ki unnati
+- id: t032
+  parent: t023
+  label_hi: आत्मा की शक्ति
+  label_en: Strength of the Soul
+  label_roman: atma ki shakti
+- id: t034
+  parent: t269
+  label_hi: मानव देह की रचना
+  label_en: Constitution of the Human Body
+  label_roman: manav deh ki rachna
+- id: t035
+  parent: t023
+  label_hi: मन और शिवसंकल्प
+  label_en: Mind and Auspicious Resolve
+  label_roman: man aur shivsankalp
+- id: t036
+  parent: t385
+  label_hi: जीव का पुनर्जन्म
+  label_en: Rebirth of the embodied self
+  label_roman: jiv ka punarjanm
+- id: t037
+  parent: t023
+  label_hi: योग साधना
+  label_en: Yoga Practice
+  label_roman: yog sadhana
+- id: t038
+  parent: t023
+  label_hi: तप की साधना
+  label_en: Practice of tapas
+  label_roman: tap ki sadhana
+- id: t039
+  parent: t023
+  label_hi: ब्रह्मानन्द रस
+  label_en: Bliss of Brahman
+  label_roman: brahmanand ras
+- id: t040
+  parent: t023
+  label_hi: आत्मा का मोक्ष
+  label_en: Liberation of the self
+  label_roman: atma ka moksh
+- id: t041
+  parent: t023
+  label_hi: अविद्या का नाश
+  label_en: Removal of Ignorance
+  label_roman: avidya ka naash
+- id: t042
+  parent: t023
+  label_hi: अन्धकार से आध्यात्मिक उत्थान
+  label_en: Spiritual ascent from darkness
+  label_roman: andhkar se adhyatmik utthan
+- id: t043
+  parent: t023
+  label_hi: ब्रह्मोद्य और दार्शनिक पहेलियाँ
+  label_en: Brahmodya and philosophical riddles
+  label_roman: brahmodya aur darshanik paheliyan
+- id: t044
+  parent: t023
+  label_hi: दिव्य दृष्टि और आध्यात्मिक प्रकाश
+  label_en: Divine Sight and Spiritual Light
+  label_roman: divya drishti aur adhyatmik prakash
+- id: t045
+  parent: null
+  label_hi: ब्रह्माण्डीय तत्त्व और शक्तियाँ
+  label_en: Cosmic Principles and Powers
+  label_roman: brahmandiya tattva aur shaktiyan
+- id: t046
+  parent: t045
+  label_hi: विश्व का आधार स्कम्भ
+  label_en: Skambha as cosmic support
+  label_roman: vishv ka aadhar skambh
+- id: t047
+  parent: t045
+  label_hi: ज्येष्ठ ब्रह्म
+  label_en: Jyeshtha Brahman
+  label_roman: jyeshth brahm
+- id: t048
+  parent: t045
+  label_hi: उच्छिष्ट ब्रह्म
+  label_en: Ucchishta Brahman
+  label_roman: uchchhisht brahm
+- id: t049
+  parent: t045
+  label_hi: विराट् का स्वरूप
+  label_en: Nature of Virat
+  label_roman: virat ka swaroop
+- id: t050
+  parent: t049
+  label_hi: विराट् गौ का दोहन
+  label_en: Milking of the Virat Cow
+  label_roman: virat gau ka dohan
+- id: t051
+  parent: t049
+  label_hi: विराट् के रूप
+  label_en: Forms of Virat
+  label_roman: virat ke roop
+- id: t052
+  parent: t049
+  label_hi: विराट् ब्रह्म
+  label_en: Virat Brahman
+  label_roman: virat brahm
+- id: t053
+  parent: t045
+  label_hi: वशा गौ
+  label_en: Vasha, the cow
+  label_roman: vasha gau
+- id: t054
+  parent: t045
+  label_hi: विश्व का गोरूप
+  label_en: The Cosmos as Cow
+  label_roman: vishv ka goroop
+- id: t055
+  parent: t045
+  label_hi: सौर देवता रोहित
+  label_en: Rohita, the solar deity
+  label_roman: saur devta rohit
+- id: t056
+  parent: t055
+  label_hi: रोहित रूप परमात्मा
+  label_en: Rohita as the Supreme Self
+  label_roman: rohit roop paramatma
+- id: t057
+  parent: t055
+  label_hi: रोहित रूप राजा
+  label_en: Rohita as the King
+  label_roman: rohit roop raja
+- id: t058
+  parent: t045
+  label_hi: व्रात्य का स्वरूप
+  label_en: Nature of the Vratya
+  label_roman: vratya ka swaroop
+- id: t059
+  parent: t058
+  label_hi: व्रात्य का प्रस्थान
+  label_en: Journey of the Vratya
+  label_roman: vratya ka prasthan
+- id: t060
+  parent: t058
+  label_hi: व्रात्य के प्राण, अपान, व्यान
+  label_en: The Vratya's prana, apana and vyana
+  label_roman: vratya ke pran apan vyan
+- id: t061
+  parent: t058
+  label_hi: व्रात्य और राजसत्ता
+  label_en: The Vratya and royal power
+  label_roman: vratya aur rajsatta
+- id: t062
+  parent: t058
+  label_hi: व्रात्य का आतिथ्य
+  label_en: Hospitality to the Vratya
+  label_roman: vratya ka atithya
+- id: t063
+  parent: t058
+  label_hi: व्रात्य का अन्नाद रूप
+  label_en: Vratya as Eater of Food
+  label_roman: vratya ka annad roop
+- id: t064
+  parent: t045
+  label_hi: काल का स्वरूप
+  label_en: Nature of time
+  label_roman: kaal ka swaroop
+- id: t065
+  parent: t045
+  label_hi: काम और सृष्टि
+  label_en: Desire in creation
+  label_roman: kaam aur srishti
+- id: t066
+  parent: t045
+  label_hi: जीवनशक्ति प्राण
+  label_en: Prana as life force
+  label_roman: jivanshakti pran
+- id: t067
+  parent: t045
+  label_hi: विश्वपुरुष का स्वरूप
+  label_en: Nature of the cosmic Purusha
+  label_roman: vishvapurush ka swaroop
+- id: t068
+  parent: t212
+  label_hi: ब्रह्मजाया और दाम्पत्य
+  label_en: Brahmajaya and marriage
+  label_roman: brahmajaya aur dampatya
+- id: t069
+  parent: t362
+  label_hi: ब्रह्मगवी की रक्षा
+  label_en: Protection of the Brahmin's cow
+  label_roman: brahmagavi ki raksha
+- id: t070
+  parent: t045
+  label_hi: मधुकशा और मधुविद्या
+  label_en: Madhukasha and Madhu Vidya
+  label_roman: madhukasha aur madhuvidya
+- id: t071
+  parent: t045
+  label_hi: रात्रि की दैवी शक्ति
+  label_en: Divine power of night
+  label_roman: ratri ki daivi shakti
+- id: t072
+  parent: t045
+  label_hi: ऋषभ का प्रतीक
+  label_en: Symbolism of the bull
+  label_roman: rishabh ka prateek
+- id: t073
+  parent: t045
+  label_hi: वाक् की ब्रह्माण्डीय शक्ति
+  label_en: Cosmic power of speech
+  label_roman: vak ki brahmandiya shakti
+- id: t074
+  parent: t325
+  label_hi: यज्ञीय ओदन
+  label_en: Ritual rice offerings
+  label_roman: yagyiya odan
+- id: t075
+  parent: t074
+  label_hi: ब्रह्मौदन का विधान
+  label_en: Ritual preparation of Brahmaudana
+  label_roman: brahmaudan ka vidhan
+- id: t076
+  parent: t074
+  label_hi: स्वर्गप्राप्ति के लिए स्वर्गौदन
+  label_en: Svargaudana for attaining heaven
+  label_roman: swargaprapti ke liye swargaudan
+- id: t077
+  parent: t325
+  label_hi: शतौदना गौ का दान
+  label_en: Gift of the Shataudana cow
+  label_roman: shataudana gau ka daan
+- id: t078
+  parent: t074
+  label_hi: अज पञ्चौदन
+  label_en: Goat offering with five rice dishes
+  label_roman: aj panchaudan
+- id: t079
+  parent: t074
+  label_hi: विष्टारी ओदन
+  label_en: Vishtari rice offering
+  label_roman: vishtari odan
+- id: t080
+  parent: null
+  label_hi: वैदिक देवता
+  label_en: Vedic deities
+  label_roman: vaidik devta
+- id: t081
+  parent: t080
+  label_hi: देवता इन्द्र
+  label_en: The deity Indra
+  label_roman: devta indra
+- id: t082
+  parent: t080
+  label_hi: देवता अग्नि
+  label_en: The deity Agni
+  label_roman: devta agni
+- id: t083
+  parent: t082
+  label_hi: जातवेदा अग्नि
+  label_en: Agni as Jatavedas
+  label_roman: jataveda agni
+- id: t084
+  parent: t082
+  label_hi: वैश्वानर अग्नि
+  label_en: Agni Vaishvanara
+  label_roman: vaishvanar agni
+- id: t085
+  parent: t082
+  label_hi: क्रव्याद् अग्नि
+  label_en: Kravyad, the flesh-eating fire
+  label_roman: kravyad agni
+- id: t086
+  parent: t080
+  label_hi: सोम पवमान
+  label_en: Soma Pavamana
+  label_roman: som pavaman
+- id: t087
+  parent: t080
+  label_hi: देवता वरुण
+  label_en: The deity Varuna
+  label_roman: devta varun
+- id: t088
+  parent: t080
+  label_hi: मित्र और वरुण
+  label_en: Mitra and Varuna
+  label_roman: mitra aur varun
+- id: t089
+  parent: t080
+  label_hi: अश्विन देवयुगल
+  label_en: The twin Ashvins
+  label_roman: ashvin devyugal
+- id: t090
+  parent: t080
+  label_hi: मरुत् देवगण
+  label_en: The Marut deities
+  label_roman: marut devgan
+- id: t091
+  parent: t080
+  label_hi: देवता रुद्र
+  label_en: The deity Rudra
+  label_roman: devta rudra
+- id: t092
+  parent: t080
+  label_hi: बृहस्पति और ब्रह्मणस्पति
+  label_en: Brihaspati and Brahmanaspati
+  label_roman: brihaspati aur brahmanaspati
+- id: t093
+  parent: t080
+  label_hi: देवता प्रजापति
+  label_en: The deity Prajapati
+  label_roman: devta prajapati
+- id: t094
+  parent: t080
+  label_hi: देवता सविता
+  label_en: The deity Savitr
+  label_roman: devta savita
+- id: t095
+  parent: t080
+  label_hi: आदित्य
+  label_en: Aditya
+  label_roman: aditya
+- id: t096
+  parent: t080
+  label_hi: देवी उषा
+  label_en: Ushas, goddess of dawn
+  label_roman: devi usha
+- id: t097
+  parent: t080
+  label_hi: देवता विष्णु
+  label_en: The deity Vishnu
+  label_roman: devta vishnu
+- id: t098
+  parent: t080
+  label_hi: देवता वायु
+  label_en: The deity Vayu
+  label_roman: devta vayu
+- id: t099
+  parent: t080
+  label_hi: देवी सरस्वती
+  label_en: The goddess Sarasvati
+  label_roman: devi saraswati
+- id: t100
+  parent: t080
+  label_hi: आपः और जल का देवत्व
+  label_en: Apah and the divinity of waters
+  label_roman: aapah aur jal ka devatva
+- id: t101
+  parent: t080
+  label_hi: देवता यम
+  label_en: The deity Yama
+  label_roman: devta yam
+- id: t102
+  parent: t080
+  label_hi: देवता पूषा
+  label_en: The deity Pushan
+  label_roman: devta pusha
+- id: t103
+  parent: t080
+  label_hi: विश्वेदेव समूह
+  label_en: Vishvedevas, all the gods collectively
+  label_roman: vishvedev samooh
+- id: t104
+  parent: t080
+  label_hi: आप्री देवता
+  label_en: The Apri Deities
+  label_roman: apri devta
+- id: t105
+  parent: t080
+  label_hi: तैंतीस देवता
+  label_en: The thirty-three deities
+  label_roman: taintis devta
+- id: t106
+  parent: t080
+  label_hi: गन्धर्व और अप्सरा
+  label_en: Gandharvas and Apsarases
+  label_roman: gandharv aur apsara
+- id: t107
+  parent: null
+  label_hi: स्तुति, प्रार्थना और उपासना
+  label_en: Praise, Prayer and Worship
+  label_roman: stuti prarthana aur upasana
+- id: t108
+  parent: t107
+  label_hi: ईश्वर स्तुति
+  label_en: Praise of God
+  label_roman: ishwar stuti
+- id: t109
+  parent: t107
+  label_hi: प्रार्थना और याचना
+  label_en: Prayer and petition
+  label_roman: prarthana aur yachna
+- id: t110
+  parent: t107
+  label_hi: ईश्वर की उपासना
+  label_en: Worship of God
+  label_roman: ishwar ki upasana
+- id: t111
+  parent: t110
+  label_hi: प्रातः और सायं उपासना
+  label_en: Morning and Evening Worship
+  label_roman: pratah aur sayam upasana
+- id: t112
+  parent: t107
+  label_hi: ईश्वर भक्ति
+  label_en: Devotion to God
+  label_roman: ishwar bhakti
+- id: t113
+  parent: t107
+  label_hi: ईश्वर के प्रति आत्मसमर्पण
+  label_en: Self-surrender to God
+  label_roman: ishwar ke prati atmasamarpan
+- id: t114
+  parent: t107
+  label_hi: उपास्य और उपासक
+  label_en: The Worshipped and the Worshipper
+  label_roman: upasya aur upasak
+- id: t115
+  parent: t107
+  label_hi: प्रभु की मित्रता
+  label_en: Friendship with God
+  label_roman: prabhu ki mitrata
+- id: t116
+  parent: t109
+  label_hi: बल और ऐश्वर्य की याचना
+  label_en: Prayer for Strength and Wealth
+  label_roman: bal aur aishwarya ki yachna
+- id: t117
+  parent: t109
+  label_hi: अभ्युदय की प्रार्थना
+  label_en: Prayer for Advancement
+  label_roman: abhyuday ki prarthana
+- id: t118
+  parent: t107
+  label_hi: वैदिक आशीर्वाद
+  label_en: Vedic blessings
+  label_roman: vaidik ashirvad
+- id: t119
+  parent: t107
+  label_hi: नमन और वन्दन
+  label_en: Salutation and Homage
+  label_roman: naman aur vandan
+- id: t120
+  parent: null
+  label_hi: सृष्टि और प्रकृति
+  label_en: Creation and Nature
+  label_roman: srishti aur prakriti
+- id: t121
+  parent: t120
+  label_hi: जगत् की उत्पत्ति
+  label_en: Origin of the cosmos
+  label_roman: jagat ki utpatti
+- id: t123
+  parent: t120
+  label_hi: प्रकृति से प्राप्त लाभ
+  label_en: Benefits received from nature
+  label_roman: prakriti se prapt labh
+- id: t124
+  parent: t120
+  label_hi: सृष्टि का धारण-पोषण
+  label_en: Sustaining the cosmos
+  label_roman: srishti ka dharan poshan
+- id: t125
+  parent: t120
+  label_hi: कार्य-कारण व्यवस्था
+  label_en: Cause and effect
+  label_roman: karya karan vyavastha
+- id: t126
+  parent: t120
+  label_hi: द्यावापृथिवी का युगल
+  label_en: Heaven and Earth as a pair
+  label_roman: dyavaprithivi ka yugal
+- id: t127
+  parent: t120
+  label_hi: भूमि माता
+  label_en: Mother Earth
+  label_roman: bhoomi mata
+- id: t128
+  parent: t120
+  label_hi: सूर्य और सूर्यप्रकाश
+  label_en: Sun and sunlight
+  label_roman: surya aur suryaprakash
+- id: t129
+  parent: t120
+  label_hi: चन्द्रमा और चन्द्रकलाएँ
+  label_en: Moon and lunar phases
+  label_roman: chandrama aur chandrakalayen
+- id: t130
+  parent: t120
+  label_hi: आकाश के नक्षत्र
+  label_en: Celestial asterisms
+  label_roman: aakash ke nakshatra
+- id: t131
+  parent: t120
+  label_hi: दिन और रात्रि
+  label_en: Day and Night
+  label_roman: din aur ratri
+- id: t132
+  parent: t120
+  label_hi: ऋतु और संवत्सर
+  label_en: Seasons and the Year
+  label_roman: ritu aur samvatsar
+- id: t133
+  parent: t120
+  label_hi: आकाश की दिशाएँ
+  label_en: Directions of space
+  label_roman: aakash ki dishayen
+- id: t134
+  parent: t120
+  label_hi: वृष्टि और मेघ
+  label_en: Rain and Clouds
+  label_roman: vrishti aur megh
+- id: t135
+  parent: t120
+  label_hi: जल के गुण
+  label_en: Properties of Water
+  label_roman: jal ke gun
+- id: t136
+  parent: t120
+  label_hi: पवन के गुण
+  label_en: Properties of Air
+  label_roman: pavan ke gun
+- id: t137
+  parent: t120
+  label_hi: वृक्ष और अन्य वनस्पतियाँ
+  label_en: Trees and other plants
+  label_roman: vriksh aur anya vanaspatiyan
+- id: t138
+  parent: t120
+  label_hi: पशु और पक्षी
+  label_en: Animals and Birds
+  label_roman: pashu aur pakshi
+- id: t139
+  parent: t138
+  label_hi: विषैले जीव
+  label_en: Venomous Creatures
+  label_roman: vishaile jiv
+- id: t140
+  parent: null
+  label_hi: राजधर्म और राज्य
+  label_en: Royal duties and the state
+  label_roman: rajdharm aur rajya
+- id: t141
+  parent: t140
+  label_hi: राजा के कर्तव्य
+  label_en: Duties of the King
+  label_roman: raja ke kartavya
+- id: t142
+  parent: t141
+  label_hi: राष्ट्र की रक्षा
+  label_en: Defence of the Realm
+  label_roman: rashtra ki raksha
+- id: t143
+  parent: t141
+  label_hi: प्रजा का पालन
+  label_en: Care of the Subjects
+  label_roman: praja ka palan
+- id: t144
+  parent: t141
+  label_hi: प्रजापीड़कों का दमन
+  label_en: Suppressing Oppressors of the People
+  label_roman: prajapeedakon ka daman
+- id: t145
+  parent: t141
+  label_hi: धनाढ्यों के प्रति राजकर्तव्य
+  label_en: Royal duties toward the wealthy
+  label_roman: dhanadhyon ke prati rajkartavya
+- id: t146
+  parent: t140
+  label_hi: राजा के लक्षण
+  label_en: Qualities of a King
+  label_roman: raja ke lakshan
+- id: t147
+  parent: t140
+  label_hi: राजा और प्रजा
+  label_en: King and Subjects
+  label_roman: raja aur praja
+- id: t148
+  parent: t147
+  label_hi: प्रजा के कर्तव्य
+  label_en: Duties of Subjects
+  label_roman: praja ke kartavya
+- id: t149
+  parent: t147
+  label_hi: प्रजा की याचनाएँ
+  label_en: Petitions of the Subjects
+  label_roman: praja ki yachnayen
+- id: t150
+  parent: t147
+  label_hi: राजा-प्रजा का पिता-पुत्रवत् व्यवहार
+  label_en: Father–son analogy for king and subjects
+  label_roman: raja praja ka pita putravat vyavahar
+- id: t151
+  parent: t140
+  label_hi: राज्याभिषेक संस्कार
+  label_en: Royal consecration
+  label_roman: rajyabhishek sanskar
+- id: t152
+  parent: t140
+  label_hi: राजा की पुनःस्थापना
+  label_en: Restoration of the King
+  label_roman: raja ki punahsthapana
+- id: t153
+  parent: t140
+  label_hi: सभा और समिति
+  label_en: Assembly and Council
+  label_roman: sabha aur samiti
+- id: t154
+  parent: t153
+  label_hi: सभा का सभापति
+  label_en: Presiding officer of the assembly
+  label_roman: sabha ka sabhapati
+- id: t155
+  parent: t153
+  label_hi: राजसभा के सदस्य
+  label_en: Members of the Royal Assembly
+  label_roman: rajsabha ke sadasya
+- id: t156
+  parent: t140
+  label_hi: मन्त्री और अमात्य
+  label_en: Royal ministers and counsellors
+  label_roman: mantri aur amatya
+- id: t157
+  parent: t140
+  label_hi: राजपुरुष और अधिकारी
+  label_en: Royal Officers
+  label_roman: rajpurush aur adhikari
+- id: t158
+  parent: t157
+  label_hi: अधिकारियों की नियुक्ति
+  label_en: Appointment of Officers
+  label_roman: adhikariyon ki niyukti
+- id: t160
+  parent: t157
+  label_hi: भृत्यों का वेतन
+  label_en: Pay of State Servants
+  label_roman: bhrityon ka vetan
+- id: t161
+  parent: t157
+  label_hi: अधिकारियों के वेश और चिह्न
+  label_en: Officials' dress and insignia
+  label_roman: adhikariyon ke vesh aur chihn
+- id: t162
+  parent: t140
+  label_hi: दण्ड और न्याय
+  label_en: Justice and Punishment
+  label_roman: dand aur nyay
+- id: t163
+  parent: t140
+  label_hi: राष्ट्र की अवधारणा
+  label_en: The concept of rashtra
+  label_roman: rashtra ki avdharna
+- id: t164
+  parent: t163
+  label_hi: राष्ट्र की शक्ति
+  label_en: Strength of the Nation
+  label_roman: rashtra ki shakti
+- id: t165
+  parent: t163
+  label_hi: राष्ट्र की एकता
+  label_en: Unity of the Nation
+  label_roman: rashtra ki ekta
+- id: t166
+  parent: t163
+  label_hi: राष्ट्र का उत्थान
+  label_en: Rise of the Nation
+  label_roman: rashtra ka utthan
+- id: t167
+  parent: t140
+  label_hi: कर और प्रशासन
+  label_en: Taxation and Administration
+  label_roman: kar aur prashasan
+- id: t168
+  parent: t140
+  label_hi: उपमानों में राजा
+  label_en: The King through Similes
+  label_roman: upmanon mein raja
+- id: t169
+  parent: null
+  label_hi: युद्ध, सेना और शत्रु
+  label_en: War, Army and Enemies
+  label_roman: yuddh sena aur shatru
+- id: t170
+  parent: t169
+  label_hi: सेनापति का पद
+  label_en: Office of the commander
+  label_roman: senapati ka pad
+- id: t171
+  parent: t170
+  label_hi: सेनापति के लक्षण
+  label_en: Qualities of a Commander
+  label_roman: senapati ke lakshan
+- id: t172
+  parent: t170
+  label_hi: सेनापति की नियुक्ति
+  label_en: Appointing a Commander
+  label_roman: senapati ki niyukti
+- id: t173
+  parent: t170
+  label_hi: सेनापति के कर्तव्य
+  label_en: Duties of a Commander
+  label_roman: senapati ke kartavya
+- id: t174
+  parent: t169
+  label_hi: सेना और सैनिक
+  label_en: Army and Soldiers
+  label_roman: sena aur sainik
+- id: t175
+  parent: t169
+  label_hi: युद्ध की विद्या
+  label_en: Art of War
+  label_roman: yuddh ki vidya
+- id: t176
+  parent: t175
+  label_hi: सेना की व्यूहरचना
+  label_en: Army formations
+  label_roman: sena ki vyuhrachna
+- id: t177
+  parent: t170
+  label_hi: सेना का संचालन
+  label_en: Command of the army
+  label_roman: sena ka sanchalan
+- id: t178
+  parent: t169
+  label_hi: युद्ध का आह्वान
+  label_en: Call to Battle
+  label_roman: yuddh ka ahvan
+- id: t179
+  parent: t178
+  label_hi: युद्ध की दुन्दुभि
+  label_en: The War Drum
+  label_roman: yuddh ki dundubhi
+- id: t180
+  parent: t169
+  label_hi: संग्राम में विजय
+  label_en: Victory in Battle
+  label_roman: sangram mein vijay
+- id: t181
+  parent: t169
+  label_hi: विजिगीषु राजा
+  label_en: The King Seeking Victory
+  label_roman: vijigishu raja
+- id: t182
+  parent: t169
+  label_hi: शत्रुओं का नाश
+  label_en: Destruction of Enemies
+  label_roman: shatruon ka naash
+- id: t184
+  parent: t182
+  label_hi: विजयोत्तर शत्रुदमन
+  label_en: Subduing Enemies after Victory
+  label_roman: vijayottar shatrudaman
+- id: t185
+  parent: t313
+  label_hi: प्रतिद्वन्द्वियों का निवारण
+  label_en: Warding off Rivals
+  label_roman: pratidvandviyon ka nivaran
+- id: t186
+  parent: t169
+  label_hi: योद्धा का शौर्य
+  label_en: Valour of the warrior
+  label_roman: yoddha ka shaurya
+- id: t187
+  parent: t169
+  label_hi: कवच और अस्त्र
+  label_en: Armour and Weapons
+  label_roman: kavach aur astra
+- id: t188
+  parent: null
+  label_hi: विद्वान्, शिक्षा और वेद
+  label_en: The Learned, Education and the Veda
+  label_roman: vidvan shiksha aur ved
+- id: t189
+  parent: t188
+  label_hi: विद्वानों के कर्तव्य
+  label_en: Duties of the Learned
+  label_roman: vidvanon ke kartavya
+- id: t190
+  parent: t188
+  label_hi: विद्वानों के गुण
+  label_en: Qualities of the Learned
+  label_roman: vidvanon ke gun
+- id: t191
+  parent: t188
+  label_hi: विद्वानों का सत्कार
+  label_en: Honouring the Learned
+  label_roman: vidvanon ka satkar
+- id: t192
+  parent: t188
+  label_hi: अध्यापक और उपदेशक
+  label_en: Teachers and instructors
+  label_roman: adhyapak aur updeshak
+- id: t193
+  parent: t188
+  label_hi: आचार्य और शिष्य
+  label_en: Teacher and Disciple
+  label_roman: acharya aur shishya
+- id: t194
+  parent: t188
+  label_hi: ब्रह्मचर्य का अनुशासन
+  label_en: Discipline of brahmacharya
+  label_roman: brahmacharya ka anushasan
+- id: t195
+  parent: t194
+  label_hi: ब्रह्मचारी के कर्तव्य
+  label_en: Duties of the Brahmachari
+  label_roman: brahmachari ke kartavya
+- id: t196
+  parent: t194
+  label_hi: ब्रह्मचर्य का महत्त्व
+  label_en: Importance of Brahmacharya
+  label_roman: brahmacharya ka mahatva
+- id: t197
+  parent: t194
+  label_hi: ब्रह्मचारी की मेखला
+  label_en: The Brahmachari's Girdle
+  label_roman: brahmachari ki mekhla
+- id: t198
+  parent: t188
+  label_hi: विद्या और अध्ययन
+  label_en: Learning and study
+  label_roman: vidya aur adhyayan
+- id: t199
+  parent: t198
+  label_hi: विद्या की महिमा
+  label_en: Importance of learning
+  label_roman: vidya ki mahima
+- id: t200
+  parent: t198
+  label_hi: विद्या की प्राप्ति
+  label_en: Acquiring Learning
+  label_roman: vidya ki prapti
+- id: t201
+  parent: t188
+  label_hi: बुद्धि और मेधा
+  label_en: Intellect and mental grasp
+  label_roman: buddhi aur medha
+- id: t202
+  parent: t188
+  label_hi: वेद की वाणी
+  label_en: Vedic Speech
+  label_roman: ved ki vani
+- id: t203
+  parent: t202
+  label_hi: वेदवाणी की महिमा
+  label_en: Glory of Vedic Speech
+  label_roman: vedvani ki mahima
+- id: t204
+  parent: t202
+  label_hi: वेदवाणी का प्रकाश
+  label_en: Spreading Vedic Speech
+  label_roman: vedvani ka prakash
+- id: t205
+  parent: t202
+  label_hi: वेदवाणी के प्रसार में बाधा
+  label_en: Barriers to spreading Vedic speech
+  label_roman: vedvani ke prasar mein badha
+- id: t206
+  parent: t202
+  label_hi: वेदविद्या की रक्षा
+  label_en: Preserving Vedic Learning
+  label_roman: vedvidya ki raksha
+- id: t207
+  parent: t188
+  label_hi: वेद की उत्पत्ति
+  label_en: Origin of the Veda
+  label_roman: ved ki utpatti
+- id: t208
+  parent: t188
+  label_hi: स्वाध्याय और प्रवचन
+  label_en: Self-Study and Exposition
+  label_roman: swadhyay aur pravachan
+- id: t209
+  parent: t188
+  label_hi: सत्यासत्य विवेक
+  label_en: Discerning Truth from Untruth
+  label_roman: satyasatya vivek
+- id: t210
+  parent: t188
+  label_hi: वैदिक छन्द
+  label_en: Vedic Metres
+  label_roman: vaidik chhand
+- id: t212
+  parent: null
+  label_hi: गृहस्थ, विवाह और परिवार
+  label_en: Householders, marriage and family
+  label_roman: grihasth vivah aur parivar
+- id: t213
+  parent: t212
+  label_hi: गृहस्थ आश्रम
+  label_en: The Householder Stage
+  label_roman: grihasth ashram
+- id: t214
+  parent: t213
+  label_hi: गृहस्थ के कर्तव्य
+  label_en: Duties of the Householder
+  label_roman: grihasth ke kartavya
+- id: t215
+  parent: t213
+  label_hi: संन्यासी और गृहस्थ
+  label_en: Renunciate and Householder
+  label_roman: sanyasi aur grihasth
+- id: t216
+  parent: t213
+  label_hi: गृहस्वामी और गृह-बन्धु
+  label_en: Head of the House and Kin
+  label_roman: grihswami aur grih bandhu
+- id: t217
+  parent: t212
+  label_hi: विवाह संस्कार
+  label_en: Marriage rite
+  label_roman: vivah sanskar
+- id: t218
+  parent: t217
+  label_hi: विवाह में सूर्या का आदर्श
+  label_en: The goddess Surya as bridal exemplar
+  label_roman: vivah mein surya ka aadarsh
+- id: t219
+  parent: t217
+  label_hi: विवाह की प्रतिज्ञा
+  label_en: Marriage Vows
+  label_roman: vivah ki pratigya
+- id: t220
+  parent: t217
+  label_hi: स्वयंवर में वरचयन
+  label_en: Bride's choice of groom
+  label_roman: swayamvar mein varchayan
+- id: t221
+  parent: t217
+  label_hi: वर चयन के मानदण्ड
+  label_en: Criteria for choosing a groom
+  label_roman: var chayan ke maandand
+- id: t222
+  parent: t217
+  label_hi: भाई-बहिन विवाह निषेध
+  label_en: Prohibition of Sibling Marriage
+  label_roman: bhai bahin vivah nishedh
+- id: t223
+  parent: t212
+  label_hi: पति-पत्नी के कर्तव्य
+  label_en: Duties of Husband and Wife
+  label_roman: pati patni ke kartavya
+- id: t224
+  parent: t373
+  label_hi: स्त्री और पुरुष के सामाजिक कर्तव्य
+  label_en: Social duties of women and men
+  label_roman: stri aur purush ke samajik kartavya
+- id: t226
+  parent: t373
+  label_hi: स्त्रियों की सामाजिक भूमिकाएँ
+  label_en: Social roles of women
+  label_roman: striyon ki samajik bhumikayen
+- id: t227
+  parent: t226
+  label_hi: स्त्री के कर्तव्य
+  label_en: Duties of a Woman
+  label_roman: stri ke kartavya
+- id: t228
+  parent: t226
+  label_hi: उषा-दृष्टान्त से स्त्री
+  label_en: Ushas as a simile for women
+  label_roman: usha drishtant se stri
+- id: t229
+  parent: t226
+  label_hi: नववधू और गृहपत्नी
+  label_en: Bride and mistress of the household
+  label_roman: navvadhu aur grihpatni
+- id: t230
+  parent: t226
+  label_hi: विदुषी स्त्री
+  label_en: The Learned Woman
+  label_roman: vidushi stri
+- id: t232
+  parent: t226
+  label_hi: कन्या की सामाजिक भूमिका
+  label_en: Social role of the maiden
+  label_roman: kanya ki samajik bhumika
+- id: t233
+  parent: t212
+  label_hi: दाम्पत्य प्रेम
+  label_en: Conjugal Love
+  label_roman: dampatya prem
+- id: t234
+  parent: t212
+  label_hi: सन्तान की प्राप्ति
+  label_en: Having offspring
+  label_roman: santan ki prapti
+- id: t235
+  parent: t234
+  label_hi: गर्भाधान और प्रजनन
+  label_en: Conception and procreation
+  label_roman: garbhadhan aur prajanan
+- id: t236
+  parent: t234
+  label_hi: गर्भ की रक्षा
+  label_en: Protection of the unborn child
+  label_roman: garbh ki raksha
+- id: t237
+  parent: t234
+  label_hi: सुगम प्रसव
+  label_en: Ease of childbirth
+  label_roman: sugam prasav
+- id: t238
+  parent: t234
+  label_hi: सन्तान के लिए शुभकामनाएँ
+  label_en: Good wishes for offspring
+  label_roman: santan ke liye shubhkamnayen
+- id: t239
+  parent: t212
+  label_hi: माता-पिता और सन्तान
+  label_en: Parents and Children
+  label_roman: mata pita aur santan
+- id: t240
+  parent: t239
+  label_hi: बालकों की शिक्षा
+  label_en: Education of Children
+  label_roman: balakon ki shiksha
+- id: t241
+  parent: t239
+  label_hi: विदुषी माता
+  label_en: The Learned Mother
+  label_roman: vidushi mata
+- id: t242
+  parent: t239
+  label_hi: शिशु की लोरी
+  label_en: Lullabies for infants
+  label_roman: shishu ki lori
+- id: t243
+  parent: t212
+  label_hi: गृह और निवास
+  label_en: Home and dwelling
+  label_roman: grih aur nivas
+- id: t244
+  parent: t243
+  label_hi: शाला और भवन निर्माण
+  label_en: Construction of halls and dwellings
+  label_roman: shala aur bhavan nirman
+- id: t245
+  parent: t243
+  label_hi: नवीन गृह में प्रवेश
+  label_en: Entering the New Home
+  label_roman: naveen grih mein pravesh
+- id: t246
+  parent: t243
+  label_hi: गृह की रक्षा
+  label_en: Protection of the Home
+  label_roman: grih ki raksha
+- id: t247
+  parent: null
+  label_hi: मानव धर्म और आचार
+  label_en: Human Duty and Conduct
+  label_roman: manav dharm aur achar
+- id: t248
+  parent: t247
+  label_hi: मनुष्य के कर्तव्य
+  label_en: Human duties
+  label_roman: manushya ke kartavya
+- id: t249
+  parent: t247
+  label_hi: सदाचार का पालन
+  label_en: Practice of virtuous conduct
+  label_roman: sadachar ka palan
+- id: t250
+  parent: t247
+  label_hi: प्रयत्न और पुरुषार्थ
+  label_en: Effort and Endeavour
+  label_roman: prayatn aur purusharth
+- id: t252
+  parent: t373
+  label_hi: परस्पर सहयोग से उन्नति
+  label_en: Advancement through mutual support
+  label_roman: paraspar sahyog se unnati
+- id: t253
+  parent: t247
+  label_hi: नैतिक आत्मोन्नति
+  label_en: Moral self-development
+  label_roman: naitik atmonnati
+- id: t254
+  parent: t247
+  label_hi: सत्य का आचरण
+  label_en: Practice of truthfulness
+  label_roman: satya ka aacharan
+- id: t255
+  parent: t247
+  label_hi: धर्म और व्रत पालन
+  label_en: Observing Dharma and Vows
+  label_roman: dharm aur vrat palan
+- id: t256
+  parent: t247
+  label_hi: आत्मसंयम का अभ्यास
+  label_en: Practice of self-restraint
+  label_roman: atmasanyam ka abhyas
+- id: t257
+  parent: t256
+  label_hi: इन्द्रिय जय
+  label_en: Mastery of the Senses
+  label_roman: indriya jay
+- id: t258
+  parent: t247
+  label_hi: दान और उदारता
+  label_en: Giving and generosity
+  label_roman: daan aur udarta
+- id: t259
+  parent: t247
+  label_hi: मानवीय मित्रता
+  label_en: Human friendship
+  label_roman: manaviya mitrata
+- id: t260
+  parent: t247
+  label_hi: सत्संग का महत्त्व
+  label_en: Value of good company
+  label_roman: satsang ka mahatva
+- id: t261
+  parent: t256
+  label_hi: वाणी का संयम
+  label_en: Restraint of Speech
+  label_roman: vani ka sanyam
+- id: t262
+  parent: t247
+  label_hi: क्रोध और द्वेष का त्याग
+  label_en: Giving up Anger and Hatred
+  label_roman: krodh aur dvesh ka tyag
+- id: t263
+  parent: t247
+  label_hi: आलस्य और प्रमाद का त्याग
+  label_en: Giving up Sloth and Negligence
+  label_roman: alasya aur pramad ka tyag
+- id: t264
+  parent: t247
+  label_hi: कुसंस्कारों का त्याग
+  label_en: Giving up harmful dispositions
+  label_roman: kusanskaron ka tyag
+- id: t265
+  parent: t247
+  label_hi: कर्म में उत्साह
+  label_en: Enthusiasm in action
+  label_roman: karm mein utsah
+- id: t266
+  parent: t247
+  label_hi: यश और कीर्ति
+  label_en: Fame and Renown
+  label_roman: yash aur kirti
+- id: t267
+  parent: t247
+  label_hi: वैराग्य और अनासक्ति
+  label_en: Dispassion and non-attachment
+  label_roman: vairagya aur anasakti
+- id: t268
+  parent: t247
+  label_hi: नास्तिकता का विवेचन
+  label_en: Views on nastikata
+  label_roman: nastikta ka vivechan
+- id: t269
+  parent: null
+  label_hi: आरोग्य और चिकित्सा
+  label_en: Health and Healing
+  label_roman: arogya aur chikitsa
+- id: t270
+  parent: t269
+  label_hi: रोगों का उपचार
+  label_en: Treatment of illness
+  label_roman: rogon ka upchar
+- id: t271
+  parent: t270
+  label_hi: शारीरिक रोगों का निवारण
+  label_en: Relief of bodily ailments
+  label_roman: sharirik rogon ka nivaran
+- id: t272
+  parent: t270
+  label_hi: मानसिक रोग
+  label_en: Mental Ailments
+  label_roman: mansik rog
+- id: t273
+  parent: t270
+  label_hi: यक्ष्मा नाशन
+  label_en: Cure of Yakshma
+  label_roman: yakshma nashan
+- id: t274
+  parent: t270
+  label_hi: ज्वर चिकित्सा
+  label_en: Treatment of Fever
+  label_roman: jvar chikitsa
+- id: t275
+  parent: t270
+  label_hi: क्षेत्रिय रोग
+  label_en: Kshetriya disease, interpreted as hereditary
+  label_roman: kshetriya rog
+- id: t276
+  parent: t270
+  label_hi: गण्डमाला का उपचार
+  label_en: Treatment of gandamala (glandular swellings)
+  label_roman: gandmala ka upchar
+- id: t277
+  parent: t270
+  label_hi: आस्राव और मूत्र रोग
+  label_en: Discharges and Urinary Disorders
+  label_roman: asrav aur mootra rog
+- id: t278
+  parent: t269
+  label_hi: घाव और अंगभंग
+  label_en: Wounds and injuries to limbs
+  label_roman: ghav aur angbhang
+- id: t279
+  parent: t269
+  label_hi: पुंस्त्व और वाजीकरण
+  label_en: Virility and vajikarana
+  label_roman: punstva aur vajikaran
+- id: t280
+  parent: t269
+  label_hi: केश वृद्धि
+  label_en: Hair Growth
+  label_roman: kesh vriddhi
+- id: t281
+  parent: t269
+  label_hi: कृमि नाशन
+  label_en: Removal of krimi (worms and vermin)
+  label_roman: krimi nashan
+- id: t282
+  parent: t269
+  label_hi: विष चिकित्सा
+  label_en: Treatment of poisoning
+  label_roman: vish chikitsa
+- id: t283
+  parent: t282
+  label_hi: सर्प विष
+  label_en: Snake Venom
+  label_roman: sarp vish
+- id: t284
+  parent: t269
+  label_hi: औषधि और उपचारद्रव्य
+  label_en: Medicines and healing substances
+  label_roman: aushadhi aur upchardravya
+- id: t285
+  parent: t284
+  label_hi: कुष्ठ ओषधि
+  label_en: The Kushtha Herb
+  label_roman: kushth oshadhi
+- id: t286
+  parent: t284
+  label_hi: अपामार्ग औषधि
+  label_en: The medicinal plant Apamarga
+  label_roman: apamarg aushadhi
+- id: t287
+  parent: t284
+  label_hi: औषधीय लाक्षा
+  label_en: Lac in healing
+  label_roman: aushadhiya laksha
+- id: t288
+  parent: t284
+  label_hi: अरुन्धती
+  label_en: Arundhati
+  label_roman: arundhati
+- id: t289
+  parent: t284
+  label_hi: रोहिणी वनस्पति
+  label_en: Rohini Plant
+  label_roman: rohini vanaspati
+- id: t290
+  parent: t284
+  label_hi: औषधीय अञ्जन
+  label_en: Medicinal ointment or collyrium
+  label_roman: aushadhiya anjan
+- id: t291
+  parent: t269
+  label_hi: चिकित्सा में जल
+  label_en: Water in healing
+  label_roman: chikitsa mein jal
+- id: t292
+  parent: t269
+  label_hi: वैद्य की भूमिका
+  label_en: Role of the healer
+  label_roman: vaidya ki bhumika
+- id: t293
+  parent: t269
+  label_hi: स्वास्थ्य रक्षा
+  label_en: Preserving Health
+  label_roman: swasthya raksha
+- id: t294
+  parent: t269
+  label_hi: निद्रा और स्वप्न
+  label_en: Sleep and Dreams
+  label_roman: nidra aur swapn
+- id: t295
+  parent: t294
+  label_hi: दुःस्वप्न निवारण
+  label_en: Warding off Bad Dreams
+  label_roman: duswapn nivaran
+- id: t296
+  parent: t269
+  label_hi: वीर्य रक्षा
+  label_en: Preservation of virya (vital potency)
+  label_roman: veerya raksha
+- id: t297
+  parent: null
+  label_hi: आयु, रक्षा और शान्ति
+  label_en: Long Life, Protection and Peace
+  label_roman: ayu raksha aur shanti
+- id: t298
+  parent: t297
+  label_hi: दीर्घायु की कामना
+  label_en: Wishes for long life
+  label_roman: dirghayu ki kamna
+- id: t299
+  parent: t297
+  label_hi: मृत्यु पर विजय
+  label_en: Conquest of Death
+  label_roman: mrityu par vijay
+- id: t300
+  parent: t297
+  label_hi: रक्षा के उपाय
+  label_en: Means of protection
+  label_roman: raksha ke upay
+- id: t301
+  parent: t300
+  label_hi: रक्षा की प्रार्थना
+  label_en: Prayer for Protection
+  label_roman: raksha ki prarthana
+- id: t302
+  parent: t300
+  label_hi: रात्रि में रक्षा
+  label_en: Protection at Night
+  label_roman: ratri mein raksha
+- id: t303
+  parent: t300
+  label_hi: आत्मरक्षा के उपाय
+  label_en: Means of self-protection
+  label_roman: atmaraksha ke upay
+- id: t304
+  parent: t297
+  label_hi: अभय की प्राप्ति
+  label_en: Attaining freedom from fear
+  label_roman: abhay ki prapti
+- id: t305
+  parent: t297
+  label_hi: शान्ति की स्थापना
+  label_en: Establishing peace
+  label_roman: shanti ki sthapana
+- id: t306
+  parent: t305
+  label_hi: शान्तिकर्म का विधान
+  label_en: Performance of pacificatory rites
+  label_roman: shantikarm ka vidhan
+- id: t307
+  parent: t297
+  label_hi: सुख और कल्याण
+  label_en: Happiness and Welfare
+  label_roman: sukh aur kalyan
+- id: t308
+  parent: t297
+  label_hi: विघ्न निवारण
+  label_en: Removal of Obstacles
+  label_roman: vighn nivaran
+- id: t309
+  parent: t297
+  label_hi: कष्ट और दुःख निवारण
+  label_en: Relief from Distress
+  label_roman: kasht aur dukh nivaran
+- id: t310
+  parent: t297
+  label_hi: बल वृद्धि
+  label_en: Increase of Strength
+  label_roman: bal vriddhi
+- id: t311
+  parent: t297
+  label_hi: तेज और वर्चस्
+  label_en: Lustre and Vigour
+  label_roman: tej aur varchas
+- id: t312
+  parent: t297
+  label_hi: कामना सिद्धि
+  label_en: Fulfilment of Desires
+  label_roman: kamna siddhi
+- id: t313
+  parent: null
+  label_hi: पाप और अनिष्ट निवारण
+  label_en: Freedom from Sin and Evil
+  label_roman: paap aur anisht nivaran
+- id: t314
+  parent: t313
+  label_hi: पाप से मुक्ति
+  label_en: Release from Sin
+  label_roman: paap se mukti
+- id: t315
+  parent: t313
+  label_hi: पाश और बन्धन से मुक्ति
+  label_en: Release from fetters and bonds
+  label_roman: paash aur bandhan se mukti
+- id: t316
+  parent: t313
+  label_hi: कृत्या प्रतिहरण
+  label_en: Counteracting hostile sorcery (kritya)
+  label_roman: kritya pratiharan
+- id: t318
+  parent: t322
+  label_hi: गुप्त हिंसा का दमन
+  label_en: Curbing Secret Violence
+  label_roman: gupt hinsa ka daman
+- id: t319
+  parent: t313
+  label_hi: अनिष्टकारी शक्तियों का निवारण
+  label_en: Warding off harmful powers
+  label_roman: anishtkari shaktiyon ka nivaran
+- id: t320
+  parent: t313
+  label_hi: द्वेषियों और निन्दकों का निवारण
+  label_en: Warding off enemies and slanderers
+  label_roman: dveshiyon aur nindakon ka nivaran
+- id: t321
+  parent: t247
+  label_hi: आन्तरिक शत्रु
+  label_en: Inner Enemies
+  label_roman: antarik shatru
+- id: t322
+  parent: t247
+  label_hi: हिंसा की रोकथाम
+  label_en: Prevention of violence
+  label_roman: hinsa ki roktham
+- id: t324
+  parent: t313
+  label_hi: निर्ऋति और अलक्ष्मी निवारण
+  label_en: Warding off Nirriti and Alakshmi
+  label_roman: nirriti aur alakshmi nivaran
+- id: t325
+  parent: null
+  label_hi: यज्ञ और संस्कार
+  label_en: Sacrifice and rites of passage
+  label_roman: yagya aur sanskar
+- id: t326
+  parent: t325
+  label_hi: वैदिक यज्ञ
+  label_en: Vedic sacrifice
+  label_roman: vaidik yagya
+- id: t327
+  parent: t326
+  label_hi: यज्ञ का स्वरूप और फल
+  label_en: Nature and Fruit of Yajna
+  label_roman: yagya ka swaroop aur phal
+- id: t328
+  parent: t326
+  label_hi: अग्निहोत्र अनुष्ठान
+  label_en: The Agnihotra rite
+  label_roman: agnihotra anushthan
+- id: t329
+  parent: t326
+  label_hi: यज्ञ के रूप में जीवन
+  label_en: Life as sacrifice
+  label_roman: yagya ke roop mein jivan
+- id: t330
+  parent: t326
+  label_hi: यज्ञशिष्ट भोजन
+  label_en: Eating the remnants of sacrifice
+  label_roman: yagyashisht bhojan
+- id: t331
+  parent: t325
+  label_hi: ऋत्विज और यजमान
+  label_en: Officiating priests and sacrificial patron
+  label_roman: ritvij aur yajman
+- id: t332
+  parent: t326
+  label_hi: यज्ञ में सोमपान
+  label_en: Soma drinking at sacrifice
+  label_roman: yagya mein sompan
+- id: t333
+  parent: t325
+  label_hi: साम का गान
+  label_en: Chanting the Samans
+  label_roman: saam ka gaan
+- id: t334
+  parent: t325
+  label_hi: अतिथि यज्ञ
+  label_en: Atithi Yajna, Hospitality
+  label_roman: atithi yagya
+- id: t335
+  parent: t334
+  label_hi: अतिथि सत्कार का विधान
+  label_en: Rules of Hospitality
+  label_roman: atithi satkar ka vidhan
+- id: t336
+  parent: t334
+  label_hi: अतिथि यज्ञ का फल
+  label_en: Fruits of Hospitality
+  label_roman: atithi yagya ka phal
+- id: t337
+  parent: t334
+  label_hi: अतिथि यज्ञ की देवयज्ञ से तुलना
+  label_en: Guest rites and divine sacrifice compared
+  label_roman: atithi yagya ki devyagya se tulna
+- id: t338
+  parent: t334
+  label_hi: अतिथि की उपेक्षा के परिणाम
+  label_en: Consequences of neglecting a guest
+  label_roman: atithi ki upeksha ke parinam
+- id: t339
+  parent: t334
+  label_hi: अतिथि की पहचान
+  label_en: Criteria for guest status
+  label_roman: atithi ki pahchan
+- id: t340
+  parent: t325
+  label_hi: अनुष्ठान में मणियाँ
+  label_en: Amulets in ritual
+  label_roman: anushthan mein maniyan
+- id: t341
+  parent: t340
+  label_hi: दर्भ मणि
+  label_en: Darbha Mani
+  label_roman: darbh mani
+- id: t342
+  parent: t340
+  label_hi: जंगिड मणि
+  label_en: Jangida Mani
+  label_roman: jangid mani
+- id: t343
+  parent: t340
+  label_hi: प्रतिसर मणि
+  label_en: Pratisara Mani
+  label_roman: pratisar mani
+- id: t344
+  parent: t340
+  label_hi: औदुम्बर मणि
+  label_en: Audumbara Mani
+  label_roman: audumbar mani
+- id: t345
+  parent: t340
+  label_hi: अस्तृत मणि
+  label_en: Astrita Mani
+  label_roman: astrit mani
+- id: t346
+  parent: t340
+  label_hi: शंख मणि
+  label_en: Shankha Mani
+  label_roman: shankh mani
+- id: t347
+  parent: t340
+  label_hi: पर्ण मणि
+  label_en: Parna Mani
+  label_roman: parn mani
+- id: t348
+  parent: t340
+  label_hi: शतवार मणि
+  label_en: Shatavara Mani
+  label_roman: shatvar mani
+- id: t349
+  parent: t325
+  label_hi: जीवन के संस्कार
+  label_en: Life-cycle rites
+  label_roman: jivan ke sanskar
+- id: t350
+  parent: t349
+  label_hi: उपनयन और यज्ञोपवीत
+  label_en: Upanayana and the sacred thread
+  label_roman: upanayan aur yagyopavit
+- id: t351
+  parent: t349
+  label_hi: मुण्डन संस्कार
+  label_en: Ritual tonsure
+  label_roman: mundan sanskar
+- id: t352
+  parent: null
+  label_hi: ऐश्वर्य और आजीविका
+  label_en: Prosperity and Livelihood
+  label_roman: aishwarya aur ajivika
+- id: t353
+  parent: t352
+  label_hi: ऐश्वर्य की प्राप्ति
+  label_en: Attaining Prosperity
+  label_roman: aishwarya ki prapti
+- id: t354
+  parent: t352
+  label_hi: धन का सदुपयोग
+  label_en: Right Use of Wealth
+  label_roman: dhan ka sadupyog
+- id: t355
+  parent: t352
+  label_hi: कृषि कर्म
+  label_en: Agricultural work
+  label_roman: krishi karm
+- id: t356
+  parent: t352
+  label_hi: अन्न और धान्य
+  label_en: Food and Grain
+  label_roman: ann aur dhanya
+- id: t357
+  parent: t356
+  label_hi: अन्न और पुष्टि
+  label_en: Food and nourishment
+  label_roman: ann aur pushti
+- id: t358
+  parent: t356
+  label_hi: सात्त्विक भोजन
+  label_en: Sattvic food
+  label_roman: satvik bhojan
+- id: t359
+  parent: t352
+  label_hi: व्यापार और वित्त
+  label_en: Trade and Finance
+  label_roman: vyapar aur vitt
+- id: t360
+  parent: t359
+  label_hi: ऋण से मुक्ति
+  label_en: Release from debt
+  label_roman: rin se mukti
+- id: t361
+  parent: t352
+  label_hi: निर्धनता का नाश
+  label_en: Overcoming Poverty
+  label_roman: nirdhanta ka naash
+- id: t362
+  parent: t352
+  label_hi: गौ और गोपालन
+  label_en: Cows and cattle keeping
+  label_roman: gau aur gopalan
+- id: t363
+  parent: t362
+  label_hi: गौ की रक्षा
+  label_en: Protection of Cows
+  label_roman: gau ki raksha
+- id: t364
+  parent: t362
+  label_hi: गोवंश संवर्धन
+  label_en: Care and increase of cattle herds
+  label_roman: govansh samvardhan
+- id: t365
+  parent: t356
+  label_hi: दूध, घी और मधु
+  label_en: Milk, Ghee and Honey
+  label_roman: doodh ghee aur madhu
+- id: t366
+  parent: null
+  label_hi: विज्ञान और शिल्प
+  label_en: Science and Crafts
+  label_roman: vigyan aur shilp
+- id: t367
+  parent: t366
+  label_hi: अग्नि विद्या
+  label_en: Knowledge of fire
+  label_roman: agni vidya
+- id: t368
+  parent: t367
+  label_hi: अग्नि उत्पादन की विधि
+  label_en: Methods of Kindling Fire
+  label_roman: agni utpadan ki vidhi
+- id: t369
+  parent: t366
+  label_hi: विद्युत् का स्वरूप
+  label_en: Nature of vidyut (lightning or electricity)
+  label_roman: vidyut ka swaroop
+- id: t370
+  parent: t366
+  label_hi: यान और विमान
+  label_en: Conveyances and vimanas
+  label_roman: yan aur viman
+- id: t371
+  parent: t366
+  label_hi: शिल्प विद्या
+  label_en: Knowledge of crafts
+  label_roman: shilp vidya
+- id: t372
+  parent: t366
+  label_hi: पदार्थों के गुण
+  label_en: Properties of material substances
+  label_roman: padarthon ke gun
+- id: t373
+  parent: null
+  label_hi: समाज और संगठन
+  label_en: Society and social organization
+  label_roman: samaj aur sangathan
+- id: t375
+  parent: t373
+  label_hi: सामंजस्य और एकता
+  label_en: Concord and Unity
+  label_roman: samanjasya aur ekta
+- id: t376
+  parent: t375
+  label_hi: सामूहिक सहमति
+  label_en: Collective agreement
+  label_roman: samuhik sahmati
+- id: t377
+  parent: t373
+  label_hi: वर्ण व्यवस्था
+  label_en: Order of the Varnas
+  label_roman: varn vyavastha
+- id: t378
+  parent: t377
+  label_hi: ब्रह्मबल और क्षात्रबल
+  label_en: Priestly and Martial Strength
+  label_roman: brahmbal aur kshatrabal
+- id: t379
+  parent: t373
+  label_hi: नेता और नायक
+  label_en: Community leaders
+  label_roman: neta aur nayak
+- id: t381
+  parent: t379
+  label_hi: नेताओं के कर्तव्य
+  label_en: Duties of leaders
+  label_roman: netaon ke kartavya
+- id: t384
+  parent: t373
+  label_hi: समाज में पुनःस्वीकार और शुद्धि
+  label_en: Social readmission and purification
+  label_roman: samaj mein punahswikar aur shuddhi
+- id: t385
+  parent: null
+  label_hi: पितर, मृत्यु और परलोक
+  label_en: Ancestors, death and the afterlife
+  label_roman: pitar mrityu aur parlok
+- id: t386
+  parent: t385
+  label_hi: दिवंगत पितर
+  label_en: Ancestral dead
+  label_roman: divangat pitar
+- id: t387
+  parent: t386
+  label_hi: पितरों का सत्कार
+  label_en: Honouring the ancestors
+  label_roman: pitaron ka satkar
+- id: t388
+  parent: t386
+  label_hi: पितर-सन्तान के कर्तव्य
+  label_en: Duties of ancestors and descendants
+  label_roman: pitar-santan ke kartavya
+- id: t389
+  parent: t385
+  label_hi: देवयान और पितृयाण
+  label_en: Paths of the gods and ancestors
+  label_roman: devyan aur pitriyan
+- id: t390
+  parent: t385
+  label_hi: स्वर्ग और पुण्यलोक
+  label_en: Heaven and Worlds of Merit
+  label_roman: swarg aur punyalok
+- id: t391
+  parent: t385
+  label_hi: मृत्यु की प्रक्रिया
+  label_en: The process of dying
+  label_roman: mrityu ki prakriya
+- id: t392
+  parent: t385
+  label_hi: मृत्यु के बाद जीव की गति
+  label_en: Course of the soul after death
+  label_roman: mrityu ke baad jiv ki gati
+- id: t393
+  parent: t023
+  label_hi: मन का पुनराह्वान
+  label_en: Calling back the mind
+  label_roman: man ka punarahvan
+- id: t394
+  parent: t045
+  label_hi: ऋत और विश्वव्यवस्था
+  label_en: Rta and cosmic order
+  label_roman: rit aur vishvavyavastha
+- id: t395
+  parent: t080
+  label_hi: देवी अदिति
+  label_en: The goddess Aditi
+  label_roman: devi aditi
+- id: t396
+  parent: t080
+  label_hi: देवता सोम
+  label_en: The deity Soma
+  label_roman: devta som
+- id: t397
+  parent: t081
+  label_hi: वृत्रवध और जलमुक्ति
+  label_en: Slaying Vritra and releasing the waters
+  label_roman: vritravadh aur jalmukti
+- id: t398
+  parent: t082
+  label_hi: अग्नि का दूतत्व
+  label_en: Agni as divine messenger
+  label_roman: agni ka dootatva
+- id: t399
+  parent: t107
+  label_hi: श्रद्धा और यज्ञ
+  label_en: Faith in sacrifice
+  label_roman: shraddha aur yagya
+- id: t400
+  parent: t120
+  label_hi: नदियाँ और उनके प्रवाह
+  label_en: Rivers and their courses
+  label_roman: nadiyan aur unke pravah
+- id: t401
+  parent: t258
+  label_hi: भूखों को अन्नदान
+  label_en: Giving food to the hungry
+  label_roman: bhookhon ko annadaan
+- id: t402
+  parent: t326
+  label_hi: सोम का अभिषव और शोधन
+  label_en: Pressing and filtering Soma
+  label_roman: som ka abhishav aur shodhan
+- id: t403
+  parent: t325
+  label_hi: यज्ञ की दीक्षा
+  label_en: Consecration for sacrifice
+  label_roman: yagya ki diksha
+- id: t404
+  parent: t325
+  label_hi: अग्निचयन और वेदी निर्माण
+  label_en: Fire altar construction
+  label_roman: agnichayan aur vedi nirman
+- id: t405
+  parent: t331
+  label_hi: यज्ञ की दक्षिणा
+  label_en: Gifts to officiating priests
+  label_roman: yagya ki dakshina
+- id: t406
+  parent: t373
+  label_hi: द्यूत और उसके परिणाम
+  label_en: Dicing and its consequences
+  label_roman: dyut aur uske parinam
+- id: t407
+  parent: t385
+  label_hi: अन्त्येष्टि और शवसंस्कार
+  label_en: Funeral rites and bodily disposition
+  label_roman: antyeshti aur shavsanskar
