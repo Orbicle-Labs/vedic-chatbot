@@ -1787,3 +1787,24 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
        - Sentence 2 cites another commentator's passage and names nobody. Sentence 3's "He adds" then matches sentence 2's work, so the check passes it, but a reader takes "He" for sentence 1's commentator.
        - Catching it means asking that a sentence whose cited work differs from the one before names a source. That is v3's rule, which no code checks.
   - **Next, after the switch is saved:** gap 2 is a list fix like da2e337's, read by a replay with its line written first. Gaps 1 and 3 need a design: 1 with A's names, and 3 measured first by a replay, for how many correct sentences it would drop.
+- 4 Dec 23:10 IST, **C4.2 gap 2: the words measured, free.** Scratch `c42d/replay2.py` replays today's check, and today's check plus each candidate group, over the shown sentences of the 8 judged runs of 4 Dec (744 answers):
+  - baseline-20261204-mini;
+  - the five c25 runs;
+  - both c42-writer80 arms.
+
+  | Words, at the start of a sentence | Answers touched beyond today's check |
+  |---|---|
+  | "its" (needs the same work, as "it") | 2, both wrong: q2010 in each arm |
+  | "aage", "aagey", "आगे" (further on: the same work) | 2, both wrong: q1037 (baseline), q3022 (v2) |
+  | "the same author" and its Hindi forms, a little later | 0 (q2007's is the first shown sentence, which the replay cannot check) |
+  | "woh", "wo" | 0 (q3024's is not at the start) |
+  | "vah", "wah" | 1 partly right, no wrong: stays out, as on 4 Dec |
+
+  - So "its" and "aage" would touch 4 answers, all wrong, and no fully or partly right answer. No answer is emptied: each drops one sentence, after sentences that stay.
+  - **"aage" needs only the same work, not the same mantra.** As a work pointer it touches the same 2 answers. As a place pointer it would also drop "in the next mantra …" when it rightly cites the next mantra of the same work.
+  - **Their line, written before any judging:** "its", "aage", "aagey" and "आगे" go into the check only if D's `replay-checks`, judging just the touched answers with judge/v1, finds both:
+    1. at least 2 of the 4 no longer `wrong`;
+    2. none of the 4 `declined_wrong` or emptied.
+    - If either fails, the words stay out and the counts go to the lead.
+    - About 4 judged answers, a few cents.
+    - "the same author" and "woh" wait for data that the check can read.
