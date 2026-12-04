@@ -965,6 +965,12 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - C's reading: point 1 fails (the meaning is read in 33 of 36 both off and on), so the lookup stays off.
   - Then C's no-mantra test (36 questions naming no mantra; C's line bceee1a), $1.47: off (`c25-nomantra-off-20261204`) fully right 26, wrong 2; on (`c25-nomantra-on-20261204`) 24 and 3. C read R on as 30 against the line's 32, so the lookup stays off and C2.5 is ticked (eab9723). C2.5's measuring came to $3.70 in all.
 - 4 Dec, **the sets of the mini library made** (#38, #292, 7415522954): 14,778 passages in four batches, 0 failed, 77,347 sets, 74,104 pass the checks, $4.96 against the lead's $5.06.
+- 4 Dec, **#284 E2 for B** (7416920298): the product store's set questions embedded, 147,591 in 1,476 calls, $0.96. Gemini's rate limit made calls wait, and every call got through on retry. B's test passed. The best setting on the tuning half (dense_question 2.0) moves the confirming half from 0.888 to 0.920, +0.032, with 11 questions won and 5 lost. The keep-or-drop reading is B's. The no-thinking store is the pilot of 30 Nov; 51 of its questions are not embedded, so it is reported and not measured.
+- 4 Dec, **C4.2's stage A** (C's NEED): `vedic eval check --support-prompt N` (f37d7c3). A version in C's `READS_PASSAGE` gets the cited passages whole, from the library by ID; an invented passage sends none. The version is in the report and its file name. The four runs cost about $0.13, against estimates of $1.15.
+  - check-v0: true passed v1 0.8774, v2 0.8710, v3 0.8964 (mark 0.90); broken caught v1 0.9915, v2 0.9937, v3 0.9894 (mark 0.99). v3 sent 417 cited passages.
+  - check-meaning-v0: v2 caught 30 of 30, v3 29 of 30; both passed 12 of 12 paraphrases. The set's passages are invented, so v3 got none.
+  - Of C's 17 rightly dropped points, v2 passes 0 and v3 passes 2.
+  - Against C's line, v2 fails point 1 and v3 fails points 1, 2 and 3: neither passes. Each version also fails true points that v1 passed (v2 15, v3 19); some of that may be the model's own variation. Reports `20261204-1610*-check-v0-v2/v3` and `20261204-1606*-check-meaning-v0-v2/v3`. The reading is C's.
 
 ### Decided without the lead
 
