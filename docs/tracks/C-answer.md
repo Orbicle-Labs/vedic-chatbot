@@ -1879,3 +1879,26 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
 - **C4.2 stands here:**
   - **Waits for a run:** the Hindi confirmation line for v6 (3f1029d), which needs the next judged run with all 90 Hindi questions, and gap 3 (2db55db), read on that same run.
   - **No code fix in sight:** the 13 remaining misreads.
+- 4 Dec 23:36 IST, **#45 kind 2, made ready for the lead's word** (Brain's ask). The run proposed on 4 Dec (above: "Kind 2, the run C proposes") was v2 against v2 plus one line. With v6 the default, its second arm is now v6 plus that line.
+  - **`prompts/write_normal/v7.md`:** v6 plus one rule, not wired. "Where a document gives a prayer, a request or a wish, report it as one: say who asks, prays or wishes for what, never that the thing is so." It has an invented Devadatta example. A test holds v7 to v6 plus that one line, and `writer.PROMPT` at v6.
+  - **The run's line, the 4 Dec line carried over with its clauses kept. Nothing runs until the lead says "45 run".**
+    - **Set:** the 80 (q1000 to q1079), on mini. GPT's 50 lie inside it.
+    - **Arms:** A = v6, the default. B = v7 (`--write-prompt 7`). One code. Normal writer only; the deep writer is as today.
+    - **Counted:** only answers on the normal path in both arms. Deep and list answers are left out of both, and counted.
+      - In the baseline, 59 of the 80 were normal, 20 deep, 1 a list.
+      - Two of GPT's three kind 2 examples (q1027, q1042) now take the deep path, which the normal writer's line cannot reach. If B passes, the deep writer gets the same line in its own next version, with its own line before its own run.
+    - **Judge/v1 cannot see kind 2,** so GPT's hand marks count it (D-70 (2): the lead's subscription, no cost to the project).
+    - **Line:**
+      1. By GPT's marks of the normal-path answers among the 50, in each arm, shown without the arm's name, A tells a prayer, a request or a wish as fact in at least 3 answers. If not, the run decides nothing, and v6 stays.
+      2. B does so in at most half as many answers as A.
+      3. Judge/v1 on the normal-path answers of the 80: B's fully right is at most 2 below A's, and B's wrong at most 2 above A's.
+      4. B's "not found" replies are at most 2 above A's.
+    - **If all four pass:** `writer.PROMPT` becomes v7, by the gate's three-step switch. **Otherwise** v6 stays.
+    - Beside the line, as a report: each arm's drops by check on the normal path, the support check's above all.
+    - **Cost, from 4 Dec's real runs:** about $1.25 a run of 80 and $0.47 a judge. D's estimates were $5.60 and about $2.90, so the ceilings stay as written on 4 Dec: 6 USD a run and 1.50 USD a judge, 15 USD for both arms.
+  - **A pilot on single draws, not a measure, about $0.32:**
+    - q1027 took the deep path, so `--write-prompt` did not reach it: no information, about $0.29.
+    - q1021 (normal path):
+      - v6 showed 3 of 5 sentences, answered, and its wish already reads as a wish.
+      - v7's first draw wrote 3 sentences, lost all 3 to the checks and declined. Its second draw had no passage selected, so the writer was not called.
+    - **A warning, not a reading:** v7's framing ("the mantra prays that …") may be dropped by a check. Hence the drops report beside the line, and point 4.
