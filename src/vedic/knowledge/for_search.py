@@ -1,4 +1,5 @@
-"""What search reads of the question-and-answer sets and the study cards (B2.1, B2.2).
+"""What search reads of the question-and-answer sets and the study cards (B2.1, B2.2), and the
+cards' topic tags (`mantras_for_topics`, for theme questions, B3.1).
 
 One function per kind, by scope, giving frozen rows. Search builds its indexes from them once,
 offline, and never reads the text again. The text is search-only and never shown (rule 7).
@@ -27,7 +28,7 @@ with them is never used, even while it is still the newest.
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -35,6 +36,7 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 
 from vedic.core.database import get_engine
+from vedic.core.ids import VEDAS, parse_mantra_id
 from vedic.db import lib_tables as lib
 from vedic.knowledge import cards_run, sets_run
 from vedic.knowledge.cards import exact_points, listed_topics
@@ -79,7 +81,27 @@ class CardForSearch(BaseModel):
     gist_en: str
     key_terms: tuple[str, ...]
     exact_points: tuple[CardPointForSearch, ...]
-    listed_topics: tuple[CardTopic, ...]
+    listed_topics: tuple[CardTopic, ...]  # in the card's order, the strongest first
+    topics_version: str = FIRST_TOPICS  # the topic list the card was written on
+
+
+class TopicTag(BaseModel):
+    """A mantra tagged with a topic by its study card (A2.6, B3.1). Search-only (rule 7)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    topic_id: str
+    mantra_id: str
+    # The strength: the topic's place in its card's topics, 1 the strongest. The card prompt
+    # asks for at most 5, the strongest first (prompts/cards).
+    rank: int
+    card_id: str
+    topics_version: str
+    # The searched passages of the mantra that the card's exact points quote, in the card's
+    # order, each once. A card's points are not tied to one topic, so this is the card's.
+    evidence: tuple[str, ...]
+    # The works of those passages, each once, in the same order: the works that agree.
+    evidence_works: tuple[str, ...]
 
 
 def searched_passages(scope: str = "full") -> dict[str, str]:
@@ -180,4 +202,69 @@ def cards_for_search(
                 CardTopic(topic_id=tid, label_en=listed[tid][0], label_hi=listed[tid][1])
                 for tid in listed_topics(row, frozenset(listed))
             ),
+            topics_version=version,
         )
+
+
+def mantras_for_topics(
+    topic_ids: Iterable[str] | None = None,
+    scope: str = "full",
+    *,
+    topics_version: str = FIRST_TOPICS,
+    root: Path | None = None,
+    passages: Mapping[str, str] | None = None,
+    works: Mapping[str, str] | None = None,
+) -> dict[str, list[TopicTag]]:
+    """For each given topic of the list `topics_version`, or with None for every topic of that
+    list, the mantras of the scope whose newest study card names it, the strongest first: by
+    rank, then by more evidence passages, then in Veda and reference order. A topic that no
+    card names gets an empty list.
+
+    Only cards written on `topics_version` count, so a topic ID is never read against another
+    list. The tags come from the cards as `cards_for_search` gives them; nothing is stored. Each
+    call reads the card store and the database again. `root`, `passages` and `works` (passage
+    ID to work ID) are for tests."""
+    if topic_ids is None:
+        topic_ids = [tid for tid, _, _ in cards_run.load_topics(topics_version)]
+    found: dict[str, list[TopicTag]] = {tid: [] for tid in dict.fromkeys(topic_ids)}
+    tagged = [
+        (card, tuple(dict.fromkeys(point.passage_id for point in card.exact_points)))
+        for card in cards_for_search(scope, root=root, passages=passages)
+        if card.topics_version == topics_version
+        and any(topic.topic_id in found for topic in card.listed_topics)
+    ]
+    if works is None:
+        works = _works_of({passage for _, evidence in tagged for passage in evidence})
+    for card, evidence in tagged:
+        evidence_works = tuple(dict.fromkeys(works[p] for p in evidence if p in works))
+        for rank, topic in enumerate(card.listed_topics, start=1):
+            if topic.topic_id in found:
+                found[topic.topic_id].append(
+                    TopicTag(
+                        topic_id=topic.topic_id,
+                        mantra_id=card.mantra_id,
+                        rank=rank,
+                        card_id=card.card_id,
+                        topics_version=card.topics_version,
+                        evidence=evidence,
+                        evidence_works=evidence_works,
+                    )
+                )
+    for tags in found.values():
+        tags.sort(key=_strongest_first)
+    return found
+
+
+def _works_of(passage_ids: set[str]) -> dict[str, str]:
+    """The work of each given passage."""
+    if not passage_ids:
+        return {}
+    p = lib.passages
+    stmt = select(p.c.passage_id, p.c.work_id).where(p.c.passage_id.in_(sorted(passage_ids)))
+    with get_engine().connect() as conn:
+        return {row.passage_id: row.work_id for row in conn.execute(stmt)}
+
+
+def _strongest_first(tag: TopicTag) -> tuple[int, int, int, tuple[int, ...]]:
+    veda, parts = parse_mantra_id(tag.mantra_id)
+    return (tag.rank, -len(tag.evidence), VEDAS.index(veda), parts)

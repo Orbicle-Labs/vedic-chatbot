@@ -42,7 +42,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 - [x] **B2.0 Family settings (D-56, #55).** Two settings in `config/pipeline.yaml`: the family the writer reads around each selected passage (`record` by default, or `mantra`), and the limit on what the writer reads. The names are agreed with session C on an issue with the label `to-c`. The pool and the selector stay as they are. *Done when:* the settings are in `config/pipeline.yaml` with C's written OK, and a test reads them.
 - [x] **B2.9 Who notices a list question (D-54, #55).** Agree with session C whether the understand step or a lookup of B's notices a question that asks for a list by a deity, seer or metre name, or by a word. *Done when:* C's written OK is on an issue, and B's side, if it is a lookup, is built and tested.
 - [x] **B2.1 Questions index.** Embed the questions of the sets in batch and add the `dense_question` arm. It compares a question with a question, so try the symmetric format against the query format. *E2 ran on the mini library's sets (4 Dec, #284) and keeps the arm at weight 2.0: +0.032 against the rule's 0.03 (`docs/experiments/E02-sets.md`). `query-v1` is kept, because it reuses the visitor's vector; `sym-v1` was not tried, because it would add a call to every answer. The load now passes every set question through D's injection filter and refuses while the filter is not ready (ARCHITECTURE 13, #168). The switch-on is part of B2.8.*
-- [x] **B2.2 Cards index.** `dense_card` and `kw_card`. *When a dense arm of sets or cards comes on:* `fusion.without_dense` must look at every dense arm, not only `dense_passage` (A on #145), and each arm set gets its own measured weights. *Code built (2 Dec), off, and the fallback now looks at every dense arm. E3 ran on the mini library's cards (4 Dec, #284) and drops both arms for now: +0.027 against the rule's 0.03 (`docs/experiments/E03-cards.md`). Again on top of the sets (4 Dec): +0.011, and +0.021 at best, a clear drop. If they ever come on: D's injection filter on the card documents first (#168; A on #251).*
+- [x] **B2.2 Cards index.** `dense_card` and `kw_card`. *When a dense arm of sets or cards comes on:* `fusion.without_dense` must look at every dense arm, not only `dense_passage` (A on #145), and each arm set gets its own measured weights. *Code built (2 Dec), off, and the fallback now looks at every dense arm. E3 ran on the mini library's cards (4 Dec, #284) and drops both arms for now: +0.027 against the rule's 0.03 (`docs/experiments/E03-cards.md`). Again on top of the sets (4 Dec): +0.011, and +0.021 at best of the five settings best on tune, a clear drop. If they ever come on: D's injection filter on the card documents first (#168; A on #251).*
 - [x] **B2.3 The pool.** Add twin works and same-text mantras. Test E4 needs the `sanskrit100` set from session D by Wednesday 2 December.
 - [x] **B2.4 Roman copy.** A simplified Roman form of every Devanagari passage, and the `kw_roman` arm.
 - [x] **B2.5 Hindi stemming test.**
@@ -57,7 +57,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 
 ## Phase 3. Themes and speed (6 to 10 Dec)
 
-- [ ] PARKED #109 **B3.1 Theme retrieval.** From topics to mantras, ranked by tag strength, number of works that agree, and search rank.
+- [x] **B3.1 Theme retrieval.** From topics to mantras, ranked by tag strength, number of works that agree, and search rank. *Built (5 Dec): `vedic.search.themes.topic_finder(scope)` reads every tag once from A's `mantras_for_topics` (e065155) and answers C's `TopicMantras` hook. The search rank joins in C's `choose_mantras`. The tags are on A's current topic list: `v1-draft` today, then `v1` when #109's import lands, with no change in B. C wires it in `build_services`.*
 - [x] **B3.2 Second search round.** `retrieve_more` takes the gaps the checker found. *Covered by C's design (#127):* `src/vedic/answer/deep.py` (`gap_parts`, `next_mantras`) takes the next mantras of the part's own search; the gap round ran once in about 100 live deep answers. If `themes50` shows gaps more often, C asks for `retrieve_more(understanding, exclude_mantras, k)` on a new issue.
 - [ ] PARKED #46 **B3.3 Speed.** Parallel arms, reused connections, a cache for question vectors, quantization and index settings. *Done when:* search plus selection has a measured median and 95th percentile on the server.
 - [ ] PARKED #46 **B3.4 Load test.** Ten users at once, 100 questions.
@@ -477,7 +477,7 @@ named A.
   - D measured the full load at about 4 hours on its CPU, 0.1 s a text.
 - **4 Dec: E3 again, on top of the sets** (#284, session D's run after the sync of #347, under a cent).
   - The baseline is today's arms plus `dense_question` at 2.0, which matches E2 (confirm 0.920).
-  - Three card settings tie on the tuning half. The tie-break written before the run takes dense 0.5 and keyword 0.5, which gains **0.011** on the confirming half: 2 won and 0 lost. No setting reaches 0.03; the best gains 0.021.
+  - Three card settings tie on the tuning half. The tie-break written before the run takes dense 0.5 and keyword 0.5, which gains **0.011** on the confirming half: 2 won and 0 lost. None of the five settings best on the tuning half reaches 0.03 on the confirming half; the best of them gains 0.021 (A on #354: the report lists only those five).
   - **The cards stay dropped, and clearly now.** The sets already took the Hindi gain the cards had shown alone.
   - Written in `docs/experiments/E03-cards.md`. Told on #284 and to the lead on #139, because it bears on the full library's cards (about $245).
 - **Docker Desktop is not running on this laptop** (4 Dec, `uv run poe doctor`). Postgres and Qdrant are unreachable, so the data tests here and B's keyword rebuild after D-72 wait. Starting it is a step for a person, and B said so on #283.
@@ -489,6 +489,22 @@ named A.
     - a label the Veda does not have;
     - a later item of a list.
   - Tests are in `tests/unit/search/test_references.py`. It lands at once as a hand-off for C.
+- **Landing 68: #354 merged** (5 Dec, merge 2f95abc, from the reviewed head 2feb1af).
+  - It carried #353, the load stopping on unchecked text, and E3 on top of the sets.
+  - A's cross-check was OK, and CI was green. Notice #355 went to C, D and the lead, and the answer to C is on #353.
+  - A's two notes:
+    - E3's "best" covered only the five settings listed; the wording is fixed.
+    - The load's failure reasons are keyed by the guard's reason, which names only the error's type, so the list stays short. No change.
+- **5 Dec: B3.1 started** (theme retrieval, due to C on Sun 6 Dec by BUILD_PLAN phase 3). A writes `mantras_for_topics` as a read over the card store: no table, no migration and no paid run.
+  - A's tag: a topic's rank in its card (1 is the strongest, at most 5) and the passages the card's checked points quote.
+  - `vedic.search.themes.topic_finder(scope, read_tags=...)` reads every tag once, when the service is built, and answers C's `TopicMantras` hook from memory.
+  - The order: the summed strength over the asked topics (1/rank each), then the works that agree, then A's order. The search rank joins in C's `choose_mantras`.
+  - A store that is missing gives no tags and logs `theme_tags_unavailable`; a broken one fails the build.
+  - The lead's review of the topic sheet came back on #109. B3.1 leaves its park when `config/taxonomy/v1.yaml` is on `main`. Until then the tags are on the draft list.
+  - **A's e065155:** `mantras_for_topics(None, scope)` gives every topic of the list, and its tags carry `evidence_works`. It reads the card store and the database on every call, so B's finder reads once and keeps the result.
+  - The finder's default reader is A's function, on A's default list. `TopicFinder.topics` and `.tagged` say what it read.
+  - `tests/integration/search/test_themes_data.py` (data) runs where the card store is, on the Answer laptop. It prints the counts and the build time, and it skips here.
+  - B3.1 is ticked. It hands off to C at the next landing.
 
 #### Needs the lead
 
@@ -512,4 +528,5 @@ named A.
     - At first it passed and was counted, as `withholds` does by default, and A asked whether a batch job should do that (#347).
     - D, the guard's owner, advised stopping on #348: on the sets, a failure is a fault of the setup, not of one text. Passing would load text nobody checked, and withholding would drop sets without a sign. D found 0 failures in 3,000 sampled questions.
     - CLAUDE.md says batch jobs fail loudly, so B took that rule. The service keeps "pass" for incoming questions. The lead can overrule on #348.
+- B3.1 is ticked before #109's `v1.yaml` lands (5 Dec). The lead named B3.1 among the tasks that leave their park with `v1.yaml`. A's read over the card store made a table unneeded, and the finder reads A's default list, which moves to `v1` with the cards. So nothing in B waits for the list. The order (summed 1/rank, then the works that agree) is B's own choice and is not yet measured. `themes50` runs on the deep path can tune it.
 - The passage title names the work by its `work_id`, the Excel file name, not by `works.display_title`. The display title changes when the society's list of names arrives, and a changed title changes the text sent, so every passage would be paid for again. A better name later is a new format ID and one paid run, chosen on purpose.
