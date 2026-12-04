@@ -13,9 +13,9 @@ name that is not in the tables gives no rows.
   same metre.
 - **#265, the lead's answer of 4 Dec:** a deity or a seer comes back the same way when session
   A's reader gives one row per stored form, the form the question named first: the reply says
-  how many stored names match, never that they are one deity or seer, and shows at most
-  NAME_ROWS_SHOWN of them. A reader that gives one merged row, as today's does, is answered as
-  before.
+  how many stored names match the words the question typed, never that they are one deity or
+  seer, and shows at most NAME_ROWS_SHOWN of them. A reader that gives one merged row, as
+  today's does, is answered as before.
 - **D-59:** some Atharvaveda mantras are left out of the deity, seer and metre lists until the
   society answers (session A's reader does that). The reply says so, so it never promises a
   complete list. A list of other Vedas only leaves nothing out and does not say it.
@@ -59,7 +59,9 @@ _MEANING = re.compile(
 
 
 class StoredRow(Protocol):
-    """One row of session A's `mantras_listed`: a stored name and its mantras."""
+    """One row of session A's `mantras_listed`: a stored name and its mantras. A's rows also
+    carry `typed`, the words of the question that matched, the same on every row; it is read
+    when there, as session D's fake reader has none."""
 
     @property
     def name(self) -> str: ...
@@ -92,11 +94,24 @@ class Listing(BaseModel):
     # The metre asked for, when its own row has no mantra in the Vedas asked and only variants
     # are left (D-58). None when the first row is the name asked for.
     family_of: str | None = None
+    # The words of the question that matched, as session A's reader gives them; "" when not
+    # known. A deity's or seer's rows all match them, but not always the first row's name.
+    matched: str = ""
 
     @property
     def name(self) -> str:
         """The name the list is of: the first row's, or the metre asked for."""
         return self.family_of or self.rows[0].name
+
+    @property
+    def matched_by(self) -> str:
+        """What every row of the list matches, for the reply of several stored names. A seer's
+        full names found by their first word all match the words typed, but not the first full
+        name (#265: 47 seer lists of the full library, 4 Dec). A metre family is of its main
+        metre (D-58)."""
+        if self.kind in CAPPED_KINDS and self.matched.strip():
+            return self.matched.strip()
+        return self.name
 
     @property
     def may_leave_out(self) -> bool:
@@ -141,6 +156,12 @@ def asks_meaning(question: str) -> bool:
     return bool(_MEANING.search(question))
 
 
+def _typed(row: StoredRow) -> str:
+    """The words of the question that matched the row, or "" when the reader gives none."""
+    typed = getattr(row, "typed", "")
+    return typed if isinstance(typed, str) else ""
+
+
 def list_finder(parse: ListParser, lookup: RowsLookup) -> ListFinder:
     """Session B's parser and session A's lookup as the understand step's list finder."""
 
@@ -166,6 +187,7 @@ def list_finder(parse: ListParser, lookup: RowsLookup) -> ListFinder:
             rows=tuple(rows),
             vedas=vedas,
             family_of=asked if rows[0].name != asked else None,
+            matched=_typed(found[0]),
         )
 
     return find
@@ -472,7 +494,7 @@ def list_text(listing: Listing, *, language: str, script: str) -> str:
         shown = rows_shown(listing)
         parts = [
             family.format(
-                total=listing.total, names=len(listing.rows), name=listing.name, veda=veda
+                total=listing.total, names=len(listing.rows), name=listing.matched_by, veda=veda
             ),
             more["each"] if shown == len(listing.rows) else more["each_first"].format(shown=shown),
         ]
