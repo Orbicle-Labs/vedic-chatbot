@@ -1262,9 +1262,17 @@ def replay_checks(
     ] = "",
     max_usd: MaxUsd = None,
     wait_min: Annotated[float, typer.Option(min=0.0, help="Minutes to wait for the batch.")] = 30.0,
+    control: Annotated[
+        bool,
+        typer.Option(
+            help="Mark the touched answers again exactly as the run showed them, and nothing "
+            "else: how far the judge moves on its own."
+        ),
+    ] = False,
 ) -> None:
     """Session C's attribution check, as the code is now, over a judged run's shown sentences
-    (C4.2). The answers that change go to judge/v1; every other answer keeps its mark."""
+    (C4.2). The answers that change go to judge/v1; every other answer keeps its mark. With
+    --control, the same answers are marked again unchanged instead, in a folder of its own."""
     from vedic.contracts.models import Passage
     from vedic.db.lib_read import passages_by_ids
     from vedic.evals import replay
@@ -1308,7 +1316,11 @@ def replay_checks(
         update = {"qid": qid, "decision": r.decision, "sentences": r.sentences}
         return base[r.qid].model_copy(update=update)
 
-    cases = [case(r, r.qid) for r in changed] + [case(r, r.qid + replay.WITHOUT) for r in seconds]
+    if control:
+        cases = [base[r.qid] for r in changed]  # as the run showed them
+    else:
+        cases = [case(r, r.qid) for r in changed]
+        cases += [case(r, r.qid + replay.WITHOUT) for r in seconds]
     sources = _sources(cases)
     batch, _ = judging.items(cases, sources)
     folder = runner.runs_dir().parent / "replays" / replay_id
@@ -1341,6 +1353,23 @@ def replay_checks(
     judging.write_marks(marked, folder)
     new = {m.qid: m.label for m in marked}
     before = {qid: m.label for qid, m in marks_before.items()}
+    if control:
+        moved = replay.flips(before, new)
+        report = folder / "control.json"
+        body_control = {
+            "run": run,
+            "replay": replay_id,
+            "git": versions()["git"],
+            "judge": judging.PROMPT.label,
+            "judged": len(batch),
+            "flips": moved,
+            "labels": {q: {"run": before.get(q), "again": label} for q, label in new.items()},
+        }
+        report.write_text(json.dumps(body_control, indent=2) + "\n", encoding="utf-8")
+        typer.echo(f"Marked {len(marks)} unchanged answers again. Report: {report}")
+        for pair, n in moved.items():
+            typer.echo(f"  {pair:<32} {n}")
+        return
     ends = replay.readings(
         before,
         {r.qid: new[r.qid] for r in changed},

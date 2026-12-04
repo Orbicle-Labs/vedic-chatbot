@@ -562,6 +562,11 @@ def test_the_check_replay_needs_a_judged_run_and_keeps_its_marks_when_nothing_ch
     assert every == body["counts"]["run"]["all"]
     assert (every["fully_right"], every["wrong"], every["declined_wrong"]) == (2, 1, 0)
     assert body["labels"] == {}
+    code, out = invoke(*args[:-4], "--replay-id", "c42-control", "--control", "--max-usd", "0")
+    assert code == 0, out
+    assert "Marked 0 unchanged answers again" in out
+    control = json.loads((tmp_path / "replays" / "c42-control" / "control.json").read_text("utf-8"))
+    assert control["flips"] == {} and control["judged"] == 0
 
 
 def test_an_invented_run_is_not_judged(set_file: Path) -> None:

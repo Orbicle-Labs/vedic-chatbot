@@ -73,6 +73,16 @@ def test_an_answer_left_with_no_sentence_is_a_decline_and_a_decline_is_not_repla
     assert replay.replay(answer(decision="answered"), trace(), PASSAGES) is None  # by code
 
 
+def test_a_control_counts_the_answers_the_judge_marked_alike_and_each_move() -> None:
+    run = {"q1": "wrong", "q2": "wrong", "q3": "fully_right", "q4": None}
+    again = {"q1": "wrong", "q2": "fully_right", "q3": "fully_right", "q4": "wrong"}
+    assert replay.flips(run, again) == {
+        "same": 2,
+        "wrong -> fully_right": 1,
+        "no_label -> wrong": 1,
+    }
+
+
 def test_positions_are_written_as_c_writes_them() -> None:
     assert replay.positions((3, 4, 5, 8)) == "3-5,8"
     assert replay.positions((2, 3)) == "2,3"

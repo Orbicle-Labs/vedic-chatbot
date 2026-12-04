@@ -120,6 +120,15 @@ def counts(
     }
 
 
+def flips(run: Mapping[str, str | None], again: Mapping[str, str | None]) -> dict[str, int]:
+    """For answers marked again: "same" and each "before -> after" pair, most first."""
+    pairs = Counter(
+        "same" if run.get(q) == label else f"{run.get(q) or NO_LABEL} -> {label or NO_LABEL}"
+        for q, label in again.items()
+    )
+    return dict(pairs.most_common())
+
+
 def labels_of(
     qids: Sequence[str],
     run: Mapping[str, str | None],
