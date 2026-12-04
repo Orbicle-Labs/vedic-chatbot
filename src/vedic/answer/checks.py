@@ -119,7 +119,7 @@ _POINTERS = re.compile(
 # "in the context of God, he says". It counts only when nothing before the pointing word names
 # a work or a view, as "in the invented commentary, they ..." does. In D's judged runs on mini,
 # 4 of the 5 such sentences gave a view to the wrong commentator (C4.2, q1005). Roman Hindi
-# "wah", "vah", "woh" and "wo" joined on 5 Dec (C4.2 gap 2b, q3072 and q3024).
+# "wah", "vah", "woh" and "wo" joined on 4 Dec (C4.2 gap 2b, q3072 and q3024).
 _PERSONS = re.compile(
     r"(?<![\wऀ-ॿ])(?:"
     r"वे|उन्होंने|उनके|उनका|उनकी|उनमें|उन्हीं|इन्होंने|"
@@ -142,7 +142,7 @@ _AT_A_PERSON_OR_WORK = re.compile(
     r"he|she|they|his|its|it|for\s+him|in\s+his|according\s+to\s+(?:him|her|them)|"
     r"this\s+(?:commentary|translation|work|bhashya)|"
     r"ve|unke|unka|unki|unhone|(?:vahi|wahi)\s+bhashya|"
-    r"(?:us|usi|is|isi)\s+(?:bhashya|tika|anuvad)"  # Roman "उस भाष्य" (5 Dec, q3042)
+    r"(?:us|usi|is|isi)\s+(?:bhashya|tika|anuvad)"  # Roman "उस भाष्य" (4 Dec, q3042)
     r")(?![\wऀ-ॿ])",
     re.IGNORECASE,
 )

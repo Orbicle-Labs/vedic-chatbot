@@ -257,7 +257,7 @@ BOOK = {"p1": PASSAGE, "p2": OTHER_WORK, "p3": OTHER_MANTRA}
         ("आगेसर कल्पित दीपक जलता है।", OTHER_WORK, False),  # a longer invented word
         ("Items of the rite include a lamp.", OTHER_WORK, False),  # "Items" is not "it"
         ("Inside his hut a lamp burns.", OTHER_WORK, False),  # only "in his" at the start
-        # C4.2 gap 2b (5 Dec): Roman "us bhashya", and "wah" a little later, as "ve" is.
+        # C4.2 gap 2b (4 Dec): Roman "us bhashya", and "wah" a little later, as "ve" is.
         ("Us bhashya mein kalpit deepak jalta hai.", OTHER_WORK, True),
         ("Us bhashya mein kalpit deepak jalta hai.", OTHER_MANTRA, False),  # the same work
         ("Isi tika mein kalpit deepak jalta hai.", OTHER_WORK, True),

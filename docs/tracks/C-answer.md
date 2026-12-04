@@ -1843,6 +1843,13 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - **Baseline:** 30 of 638 sentences carry such a word in the opening; 20 have no source named before it; 2 are dropped (q3072, q3089).
     - So the word is read as a pointer often, but drops a sentence only where it follows a change of work.
   - **The times in this log from 22:29 to 23:07 IST were corrected on 4 Dec at 23:10 from the commit times of the saves that carried them.** They had been guessed, and ran up to an hour fast.
+  - **Verdict, 4 Dec 23:15 IST: the line passes, so both word groups stay.** D ran `replay-checks --only` on fc62cc9's check (13d6cc7), about $0.05. Folders `c42-gap2b-baseline-20261204` and `c42-gap2b-writer80-v2-20261204`, read by C from `replay.json`.
+    - q3042 (s6, s7), q3072 (s7) and v2's q3024 (s6 to s8, answered to partial): wrong to fully right at both ends.
+    - q3089 (s2): partly right to partly right.
+    - None emptied.
+    - Point 1: 3 of 3 wrong are no longer wrong (at least 2 needed). Point 2: q3089 is neither wrong nor declined wrongly. Point 3: none emptied.
+    - In D's totals over the whole run, the baseline goes from wrong 53 → 51 and fully right 217 → 219, with Hindi unchanged. The v2 arm goes from wrong 6 → 5 and fully right 47 → 48.
+    - D's cross-check note: three code comments said "5 Dec", from the guessed times. They are corrected to 4 Dec in this save.
 - 4 Dec 22:55 IST, **C4.2: what is still wrong in the baseline after da2e337.** 22 answers are wrong in the replay at its with-first end. The judge's reasons were read locally; here are IDs only.
   - **13 are a misread or a claim beyond the passage,** which a code check cannot see: q1079, q2003, q2006, q2086, q3051, q3056, q3074, q4017, q4019, q4020, q4046, q4047, q4063. Four of them are on the deep path.
   - **9 give a view to the wrong source:**
