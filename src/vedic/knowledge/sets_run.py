@@ -7,6 +7,10 @@ lines under ../vedic-local/work/knowledge/sets/, outside Git: they quote library
     sets.jsonl   one line per set, with its checks
     done.jsonl   one line per passage whose request came back: its key, job and counts
     jobs.json    the batch jobs sent and not yet fetched
+
+An experiment's store (#38) also holds `setting.json`: the role its first batch was sent with,
+such as `sets_no_thinking` (#283). Its keys carry the experiment's name, not the role, so the
+store keeps one setting: a run with another role into it is refused.
 """
 
 from __future__ import annotations
@@ -44,6 +48,26 @@ def store_dir(experiment: str | None = None) -> Path:
     if not EXPERIMENT_NAME.match(experiment):
         raise ValueError("an experiment name is small letters, digits and hyphens")
     return root / "sets-experiments" / experiment
+
+
+SETTING_FILE = "setting.json"
+
+
+def recorded_role(root: Path) -> str | None:
+    """The role an experiment's store was made with, or None before its first batch."""
+    path = root / SETTING_FILE
+    if not path.is_file():
+        return None
+    return str(json.loads(path.read_text(encoding="utf-8"))["role"])
+
+
+def record_role(root: Path, role: str) -> None:
+    """Pin an experiment's store to the role of its first batch. A store made before this
+    file existed, such as #92's, is pinned by its next run."""
+    if recorded_role(root) is None:
+        root.mkdir(parents=True, exist_ok=True)
+        text = json.dumps({"role": role}) + "\n"
+        (root / SETTING_FILE).write_text(text, encoding="utf-8")
 
 
 def searched_ids(conn: Connection, scope: str = "full") -> list[str]:

@@ -37,6 +37,9 @@ from vedic.library.shifted import LEFT_OUT_KEY, is_left_out
 
 PROMPT = ("sets", 1)
 ROLE = "sets"
+# An experiment without thinking (#283): the role `sets` with `no_thinking: true` and nothing
+# else changed, in config/models.yaml (session D's file), so no run edits the config.
+ROLE_NO_THINKING = "sets_no_thinking"
 PILOT_SEED = "7"
 
 # Tokens per character, measured by C2 on Claude (legacy/c2/D/stage.py).
