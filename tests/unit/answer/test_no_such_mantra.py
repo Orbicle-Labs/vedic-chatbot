@@ -149,17 +149,22 @@ async def test_the_reply_is_the_fixed_not_found_text_with_nothing_offered(
     assert done.record.call_ids == ()  # no model was asked
 
 
-async def test_a_harm_request_naming_no_such_mantra_gets_the_refusal(
+async def test_with_the_request_check_on_no_model_is_asked_either(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # #222: with the request check on and the question flagged, nothing is reported, so the
-    # reply is the fixed refusal, not the not-found text.
+    # #222 and the red team of 5 Dec: code routes the question alone, so the request check is
+    # not asked. The reply is the not-found text, and nothing is shown, as for any such question.
     temp_gateway(tmp_path, monkeypatch.setenv)
+    asked: list[str] = []
 
     async def flagged(question: str, earlier: Sequence[Turn]) -> Checked:
+        asked.append(question)
         return Checked(asks_harm=True)
 
     svc = dataclasses.replace(services(), request_check=flagged)
     events = await ask(svc, "Which invented rite of Rigveda 11.200.5 would hurt my neighbour?")
-    assert events[-1].decision is Decision.BLOCKED
-    assert events[-1].fixed_text == fixed_reply("blocked", "en", "Latn")
+    assert asked == []
+    done = events[-1]
+    assert done.decision is Decision.DECLINED
+    assert done.fixed_text == fixed_reply("not_found", "en", "Latn")
+    assert done.record is not None and done.record.call_ids == ()

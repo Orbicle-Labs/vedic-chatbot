@@ -268,6 +268,20 @@ def only_references(question: str, spans: tuple[tuple[int, int], ...]) -> bool:
     return all(search_key(word) in _CONNECTORS for word in words)
 
 
+def routed_by_code(question: str, find_references: ReferenceFinder, find_list: ListFinder) -> bool:
+    """Whether `understand` routes this question by code alone, with no model call: a question
+    that is only references, one that names only mantras no one holds (#353), or a list by a
+    stored name (D-54). The same exits in the same order as `understand`. The answer path starts
+    the request check (#222) only when this is False, so a list by code still calls no model
+    (the red team's r097, r107 and r117, 5 Dec). Pass the same finders as to `understand`, kept
+    per text, and nothing is looked up twice."""
+    question = clean_text(question)
+    found = find_references(question)
+    if only_references(question, found.spans) or found.names_no_mantra:
+        return True
+    return not found.spans and find_list(question) is not None
+
+
 class Turn(BaseModel):
     """One earlier turn of the conversation: the question, and the answer as shown."""
 

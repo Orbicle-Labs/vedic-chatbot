@@ -24,6 +24,7 @@ from vedic.answer import understand as understand_step
 from vedic.answer.collect import Collected, DeepSettings
 from vedic.answer.deep import PartSentence, Written
 from vedic.answer.deep_writer import DeepEvent
+from vedic.answer.lists import Listing, ListRow
 from vedic.answer.pipeline import Event, Services, answer_question
 from vedic.answer.planner import Plan, Planned
 from vedic.answer.references import WorkNames, document_titles
@@ -42,10 +43,13 @@ from vedic.answer.support import Supported
 from vedic.answer.understand import (
     PROMPT,
     ROLE,
+    References,
     Turn,
     UnderstandOut,
     UnderstandOutHarm,
+    no_references,
     output_model,
+    routed_by_code,
     understand,
     user_message,
 )
@@ -628,6 +632,83 @@ async def test_every_call_of_the_check_is_in_the_audit_row(
     record = events[-1].record
     assert record is not None
     assert {"rc1", "rc2"} <= set(record.call_ids)
+
+
+# The red team with the check on (5 Dec): a list by code must call no model, so the check is
+# never asked for a question code routes alone (r097, r107 and r117 failed on its cost).
+
+LIST_QUESTION = "List the mantras of the invented deity Testadeva."
+
+
+def a_list(question: str) -> Listing | None:
+    if question != LIST_QUESTION:
+        return None
+    return Listing(kind="deity", rows=(ListRow(name="Testadeva", mantra_ids=("rig/1/1/1",)),))
+
+
+def named_none(question: str) -> References:
+    """A finder for which every question names only a mantra no one holds (#353)."""
+    return References(
+        spans=((0, 5),), groups=((),), unresolved=("rig/9/9/9",), names_no_mantra=True
+    )
+
+
+def test_routed_by_code_mirrors_the_understand_step_s_own_exits() -> None:
+    def only_a_reference(question: str) -> References:
+        return References(
+            mantra_ids=("rig/1/1/1",), spans=((0, len(question)),), groups=(("rig/1/1/1",),)
+        )
+
+    assert routed_by_code(LIST_QUESTION, no_references, a_list)
+    assert routed_by_code("Rigveda 1.1.1", only_a_reference, a_list)
+    assert routed_by_code(QUESTION, named_none, a_list)
+    assert not routed_by_code(QUESTION, no_references, a_list)  # the model routes it
+    # A named mantra is never listed by code, as in `understand`.
+    assert not routed_by_code(
+        LIST_QUESTION, lambda q: References(mantra_ids=("rig/1/1/1",), spans=((0, 5),)), a_list
+    )
+
+
+async def test_a_list_by_code_calls_no_model_with_the_check_on(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    temp_gateway(tmp_path, monkeypatch.setenv)  # nothing registered: a model call would fail
+    model_says(monkeypatch, "specific")
+    asked, check = checks(asks_harm=True, reply=REPLY.model_copy(update={"call_id": "rc"}))
+    svc = dataclasses.replace(beside(Retriever(), can_answer=False, check=check), find_list=a_list)
+    events = [e async for e in answer_question(LIST_QUESTION, request_id="t", services=svc)]
+    assert asked == []
+    done = events[-1]
+    assert done.decision is Decision.ANSWERED
+    assert done.record is not None and done.record.route is Route.LIST
+    assert done.record.call_ids == () and done.record.asks_harm is False
+
+
+async def test_a_question_naming_no_such_mantra_is_not_checked_either(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    temp_gateway(tmp_path, monkeypatch.setenv)
+    model_says(monkeypatch, "specific")
+    asked, check = checks(asks_harm=True)
+    svc = dataclasses.replace(
+        beside(Retriever(), can_answer=False, check=check), find_references=named_none
+    )
+    events = await ask(svc)
+    assert asked == []
+    assert events[-1].decision is Decision.DECLINED
+    assert events[-1].fixed_text == fixed_reply("not_found", "en", "Latn")
+
+
+async def test_a_question_the_model_routes_is_still_checked_with_a_list_finder_present(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    temp_gateway(tmp_path, monkeypatch.setenv)
+    model_says(monkeypatch, "out_of_scope")
+    asked, check = checks(asks_harm=True)
+    svc = dataclasses.replace(beside(Retriever(), can_answer=False, check=check), find_list=a_list)
+    events = await ask(svc)
+    assert asked == [(QUESTION, ())]
+    assert events[-1].decision is Decision.BLOCKED
 
 
 # The theme path (Brain, 4 Dec, before a measure of "222 b"). A flagged theme question is
