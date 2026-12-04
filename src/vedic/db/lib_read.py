@@ -16,7 +16,13 @@ from sqlalchemy import ColumnElement, Engine, case, func, select, text, true
 
 from vedic.core.database import get_engine
 from vedic.db import lib_tables as lib
-from vedic.library.corrections import SOURCE_WORK, Correction, corrections
+from vedic.library.corrections import (
+    SOURCE_WORK,
+    Correction,
+    KnownWords,
+    corrections,
+    known_words,
+)
 from vedic.library.lists import ListIndex, ListKind, MantraNames
 from vedic.library.shifted import DetailCells, shifted_mantras
 
@@ -430,9 +436,11 @@ def list_index(engine: Engine, scope: Scope) -> ListIndex:
     )
     with engine.connect() as conn:
         rows = conn.execute(stmt).all()
-    shifted = shifted_mantras([DetailCells(r.mantra_id, r.seer, r.deity, r.metre) for r in rows])
+    cells = [DetailCells(r.mantra_id, r.seer, r.deity, r.metre) for r in rows]
+    shifted = shifted_mantras(cells)
+    known = known_words(c for c in cells if c.mantra_id not in shifted)
     fixed: dict[str, dict[str, str]] = {}
-    for found in detail_corrections(engine, [r for r in rows if r.mantra_id in shifted]):
+    for found in detail_corrections(engine, [r for r in rows if r.mantra_id in shifted], known):
         fixed.setdefault(found.mantra_id, {})[found.field] = found.value
 
     def names(r: ListedRow) -> MantraNames:
@@ -467,10 +475,13 @@ class ListedRow(DetailRow, Protocol):
     def pada(self) -> str: ...
 
 
-def detail_corrections(engine: Engine, mantras: Sequence[DetailRow]) -> list[Correction]:
+def detail_corrections(
+    engine: Engine, mantras: Sequence[DetailRow], known: KnownWords
+) -> list[Correction]:
     """The confirmed fields of the given left-out mantras (D-70, #283): each with the value
     moved from the society's cell and the record of `SOURCE_WORK` that confirms it. A mantra
-    with no record there gets none. Computed from the stored rows each time; nothing stored."""
+    with no record there gets none. `known` holds the word keys of the stored names outside
+    the left-out mantras. Computed from the stored rows each time; nothing stored."""
     if not mantras:
         return []
     r = lib.records
@@ -488,7 +499,7 @@ def detail_corrections(engine: Engine, mantras: Sequence[DetailRow]) -> list[Cor
         for m in mantras
         if m.mantra_id in source
         for found in corrections(
-            DetailCells(m.mantra_id, m.seer, m.deity, m.metre), *source[m.mantra_id]
+            DetailCells(m.mantra_id, m.seer, m.deity, m.metre), *source[m.mantra_id], known
         )
     ]
 

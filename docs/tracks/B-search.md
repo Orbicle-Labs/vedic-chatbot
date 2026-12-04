@@ -382,6 +382,16 @@ named A.
   - `test_baseline_dense_data.py` now takes both scopes and records the weights (8f01302).
   - D runs it on the Answer laptop for about half a cent (#307).
   - Mini runs again so that both scopes use today's weights (E8 interim).
+- **4 Dec: landing #308 merged** as ea19a8f, notice #309.
+  - It carried B's two-scope baseline test (8f01302) and A's cutter rules (7226530, #105).
+  - B's two points on 7226530 went into A's 3b025e4:
+    - a gloss after `!` stays with the word, more words after it or not;
+    - the verse-mark docstring now matches the code.
+- **4 Dec: landing #310 merged** as c691f10, notice #311.
+  - It carried A's #306 fix (0faebfd), the recut sheet for #105 (3b025e4), and A's marked-sheet guard (90da942).
+  - B's own `poe check` stopped at the type step on A's unsaved edit in the working tree. CI on the committed head was green.
+  - **B's slip:** 90da942 was pushed after the PR opened. B re-read the head at merge time, so it landed without a cross-check. B cross-checked it after the merge and found it OK (#310), and corrected #311.
+  - From now on B merges with exactly the head it cross-checked, and a later push waits for the next landing.
 
 #### Needs the lead
 

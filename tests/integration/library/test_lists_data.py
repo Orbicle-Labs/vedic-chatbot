@@ -22,6 +22,7 @@ from sqlalchemy.exc import OperationalError
 from vedic.core.database import get_engine
 from vedic.db import lib_tables as lib
 from vedic.db.lib_read import detail_corrections, list_index, mantras_listed
+from vedic.library.corrections import known_words
 from vedic.library.lists import (
     NAME_KINDS,
     ListKind,
@@ -131,7 +132,12 @@ def test_every_stored_name_finds_every_mantra_that_carries_it_and_no_shifted_one
     engine: Engine, ordered: list[Row], shifted: set[str], kind: ListKind
 ) -> None:
     # D-70 (#283): a left-out mantra is listed only under a field the source confirms.
-    fixed = detail_corrections(engine, [r for r in ordered if r.mantra_id in shifted])
+    known = known_words(
+        DetailCells(r.mantra_id, r.seer, r.deity, r.metre)
+        for r in ordered
+        if r.mantra_id not in shifted
+    )
+    fixed = detail_corrections(engine, [r for r in ordered if r.mantra_id in shifted], known)
     corrected = {(found.mantra_id, found.field) for found in fixed}
     expected: dict[str, set[str]] = defaultdict(set)
     by_form: dict[str, set[str]] = defaultdict(set)  # a deity's or seer's row (#265)

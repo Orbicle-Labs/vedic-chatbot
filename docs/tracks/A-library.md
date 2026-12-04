@@ -369,6 +369,43 @@ named B.
     - The accented Yajurveda column reaches a reader nowhere but the mantra line, which shows plain text for the Yajurveda.
     - `docs/DATA_SCOPE.md` section 8 has the society's answer (f7fa59e, HEADS-UP to B first). #79 and #104 are closed.
     - Next in A3.2: the matcher and the table `lib.detail_corrections`. The migration waits for its turn.
+  - **#283 point 1, done in 373a9e9 (A3.2), with no table and no migration:**
+    - `vedic.library.corrections` works the corrections out from the stored rows when the lists are built, and names the record that confirms each one.
+    - A left-out mantra's seer, deity or metre field goes back into its list where Pt. Jaydev Sharma's bhashya confirms it in its place, field by field. The value is the society's own cell, moved to its field.
+    - On the full library: seer 449, deity 280, metre 161, pinned in a data test. Every corrected field is listed, and no uncorrected one is.
+    - Cards and sets are unchanged.
+    - Still to do: `docs/DATA_SCOPE.md` sections 5 and 8, a shared file, with a HEADS-UP to B first.
+  - **#303 (D), 66a285e:** the quarantine data test fails only on a kept card of a left-out mantra that was stored without `details_left_out`. Cards written without the cells carry the flag and are kept, as ARCHITECTURE 4.5 intends. The commit's prefix "A4.5" names no task; the work belongs to A3.2's guard.
+  - **#306 (C), 0faebfd (A2.0): a visarga typed as h inside a Roman word now finds its name.** The question's key without that h is tried last, so a name with an h of its own is found first, and no two stored names fall together. Measured on the full library, from the Excel files, with every stored name typed in plain Roman and h for each visarga:
+    - names missed before and found now: deity 4, seer 7, metre 8 of 9;
+    - no other name's result changes.
+  - **#105 (A2.2): the cutter's standard rules, from the lead tab's marks of 4 Dec** (7226530). They apply to every profile but Subodh's two.
+    - A meaning ends at its sentence's danda, at a vocative's exclamation mark, at a verse mark with its number, and in the Marathi and Gujarati columns at a full stop. It ends there only when more words or a number follow, and never inside brackets.
+    - In `paren`, a comma bracket is one word when one of its words is a pada form of the mantra; otherwise it is an explanation inside the meaning.
+    - A word may hold a joiner. With an equals sign, a bracket word may hold a hyphen.
+    - In `dash`, the Devanagari words before one dash are one word, and a minus sign may stand for the dash.
+    - B's point on #308 (3b025e4): after an exclamation mark, any glosses in square brackets that follow stay with the word.
+    - Against every mark: no row marked right changes, and every row marked wrong that a sign decides is changed.
+    - Still wrong: dayanand-rig-sa 138, and vedkumar-yajur-mr 108, 202 and 272.
+    - Sample rows that change:
+
+      | Sheet | Rows |
+      |---|---:|
+      | harisharan-rig | 58 |
+      | harisharan-atharva | 69 |
+      | dayalmuni-rig-gu | 58 |
+      | harisharan-yajur | 95 |
+      | dayanand-rig-hi | 21 |
+      | dayanand-rig-sa | 15 |
+      | harisharan-sama | 106 |
+      | kshemkaran-atharva-hi | 5 |
+      | vedkumar-yajur-mr | 38 |
+      | dayalmuni-atharva-gu | 53 |
+
+    - **The recut sheet the lead tab asked for (3b025e4):** `lib meanings-sample --recut` writes `<profile>-recut.csv` beside each old sheet. Each old row keeps its old place, and beside it are the new word and meaning and a state: same, changed, gone or not found. The old sheet is never written. Run steps are on #105.
+    - **90da942:** a plain `meanings-sample` keeps every sheet that holds a mark. It reached `main` with #310 because it was pushed before the merge. B cross-checked it after the merge, found it OK, and said so on #310.
+  - **Cross-checks:** B's landings #301 and #304. A raised two points on the bulk load (86feb8a) and one on a build reported red (e6c89fc), and B fixed all three before the merges. Landings #308 and #310 (c691f10) carried A's commits only.
+  - **For the landings:** B merges only the head it reviewed, so a commit A pushes while a pull request is open goes to the next landing.
 
 ### Decided without the lead
 
@@ -397,6 +434,6 @@ named B.
 
 - #38: the pilot ran and is reported. Two points wait: the bulk run's yes ($102.54, above the $95 limit) and `max_tokens` for the role `sets` (session D's `config/models.yaml`). A1.7 is parked on it. The bulk run goes to session D (D-60).
 - #37 (to C): review of the new prompt `prompts/sets/v1.md`. C said OK, with one suggestion: `SetsOutput` carries a comment instead of its docstring, so no `description` goes to the model. Done in 62864e7 on 29 Nov, and #37 is closed. Nothing waits here.
-- #105: a second model marks 300 entries per dictionary profile (A2.2, D-70 point 3). Session X builds the pack; the lead runs it. The two Subodh profiles are accepted.
+- #105: a second model marks 300 entries per dictionary profile (A2.2, D-70 point 3). Session X builds the pack; the lead runs it. Three profiles are accepted: the two Subodh profiles and kshemkaran-atharva-hi (98.3 %). For the other nine, the lead tab reads the recut sheets (3b025e4) under the standard rules of 7226530.
 - #104: the two points stay as they are, written down as known (D-70 point 1). Section 8 of `docs/DATA_SCOPE.md` has the answers (f7fa59e); #79 and #104 are closed.
 - The local Postgres restarted itself once during an ingest (12:43 UTC). B saw 0.1 GB of 7.7 GB memory free right after; memory pressure on this laptop is the likely cause. A full ingest and passage build fit, but nothing else heavy should run beside them.

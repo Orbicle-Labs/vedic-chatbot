@@ -3,15 +3,24 @@ confirms it in its place. Invented names and cells only; never library text."""
 
 from __future__ import annotations
 
-from vedic.library.corrections import corrections, sukta_details
+from vedic.library.corrections import KnownWords, corrections, known_words, sukta_details
 from vedic.library.shifted import DetailCells
 
 # The source's cell of one invented sukta: the seer, the deity, then numbers and their metres.
 SUKTA = "सुकविः। वनपतिः। १, ३ वेणुका। २ निचृद्वेणुका। (४ सुधरः) ५-७ कलिका। तृचम्॥"
+# The stored names of mantras outside the left-out ones, read as headed.
+KNOWN = known_words(
+    [
+        DetailCells("rig/1/1/1", seer="सुकविः, कौशलः", deity="वनपतिः", metre="वेणुका"),
+        DetailCells("rig/1/1/2", seer="धीरः", deity="सुधरः, मेघपतिः", metre="कलिका"),
+    ]
+)
 
 
-def found(cells: DetailCells, source: str = SUKTA) -> list[tuple[str, str, str]]:
-    return [(c.field, c.value, c.given_column) for c in corrections(cells, source, "w|r1")]
+def found(
+    cells: DetailCells, source: str = SUKTA, known: KnownWords = KNOWN
+) -> list[tuple[str, str, str]]:
+    return [(c.field, c.value, c.given_column) for c in corrections(cells, source, "w|r1", known)]
 
 
 def block(number: int, rishi: str | None, devata: str | None, chhanda: str | None) -> DetailCells:
@@ -63,5 +72,47 @@ def test_the_mantra_outside_the_block_reads_as_headed() -> None:
 
 
 def test_every_correction_names_its_source_record() -> None:
-    [first, *_] = corrections(block(1, "वनपतिः", "वेणुका", "सुकविः"), SUKTA, "w|r1")
+    [first, *_] = corrections(block(1, "वनपतिः", "वेणुका", "सुकविः"), SUKTA, "w|r1", KNOWN)
     assert (first.mantra_id, first.source_record_id) == ("atharva/14/1/1", "w|r1")
+
+
+def test_the_known_names_are_the_words_of_the_stored_names_read_as_headed() -> None:
+    assert {"sukav", "kausal", "dhir"} <= KNOWN["seer"]
+    assert "vanapat" in KNOWN["deity"] and "vanapat" not in KNOWN["seer"]
+    assert KNOWN["metre"] == frozenset()
+
+
+def test_a_name_beside_a_word_that_is_no_known_name_confirms_nothing() -> None:
+    # The run may be a longer name; a person decides it (A3.2). The label word is no part of it.
+    source = "सुकविः ऋषिः। वनपतिः तरुणः देवता। १ वेणुका॥"
+    assert found(block(1, rishi="वनपतिः", devata="वेणुका", chhanda="सुकविः"), source) == [
+        ("seer", "सुकविः", "Chhanda"),
+        ("metre", "वेणुका", "Devata"),
+    ]
+    assert found(block(2, rishi="मेघपतिः", devata=None, chhanda=None), "सुकविः। १ मेघपतिः तरुणः॥") == []
+
+
+def test_names_of_one_kind_written_without_commas_are_a_list() -> None:
+    source = "सुकविः धीरः। वनपतिः सुधरः। १ वेणुका॥"
+    assert found(block(1, rishi="सुधरः", devata=None, chhanda="धीरः"), source) == [
+        ("seer", "धीरः", "Chhanda"),
+        ("deity", "सुधरः", "Rishi"),
+    ]
+    # a seer's name is no deity: beside a deity it is an unknown word of that kind
+    assert found(block(1, rishi="वनपतिः", devata=None, chhanda=None), "धीरः। वनपतिः धीरः॥") == []
+
+
+def test_only_the_runs_of_the_field_s_own_place_count() -> None:
+    # The seer named alone in its place, and elsewhere in the cell beside another word.
+    source = "सुकविः। सुकविः तरुणः। १ वेणुका॥"
+    assert found(block(1, rishi=None, devata=None, chhanda="सुकविः"), source) == [
+        ("seer", "सुकविः", "Chhanda")
+    ]
+
+
+def test_a_name_across_a_comma_of_the_source_is_not_one_name() -> None:
+    source = "सुकविः। सुधरः, मेघपतिः। १ वेणुका॥"
+    assert found(block(1, rishi="सुधरः मेघपतिः", devata=None, chhanda=None), source) == []
+    assert found(block(1, rishi="सुधरः, मेघपतिः", devata=None, chhanda=None), source) == [
+        ("deity", "सुधरः, मेघपतिः", "Rishi")
+    ]
