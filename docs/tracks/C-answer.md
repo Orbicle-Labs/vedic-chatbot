@@ -1728,3 +1728,26 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - Read with scratch `c42c/drops_by_group.py <run>` and the marks.
     - Both arms run on one code, with da2e337 in. Beside the totals, each group is reported on its own, Hindi first (Brain's note, before any run). This adds a report, not a point.
     - v6 changes nothing in how a prayer or a wish is told. #45 kind 2's one line, if the lead asks for that run, is added to whichever writer is the default then.
+- 4 Dec 22:26 IST, **C4.2: writer v6's paired run, read. It passes all four points.** D ran both arms on mini, 80 of 80 each, 0 errors, one code (4a4524d; only C's track file changed before 2a0641e). A = `c42-writer80-v2-20261204`, B = `c42-writer80-v6-20261204`. The pair cost about $2.49 in runs, plus the two judges.
+  - No question went deep or to a list in either arm, so none is left out.
+  - **The line:**
+    1. `source` drops 101 → 32, at most half (50.5): **pass**. Answers with a source drop: 49 → 17.
+    2. `fully_right` 47 → 50: **pass**.
+    3. `wrong` 6 → 6, at most 8: **pass**.
+    4. `partly_right` + `declined_wrong` 27 → 24 (10 + 17 → 11 + 13): **pass**.
+  - Beside the line: attribution drops 83 → 41, support drops 56 → 43; sentences shown 305 → 325; declines 17 → 13; partial answers 32 → 24. Cost a question about the same ($0.016 against $0.015).
+  - **Each group, Hindi first (a report, not a point):**
+    - **hi:** fully right 12 → 10, partly 4 → 5, wrong 0 → 2, declined wrongly 4 → 3. Source drops 17 → 2.
+      - The 2 new wrongs are one sentence each, in answers whose other sentences the judge found correct. q1011: one sentence misreads a simile. q1026: v6 kept more views (9 sentences shown against 4), and one names a work its cited passage does not carry.
+      - Neither is the cascade, and neither comes from v6's new rules. With 20 questions, a move of 2 is small, but it goes to the lead.
+      - q1008: partly right → declined. All 5 of its sentences came without a citation: in D's run the language check dropped them, and in one more asking (about 2 cents) the source check did. v2 lost 3 of its sentences on this question too.
+    - **hi_roman:** fully right 11 → 15, wrong 5 → 1, partly 2 → 2, declined wrongly 2 → 2.
+    - **en:** fully right 11 → 12, wrong 1 → 2, partly 1 → 1, declined wrongly 7 → 5.
+    - **sa_quote:** fully right 13 → 13, wrong 0 → 1, partly 3 → 3, declined wrongly 4 → 3.
+  - **Declines where the writer itself said the documents do not answer, with nothing dropped:** 14 in A and 12 in B, with 10 in both.
+    - v6 answers 4 of A's, at least in part: q1012, q2009, q3021, q4018.
+    - It newly declines 2: q3011 and q4015.
+  - **So `writer.PROMPT` becomes v6 for the default settings,** as the line says. v3 to v5 and the deep writer stay as they are.
+  - **The switch waits on D's gate.** With v6 as the default, `uv run poe check` fails `tests/unit/evals/test_gate.py`: 14 `RecordingMissing`. `gate.services()` sets no writer prompt and follows the default, and its recordings were made with v2.
+    - D was asked to pin the gate's writer prompt: v2 as recorded, or re-recorded with v6.
+    - C took the switch back out of the folder until then, so no run of D's uses unsaved code. It is saved as soon as the pin is.
