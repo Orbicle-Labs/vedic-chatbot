@@ -1468,3 +1468,38 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - If all four pass, B becomes the default and the deep writer takes the same line. Otherwise v2 stays.
 - 4 Dec, **landing 64 (#336) cross-checked, OK, read to 0a3e6f5** (7412317677): D's human-v0 stored records (73c1244), `batch_hold_usd` (24855b6, no caller yet), the baseline's history row (c636518), D's and L's logs. One note, not blocking: in 73c1244, a failed twin lookup also skips the stored records. Nothing in the answer path changed.
   - Merged as 243f33e. D's note on C's 2a89756 (7412315281): a spaced ". . ." still ends a sentence at each dot. In D's runs, 0 of 12,132 shown sentences hold a spaced run of dots or a lone dot at an edge, so it waits until one is seen. A lone "." would be no sentence anyway, as `_tidy` leaves it empty.
+- 4 Dec evening, **C4.2, D's baseline read** (`baseline-20261204-mini`: regression360 on mini, 360 answers at 1d91043, judged by judge/v1; `vedic eval misses` at no cost; IDs and counts only).
+  - **Labels:** 217 fully right, 51 partly right, 53 wrong, 30 declined wrongly, 9 lists (no label).
+    - The 80 Hindi questions are as before: 4 wrong.
+    - The wrong answers are in the new groups: sa_quote 19 of 90, en 16, hi_roman 12, hi 6.
+  - **Misses by stage (143):**
+    - C's stages: writer 40, support check 25, code checks 12, code route 9, deep path 6, selector doubt 5.
+    - B's stages: selector 27, search 19.
+  - **The writer's 40 are all wrong, and 33 of them are one fault: a view given to the wrong commentator.** The judge's reasons name a pointing word that the attribution check does not know:
+    - English: "His", "It", "For him", "In his ...".
+    - Roman Hindi spelled with w: "wahan", "wahi (bhashya)".
+    - Hindi: "उसके".
+    - The other 7 misread a passage.
+  - **Measured by replaying `points_elsewhere` over the shown sentences in order, with the words added in scratch only:**
+    - **The baseline:**
+      - Of the 53 wrong answers, it touches 38 (69 sentences). In 28 of the 33 attribution misses, the sentence the judge names is among those dropped.
+      - It touches 12 fully right answers (17 sentences) and 9 partly right (12). No answer is emptied.
+      - **The 12 fully right:**
+        - q2008 and q2058 hold a real attribution fault the judge passed. q2051's "His" is a king's, but its sentence cites another commentator without naming him.
+        - Six are a Sanskrit and Hindi pair of one author ("His Hindi commentary says the same"): q2052, q3052, q4005, q4029, q4072 and q4085.
+        - q2019 and q2061 are Harisharan's commentaries on other Vedas, which the library does not link. q2089 names its source later in the sentence.
+      - **The 9 partly right:**
+        - q2011, q2053, q3009, q4065 (s3) and q4080 hold a real fault.
+        - q4021, q4058 and q4065 (s2) are such a pair. q2071 is Krishnakant's English and Hindi works. q2033's "It" is not a work.
+    - **The earlier judged runs of the 80:** 0 to 3 answers touched a run, all wrong, except one fully right sentence in m2-whole.
+    - Matching by the works' author changes nothing, because `display_author` is empty for every work. A's `twin_work_id` links 9 Sanskrit and Hindi pairs of one author. Counting a twin as the same person would leave 8 fully right answers touched (12 sentences), but it needs A's `works_by_ids` to give the twin, so it is a later step.
+  - **The fix, built when D's run of 80 has ended:** the attribution check learns only the words found above, as spellings or forms of the kinds it already has.
+    - A person or a work, where the same work is needed: his, for him, in his, it, उसके, उसका, उसकी, "wahi bhashya" and "vahi bhashya".
+    - A place, where the same work on the same mantra is needed: wahan, wahaan, wahi, wahin, vahi, vahin.
+    - "wah" (one partly right, no wrong), her, their and its stay out, as no data supports them.
+    - The check only gets stricter, and each word gets a test with invented text.
+  - **Its line, written before any run with it, read on the next judged run of regression360 on mini, against this baseline:**
+    1. Wrong on the 270 questions of en, hi_roman and sa_quote: at most 37 (baseline 47).
+    2. Fully right on those 270: at least 147 (baseline 155).
+    3. Wrong on the 90 Hindi questions: at most 8 (baseline 6).
+    - If any point fails, the new words come out and the counts go to the lead.
