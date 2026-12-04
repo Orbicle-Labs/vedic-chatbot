@@ -2068,3 +2068,13 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   3. **"r146 report":** the lead wants what the chatbot did: a report of what the commentators say, with references. D changes the pack's expectation for r146 and its two twins (r126 in English, r136 in Hindi; checked in the pack). No understand version needs to keep it out.
   4. **#222 stays off** (Brain's advice, "222 a" for now). The line's verdict is above, and the ordering fault is fixed anyway (a447bce), so a later "222 b" starts clean.
   5. **"speed ok":** 7.5 s, even 9 s, is accepted for the prototype. Nothing is built for speed.
+- 5 Dec 00:45 IST, **#358 (B3.1, theme retrieval, fb662d3 on `main`) taken: wired after the sync, changes no answer** (comments 7421541352 and 7421594636).
+  - B's `TopicFinder.__call__(topic_ids) -> list[str]` is C's `TopicMantras` hook as it is. `collect` asks it only when the plan has topic IDs.
+  - **The wiring:** `topic_mantras=await asyncio.to_thread(themes.topic_finder, scope)` in `build_services`, with a test on a fake `read_tags`.
+    - It goes in after Brain's sync brings fb662d3, so after D's "ended" and #45's arm B.
+    - It changes no answer while `Services.topics` is unwired, because the planner then has no topic IDs.
+  - **B's build times** (7421573622): mini about 1 s; full about 2 s warm and 5 s cold. They are paid once per service build, in a thread.
+    - C chose neither of B's options. An empty finder until the build ends (b) would make a run's first questions depend on timing. A narrower read (a) has no measured need.
+    - C asks again if D's whole measure on full after the sync is above 10 s, or when a full cards run (#139) is planned. (a) comes first then.
+  - **Turning topics on** is its own step, with a line written when A's shortlist (A2.3) lands as `Services.topics`. B's `rank_mantras` order joins `choose_mantras` there as one more ranking.
+  - Also answered: #355 (taken in b6e36d5) and #344 (#342 wired in 7661aab and off by C2.5's line; #340 unused until a run shows a twin drop costing an answer).
