@@ -106,6 +106,11 @@ class HumanQuestion(BaseModel):
     # run loads the set and never written back: the same author's other-language record on the
     # same mantra answers the question too (#148).
     twin_work_ids: tuple[str, ...] = Field(default=(), exclude=True)
+    # The stored records of those works on those mantras, as (work_id, mantra_id, record_id),
+    # filled when a run loads the set and never written back. A record that session A linked
+    # by its own text keeps its row ID (`<work>|row/<excel row>|1`, #315), which an ID built
+    # from the work and the mantra does not name (A on #283).
+    stored_records: tuple[tuple[str, str, str], ...] = Field(default=(), exclude=True)
 
     def expected_records(self) -> set[str]:
         """The records that answer it: each named work on each mantra the writer named."""
@@ -117,7 +122,13 @@ class HumanQuestion(BaseModel):
 
     def _records(self, works: Sequence[str]) -> set[str]:
         mantras = [k for k in self.mantra_keys if not k.endswith("/*")]
-        return {record_id(work, mantra) for work in works for mantra in mantras}
+        built = {record_id(work, mantra) for work in works for mantra in mantras}
+        stored = {
+            record
+            for work, mantra, record in self.stored_records
+            if work in works and mantra in mantras
+        }
+        return built | stored
 
 
 class SheetError(ValueError):

@@ -209,9 +209,17 @@ def _with_twins(
     if invented or not any(isinstance(q, HumanQuestion) and q.work_ids for q in questions):
         return list(questions)
     try:
-        return runner.with_twin_works(questions, runner.library_twin_works())
+        questions = runner.with_twin_works(questions, runner.library_twin_works())
     except Exception as error:  # session A's table is not there: no twins
         typer.echo(f"Twin works lookup failed ({type(error).__name__}): twins count as misses.")
+        return list(questions)
+    try:  # a record A linked by its text keeps its row ID (#315), so read the stored IDs
+        return runner.with_stored_records(questions, runner.library_records(questions))
+    except Exception as error:
+        typer.echo(
+            f"Stored records lookup failed ({type(error).__name__}): only IDs built from the "
+            "work and the mantra count."
+        )
         return list(questions)
 
 
