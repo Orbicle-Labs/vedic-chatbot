@@ -1072,7 +1072,15 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
     - The retried answer comes up to one deep call later, about 30 s for r115. It is answered instead of declined, past the 40 s target.
   - **Its line:**
     - Tests with invented calls: the retry happens once, only under the three conditions, and never after text was given. The first call's row and the retry's row are both in the log. Record mode does not keep the cut-off result.
-    - After the next live runs, the call log is read: every no-text `max_tokens` stop of a no-thinking role is followed by exactly one retry. It passed twice after, unchanged, and the failing test was not printed. If it happens again, it is caught with `-x` and read.
+    - After the next live runs, the call log is read: every no-text `max_tokens` stop of a no-thinking role is followed by exactly one retry.
+  - Built and saved as 131dd2f. `poe check` passed: 2,827 tests and the repo guard.
+- 4 Dec, **`--request-check` on `vedic eval run` and `vedic eval redteam`** (Brain's NEED for #222's measure, built as `--word-lookup` was).
+  - It is for one run only: session C's check runs beside understand (`Services.request_check = check_request`).
+  - It is kept in `run.json` (`request_check`) and in the manifest (`request_check/v3 x2`), and named in the estimate line and the results report.
+  - It is refused with `--history` and `--invented`, and when the check's prompt file is missing. A resume with another value is refused.
+  - Each trace now keeps `asks_harm` (C's record), so a run shows which questions were flagged. Nothing is wired by default; the pick stays the lead's.
+  - A first version of the red-team test wrote two run folders of its invented pack into `../vedic-local/reports/d/runs` (`red-rc`, `red-plain`). They were removed at once, and the test now writes under its own temporary folder.
+  - The measure, the pack on the head with the check against `redteam-20261204-head` by C's line in a7149a9, waits for Brain's sync of landing 68 and for C's deep-path test. It passed twice after, unchanged, and the failing test was not printed. If it happens again, it is caught with `-x` and read.
 - 4 Dec, **D4.3 begun: RUNBOOK section 9** (708df3f, after a HEADS-UP). Today's measuring commands and switches, the two-step switch of a prompt with the gate's pin, and the real costs read from the call log: the writer pair about $1.25 a run and $0.47 a judge; the gate recording $0.08; check-v0 $0.04 to $0.08 a run.
 - 4 Dec, **G2's "no wrong reference", so far** (Brain's ask, free): 11 runs of 4 December, 824 answers, 0 wrong references, 0 inexact quotes and 0 errors. 7 of the runs have da2e337, and one writes with v6. The gate replays all 24 cases with every citation from the pool. The full run on today's code adds regression360 whole; the red team's last runs were on 1 December.
 - 4 Dec, **D4.1's frame** (Brain's ask, free): `vedic-local/reports/d/results/d41-frame-20261204.md`, outside Git. It holds:

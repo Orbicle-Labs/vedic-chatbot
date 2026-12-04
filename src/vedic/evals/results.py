@@ -484,6 +484,8 @@ def settings(info: RunInfo) -> str:
     ]
     if not info.support_check:
         parts.append("support check off")
+    if info.request_check:
+        parts.append("request check on (#222)")
     if info.pool:
         parts.append("pool " + ", ".join(f"{k}={v}" for k, v in sorted(info.pool.items())))
     if info.left_out:
