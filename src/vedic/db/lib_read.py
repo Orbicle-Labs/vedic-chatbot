@@ -9,13 +9,14 @@ from __future__ import annotations
 
 from collections.abc import Iterator, Sequence
 from functools import lru_cache
-from typing import Literal
+from typing import Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import ColumnElement, Engine, case, func, select, text, true
 
 from vedic.core.database import get_engine
 from vedic.db import lib_tables as lib
+from vedic.library.corrections import SOURCE_WORK, Correction, corrections
 from vedic.library.lists import ListIndex, ListKind, MantraNames
 from vedic.library.shifted import DetailCells, shifted_mantras
 
@@ -418,7 +419,9 @@ def list_index(engine: Engine, scope: Scope) -> ListIndex:
     service keeps it until it restarts, so restart it after a rebuild of the library.
 
     The left-out Atharvaveda mantras of D-59 and D-66 are found over the whole library,
-    whatever the scope, and their seer, deity and metre cells are left out."""
+    whatever the scope. Their seer, deity and metre cells are left out, except the fields that
+    a second source confirms (D-70, `vedic.library.corrections`): those are listed with the
+    corrected value."""
     _in_scope(scope)  # refuses a wrong scope before any read
     m = lib.mantras
     veda_order = case({"rig": 0, "sama": 1, "yajur": 2, "atharva": 3}, value=m.c.veda, else_=4)
@@ -428,14 +431,66 @@ def list_index(engine: Engine, scope: Scope) -> ListIndex:
     with engine.connect() as conn:
         rows = conn.execute(stmt).all()
     shifted = shifted_mantras([DetailCells(r.mantra_id, r.seer, r.deity, r.metre) for r in rows])
+    fixed: dict[str, dict[str, str]] = {}
+    for found in detail_corrections(engine, [r for r in rows if r.mantra_id in shifted]):
+        fixed.setdefault(found.mantra_id, {})[found.field] = found.value
+
+    def names(r: ListedRow) -> MantraNames:
+        if r.mantra_id in fixed:
+            field = fixed[r.mantra_id]
+            return MantraNames(
+                r.mantra_id, field.get("deity"), field.get("seer"), field.get("metre"), r.pada
+            )
+        return MantraNames(r.mantra_id, r.deity, r.seer, r.metre, r.pada)
+
     return ListIndex(
-        (
-            MantraNames(r.mantra_id, r.deity, r.seer, r.metre, r.pada)
-            for r in rows
-            if scope == "full" or r.in_mini
-        ),
-        left_out=frozenset(shifted),
+        (names(r) for r in rows if scope == "full" or r.in_mini),
+        left_out=frozenset(shifted.keys() - fixed.keys()),
     )
+
+
+class DetailRow(Protocol):
+    """A mantra's ID and its three cells as headed, as a database row or a named tuple has them."""
+
+    @property
+    def mantra_id(self) -> str: ...
+    @property
+    def seer(self) -> str | None: ...
+    @property
+    def deity(self) -> str | None: ...
+    @property
+    def metre(self) -> str | None: ...
+
+
+class ListedRow(DetailRow, Protocol):
+    @property
+    def pada(self) -> str: ...
+
+
+def detail_corrections(engine: Engine, mantras: Sequence[DetailRow]) -> list[Correction]:
+    """The confirmed fields of the given left-out mantras (D-70, #283): each with the value
+    moved from the society's cell and the record of `SOURCE_WORK` that confirms it. A mantra
+    with no record there gets none. Computed from the stored rows each time; nothing stored."""
+    if not mantras:
+        return []
+    r = lib.records
+    stmt = (
+        select(r.c.mantra_id, r.c.record_id, r.c.details)
+        .where(r.c.work_id == SOURCE_WORK, r.c.mantra_id.in_([m.mantra_id for m in mantras]))
+        .order_by(r.c.mantra_id, r.c.occurrence)
+    )
+    with engine.connect() as conn:
+        source: dict[str, tuple[str, str]] = {}
+        for row in conn.execute(stmt):
+            source.setdefault(row.mantra_id, (" ".join(row.details.values()), row.record_id))
+    return [
+        found
+        for m in mantras
+        if m.mantra_id in source
+        for found in corrections(
+            DetailCells(m.mantra_id, m.seer, m.deity, m.metre), *source[m.mantra_id]
+        )
+    ]
 
 
 def mantras_listed(
