@@ -481,6 +481,14 @@ named A.
   - **The cards stay dropped, and clearly now.** The sets already took the Hindi gain the cards had shown alone.
   - Written in `docs/experiments/E03-cards.md`. Told on #284 and to the lead on #139, because it bears on the full library's cards (about $245).
 - **Docker Desktop is not running on this laptop** (4 Dec, `uv run poe doctor`). Postgres and Qdrant are unreachable, so the data tests here and B's keyword rebuild after D-72 wait. Starting it is a step for a person, and B said so on #283.
+- **4 Dec, late: #353 from C.** A Veda named with numbers no mantra can have, such as a Rigveda mandala past the ten, is now reported.
+  - `vedic.search.references.invalid_references(text)` gives a list of `InvalidReference` (`veda`, `parts`, `start`, `end`): the references that `parse_references` drops.
+  - `parse_references` itself is unchanged, and so are its 238 invented cases. No valid case reports an invalid reference.
+  - These are not reported:
+    - a single bare number after a name, which may be a year;
+    - a label the Veda does not have;
+    - a later item of a list.
+  - Tests are in `tests/unit/search/test_references.py`. It lands at once as a hand-off for C.
 
 #### Needs the lead
 
