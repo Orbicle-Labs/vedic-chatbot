@@ -536,6 +536,14 @@ C and D, beside the lead's tab named Brain.
   - D's run m2-by-part cannot test the drawing order. Its `answers.jsonl` keeps the headings as strings and the sentences without a part number or an order of arrival, so the stream's order is not in it (read as keys and counts only).
   - X1.7 waits for the lead's choice, and then for a recorded by_part stream, such as a gate case.
 - 4 Dec, **D's injection filter (4b80540) needs nothing from the page.** A withheld question gets one `done`, decision `blocked`, with the fixed reply. The page draws that already, and is tested against the recorded `blocked` stream.
+- 4 Dec, **D-72 checked on the rebuilt library** (#298, synced as 8192bee, D's rebuild with fingerprint b47b4f4877cde1f174c4). This closes the check of c0c3a67.
+  - **The scan:** X read every text column of `lib`, printing only IDs, code points and counts, with the output kept outside Git.
+    - The only private-use characters left are the 5 unknown codes (U+F193, U+F197, U+F1AA, U+F1C9, U+F701): 33 characters, as D-72 counted.
+    - They are in 15 mantras of the Sama Veda (text and pada) and 2 commentary records. The passages repeat those 2 records.
+    - No mantra of the mini library holds one in its text.
+    - Every character in the font's `unicode-range`, in every column, is in the served font's cmap.
+  - **The drawing:** 4 mini mantras that hold D-72's rarer targets (sama/5, sama/406, atharva/8/10/1/10, yajur/9/39), drawn with the page's font in Edge. Every sign draws, with no box and no dotted circle.
+  - Seeing them on the live page waits for the API, because port 8000 is taken on this laptop.
 
 #### Decided without the lead
 
