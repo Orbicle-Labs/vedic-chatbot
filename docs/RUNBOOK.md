@@ -260,7 +260,13 @@ Write each paid command alone on its line, with its ceiling once. In a phase, th
 - in Veda and reference order;
 - its stated count and its first page right.
 
-One exception, by the lead's decision of 2 December, until #265 is decided: in a deity or seer list an extra mantra (not expected) is counted and named, and does not fail the list. The count and the first page are then judged with the extras taken in. The report names those lists under `with_extras`. A metre or word list's extras still fail it. On the full library on 2 December this gave deity 60 of 60, with 24 lists carrying extras, and seer 60 of 60, with 12.
+**A deity or seer list comes one row per stored form** (#265, the lead's answer of 4 December, read by sessions C and D the same day). It replaces the "count only" of 2 December.
+- The item is one stored form, as session A's `exact_form` reads a name (a final visarga or an anusvara before a consonant is no other form). It is asked by its commonest spelling and expects the mantras of every spelling of that form.
+- The item's own row is found by that form, not by its place, and is scored as a whole list above, with its own count and first page (50 when it is the first row, 10 otherwise).
+- The other rows are other stored names that match the words typed. The report names those lists under `with_other_forms`; they are never wrong.
+- A Hindi question in Devanagari typed the stored form, so its row must come first (cause `own_not_first`). A Roman or English one may find it anywhere.
+- An own row past the six rows the page shows is named under `own_row_hidden`, with its count and page unchecked, and is not wrong.
+- An extra mantra now fails every kind of list, and the report names those lists under `with_extras`.
 
 **A run name is used once.** `vedic eval run` (except with `--resume`), `vedic eval redteam` and `vedic eval routes` refuse a `--run-id` whose run already exists. The refusal comes before the yes and before any spend, so a run an issue has read is never written over. Give each draw of a measure its own name, such as `-d1` and `-d2`.
 
