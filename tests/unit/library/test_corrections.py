@@ -3,7 +3,13 @@ confirms it in its place. Invented names and cells only; never library text."""
 
 from __future__ import annotations
 
-from vedic.library.corrections import KnownWords, corrections, known_words, sukta_details
+from vedic.library.corrections import (
+    READ_BY_A_PERSON,
+    KnownWords,
+    corrections,
+    known_words,
+    sukta_details,
+)
 from vedic.library.shifted import DetailCells
 
 # The source's cell of one invented sukta: the seer, the deity, then numbers and their metres.
@@ -116,3 +122,14 @@ def test_a_name_across_a_comma_of_the_source_is_not_one_name() -> None:
     assert found(block(1, rishi="सुधरः, मेघपतिः", devata=None, chhanda=None), source) == [
         ("deity", "सुधरः, मेघपतिः", "Rishi")
     ]
+
+
+def test_a_run_a_person_has_read_confirms_by_its_place_alone() -> None:
+    # The lead on #283: in atharva/18/4, 1 to 80, the deity's run names the society's deities.
+    source = "सुकविः। वनपतिः तरुणः देवता। १ वेणुका॥"
+    read = DetailCells("atharva/18/4/1", seer="वनपतिः", deity=None, metre=None)
+    assert found(read, source) == [("deity", "वनपतिः", "Rishi")]
+    outside = DetailCells("atharva/18/4/81", seer="वनपतिः", deity=None, metre=None)
+    assert found(outside, source) == []
+    assert found(block(1, rishi="वनपतिः", devata=None, chhanda=None), source) == []
+    assert {("atharva/18/4", "deity"): range(1, 81)} == READ_BY_A_PERSON
