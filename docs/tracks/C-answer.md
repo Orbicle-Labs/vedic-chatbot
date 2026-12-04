@@ -1519,6 +1519,20 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
         - Points 1 and 3 count the label `wrong` only, as the baseline's 47 and 6 did. `declined_wrong` stays apart (baseline 20 on the 270, 10 on the 90) and is reported beside. Point 2 counts `fully_right`, so an emptied answer leaves it: q3083 and q4003 were fully right.
   - **The twin step is asked of A as #340** (`to-a`, no hurry): `works_by_ids` to give each work's twin, either way round. Replayed with the saved check, twins as one person leave 38 wrong, 8 fully right and 7 partly right touched (84 sentences), against 38, 12 and 9 (98). C uses it only if the verdict keeps the new words, and measures it on its own.
       - The judge was sent by D after its command was saved as 83ea76a (20:19 IST): 70 answers, ceiling $3.10, `vedic eval replay-checks`. Results to `../vedic-local/reports/d/replays/c42-baseline-20261204/`.
+      - **Verdict (read by C at 20:26 IST from replay.json, D's figures confirmed): the line passes at both ends, so the new words stay.** 70 answers judged for $0.50, replay at 1d2759b.
+
+        | Point | Baseline | With first | Without first | Line |
+        |---|---|---|---|---|
+        | 1. `wrong` on the 270 | 47 | 19 | 19 | at most 37 |
+        | 2. `fully_right` on the 270 | 155 | 184 | 178 | at least 147 |
+        | 3. `wrong` on the 90 | 6 | 3 | 3 | at most 8 |
+
+        - `declined_wrong` on the 270: 20, 20, 25. The 5 more are the 5 emptied answers at the without-first end.
+        - **Edges:** q2033 stays partly right at both ends. q3041 goes from wrong to fully right at both ends. Together they move a point by at most 1, so neither decides one.
+        - **The 59 touched, baseline to with-first:** wrong to fully right 29, wrong to partly right 4, partly right to fully right 4. Unchanged: 11 fully right, 5 wrong, 4 partly right. Worse: 2, q2008 (fully right to wrong) and q4080 (partly right to wrong).
+        - **The 16 without their first sentence:** 5 emptied (q2011, q2088, q4080 partly right; q3083, q4003 fully right). q2085 fully right to wrong. q4085 and q4087 fully right to partly right.
+        - 11 of the 12 fully right answers the check touches stay fully right. So the twin step (#340) would keep sentences, not answers, by this reading. C uses A's field only if a later run shows a twin drop costing an answer.
+        - **D's caution, kept:** only the 70 were marked again, so part of the change can be the judge's own variation, and the replay has no control arm. The margins (18, 31, 5) are far above what 70 re-marks could plausibly move.
 - 4 Dec 20:21 IST, **C2.5's word-meaning path taken up again.** #105 is closed and the dictionary is version 1: `kb.word_meanings`, 12 profiles (Brain's HEADS-UP).
   - **Measured first** (local, no call; `baseline-20261204-mini` and the set's gold spans; IDs and counts only):
     - The baseline routed 40 questions to `word_meaning`.
