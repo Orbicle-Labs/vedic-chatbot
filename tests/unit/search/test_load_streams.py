@@ -73,6 +73,12 @@ class Recorder:
     async def upsert(self, name: str, points: list[Any]) -> None:
         self.calls.append(("upsert", (len(points), self.live["made"])))
 
+    async def update_collection(self, name: str, **kwargs: Any) -> None:
+        self.calls.append(("indexing_on", kwargs["optimizers_config"].indexing_threshold))
+
+    async def get_collection(self, name: str) -> Any:
+        return SimpleNamespace(status=qm.CollectionStatus.GREEN)
+
     async def get_aliases(self) -> Any:
         return SimpleNamespace(
             aliases=[
