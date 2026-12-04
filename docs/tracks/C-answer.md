@@ -1751,3 +1751,20 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - **The switch waits on D's gate.** With v6 as the default, `uv run poe check` fails `tests/unit/evals/test_gate.py`: 14 `RecordingMissing`. `gate.services()` sets no writer prompt and follows the default, and its recordings were made with v2.
     - D was asked to pin the gate's writer prompt: v2 as recorded, or re-recorded with v6.
     - C took the switch back out of the folder until then, so no run of D's uses unsaved code. It is saved as soon as the pin is.
+    - **The order, agreed by D and Brain:**
+      1. D pins `write_prompt=("write_normal", 6)` in `gate.services()`, records the gate again with v6 (at most about $1), reads every changed outcome, and saves.
+      2. C saves the switch.
+      3. D takes the pin out straight after, so the gate follows `writer.PROMPT` again.
+      - Every commit stays green, and the gate never tests v2 after the switch. Brain checks that the pin is out before landing 66 opens.
+- 4 Dec 22:40 IST, **C4.2: v6's Hindi confirmation line, written before any run that holds it** (Brain's ask: 20 Hindi questions cannot tell whether 0 to 2 wrong is noise, and Hindi readers come first).
+  - **Run:** the next judged run on mini that holds all 90 Hindi questions of regression360 (q1000 to q1089) with v6 as the default writer and da2e337's check in.
+    - It is either the lead's new full baseline (above $20, so it needs a person), or, with no answer by morning, the 90 Hindi questions alone (about $7 with the judge, inside the budget).
+    - All 90 count, deep and list answers too, as in the baseline. judge/v1.
+  - **Against:** the baseline's Hindi marks as replayed with da2e337's check (`../vedic-local/reports/d/replays/c42-baseline-20261204/replay.json`, the `hi` counts): fully right 65, partly right 11, wrong 3, declined wrongly 10, no label 1. Both ends of the replay give the same counts. Before the fix, the Hindi baseline was 62 fully right and 6 wrong.
+  - **The line:**
+    1. `wrong` on the 90: at most 6. That is the replay + 3, and no worse than the Hindi baseline before the fix.
+    2. `fully_right` on the 90: at least 62. That is the replay − 3, and no lower than the Hindi baseline before the fix.
+    - Brain proposed at most 8 wrong, the bar of the check fix's line. Against a replay of 3, that bar would let v6 add 5 wrong Hindi answers and still pass, so this line is tighter. It is set before any run, and it stays as written (rule 19).
+  - **If both pass:** v6 stays.
+  - **If either fails:** v6 comes out, `writer.PROMPT` goes back to v2, the gate is recorded again, and the counts go to the lead.
+  - Beside the line, as a report: `partly_right`, `declined_wrong`, the source drops, and every Hindi answer whose label moves against the replay, by qid.
