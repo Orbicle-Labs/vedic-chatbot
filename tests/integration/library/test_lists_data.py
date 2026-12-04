@@ -146,6 +146,12 @@ def test_every_stored_name_finds_every_mantra_that_carries_it_and_no_shifted_one
             for name in split_names(getattr(row, kind)):
                 expected[name].add(row.mantra_id)
                 by_form[exact_form(name)].add(row.mantra_id)
+    # A left-out mantra's confirmed field is listed under its corrected value (D-70, 373a9e9),
+    # so its form's row holds it too.
+    for found in fixed:
+        if found.field == kind:
+            for name in split_names(found.value):
+                by_form[exact_form(name)].add(found.mantra_id)
     missed, widened, skipped, leaked = [], [], 0, 0
     for name, mantra_ids in expected.items():
         if is_question_word(name):  # a name that is also a word of every question
