@@ -101,12 +101,14 @@ def names_unknown_mantra(sentence: Sentence, find: ReferenceFinder) -> bool:
 # gave a view to the wrong commentator after a word the list did not know: "his", "it", "for
 # him", "in his", "उसके", and Roman Hindi spelled with w ("wahan", "wahi bhashya"). Replayed
 # over the shown sentences, these words touch 38 of the 53 wrong answers and 12 of the 217
-# fully right. Words no data showed ("her", "their", "its", "wah") stay out.
+# fully right. Words no data showed ("her", "their", "wah") stay out. "its" joined on 4 Dec
+# (C4.2 gap 2): in the 8 judged runs of that day it opened a sentence that gave a view to the
+# wrong work in 2 wrong answers, and touched no right one.
 _POINTERS = re.compile(
     r"^\W*(?:"
     r"वे|वह|यह|ये|यही|वही|वहीं|उन्होंने|उनके|उनका|उनकी|उनमें|उन्हीं|इन्होंने|वहाँ|वहां|यहाँ|यहां|इसी|उसी|"
     r"इसमें|उसमें|उसके|उसका|उसकी|(?:इस|यह)\s+(?:भाष्य|टीका|अनुवाद)|"
-    r"he|she|they|his|it|for\s+him|in\s+his|there|here|the\s+same|in\s+the\s+same|"
+    r"he|she|they|his|its|it|for\s+him|in\s+his|there|here|the\s+same|in\s+the\s+same|"
     r"according\s+to\s+(?:him|her|them)|this\s+(?:commentary|translation|work|bhashya)|"
     r"ve|unke|unka|unki|unhone|vahan|vahaan|wahan|wahaan|vahi|wahi|vahin|wahin|yahan|isi|usi"
     r")(?![\wऀ-ॿ])",
@@ -135,22 +137,35 @@ _AT_A_PERSON_OR_WORK = re.compile(
     r"^\W*(?:"
     r"वे|उन्होंने|उनके|उनका|उनकी|उनमें|उन्हीं|इन्होंने|उसके|उसका|उसकी|"
     r"(?:इस|इसी|यह|उस|उसी)\s+(?:भाष्य|टीका|अनुवाद)|"
-    r"he|she|they|his|it|for\s+him|in\s+his|according\s+to\s+(?:him|her|them)|"
+    r"he|she|they|his|its|it|for\s+him|in\s+his|according\s+to\s+(?:him|her|them)|"
     r"this\s+(?:commentary|translation|work|bhashya)|"
     r"ve|unke|unka|unki|unhone|(?:vahi|wahi)\s+bhashya"
     r")(?![\wऀ-ॿ])",
     re.IGNORECASE,
 )
+# "Further on" (C4.2 gap 2, 4 Dec): "aage kaha gaya hai" gives what follows to the work just
+# cited, so it needs the same work, as "this commentary" does. It counts only when the opening
+# words name no source, so "next, in the invented commentary ..." may cite another work. In
+# the 8 judged runs of 4 Dec it touched 2 wrong answers and no right one.
+_FURTHER_ON = re.compile(r"^\W*(?:aage|aagey|आगे)(?![\wऀ-ॿ])", re.IGNORECASE)
+
+
+def _opening(text: str) -> str:
+    """The sentence up to the end of its first `OPENING_WORDS` words."""
+    words = list(_WORD.finditer(text))[:OPENING_WORDS]
+    return text[: words[-1].end()] if words else ""
 
 
 def _points_later(text: str) -> bool:
     """A person pointed at within the opening words, after a phrase that names no source."""
-    words = list(_WORD.finditer(text))[:OPENING_WORDS]
-    if not words:
-        return False
-    opening = text[: words[-1].end()]
+    opening = _opening(text)
     person = _PERSONS.search(opening)
     return person is not None and not _NAMES_A_SOURCE.search(opening[: person.start()])
+
+
+def _further_on(text: str) -> bool:
+    """The sentence opens with "further on", and its opening words name no source."""
+    return bool(_FURTHER_ON.match(text)) and not _NAMES_A_SOURCE.search(_opening(text))
 
 
 def sources(sentence: Sentence, passages: Mapping[str, Passage]) -> frozenset[tuple[str, str]]:
@@ -169,9 +184,9 @@ def points_elsewhere(
     cites a source the sentence before it did not. Read in order, it would give its view to the
     wrong commentator or mantra. A word that points at a person or a work ("he", "this
     translation") needs only the same work; one that points at a place ("there", "in the same
-    context") needs the same work on the same mantra."""
+    context") needs the same work on the same mantra. "Further on" needs the same work."""
     text = sentence.text
-    later = _points_later(text)
+    later = _points_later(text) or _further_on(text)
     if not (later or _POINTERS.match(text)):
         return False
     if later or _AT_A_PERSON_OR_WORK.match(text):

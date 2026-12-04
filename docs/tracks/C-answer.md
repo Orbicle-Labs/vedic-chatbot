@@ -1808,3 +1808,11 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - If either fails, the words stay out and the counts go to the lead.
     - About 4 judged answers, a few cents.
     - "the same author" and "woh" wait for data that the check can read.
+  - **Built 4 Dec 23:30 IST, after landing 66 merged** (`checks.py`):
+    - "its" joins `_POINTERS` and `_AT_A_PERSON_OR_WORK`: a work pointer, as "it" is.
+    - "aage", "aagey" and "आगे" get their own rule (`_further_on`): the same work, and only when the opening words name no source. So "next, in X's commentary …" may still cite X, which v6 makes likelier, as it puts the name in the cited sentence.
+    - Both wrong sentences name no source in their opening words, so they are still caught.
+    - The real check, replayed over the 8 runs, touches exactly the 4 answers measured: the baseline's 59 → 60 (q1037), v2 2 (q2010, q3022), v6 1 (q2010).
+    - 11 tests with invented text, among them "Itself", "Aagman", a longer invented word, and "aage" before a named source. `poe mine C` 667 tests, `poe check` 2,803 tests and the repo guard.
+    - **The judging is asked of D:** `replay-checks` on those three runs, judging only the touched answers.
+    - If the line fails, the words come out.
