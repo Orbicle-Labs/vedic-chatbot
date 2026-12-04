@@ -33,7 +33,7 @@ Decision:                **Dropped for now.** `dense_card` and `kw_card` stay di
 Why: the chosen setting gains 0.027 on the confirming half, against a rule of 0.03. That is near the line, and the won and lost count leans to the cards (6 against 1), so it is a close drop, not a clear one.
 
 What would change it:
-- **The full library.** The mini library overstates the full library by about 0.24, and Hindi falls most there (0.811 to 0.422, `baseline.md`). Hindi is where the cards help most here. But the cards for all 20,380 mantras do not fit their limit (about $240 against $170, #139), and that run is the lead's to decide. A measure on the full library needs those cards.
+- **The full library.** The mini library overstates the full library by about 0.24, and Hindi falls most there (0.811 to 0.422, `baseline.md`). Hindi is where the cards help most here. But the cards for all 20,380 mantras do not fit their limit (about $245 against $170, #139), and that run is the lead's to decide. A measure on the full library needs those cards.
 - **E2, the sets.** When the mini library's sets are made (#38), E2 runs. The cards can then be measured again on top of the sets with the same test, before the freeze of pipeline version 1 (B2.8).
 
 Raw numbers, with no text: `../vedic-local/reports/b/e03_cards_mini.json` on the Answer laptop. The test that makes them: `tests/integration/search/test_e03_cards_data.py`.
