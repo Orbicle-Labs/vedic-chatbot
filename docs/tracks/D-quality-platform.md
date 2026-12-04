@@ -956,6 +956,14 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - Only the changed answers were judged again, so some of the change may be the judge's own variation. The margins are far above it.
   - **The control** (`--control`, $0.60): the same 59 answers marked again unchanged. The judge alone kept 53 of 59 labels. Of the 38 wrong in the run, 36 stay wrong unchanged and 5 with the check's drops, so about 31 of the 33 that left wrong are the check's. q2008's move to wrong is the judge's drift; q4080's is the check's. C logged the reading as settled (6c113c3).
 - 4 Dec, **`--word-lookup` for C2.5** (C's NEED): a run may set `Services.dictionary` to C's `DbDictionary` for its scope. Off by default and in the API; kept in run.json and the manifest; never in history. C's 40 questions are in `vedic-local/evalsets/c25-words/regression40.jsonl`. The runs (the 36 word questions off and on, the 40 on, all judged) wait for C's `DbDictionary`.
+- 4 Dec, **landing 65 cross-checked, OK, read to 7661aab** (pull request 345, 7415939311). Merged as d6a3e45. My two notes: a failed dictionary lookup was not caught (C fixed it in fa3a2b6), and "it" is the broadest new pointing word. C's notes to me: the wiring imports `DbDictionary` directly, and the replay's docstring names how a deep answer is decided.
+- 4 Dec, **the printed estimate passes as its own ceiling**: a judge at $1.2345 printed $1.23 and was refused at `--max-usd 1.23`. The estimate is now printed in whole cents rounded up; test.
+- 4 Dec, **C2.5's three runs** (C's NEED), on mini, judged by judge/v1, $2.23 in all:
+  - The 36 word questions, lookup off (`c25-words-off-20261204`): fully right 0.7222, wrong 0.0278, declined wrong 0.2222.
+  - Lookup on (`c25-words-on-20261204`): the dictionary added passages for all 36; fully right 0.8333, wrong 0, declined wrong 0.1111.
+  - The 40 of regression360, lookup on (`c25-reg40-on-20261204`): fully right 28, wrong 2, against the baseline's 22 and 5 on the same 40. This run also has C4.2, so it does not separate the two.
+  - C's reading: point 1 fails (the meaning is read in 33 of 36 both off and on), so the lookup stays off.
+- 4 Dec, **the sets of the mini library made** (#38, #292, 7415522954): 14,778 passages in four batches, 0 failed, 77,347 sets, 74,104 pass the checks, $4.96 against the lead's $5.06.
 
 ### Decided without the lead
 
@@ -977,6 +985,7 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
 - D2.9, what a list must hold: every mantra whose stored field, split at its commas, holds exactly the name. A reader that returns more is not marked wrong, because whether another spelling belongs is a question for a person. A pasted pada text expects every mantra with the same pada text, because nothing in the paste tells them apart. Asked A on #65 to object if a comma-split name should not count.
 - D4.1, an error on a question the library cannot answer was first kept as the judge's declined_right. Reversed the same evening on C's point on #199: it credited errors in marks.jsonl and history.csv. It now gets no label, counted as `errors` beside `unmarked` and `by_code`; an error on an answerable question stays declined_wrong. The five columns of evals/history.csv keep their names, and the file holds no row yet, so no old line changes meaning. EVALUATION.md's "every question lands in exactly one of the five" now has these three counted exceptions, all named in a run's summary and notes.
 - D4.1, the deep answer's target ("40 seconds or less") is read at the 95th percentile, and the first sentence's at the median, as its target says. Reason: the deep target names no median, so a median would let half the deep answers run over without the report saying so. The report shows both numbers.
+- `evals/history.csv` is only appended to. A run with `--history` writes its row when it ends, and its judge with `--history` writes a second row for the same `run_id`, with the label columns filled. The last row of a `run_id` is its reading; the earlier one stays as written (C's note on landing 65, the baseline's two rows of 4 Dec).
 - D2.8, the question groups are C's route names plus `list`, so a run can set the route C chose beside the group the writer meant. `answerable` takes `unsure` too, because a person who has not read the passages cannot always know.
 
 ### Needs the lead
