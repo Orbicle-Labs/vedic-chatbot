@@ -33,7 +33,7 @@ from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import select
+from sqlalchemy import Engine, select
 
 from vedic.core.database import get_engine
 from vedic.core.ids import VEDAS, parse_mantra_id
@@ -255,14 +255,23 @@ def mantras_for_topics(
     return found
 
 
-def _works_of(passage_ids: set[str]) -> dict[str, str]:
-    """The work of each given passage."""
+WORKS_CHUNK = 10_000  # passage IDs a query binds, far under PostgreSQL's 65,535 parameters
+
+
+def _works_of(passage_ids: set[str], engine: Engine | None = None) -> dict[str, str]:
+    """The work of each given passage, read `WORKS_CHUNK` IDs at a time, so the cards of the
+    whole library fit (B on #357)."""
     if not passage_ids:
         return {}
+    ids = sorted(passage_ids)
     p = lib.passages
-    stmt = select(p.c.passage_id, p.c.work_id).where(p.c.passage_id.in_(sorted(passage_ids)))
-    with get_engine().connect() as conn:
-        return {row.passage_id: row.work_id for row in conn.execute(stmt)}
+    found: dict[str, str] = {}
+    with (engine or get_engine()).connect() as conn:
+        for start in range(0, len(ids), WORKS_CHUNK):
+            chunk = ids[start : start + WORKS_CHUNK]
+            stmt = select(p.c.passage_id, p.c.work_id).where(p.c.passage_id.in_(chunk))
+            found.update({row.passage_id: row.work_id for row in conn.execute(stmt)})
+    return found
 
 
 def _strongest_first(tag: TopicTag) -> tuple[int, int, int, tuple[int, ...]]:

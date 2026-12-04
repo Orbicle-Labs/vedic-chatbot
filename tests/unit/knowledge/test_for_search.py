@@ -4,13 +4,16 @@ the scope. Invented rows only."""
 from __future__ import annotations
 
 import json
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 from pydantic import ValidationError
 
-from vedic.knowledge import cards_run
+from vedic.knowledge import cards_run, for_search
 from vedic.knowledge.for_search import (
     FIRST_TOPICS,
     CardForSearch,
@@ -241,3 +244,32 @@ def test_a_missing_file_fails_loudly(tmp_path: Path) -> None:
     write_lines(tmp_path / "done.jsonl", [])
     with pytest.raises(FileNotFoundError, match=r"cards\.jsonl"):
         list(cards_for_search("mini", root=tmp_path, passages=PASSAGES))
+
+
+class _Engine:
+    """Answers each query with the works of the passage IDs it binds, and keeps each list."""
+
+    def __init__(self, works: dict[str, str]) -> None:
+        self.works = works
+        self.bound: list[list[str]] = []
+
+    @contextmanager
+    def connect(self) -> Iterator[_Engine]:
+        yield self
+
+    def execute(self, stmt: Any) -> list[SimpleNamespace]:
+        (ids,) = stmt.compile().params.values()
+        self.bound.append(list(ids))
+        return [
+            SimpleNamespace(passage_id=p, work_id=self.works[p]) for p in ids if p in self.works
+        ]
+
+
+def test_the_works_of_many_passages_are_read_in_chunks(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(for_search, "WORKS_CHUNK", 2)
+    passages = {f"{n:020d}" for n in range(5)}
+    engine = _Engine({p: f"Work{p[-1]}" for p in passages if p != "0" * 20})
+    found = for_search._works_of(passages, engine)  # type: ignore[arg-type]
+    assert [len(chunk) for chunk in engine.bound] == [2, 2, 1]
+    assert sorted(found) == sorted(passages - {"0" * 20}) and found["0" * 19 + "3"] == "Work3"
+    assert for_search._works_of(set(), engine) == {} and len(engine.bound) == 3  # type: ignore[arg-type]
