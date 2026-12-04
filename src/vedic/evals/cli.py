@@ -205,14 +205,15 @@ def load_set(path: Path, part: human.Part | None = None) -> list[runner.SetQuest
 def _with_twins(
     questions: Sequence[runner.SetQuestion], invented: bool
 ) -> list[runner.SetQuestion]:
-    """Questions that name their works get the twin works, for record_or_twin_in_selected."""
+    """Questions that name their works get the twin works, for record_or_twin_in_selected,
+    and the stored records of those works. Each lookup stands alone: a failed twin lookup
+    still reads the stored records of the named works (C on #336)."""
     if invented or not any(isinstance(q, HumanQuestion) and q.work_ids for q in questions):
         return list(questions)
     try:
         questions = runner.with_twin_works(questions, runner.library_twin_works())
     except Exception as error:  # session A's table is not there: no twins
         typer.echo(f"Twin works lookup failed ({type(error).__name__}): twins count as misses.")
-        return list(questions)
     try:  # a record A linked by its text keeps its row ID (#315), so read the stored IDs
         return runner.with_stored_records(questions, runner.library_records(questions))
     except Exception as error:
