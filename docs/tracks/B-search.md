@@ -495,6 +495,12 @@ named A.
   - A's two notes:
     - E3's "best" covered only the five settings listed; the wording is fixed.
     - The load's failure reasons are keyed by the guard's reason, which names only the error's type, so the list stays short. No change.
+- **5 Dec: B3.1 started** (theme retrieval, due to C on Sun 6 Dec by BUILD_PLAN phase 3). A writes `mantras_for_topics` as a read over the card store: no table, no migration and no paid run.
+  - A's tag: a topic's rank in its card (1 is the strongest, at most 5) and the passages the card's checked points quote.
+  - `vedic.search.themes.topic_finder(scope, read_tags=...)` reads every tag once, when the service is built, and answers C's `TopicMantras` hook from memory.
+  - The order: the summed strength over the asked topics (1/rank each), then the works that agree, then A's order. The search rank joins in C's `choose_mantras`.
+  - A store that is missing gives no tags and logs `theme_tags_unavailable`; a broken one fails the build.
+  - The lead's review of the topic sheet came back on #109. B3.1 leaves its park when `config/taxonomy/v1.yaml` is on `main`. Until then the tags are on the draft list.
 
 #### Needs the lead
 
