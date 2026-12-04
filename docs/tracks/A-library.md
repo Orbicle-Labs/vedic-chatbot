@@ -49,14 +49,14 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 - [ ] PARKED #109 **A2.5 Topic tags.** *Done when:* `mantra_topics` is filled from cards and subject lines, with evidence passages.
 - [ ] PARKED #109 **A2.6 Graph queries.** `commentaries_for`, `twin_passages`, `same_text_mantras`, `series_for`, `mantras_for_topics`, `coverage`. *Done when:* B and C use them with no SQL of their own.
 - [x] **A2.7 Translation sample for test E7.** Hindi and English search-only copies of the mini library's passages.
-- [ ] PARKED #112 **A2.8 Fresh export**, if the data owner sends one.
+- [x] **A2.8 Fresh export**, if the data owner sends one. Falls away: the society sends none, and the prototype is built with the data we have (D-70, #283 point 2; #112 closed).
 
 ## Phase 3. Deep path support and freeze (6 to 10 Dec)
 
 - [ ] PARKED #46 **A3.1 Theme drafts.** With session C, run the deep path on the top 50 themes on the server and store the results as drafts for the committee. Agree the command and the day with C through an issue.
-- [ ] PARKED #79 **A3.2 Data fixes** from the society's answers: names, the two author pairs, Yajurveda 25/47 and 25/48, the anthology rows. Also the items L saw in the society's file (#236), listed in the phase log.
-- [ ] PARKED #79 **A3.3 Display names and the approved work list** applied.
-- [ ] PARKED #79 **A3.4 Freeze the library as version 1.** Dump, snapshot, and a line in `docs/VERSIONS.md`.
+- [ ] **A3.2 Data fixes** from the society's answers: names, the two author pairs, Yajurveda 25/47 and 25/48, the anthology rows. Also the items L saw in the society's file (#236), listed in the phase log. Since D-70 (#283 point 1) the society's rule stands in for its answers: what a source confirms is corrected, what cannot be corrected is not used. Under it: D-72's font glyphs, and the Atharvaveda block's details from Pt. Jaydev Sharma's bhashya.
+- [x] **A3.3 Display names and the approved work list** applied. Falls away: the society answers no data question (D-70, #79 closed), so the display names and the work list stay as built.
+- [ ] **A3.4 Freeze the library as version 1.** Dump, snapshot, and a line in `docs/VERSIONS.md`. After A3.2.
 
 ## Paid runs
 
@@ -319,6 +319,56 @@ named B.
 - **#270 (D, 3 Dec): A's data tests on the Answer laptop, at f0cd5e6: 17 passed, 1 skipped.** The three tests of `tests/integration/db` that failed before 6154b77 pass on the real library. The second-run test skips there, because no two runs used the same code.
   - A asked for no rebuild now.
   - **For A3.4, and for any ingest that A2.8 or A3.2 needs:** run the ingest twice on one commit, so that the second-run test reads a pair.
+- **4 Dec: the lead's answers of 3 and 4 Dec (#283, D-70, D-71, D-72), carried out for A.**
+  - **#283 point 5, a sets setting without thinking (A1.7):**
+    - The sets command takes `--no-thinking` with `--experiment`. Its batches go with the role `sets_no_thinking`, which session D adds to `config/models.yaml`: the role `sets` with thinking off and nothing else changed.
+    - The store records its role in `setting.json`, and a run with the other setting into it is refused (96d2746).
+    - CI's narrow terminal wrapped rich's error box, so the refusals are plain lines with exit 2 (3b5e345, B on #293).
+    - The `to-d` issue for the two mini runs, with their estimates at a ceiling of 0, is #292.
+  - **Cross-checks:** B's landings #290 and #293.
+  - **D-72 (#237), 387194b (A3.2):** the 30 known font glyphs become standard characters at the build (`vedic.library.glyphs`).
+    - The plain columns take them without accent marks. The accented columns and every commentary cell take them whole.
+    - Five unread glyphs stay.
+    - Counted on the full library:
+
+      | What changes | Count |
+      |---|---:|
+      | Mantra cells, plain text | 989 |
+      | Mantra cells, accented text | 1,245 |
+      | Mantra cells, plain pada | 796 |
+      | Mantra cells, accented pada | 114 |
+      | Commentary records | 162 |
+      | Mantra keys | 2 |
+      | Same-text groups | 0 |
+
+    - `poe check` passed 2,571.
+    - For the landing: the Answer laptop runs the library build twice on one commit, and B rebuilds its keyword and exact indexes.
+  - **B on 387194b: U+1CE1, which the map writes in the accented columns, is a spacing mark (Mc), so `mantra_key` kept it.**
+    - Pasted pada missed its key: 289 of 810 found in B's data test.
+    - Fix: `is_vedic_accent` names U+1CE1 (a3ebff2; `poe check` passed 2,580).
+    - The plain text holds none, so the same-text groups stay at 2,755.
+    - The accented key now equals the plain key for 18,561 mantras, up from 17,927.
+  - **#265 (D-71 point 11), 9a7ed11 (A2.0): a deity's or a seer's list is one row per stored form,** each with only its own mantras. `poe check` passed 2,579.
+    - The form the question named comes first; then the most mantras first. A seer's full name found by its first word is a row of its own.
+    - Measured on the full library, from the Excel files: every stored deity and seer name typed exactly gets a first row of exactly its own form. None is missed, none is wider, and no left-out mantra is listed.
+    - Rows per list:
+      - deity: 886 one row, 98 two, 19 three;
+      - seer: 705 one row, 114 two, 20 three, 51 four or more.
+    - Metres and words are unchanged.
+  - **#105 (A2.2):** A's answer on what "right" means for a pair.
+    - 95 % on 300 pairs by a second reader accepts a profile for the prototype. It is recorded as "second model", or as "Claude, the lead tab".
+    - subodh-rig-hi (98.3 %) and subodh-rig-mds (97.3 %) are accepted on the lead tab's marks.
+    - **The cutter's three faults, 587e35e:** an option `rules="subodh"` of the two Subodh profiles only.
+      - Counted first on every profile: curly-bracketed words occur only in Subodh's columns. The comma-then-bracket shape is common elsewhere (3,028 in harisharan-rig), where it may be right.
+      - The sheets rebuilt from the Excel files in the sampler's order: the rows that change are exactly the 12 marked wrong, and no pair marked right changes.
+      - Pairs: hi 74,810 become 75,291; mds 73,515 become 74,386.
+  - **#283 point 1 (A3.2), read only:** Pt. Jaydev Sharma's bhashya gives its details once per sukta.
+    - By position it fits the order found in #224, not the headers: of 760, seer 448 against 14, deity 290 against 149, metre 161 against 0.
+    - All three fields are confirmed for only 43 mantras, so the correction goes field by field.
+    - The plan is posted on #283: a table `lib.detail_corrections` beside the given cells, a migration in its turn, and the lists only (cards and sets unchanged).
+    - The accented Yajurveda column reaches a reader nowhere but the mantra line, which shows plain text for the Yajurveda.
+    - `docs/DATA_SCOPE.md` section 8 has the society's answer (f7fa59e, HEADS-UP to B first). #79 and #104 are closed.
+    - Next in A3.2: the matcher and the table `lib.detail_corrections`. The migration waits for its turn.
 
 ### Decided without the lead
 
@@ -334,15 +384,19 @@ named B.
 - A1.7, the term check builds its word lists from the library itself: names from the deity, seer and metre fields, Sanskrit words from the mantra and pada text, and common Hindi words from 20,000 Hindi passages in the pilot order, at C2's thresholds of 1 % and 0.1 %.
 - A2.0, the matching rules, all in `vedic.library.lists` and changeable later:
   - `QUESTION_WORDS`, a fixed list of English, Roman Hindi and Hindi words that are never a name alone. Hindi words such as "all" shared a key with rare names.
-  - A seer is also found by the first word of a two-word name (the seer without his family name).
+  - A seer is also found by the first word of a two-word name (the seer without his family name). Since #265 such a full name is a row of its own, never counted under the seer's own name.
   - A variant that holds two main metres is in both families.
   - A word is matched only in Devanagari.
 - #262, A's data tests (3 Dec): L asked whether the three tests of `tests/integration/db` should refuse to run outside the scratch database. A made them independent of the rows instead, so they run anywhere and still write nothing. The second-run test now holds only for two runs of the same code over the same export. Both are A's own test files and can be changed later.
+- #265, the first row of a list typed loosely (4 Dec): the lead said "the named form first". Where the question does not type a stored form exactly, A takes the stored name itself that most mantras carry, and a full name found by its first word only when no stored name has the key itself. So a seer typed without his family name gets his own name first even when a full name has more mantras.
+- #283 point 1, the Atharvaveda block (4 Dec): the lead tab read "where the bhashya confirms the order for a mantra, its three cells are corrected". Code confirms all three for only 43 of 760, so A corrects field by field: a seer, deity or metre that the bhashya confirms by exact name in its place goes back into its list, and every other stays out. That is the society's rule taken per cell. The corrected value is the society's own cell moved to its field. Cards and sets do not change.
+- A3.3 (4 Dec): it applied the society's display names and approved work list. D-70 says the society answers no data question, so A3.3 falls away, like A2.8, and the names and the list stay as built.
+- U+1CE1 (4 Dec, B on 387194b): C2 kept this spacing mark in the mantra key. Since D-72 writes it in the accented columns, the key drops it like the other accents. The plain text holds none, so no group changes.
 
 ### Needs the lead
 
 - #38: the pilot ran and is reported. Two points wait: the bulk run's yes ($102.54, above the $95 limit) and `max_tokens` for the role `sets` (session D's `config/models.yaml`). A1.7 is parked on it. The bulk run goes to session D (D-60).
 - #37 (to C): review of the new prompt `prompts/sets/v1.md`. C said OK, with one suggestion: `SetsOutput` carries a comment instead of its docstring, so no `description` goes to the model. Done in 62864e7 on 29 Nov, and #37 is closed. Nothing waits here.
-- #105: a person marks 300 entries per dictionary profile (A2.2).
-- #104: two more questions for the society from #99.
+- #105: a second model marks 300 entries per dictionary profile (A2.2, D-70 point 3). Session X builds the pack; the lead runs it. The two Subodh profiles are accepted.
+- #104: the two points stay as they are, written down as known (D-70 point 1). Section 8 of `docs/DATA_SCOPE.md` has the answers (f7fa59e); #79 and #104 are closed.
 - The local Postgres restarted itself once during an ingest (12:43 UTC). B saw 0.1 GB of 7.7 GB memory free right after; memory pressure on this laptop is the likely cause. A full ingest and passage build fit, but nothing else heavy should run beside them.
