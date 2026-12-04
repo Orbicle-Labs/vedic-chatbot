@@ -569,6 +569,46 @@ def test_the_check_replay_needs_a_judged_run_and_keeps_its_marks_when_nothing_ch
     assert control["flips"] == {} and control["judged"] == 0
 
 
+def test_only_the_named_touched_answers_are_replayed_and_judged(
+    set_file: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """C4.2 gap 2: a new rule touches a few answers more, and the rest was judged before. With
+    --only, the check's count is still said, but only the named answers go to the judge."""
+    from vedic.db import lib_read
+    from vedic.evals import replay
+
+    cases = judged_run(tmp_path, monkeypatch, set_file)
+    monkeypatch.setattr(lib_read, "passages_by_ids", lambda ids: {})
+    assert invoke("judge", "--run", "r1", "--max-usd", "0")[0] == 0
+
+    def touches_all(answer: Any, trace: Any, passages: Any, **_: Any) -> replay.Replayed:
+        # The answer as shown, so the judge's canned reply for it is found; a sentence past
+        # the end is "dropped", so the answer counts as touched.
+        return replay.Replayed(
+            qid=answer.qid,
+            decision=answer.decision,
+            dropped=(99,),
+            sentences=tuple(answer.sentences),
+        )
+
+    monkeypatch.setattr(replay, "replay", touches_all)
+    first, second = cases[0].qid, cases[1].qid
+    args = ("replay-checks", "--run", "r1", "--replay-id", "gap2", "--max-usd", "0")
+    code, out = invoke(*args, "--only", f"{first},q-none")
+    assert code == 2 and "not in run r1: q-none" in out
+    code, out = invoke(*args, "--only", first, "--without-first", second)
+    assert code == 2 and "--only leaves out" in out
+    code, out = invoke(*args, "--only", first)
+    assert code == 0, out
+    assert "The check touches 3 answers of 3; --only replays 1 of them" in out
+    assert "Items: 1 changed answers to mark" in out
+    body = json.loads((tmp_path / "replays" / "gap2" / "replay.json").read_text("utf-8"))
+    assert list(body["touched"]) == [first] and body["judged"] == 1
+    assert body["only"] == [first] and body["touched_in_all"] == 3
+    assert body["named_not_touched"] == []
+    assert body["counts"]["run"]["all"] == body["counts"]["with_first"]["all"]  # same marks
+
+
 def test_an_invented_run_is_not_judged(set_file: Path) -> None:
     code, _ = invoke(
         "run", "--set", str(set_file), "--invented", "--max-usd", "0", "--run-id", "inv"

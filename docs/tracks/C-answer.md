@@ -1761,7 +1761,7 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
       2. C saves the switch.
       3. D takes the pin out straight after, so the gate follows `writer.PROMPT` again.
       - Every commit stays green, and the gate never tests v2 after the switch. Brain checks that the pin is out before landing 66 opens.
-- 4 Dec 22:40 IST, **C4.2: v6's Hindi confirmation line, written before any run that holds it** (Brain's ask: 20 Hindi questions cannot tell whether 0 to 2 wrong is noise, and Hindi readers come first).
+- 4 Dec 22:29 IST, **C4.2: v6's Hindi confirmation line, written before any run that holds it** (Brain's ask: 20 Hindi questions cannot tell whether 0 to 2 wrong is noise, and Hindi readers come first).
   - **Run:** the next judged run on mini that holds all 90 Hindi questions of regression360 (q1000 to q1089) with v6 as the default writer and da2e337's check in.
     - It is either the lead's new full baseline (above $20, so it needs a person), or, with no answer by morning, the 90 Hindi questions alone (about $7 with the judge, inside the budget).
     - All 90 count, deep and list answers too, as in the baseline. judge/v1.
@@ -1773,7 +1773,7 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - **If both pass:** v6 stays.
   - **If either fails:** v6 comes out, `writer.PROMPT` goes back to v2, the gate is recorded again, and the counts go to the lead.
   - Beside the line, as a report: `partly_right`, `declined_wrong`, the source drops, and every Hindi answer whose label moves against the replay, by qid.
-- 4 Dec 22:50 IST, **C4.2: why the attribution check let q1026 through (Brain's ask), and what else it misses in the writer pair.** Read locally, free. Scratch `c42c/named_wrong.py <run> --show` picks the wrong and partly right marks whose judge reason gives a view to the wrong source.
+- 4 Dec 22:31 IST, **C4.2: why the attribution check let q1026 through (Brain's ask), and what else it misses in the writer pair.** Read locally, free. Scratch `c42c/named_wrong.py <run> --show` picks the wrong and partly right marks whose judge reason gives a view to the wrong source.
   - **4 of the 6 wrong answers in each arm are a view given to the wrong source.** v2: q2010, q3022, q3023, q3024. v6: q1026, q2007, q2010, q4009.
   - **Three gaps in the check:**
     1. **A work named that the sentence does not cite.** The check (`points_elsewhere`) reads only pointing words. A sentence that names a source is never compared with what it cites, as D-54 does for mantras.
@@ -1787,7 +1787,7 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
        - Sentence 2 cites another commentator's passage and names nobody. Sentence 3's "He adds" then matches sentence 2's work, so the check passes it, but a reader takes "He" for sentence 1's commentator.
        - Catching it means asking that a sentence whose cited work differs from the one before names a source. That is v3's rule, which no code checks.
   - **Next, after the switch is saved:** gap 2 is a list fix like da2e337's, read by a replay with its line written first. Gaps 1 and 3 need a design: 1 with A's names, and 3 measured first by a replay, for how many correct sentences it would drop.
-- 4 Dec 23:10 IST, **C4.2 gap 2: the words measured, free.** Scratch `c42d/replay2.py` replays today's check, and today's check plus each candidate group, over the shown sentences of the 8 judged runs of 4 Dec (744 answers):
+- 4 Dec 22:37 IST, **C4.2 gap 2: the words measured, free.** Scratch `c42d/replay2.py` replays today's check, and today's check plus each candidate group, over the shown sentences of the 8 judged runs of 4 Dec (744 answers):
   - baseline-20261204-mini;
   - the five c25 runs;
   - both c42-writer80 arms.
@@ -1808,3 +1808,67 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - If either fails, the words stay out and the counts go to the lead.
     - About 4 judged answers, a few cents.
     - "the same author" and "woh" wait for data that the check can read.
+  - **Built 4 Dec 22:52 IST, after landing 66 merged** (`checks.py`):
+    - "its" joins `_POINTERS` and `_AT_A_PERSON_OR_WORK`: a work pointer, as "it" is.
+    - "aage", "aagey" and "आगे" get their own rule (`_further_on`): the same work, and only when the opening words name no source. So "next, in X's commentary …" may still cite X, which v6 makes likelier, as it puts the name in the cited sentence.
+    - Both wrong sentences name no source in their opening words, so they are still caught.
+    - The real check, replayed over the 8 runs, touches exactly the 4 answers measured: the baseline's 59 → 60 (q1037), v2 2 (q2010, q3022), v6 1 (q2010).
+    - 11 tests with invented text, among them "Itself", "Aagman", a longer invented word, and "aage" before a named source. `poe mine C` 667 tests, `poe check` 2,803 tests and the repo guard.
+    - **The judging is asked of D:** `replay-checks` on those three runs, judging only the touched answers.
+    - If the line fails, the words come out.
+  - **Verdict, 4 Dec 23:02 IST: the line passes, so the words stay.** D ran `replay-checks` on 9a59468, judging only the named answers (`--only`, D's 83bb451), for about $0.01. Folders `../vedic-local/reports/d/replays/c42-gap2-*`, read by C from `replay.json`.
+    - The baseline: the check touches 60 of 360, da2e337's 59 plus q1037. q1037 drops sentence 4, goes from answered to partial, and from wrong to fully right.
+    - v2: q2010 (s3, answered to partial) and q3022 (s5, stays partial), both wrong to fully right.
+    - v6: q2010 (s3, stays answered), wrong to fully right.
+    - Point 1: 4 of 4 are no longer wrong (at least 2 needed). Point 2: none is declined wrongly or emptied. The same at both ends of each replay.
+    - Only the changed answers were judged again, so the judge's own drift is not measured apart here. In D's control of 4 Dec it kept 36 of 38 wrong answers wrong, so 4 of 4 is beyond that.
+- 4 Dec 23:07 IST, **C4.2 gap 2b: two Roman Hindi forms from the baseline's remaining wrongs, measured free** (scratch `c42d/replay2.py`, the same 8 runs, after 9a59468):
+  - "us bhashya", "usi bhashya", "is bhashya", "isi bhashya" and the same with tika or anuvad, at the start, as a work pointer (the Roman form of "उस भाष्य" and "इस भाष्य", already on the list in Devanagari). It touches 1 answer, wrong: q3042 (deep path, s6 and s7).
+  - "wah", "vah", "woh", "wo" a little after the start, as a person pointer (as "ve" and "unhone" are; the opening must name no source before it). It touches 3 answers: q3072 (wrong, s7), q3024 in v2 (wrong, s6 to s8) and q3089 (partly right, s2).
+  - Neither touches anything in the v6 run.
+  - **Their line, written before any judging:** both go in only if D's `replay-checks --only`, on the touched answers (baseline q3042, q3072, q3089; v2 q3024), finds all three:
+    1. at least 2 of the 3 wrong answers no longer wrong;
+    2. q3089 neither wrong nor declined wrongly;
+    3. none emptied.
+    - If any point fails, both come out. About 4 judged answers.
+  - **Built** (`checks.py`):
+    - the Roman work pointers join `_POINTERS` ("us" and "is" with bhashya, tika or anuvad) and `_AT_A_PERSON_OR_WORK` (also "usi" and "isi");
+    - "wah", "vah", "woh" and "wo" join `_PERSONS`.
+    - The real check, replayed, touches exactly the 4 answers above: the baseline 60 → 63, v2 2 → 3, v6 1 → 1.
+    - 9 tests with invented text, among them "Usne", "Wohi", and "woh" after a named work. "Wah" at the start is now caught, so its old test flips: q3089 is that form, and the line holds it.
+    - `poe mine C` 675 tests, `poe check` 2,812 tests and the repo guard.
+  - **Beside the line, Brain's count** ("wo" and "woh" are among the most common words of Roman Hindi): how many shown sentences of the hi_roman group carry one of the new person words in their opening words, after nothing that names a source. Those are the sentences the check now reads as pointing at a person.
+    - **v6 run:** 3 of 99 shown sentences. None is dropped, because each cites the work of the sentence before it.
+    - **v2 run:** 7 of 104 sentences, 1 dropped (q3024).
+    - **Baseline:** 30 of 638 sentences carry such a word in the opening; 20 have no source named before it; 2 are dropped (q3072, q3089).
+    - So the word is read as a pointer often, but drops a sentence only where it follows a change of work.
+  - **The times in this log from 22:29 to 23:07 IST were corrected on 4 Dec at 23:10 from the commit times of the saves that carried them.** They had been guessed, and ran up to an hour fast.
+  - **Verdict, 4 Dec 23:15 IST: the line passes, so both word groups stay.** D ran `replay-checks --only` on fc62cc9's check (13d6cc7), about $0.05. Folders `c42-gap2b-baseline-20261204` and `c42-gap2b-writer80-v2-20261204`, read by C from `replay.json`.
+    - q3042 (s6, s7), q3072 (s7) and v2's q3024 (s6 to s8, answered to partial): wrong to fully right at both ends.
+    - q3089 (s2): partly right to partly right.
+    - None emptied.
+    - Point 1: 3 of 3 wrong are no longer wrong (at least 2 needed). Point 2: q3089 is neither wrong nor declined wrongly. Point 3: none emptied.
+    - In D's totals over the whole run, the baseline goes from wrong 53 → 51 and fully right 217 → 219, with Hindi unchanged. The v2 arm goes from wrong 6 → 5 and fully right 47 → 48.
+    - D's cross-check note: three code comments said "5 Dec", from the guessed times. They are corrected to 4 Dec in this save.
+- 4 Dec 22:55 IST, **C4.2: what is still wrong in the baseline after da2e337.** 22 answers are wrong in the replay at its with-first end. The judge's reasons were read locally; here are IDs only.
+  - **13 are a misread or a claim beyond the passage,** which a code check cannot see: q1079, q2003, q2006, q2086, q3051, q3056, q3074, q4017, q4019, q4020, q4046, q4047, q4063. Four of them are on the deep path.
+  - **9 give a view to the wrong source:**
+    - q1037: "आगे वहीं", caught by 9a59468.
+    - **Gap 3, a change of commentator with no name:** q1088, q2066, q2083, q3016, and likely q2008. In each, a sentence cites another commentator without naming him, so a later "he" or "his" matches it and passes, but reads as the earlier one. With q4009 (v6), this is the largest kind left.
+    - Words not on the list: "us bhashya" (q3042, on the deep path) and "wah kehte hain" a little after the start (q3072). "wah" at the start was left out on 4 Dec (one partly right answer). Later in the sentence, it needs its own count.
+    - q4080: "It also" opens the answer, pointing at nothing.
+  - **Next:** gap 3 is measured free, over the 8 runs, for how many right answers a rule would touch.
+- 4 Dec 22:55 IST, **C4.2 gap 3 measured, free: not now.**
+  - **The rule tried:** a shown sentence that cites a work the sentence before it did not cite, and names no source, is dropped. Scratch `c42d/gap3.py <runs> [--twins]` checks "names a source" with today's cue words plus a scratch list of commentator name stems in Roman and Devanagari, made from the works' display titles. It runs after today's check, over the shown sentences of the 8 judged runs of 4 Dec.
+  - **On the runs written with v2 it is far too blunt:**
+    - the baseline: 28 fully right, 12 partly right and 9 wrong answers touched;
+    - all 8 runs: 43 fully right, 19 partly right, 15 wrong;
+    - with twin works counted as one: 35, 17 and 14.
+    - Most commentators' sentences that follow on without a name are right as they stand.
+  - **On v6 it touches 2 answers of 80: q4002 (fully right) and q4009 (wrong).** With twins counted as one, only q4009. v6 names its sources, so the rule finds almost nothing to drop, and 80 answers are too few to judge it.
+  - **Its line, written before any run with v6 holds more data:**
+    - It is read by the same free count on the next judged run or runs with v6 as the default, such as the Hindi 90 of 3f1029d. Twins count as one.
+    - Step 2 follows only if, across those runs, it touches more wrong answers than fully right ones, and at most 2 fully right per 100 answers.
+    - **Step 2:** the rule is built, and the touched answers are judged by D's `replay-checks`. It stays only if wrong among them falls by at least half and fully right among them falls by at most 1.
+    - Building it needs each work's names in Devanagari and Roman, which the `works` table lacks (`display_author` is empty for all 107). That would be asked of A.
+  - Until then, v6's own rule (name the commentator in the cited sentence) is the guard.
