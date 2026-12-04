@@ -989,6 +989,10 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - Done: C's switch is 15a4de2, and the pin came out in 4b9edb7.
 - 4 Dec, **landing 66 cross-checked, OK, read to bb6a390** (pull request 349, 7418682278). Merged as 815d046 at 22:47 IST, with writer v6 the default on `main`. My note: v6 was a little worse on the pair's 20 Hindi questions, and C's 3f1029d line confirms it on all 90.
 - 4 Dec, **record mode asks only what is not yet recorded** (C's note on f9ce687): in record mode, a direct call (complete, stream, embed) whose request is already recorded is replayed. It is not sent, not paid and not logged. The gate's plain `--record` therefore moves only the outcomes whose requests changed. Batch jobs still ask every request. Tests.
+- 4 Dec, **C4.2 gap 2 replayed** (C's NEED; C's check of 9a59468, which adds "its" and "aage" opening a sentence). `vedic eval replay-checks --only` (83bb451) judges only the named answers that the check touches; every other answer keeps its mark. About $0.01 in all.
+  - Baseline: the check touches 60 of 360, da2e337's 59 plus q1037, and only q1037 was judged.
+  - Writer pair: arm A q2010 and q3022, arm B q2010.
+  - All 4 go from wrong to fully right; none is declined or emptied. Folders `replays/c42-gap2-*`. C's verdict (4e73dd5): the line passes, so the new words stay.
 - 4 Dec, **#284 E3 on top of the sets for B** (7418065812), after Brain's sync of #347 (40a13d7), under a cent. With today's arms plus `dense_question` at 2.0, confirm is 0.920. B's tie-break setting (dense card 0.5, keyword card 0.5) gives 0.931: +0.011 against the rule's 0.03, 2 won and 0 lost. B's reading (7418132238): the card arms stay dropped, and E2 and E3 are closed on the mini library.
 
 ### Decided without the lead
