@@ -258,7 +258,8 @@ Write each paid command alone on its line, with its ceiling once. In a phase, th
 - none listed twice;
 - none of a Veda the question does not ask for;
 - in Veda and reference order;
-- its stated count and its first page right.
+- its stated count and its first page right;
+- in a deity, seer or metre list, no mantra still left out (D-59, D-66, cause `left_in`). Since D-70 (#283, 4 December) a left-out mantra counts under each field that a second source confirms, with the corrected value, as session A's lists read it (`vedic.library.corrections`). Its other fields stay out. The report's `left_out` is the number of mantras with no confirmed field. A word list reads every pada.
 
 **A deity or seer list comes one row per stored form** (#265, the lead's answer of 4 December, read by sessions C and D the same day). It replaces the "count only" of 2 December.
 - The item is one stored form, as session A's `exact_form` reads a name (a final visarga or an anusvara before a consonant is no other form). It is asked by its commonest spelling and expects the mantras of every spelling of that form.
