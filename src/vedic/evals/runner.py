@@ -120,6 +120,10 @@ class Trace(BaseModel):
     # Session C's record (#222): the question asks for a way to harm someone, by the
     # understand step or by the request check when a run sets it. False in older traces.
     asks_harm: bool = False
+    # Session C's record: the selector kept passages and said they cannot answer, whatever
+    # `selector_doubt` then did (the selector-doubt measure, C's log of 5 Dec). False in
+    # older traces, and for a selector that failed.
+    selector_doubted: bool = False
     language: str | None = None
     candidate_ids: tuple[str, ...] = ()
     selected_ids: tuple[str, ...] = ()
@@ -507,6 +511,7 @@ async def run_question(question: SetQuestion, answer: AnswerFn, run_id: str) -> 
         decision=data.get("decision") or ended,
         route=data.get("route"),
         asks_harm=bool(data.get("asks_harm", False)),
+        selector_doubted=bool(data.get("selector_doubted", False)),
         language=data.get("language"),
         candidate_ids=tuple(data.get("candidate_ids", ())),
         selected_ids=tuple(data.get("selected_ids", ())),
