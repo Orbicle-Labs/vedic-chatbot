@@ -225,6 +225,19 @@ def test_the_words_before_one_dash_are_one_word() -> None:
     ]
 
 
+def test_a_word_a_plus_sign_and_a_word_before_one_dash_are_one_word() -> None:
+    # #105, dayalmuni-rig-gu row 181: a negation joined to its verb by a plus sign. The word
+    # before the plus was the end of the meaning before.
+    cell = "कलम् - કાંઠો न+गमत - નથી આવતો वनधरः + गमत − રક્ષક"
+    assert cut(cell, "dash", full_stop=True) == [
+        ("कलम्", "કાંઠો"),
+        ("न+गमत", "નથી આવતો"),
+        ("वनधरः + गमत", "રક્ષક"),
+    ]
+    assert entry_key("न+गमत") == "न गमत"
+    assert is_pada_word("न+गमत", PADA)
+
+
 def test_the_subodh_rules_keep_their_cut() -> None:
     # The standard sentence end does not reach Subodh's accepted profiles.
     assert subodh("(कखा) गघा। चछा (टठा) डढा") == [("कखा", "गघा। चछा"), ("टठा", "डढा")]

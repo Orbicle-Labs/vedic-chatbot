@@ -24,8 +24,8 @@ The standard rules, every profile but Subodh's two (#105, the lead tab's marks o
   negation written apart from its verb, when one of its words is a pada form of the mantra; a
   bracket of words that are not is an explanation inside a meaning. In "paren_equals" the equals
   sign marks such a bracket, and a bracketed word may also hold a hyphen.
-- In "dash" the Devanagari words before one dash, joined by commas or spaces, are one word. A
-  minus sign may stand for the dash.
+- In "dash" the Devanagari words before one dash, joined by commas, spaces or a plus sign, are
+  one word (#105, dayalmuni-rig-gu row 181). A minus sign may stand for the dash.
 - A meaning ends at the sign that ends its sentence. A danda, an exclamation mark, and in a
   column whose language ends a sentence with one (Marathi, Gujarati) a full stop end it when more
   words or a number follow; a verse mark with its number ends it when more words follow. A gloss
@@ -56,9 +56,9 @@ _COMMA_WORD = rf"\(([{_WORD}:]+(?:\s*,\s*[{_WORD}:]+){{1,2}})\)"
 _PATTERNS: dict[Format, re.Pattern[str]] = {
     "paren_equals": re.compile(rf"(?:{_COMMA_WORD}|{_HYPHEN_WORD})\s*=\s*"),
     "paren": re.compile(rf"(?:{_COMMA_WORD}|{_BRACKET_WORD})\s*"),
-    "dash": re.compile(rf"([{_WORD}]+(?:[\s,]+[{_WORD}]+)*)\s*[-‐–—−]\s*"),
+    "dash": re.compile(rf"([{_WORD}]+(?:[\s,+]+[{_WORD}]+)*)\s*[-‐–—−]\s*"),
 }
-_PARTS = re.compile(r"[\s,]+")
+_PARTS = re.compile(r"[\s,+]+")
 _SENTENCE_SIGNS = "।!"
 _FULL_STOP = "."
 _VERSE_MARK = re.compile(r"॥\s*[0-9०-९]+\s*॥")
@@ -111,7 +111,8 @@ def _word_span(mark: re.Match[str]) -> tuple[int, int]:
 
 
 def _parts(word: str) -> list[str]:
-    """The words of an entry's word: split at spaces and at the commas of a comma bracket."""
+    """The words of an entry's word: split at spaces, at the commas of a comma bracket or a
+    dash group, and at a plus sign that joins two words."""
     return [part for part in _PARTS.split(word) if part]
 
 
