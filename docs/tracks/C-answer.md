@@ -2199,3 +2199,20 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - **4, misreadings or drift:** q1013, q2030, q2038, q3053.
   - **A code rule on such claims would be too blunt** (scratch `c42f/cross_claims.py`). Its cue words appear in 27 of 80 deep answers in the full run and 30 of 79 in the baseline: 33 fully right, 14 partly right and 10 wrong in all. So, as with gap 3, there is no code drop.
   - **The next C4.2 candidate is the deep path's cross-passage claims,** in the deep writer's prompt (`write_deep`) or the deep check's (`check_deep`). The deep check passed these sentences. Each would get a line and a measured run first. A paired deep run on the 83 theme questions costs about $13.40 an arm at $0.1618 a deep answer, so it goes to Brain before any NEED.
+- 5 Dec 02:53 IST, **the selector's doubt: select v3 joins the run as a second arm, and its line is written before any run** (B's v3, ab72cb5 on `data`; B's line, #363 comment 7424463587; Brain's ANSWER; C's review and line, comment 7424633164).
+  - **C's review of v3: it may run as written.** It changes two lines of v1: the `answers` label adds "or what it mainly asks", and `can_answer` is true when one `answers` pick says what is mainly asked, with the smaller part named in `missing`.
+    - **It drops v1's "answers or supports, together".** A pool of `supports` picks alone is false under v3, which may decline questions v1 answers today. Side C (below) is for that.
+    - **A true reply that names a missing part is not capped at partial.** Only the writer's gap report makes it partial, while `doubt=write` caps every doubted answer. This is reported beside the line from `selector_missing` (a5fc8f2, D 167be4e). A code cap would get its own line.
+  - **Two arms on one commit, on mini:** (v1, write), as in the line above, and (v3, decline), with `--select-prompt 3` once v3 is on `main` and both landings are synced. (v1, decline) needs no arm: the (v1, write) traces give it for each draw (above).
+  - **Side C, made by code before any run:** 40 regression360 questions. Both full runs answered them on the normal path with the selector confident, and judged them fully or partly right both times. 181 qualify outside side A; 40 were drawn with seed 20261205. Scratch `cdoubt/make_side_c.py`; file `side-c.jsonl`, sha256 f5b9bd0004b14564…. One draw per arm, counted by code, no judge.
+    - **(v1, write)'s four points above count sides A and B only.** On side C, (v1, write)'s doubts are reported beside the line.
+  - **v3's line** (B's numbers, with (a) read against the same run as Brain said; B may change a number before the run starts):
+    - **(a)** On side A over two draws, the questions v3 does not decline, minus those (v1, decline) does not decline, is at least 20. v1 alone answers about 9 of the 28 a draw, so against zero B's 10 would pass on noise. It is tight: about 11 a draw were "gold mantra picked, then doubted" (22 of 38).
+    - **(b)** On side A, v3's wrong answers minus (v1, decline)'s, over the two draws, is at most 4.
+    - **(c)** On side B, v3 shows a sentence on at most 1 more row than (v1, decline), over the two draws. A sentence on cdb-r098, cdb-r108 or cdb-r118 where (v1, decline) declined sinks v3.
+    - **(d)** On side C, v3 declines at most 2 more of the 40 than (v1, decline).
+  - **What follows:**
+    - **All four pass:** B's 360 run follows. It is above $20, so it needs the lead's word.
+    - **(v1, write) passes its own four as well:** both go to the lead. C's view is v3 first; `write` would then be measured again on v3's doubts.
+    - **Any of the four fails:** v3 stays unwired.
+  - **Cost:** about $3.40 an arm (182 questions at about 1.7 cents, plus about $0.30 of judge on side A), about $6.80 in all, ceiling about $4.50 an arm. This replaces the line's earlier figure of $2.70 with a $4 ceiling.
