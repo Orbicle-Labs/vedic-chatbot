@@ -1609,3 +1609,7 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
       - If 36 − P < 10, search already finds the meaning. C2.5's word-meaning path stays as search, and C2.5 is ticked.
     - A question routed elsewhere than `word_meaning` never reads the dictionary. Routes are counted and reported, and count in no point.
     - Cost: about 36 answers and their marks a stage, about $0.70 each by c25-words' $0.0151 a question. D reads `vedic ops spend` first, and the run may wait for the batches' fetch or for 05:30 IST.
+  - **Stage 1, read by C at 21:11 IST** (`c25-nomantra-off-20261204`, counted from its traces before its judge):
+    - P = 36 of 36, R = 26, G = 10. Routes: `word_meaning` 36. Dictionary in pool: 0, so it was off as meant.
+    - The gap: w25n-002, 011, 012, 019, 020, 022, 023, 024, 027, 030.
+    - So search finds the meaning's passage for every question, and in 10 the selector does not keep it. G is at least 6, so by the line, **stage 2 runs**: NEED sent to D. Its point 1 needs R on ≥ 32. Points 2 and 3 are read against stage 1's marks when its judge is fetched.
