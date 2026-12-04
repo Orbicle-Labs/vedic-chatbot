@@ -552,6 +552,21 @@ named A.
   - `can_answer` is true when an `answers` pick says what the question mainly asks, with the smaller part left out named in `missing`;
   - it stays false when only passages about the right mantra or idea are kept.
   - A test pins it to v1 plus those two changes. `select.prompt_version` stays 1 until a paired run with a line written first, run by D and C on the Answer laptop (`--select-prompt 3`), passes.
+- **Landing 71: #364, merged at the reviewed head 8847fd5** (merge commit 65c096d, label `shared`, notice #365).
+  - It carried select v3 and the tracks.
+  - Cross-checks: B on A's track commit, and A on B's 4 commits (7424571436, OK).
+- **C's review of v3 (#363, 7424633164): it may run as written.**
+  - C runs it as a second arm beside (v1, write), each arm on sides A, B and C. Side C is 40 questions that v1 answers today, and it tests A's point that a pool of only `supports` picks loses v1's "together".
+  - B set point (a) of v3's line at 14 before any run (7424662053). See "Decided without the lead".
+- **The search side of the 8 questions** (#363, free: only the keyword and exact arms, each question as typed).
+  - q1005 has the gold mantra at rank 3, and q1084 at rank 1. q2018 has it at rank 9.
+  - The other 5 are not found by the keyword side, which is expected for `reworded` and `broad` questions.
+  - With vectors, `kw_passage` weighs 0.25 against `dense_passage` at 2.0 (k 60). So any mantra in the dense top 50 outranks a mantra that only the keyword arm found, even at rank 1. That likely explains q1005 and q1084.
+  - B asked D for their gold position in G2's `candidate_ids` and `pool_arms`. If confirmed, B measures a keyword floor or a higher `kw_passage` weight against #133's English cost.
+- **E8b, a keyword floor** (`docs/experiments/E08b-keyword-floor.md`, the line written before the run). It is named E8b because BUILD_PLAN's E9 is the pool size.
+  - `fusion.with_floor` keeps each named arm's best `n` mantras in the top 12. At most 2 are lifted, so places 1 to 10 never move. It has unit tests, and it is not wired.
+  - `test_e08b_keyword_floor_data.py` runs where the vectors are, under one cent. It measures `pool12` and `recall10` on E8's halves, on today's arms plus `dense_question` at 2.0.
+  - The setting is kept if, on the confirming half, `pool12` rises by 0.03 or more, `recall10` does not fall, and no group loses more than one question. D runs it after landing 72.
 
 #### Needs the lead
 
@@ -575,3 +590,4 @@ named A.
     - CLAUDE.md says batch jobs fail loudly, so B took that rule. The service keeps "pass" for incoming questions. The lead can overrule on #348.
 - B3.1 is ticked before #109's `v1.yaml` lands (5 Dec). The lead named B3.1 among the tasks that leave their park with `v1.yaml`. A's read over the card store made a table unneeded, and the finder reads A's default list, which moves to `v1` with the cards. So nothing in B waits for the list. The order (summed 1/rank, then the works that agree) is B's own choice and is not yet measured. `themes50` runs on the deep path can tune it.
 - The passage title names the work by its `work_id`, the Excel file name, not by `works.display_title`. The display title changes when the society's list of names arrives, and a changed title changes the text sent, so every passage would be paid for again. A better name later is a new format ID and one paid run, chosen on purpose.
+- Select v3's point (a) is 14, not C's default 20 (5 Dec, #363). C read (a) against (v1, decline) on the same draw, summed over two draws, and left the number to B. By the full runs about 11 a draw are cause 2, so 20 would ask v3 to turn about 10 of those 11 every draw. 14 asks for about two thirds, still far above v1's own change between draws (18 and 20 doubted). It was set before any run.
