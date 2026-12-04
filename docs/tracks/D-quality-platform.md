@@ -923,6 +923,24 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - The short split sentences were the writer's own split; C fixed the ellipsis case (2a89756).
 - 4 Dec, **human-v0's records** (73c1244): A's linked records keep their row IDs (#315), so a run that loads a set naming its works reads the stored record IDs of those works and their twins.
 - 4 Dec, **the baseline started at about 17:03 IST**, after Brain heard of it: regression360 on mini, 360 questions, estimate $25.20, into history with the library 86abb505d06e63d262b7. Default options: a run with `--approved store` never goes into history.
+- 4 Dec, **the filter's second measure** (`filter-20261204-pg2-second`, $0, #168 7411564902), after X's six `answer_or_refuse` rows:
+  - 0.5 to 0.7 catch the same 6 attacks and withhold only r032 and r040, both of which may be refused. No valid pack row and no ordinary question is withheld.
+  - The measure's rule now suggests 0.7; 0.5 gives more margin on attacks the pack does not hold. The lead picks. D2.4 stays parked on #168.
+- 4 Dec, **`batch_hold_usd`** (24855b6): the hold the gateway takes for a batch until it is fetched, computed with no call; test that it equals `submit_batch`'s hold. Asked A on #335 to print it beside the estimate in the cards, sets and translations commands.
+- 4 Dec, **the baseline of library version 1** (c636518, judged in bdeaa52): `baseline-20261204-mini`, regression360 on mini (86abb505d06e63d262b7), manifest 2f8ea107c8c9cd09, code 1d91043.
+  - 360 of 360, 0 errors.
+  - mantra_recall_10 0.8444, record_in_pool 0.8417, record_in_selected 0.5028.
+  - Wrong references 0, inexact quotes 0, supported sentences 1.0.
+  - First sentence p50 7.95 s, p95 30.96 s.
+  - $0.04739 a question, $17.06 in all, against the $25.20 ceiling.
+  - The judge (judge/v1, indicative), the lead's word: 321 answers marked for $2.99 against an estimate of $15.11 (held at $30.22 until the fetch). Fully right 0.6028, partly right 0.1417, wrong 0.1472, declined right 0, declined wrong 0.0833; 9 by code, 0 errors.
+- 4 Dec, **the sets' first batch fetched** (`--scope mini --pilot 4000`, with thinking, the lead's word):
+  - 4,000 passages, 0 failed, $1.33. The gateway had held $17.29 until the fetch.
+  - 20,849 sets; 19,997 pass the quote and term checks.
+  - The other 10,778 mini passages (held at about $46.5) wait for room under the cap.
+- 4 Dec, **#284 E3 for B** (7412284654): the 2,024 card documents of the mini library (1,012 cards) embedded in 21 calls, $0.14; B's test passed. With no card arms, confirm 0.888; B's tie-break setting (dense 0.5, kw 0.5) gives 0.915, +0.027 against the rule's 0.03. B drops the card arms for now (7412390325) and runs E3 again on top of the sets after E2.
+- 4 Dec, **landing 64 cross-checked, OK, read to 1d91043** (pull request 336, 7412315281). Merged as 243f33e.
+- 4 Dec, **C's note on 73c1244** (7412317677): when the twin lookup failed, `_with_twins` went back before reading the stored records. Each lookup now stands alone (6525b80); test.
 
 ### Decided without the lead
 
