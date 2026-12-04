@@ -1503,3 +1503,14 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     2. Fully right on those 270: at least 147 (baseline 155).
     3. Wrong on the 90 Hindi questions: at most 8 (baseline 6).
     - If any point fails, the new words come out and the counts go to the lead.
+    - The line's baseline figures were checked against marks.jsonl, on D's ask: 47 and 155 on the 270, and 6 on the 90.
+    - **No judged run of regression360 on mini is planned.** D's estimate is $25.20, above the $20 that needs a person. The baseline really cost $17.06 and its judge $2.99. The gates run on the full library, so they cannot read this line.
+    - The run was put to the lead through Brain, beside #222 and the #45 run. C advises the full 360; the 270 alone would be about $19, with point 3 left out. Until the lead answers, the fix goes in as earlier C4.2 fixes did, and its line waits for a run.
+    - **The line is read by a replay, not a new run (Brain's idea, agreed; D builds it). The reading rule, written before any judging:**
+      - D applies the real check, once this fix lands, to the baseline's recorded answers. It recomputes each decision by `decide`'s rule: written = shown + the trace's drops, and more than half dropped is partial.
+      - judge/v1 judges only the answers that change, about 59. Every other answer keeps its baseline mark.
+      - It is exact on the normal path. It has two edges:
+        - A deep part the check empties gets a second writing round live. Sentences carry no part number, so q2033 (surely) and q3041 (maybe) are judged as replayed.
+        - A first shown sentence is checked against "nothing shown" when a dropped sentence came before it, which the files do not record. 16 such answers are judged both with and without it.
+      - The three points are read at both ends. If both agree, the verdict stands. If they differ, or q2033 and q3041 alone decide it, the full run goes to the lead.
+      - About 75 judged answers, about $0.65.
