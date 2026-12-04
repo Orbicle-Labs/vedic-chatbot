@@ -963,6 +963,7 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - Lookup on (`c25-words-on-20261204`): the dictionary added passages for all 36; fully right 0.8333, wrong 0, declined wrong 0.1111.
   - The 40 of regression360, lookup on (`c25-reg40-on-20261204`): fully right 28, wrong 2, against the baseline's 22 and 5 on the same 40. This run also has C4.2, so it does not separate the two.
   - C's reading: point 1 fails (the meaning is read in 33 of 36 both off and on), so the lookup stays off.
+  - Then C's no-mantra test (36 questions naming no mantra; C's line bceee1a), $1.47: off (`c25-nomantra-off-20261204`) fully right 26, wrong 2; on (`c25-nomantra-on-20261204`) 24 and 3. C read R on as 30 against the line's 32, so the lookup stays off and C2.5 is ticked (eab9723). C2.5's measuring came to $3.70 in all.
 - 4 Dec, **the sets of the mini library made** (#38, #292, 7415522954): 14,778 passages in four batches, 0 failed, 77,347 sets, 74,104 pass the checks, $4.96 against the lead's $5.06.
 
 ### Decided without the lead
