@@ -32,7 +32,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 - [x] **X1.4 Languages and phones.** Hindi and English interface from one translations file. A layout that works on a screen 360 pixels wide. The privacy line: questions are stored to improve the service, so do not enter personal details.
 - [ ] PARKED #46 **X1.5 Live on the server.** With session D: the built page is served on the server and talks to the real API. *Done when:* a question typed on a phone gets a streamed answer with references.
 - [x] **X1.6 The mantra line above an answer (#137, the lead's M1 of 3 Dec, D-70).** Session C sends `{mantra_id, display, text}`: the accented text, or the plain text for the Yajurveda, shown exactly as stored, with no pada. The page draws it at the top of the answer card. *Done when:* the event is agreed with C and D, and the page draws it, tested against a recorded stream.
-- [ ] PARKED #294 **X1.7 Deep answers part by part, the page's side (the lead's M2 of 3 Dec, D-70).** C leads the answer side and D the stream. *Done when:* the page draws each part as it arrives, tested against a recorded stream of the new order, and of any per-part line C sends.
+- [x] **X1.7 Deep answers part by part, the page's side (the lead's M2 of 3 Dec, D-70).** C leads the answer side and D the stream. *Done when:* the page draws each part as it arrives, tested against a recorded stream of the new order, and of any per-part line C sends. (4 Dec, the lead on #294: `whole` stays the default and there is no second test, so the page is built for `whole`, tested against the gate's recorded deep streams. The `by_part` drawing in plan order stays, with its hand-made test. A recorded `by_part` stream is tested only if the switch is ever turned on.)
 
 ### The review screen and the numbers (8 to 10 December)
 
@@ -544,12 +544,21 @@ C and D, beside the lead's tab named Brain.
     - Every character in the font's `unicode-range`, in every column, is in the served font's cmap.
   - **The drawing:** 4 mini mantras that hold D-72's rarer targets (sama/5, sama/406, atharva/8/10/1/10, yajur/9/39), drawn with the page's font in Edge. Every sign draws, with no box and no dotted circle.
   - Seeing them on the live page waits for the API, because port 8000 is taken on this laptop.
+- 4 Dec, **the lead's three answers (about 16:00 IST, in Brain's tab), and what the page does with them.**
+  - **#294, part by part:** `whole` stays the default, with no second test. **X1.7 is ticked** under `whole`.
+    - The page draws deep answers under `whole`, tested against the gate's three recorded deep streams (`gate.test.ts`, `view.test.ts`).
+    - The `by_part` drawing in plan order (43249e8) stays, with its hand-made test.
+    - Nothing in X1.7 needed what only `by_part` gave.
+  - **The port:** the API moves from 8000 to 8010 in this repo. 8000 belongs to another project's container on this laptop, which nobody touches.
+    - X's lines now say 8010: `web/README.md`, `web/fake/main.ts`, `web/vite.config.ts`, and the port line under "Decided without the lead".
+    - D moves the `api` task and the guides. The page itself is not tied to a port: `VEDIC_WEB_API` names it.
+  - **The chat page lives on its own address,** not inside the society's site: it is a demo. So `frame-ancestors 'none'` stands, and `web/README.md` now says so. Nothing is built for embedding.
 
 #### Decided without the lead
 
 - **The web scaffold is written by hand, not by `npm create vite@latest`.** That command fetches and runs a package. The files are the same few that the template writes.
 - **Package versions are pinned exactly, each at least two weeks old on 30 November where one exists:** react and react-dom 19.3.1, vite 8.3.8 (8.4.0 was 4 days old), @vitejs/plugin-react 6.3.0, typescript 7.0.2, @types/react 19.3.0, @types/react-dom 19.3.0, @types/node 24.19.4 (Node 24 is the runtime).
-- **The fake API listens on port 5180.** Port 5173 is the page, and 8000 is D's API.
+- **The fake API listens on port 5180.** Port 5173 is the page, and 8010 is D's API (8000 until 4 Dec, when the lead moved it because another project holds 8000 on this laptop).
 - **The core of the page needs no package:** the parser, the event folding and the fake server run on Node alone. So they can be tested before `npm install`, and CI can test them with Node and nothing else.
 - **A tap on a related mantra asks about it.** The page sends the mantra's `display` as the next question, and the fast path answers it by exact lookup. Told to C on #70.
 - **A list answer shows its first row open and the other rows closed,** each with its name and count, so a metre family of a hundred names stays short.
