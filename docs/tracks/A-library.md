@@ -43,7 +43,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 
 - [x] **A2.0 Lists by code (D-54, #55).** `mantras_listed(kind, text, scope)` in `vedic.db.lib_read`: the mantras of a deity, a seer or a metre, with the name found in the question across spellings and scripts, and the mantras where a word occurs by its exact pada form. Shape agreed with C on #57 and with B. *Done when:* it is on `main` and session C has been told on a `to-c` issue.
 - [x] **A2.1 Pada word index.** *Done when:* every mantra's words are in `pada_words` with a search key.
-- [ ] PARKED #105 **A2.2 Word-meaning dictionary.** One parser profile per work, starting with the five largest. *Done when:* for each accepted profile, a human has checked 300 sampled entries and at least 95% are right. Works that cannot be parsed reliably are listed and skipped. Session X takes the profiles after the first five, as task X5.1.
+- [x] **A2.2 Word-meaning dictionary.** One parser profile per work, starting with the five largest. *Done when:* for each accepted profile, a human has checked 300 sampled entries and at least 95% are right. Works that cannot be parsed reliably are listed and skipped. Session X takes the profiles after the first five, as task X5.1.
 - [ ] PARKED #109 **A2.3 Topic list version 1.** Opus drafts 300 to 500 topics in two or three levels from the subject lines. Export a sheet for the scholars and import their edits. *Done when:* the list is versioned in `config/taxonomy`.
 - [ ] PARKED #139 **A2.4 Study cards.** The command `vedic gen cards`. Pilot on 500 mantras, the lead reads 20, then all 20,380. *Done when:* every teaching point's quote is found word for word in the passage it names, and every topic is in the list.
 - [ ] PARKED #109 **A2.5 Topic tags.** *Done when:* `mantra_topics` is filled from cards and subject lines, with evidence passages.
@@ -462,6 +462,16 @@ named B.
     - (b): a one-word non-pada bracket that ends in a Marathi case ending or postposition is a note. -ne after a long a or i is left out. 174 entries go.
     - (a): a one-word non-pada bracket with no meaning of its own is a note, unless it ends in a visarga or a virama. That guard is A's own. 282 meanings grow.
     - Of the 406 brackets that (a) reaches, at most 87 carry a sign of a Sanskrit word, and 6 surely are mantra words. A did not count that as many, so it took (a) (#105, comment 7410932461).
+- **Phase 4 (4 Dec): A2.2 done.** The lead tab passes vedkumar-yajur-mr on the cut of b9ddf68: 263 right of 274 entries, 96.0 % (#105, comment 7412318800). It accepts the twelve profiles as they are cut on `main` at f4f11f3. Its marks stand for the lead's until a scholar reads the sheets (D-70).
+  - Every sample is at least 96 % right; vedkumar-yajur-mr is the lowest. No profile is skipped.
+  - Known faults that stay, each sized on #105:
+    - the refrain note and the stray form (the Gujarati sheets);
+    - address and verb, the question mark, a section number inside, and a square bracket before the equals sign (Harisharan);
+    - one-word notes with no case ending, and mantra words typed with a space (Marathi);
+    - -la after a long e is no listed ending: 2 entries, among them row 191.
+  - The sample was drawn from the first cut. An entry that exists only since 1af4c80 or b9ddf68 is in it only where an old row turned into one.
+  - `docs/VERSIONS.md` has the dictionary's version 1 in a24b2ab: 12 profiles, 847,130 entries.
+- **#335 (from D), be135ef:** the sets, cards and translations commands print the gateway's hold against the daily cap beside A's estimate, also at `--max-usd 0`. The hold comes from `batch_hold_usd` over the same batches that are sent. `--max-usd` is still checked on the estimate.
 - **Phase 4 (4 Dec): A3.4 done.** D's four steps on #323 hold:
   - the two fingerprint lines equal A's;
   - the second ingest run (45 after 44, on 21d03bb) changed nothing;
@@ -509,7 +519,6 @@ named B.
 - #38: the pilot ran and is reported. Two points wait: the bulk run's yes ($102.54, above the $95 limit) and `max_tokens` for the role `sets` (session D's `config/models.yaml`). A1.7 is parked on it. The bulk run goes to session D (D-60).
 - #37 (to C): review of the new prompt `prompts/sets/v1.md`. C said OK, with one suggestion: `SetsOutput` carries a comment instead of its docstring, so no `description` goes to the model. Done in 62864e7 on 29 Nov, and #37 is closed. Nothing waits here.
 - #105: a second model marks 300 entries per dictionary profile (A2.2, D-70 point 2, the lead's #283 point 3). Session X builds the pack; the lead runs it.
-  - At the bar so far: the two Subodh profiles, kshemkaran-atharva-hi, dayanand-rig-hi, harisharan-rig, dayalmuni-rig-gu, dayanand-rig-sa and dayalmuni-atharva-gu.
-  - The lead tab reads harisharan-atharva, harisharan-sama, harisharan-yajur and vedkumar-yajur-mr on the recut after 1af4c80 (#329, 6b86f2f). It also says whether a sampled Subodh row is now `gone`; if one was marked right, no letter, no entry goes back to the standard profiles only.
+  - Done: the lead tab accepted the twelve profiles as cut on `main` at f4f11f3 (comment 7412318800), and A2.2 is ticked. Nothing waits here.
 - #104: the two points stay as they are, written down as known (D-70 point 1). Section 8 of `docs/DATA_SCOPE.md` has the answers (f7fa59e); #79 and #104 are closed.
 - The local Postgres restarted itself once during an ingest (12:43 UTC). B saw 0.1 GB of 7.7 GB memory free right after; memory pressure on this laptop is the likely cause. A full ingest and passage build fit, but nothing else heavy should run beside them.
