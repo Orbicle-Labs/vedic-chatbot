@@ -1,5 +1,6 @@
 """Reads from the lib tables, for sessions B and C. They call these and write no SQL of their own
-against lib (CLAUDE.md, ARCHITECTURE 4.1).
+against lib (CLAUDE.md, ARCHITECTURE 4.1). `word_meaning_passages` also reads the dictionary
+in kb.
 
 Every function takes a list of IDs and returns a dict keyed by ID. An ID that is not stored is
 left out. The rows are frozen values. Pass `engine` only in tests; it defaults to the service's.
@@ -12,9 +13,10 @@ from functools import lru_cache
 from typing import Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import ColumnElement, Engine, case, func, or_, select, text, true
+from sqlalchemy import ColumnElement, Engine, case, exists, func, or_, select, text, true
 
 from vedic.core.database import get_engine
+from vedic.db import kb_tables as kb
 from vedic.db import lib_tables as lib
 from vedic.library.corrections import (
     SOURCE_WORK,
@@ -133,6 +135,50 @@ def searched_passages_for_mantras(
     )
     with (engine or get_engine()).connect() as conn:
         return [PassageRow(**row._asdict()) for row in conn.execute(stmt).all()]
+
+
+def word_meaning_passages(
+    key: str, mantra_ids: Sequence[str], scope: Scope = "full", engine: Engine | None = None
+) -> list[PassageRow]:
+    """The searched passages of the given mantras that hold a word-meaning entry (A2.2,
+    `kb.word_meanings`, every profile) whose search key is exactly `key`. A passage holds an
+    entry when it is cut from the entry's record and its span contains the entry's word_start.
+    Make `key` as the dictionary does: `search_key(entry_key(word))`, from
+    `vedic.knowledge.dictionary`.
+
+    In the order of `mantra_ids`, then by record and passage, each passage once. A mantra
+    outside the scope is left out. An empty key or no mantras gives an empty list, with no
+    query (#342)."""
+    if not key or not mantra_ids:
+        return []
+    p, m, e = lib.passages, lib.mantras, kb.word_meanings
+    asked = list(dict.fromkeys(mantra_ids))
+    holds = exists().where(
+        e.c.record_id == p.c.record_id,
+        e.c.search_key == key,
+        e.c.word_start >= p.c.start_pos,
+        e.c.word_start < p.c.end_pos,
+    )
+    stmt = (
+        select(
+            p.c.passage_id,
+            p.c.record_id,
+            p.c.mantra_id,
+            p.c.work_id,
+            p.c.lang,
+            p.c.sections,
+            p.c.text,
+            p.c.ordinal,
+        )
+        .join(m, m.c.mantra_id == p.c.mantra_id)
+        .where(p.c.mantra_id.in_(asked), p.c.searched, _in_scope(scope), holds)
+    )
+    with (engine or get_engine()).connect() as conn:
+        rows = conn.execute(stmt).all()
+    place = {mantra_id: n for n, mantra_id in enumerate(asked)}
+    # records by code point, not by the database's collation, so every laptop agrees
+    rows = sorted(rows, key=lambda row: (place[row.mantra_id], row.record_id, row.ordinal))
+    return [PassageRow(**{f: getattr(row, f) for f in PassageRow.model_fields}) for row in rows]
 
 
 def searched_passages(
