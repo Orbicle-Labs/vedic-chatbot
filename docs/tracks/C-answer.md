@@ -1466,3 +1466,5 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
       3. Judge/v1 on the 80: B's fully right is at most 2 below A's, and B's wrong is at most 2 above A's.
       4. B's "not found" replies are at most 2 above A's.
     - If all four pass, B becomes the default and the deep writer takes the same line. Otherwise v2 stays.
+- 4 Dec, **landing 64 (#336) cross-checked, OK, read to 0a3e6f5** (7412317677): D's human-v0 stored records (73c1244), `batch_hold_usd` (24855b6, no caller yet), the baseline's history row (c636518), D's and L's logs. One note, not blocking: in 73c1244, a failed twin lookup also skips the stored records. Nothing in the answer path changed.
+  - Merged as 243f33e. D's note on C's 2a89756 (7412315281): a spaced ". . ." still ends a sentence at each dot. In D's runs, 0 of 12,132 shown sentences hold a spaced run of dots or a lone dot at an edge, so it waits until one is seen. A lone "." would be no sentence anyway, as `_tidy` leaves it empty.
