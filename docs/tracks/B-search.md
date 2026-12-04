@@ -57,7 +57,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 
 ## Phase 3. Themes and speed (6 to 10 Dec)
 
-- [ ] PARKED #109 **B3.1 Theme retrieval.** From topics to mantras, ranked by tag strength, number of works that agree, and search rank.
+- [x] **B3.1 Theme retrieval.** From topics to mantras, ranked by tag strength, number of works that agree, and search rank. *Built (5 Dec): `vedic.search.themes.topic_finder(scope)` reads every tag once from A's `mantras_for_topics` (e065155) and answers C's `TopicMantras` hook. The search rank joins in C's `choose_mantras`. The tags are on A's current topic list: `v1-draft` today, then `v1` when #109's import lands, with no change in B. C wires it in `build_services`.*
 - [x] **B3.2 Second search round.** `retrieve_more` takes the gaps the checker found. *Covered by C's design (#127):* `src/vedic/answer/deep.py` (`gap_parts`, `next_mantras`) takes the next mantras of the part's own search; the gap round ran once in about 100 live deep answers. If `themes50` shows gaps more often, C asks for `retrieve_more(understanding, exclude_mantras, k)` on a new issue.
 - [ ] PARKED #46 **B3.3 Speed.** Parallel arms, reused connections, a cache for question vectors, quantization and index settings. *Done when:* search plus selection has a measured median and 95th percentile on the server.
 - [ ] PARKED #46 **B3.4 Load test.** Ten users at once, 100 questions.
@@ -501,6 +501,10 @@ named A.
   - The order: the summed strength over the asked topics (1/rank each), then the works that agree, then A's order. The search rank joins in C's `choose_mantras`.
   - A store that is missing gives no tags and logs `theme_tags_unavailable`; a broken one fails the build.
   - The lead's review of the topic sheet came back on #109. B3.1 leaves its park when `config/taxonomy/v1.yaml` is on `main`. Until then the tags are on the draft list.
+  - **A's e065155:** `mantras_for_topics(None, scope)` gives every topic of the list, and its tags carry `evidence_works`. It reads the card store and the database on every call, so B's finder reads once and keeps the result.
+  - The finder's default reader is A's function, on A's default list. `TopicFinder.topics` and `.tagged` say what it read.
+  - `tests/integration/search/test_themes_data.py` (data) runs where the card store is, on the Answer laptop. It prints the counts and the build time, and it skips here.
+  - B3.1 is ticked. It hands off to C at the next landing.
 
 #### Needs the lead
 
@@ -524,4 +528,5 @@ named A.
     - At first it passed and was counted, as `withholds` does by default, and A asked whether a batch job should do that (#347).
     - D, the guard's owner, advised stopping on #348: on the sets, a failure is a fault of the setup, not of one text. Passing would load text nobody checked, and withholding would drop sets without a sign. D found 0 failures in 3,000 sampled questions.
     - CLAUDE.md says batch jobs fail loudly, so B took that rule. The service keeps "pass" for incoming questions. The lead can overrule on #348.
+- B3.1 is ticked before #109's `v1.yaml` lands (5 Dec). The lead named B3.1 among the tasks that leave their park with `v1.yaml`. A's read over the card store made a table unneeded, and the finder reads A's default list, which moves to `v1` with the cards. So nothing in B waits for the list. The order (summed 1/rank, then the works that agree) is B's own choice and is not yet measured. `themes50` runs on the deep path can tune it.
 - The passage title names the work by its `work_id`, the Excel file name, not by `works.display_title`. The display title changes when the society's list of names arrives, and a changed title changes the text sent, so every passage would be paid for again. A better name later is a new format ID and one paid run, chosen on purpose.

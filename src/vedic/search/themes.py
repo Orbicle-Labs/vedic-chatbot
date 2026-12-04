@@ -1,8 +1,8 @@
 """Theme retrieval (B3.1, ARCHITECTURE 6.3 D2 and D3): from the topics a deep plan picks to the
 mantras tagged with them, best first. It is session C's `TopicMantras` hook in the collect step.
 
-The tags come from session A's `mantras_for_topics`. A tag says that a mantra's study card names
-the topic, with:
+The tags come from session A's `vedic.knowledge.for_search.mantras_for_topics`, read over the
+card store. A tag says that a mantra's study card names the topic, with:
 - the topic's rank in that card, where 1 is the strongest (the card lists at most 5);
 - the works whose passages the card's checked points quote.
 
@@ -31,10 +31,12 @@ from typing import Protocol
 
 import structlog
 
+from vedic.knowledge.for_search import mantras_for_topics
+
 log = structlog.get_logger(__name__)
 
 
-class TopicTag(Protocol):
+class ThemeTag(Protocol):
     """What theme retrieval reads of one of session A's tags."""
 
     @property
@@ -46,7 +48,7 @@ class TopicTag(Protocol):
 
 
 # Every topic of the list -> its tags, as session A's `mantras_for_topics` gives them.
-TagsByTopic = Mapping[str, Sequence[TopicTag]]
+TagsByTopic = Mapping[str, Sequence[ThemeTag]]
 
 
 def rank_mantras(tags: TagsByTopic, topic_ids: Sequence[str]) -> list[str]:
@@ -71,6 +73,11 @@ class TopicFinder:
         self._tags = {topic: tuple(found) for topic, found in tags.items()}
 
     @property
+    def topics(self) -> tuple[str, ...]:
+        """The topics of the list it read, tagged or not: none when no tags could be read."""
+        return tuple(self._tags)
+
+    @property
     def tagged(self) -> int:
         """How many mantras carry at least one tag: 0 when no tags could be read."""
         return len({tag.mantra_id for found in self._tags.values() for tag in found})
@@ -79,10 +86,18 @@ class TopicFinder:
         return rank_mantras(self._tags, topic_ids)
 
 
-def topic_finder(scope: str, *, read_tags: Callable[[str], TagsByTopic]) -> TopicFinder:
+def every_tag(scope: str) -> TagsByTopic:
+    """Every topic's tags in the scope, on session A's current topic list: one read of the card
+    store and one query for the evidence passages' works."""
+    return mantras_for_topics(None, scope)
+
+
+def topic_finder(scope: str, *, read_tags: Callable[[str], TagsByTopic] = every_tag) -> TopicFinder:
     """Read every tag of the scope once. Blocking: the service calls it in a thread while it is
-    built, as it does `exact_index`. A store that is missing or cannot be opened gives a finder
-    with no tags; a store that is there but broken still fails, so the build shows it."""
+    built, as it does `exact_index`. A store or topic list that is missing or cannot be opened
+    gives a finder with no tags; one that is there but broken still fails, so the build shows
+    it. The topic list is A's default (`v1-draft` today, `v1` after #109), so it moves with the
+    cards and B needs no change."""
     try:
         tags = read_tags(scope)
     except OSError as error:

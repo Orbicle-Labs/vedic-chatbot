@@ -7,6 +7,8 @@ from dataclasses import dataclass
 import pytest
 import structlog
 
+from vedic.knowledge.for_search import TopicTag
+from vedic.search import themes
 from vedic.search.themes import TagsByTopic, TopicFinder, rank_mantras, topic_finder
 
 
@@ -75,6 +77,7 @@ def test_the_finder_answers_from_the_tags_it_was_given() -> None:
     finder = TopicFinder(TAGS)
     assert finder(["t001"]) == ["rig/1/1/1", "rig/1/1/2"]
     assert finder.tagged == 3
+    assert finder.topics == ("t001", "t002", "t003")
 
 
 def test_the_finder_reads_the_tags_once_for_its_scope() -> None:
@@ -96,7 +99,7 @@ def test_a_store_that_cannot_be_read_gives_no_tags_and_is_logged() -> None:
 
     with structlog.testing.capture_logs() as logs:
         finder = topic_finder("full", read_tags=read)
-    assert finder(["t001"]) == [] and finder.tagged == 0
+    assert finder(["t001"]) == [] and finder.tagged == 0 and finder.topics == ()
     assert logs == [
         {
             "event": "theme_tags_unavailable",
@@ -113,3 +116,35 @@ def test_a_broken_store_still_fails_the_build() -> None:
 
     with pytest.raises(ValueError, match="not JSON"):
         topic_finder("mini", read_tags=read)
+
+
+def test_session_a_s_tags_rank_as_they_are() -> None:
+    def tag(topic: str, mantra: str, rank: int, works: tuple[str, ...]) -> TopicTag:
+        return TopicTag(
+            topic_id=topic,
+            mantra_id=mantra,
+            rank=rank,
+            card_id=f"card-{mantra}",
+            topics_version="v-test",
+            evidence=tuple(f"p{i}" for i in range(len(works))),
+            evidence_works=works,
+        )
+
+    tags: dict[str, list[TopicTag]] = {
+        "t001": [tag("t001", "rig/1/1/1", 2, ("w1",)), tag("t001", "rig/1/1/2", 2, ("w1", "w2"))]
+    }
+    assert TopicFinder(tags)(["t001"]) == ["rig/1/1/2", "rig/1/1/1"]
+
+
+def test_by_default_the_finder_asks_session_a_for_every_topic_of_the_scope(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    asked: list[tuple[object, str]] = []
+
+    def every(topic_ids: object, scope: str) -> TagsByTopic:
+        asked.append((topic_ids, scope))
+        return TAGS
+
+    monkeypatch.setattr(themes, "mantras_for_topics", every)
+    assert topic_finder("mini")(["t001"]) == ["rig/1/1/1", "rig/1/1/2"]
+    assert asked == [(None, "mini")]
