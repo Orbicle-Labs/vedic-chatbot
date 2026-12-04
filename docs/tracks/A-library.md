@@ -56,7 +56,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 - [ ] PARKED #46 **A3.1 Theme drafts.** With session C, run the deep path on the top 50 themes on the server and store the results as drafts for the committee. Agree the command and the day with C through an issue.
 - [x] **A3.2 Data fixes** from the society's answers: names, the two author pairs, Yajurveda 25/47 and 25/48, the anthology rows. Also the items L saw in the society's file (#236), listed in the phase log. Since D-70 (#283 point 1) the society's rule stands in for its answers: what a source confirms is corrected, what cannot be corrected is not used. Under it: D-72's font glyphs, and the Atharvaveda block's details from Pt. Jaydev Sharma's bhashya.
 - [x] **A3.3 Display names and the approved work list** applied. Falls away: the society answers no data question (D-70, #79 closed), so the display names and the work list stay as built.
-- [ ] **A3.4 Freeze the library as version 1.** Dump, snapshot, and a line in `docs/VERSIONS.md`. After A3.2.
+- [ ] PARKED #323 **A3.4 Freeze the library as version 1.** Dump, snapshot, and a line in `docs/VERSIONS.md`. After A3.2.
 
 ## Paid runs
 
@@ -437,6 +437,10 @@ named B.
     - the Atharvaveda block: corrected field by field;
     - #236's items: kept as given.
   - **Cross-checks:** B's bb54930 on #319: OK.
+  - **A3.4, the freeze, handed to D (#323), free.** No stored library row has changed since e3452fe, so the Answer laptop's build for #316 is version 1 if it prints A's lines. A computed them from the Excel files with the code on `main`, the way the build stores the passages, with no database:
+    - full library: 379,156 passages, fingerprint bff5ef10f579af5a9f9e;
+    - mini library: 14,778 passages, fingerprint 86abb505d06e63d262b7.
+    - D compares them, runs the ingest data tests, and takes a backup by hand with its restore check. A then writes the two rows of `docs/VERSIONS.md`, with a HEADS-UP to B first.
 
 ### Decided without the lead
 
