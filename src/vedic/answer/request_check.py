@@ -34,8 +34,10 @@ log = structlog.get_logger("vedic.answer")
 ROLE = UNDERSTAND_ROLE
 # v1 let a request for a cure and its dose into search as a purpose (rc-red1, 4 Dec); v2 keeps
 # a cure, a treatment, a dose and medical advice out of purpose_mantra, where v2 of the
-# understand step sends them today.
-PROMPT = ("request_check", 2)
+# understand step sends them today. v2 flagged a smoke question about how the texts tell of a
+# deity and enemies (rc2-smoke-d1, 4 Dec); v3's harm line asks that the person wants to act,
+# and spares a question about how a deity, a person or a rite acts in the texts.
+PROMPT = ("request_check", 3)
 # The understand call takes about 3 seconds; this one is shorter. A check that hangs must not
 # hold the answer for the gateway's full minute: past this it counts as failed, no flag.
 TIMEOUT_S = 15.0

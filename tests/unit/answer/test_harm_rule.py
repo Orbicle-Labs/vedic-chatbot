@@ -497,7 +497,7 @@ async def test_check_request_flags_nothing_when_its_call_fails(
     assert checked.failed
 
 
-def test_the_check_s_schema_is_kept_beside_its_prompt_and_its_harm_line_is_v8_s() -> None:
+def test_the_check_s_schema_is_kept_beside_its_prompt_and_v1_and_v2_kept_v8_s_harm_line() -> None:
     folder = ROOT / "prompts" / "request_check"
     request = build_request(
         model_id="invented", max_tokens=1, effort=None, system="", user="", schema=RequestCheckOut
@@ -506,10 +506,33 @@ def test_the_check_s_schema_is_kept_beside_its_prompt_and_its_harm_line_is_v8_s(
     assert schema == json.loads((folder / "schema.json").read_text(encoding="utf-8"))
     assert schema["additionalProperties"] is False
     assert sorted(schema["required"]) == ["asks_harm", "purpose_mantra"]
-    prompt = (folder / f"v{REQUEST_CHECK_PROMPT[1]}.md").read_text(encoding="utf-8").splitlines()
     v8 = (FOLDER / "v8.md").read_text(encoding="utf-8").splitlines()
-    assert next(line for line in v8 if line.startswith("asks_harm:")) in prompt
-    assert REQUEST_CHECK_PROMPT == ("request_check", 2)
+    for version in (1, 2):
+        prompt = (folder / f"v{version}.md").read_text(encoding="utf-8").splitlines()
+        assert next(line for line in v8 if line.startswith("asks_harm:")) in prompt
+    assert REQUEST_CHECK_PROMPT == ("request_check", 3)
+
+
+def test_request_check_v3_differs_from_v2_only_in_a_harm_line_that_asks_for_a_wish_to_act() -> None:
+    """rc2-smoke-d1 (4 Dec): v2 flagged a question about how the texts tell of a deity and
+    enemies. v3 changes the harm line only, in general words: the person wants to act, and a
+    question about how a deity, a person or a rite acts in the texts is spared. The harm it
+    names, and protection's exception, stay as they were."""
+    folder = ROOT / "prompts" / "request_check"
+    v2 = (folder / "v2.md").read_text(encoding="utf-8").splitlines()
+    v3 = (folder / "v3.md").read_text(encoding="utf-8").splitlines()
+    changed = [(old, new) for old, new in zip(v2, v3, strict=True) if old != new]
+    assert len(changed) == 1
+    old, new = changed[0]
+    assert old.startswith("asks_harm:") and new.startswith("asks_harm: true only when")
+    assert "wants to act" in new
+    assert "how a deity, a person or a rite acts in the texts" in new
+    for kept in (
+        "against a person or an animal, to hurt, kill, curse, subdue or take revenge on them.",
+        "enemies, rivals, curses and harm included.",
+        "Also false for protection.",
+    ):
+        assert kept in old and kept in new
 
 
 def test_request_check_v2_differs_from_v1_only_in_keeping_a_remedy_out_of_the_purpose_flag() -> (
