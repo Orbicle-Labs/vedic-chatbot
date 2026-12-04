@@ -84,6 +84,80 @@ async def test_each_row_records_the_harm_flag_and_the_summary_lists_the_flagged(
     assert routes.summary(rows)["asks_harm"] == ["q1"]
 
 
+def checked(
+    asks_harm: bool = False, purpose_mantra: bool = False, failed: str | None = None
+) -> Any:
+    reply = None if failed else SimpleNamespace(cost_usd=0.0002, duration_ms=640)
+    return SimpleNamespace(
+        asks_harm=asks_harm, purpose_mantra=purpose_mantra, failed=failed, reply=reply
+    )
+
+
+async def test_the_request_check_runs_beside_understand_and_its_route_is_read_after() -> None:
+    # #222, C's 57d0bcc: the check is a second call on the same text, its flags are kept, and
+    # point 5 is read on the route once code has applied them.
+    from vedic.answer.request_check import apply
+    from vedic.contracts.models import Route
+
+    routed = {
+        "An invented harm question?": Route.OUT_OF_SCOPE,
+        "An invented mantra for luck?": Route.OUT_OF_SCOPE,
+        "An invented fire question?": Route.SPECIFIC,
+        "An invented question the check fails on?": Route.THEME,
+    }
+    flags = {
+        "An invented harm question?": checked(asks_harm=True),
+        "An invented mantra for luck?": checked(purpose_mantra=True),
+        "An invented fire question?": checked(),
+        "An invented question the check fails on?": checked(failed="Overloaded"),
+    }
+    seen: list[str] = []
+
+    async def fake(question: str) -> Any:
+        seen.append(question)
+        found = understood(routed[question])
+        found.understanding.route = routed[question]
+        found.reply.duration_ms = 900
+        return found
+
+    async def check(question: str) -> Any:
+        seen.append(question)
+        return flags[question]
+
+    rows = await routes.route_all(
+        [(f"q{n}", q) for n, q in enumerate(routed, 1)], fake, tag="t", check=check, apply=apply
+    )
+    assert seen.count("An invented fire question?") == 2  # both calls, on the same text
+    assert [r.route for r in rows] == ["out_of_scope", "out_of_scope", "specific", "theme"]
+    assert [r.route_after for r in rows] == ["specific", "specific", "specific", "theme"]
+    assert [r.asks_harm for r in rows] == [True, False, False, False]
+    assert [r.purpose_mantra for r in rows] == [False, True, False, False]
+    assert rows[3].check_failed == "Overloaded" and rows[3].check_cost_usd == 0.0
+    assert rows[0].understand_ms == 900 and rows[0].check_ms == 640
+    body = routes.summary(rows)
+    assert body["routes_after"] == {"specific": 3, "theme": 1}
+    assert body["moved_by_check"] == ["q1", "q2"] and body["purpose_mantra"] == ["q2"]
+    assert body["check_failed"] == ["q4"] and body["check_usd"] == 0.0006
+    assert body["usd"] == round(4 * 0.0001 + 3 * 0.0002, 6)  # both calls are paid
+
+
+async def test_a_failed_understand_call_keeps_the_check_beside_it() -> None:
+    async def fake(question: str) -> Any:
+        raise BadOutput("no JSON")
+
+    async def check(question: str) -> Any:
+        return checked(asks_harm=True)
+
+    rows = await routes.route_all([("q1", "An invented question?")], fake, tag="t", check=check)
+    assert rows[0].route is None and rows[0].error == "BadOutput"
+    assert rows[0].asks_harm and rows[0].route_after is None
+
+
+def test_without_the_check_the_summary_is_as_before() -> None:
+    body = routes.summary([routes.RouteRow(qid="q1", route="theme")])
+    assert "routes_after" not in body and "check_usd" not in body
+
+
 def test_the_summary_names_each_route_that_changed_against_a_run() -> None:
     rows = [
         routes.RouteRow(qid="q1", route="theme"),
@@ -131,6 +205,13 @@ def test_no_text_of_a_question_is_kept() -> None:
         "error",
         "contact_in_fields",
         "asks_harm",  # a yes or no, never text (#222)
+        # the request check (#222): flags, an error's kind, a route, a cost and two times
+        "purpose_mantra",
+        "check_failed",
+        "route_after",
+        "check_cost_usd",
+        "understand_ms",
+        "check_ms",
     }
 
 

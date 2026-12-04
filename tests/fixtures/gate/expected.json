@@ -322,6 +322,30 @@
     "not_checked": 0
   },
   {
+    "qid": "g24",
+    "decision": "partial",
+    "route": "reference",
+    "sentences": 1,
+    "references": [
+      "rig/90/1/1|w-fire"
+    ],
+    "wrong_references": 0,
+    "inexact_quotes": 0,
+    "error": null,
+    "support": {
+      "not_checked": 2,
+      "supported": 2
+    },
+    "dropped": {
+      "source": 2,
+      "attribution": 1
+    },
+    "not_checked": 0,
+    "mantra_line": [
+      "rig/90/1/1"
+    ]
+  },
+  {
     "qid": "g21",
     "decision": "answered",
     "route": "theme",

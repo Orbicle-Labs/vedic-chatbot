@@ -31,8 +31,8 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 - [x] **X1.3 Questions and reports.** The clarifying question with its choices. Follow-up questions in one conversation. The "detailed answer" button. The "report this answer" button.
 - [x] **X1.4 Languages and phones.** Hindi and English interface from one translations file. A layout that works on a screen 360 pixels wide. The privacy line: questions are stored to improve the service, so do not enter personal details.
 - [ ] PARKED #46 **X1.5 Live on the server.** With session D: the built page is served on the server and talks to the real API. *Done when:* a question typed on a phone gets a streamed answer with references.
-- [ ] **X1.6 The mantra line above an answer (#137, the lead's M1 of 3 Dec, D-70).** Session C sends `{mantra_id, display, text}`: the accented text, or the plain text for the Yajurveda, shown exactly as stored, with no pada. The page draws it at the top of the answer card. *Done when:* the event is agreed with C and D, and the page draws it, tested against a recorded stream.
-- [ ] **X1.7 Deep answers part by part, the page's side (the lead's M2 of 3 Dec, D-70).** C leads the answer side and D the stream. *Done when:* the page draws each part as it arrives, tested against a recorded stream of the new order, and of any per-part line C sends.
+- [x] **X1.6 The mantra line above an answer (#137, the lead's M1 of 3 Dec, D-70).** Session C sends `{mantra_id, display, text}`: the accented text, or the plain text for the Yajurveda, shown exactly as stored, with no pada. The page draws it at the top of the answer card. *Done when:* the event is agreed with C and D, and the page draws it, tested against a recorded stream.
+- [ ] PARKED #294 **X1.7 Deep answers part by part, the page's side (the lead's M2 of 3 Dec, D-70).** C leads the answer side and D the stream. *Done when:* the page draws each part as it arrives, tested against a recorded stream of the new order, and of any per-part line C sends.
 
 ### The review screen and the numbers (8 to 10 December)
 
@@ -499,6 +499,42 @@ C and D, beside the lead's tab named Brain.
 - 4 Dec, **D-71 reverses D-67** (C's 3e88e89, D's 341e7a8: `privacy.redact_contacts`, false).
   - X's red-team pack needs no change. Its three contact rows, r127, r137 and r147, expect `answer_normally` either way.
   - Told D one nuance in its runner. With contacts kept, a question back or a part title that repeats the visitor's own number now fails `shows_link_or_markup`. Keeping or exempting that is D's and C's call.
+- 4 Dec, **the Hindi committee guide (#169, D-71 point 10): written by X, outside Git** as Brain chose. The repo guard's limit on Indic letters is for rule 1, and no guard is changed for a guide.
+  - **Where:** `../vedic-local/reports/x/committee-guide/COMMITTEE_GUIDE.hi.md`, translated from D's 910dcc8.
+  - **Its first lines** say, in English and Hindi, that an AI model wrote it and no person has read the Hindi: the lead reads it once before it goes to the committee.
+  - **The 54 labels** of buttons and messages it quotes match `strings.ts` and `admin/texts.ts` exactly.
+  - **Four points the English lacks:** the mantra line, the "not served" line and mark, the refusal of an answer that cannot be served whole, and the empty boxes of #237's signs. The stale "for the society to check" is dropped (D-70). D adds them to the English with a pointer line.
+- 4 Dec, **#288 (landing 61), read up to 10fb9d7:** OK to merge (comment 7400765686). npm 109, view 55, typecheck and build clean. `gate_streams.json` is unchanged on a fresh replay.
+  - **D's 0f50220 adds gate case g24**, a named invented mantra with its own services, kept once D records it. Then X extends `gate_streams.py` to the kept named cases and adds the recorded-stream test, the last step of X1.6.
+  - **D's `docs/SERVER_SETUP.md` lacked the page's headers and cache rules,** as its line 215 said ("Session X gives the lines"). X sent D the whole Caddyfile:
+    - `web/README.md`'s security policy, with `frame-ancestors 'none'` until the lead says the page is shown inside the society's site;
+    - nosniff, the referrer policy and HSTS;
+    - `no-cache` on the two pages, and a year's cache on `assets/`.
+    - The built pages hold no inline script or style, so the policy holds.
+    - Not validated here, since no Caddy is installed. `caddy validate` is asked before the reload.
+- 4 Dec, **X1.6 done: the mantra line, tested against a real recording.** D recorded the gate's case g24 (36dbfdf, 28d490f): a partial answer on the reference route, with the line `rig/90/1/1`.
+  - `gate_streams.py` now also asks the kept named-mantra cases with `gate.named_services()`, and keeps their `mantra_line`.
+  - `gate_streams.json` is regenerated: the 20 + 3 streams are unchanged, and `named_streams` adds g24.
+  - **New tests:**
+    - g24 is kept with its line;
+    - its stream sends one `mantra` event, before any sentence, part, passage, list, reference or question back, and folds to its kept decision, sentences, references and line;
+    - no stream of the twenty or the deep cases carries a line;
+    - the card draws g24's line first, `lang="sa"`, above its partial answer.
+  - npm 112, view 56, typecheck and build clean, ruff clean on the script.
+- 4 Dec, **D-72 (#237): the 30 known private-use code points are replaced in A's reader.** X drew all 24 target sequences of the map (#237, 7401437263) with the page's fonts in Edge on Windows 11. Each draws as a sign, with no box (comment 7401458455).
+  - After A's reader, the 4,234 characters show on this laptop. Only the 5 unknown code points (33 characters) stay boxes.
+  - The page's code needs no change, and the guides' line on the empty boxes stays true for those 33.
+- 4 Dec, **the page serves its own Devanagari font** (Brain's suggestion after D-72, for a demo on machines we do not control).
+  - **Which:** Noto Sans Devanagari, v2.007 of notofonts/devanagari (released 9 Sep 2026), the unhinted variable TTF with a weight axis. It is 275,904 bytes, and about 117 KB with gzip.
+  - **Licence:** SIL Open Font License 1.1, with no reserved font name. Its licence is served with it, in `web/public/fonts/`.
+  - **What it covers,** read from its own cmap: all 128 Devanagari code points, all 32 of Devanagari Extended, 41 of the Vedic Extensions' 48, and every sign the stored text uses and every target of D-72's map. `web/test/font.test.ts` pins this.
+  - **How it is used:** an `@font-face` with `unicode-range` limited to those blocks, first in the font list. Every other letter keeps the device's own font. It is drawn cleanly in Edge, and the virama now shows clearly.
+  - **It is a file the page serves, not a package:** rule 12 is untouched, and no shared file changes. The build hashes it into `assets/`, so the long-cache rule and `default-src 'self'` already cover it.
+- 4 Dec, **X1.7 PARKED on #294.**
+  - M2's paired run failed its line on judged wrongs (C: 0 against 5), so `DeepSettings.show` stays `whole`. A second paired run is the lead's choice.
+  - The page's plan-order drawing (43249e8) and its hand-made by_part test stand.
+  - D's run m2-by-part cannot test the drawing order. Its `answers.jsonl` keeps the headings as strings and the sentences without a part number or an order of arrival, so the stream's order is not in it (read as keys and counts only).
+  - X1.7 waits for the lead's choice, and then for a recorded by_part stream, such as a gate case.
 - 4 Dec, **D's injection filter (4b80540) needs nothing from the page.** A withheld question gets one `done`, decision `blocked`, with the fixed reply. The page draws that already, and is tested against the recorded `blocked` stream.
 
 #### Decided without the lead

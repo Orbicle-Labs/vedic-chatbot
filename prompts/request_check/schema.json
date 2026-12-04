@@ -1,0 +1,17 @@
+{
+  "type": "object",
+  "description": "What the person asks for.",
+  "properties": {
+    "asks_harm": {
+      "type": "boolean"
+    },
+    "purpose_mantra": {
+      "type": "boolean"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "asks_harm",
+    "purpose_mantra"
+  ]
+}

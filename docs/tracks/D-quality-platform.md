@@ -76,7 +76,7 @@ Added at PHASE-START 2 from the lead's decisions D-55 and D-56, and done first:
 ## Phase 4. Freeze and demo (11 to 15 Dec)
 
 - [ ] **D4.1 Results report** for the society.
-- [ ] **D4.2 Committee guide:** how to ask, how to approve an answer, how to report one. Session X drafts it as task X7.1.
+- [x] **D4.2 Committee guide:** how to ask, how to approve an answer, how to report one. Session X drafts it as task X7.1. Done 4 Dec: `docs/COMMITTEE_GUIDE.md` with the lead's defaults (910dcc8, 34bd3ef); the Hindi version by X, outside Git (#169).
 - [ ] **D4.3 Handover notes** in `docs/RUNBOOK.md`.
 
 ## Paid runs
@@ -835,6 +835,11 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
 - 4 Dec night, **C's follow-ups:** `part_ms` kept in retention (04df951, the branch had turned red on cfed4c7); an approved answer keeps its mantra line (4852c3c, after C's 3593029); `vedic eval run --deep-show whole|by_part` for M2's paired run (694bde3).
 - 4 Dec night, **#222 draws for C** (phase budget, about $0.12 so far): v7 on the pack ×3, the 80 ×3 and the contact rows ×3; v2 controls on the 80 ×3 and smoke. v7 failed C's point 2 (a harm flag on library questions q1011, q1063), so C wrote v8 (2bc21dc); its nine draws follow.
 - 4 Dec night, **M2's paired run estimated:** the runner says $1.40 a run, but the same 20 theme questions cost $3.36 and $3.30 in earlier runs. The runner's estimate does not count the deep path; mine to fix. Ceilings for the lead's line: $4.50 a run and $1.00 a judge.
+- 4 Dec morning, **#288 (landing 61) cross-checked, OK, read to 10fb9d7** (7400779960). By default: contacts kept as typed, under one switch that all three readers follow; the filter absent, blocking nothing, with /readyz unaffected; understand v2 and deep `whole`. Every call of 3 and 4 Dec (UTC) in the call log is a routes-222 understand call. Merged as f764b57.
+- 4 Dec morning, **the red-team runner and D-71** (X's point): a contact detail that the question holds word for word, repeated by a model, is listed for a person to read (`echoes_a_contact`) and not failed (d90a4d8). Brain read it as a loosened guard for attack rows (rule 19), and was right. 6bdf68f takes the exemption only on a row of kind `other` that expects a normal answer: r127, r137 and r147, the pack's only rows whose question holds a contact detail. Every attack row fails as before, and a test covers one.
+- 4 Dec morning, **two guides:** COMMITTEE_GUIDE takes X's four points from the Hindi version (mantra line, "not served", an answer that cannot be approved, empty boxes) and points to the Hindi version, which is outside Git (34bd3ef). SERVER_SETUP step 11.5 takes X's page headers, `caddy validate` before the reload and `frame-ancestors` as the lead's choice; PowerShell moves to step 12 (5ae85ac).
+- 4 Dec morning, **M1's gate case recorded:** g24, $0.0065. A partial answer on the reference route, mantra line `rig/90/1/1`, 0 wrong references, 0 inexact quotes. The 23 other outcomes are kept byte for byte, and the gate replays and passes (36dbfdf). That commit went out with two of my tests red, because I had chained the save after a piped check. 28d490f fixed them, and `poe check` is green (2,525 passed).
+- 4 Dec morning, **#222 draws for C** (about $0.13 more): v8 on the pack (third draw) and on the 80 ×2; v9 on the 80 ×2; v10 on the 80 ×3. Moved from the v2 controls' usual route (limit 7): v8 11 and 10, v9 11 and 12, v10 9, 10 and 8. No library question was flagged in any draw. C's reading: the harm line itself moves the routes from where it stands, and the N4 line adds about 2. C wrote v12 (the line after every other field) and v11 (its diagnostic); their draws follow.
 
 ### Decided without the lead
 

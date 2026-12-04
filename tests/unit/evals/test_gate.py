@@ -24,8 +24,11 @@ async def test_the_gate_replays_twenty_questions_as_kept(
     assert len(gate.QUESTIONS) == 20
     kept = gate.kept_deep()
     twins = [q for q in kept if q[0] in gate.NO_TIME]  # each replays once more, with no time
-    assert len(outcomes) == 20 + len(kept) + len(twins)
+    named = gate.kept_named()  # M1's named-mantra cases, once recorded
+    assert len(outcomes) == 20 + len(named) + len(kept) + len(twins)
     assert {o.qid for o in outcomes} >= {gate.NO_TIME[q[0]] for q in twins}
+    assert {o.qid for o in outcomes} >= {qid for qid, _ in named}
+    assert all(o.mantra_line for o in outcomes if o.qid in gate.NAMED_IDS)
     assert gate.problems(outcomes) == []
     changed = gate.differences(gate.load_expected(), outcomes)
     assert changed == [], (
