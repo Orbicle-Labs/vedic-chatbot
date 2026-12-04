@@ -266,6 +266,35 @@ def test_a_note_in_brackets_stays_inside_its_meaning_where_the_profile_says_so()
     assert {p.name for p in PROFILES if p.bracket_notes} == {"vedkumar-yajur-mr"}
 
 
+def notes(text: str, keys: frozenset[str] = PADA) -> list[tuple[str, str]]:
+    entries = parse(text, "paren", pada_keys=keys, bracket_notes=True)
+    return [(e.word, text[e.meaning_start : e.meaning_end]) for e in entries]
+
+
+def test_a_bracket_of_words_with_one_pada_form_is_no_note() -> None:
+    # #105, vedkumar-yajur-mr rows 26 and 249: a prefix and its verb, one of them a pada form.
+    assert notes("(गमत) तट (आ चछा) असा") == [("गमत", "तट"), ("आ चछा", "असा")]
+
+
+def test_a_one_word_note_with_a_marathi_ending_stays_inside_its_meaning() -> None:
+    # #105, vedkumar-yajur-mr rows 2, 37 and 191: a case ending or a postposition.
+    cell = "(गमत) तट (चछडासाठी) असा (वनधरः) फिर"
+    assert notes(cell) == [("गमत", "तट (चछडासाठी) असा"), ("वनधरः", "फिर")]
+    assert cut(cell, "paren")[1] == ("चछडासाठी", "असा")  # every other profile: a word
+    # Not -ne after a long vowel, and never a pada form.
+    assert notes("(गमत) तट (चछडाने) असा") == [("गमत", "तट"), ("चछडाने", "असा")]
+    assert notes("(गमत) तट (टठासाठी) असा", PADA | {"टठासाठी"})[1] == ("टठासाठी", "असा")
+
+
+def test_a_one_word_note_with_no_meaning_of_its_own_stays_inside_its_meaning() -> None:
+    # #105, vedkumar-yajur-mr rows 38, 68, 82, 95, 188, 255 and 264: the next bracket at once.
+    assert notes("(गमत) तट (चछडा) (वनधरः) फिर") == [("गमत", "तट (चछडा)"), ("वनधरः", "फिर")]
+    assert notes("(गमत) तट (चछडा)") == [("गमत", "तट (चछडा)")]
+    # A word that ends in a visarga or a virama, as a Sanskrit word does, is no note.
+    assert notes("(गमत) तट (चछडः) (वनधरः) फिर") == [("गमत", "तट"), ("वनधरः", "फिर")]
+    assert notes("(गमत) तट (चछड्) (वनधरः) फिर") == [("गमत", "तट"), ("वनधरः", "फिर")]
+
+
 def test_an_entry_whose_meaning_holds_no_letter_is_left_out() -> None:
     # #105, dayanand-rig-sa rows 63, 141 and 235: the cell's last bracket, then a verse mark only.
     assert cut("(कलम्) तट (पुनः) ॥३॥", "paren") == [("कलम्", "तट")]

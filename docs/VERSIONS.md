@@ -26,8 +26,8 @@ The image versions are the ones `uv run poe doctor` printed on the Answer laptop
 | Item | Version | Built on | Notes |
 |---|---|---|---|
 | Export from the website | 17 Nov 2026 | | 155 files |
-| Library (`lib`) | | | |
-| Mini library fingerprint | | | The same line on both laptops |
+| Library (`lib`) | 1 | 4 Dec 2026, ingest runs 44 and 45 on 21d03bb, the Answer laptop | The export of 17 November: 107 works, 20,380 mantras, 208,521 records, 453,782 sections, 1,653 data issues. `full library: 379,156 passages, fingerprint bff5ef10f579af5a9f9e`. The second run changed nothing. Frozen by the backup by hand 20261204-112055; its restore check passed (A3.4, #323). The dictionary in `kb` is not part of it |
+| Mini library fingerprint | `mini library: 14,778 passages, fingerprint 86abb505d06e63d262b7` | 4 Dec 2026 | The same line on both laptops: the Answer laptop's build, and the Data laptop's count from the Excel files with the code on `main` (#323) |
 | Question-and-answer sets | | | |
 | Study cards | | | |
 | Topic list | | | |

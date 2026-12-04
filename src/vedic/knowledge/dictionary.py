@@ -29,18 +29,22 @@ The standard rules, every profile but Subodh's two (#105, the lead tab's marks o
   the mantra, a dash with no space and the next word are one word too (#105, dayalmuni-atharva-gu
   rows 87, 128, 148 and 244); after a word that is not a pada form, such a dash ends a word with
   no meaning, and the next word stands alone.
-- An entry whose meaning holds no letter, only signs and numbers, explains nothing and is left
-  out (#105, dayanand-rig-sa rows 63, 141 and 235).
-
-A profile may also take one rule of its own. With `bracket_notes` (vedkumar-yajur-mr, #105), a
-bracket of words with a space and no comma that is not a pada word is the commentator's note: it
-makes no entry and stays inside the meaning before it.
 - A meaning ends at the sign that ends its sentence. A danda, an exclamation mark, and in a
   column whose language ends a sentence with one (Marathi, Gujarati) a full stop end it when more
   words or a number follow; a verse mark with its number ends it when more words follow. A gloss
   in square brackets right after an exclamation mark still belongs to the word, so the meaning
   ends after it. A sign inside round or square brackets ends nothing. The sign stays with the
   meaning; the commentator's notes after it are no meaning.
+
+In every profile, Subodh's two included, an entry whose meaning holds no letter, only signs and
+numbers, explains nothing and is left out (#105, dayanand-rig-sa rows 63, 141 and 235).
+
+A profile may also take one rule of its own. With `bracket_notes` (vedkumar-yajur-mr, #105), the
+commentator's notes in round brackets make no entry and stay inside the meaning before them:
+- a bracket of words with a space and no comma, none of them a pada form of the mantra;
+- a bracket of one word that is no pada form and ends in a Marathi case ending or postposition;
+- a bracket of one word that is no pada form and has no meaning of its own, the next bracket or
+  the cell's end coming at once, unless it ends in a visarga or a virama as a Sanskrit word does.
 """
 
 from __future__ import annotations
@@ -86,6 +90,16 @@ _SUBODH_WORD = re.compile(
 )
 _SUPPLIED_TAIL = re.compile(r"[,।]\s*\[[^\[\]]*\]$")
 
+# The Marathi case endings and postpositions of a one-word note (#105, vedkumar-yajur-mr), in
+# Latin letters: -pramane, -pasun, -dvare, -sathi, -madhye, -madhe, -kade, -til, -tun, -hun,
+# -chya; -la after a long a, i or u; -na and -ni after an anusvara; -cha, -chi, -che and -shi
+# after a long a, a long i or an anusvara; -t after a long a and an anusvara. Not -ne after a
+# long a or i: a Sanskrit participle or dual ends the same way.
+_MARATHI_ENDING = re.compile(
+    "(?:प्रमाणे|पासून|द्वारे|साठी|मध्ये|मधे|कडे|तील|तून|हून|च्या|[ाीू]ला|ं(?:ना|नी)|[ाीं](?:चा|ची|चे|शी)|ांत)$"
+)
+_SANSKRIT_END = ("ः", "्")  # a visarga or a virama ends the word
+
 
 @dataclass(frozen=True)
 class Profile:
@@ -95,7 +109,7 @@ class Profile:
     format: Format
     rules: BracketRules = "standard"
     full_stop: bool = False  # the column's language ends a sentence with a full stop
-    bracket_notes: bool = False  # a bracket of words that is no pada word is a note (#105)
+    bracket_notes: bool = False  # the commentator's notes in brackets (#105), as above
 
 
 @dataclass(frozen=True)
@@ -157,9 +171,37 @@ def _join_dashed(text: str, marks: list[_Marker], pada_keys: frozenset[str]) -> 
     return joined
 
 
+def _one_word(word: str, pada_keys: frozenset[str]) -> bool:
+    """A bracket of one word that is no pada form."""
+    plain = word.strip()
+    return bool(plain) and not re.search(r"[\s,]", plain) and not is_pada_word(plain, pada_keys)
+
+
 def _a_note(word: str, pada_keys: frozenset[str]) -> bool:
-    """A bracket of words with a space and no comma that is not a pada word (#105)."""
-    return " " in word.strip() and "," not in word and not is_pada_word(word, pada_keys)
+    """A bracket of words with a space and no comma, none of them a pada form, or of one word
+    that is no pada form and ends in a Marathi case ending or postposition (#105)."""
+    plain = word.strip()
+    if " " in plain and "," not in plain:
+        return not any(word_key(part) in pada_keys for part in _parts(plain))
+    return _one_word(plain, pada_keys) and bool(_MARATHI_ENDING.search(word_key(plain)))
+
+
+def _bare_notes(text: str, marks: list[_Marker], pada_keys: frozenset[str]) -> list[_Marker]:
+    """Without the brackets of one word, no pada form, that have no meaning of their own: the
+    next bracket or the cell's end comes at once (#105). One that ends as a Sanskrit word does
+    stays."""
+    kept = []
+    for i, mark in enumerate(marks):
+        end = marks[i + 1].start if i + 1 < len(marks) else len(text)
+        word = text[mark.word_start : mark.word_end]
+        if (
+            _one_word(word, pada_keys)
+            and not word_key(word.strip()).endswith(_SANSKRIT_END)
+            and _no_letter(text[mark.end : end])
+        ):
+            continue
+        kept.append(mark)
+    return kept
 
 
 def _markers(
@@ -186,7 +228,9 @@ def _markers(
         if bracket_notes and fmt == "paren" and _a_note(mark.group(2) or "", pada_keys):
             continue  # the commentator's note inside a meaning
         marks.append(_marker(mark))
-    return _join_dashed(text, marks, pada_keys) if fmt == "dash" else marks
+    if fmt == "dash":
+        return _join_dashed(text, marks, pada_keys)
+    return _bare_notes(text, marks, pada_keys) if bracket_notes and fmt == "paren" else marks
 
 
 def _no_letter(text: str) -> bool:
