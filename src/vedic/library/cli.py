@@ -110,17 +110,22 @@ def meanings_sample(
 ) -> None:
     """Write one sheet per profile, 300 entries in a fixed random order, for the person who
     checks the dictionary. The sheets quote the commentaries, so they stay in vedic-local.
-    With --recut, read each sheet there is and write `<profile>-recut.csv` beside it: every
-    old row with the word and meaning the current rules give the same place, and whether they
-    are the same, changed or gone. Prints paths and counts only."""
+    A sheet that already holds a person's marks is kept, never overwritten: move it away to
+    sample that profile again. With --recut, read each sheet there is and write
+    `<profile>-recut.csv` beside it: every old row with the word and meaning the current rules
+    give the same place, and whether they are the same, changed or gone. Prints paths and
+    counts only."""
     with quiet_database_errors():
         if recut:
             for path, states in write_recut(get_engine()):
                 counts = ", ".join(f"{state} {n}" for state, n in sorted(states.items()))
                 typer.echo(f"wrote {path}: {counts}")
             return
-        for path in write_samples(get_engine()):
-            typer.echo(f"wrote {path}")
+        written, kept = write_samples(get_engine())
+    for path in written:
+        typer.echo(f"wrote {path}")
+    for path in kept:
+        typer.echo(f"kept {path}: it holds marks")
 
 
 def _library(scope: str) -> Literal["full", "mini"]:

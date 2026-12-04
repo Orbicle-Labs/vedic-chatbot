@@ -3,8 +3,10 @@ Invented syllables only."""
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from vedic.knowledge.dictionary import Profile
-from vedic.knowledge.meanings_run import RECUT_HEADER, old_place, recut
+from vedic.knowledge.meanings_run import RECUT_HEADER, has_marks, old_place, recut
 
 PAREN = Profile("invented-paren", "InventedWork", "पदार्थ", "paren")
 DASH = Profile("invented-dash", "InventedWork", "पदार्थ", "dash", full_stop=True)
@@ -75,3 +77,14 @@ def test_the_recut_sheet_keeps_the_old_columns_and_adds_the_new_cut() -> None:
     assert RECUT_HEADER[0] == "row"
     assert RECUT_HEADER[-1] == "right"
     assert {"new_word", "new_meaning", "state"} < set(RECUT_HEADER)
+
+
+def test_a_sheet_with_a_mark_is_one_a_new_sample_keeps(tmp_path: Path) -> None:
+    sheet = tmp_path / "invented-paren.csv"
+    assert not has_marks(sheet)
+    head = ["mantra_id,record_id,position,word,meaning,pada_word,right"]
+    blank, marked = "m1,r1,1,कलम्,तट,yes,", "m1,r1,2,पुनः,फिर,no,no"
+    sheet.write_bytes("\n".join([*head, blank, ""]).encode("utf-8-sig"))
+    assert not has_marks(sheet)
+    sheet.write_bytes("\n".join([*head, blank, marked, ""]).encode("utf-8-sig"))
+    assert has_marks(sheet)

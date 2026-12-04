@@ -149,17 +149,30 @@ def sample_dir() -> Path:
     return get_settings().local_dir / "reports" / "a" / "dictionary"
 
 
+def has_marks(path: Path) -> bool:
+    """True when a sheet exists and a person has marked at least one of its rows."""
+    if not path.is_file():
+        return False
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        return any((row.get("right") or "").strip() for row in csv.DictReader(handle))
+
+
 def write_samples(
     engine: Engine, profiles: Sequence[Profile] = PROFILES, size: int = SAMPLE_SIZE
-) -> list[Path]:
+) -> tuple[list[Path], list[Path]]:
     """One sheet per profile: `size` entries in a fixed random order, with blank columns for
-    the person's mark. Returns the files written."""
+    the person's mark. A sheet that already holds marks is kept as it is, never overwritten.
+    Returns the files written and the marked sheets kept."""
     w, r = kb.word_meanings, lib.records
     folder = sample_dir()
     folder.mkdir(parents=True, exist_ok=True)
-    written = []
+    written: list[Path] = []
+    kept: list[Path] = []
     with engine.connect() as conn:
         for profile in profiles:
+            if has_marks(folder / f"{profile.name}.csv"):
+                kept.append(folder / f"{profile.name}.csv")
+                continue
             found = conn.execute(
                 select(w.c.record_id, w.c.position, w.c.mantra_id, w.c.word, w.c.is_pada_word)
                 .add_columns(w.c.meaning_start, w.c.meaning_end, r.c.text)
@@ -187,7 +200,7 @@ def write_samples(
                         ]
                     )
             written.append(path)
-    return written
+    return written, kept
 
 
 def old_place(text: str, word: str, meaning: str, lo: int, hi: int) -> int | None:
