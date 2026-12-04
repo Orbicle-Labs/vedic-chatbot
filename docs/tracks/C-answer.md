@@ -1556,3 +1556,15 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - 14 tests in `tests/unit/answer/test_word_meaning.py`: order, mantras named or from the pool, the search key, a passage found by both, nothing found, no word or no mantra, the pool's size and the dictionary's share, off by default, and only that route reads it.
     - Wiring in `services.py` comes when A's read (#342) reaches this laptop.
   - **The key, from A's answer on #342 (20:30 IST):** the dictionary stores `search_key(entry_key(word))`, with `entry_key` from `vedic.knowledge.dictionary`: accents, avagraha and joiners dropped, a colon read as the visarga. `with_word_meanings` now makes the same key, with a test for each of these. A's read is 56230a1 on `data`, in the shape asked.
+  - **The word set, made by code at no cost (20:31 IST):** `../vedic-local/evalsets/c25-words/questions.jsonl`, 36 `HumanQuestion` rows, loaded by D's `load_set`. The script that made it is in C's scratch; how it draws is written here.
+    - 4 entries per profile, drawn with a fixed seed from the mini library. The word is a pada form of its mantra, its key has at least 3 characters, and the passage that holds it is searched. One question per mantra.
+    - Only 9 of the 12 profiles qualify: the Gujarati and Marathi columns are not searched.
+    - "What does the word "W" mean in Rigveda x.y.z?" in English, and the same in Hindi with the Devanagari label. 18 each. W is the word as a reader types it (`entry_key`: no accents).
+    - `work_ids` are every work with an entry for the same key on that mantra: 1 work for 15 questions, 2 for 3, 3 for 12, 4 for 6. By Veda: Rig 20, Atharva 8, Sama 4, Yajur 4.
+    - The words come from the dictionary, so the lookup finds them by design. The set measures whether finding the passage helps the answer, not how often a reader's word is found.
+  - **The line, written before any run.** D runs c25-words twice on mini, the dictionary off and on, the same code otherwise, judged by judge/v1. Then regression360's 40 word-meaning questions run once with it on.
+    1. **The meaning is read:** questions where a selected passage holds an entry for the word on the asked mantra. C counts this from `selected_ids` and A's read, at no cost. On must be at least off + 6 (of 36).
+    2. **No answer is worse:** on c25-words, `fully_right` on at least off − 1, and `wrong` on at most off + 1.
+    3. **regression360's 40 word-meaning questions, with it on, against the baseline's marks:** `fully_right` at least 20 (baseline 22), `wrong` at most 7 (baseline 5).
+    - If all three pass, C turns it on in `build_services` and logs it. If any fails, it stays off and the counts go to the lead.
+    - Estimate: about 112 answers and their marks, roughly $3. It needs A's read synced here, C's `db_dictionary` in `services.py`, and a flag in D's wiring.
