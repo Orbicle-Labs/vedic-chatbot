@@ -42,7 +42,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 - [x] **B2.0 Family settings (D-56, #55).** Two settings in `config/pipeline.yaml`: the family the writer reads around each selected passage (`record` by default, or `mantra`), and the limit on what the writer reads. The names are agreed with session C on an issue with the label `to-c`. The pool and the selector stay as they are. *Done when:* the settings are in `config/pipeline.yaml` with C's written OK, and a test reads them.
 - [x] **B2.9 Who notices a list question (D-54, #55).** Agree with session C whether the understand step or a lookup of B's notices a question that asks for a list by a deity, seer or metre name, or by a word. *Done when:* C's written OK is on an issue, and B's side, if it is a lookup, is built and tested.
 - [x] **B2.1 Questions index.** Embed the questions of the sets in batch and add the `dense_question` arm. It compares a question with a question, so try the symmetric format against the query format. *E2 ran on the mini library's sets (4 Dec, #284) and keeps the arm at weight 2.0: +0.032 against the rule's 0.03 (`docs/experiments/E02-sets.md`). `query-v1` is kept, because it reuses the visitor's vector; `sym-v1` was not tried, because it would add a call to every answer. The load now passes every set question through D's injection filter and refuses while the filter is not ready (ARCHITECTURE 13, #168). The switch-on is part of B2.8.*
-- [x] **B2.2 Cards index.** `dense_card` and `kw_card`. *When a dense arm of sets or cards comes on:* `fusion.without_dense` must look at every dense arm, not only `dense_passage` (A on #145), and each arm set gets its own measured weights. *Code built (2 Dec), off, and the fallback now looks at every dense arm. E3 ran on the mini library's cards (4 Dec, #284) and drops both arms for now: +0.027 against the rule's 0.03 (`docs/experiments/E03-cards.md`). If they ever come on: D's injection filter on the card documents first (#168; A on #251).*
+- [x] **B2.2 Cards index.** `dense_card` and `kw_card`. *When a dense arm of sets or cards comes on:* `fusion.without_dense` must look at every dense arm, not only `dense_passage` (A on #145), and each arm set gets its own measured weights. *Code built (2 Dec), off, and the fallback now looks at every dense arm. E3 ran on the mini library's cards (4 Dec, #284) and drops both arms for now: +0.027 against the rule's 0.03 (`docs/experiments/E03-cards.md`). Again on top of the sets (4 Dec): +0.011, and +0.021 at best, a clear drop. If they ever come on: D's injection filter on the card documents first (#168; A on #251).*
 - [x] **B2.3 The pool.** Add twin works and same-text mantras. Test E4 needs the `sanskrit100` set from session D by Wednesday 2 December.
 - [x] **B2.4 Roman copy.** A simplified Roman form of every Devanagari passage, and the `kw_roman` arm.
 - [x] **B2.5 Hindi stemming test.**
@@ -52,7 +52,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
   - *the injection filter's threshold (the lead's decision on #168). The questions load refuses until it is set;*
   - *then the questions load where the service runs;*
   - *then `dense_question` on at 2.0 and `version: 1` in `config/pipeline.yaml`.*
-  - *Before the freeze, D runs E3 again on top of the sets (`-k on_top_of_the_sets`, under a cent, #284).*
+  - *E3 on top of the sets has run (4 Dec, #284): the cards stay off.*
 - [ ] PARKED #61 **B2.10 Search numbers on `human-v0` (D-55, #55).** When session D's `human-v0` exists, report B's search numbers on it too, by question group and on the full library, next to `regression360`.
 
 ## Phase 3. Themes and speed (6 to 10 Dec)
@@ -475,6 +475,11 @@ named A.
   - D agreed on #284 that the load should refuse while the guard is not ready.
   - On #348, D advised stopping the load when any text could not be checked. B changed it so (see "Decided without the lead").
   - D measured the full load at about 4 hours on its CPU, 0.1 s a text.
+- **4 Dec: E3 again, on top of the sets** (#284, session D's run after the sync of #347, under a cent).
+  - The baseline is today's arms plus `dense_question` at 2.0, which matches E2 (confirm 0.920).
+  - Three card settings tie on the tuning half. The tie-break written before the run takes dense 0.5 and keyword 0.5, which gains **0.011** on the confirming half: 2 won and 0 lost. No setting reaches 0.03; the best gains 0.021.
+  - **The cards stay dropped, and clearly now.** The sets already took the Hindi gain the cards had shown alone.
+  - Written in `docs/experiments/E03-cards.md`. Told on #284 and to the lead on #139, because it bears on the full library's cards (about $245).
 - **Docker Desktop is not running on this laptop** (4 Dec, `uv run poe doctor`). Postgres and Qdrant are unreachable, so the data tests here and B's keyword rebuild after D-72 wait. Starting it is a step for a person, and B said so on #283.
 
 #### Needs the lead
