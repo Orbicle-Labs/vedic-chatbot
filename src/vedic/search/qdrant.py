@@ -20,7 +20,7 @@ import contextlib
 import unicodedata
 import uuid
 from collections import OrderedDict
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Awaitable, Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Literal
@@ -28,6 +28,7 @@ from typing import Literal
 import structlog
 from qdrant_client import AsyncQdrantClient
 from qdrant_client import models as qm
+from qdrant_client.http.exceptions import UnexpectedResponse
 
 from vedic.contracts.interfaces import Embedder
 from vedic.contracts.models import Hit, Understanding
@@ -143,36 +144,80 @@ async def create_collection(
         await client.create_payload_index(name, field, qm.PayloadSchemaType.KEYWORD)
 
 
+RETRIED_4XX = (408, 429)  # a timeout and "too many requests" may pass on a second try
+
+
+def cannot_pass_again(error: Exception) -> bool:
+    """Whether Qdrant refused the request itself (a 4xx answer), so sending it again cannot
+    pass (A on #301). A timeout or a dropped connection may pass."""
+    status = error.status_code if isinstance(error, UnexpectedResponse) else None
+    return status is not None and 400 <= status < 500 and status not in RETRIED_4XX
+
+
+async def _with_retries(event: str, name: str, send: Callable[[], Awaitable[object]]) -> None:
+    """Send a request that is safe to repeat, up to `UPSERT_TRIES` times, 2 s then 4 s apart.
+    The last failure, or a refusal that cannot pass, is raised."""
+    for attempt in range(1, UPSERT_TRIES + 1):
+        try:
+            await send()
+            return
+        except Exception as error:
+            if attempt == UPSERT_TRIES or cannot_pass_again(error):
+                raise
+            log.warning(event, collection=name, attempt=attempt, error=type(error).__name__)
+            await asyncio.sleep(2 * attempt)
+
+
 async def upsert_batch(client: AsyncQdrantClient, name: str, batch: list[qm.PointStruct]) -> None:
     """One batch, sent again on a failure up to `UPSERT_TRIES` times. Safe, since an upsert of
     the same point IDs writes the same points (#300)."""
-    for attempt in range(1, UPSERT_TRIES + 1):
-        try:
-            await client.upsert(name, points=batch)
-            return
-        except Exception as error:  # a timeout or a dropped connection; the last one is raised
-            if attempt == UPSERT_TRIES:
-                raise
-            log.warning(
-                "upsert_retry", collection=name, attempt=attempt, error=type(error).__name__
-            )
-            await asyncio.sleep(2 * attempt)
+    await _with_retries("upsert_retry", name, lambda: client.upsert(name, points=batch))
+
+
+async def _indexing_on(client: AsyncQdrantClient, name: str) -> None:
+    """Set the index threshold back. Qdrant may hold this call until its running optimizers
+    finish, so it is sent again on a timeout; the same setting twice is the same setting."""
+    config = qm.OptimizersConfigDiff(indexing_threshold=INDEXING_THRESHOLD_KB)
+    await _with_retries(
+        "indexing_on_retry", name, lambda: client.update_collection(name, optimizers_config=config)
+    )
+
+
+async def _optimizing(client: AsyncQdrantClient, name: str) -> bool:
+    """Whether Qdrant reports optimizations running or queued for the build (its
+    `/optimizations` endpoint, Qdrant 1.17 and later). Where it is not served, the in-memory
+    Qdrant or an older server, this reads False and the status alone decides."""
+    try:
+        found = await client.get_optimizations(name)
+    except (NotImplementedError, UnexpectedResponse):
+        return False
+    return bool(found.running) or found.summary.queued_optimizations > 0
 
 
 async def index_after_bulk(
     client: AsyncQdrantClient, name: str, wait_s: float = GREEN_WAIT_S, poll_s: float = 2.0
 ) -> bool:
-    """Turn the vector index back on and wait for the build to be indexed (status green). Returns
-    False if `wait_s` passed first. Search is right either way; an unindexed build is only
-    slower, so the load still moves the alias and logs it."""
-    await client.update_collection(
-        name, optimizers_config=qm.OptimizersConfigDiff(indexing_threshold=INDEXING_THRESHOLD_KB)
-    )
+    """Turn the vector index back on and wait until the build is indexed: status green, and no
+    optimization running or queued. Green alone could be read before the optimizer has taken up
+    the new setting (A on #301). Grey means paused optimizations, which any update starts
+    again (Qdrant's docs), so the setting is sent once more. Red, an error Qdrant could not
+    recover from, is raised: the load then drops the build and the alias stays where it was.
+    Returns False if `wait_s` passed first. Search is right either way; an unindexed build is
+    only slower, so the load still moves the alias and logs it."""
+    await _indexing_on(client, name)
     waited = 0.0
+    nudged = False
     while True:
-        status = (await client.get_collection(name)).status
-        if status == qm.CollectionStatus.GREEN:
+        info = await client.get_collection(name)
+        status = info.status
+        if status == qm.CollectionStatus.RED:  # an error Qdrant could not recover from (A on #304)
+            raise RuntimeError(f"Qdrant reports the build {name} red: {info.optimizer_status}")
+        if status == qm.CollectionStatus.GREEN and not await _optimizing(client, name):
             return True
+        if status == qm.CollectionStatus.GREY and not nudged:
+            log.info("indexing_nudged", collection=name, waited_s=waited)
+            await _indexing_on(client, name)
+            nudged = True
         if waited >= wait_s:
             log.warning("index_not_finished", collection=name, status=str(status), waited_s=waited)
             return False

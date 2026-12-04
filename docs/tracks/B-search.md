@@ -338,6 +338,32 @@ named A.
   - D-71 point 3 (#289): the full library's vectors load on the Answer laptop as a stopgap, with B's streaming load (#266).
 - **4 Dec, 05:30Z: Docker Desktop is down again on this laptop** (A saw it first). The data tests here wait for a person to start it.
 - **Superseded on 3 Dec by #283 and D-70:** the freeze waits for the sets and cards, and gate G2 is not held to 5 December. B's earlier default (freeze without them) no longer applies.
+- **4 Dec: landing #293 merged** as 1af033c, notice #296.
+  - It carried A's `--no-thinking` with `--experiment` for the sets command (96d2746).
+  - CI first failed on it. A's test read typer's rich error box, which wraps on CI's narrow terminal. A fixed it with plain "Refused:" lines (3b5e345).
+- **4 Dec: landing #298 merged** as 7b1fa72, notice #299.
+  - It carried D-72 (#237) on both sides:
+    - A's build turns the 30 known font glyphs into standard characters (387194b).
+    - B's tokenizer reads a pasted glyph the same way (1afc52d, `tests/unit/search/test_glyphs_search.py`).
+  - B's private-use data test is rebuilt from the Excel files as ingest cleans them (7ceb054): every pasted cell finds its mantra as exact.
+    - Plain text 990/990, pada 810/810 and accented 1,246/1,246.
+    - The pada count reached 810 only after A dropped U+1CE1 from the mantra key (a3ebff2). B found it with a code-point diff.
+    - Characters left unread: U+F193 ×10, U+F197 ×5, U+F1AA ×1. The commit message's "3 cells" is wrong; the PR has the right figure.
+  - After it, each laptop builds twice, then rebuilds its keyword indexes. The Answer laptop also embeds the passages that changed, for cents (#299).
+- **4 Dec: #300 from D. The full library's vector load failed twice** on Qdrant's 5 s read timeout during an upsert, while the server indexed.
+  - Fixed in 10a591c:
+    - The build is created with `indexing_threshold: 0`, and indexing goes back on at 20,000 KB after the points.
+    - The alias moves once the build is green, or after 30 min with `index_not_finished`.
+    - A failed batch is sent again up to 3 times.
+    - The load's client has a 120 s timeout.
+  - Tests: `tests/unit/search/test_bulk_load.py`.
+  - B's no-fallback data tests (18ac9d7, A on #298) and A's 373a9e9 (A3.2, D-70 on the Atharvaveda block) land with it in #301.
+  - B cross-checked 373a9e9 and found it OK: the work has one details column, so the JSONB key order cannot matter, and a partly corrected mantra keeps its unconfirmed fields out.
+- **4 Dec: landing #301 merged** as 89f9768, notice #302.
+  - A's cross-check of B's two commits was OK, with two points for later that B takes up in its own files:
+    1. Whether a config-only `update_collection` starts the optimizer at once. The first status read could be green before indexing starts, or grey for the whole wait.
+    2. `upsert_batch` also retries a 4xx, which cannot pass.
+  - D's first full load reports on #300 how long the wait lasted.
 
 #### Needs the lead
 
