@@ -1008,8 +1008,9 @@ def test_the_gate_records_new_cases_alone_at_their_own_estimate(
     assert recorded == []
     code, out = invoke("gate", "--record", "--max-usd", "0")  # everything, the kept deep cases too
     kept = gate.kept_deep()
-    deep, plain = len(kept), 20 + sum(1 for q in kept if q[2])  # a press first asks plainly
-    assert f"Items: {20 + deep} questions" in out
+    normal = 20 + len(gate.kept_named())  # the twenty and the kept named-mantra cases (M1)
+    deep, plain = len(kept), normal + sum(1 for q in kept if q[2])  # a press first asks plainly
+    assert f"Items: {normal + deep} questions" in out
     assert f"Cost (estimate): ${cli.cents_up(plain * 0.03 + deep * 0.21):.2f}" in out
 
 
