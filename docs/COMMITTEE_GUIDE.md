@@ -24,6 +24,7 @@ This guide is for the members of the review committee. It tells you how to ask t
 
 ## 3. How to read an answer
 
+- When the question names a mantra, **"The mantra"** comes first, above the answer: its reference and its text as stored in the library. The text is shown with its accents, except for the Yajurveda, whose plain text is shown.
 - **Numbers in brackets**, such as [1], follow each sentence. Tap one to see the **quoted text**: the exact words of the passage that the sentence rests on. The system shows a quote only after it has matched the stored passage word for word.
 - **References** are listed under the answer, numbered as in the text.
 - **Related mantras** may follow. Tap one to ask about it.
@@ -61,19 +62,21 @@ The page has two tabs, **Review** and **Numbers**, and a switch for English or H
 | **Approved** | Answers the committee approved. These are served to visitors. |
 | **Retired** | Approved answers that were taken out of service. |
 
-Each list shows the newest first. Press **Load more** to see older items. "Asked before answers were kept" marks a reported answer from the first weeks: only its question was stored, so there is nothing to read or approve.
+Each list shows the newest first. Press **Load more** to see older items. "Asked before answers were kept" marks a reported answer from the first weeks: only its question was stored, so there is nothing to read or approve. "not served" marks an approved answer that the service cannot serve as it was approved: see the next part.
 
 ### Reading an item
 
 Choose an item to open it. You see, from top to bottom:
 
 - the **question**, its status, when it was asked, its language and what the chatbot decided;
-- **the answer**, drawn exactly as the visitor saw it, with its numbers in brackets;
+- **the answer**, drawn exactly as the visitor saw it, with its numbers in brackets, the mantra line above it if there was one, and a partial answer's notice;
 - **Sources**: every passage the answer cites, whole as it is stored in the library, under its reference number. Read the answer against these;
 - **Reports**: what kind of problem each report names, when it was sent, and its note;
 - **History**: who approved or retired it, when, and with what note or reason.
 
 If the visitor saw a fixed reply, such as "not found", the screen shows that reply. A fixed reply or a list has no written answer, so it cannot be approved.
+
+An approved answer that the service cannot serve as it was approved says so on the item: "Not served to visitors: *the reason*. The service answers this question as if it had no approved answer." Retire it, and write in the reason what should replace it.
 
 ### Before you approve
 
@@ -99,6 +102,7 @@ What happens next:
 - The answer is served, exactly as approved, when a visitor asks the same question. A question worded differently is served the same answer only if the system judges it to ask the same thing: first by closeness of meaning, then by a strict check. Otherwise the visitor gets a newly written answer.
 - Approving a **reported** answer stores it as a new approved answer and closes its reports. It moves from **Reported** to **Approved**.
 - You cannot change the wording of an answer here. To correct one, retire it and write the correction in the reason. A developer then prepares a corrected draft from it, which appears under **Drafts** for the committee to approve.
+- An answer that could not be served whole, exactly as it is shown, cannot be approved. The screen then says why (see **Messages you may see**).
 
 ### Retiring
 
@@ -121,6 +125,7 @@ A retired answer cannot be approved again.
 | "Too many wrong tokens from this address." | Wait ten minutes. |
 | "This action does not fit the item as it is now." | Someone else acted on it first. Go back to the list and open it again. |
 | "This item no longer exists." | Go back to the list. |
+| "This answer cannot be approved: it could not be served to visitors as it is shown here (*the reason*)." | Do not approve it. Retire it with a reason, or leave it. |
 | "The review store cannot be reached just now." | Try again later. If it lasts, tell the project lead. |
 
 ## 6. The page of numbers
@@ -139,10 +144,11 @@ Choose a window of 7, 14, 30 or 90 days. The page shows:
 - **Approved answers keep the service useful on busy days.** When the day's spending limit is reached, the chatbot serves only approved answers. Every other question gets a short reply: right now the service can give only answers the committee has approved, so please try again later. Approving the common questions first helps most.
 - **Visitors' questions are private.** Do not copy them out of the review screen.
 - **The review screen shows whole passages** from the library, for review only.
-- The Hindi of the chat page and of the review screen is still a draft, for the society to check.
+- **Empty boxes.** In some mantras a few signs show as empty boxes. They are signs stored in the library that the page's fonts cannot draw. This is known and is being studied.
+- The Hindi of the chat page and of the review screen is still a draft.
 
 ## 8. Whom to ask
 
 - **About the chatbot, a token, or anything on this page:** the project lead.
 - **The committee meets** when the project lead calls it.
-- **A Hindi version** of this guide will follow.
+- **A Hindi version** of this guide exists. An AI model wrote it, and no person has read its Hindi yet. Ask the project lead for it. (For the lead: it is kept outside Git, in `vedic-local/reports/x/committee-guide/COMMITTEE_GUIDE.hi.md`.)
