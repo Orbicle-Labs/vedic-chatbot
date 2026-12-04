@@ -14,8 +14,9 @@ export:
 A meaning runs from the end of its word's marker to the start of the next word, without the
 spaces at its ends. Every entry keeps its place in the record text, so a meaning shown to a
 reader is always the record's own text (rule 6). An entry also says whether its word is a pada
-form of the mantra, the check code can make. Whether the meanings are right is for a person to
-check on a sample: 300 entries per profile, at least 95 % right (the "done when" of A2.2).
+form of the mantra, the check code can make. Whether the meanings are right is checked on a
+sample: 300 entries per profile, at least 95 % right (the "done when" of A2.2), marked by a
+second model since D-70 (#283 point 3, #105).
 """
 
 from __future__ import annotations
@@ -38,6 +39,18 @@ _PATTERNS: dict[Format, re.Pattern[str]] = {
     "dash": re.compile(rf"([{_DEVANAGARI}]+)\s*[-‐–—]\s*"),
 }
 
+# Subodh's two columns (#105, the lead tab's marks of 4 Dec). A word may also stand in round
+# brackets with a plus sign that joins its parts, or in curly brackets, which may hold round
+# ones and a hyphen. A bracket of more than `NOTE_WORDS` words is a note inside a meaning, not a
+# word. A meaning closed by a comma or a danda ends there, even when a supplied word in square
+# brackets follows before the next word: the supplied word belongs to the next pair's sentence.
+BracketRules = Literal["standard", "subodh"]
+NOTE_WORDS = 2
+_SUBODH_WORD = re.compile(
+    rf"(?:\(([{_DEVANAGARI}:\s+]{{1,60}})\)|\{{([{_DEVANAGARI}:\s+\-()]{{1,60}})\}})\s*"
+)
+_SUPPLIED_TAIL = re.compile(r"[,।]\s*\[[^\[\]]*\]$")
+
 
 @dataclass(frozen=True)
 class Profile:
@@ -45,6 +58,7 @@ class Profile:
     work_id: str
     column: str
     format: Format
+    rules: BracketRules = "standard"
 
 
 @dataclass(frozen=True)
@@ -64,15 +78,35 @@ def _trim(text: str, start: int, end: int) -> tuple[int, int]:
     return start, end
 
 
-def parse(text: str, fmt: Format) -> list[Entry]:
+def _word_span(mark: re.Match[str]) -> tuple[int, int]:
+    """The place of the word in a marker: the first group that matched."""
+    group = 1 if mark.group(1) is not None else 2
+    return mark.start(group), mark.end(group)
+
+
+def _markers(text: str, fmt: Format, rules: BracketRules) -> list[re.Match[str]]:
+    if rules == "standard" or fmt != "paren":
+        return list(_PATTERNS[fmt].finditer(text))
+    return [
+        mark
+        for mark in _SUBODH_WORD.finditer(text)
+        if len(text[slice(*_word_span(mark))].split()) <= NOTE_WORDS
+    ]
+
+
+def parse(text: str, fmt: Format, rules: BracketRules = "standard") -> list[Entry]:
     """The entries of one cell, in order. A meaning runs to the next word's marker. An entry
-    whose word or meaning is empty is left out."""
-    marks = list(_PATTERNS[fmt].finditer(text))
+    whose word or meaning is empty is left out. `rules` "subodh" adds the bracket rules of
+    Subodh's columns (#105) to the format "paren"."""
+    marks = _markers(text, fmt, rules)
     entries: list[Entry] = []
     for i, mark in enumerate(marks):
-        word_start, word_end = _trim(text, mark.start(1), mark.end(1))
+        word_start, word_end = _trim(text, *_word_span(mark))
         next_mark = marks[i + 1].start() if i + 1 < len(marks) else len(text)
         start, end = _trim(text, mark.end(), next_mark)
+        tail = _SUPPLIED_TAIL.search(text, start, end) if rules == "subodh" else None
+        if tail is not None:
+            end = tail.start() + 1  # the comma or danda stays with the meaning
         if word_end > word_start and end > start:
             entries.append(Entry(text[word_start:word_end], word_start, word_end, start, end))
     return entries
@@ -122,6 +156,7 @@ PROFILES: tuple[Profile, ...] = (
         "RigvedabhashyamSubodhBhashyaDrKrishnakantVaidikShastriHindi",
         "पदार्थ",
         "paren",
+        "subodh",
     ),
     Profile("dayanand-rig-sa", "RigvedaBhashyamSwamiDayanandSaraswatiSanskrit", "पदार्थः", "paren"),
     Profile(
@@ -139,6 +174,7 @@ PROFILES: tuple[Profile, ...] = (
         "RigvedabhashyamSubodhBhashyaDrKrishnakantVaidikShastriHindi",
         "पदार्थान्वयः(म.द.स.)",
         "paren",
+        "subodh",
     ),
     Profile(
         "dayalmuni-atharva-gu", "AtharvavedaBhashyaVaidyaDayalmuniAryaGujarati", "पदार्थ", "dash"

@@ -57,6 +57,12 @@ def test_control_and_hidden_characters_are_removed() -> None:
     assert clean_cell(cell) == "सुबह की धूप"
 
 
+def test_a_commentary_cell_takes_the_font_glyphs_as_standard_characters() -> None:
+    # D-72: every cell but the plain mantra columns takes the map as written, then NFC.
+    assert clean_commentary_cell("षि ") == unicodedata.normalize("NFC", "ऋषि ᳡")
+    assert clean_cell("क", plain=True) == "क१"
+
+
 def test_zero_width_joiners_stay_in_stored_text() -> None:
     assert clean_cell("क्‍ष") == "क्‍ष"
     assert clean_cell("क्‌ष") == "क्‌ष"

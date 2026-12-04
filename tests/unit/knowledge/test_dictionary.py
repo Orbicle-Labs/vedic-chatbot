@@ -88,3 +88,44 @@ def test_the_profiles_of_x51_follow_the_first_five() -> None:
 def test_every_profile_has_its_own_name_and_its_own_column() -> None:
     assert len({p.name for p in PROFILES}) == len(PROFILES)
     assert len({(p.work_id, p.column) for p in PROFILES}) == len(PROFILES)
+
+
+def subodh(text: str) -> list[tuple[str, str]]:
+    entries = parse(text, "paren", "subodh")
+    for e in entries:
+        assert text[e.word_start : e.word_end] == e.word  # the cell's own text
+    return [(e.word, text[e.meaning_start : e.meaning_end]) for e in entries]
+
+
+def test_subodh_a_word_in_curly_brackets_or_joined_by_a_plus_is_a_word() -> None:
+    # #105, the faults of hi 50 and 274, mds 3 and 13: the pair before swallowed these words.
+    cell = "(कखा) गघा, {चछा} जझा (टठा+डढा) तथा {(पफा-बभा)} मया"
+    assert subodh(cell) == [
+        ("कखा", "गघा,"),
+        ("चछा", "जझा"),
+        ("टठा+डढा", "तथा"),
+        ("(पफा-बभा)", "मया"),
+    ]
+    assert pairs(cell, "paren") == [("कखा", "गघा, {चछा} जझा (टठा+डढा) तथा {(पफा-बभा)} मया")]
+
+
+def test_subodh_a_bracket_of_three_words_or_more_is_a_note_inside_the_meaning() -> None:
+    # #105: hi 272 stopped at such a round bracket; mds 272's curly note was right and stays.
+    cell = "(कखा) गघा (चछा जझा टठा) डढा {तथा दधा नमा} (पफा) बभा"
+    assert subodh(cell) == [("कखा", "गघा (चछा जझा टठा) डढा {तथा दधा नमा}"), ("पफा", "बभा")]
+
+
+def test_subodh_a_closing_comma_or_danda_ends_the_meaning_before_a_supplied_word() -> None:
+    # #105, mds 162 and 203: the supplied word belongs to the next pair's sentence.
+    cell = "(कखा) गघा चछा, [जझा] (टठा) डढा [तथा]। [दधा] (पफा) बभा, मया [यरा] (लवा) शसा"
+    assert subodh(cell) == [
+        ("कखा", "गघा चछा,"),
+        ("टठा", "डढा [तथा]।"),
+        ("पफा", "बभा, मया [यरा]"),  # no separator right before the bracket: it stays
+        ("लवा", "शसा"),
+    ]
+
+
+def test_only_the_two_subodh_profiles_take_the_subodh_rules() -> None:
+    # The other profiles' sheets were built with the standard cut and stay valid.
+    assert {p.name for p in PROFILES if p.rules == "subodh"} == {"subodh-rig-hi", "subodh-rig-mds"}

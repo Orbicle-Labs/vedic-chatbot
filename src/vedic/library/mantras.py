@@ -14,13 +14,19 @@ import unicodedata
 
 # Devanagari stress signs, Vedic Extensions and Devanagari Extended.
 _ACCENT_RANGES = ((0x0951, 0x0954), (0x1CD0, 0x1CFF), (0xA8E0, 0xA8FF))
+# The Atharvaveda independent svarita is an accent, though Unicode makes it a spacing mark
+# (Mc). C2 kept it in the key; since D-72 the build writes it for the most common font glyph
+# in the accented columns, so it leaves the key as the other accents do (B on 387194b). The
+# plain text holds none, so no same-text group changes.
+_SPACING_ACCENTS = frozenset("᳡")
 
 
 def is_vedic_accent(char: str) -> bool:
-    """True for a combining Vedic accent mark."""
+    """True for a combining Vedic accent mark, and for the Atharvaveda independent svarita."""
     code = ord(char)
-    return unicodedata.category(char) == "Mn" and any(
-        low <= code <= high for low, high in _ACCENT_RANGES
+    return char in _SPACING_ACCENTS or (
+        unicodedata.category(char) == "Mn"
+        and any(low <= code <= high for low, high in _ACCENT_RANGES)
     )
 
 
