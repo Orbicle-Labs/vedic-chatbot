@@ -994,6 +994,15 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - Writer pair: arm A q2010 and q3022, arm B q2010.
   - All 4 go from wrong to fully right; none is declined or emptied. Folders `replays/c42-gap2-*`. C's verdict (4e73dd5): the line passes, so the new words stay.
 - 4 Dec, **D4.3 begun: RUNBOOK section 9** (708df3f, after a HEADS-UP). Today's measuring commands and switches, the two-step switch of a prompt with the gate's pin, and the real costs read from the call log: the writer pair about $1.25 a run and $0.47 a judge; the gate recording $0.08; check-v0 $0.04 to $0.08 a run.
+- 4 Dec, **G2's "no wrong reference", so far** (Brain's ask, free): 11 runs of 4 December, 824 answers, 0 wrong references, 0 inexact quotes and 0 errors. 7 of the runs have da2e337, and one writes with v6. The gate replays all 24 cases with every citation from the pool. The full run on today's code adds regression360 whole; the red team's last runs were on 1 December.
+- 4 Dec, **D4.1's frame** (Brain's ask, free): `vedic-local/reports/d/results/d41-frame-20261204.md`, outside Git. It holds:
+  - the versions;
+  - E1 to E9's keep or drop;
+  - the baseline against section 1 (`vedic eval results`, report 20261204-173640): 0 wrong references, fully right 61.8% indicative, first sentence 7.5 s at the median against 6 s, deep path 36.2 s at the 95th against 40 s;
+  - the G2 table above;
+  - C4.2's replay with its control, the writer pair, the support-check stage A and C2.5;
+  - what is parked on #61, #46 and #168.
+  - The full run's table is empty and marked NOT MADE YET. D4.1 stays open until that run.
 - 4 Dec, **#284 E3 on top of the sets for B** (7418065812), after Brain's sync of #347 (40a13d7), under a cent. With today's arms plus `dense_question` at 2.0, confirm is 0.920. B's tie-break setting (dense card 0.5, keyword card 0.5) gives 0.931: +0.011 against the rule's 0.03, 2 won and 0 lost. B's reading (7418132238): the card arms stay dropped, and E2 and E3 are closed on the mini library.
 
 ### Decided without the lead
