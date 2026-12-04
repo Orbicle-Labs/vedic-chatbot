@@ -634,7 +634,7 @@ The build writes every such row to `lib.data_issues`, with its kind, and leaves 
 | Kind | What it means |
 |---|---|
 | `unreadable_reference` | the reference cell is not of the form n/n/n |
-| `unclear_veda` | an anthology row whose reference exists in two Vedas |
+| `unclear_veda` | an anthology row whose reference exists in two Vedas. Where the row's own text names one of the two mantras, the row is linked to it and the detail names it (D-70, A3.2): 124 of the 515. The other 391 have no mantra |
 | `verse_missing` | no mantra with this reference |
 | `duplicate_reference_in_work` | the same reference on two rows of one work |
 | `cell_cut_at_32767` | a cell of exactly Excel's longest length, probably cut |
@@ -642,11 +642,11 @@ The build writes every such row to `lib.data_issues`, with its kind, and leaves 
 | `filler_only` | every commentary cell holds filler, such as "missing" |
 | `shifted_details` | a mantra of the Atharvaveda block whose seer, deity and metre cells stand in other columns |
 
-On the full library: 1,653 rows, of which 776 are `shifted_details`: every mantra of Atharvaveda kands 14 to 18, and 19/71/1. Those 776 mantras stay in search and in answers, but are left out of the lists by deity, seer and metre until the society answers (D-59, widened by D-66). They are given by reference in `vedic.library.shifted`.
+On the full library: 1,653 rows, of which 776 are `shifted_details`: every mantra of Atharvaveda kands 14 to 18, and 19/71/1. Those 776 mantras stay in search and in answers. In the lists by deity, seer and metre they count only by a field that the Atharvaveda bhashya of `docs/DATA_SCOPE.md` section 8 confirms in its place (D-70, A3.2): the seer of 448 mantras, the deity of 277 and the metre of 161, and the seer and deity of 19/71/1. Every other field stays out (D-59, widened by D-66). The rule is in `vedic.library.corrections`; the 776 are given by reference in `vedic.library.shifted`.
 
 D-59's name check is kept as a data test: `test_the_name_check_finds_nothing_outside_the_left_out_mantras` in `tests/integration/library/test_lists_data.py`. If a fresh export fails it, the export has shifted cells elsewhere. Tell the lead; the list of left-out mantras changes only on the lead's word.
 
-The questions for the society are in `docs/DATA_SCOPE.md` section 8. When it answers, session A changes `config/tables.yaml` or the loader, rebuilds, and marks the rows `fixed`.
+The questions for the society are in `docs/DATA_SCOPE.md` section 8. The society answers none of them and gives a rule instead (D-70): what we have found wrong and hold a source to correct, session A corrects in code, keeping the cell as given; what no source decides stays as it is, or out of use.
 
 ### Lists by deity, seer, metre and word
 
@@ -657,7 +657,8 @@ Code answers these from the stored names, with no model (D-54). A metre lists it
 ### The dictionary of word meanings
 
 - **Build it:** `uv run vedic lib meanings` builds `kb.word_meanings` from the parser profiles. Rules only, no model.
-- **Check it:** `uv run vedic lib meanings-sample` writes one sheet of 300 entries per profile to `../vedic-local/reports/a/dictionary/`. The sheets quote the commentaries, so they never leave `vedic-local`. A person marks each entry right or wrong. A profile is used only at 95 % right or better.
+- **Check it:** `uv run vedic lib meanings-sample` writes one sheet of 300 entries per profile to `../vedic-local/reports/a/dictionary/`. The sheets quote the commentaries, so they never leave `vedic-local`. The second model marks each entry right or wrong, and its marks are reported as the second model's (D-70, #105). A profile is used only at 95 % right or better. A sheet that already holds a mark is kept as it is; the command says so and never writes over it.
+- **After a change of the rules:** `uv run vedic lib meanings-sample --recut` writes `<profile>-recut.csv` beside each old sheet: every old row in its old order, and beside it the word and meaning the current rules cut at the same place, with a state: `same`, `changed`, `gone` (no entry holds the word now) or `not found` (the record no longer holds the old pair). Only the rows that are not `same` need marking again (#105). The old sheet is never written.
 
 ### The paid layers: topics, question sets, study cards
 
