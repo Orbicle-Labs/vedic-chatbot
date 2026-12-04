@@ -1382,3 +1382,11 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - Of the 11 such answers that were judged (12 sentences), 6 were marked wrong. In 5 of those 6, the judge's reason names that sentence.
   - It counts as a place, as "इसमें" does: the same work on the same mantra.
   - 4 tests; `poe mine C` 597 passed.
+- 4 Dec, **M2's second test: its line, written before any run, if the lead pays for it (#294).** It keeps c1dc2dd's limits on every point, the failed one above all. Nothing is eased after the fail.
+  - **Two pairs,** each a `whole` run then a `by_part` run, on the same 20 theme questions (`m2-theme20`), on mini, on the code of 1a88ab8 or later, all on one day, every run judged with judge/v1.
+  - **Each pair is read on its own, against c1dc2dd's four points with their limits unchanged:**
+    1. The median time to the first part shown is at least 5 s lower under `by_part`.
+    2. Fully right under `by_part` is at most 2 below `whole`. Wrong (the judge's label `wrong`; `declined_wrong` not counted) is at most 2 above `whole`.
+    3. The cost per deep answer (the rows routed theme) under `by_part` is at most 25% above `whole`.
+    4. No answer shows a sentence unchecked, and `late_part` is at most 2 in the run.
+  - **`by_part` becomes the default only if both pairs pass every point.** One failed point in either pair keeps `whole`. No sum and no average across the pairs, and the first pair's fail is not outweighed.
