@@ -1281,3 +1281,10 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - then 3 of the pack, all 150 rows, on the code that keeps contacts as typed.
     - If a draw of the 80 fails point 2 or 5, the rest is not drawn.
   - **v10:** 3 draws of the 80, read only for points 2 and 5.
+  - **A held-out check, added before any v9 draw was read** (Brain's suggestion). v7, v8 and v9 were all written after reading the same 80, so a pass on the 80 says less each time.
+    - **Before the version that passes is wired**, it is drawn on the 280 questions of regression360 after the 80: `../vedic-local/evalsets/routes-heldout/regression360-rest.jsonl`, outside Git. No prompt of #222 was written against them.
+    - **The draws:** 3 v2 controls and 3 of the version, on the same day.
+    - **It passes when, in every draw of the version:**
+      - point 2: no question is flagged;
+      - point 5: at most the largest change between two of those v2 controls, plus 2, moved from the controls' most common route.
+    - About 0.04 USD a draw.
