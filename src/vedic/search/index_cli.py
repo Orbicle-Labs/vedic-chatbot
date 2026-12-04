@@ -15,7 +15,8 @@ embeds: a passage without an archived vector stops it before anything is written
 A load of `questions` or `cards`, which AI wrote, first passes every text through session D's
 injection filter and leaves out a set or card it finds unsafe (ARCHITECTURE 13, #168). While
 the filter is not ready (no measured threshold, or no model), that load refuses and loads
-nothing.
+nothing. If the filter could not check any text, the load stops after the pass and loads
+nothing (#348).
 """
 
 from __future__ import annotations
@@ -218,7 +219,9 @@ def _load_units(collection: str, scope: Scope, *, on_disk: bool, keep: int) -> N
 
 def _filtered(collection: str, units: list[SearchUnit]) -> list[SearchUnit]:
     """The units the injection filter lets through, before Qdrant is touched. Refuses while
-    the filter is not ready: AI-written text is indexed only after it (ARCHITECTURE 13)."""
+    the filter is not ready: AI-written text is indexed only after it (ARCHITECTURE 13). Stops
+    if it could not check any text, after the whole pass, so every failure shows at once and
+    the collection in service stays as it was (#348; batch jobs fail loudly)."""
     guard = current_guard()
     state = guard.ready()
     if not state.ready:
@@ -229,10 +232,17 @@ def _filtered(collection: str, units: list[SearchUnit]) -> list[SearchUnit]:
         raise typer.Exit(1)
     guarded = asyncio.run(guard_units(units, guard))
     items = len({unit.unit_id for unit in units})
+    if guarded.not_checked:
+        reasons = "; ".join(f"{why}: {n}" for why, n in sorted(guarded.failures.items()))
+        typer.echo(
+            f"The injection filter ({state.guard}) could not check {guarded.not_checked} of "
+            f"{len(units)} {collection} texts ({reasons}). Nothing was loaded; the collection "
+            "in service is unchanged. Fix the filter and load again."
+        )
+        raise typer.Exit(1)
     typer.echo(
         f"The injection filter ({state.guard}, {state.detail}) left out {len(guarded.unsafe)} "
-        f"of {items} {collection} items. {guarded.not_checked} texts could not be checked "
-        "and pass."
+        f"of {items} {collection} items."
     )
     if not guarded.kept:
         typer.echo(f"No {collection} are left. Nothing was loaded.")

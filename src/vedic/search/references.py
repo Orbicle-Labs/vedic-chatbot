@@ -20,6 +20,12 @@ archika numbering are not read.
 
 The parser checks only the shape and the ranges. Whether the mantra exists is checked against
 the mantra table, in `vedic.search.exact`.
+
+`invalid_references` gives what `parse_references` drops: a Veda named with numbers that no
+mantra can have, such as a Rigveda mandala past the ten (#353). Code can then say "not found"
+instead of letting search answer about a mantra whose numbers merely look alike. Only numbers in
+a row of two or more, or numbers with labels, count. A single bare number after a name, as in
+"the Rigveda, 1500 BCE", may be a year, so it is not read as a reference either way.
 """
 
 from __future__ import annotations
@@ -159,11 +165,24 @@ class ParsedReference(Frozen):
         return base if self.full else f"{base}/*"
 
 
+class InvalidReference(Frozen):
+    """A Veda named with numbers no mantra can have (#353): a number past the Veda's range, a
+    zero, or more numbers than the Veda has slots. `parts` are the numbers as typed, and `start`
+    and `end` the span in the NFC text, as for `ParsedReference`. It has no key, because it names
+    no mantra."""
+
+    veda: Veda
+    parts: tuple[int, ...]
+    start: int
+    end: int
+
+
 @dataclass(frozen=True)
 class _Numbers:
     parts: tuple[int, ...] | None  # None when the numbers cannot be a reference to this Veda
     end: int
     positional: bool  # numbers in a row, as opposed to numbers with labels
+    single: bool = False  # one bare number, which may be a year or an amount
 
 
 def veda_names(text: str) -> list[tuple[Veda, int, int]]:
@@ -176,21 +195,7 @@ def veda_names(text: str) -> list[tuple[Veda, int, int]]:
 
 def parse_references(text: str) -> list[ParsedReference]:
     """Return every reference in the text, in order, each once."""
-    prepared = unicodedata.normalize("NFC", text)
-    scan = prepared.translate(_DIGITS)  # same length, so spans stay valid
-    found: list[ParsedReference] = []
-    consumed = 0
-    for name in _NAME.finditer(scan):
-        if name.start() < consumed:
-            continue
-        veda = cast(Veda, name.lastgroup)
-        refs, end = _after(scan, name.start(), name.end(), veda)
-        if refs or end > name.end():
-            consumed = end
-        else:
-            refs = _before(scan, name.start(), name.end(), veda, consumed)
-            consumed = name.end()
-        found.extend(refs)
+    found, _ = _scan(text)
     seen: set[str] = set()
     unique = []
     for ref in found:
@@ -200,22 +205,73 @@ def parse_references(text: str) -> list[ParsedReference]:
     return unique
 
 
-def _after(scan: str, start: int, pos: int, veda: Veda) -> tuple[list[ParsedReference], int]:
-    """References in the numbers that follow a Veda name, and where they end."""
+def invalid_references(text: str) -> list[InvalidReference]:
+    """Every Veda named with numbers no mantra can have, in order, each once (#353). These are
+    the references `parse_references` drops. A text with none gives an empty list. Only the
+    numbers next to a name are read: a later item of a list is not."""
+    _, invalid = _scan(text)
+    seen: set[tuple[str, tuple[int, ...]]] = set()
+    unique = []
+    for ref in invalid:
+        if (ref.veda, ref.parts) not in seen:
+            seen.add((ref.veda, ref.parts))
+            unique.append(ref)
+    return unique
+
+
+def _scan(text: str) -> tuple[list[ParsedReference], list[InvalidReference]]:
+    """One pass over the text: the valid references, and the named ones no mantra can have."""
+    prepared = unicodedata.normalize("NFC", text)
+    scan = prepared.translate(_DIGITS)  # same length, so spans stay valid
+    found: list[ParsedReference] = []
+    invalid: list[InvalidReference] = []
+    consumed = 0
+    for name in _NAME.finditer(scan):
+        if name.start() < consumed:
+            continue
+        veda = cast(Veda, name.lastgroup)
+        refs, end, bad = _after(scan, name.start(), name.end(), veda)
+        if refs or end > name.end():
+            consumed = end
+        else:
+            refs, bad = _before(scan, name.start(), name.end(), veda, consumed)
+            consumed = name.end()
+        found.extend(refs)
+        if bad is not None:
+            invalid.append(bad)
+    return found, invalid
+
+
+def _invalid(veda: Veda, numbers: _Numbers, start: int, end: int) -> InvalidReference | None:
+    """Numbers that read as a reference to this Veda but that no mantra can have. A single bare
+    number is left out: it may be a year or an amount, as `parse_references` already treats it."""
+    if numbers.parts is None or numbers.single or _valid(veda, numbers.parts):
+        return None
+    return InvalidReference(veda=veda, parts=numbers.parts, start=start, end=end)
+
+
+def _after(
+    scan: str, start: int, pos: int, veda: Veda
+) -> tuple[list[ParsedReference], int, InvalidReference | None]:
+    """References in the numbers that follow a Veda name, where they end, and the numbers if
+    no mantra can have them."""
     filler = _FILLER.match(scan, pos)
     numbers = _numbers(scan, filler.end() if filler else pos, veda)
     if numbers is None:
-        return [], pos
+        return [], pos, None
     if numbers.parts is None or not _valid(veda, numbers.parts):
-        return [], numbers.end
+        return [], numbers.end, _invalid(veda, numbers, start, numbers.end)
     all_parts = [numbers.parts]
     end = numbers.end
     if numbers.positional:
         end = _more(scan, end, veda, all_parts)
-    return [ParsedReference(veda=veda, parts=p, start=start, end=end) for p in all_parts], end
+    refs = [ParsedReference(veda=veda, parts=p, start=start, end=end) for p in all_parts]
+    return refs, end, None
 
 
-def _before(scan: str, start: int, end: int, veda: Veda, floor: int) -> list[ParsedReference]:
+def _before(
+    scan: str, start: int, end: int, veda: Veda, floor: int
+) -> tuple[list[ParsedReference], InvalidReference | None]:
     """A reference in numbers just before a Veda name: "10.129.1 of the Rigveda"."""
     low = max(floor, start - _LOOK_BACK)
     for pos in range(low, start):
@@ -229,9 +285,9 @@ def _before(scan: str, start: int, end: int, veda: Veda, floor: int) -> list[Par
         if _GAP_BEFORE.fullmatch(scan, numbers.end, start) is None:
             continue
         if numbers.parts is None or not _valid(veda, numbers.parts):
-            return []
-        return [ParsedReference(veda=veda, parts=numbers.parts, start=pos, end=end)]
-    return []
+            return [], _invalid(veda, numbers, pos, end)
+        return [ParsedReference(veda=veda, parts=numbers.parts, start=pos, end=end)], None
+    return [], None
 
 
 def _numbers(scan: str, pos: int, veda: Veda) -> _Numbers | None:
@@ -253,7 +309,8 @@ def _numbers(scan: str, pos: int, veda: Veda) -> _Numbers | None:
         return _Numbers(_labeled(pairs, veda), end, positional=False)
     single = _SINGLE.match(scan, pos)
     if single:
-        return _Numbers(_positional(single.group("g"), veda), single.end(), positional=True)
+        parts = _positional(single.group("g"), veda)
+        return _Numbers(parts, single.end(), positional=True, single=True)
     return None
 
 

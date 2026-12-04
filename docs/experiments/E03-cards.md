@@ -34,6 +34,32 @@ Why: the chosen setting gains 0.027 on the confirming half, against a rule of 0.
 
 What would change it:
 - **The full library.** The mini library overstates the full library by about 0.24, and Hindi falls most there (0.811 to 0.422, `baseline.md`). Hindi is where the cards help most here. But the cards for all 20,380 mantras do not fit their limit (about $245 against $170, #139), and that run is the lead's to decide. A measure on the full library needs those cards.
-- **E2, the sets.** When the mini library's sets are made (#38), E2 runs. The cards can then be measured again on top of the sets with the same test, before the freeze of pipeline version 1 (B2.8).
+- **E2, the sets.** When the mini library's sets are made (#38), E2 runs. The cards can then be measured again on top of the sets with the same test, before the freeze of pipeline version 1 (B2.8). *Done on 4 December: see the section below. The drop stands, and it is clear.*
 
 Raw numbers, with no text: `../vedic-local/reports/b/e03_cards_mini.json` on the Answer laptop. The test that makes them: `tests/integration/search/test_e03_cards_data.py`.
+
+## Again, on top of the sets (4 December, second measure)
+
+E2 kept `dense_question` at weight 2.0 (`E02-sets.md`). So the cards were measured again with today's four arms plus `dense_question` at 2.0 as the baseline. The grid, the halves and the tie-break are the same as above, and were written before the run. Session D ran it on the Answer laptop after the sync of #347, for under a cent (#284). The cards and set questions were already embedded.
+
+| Setup | tune | **confirm** | en | hi | hi_roman | sa_quote | won | lost |
+|---|---|---|---|---|---|---|---|---|
+| today's four arms + `dense_question` 2.0 | 0.948 | **0.920** | 0.923 | 0.886 | 0.875 | 1.000 | | |
+| **+ cards, dense 0.5, keyword 0.5 (chosen)** | 0.965 | **0.931** | 0.962 | 0.886 | 0.875 | 1.000 | 2 | 0 |
+| + cards, dense 0.5, keyword 1.0 (tied on tune) | 0.965 | 0.931 | 0.962 | 0.886 | 0.875 | 1.000 | 2 | 0 |
+| + cards, dense 1.0, keyword 1.0 (tied on tune) | 0.965 | 0.941 | 0.962 | 0.909 | 0.896 | 1.000 | 4 | 0 |
+| + cards, dense 1.0, keyword 0.25 | 0.959 | 0.941 | 0.962 | 0.886 | 0.917 | 1.000 | 4 | 0 |
+| + cards, dense 1.0, keyword 0.0 | 0.959 | 0.936 | 0.942 | 0.886 | 0.917 | 1.000 | 3 | 0 |
+
+The baseline row matches E2's chosen setting exactly (tune 0.948, confirm 0.920), as it should.
+
+**What it says.**
+- On top of the sets, the cards gain little. The chosen setting adds **0.011** on the confirming half: 2 questions won and none lost.
+- No setting reaches the rule. The best confirming score of any setting is +0.021.
+- The sets already took the Hindi gain that the cards showed alone: Hindi stays at 0.886 at the chosen setting. What is left is mostly English.
+
+**Decision, again: dropped.** `dense_card` and `kw_card` stay disabled. This time the drop is clear, not close: +0.011 against 0.03, and +0.021 at best.
+
+**For the full library's cards (#139, the lead's spend, about $245):** on the mini library, the cards do not pay their way once the sets are on. A full-library cards run is worth it only if the full library's own measure says otherwise.
+
+Raw numbers: `../vedic-local/reports/b/e03_cards_on_sets_mini.json` on the Answer laptop, and in full on #284.
