@@ -70,6 +70,7 @@ _M_BEFORE_CONSONANT = re.compile(r"m(?=[^aeiou])")
 _ENDING = re.compile(r"[aeiou]*h?$")  # the case ending: final vowels and a visarga
 _PLURAL_ENDING = re.compile(r"[aeiou]*s?h?$")  # also an English plural s: "Maruts"
 _ROMAN_VISARGA = re.compile(r"(?<=[aeiou])h\b")
+_ROMAN_INNER_VISARGA = re.compile(r"(?<=[aeiou])h(?=[b-df-gj-np-tv-z])")  # vowel, h, consonant
 _ROMAN_DEVATA = re.compile(r"(?<=[a-z]{2})r?devata?$")  # as clean_name does for Devanagari
 _RUN_GAP = re.compile(r"[\s\-\u2010\u2013()\[\]]*")  # what may stand between a name's words
 _HYPHEN = re.compile(r"[\-\u2010]")
@@ -158,16 +159,21 @@ def _has_devanagari(text: str) -> bool:
 
 
 @lru_cache(maxsize=1 << 16)  # a few thousand names repeat over 20,380 mantras
-def name_key(phrase: str, plural: bool = False) -> str:
+def name_key(phrase: str, plural: bool = False, inner_visarga: bool = False) -> str:
     """The loose key of a name or of a run of words, in any script. With `plural`, a final
     s goes too, as in an English plural. A stored name never has one, but a stem may end
-    in s, so a question tries the key without it first."""
+    in s, so a question tries the key without it first. With `inner_visarga`, a Roman phrase
+    also loses an h between a vowel and a consonant inside a word, a visarga typed as h
+    ("Kalpahnamah", #306); a question tries that last, since an h may be the name's own."""
     phrase = clean_name(phrase).replace(_VISARGA, "")  # inside a two-word name too
-    if _has_devanagari(phrase):
+    roman = not _has_devanagari(phrase)
+    if not roman:
         phrase = sanscript.transliterate(phrase, sanscript.DEVANAGARI, sanscript.IAST)
     decomposed = unicodedata.normalize("NFD", phrase.lower()).replace(_IAST_VISARGA, "")
     plain = "".join(c for c in decomposed if not unicodedata.combining(c))
     plain = _ROMAN_VISARGA.sub("", plain)  # "pavamanah somah": a visarga typed as h, any word
+    if inner_visarga and roman:
+        plain = _ROMAN_INNER_VISARGA.sub("", plain)
     key = re.sub(r"[^a-z]", "", plain)
     for old, new in _FOLDS:
         key = key.replace(old, new)
@@ -337,10 +343,13 @@ class _NameIndex:
         exact = self.exact.get(exact_form(phrase))
         if exact is not None:
             return exact, True
-        for plural in (False, True):
-            key = self.fold(name_key(phrase, plural))
-            if len(key) >= MIN_LOOSE_KEY and key in self.entries:
-                return key, False
+        # A visarga typed as h inside a Roman word is tried last (#306): a name with an h of
+        # its own is found first, and no two stored names fall together.
+        for inner in (False, True):
+            for plural in (False, True):
+                key = self.fold(name_key(phrase, plural, inner))
+                if len(key) >= MIN_LOOSE_KEY and key in self.entries:
+                    return key, False
         return None
 
 
