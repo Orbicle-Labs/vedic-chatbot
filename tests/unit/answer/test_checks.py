@@ -257,7 +257,16 @@ BOOK = {"p1": PASSAGE, "p2": OTHER_WORK, "p3": OTHER_MANTRA}
         ("आगेसर कल्पित दीपक जलता है।", OTHER_WORK, False),  # a longer invented word
         ("Items of the rite include a lamp.", OTHER_WORK, False),  # "Items" is not "it"
         ("Inside his hut a lamp burns.", OTHER_WORK, False),  # only "in his" at the start
-        ("Wah deepak jalata hai.", OTHER_WORK, False),  # "wah" is not on the list
+        # C4.2 gap 2b (5 Dec): Roman "us bhashya", and "wah" a little later, as "ve" is.
+        ("Us bhashya mein kalpit deepak jalta hai.", OTHER_WORK, True),
+        ("Us bhashya mein kalpit deepak jalta hai.", OTHER_MANTRA, False),  # the same work
+        ("Isi tika mein kalpit deepak jalta hai.", OTHER_WORK, True),
+        ("Usne kalpit deepak jalaya.", OTHER_WORK, False),  # "Usne" is not "us bhashya"
+        ("Atma ke arth mein wah kalpit deepak kehte hain.", OTHER_WORK, True),
+        ("Atma ke arth mein wah kalpit deepak kehte hain.", PASSAGE, False),
+        ("Wah deepak jalata hai.", OTHER_WORK, True),
+        ("Kalpit bhashya mein woh deepak jalate hain.", OTHER_WORK, False),  # names its work
+        ("Wohi kalpit deepak jalta hai.", OTHER_WORK, False),  # "Wohi" is not "woh"
     ],
 )
 def test_a_sentence_pointing_back_to_another_source_is_caught(

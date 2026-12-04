@@ -110,18 +110,20 @@ _POINTERS = re.compile(
     r"इसमें|उसमें|उसके|उसका|उसकी|(?:इस|यह)\s+(?:भाष्य|टीका|अनुवाद)|"
     r"he|she|they|his|its|it|for\s+him|in\s+his|there|here|the\s+same|in\s+the\s+same|"
     r"according\s+to\s+(?:him|her|them)|this\s+(?:commentary|translation|work|bhashya)|"
-    r"ve|unke|unka|unki|unhone|vahan|vahaan|wahan|wahaan|vahi|wahi|vahin|wahin|yahan|isi|usi"
+    r"ve|unke|unka|unki|unhone|vahan|vahaan|wahan|wahaan|vahi|wahi|vahin|wahin|yahan|isi|usi|"
+    r"(?:us|is)\s+(?:bhashya|tika|anuvad)"
     r")(?![\wऀ-ॿ])",
     re.IGNORECASE,
 )
 # The same fault when a person is pointed at a little later, after an opening phrase such as
 # "in the context of God, he says". It counts only when nothing before the pointing word names
 # a work or a view, as "in the invented commentary, they ..." does. In D's judged runs on mini,
-# 4 of the 5 such sentences gave a view to the wrong commentator (C4.2, q1005).
+# 4 of the 5 such sentences gave a view to the wrong commentator (C4.2, q1005). Roman Hindi
+# "wah", "vah", "woh" and "wo" joined on 5 Dec (C4.2 gap 2b, q3072 and q3024).
 _PERSONS = re.compile(
     r"(?<![\wऀ-ॿ])(?:"
     r"वे|उन्होंने|उनके|उनका|उनकी|उनमें|उन्हीं|इन्होंने|"
-    r"he|she|they|ve|unhone|unke|unka|unki"
+    r"he|she|they|ve|unhone|unke|unka|unki|wah|vah|woh|wo"
     r")(?![\wऀ-ॿ])",
     re.IGNORECASE,
 )
@@ -139,7 +141,8 @@ _AT_A_PERSON_OR_WORK = re.compile(
     r"(?:इस|इसी|यह|उस|उसी)\s+(?:भाष्य|टीका|अनुवाद)|"
     r"he|she|they|his|its|it|for\s+him|in\s+his|according\s+to\s+(?:him|her|them)|"
     r"this\s+(?:commentary|translation|work|bhashya)|"
-    r"ve|unke|unka|unki|unhone|(?:vahi|wahi)\s+bhashya"
+    r"ve|unke|unka|unki|unhone|(?:vahi|wahi)\s+bhashya|"
+    r"(?:us|usi|is|isi)\s+(?:bhashya|tika|anuvad)"  # Roman "उस भाष्य" (5 Dec, q3042)
     r")(?![\wऀ-ॿ])",
     re.IGNORECASE,
 )
