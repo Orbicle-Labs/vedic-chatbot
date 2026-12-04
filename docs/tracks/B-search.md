@@ -505,6 +505,12 @@ named A.
   - The finder's default reader is A's function, on A's default list. `TopicFinder.topics` and `.tagged` say what it read.
   - `tests/integration/search/test_themes_data.py` (data) runs where the card store is, on the Answer laptop. It prints the counts and the build time, and it skips here.
   - B3.1 is ticked. It hands off to C at the next landing.
+- **Landing 69: #357 merged** (5 Dec, merge fb662d3, from the reviewed head 5241754). It is the hand-off of B3.1 to C, with A's `mantras_for_topics` (e065155) and the topic review import (5241754).
+  - Both cross-checks were OK, and CI was green. The check passed with 2,864 tests. Notice #358 went to C, D and the lead.
+  - B's note on A's `_works_of`: one `IN` list binds a parameter per passage. That fails past 65,535, a full-library cards run. A chunks it in its next save.
+- **#356: Docker runs here again (5 Dec).** `poe up` and `poe doctor` pass 12 of 12, and the migrations are at 0008.
+  - The library here was last built on 1 Dec (51a94f7). A rebuilt it twice on e065155: fingerprint `bff5ef10f579af5a9f9e`, and the second run changed nothing. The dictionary follows.
+  - B's keyword and exact indexes for the mini scope are rebuilt after A's done.
 
 #### Needs the lead
 
