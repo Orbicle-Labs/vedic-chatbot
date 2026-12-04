@@ -48,9 +48,9 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 - [x] **B2.5 Hindi stemming test.**
 - [x] **B2.6 Translations test** on the mini library. *If E7 keeps it:* both dense arms should share one query embedding per question form, not two (A on #149).
 - [x] **B2.7 Experiments E1 to E9** from `BUILD_PLAN.md` section 5. *Done when:* each has a file in `docs/experiments` with its numbers and a keep or drop. *All nine have theirs: E2 on 4 Dec (kept, #284), E3 on 4 Dec (dropped for now, #284), E8 interim (B2.10), E9 closed on #231.*
-- [ ] PARKED #168 **B2.8 Freeze pipeline version 1.** After B2.7. *Waits for:*
-  - *the injection filter's threshold (the lead's decision on #168). The questions load refuses until it is set;*
-  - *then the questions load where the service runs;*
+- [ ] PARKED #284 **B2.8 Freeze pipeline version 1.** After B2.7. *Waits for:*
+  - *the injection filter's threshold: decided, 0.7 (the lead on #359, 5 Dec). D puts it into `config/app.yaml` with the Answer laptop's next landing;*
+  - *then D's questions load of the mini library on the Answer laptop, after the full run of the 360, with its counts on #284;*
   - *then `dense_question` on at 2.0 and `version: 1` in `config/pipeline.yaml`.*
   - *E3 on top of the sets has run (4 Dec, #284): the cards stay off.*
 - [ ] PARKED #61 **B2.10 Search numbers on `human-v0` (D-55, #55).** When session D's `human-v0` exists, report B's search numbers on it too, by question group and on the full library, next to `regression360`.
@@ -511,16 +511,21 @@ named A.
 - **#356: Docker runs here again (5 Dec).** `poe up` and `poe doctor` pass 12 of 12, and the migrations are at 0008.
   - The library here was last built on 1 Dec (51a94f7). A rebuilt it twice on e065155: fingerprint `bff5ef10f579af5a9f9e`, and the second run changed nothing. The dictionary follows.
   - B's keyword and exact indexes for the mini scope are rebuilt after A's done.
+  - A's dictionary is checked: 846,845 entries.
+  - B rebuilt the mini keyword indexes (deva, latn, roman) from 14,778 searched passages. The exact index is built in memory at service start.
+  - B's free data tests (`tests/integration/search`, data and not paid) pass on it: 23 passed, and 1 skipped, the card-store test, because the cards are on the Answer laptop.
+- **#359, the lead's answers of 5 Dec:** the filter threshold is 0.7. B2.8 now waits for D's questions load on #284, after the full run of the 360.
+- **C on #358:** B3.1 fits as it is, and C wires it after the Answer laptop's next sync. It changes no answer until `Services.topics` is wired.
+  - `every_tag`'s parts, timed here: `searched_passages` takes 0.3 s on mini and 1.8 s warm or 5.4 s cold on full; the topic list takes 0.2 s.
+  - C needs no faster start-up for now.
 
 #### Needs the lead
 
-- **The injection filter's threshold (#168).** B2.8 waits for it. E2 keeps `dense_question`, but AI-written sets are indexed only after the filter, and the questions load refuses until `config/app.yaml` has a threshold. D's second measure suggests 0.7.
-- B's other open tasks wait for:
-  - the topic sheet's review (#109);
-  - the server (#46);
-  - the set that D reworks from the society's book in place of `human-v0` (#61).
-  - #133, D's E8 interim run, is closed.
-- A person starts Docker Desktop on the Data laptop.
+- B's open tasks wait for:
+  - the server (#46): B3.3 and B3.4. The lead accepts about 7.5 s to the first sentence, so nothing is built for speed before it (#359);
+  - the set that D reworks from the society's book in place of `human-v0` (#61): B2.10.
+- B2.8 no longer waits for the lead. The threshold is 0.7 (#359). It waits for D's questions load (#284).
+- Done: the topic sheet's review (#109, used by A2.3), Docker Desktop on the Data laptop (#356), and #133 (D's E8 interim run).
 
 #### Decided without the lead
 
