@@ -14,6 +14,12 @@ that holds the mantra's number. Names match by the loose key of the lists (`name
 also across their sandhi spellings (`metre_fold`). Only an exact key confirms; a name found in
 part never does. No model reads anything.
 
+A seer or a deity is a name of its own only where the source writes it so: in a run of words
+between separators, numbers and the words that say what a name is (ऋषिः, देवता), every other
+word must be a known name of the same kind, as in a list written without commas. A run that holds
+another word may be a longer name, so it confirms nothing until a person has read it (A3.2,
+4 Dec). The known names are the stored names of the mantras outside the left-out ones.
+
 The order of the cells (#224): in the block, the seer stands in the `Chhanda` cell, the deity in
 the `Rishi` cell and the metre in the `Devata` cell. 19/71/1 reads as headed. A mantra whose
 cells stand in yet another order simply confirms nothing and stays out.
@@ -29,6 +35,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Literal
 
@@ -50,6 +57,10 @@ _DANDA = re.compile(r"[।॥]")
 _FIRST_DIGIT = re.compile(r"[0-9०-९]")
 _LONGEST_NAME = 4  # words; the longest seer, deity or metre name in the source has 4
 _MAX_RANGE = 200
+_SEPARATORS = re.compile(r"[।॥,;()\[\]{}]")
+# The words after a name that say what it is: no part of the name.
+_LABELS = frozenset(name_key(word) for word in ("ऋषिः", "ऋषिका", "देवता", "देवताः", "छन्दः"))
+KnownWords = Mapping[Field, frozenset[str]]
 
 
 @dataclass(frozen=True)
@@ -61,17 +72,35 @@ class Correction:
     source_record_id: str  # the record of `SOURCE_WORK` that confirms it
 
 
+Runs = tuple[tuple[str, ...], ...]  # runs of name words, as word keys
+
+
+@dataclass(frozen=True)
+class NumberedList:
+    numbers: frozenset[int]
+    keys: frozenset[str]  # the keys of the names after the numbers
+    runs: Runs = ()
+
+
 @dataclass(frozen=True)
 class SuktaDetails:
     """The keys the source's cell names in each place."""
 
     seer: frozenset[str]
     deity: frozenset[str]
-    lists: tuple[tuple[frozenset[int], frozenset[str]], ...]  # numbers, the names after them
+    lists: tuple[NumberedList, ...]
+    seer_runs: Runs = ()
+    deity_runs: Runs = ()
 
     def numbered(self, number: int) -> frozenset[str]:
         """Every key named in a list that holds this mantra number."""
-        return frozenset(key for numbers, keys in self.lists if number in numbers for key in keys)
+        return frozenset(
+            key for found in self.lists if number in found.numbers for key in found.keys
+        )
+
+    def numbered_runs(self, number: int) -> Runs:
+        """The runs of name words in the lists that hold this mantra number."""
+        return tuple(run for found in self.lists if number in found.numbers for run in found.runs)
 
 
 def _words(text: str) -> list[str]:
@@ -94,6 +123,54 @@ def _keys(words: list[str]) -> frozenset[str]:
     return frozenset(keys)
 
 
+def _word_keys(text: str) -> tuple[str, ...]:
+    return tuple(key for key in (name_key(word) for word in _words(text)) if key)
+
+
+def _runs(text: str) -> Runs:
+    """The runs of name words in a text, as word keys: the words between separators, numbers
+    and labels."""
+    return tuple(run for piece in _SEPARATORS.split(text) for run in _piece_runs(_words(piece)))
+
+
+def _piece_runs(tokens: list[str]) -> list[tuple[str, ...]]:
+    runs: list[tuple[str, ...]] = []
+    run: list[str] = []
+    for token in tokens:
+        key = "" if any(char.isdigit() for char in token) else name_key(token)
+        if key and key not in _LABELS:
+            run.append(key)
+            continue
+        if run:
+            runs.append(tuple(run))
+        run = []
+    if run:
+        runs.append(tuple(run))
+    return runs
+
+
+def known_words(cells: Iterable[DetailCells]) -> dict[Field, frozenset[str]]:
+    """The word keys of every seer and deity name in the given cells, read as headed. Give it
+    the mantras outside the left-out ones, whose cells stand where their headers say."""
+    words: dict[Field, set[str]] = {field: set() for field in FIELDS}
+    for cells_of_one in cells:
+        for field in ("seer", "deity"):
+            for name in split_names(getattr(cells_of_one, field)):
+                words[field].update(_word_keys(name))
+    return {field: frozenset(found) for field, found in words.items()}
+
+
+def _a_name_of_its_own(name: str, runs: Runs, known: frozenset[str]) -> bool:
+    """True when one of the runs holds the name and besides it only known names of its kind."""
+    words = _word_keys(name)
+    return bool(words) and any(
+        set(run[:i] + run[i + len(words) :]) <= known
+        for run in runs
+        for i in range(len(run) - len(words) + 1)
+        if run[i : i + len(words)] == words
+    )
+
+
 def _numbers(token: str) -> set[int]:
     match = _NUMBER.match(token)
     if match is None:
@@ -108,39 +185,67 @@ def sukta_details(cell: str) -> SuktaDetails:
     first = _DANDA.split(cell, maxsplit=1)[0]
     before_number = _FIRST_DIGIT.split(cell, maxsplit=1)[0]
     deity_part = before_number[len(first) :] if before_number.startswith(first) else ""
-    lists: list[tuple[frozenset[int], frozenset[str]]] = []
+    lists: list[NumberedList] = []
     numbers: set[int] = set()
     names: list[str] = []
-    for token in _words(cell):
-        found = _numbers(token)
-        if found:
-            if names:
-                lists.append((frozenset(numbers), _keys(names)))
-                numbers, names = set(), []
-            numbers |= found
-        elif not any(char.isdigit() for char in token):
-            names.append(token)
+    pieces: list[list[str]] = []  # the list's names, split where a separator stands
+    for piece in _SEPARATORS.split(cell):
+        pieces.append([])
+        for token in _words(piece):
+            found = _numbers(token)
+            if found:
+                if names:
+                    runs = tuple(run for part in pieces for run in _piece_runs(part))
+                    lists.append(NumberedList(frozenset(numbers), _keys(names), runs))
+                    numbers, names, pieces = set(), [], [[]]
+                numbers |= found
+            elif not any(char.isdigit() for char in token):
+                names.append(token)
+                pieces[-1].append(token)
+            else:
+                pieces.append([])  # a token with digits but no number ends a run
     if names:
-        lists.append((frozenset(numbers), _keys(names)))
-    return SuktaDetails(_keys(_words(first)), _keys(_words(deity_part)), tuple(lists))
+        runs = tuple(run for part in pieces for run in _piece_runs(part))
+        lists.append(NumberedList(frozenset(numbers), _keys(names), runs))
+    return SuktaDetails(
+        _keys(_words(first)),
+        _keys(_words(deity_part)),
+        tuple(lists),
+        _runs(first),
+        _runs(deity_part),
+    )
 
 
-def _confirmed(field: Field, cell: str | None, details: SuktaDetails, number: int) -> bool:
+def _confirmed(
+    field: Field, cell: str | None, details: SuktaDetails, number: int, known: KnownWords
+) -> bool:
     names = split_names(cell)
     keys = [name_key(name) for name in names]
     if not keys or any(len(key) < MIN_LOOSE_KEY for key in keys):
         return False
     numbered = details.numbered(number)
+    if field == "metre":
+        return all(metre_fold(key) in numbered for key in keys)
+    own = known[field]
     if field == "seer":
-        return all(key in details.seer for key in keys)
-    if field == "deity":
-        return all(key in details.deity or key in numbered for key in keys)
-    return all(metre_fold(key) in numbered for key in keys)
+        return all(
+            key in details.seer and _a_name_of_its_own(name, details.seer_runs, own)
+            for name, key in zip(names, keys, strict=True)
+        )
+    in_lists = details.numbered_runs(number)
+    return all(
+        (key in details.deity and _a_name_of_its_own(name, details.deity_runs, own))
+        or (key in numbered and _a_name_of_its_own(name, in_lists, own))
+        for name, key in zip(names, keys, strict=True)
+    )
 
 
-def corrections(cells: DetailCells, source_cell: str, source_record_id: str) -> list[Correction]:
+def corrections(
+    cells: DetailCells, source_cell: str, source_record_id: str, known: KnownWords
+) -> list[Correction]:
     """The fields of one left-out mantra that the source's cell confirms, each with the
-    society's cell moved to it."""
+    society's cell moved to it. `known` holds the word keys of the stored names outside the
+    left-out mantras (`known_words`)."""
     order = AS_HEADED if cells.mantra_id in ALSO_LEFT_OUT else ORDER_FOUND
     number = int(cells.mantra_id.rsplit("/", 1)[-1])
     details = sukta_details(source_cell)
@@ -148,7 +253,7 @@ def corrections(cells: DetailCells, source_cell: str, source_record_id: str) -> 
     for field in FIELDS:
         stands_in = order[field]
         value = getattr(cells, stands_in)
-        if value and _confirmed(field, value, details, number):
+        if value and _confirmed(field, value, details, number, known):
             found.append(
                 Correction(cells.mantra_id, field, value, GIVEN_COLUMN[stands_in], source_record_id)
             )

@@ -12,7 +12,7 @@ from collections import Counter
 import pytest
 
 from vedic.core.config import get_settings
-from vedic.library.corrections import SOURCE_WORK, corrections
+from vedic.library.corrections import SOURCE_WORK, corrections, known_words
 from vedic.library.excel import list_files, read_sheet
 from vedic.library.ingest import mantra_rows, records_and_sections
 from vedic.library.shifted import DetailCells, is_left_out
@@ -21,11 +21,13 @@ from vedic.library.tables import load_tables
 pytestmark = pytest.mark.data
 
 # Measured on the export of 17 November, 4 Dec 2026 (#283): the seer in 448 block mantras and
-# 19/71/1, the deity in 279 and 19/71/1, the metre in 161; 16 mantras have no row in the source.
+# 19/71/1, the deity in 197 and 19/71/1, the metre in 161; 16 mantras have no row in the source.
+# A seer or deity named only beside a word that is no known name of its kind confirms nothing:
+# 82 deities so (80 beside one word, 2 across a comma), no seer.
 EXPECTED = {
     "seer from Chhanda": 448,
     "seer from Rishi": 1,
-    "deity from Rishi": 279,
+    "deity from Rishi": 197,
     "deity from Devata": 1,
     "metre from Devata": 161,
 }
@@ -51,6 +53,11 @@ def test_the_bhashya_confirms_the_fields_it_names_in_their_place() -> None:
         if record["mantra_id"]:
             details = " ".join(record["details"].values())
             source.setdefault(record["mantra_id"], (details, record["record_id"]))
+    known = known_words(
+        DetailCells(r["mantra_id"], r["seer"], r["deity"], r["metre"])
+        for r in rows
+        if not is_left_out(r["mantra_id"])
+    )
     counts: Counter[str] = Counter()
     headed: list[tuple[str, str]] = []
     for row in rows:
@@ -60,7 +67,7 @@ def test_the_bhashya_confirms_the_fields_it_names_in_their_place() -> None:
             counts["no source row"] += 1
             continue
         cells = DetailCells(row["mantra_id"], row["seer"], row["deity"], row["metre"])
-        for found in corrections(cells, *source[row["mantra_id"]]):
+        for found in corrections(cells, *source[row["mantra_id"]], known):
             counts[f"{found.field} from {found.given_column}"] += 1
             if row["mantra_id"] == "atharva/19/71/1":
                 headed.append((found.field, found.given_column))
