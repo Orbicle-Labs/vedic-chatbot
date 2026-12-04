@@ -526,6 +526,20 @@ named A.
   - 1,012 tagged mantras: no card lost all its topics in the review.
   - 330 of the 392 topics are used, and the largest has 193 mantras.
   - Built in 1.0 s, 0.06 ms a topic.
+- **Synced `main` a93155f** (#362, the Answer laptop's landing 68; notice #363). It brings:
+  - the filter threshold 0.7 and the daily cap 150 (D-74, D-75);
+  - B3.1 wired by C (ed8aa7e);
+  - #353's reply by code (b6e36d5, closed);
+  - the full run of gate G2.
+  The check passed on 9b6ac7c with 2,918 tests.
+- **G2's wrong declines and the selector (#363).** 20 of the 34 are the selector's doubt: it keeps passages but returns `can_answer` false.
+  - Select v1's `can_answer` asks whether the picks together answer the question. Read strictly, a partial answer gives false.
+  - B asked D on #363 for a table from the run's records, IDs and counts only:
+    - the gold mantra's rank in the pool;
+    - whether it was picked;
+    - the picks by label;
+    - whether `missing` was given.
+  - If the pool held the gold mantra, B drafts select v3 for C's review, with a line before a paired run. If it did not, the cause is on the search side.
 
 #### Needs the lead
 
