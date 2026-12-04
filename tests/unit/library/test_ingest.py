@@ -86,6 +86,20 @@ def test_mantra_rows_clean_their_text_and_map_the_detail_columns() -> None:
     assert row["in_mini"] is False
 
 
+def test_the_plain_columns_take_the_font_glyphs_without_accents_and_the_accented_with() -> None:
+    # D-72: the svarita and a kampa as font glyphs, in the same text for both columns.
+    raw: list[list[CellValue]] = [
+        [REF_COLUMN, TEXT, ACC, PADA, PACC, "Devata", "Rishi"],
+        ["1/1/1", "कख", "कख", "ग", "ग", "", ""],
+    ]
+    [row] = mantra_rows("atharva", sheet_from_rows(raw), _tables())
+    assert row["text"] == "कख१"
+    assert row["pada"] == "ग३"
+    assert row["text_accented"] == "क᳡ख१॒॑"
+    assert row["pada_accented"] == "ग३॒॑"
+    assert row["text_key"] == "कख"  # as before the replacement: the key drops digits
+
+
 def test_an_atharvaveda_paryaya_of_zero_stays_in_the_id() -> None:
     sheet = _mantra_sheet(("1/16/0/3", "क"), ("1/16/0/4", "ख"))
     rows = mantra_rows("atharva", sheet, _tables())

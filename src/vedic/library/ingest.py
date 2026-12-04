@@ -86,7 +86,7 @@ def mantra_rows(veda: Veda, sheet: Sheet, tables: Tables) -> list[Row]:
         if mid in seen:
             raise ValueError(f"{veda} mantra table, Excel row {sheet_row.excel_row}: {mid} twice")
         seen.add(mid)
-        text = clean_cell(sheet_row.cells[names.text])
+        text = clean_cell(sheet_row.cells[names.text], plain=True)
         row: Row = {
             "mantra_id": mid,
             "veda": veda,
@@ -94,7 +94,7 @@ def mantra_rows(veda: Veda, sheet: Sheet, tables: Tables) -> list[Row]:
             "excel_row": sheet_row.excel_row,
             "text": text,
             "text_accented": clean_cell(sheet_row.cells[names.text_accented]),
-            "pada": clean_cell(sheet_row.cells[names.pada]),
+            "pada": clean_cell(sheet_row.cells[names.pada], plain=True),
             "pada_accented": clean_cell(sheet_row.cells[names.pada_accented]),
             "deity": None,
             "seer": None,

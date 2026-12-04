@@ -5,6 +5,10 @@ what the export holds besides text: filler cells such as "missing" or "N/A", `<b
 HTML tags, control and hidden characters, and the wider Unicode spaces. Control and hidden
 characters go before NFC is applied, so the result is NFC even when one of them sat between
 a letter and its accent mark.
+
+The 30 known font glyphs become standard characters before NFC too (D-72,
+`vedic.library.glyphs`). A plain column, the plain mantra text or the plain pada, takes them
+without their accent marks.
 """
 
 from __future__ import annotations
@@ -12,6 +16,7 @@ from __future__ import annotations
 import re
 
 from vedic.core.text import clean_text
+from vedic.library.glyphs import standard_glyphs
 from vedic.library.tables import CellRule
 
 # Filler cells found by the C2 audit: "missing" 16k, "N/A" 5.8k, '"Missing"' 587, "NA", "x".
@@ -36,14 +41,16 @@ def is_filler(cell: str) -> bool:
     return cell.strip().lower() in FILLERS
 
 
-def clean_cell(cell: str) -> str:
-    """One cell as stored text. A filler cell becomes the empty string."""
+def clean_cell(cell: str, *, plain: bool = False) -> str:
+    """One cell as stored text. A filler cell becomes the empty string. `plain` is for the
+    plain mantra text and the plain pada, which hold no accent marks."""
     if not cell or is_filler(cell):
         return ""
     text = cell.replace("\r\n", "\n").replace("\r", "\n")
     text = _BR.sub("\n", text)
     text = _TAG.sub("", text)
     text = _CONTROL.sub("", text).translate(_HIDDEN)
+    text = standard_glyphs(text, plain=plain)
     text = _WIDE_SPACES.sub(" ", text)
     text = clean_text(text)
     return "" if is_filler(text) else text
