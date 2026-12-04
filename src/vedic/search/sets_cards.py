@@ -8,13 +8,16 @@ and no set or card is shown or cited (rule 7).
 
 - A set is embedded as its two questions, Hindi and English, in `query-v1`. That is the format
   a visitor's question is embedded in, so the question arm reuses that vector
-  (`embed.SharedQueries`) and makes no call of its own. E2 may try `sym-v1`.
+  (`embed.SharedQueries`) and makes no call of its own. E2 kept `query-v1` (+0.032, 4 Dec).
+  `sym-v1` was not tried: it would need a second embedding of every visitor's question.
 - A card is two documents, Hindi and English: its gist, key terms, checked points and listed
   topics, in `doc-v1` titled `<Veda> <reference>, study card`.
 - `kw_card` is BM25 over the same two documents, routed by script like `kw_passage`, in
   `indexes/<scope>/cards/`.
 - Each kind has its own Qdrant collection, `questions_<scope>` and `cards_<scope>`, loaded
   from the vector archive only. A load never pays; `vedic embed questions|cards` pays.
+- A load first passes every text through session D's injection filter (`guard_units`) and
+  leaves out a set or card the filter finds unsafe. It refuses while the filter is not ready.
 """
 
 from __future__ import annotations
@@ -22,6 +25,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
+from typing import Literal
 
 from qdrant_client import AsyncQdrantClient
 from qdrant_client import models as qm
@@ -29,6 +33,7 @@ from qdrant_client import models as qm
 from vedic.contracts.interfaces import Embedder
 from vedic.contracts.models import Hit, Understanding, UnitKind
 from vedic.core.ids import parse_mantra_id
+from vedic.guard.content import ContentGuard, GuardInput, withholds
 from vedic.knowledge.for_search import CardForSearch, SetForSearch
 from vedic.search.embed import VEDA_NAMES, EmbedItem, format_text, shorten
 from vedic.search.keyword import KeywordHit, KeywordIndex, KeywordPassageArm, Script
@@ -127,6 +132,42 @@ def missing_units(
 ) -> list[str]:
     """The units with no archived vector. A load calls this before it touches Qdrant (4.4)."""
     return [u.unit_id for u in units if u.item().key(model_id) not in archive]
+
+
+@dataclass(frozen=True)
+class Guarded:
+    """What the injection filter leaves of the units before they are indexed (ARCHITECTURE
+    13: the filter runs on AI-written sets and cards before they are indexed; #168)."""
+
+    kept: list[SearchUnit]
+    unsafe: frozenset[str]  # the sets or cards left out, by ID, in every language
+    not_checked: int  # texts the classifier could not score; they pass, the guard's default
+
+
+def guarded_text(unit: SearchUnit) -> str:
+    """What the filter scores: the unit's own text, a card's title above it."""
+    return unit.text if unit.title is None else f"{unit.title}\n{unit.text}"
+
+
+async def guard_units(units: Sequence[SearchUnit], guard: ContentGuard) -> Guarded:
+    """Each unit's text through session D's content guard, as a set or a card. One unsafe text
+    leaves its whole set or card out, in both languages. "Could not check" passes, as
+    `vedic.guard.content.withholds` does by default; a stricter policy is the lead's."""
+    unsafe: set[str] = set()
+    not_checked = 0
+    for unit in units:
+        if unit.unit_id in unsafe:
+            continue
+        kind: Literal["set", "card"] = "set" if unit.unit == "question" else "card"
+        verdict = await guard.check(
+            GuardInput(kind=kind, text=guarded_text(unit), item_id=unit.unit_id)
+        )
+        if withholds(verdict):
+            unsafe.add(unit.unit_id)
+        elif verdict.outcome == "not_checked":
+            not_checked += 1
+    kept = [unit for unit in units if unit.unit_id not in unsafe]
+    return Guarded(kept=kept, unsafe=frozenset(unsafe), not_checked=not_checked)
 
 
 def unit_points(

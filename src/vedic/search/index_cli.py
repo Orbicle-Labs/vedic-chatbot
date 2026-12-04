@@ -11,6 +11,11 @@
 Both read session A's searched passages (`vedic.db.lib_read.searched_passages`). A load never
 embeds: a passage without an archived vector stops it before anything is written, and
 `vedic embed` is the command that pays.
+
+A load of `questions` or `cards`, which AI wrote, first passes every text through session D's
+injection filter and leaves out a set or card it finds unsafe (ARCHITECTURE 13, #168). While
+the filter is not ready (no measured threshold, or no model), that load refuses and loads
+nothing.
 """
 
 from __future__ import annotations
@@ -27,6 +32,7 @@ from qdrant_client import models as qm
 from vedic.core.config import get_settings, load_config
 from vedic.db import lib_read
 from vedic.db.lib_read import Scope
+from vedic.guard.content import current_guard
 from vedic.knowledge.for_search import cards_for_search, searched_passages, sets_for_search
 from vedic.llm.config import model_book
 from vedic.search import preflight as dense_preflight
@@ -50,6 +56,7 @@ from vedic.search.sets_cards import (
     SearchUnit,
     card_rows,
     card_units,
+    guard_units,
     iter_unit_points,
     missing_units,
     question_units,
@@ -122,7 +129,8 @@ def load(
     """Load a Qdrant collection from the vector archive. Never embeds and never pays.
 
     `passages`: the searched passages. `translations`: their search-only copies (B2.6).
-    `questions` and `cards`: session A's checked sets and study cards (B2.1, B2.2).
+    `questions` and `cards`: session A's checked sets and study cards (B2.1, B2.2), through
+    the injection filter first; they are not loaded while it is not ready.
 
     Every vector is checked in the archive before Qdrant is touched; then the points are
     streamed in, a batch at a time, never held all at once (4.4)."""
@@ -201,10 +209,35 @@ def _load_units(collection: str, scope: Scope, *, on_disk: bool, keep: int) -> N
             "vector. Embed them first (the embed group, which pays). Nothing was loaded."
         )
         raise typer.Exit(1)
+    units = _filtered(collection, units)
     points = iter_unit_points(units, archive, model_id=model_id, dim=pipeline_dim())
     alias = dense_alias(scope, collection)
     name = asyncio.run(_load_points(alias, points, on_disk=on_disk, keep=keep))
     typer.echo(f"Loaded {len(units)} {collection} texts into {name}. Alias {alias} points to it.")
+
+
+def _filtered(collection: str, units: list[SearchUnit]) -> list[SearchUnit]:
+    """The units the injection filter lets through, before Qdrant is touched. Refuses while
+    the filter is not ready: AI-written text is indexed only after it (ARCHITECTURE 13)."""
+    guard = current_guard()
+    state = guard.ready()
+    if not state.ready:
+        typer.echo(
+            f"The injection filter is not ready: {state.detail}. AI-written {collection} are "
+            "indexed only after it (ARCHITECTURE 13, #168). Nothing was loaded."
+        )
+        raise typer.Exit(1)
+    guarded = asyncio.run(guard_units(units, guard))
+    items = len({unit.unit_id for unit in units})
+    typer.echo(
+        f"The injection filter ({state.guard}, {state.detail}) left out {len(guarded.unsafe)} "
+        f"of {items} {collection} items. {guarded.not_checked} texts could not be checked "
+        "and pass."
+    )
+    if not guarded.kept:
+        typer.echo(f"No {collection} are left. Nothing was loaded.")
+        raise typer.Exit(1)
+    return guarded.kept
 
 
 async def _load_points(
