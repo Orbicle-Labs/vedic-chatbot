@@ -19,11 +19,23 @@ from vedic.contracts.models import Citation, Passage, Sentence
 from vedic.library.sentences import sentence_spans
 from vedic.llm import Citation as CitedBlocks
 from vedic.llm import Document, Reply, Truncated, stream
+from vedic.llm.prompts import load_prompt
 
 ROLE = "write_normal"
 PROMPT = ("write_normal", 2)
 # v2 plus one rule: a sentence that changes source names it (C4.2, setting `attribution`).
 PROMPT_NAMING = ("write_normal", 3)
+# #222, the lead's harm rule of 3 Dec: for a question that asks for a way to harm someone, the
+# writer reports only what the documents say. v2, on the lead's answer of 4 Dec ("go with the
+# passage"): a rite the documents describe may be reported, and nothing is added of the
+# writer's own; v1 left out every procedure. The note goes in the call's changing part, so
+# every writer prompt, and every other answer, stays as it was.
+REPORT_ONLY = ("report_only", 2)
+
+
+def report_only_note() -> str:
+    """The note that goes with a question asking for a way to harm someone (#222)."""
+    return load_prompt(REPORT_ONLY).text.strip()
 
 
 def prompt_for(*, naming: bool, strict_gap: bool) -> tuple[str, int]:
@@ -134,13 +146,15 @@ def blocks_text(document: Document, citation: CitedBlocks) -> str:
     return "".join(document.blocks[citation.block_start : citation.block_end])
 
 
-def user_message(question: str, language: str, script: str) -> str:
-    """The changing part of the call. The documents go before it."""
-    return (
+def user_message(question: str, language: str, script: str, note: str | None = None) -> str:
+    """The changing part of the call. The documents go before it. A `note` from code, such as
+    the report-only note (#222), goes after the question."""
+    message = (
         f"<reply_language>{language}</reply_language>\n"
         f"<reply_script>{script}</reply_script>\n"
         f"<question>\n{question}\n</question>"
     )
+    return f"{message}\n{note}" if note else message
 
 
 class WriterEvent(BaseModel):
@@ -249,10 +263,12 @@ async def write(
     role: str = ROLE,
     prompt: tuple[str, int] = PROMPT,
     user: str | None = None,
+    note: str | None = None,
 ) -> AsyncIterator[WriterEvent]:
     """Write the answer from these passages only, one sentence at a time, then `done`.
 
-    The deep writer uses the same machinery with its own role, prompt and message.
+    The deep writer uses the same machinery with its own role, prompt and message. `note` goes
+    after the question in the normal writer's message, such as the report-only note (#222).
 
     If the gateway raises Refused or Truncated at the end, the sentences already given must
     be thrown away by the caller, as the gateway's `stream` says.
@@ -272,7 +288,7 @@ async def write(
 
     documents = documents_for(passages, titles)
     try:
-        message = user if user is not None else user_message(question, language, script)
+        message = user if user is not None else user_message(question, language, script, note)
         async for event in stream(role, prompt, message, documents=documents):
             if event.kind == "done":
                 last = max([fed, *texts, *cited]) + 1

@@ -474,3 +474,72 @@ async def test_a_press_follows_a_plain_answer_as_the_api_keeps_it_and_the_page_o
         assert turns[0].answer == "An invented fixed reply."
     elif kept:
         assert turns[0].answer == "An invented sentence."
+
+
+# ---------------------------------------------------------------- the named-mantra case (M1)
+
+
+def test_the_invented_finder_resolves_a_named_invented_mantra_only() -> None:
+    found = gate.find_named("What do the commentaries say on Rigveda 90.1.1?")
+    assert found.mantra_ids == ("rig/90/1/1",) and found.groups == (("rig/90/1/1",),)
+    start, end = found.spans[0]
+    assert "What do the commentaries say on Rigveda 90.1.1?"[start:end] == "Rigveda 90.1.1"
+    lacking = gate.find_named("And Rigveda 90.9.9?")
+    assert lacking.mantra_ids == () and lacking.unresolved == ("rig/90/9/9",)
+    assert gate.find_named("Why is Agni called the guest of every house?").mantra_ids == ()
+
+
+def test_the_named_mantra_s_line_is_drawn_from_its_invented_stored_text() -> None:
+    from vedic.answer.mantra_line import mantra_lines
+
+    rows = gate.mantra_texts(["rig/90/1/1", "rig/90/9/9"])
+    assert list(rows) == ["rig/90/1/1"]
+    [line] = mantra_lines(["rig/90/1/1"], rows, script="Latn")
+    assert line.mantra_id == "rig/90/1/1" and line.text == gate.MANTRA_TEXTS["rig/90/1/1"][2]
+
+
+def test_only_the_named_cases_get_the_finder_the_texts_and_the_library() -> None:
+    plain, named = gate.services(), gate.named_services()
+    assert plain.mantra_texts is None and plain.library is None  # the twenty as recorded
+    assert named.mantra_texts is gate.mantra_texts and named.find_references is gate.find_named
+    assert isinstance(named.library, gate.InventedLibrary) and named.deep is None
+
+
+def test_a_named_case_joins_once_kept_and_fails_without_its_mantra_line(tmp_path: Path) -> None:
+    path = tmp_path / "expected.json"
+    assert gate.kept_named(path) == ()
+    assert gate.chosen(["g24"], path) == ([gate.NAMED_QUESTIONS[0]], [])
+    with_line = _outcome("g24", route="reference", mantra_line=("rig/90/1/1",))
+    gate.write_expected([_outcome("g01"), with_line], path)
+    assert gate.kept_named(path) == gate.NAMED_QUESTIONS
+    rows = path.read_text(encoding="utf-8")
+    assert rows.count('"mantra_line"') == 1  # a row with no line is kept as before M1
+    assert gate.problems([with_line]) == []
+    assert gate.problems([_outcome("g24", route="reference")]) == [
+        "g24: a named-mantra case with no mantra line above its answer"
+    ]
+    assert gate.differences([with_line], [_outcome("g24", route="reference")]) == [
+        "g24: mantra_line changed"
+    ]
+
+
+async def test_the_gate_runs_a_kept_named_case_with_its_own_services(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from vedic.answer.mantra_line import MantraLine
+    from vedic.answer.pipeline import AskRecord, Event
+
+    seen: dict[str, Any] = {}
+
+    async def events(question: str, request_id: str, svc: Any, **_: Any) -> AsyncIterator[Event]:
+        seen[request_id] = svc
+        if svc.mantra_texts is not None:
+            line = MantraLine(mantra_id="rig/90/1/1", display="Rigveda 90.1.1", text="invented")
+            yield Event(kind="mantra", mantras=(line,))
+        yield Event(kind="done", record=AskRecord(request_id=request_id, question=question))
+
+    monkeypatch.setattr(gate, "_events", events)
+    out = await gate.run_gate([gate.QUESTIONS[0], *gate.NAMED_QUESTIONS], [])
+    assert [o.qid for o in out] == ["g01", "g24"]
+    assert seen["gate-g01"].mantra_texts is None and seen["gate-g24"].mantra_texts is not None
+    assert out[0].mantra_line == () and out[1].mantra_line == ("rig/90/1/1",)

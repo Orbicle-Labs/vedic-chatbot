@@ -139,6 +139,7 @@ async def build_services(scope: Scope) -> Services:
         works=db_works,
         find_references=reference_finder(index),
         find_list=db_list_finder(scope),
+        mantra_texts=lib_read.mantras_by_ids,  # the mantra line above an answer (#137, M1)
         arms=tuple(search.arms),
         deep=DeepSettings.from_pipeline() if DEEP_PATH_ON else None,
         library=DbLibrary(scope),

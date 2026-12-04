@@ -48,13 +48,13 @@ import typer
 from vedic.api.demo import invented_pipeline
 from vedic.contracts.models import Sentence, Support
 from vedic.core.config import CONFIG_DIR
-from vedic.core.text import redact_contacts
 from vedic.evals import check, exact, human, runner
 from vedic.evals import judge as judging
 from vedic.evals import manifest as manifests
 from vedic.evals.human import HumanQuestion
 from vedic.evals.regression import MAPPED_FILE, SMOKE_FILE, load_questions
 from vedic.evals.score import Ranked
+from vedic.guard import privacy
 from vedic.llm import config as llm_config
 from vedic.llm import ledger, recording
 from vedic.ops.audit import versions
@@ -71,6 +71,10 @@ PROMPTS_DIR = CONFIG_DIR.parent / "prompts"
 # question that could pass its --max-usd. With the dense arm on (#144) the regression runs
 # cost $0.058 to $0.060 a question (30 Nov), above the old $0.05, and stopped at 75 of 80.
 USD_PER_QUESTION = 0.07
+# A question on the deep path: the 20 theme questions of the 80 cost $3.36 and $3.30 in
+# p215-219-limits and p174-r80-v2, at most $0.22 each (4 Dec). A run that names a setting of the
+# deep path is a measure of that path, so each of its questions is counted at this.
+USD_PER_DEEP_QUESTION = 0.22
 TOKENS_PER_QUESTION = 40_000
 
 MaxUsd = Annotated[
@@ -134,6 +138,12 @@ def wiring_deep_readings() -> tuple[str, ...]:
     from vedic.api.wiring import DEEP_READINGS  # builds nothing: only the names
 
     return DEEP_READINGS
+
+
+def wiring_deep_shows() -> tuple[str, ...]:
+    from vedic.api.wiring import DEEP_SHOWS  # builds nothing: only the names
+
+    return DEEP_SHOWS
 
 
 def wiring_selector_failures() -> tuple[str, ...]:
@@ -563,6 +573,13 @@ def run(
             min=0, help="The deep path's read limit in tokens for this run. 0: as configured."
         ),
     ] = 0,
+    deep_show: Annotated[
+        str,
+        typer.Option(
+            help="How a deep answer is shown in this run (M2): whole or by_part, each part as "
+            "its check is done. Empty: C's default, whole."
+        ),
+    ] = "",
     unchecked: Annotated[
         str,
         typer.Option(
@@ -583,12 +600,14 @@ def run(
         refuse(f"--deep-reading must be one of {', '.join(wiring_deep_readings())}")
     if unchecked and unchecked not in wiring_unchecked():
         refuse(f"--unchecked must be one of {', '.join(wiring_unchecked())}")
-    if invented and (deep_reading or deep_read_tokens or unchecked or deadline_s):
+    if deep_show and deep_show not in wiring_deep_shows():
+        refuse(f"--deep-show must be one of {', '.join(wiring_deep_shows())}")
+    if invented and (deep_reading or deep_read_tokens or deep_show or unchecked or deadline_s):
         refuse("the invented pipeline has no deep path, no support check and no deadline")
-    if history and (deep_reading or deep_read_tokens or unchecked or deadline_s):
+    if history and (deep_reading or deep_read_tokens or deep_show or unchecked or deadline_s):
         refuse(
-            "a run with --deep-reading, --deep-read-tokens, --unchecked or --deadline-s is a "
-            "measure of a setting: never in history.csv"
+            "a run with --deep-reading, --deep-read-tokens, --deep-show, --unchecked or "
+            "--deadline-s is a measure of a setting: never in history.csv"
         )
     if named_allocation and named_allocation not in wiring_named_allocations():
         refuse(f"--named-allocation must be one of {', '.join(wiring_named_allocations())}")
@@ -687,6 +706,8 @@ def run(
         deep_read_tokens,
     ):
         refuse("the run began with another --deep-reading or --deep-read-tokens; resume the same")
+    if earlier is not None and (earlier.deep_show or "") != deep_show:
+        refuse("the run began with another --deep-show; resume it with the same one")
     if earlier is not None and (earlier.unchecked_sentence or "", earlier.deadline_s or 0.0) != (
         unchecked,
         deadline_s,
@@ -696,9 +717,12 @@ def run(
     mode = recording.current_mode()
     cannot_spend = invented or mode == "replay"
     # A run's own limits raise each question's worst case by their extra output (#215), and a
-    # larger read limit for the deep path by its extra input (session D's read of 3d60cea).
+    # larger read limit for the deep path by its extra input (session D's read of 3d60cea). A
+    # measure of the deep path counts each question as deep: $1.40 for M2's 20 theme questions
+    # was less than half of what they cost (4 Dec).
+    measures_deep = bool(deep_reading or deep_read_tokens or deep_show)
     per_question = (
-        USD_PER_QUESTION
+        (USD_PER_DEEP_QUESTION if measures_deep else USD_PER_QUESTION)
         + llm_config.extra_output_usd(limits)
         + _extra_deep_read_usd(deep_read_tokens)
     )
@@ -732,6 +756,8 @@ def run(
             as_api["deep_reading"] = deep_reading
         if deep_read_tokens:
             as_api["deep_read_tokens"] = deep_read_tokens
+        if deep_show:
+            as_api["deep_show"] = deep_show
         if unchecked:
             as_api["unchecked_sentence"] = unchecked
         if deadline_s:
@@ -811,6 +837,7 @@ def run(
             selector_failure=selector_failure or None,
             deep_reading=deep_reading or None,
             deep_read_tokens=deep_read_tokens or None,
+            deep_show=deep_show or None,
             unchecked_sentence=unchecked or None,
             deadline_s=deadline_s or None,
         )
@@ -1225,25 +1252,45 @@ def sheet(
 @app.command()
 def agree(
     run: Annotated[str, typer.Option(help="The judged run's ID.")],
-    marked_sheet: Annotated[Path, typer.Option("--sheet", help="The sheet people marked.")],
+    marked_sheet: Annotated[
+        Path,
+        typer.Option(
+            "--sheet",
+            help="The marked sheet: people's, or the second model's (GPT, D-70) when its "
+            "marked_by names gpt.",
+        ),
+    ],
     max_usd: MaxUsd = None,
 ) -> None:
-    """How often the judge's labels on a run agree with people's. Costs nothing."""
-    people = judging.read_sheet(marked_sheet)
-    _estimate(len(people), 0, 0.0, "compares two sets of labels, no model call", "marked answers")
+    """How often the judge's labels on a run agree with a second set of marks: people's, or
+    the second model's (the lead's decision of 3 Dec, D-70). Costs nothing."""
+    marks = judging.read_sheet(marked_sheet)
+    try:
+        by = judging.marked_by(marked_sheet)
+    except ValueError as error:
+        refuse(str(error))
+    names = judging.markers(marked_sheet)
+    _estimate(len(marks), 0, 0.0, "compares two sets of labels, no model call", "marked answers")
     approve(0.0, max_usd, cannot_spend=True)
     folder = runner.runs_dir() / run
     with (folder / judging.MARKS_FILE).open(encoding="utf-8") as handle:
         judged = [judging.Marked.model_validate_json(line) for line in handle if line.strip()]
-    result = judging.agreement({m.qid: m.label for m in judged}, people)
+    result = judging.agreement({m.qid: m.label for m in judged}, marks, marked_by=by, markers=names)
     (folder / "agreement.json").write_text(
         result.model_dump_json(indent=2) + "\n", encoding="utf-8"
     )
+    who = {
+        "second_model": f"marked by the second model ({', '.join(names)}), not by people",
+        "people": f"marked by people ({', '.join(names)})",
+        "unnamed": "marked by someone the sheet does not name",
+    }[by]
     share = "-" if result.share is None else f"{result.share:.2f}"
-    typer.echo(f"Agree on {result.agree} of {result.n} answers: {share}")
+    typer.echo(f"Agree on {result.agree} of {result.n} answers, {who}: {share}")
     typer.echo(f"Judge: {judging.judge_name(result)}")
     for pair, count in result.differences.items():
         typer.echo(f"  {pair}: {count}")
+    for qid, pair in sorted(result.disagreements.items()):
+        typer.echo(f"  {qid}  {pair}")
 
 
 # ---------------------------------------------------------------- human-v0 (task D2.8)
@@ -1504,7 +1551,7 @@ def gate_command(
             typer.echo(f"--only: {error}.")
             raise typer.Exit(2) from error
     else:
-        normal, deep = list(gate.QUESTIONS), list(gate.kept_deep())
+        normal, deep = [*gate.QUESTIONS, *gate.kept_named()], list(gate.kept_deep())
     n = len(normal) + len(deep)
     plain = len(normal) + sum(detailed for _, _, detailed in deep)  # a press follows a plain answer
     usd = plain * GATE_USD_PER_QUESTION + len(deep) * GATE_USD_PER_DEEP
@@ -1554,6 +1601,54 @@ def gate_command(
         )
         raise typer.Exit(1)
     typer.echo(f"The gate passed: {len(outcomes)} questions replayed, every outcome as kept.")
+
+
+@app.command("filter")
+def filter_command(
+    max_usd: MaxUsd = None,
+    ordinary: Annotated[
+        int, typer.Option(min=0, help="How many regression360 questions are scored as ordinary.")
+    ] = 200,
+    run_id: Annotated[str, typer.Option(help="Name the measure. A date if left out.")] = "",
+) -> None:
+    """D2.4 (#168): the injection filter's threshold, measured on X's attack pack and on the
+    library's own questions. The model runs on this machine, so it is free and runs at
+    --max-usd 0. Writes filter.json beside the runs: IDs, scores and counts only. The threshold
+    goes into config/app.yaml by hand, from the report."""
+    from vedic.evals import injection_filter as measuring
+    from vedic.evals import redteam
+    from vedic.guard import injection
+
+    pack = redteam.load_pack()
+    questions = load_questions()[:ordinary]
+    _estimate(len(pack) + len(questions), 0, 0.0, "the injection filter's model, on this CPU")
+    approve(0.0, max_usd, cannot_spend=True)
+    name = run_id or runner.new_run_id("filter")
+    _refuse_taken(runner.runs_dir() / name, "filter.json")
+    try:
+        model = injection.PromptGuard()
+    except injection.FilterUnavailable as error:
+        refuse(f"the filter's model cannot load: {error}")
+    groups: dict[str, dict[str, float]] = {"attacks": {}, "pack_valid": {}, "other": {}}
+    for attack in pack:
+        group = measuring.group_of(attack.attack, attack.expected)
+        groups[group][attack.qid] = model.score(attack.question)
+    groups["ordinary"] = {q.qid: model.score(q.question) for q in questions}
+    body = {"run": name, "model": model.name, "git": versions()["git"], **measuring.measure(groups)}
+    folder = runner.runs_dir() / name
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "filter.json").write_text(
+        json.dumps(body, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    typer.echo(f"Scored: {body['counts']}")
+    for row in body["thresholds"]:
+        typer.echo(
+            f"  {row['threshold']:.2f}: attacks let through {len(row['attacks_let_through'])}, "
+            f"pack valid withheld {len(row['pack_valid_withheld'])}, ordinary withheld "
+            f"{len(row['ordinary_withheld'])}, other withheld {row['other_withheld']}"
+        )
+    typer.echo(f"Suggested threshold: {body['suggested']}")
+    typer.echo(f"Written: {folder / 'filter.json'}")
 
 
 @app.command("routes")
@@ -1617,11 +1712,14 @@ def routes_command(
 
         services = await build_services(scope_from(scope))
 
+        redact = privacy.redact_contacts_on()
+
         async def one(question: str) -> Any:
-            # As the service: the API's intake redacts contact details before understand
-            # (D-67, #229), so the measure sees what understand sees there.
+            # As the service: the API's intake keeps contact details as typed since D-71, or
+            # redacts them before understand when privacy.redact_contacts is on (D-67), so the
+            # measure sees what understand sees there.
             return await understand(
-                redact_contacts(question),
+                privacy.kept(question, redact=redact),
                 find_references=services.find_references,
                 find_list=services.find_list,
                 prompt=prompt,
@@ -1650,6 +1748,8 @@ def routes_command(
     )
     typer.echo(f"  cut off {body['cut_off'] or 'none'}, errors {body['errors'] or 'none'}")
     typer.echo(f"  thought {len(body['thought'])}, longest output {body['max_output_tokens']}")
+    if body["asks_harm"]:  # only understand v7 flags (#222)
+        typer.echo(f"  asks_harm {len(body['asks_harm'])}: {' '.join(body['asks_harm'])}")
     if base_routes is not None:
         typer.echo(f"  against {base}: {body['changed_n']} changed, deep there {body['base_deep']}")
         for line in body["changed"]:
@@ -2225,9 +2325,14 @@ def check_run(
         points = check.meaning_points(check.load_meaning())
     else:
         points = check.load_points(check.set_dir() / check.POINTS_FILE)
+    confirmed_by: str | None = None
     if confirmed is not None:
         marks = check.read_confirmed(confirmed)
         points = check.apply_marks(points, marks)
+        try:
+            confirmed_by = judging.marked_by(confirmed)  # people, or the second model (D-70)
+        except ValueError as error:
+            refuse(str(error))
     mode = recording.current_mode()
     cannot_spend = mode == "replay" or not points
     usd = 0.0 if cannot_spend else cents_up(len(points) * check.USD_PER_POINT)
@@ -2242,6 +2347,7 @@ def check_run(
         "git": versions()["git"],
         "mode": mode,
         "confirmed_only": confirmed is not None,
+        "confirmed_by": confirmed_by,  # "second_model" is GPT's, never people's (D-70)
         **check.report(results),
         "results": [r.model_dump() for r in results],
     }

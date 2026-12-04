@@ -179,6 +179,26 @@ def test_people_confirm_points_on_a_sheet(tmp_path: Path) -> None:
     assert check.read_confirmed(path) == {points[0].pid: True, points[1].pid: False}
 
 
+def test_a_sheet_confirmed_by_gpt_is_named_the_second_model_s(tmp_path: Path) -> None:
+    # D-70: the points are confirmed by GPT, by the lead's hand, and the report says so.
+    from vedic.evals import judge as judging
+
+    points = check.build("run1", answers(), TITLES)
+    path = tmp_path / "sheet.csv"
+    check.write_sheet(points, path)
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    assert "marked_by" in rows[0]
+    for row in rows:
+        row["confirmed"], row["marked_by"] = "yes", "gpt (invented model)"
+    with path.open("w", encoding="utf-8-sig", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=check.SHEET_COLUMNS)
+        writer.writeheader()
+        writer.writerows(rows)
+    assert judging.marked_by(path) == "second_model"
+    assert len(check.read_confirmed(path)) == len(points)
+
+
 # ---------------------------------------------------------------- vedic eval
 
 

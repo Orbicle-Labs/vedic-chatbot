@@ -235,11 +235,35 @@ async def test_out_of_scope_gets_the_fixed_reply_without_a_search(
     assert events[-1].fixed_text == fixed_reply("out_of_scope", "en", "Latn")
 
 
-async def test_contact_details_are_redacted_before_the_model_the_record_or_a_turn_reads_them(
+async def test_contact_details_are_kept_as_typed_by_default(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # D-67: the model call is registered only for the redacted words, so a question that
-    # reached it unredacted would find no recording and end in an error.
+    # D-71: the lead reversed D-67 on 4 Dec. The model call is registered only for the words as
+    # typed, so a question that was redacted would find no recording and end in an error.
+    typed = "Mail test.user@example.com or call 98765 43210: why is the lamp kept burning?"
+    env = temp_gateway(tmp_path, monkeypatch.setenv)
+    register_reply(
+        env.recordings,
+        role=understand_step.ROLE,
+        prompt=understand_step.PROMPT,
+        user=understand_step.user_message(typed),
+        text=model_out(route="out_of_scope", standalone_question=typed),
+        schema=UnderstandOut,
+    )
+    svc = services()
+    assert svc.redact_contacts is False
+    events = [event async for event in answer_question(typed, request_id="req1", services=svc)]
+    done = events[-1]
+    assert done.kind == "done" and done.decision is Decision.DECLINED
+    assert done.record is not None and done.record.question == typed
+
+
+async def test_with_the_setting_on_contact_details_are_redacted_before_anything_reads_them(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # D-67, when the setting is on again: the model call is registered only for the redacted
+    # words, so a question that reached it unredacted would find no recording and end in an
+    # error.
     typed = "Mail test.user@example.com or call 98765 43210: why is the lamp kept burning?"
     redacted = "Mail [e-mail] or call [phone]: why is the lamp kept burning?"
     earlier = [understand_step.Turn(question="My phone is +91 98765 43210", answer="Noted.")]
@@ -257,7 +281,10 @@ async def test_contact_details_are_redacted_before_the_model_the_record_or_a_tur
     events = [
         event
         async for event in answer_question(
-            typed, request_id="req1", services=services(), earlier=earlier
+            typed,
+            request_id="req1",
+            services=dataclasses.replace(services(), redact_contacts=True),
+            earlier=earlier,
         )
     ]
     done = events[-1]

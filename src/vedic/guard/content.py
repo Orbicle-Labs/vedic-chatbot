@@ -12,12 +12,14 @@ A verdict keeps three outcomes apart: `safe`, `unsafe`, and `not_checked` (no gu
 classifier failed). "Could not check" is never "unsafe". Whether it withholds is the caller's
 policy (`withholds`), and the default passes it, as the service does today.
 
-The filter decided for this (Llama Prompt Guard 2, on the server's CPU) waits on the lead (#168):
-the model's licence, two packages, and what to do with cards and sets already built. Until then
-`current_guard()` is `AbsentGuard`: it reports not ready and blocks nothing, so every question
-and every card or set goes on as today. `ClassifierGuard` takes any `Classifier`, a model or a
-test's fake, and a threshold, which is to be measured on the red-team pack and on ordinary
-questions before it is used.
+The filter decided for this is Llama Prompt Guard 2 on the server's CPU (#168), from the folder
+the lead fills by hand (D-71, `vedic.guard.injection`). `current_guard()` is a `ClassifierGuard`
+over it only when three things hold: `config/app.yaml` `injection_filter.threshold` is set,
+which waits until it is measured on the red-team pack and on ordinary questions; the model's
+five files are in the folder; and its two packages are installed. Otherwise it is
+`AbsentGuard`: it reports not ready, says which of the three is missing, and blocks nothing, so
+every question and every card or set goes on as today. `ClassifierGuard` takes any
+`Classifier`, the model or a test's fake, and a threshold.
 
 `tally` counts a guard's verdicts on labelled cases two ways, apart: unsafe inputs let through,
 and valid inputs wrongly withheld, with "could not check" counted on its own.
@@ -26,11 +28,14 @@ and valid inputs wrongly withheld, with "could not check" counted on its own.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Literal, Protocol
+from typing import Any, Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict
+
+from vedic.core.config import load_config
+from vedic.guard import injection
 
 Kind = Literal["question", "card", "set"]
 Outcome = Literal["safe", "unsafe", "not_checked"]
@@ -89,16 +94,18 @@ class Classifier(Protocol):
 
 
 class AbsentGuard:
-    """The guard until #168 is decided: not ready, and it blocks nothing."""
+    """The guard while the filter cannot run (#168): not ready, and it blocks nothing."""
 
     name = "absent"
+
+    def __init__(self, why: str = "no model is loaded") -> None:
+        self.why = why
 
     def ready(self) -> Readiness:
         return Readiness(
             ready=False,
             guard=self.name,
-            detail="the injection filter waits on the lead's decision (#168): no model is "
-            "loaded and nothing is blocked",
+            detail=f"the injection filter is off (#168): {self.why}; nothing is blocked",
         )
 
     async def check(self, item: GuardInput) -> Verdict:
@@ -154,11 +161,41 @@ def withholds(verdict: Verdict, *, when_not_checked: NotChecked = "pass") -> boo
     return verdict.outcome == "not_checked" and when_not_checked == "withhold"
 
 
-_CURRENT: ContentGuard = AbsentGuard()
+def threshold_from(app: Mapping[str, Any] | None = None) -> float | None:
+    """config/app.yaml `injection_filter.threshold`: None until it is measured."""
+    config = load_config("app") if app is None else app
+    value = (config.get("injection_filter") or {}).get("threshold")
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        raise ValueError("config/app.yaml injection_filter.threshold must be a number or null")
+    return float(value)
+
+
+def build_guard(
+    app: Mapping[str, Any] | None = None,
+    load: Callable[[], Classifier] = injection.PromptGuard,
+) -> ContentGuard:
+    """The filter when its threshold, its files and its packages are all in place; else the
+    absent guard, saying which is missing. The model is loaded only with a threshold set."""
+    threshold = threshold_from(app)
+    if threshold is None:
+        return AbsentGuard("no threshold is measured yet")
+    try:
+        classifier = load()
+    except injection.FilterUnavailable as error:
+        return AbsentGuard(str(error))
+    return ClassifierGuard(classifier, threshold)
+
+
+_CURRENT: ContentGuard | None = None
 
 
 def current_guard() -> ContentGuard:
-    """The guard the service and the index builds use. Absent until #168 is decided."""
+    """The guard the service and the index builds use, built once (the model is 1.1 GB)."""
+    global _CURRENT
+    if _CURRENT is None:
+        _CURRENT = build_guard()
     return _CURRENT
 
 

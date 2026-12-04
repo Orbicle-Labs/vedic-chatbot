@@ -485,7 +485,11 @@ def test_a_larger_read_limit_for_the_deep_path_shows_in_the_estimate(
     same = invoke(
         "run", "--set", str(set_file), "--deep-read-tokens", str(configured), "--max-usd", "0"
     )[1]
-    assert "Cost (estimate): $0.28" in usual and "Cost (estimate): $0.28" in same  # 4 at $0.07
+    assert "Cost (estimate): $0.28" in usual  # 4 at $0.07
+    # a measure of the deep path counts every question as deep: 4 at $0.22 (4 Dec)
+    assert "Cost (estimate): $0.88" in same
+    shown = invoke("run", "--set", str(set_file), "--deep-show", "by_part", "--max-usd", "0")[1]
+    assert "Cost (estimate): $0.88" in shown
     more = invoke(
         "run", "--set", str(set_file), "--deep-read-tokens", str(configured + 300_000),
         "--max-usd", "0",
@@ -493,7 +497,7 @@ def test_a_larger_read_limit_for_the_deep_path_shows_in_the_estimate(
     book = llm_config.model_book()
     price = book.claude_model(book.role("write_deep")).usd_in
     extra = 300_000 * cli.GAP_ROUND * price / 1e6
-    assert f"Cost (estimate): ${cli.cents_up(4 * (0.07 + extra)):.2f}" in more
+    assert f"Cost (estimate): ${cli.cents_up(4 * (0.22 + extra)):.2f}" in more
     assert cli._extra_deep_read_usd(configured - 10_000) == 0.0  # a smaller limit adds nothing
 
 
@@ -594,6 +598,21 @@ def test_a_run_may_measure_the_balanced_named_mantra_pool_and_never_enters_the_h
     code, out = invoke(
         "run", "--set", str(set_file), "--run-id", "dr2", "--deep-read-tokens", "30000",
         "--history", "--max-usd", "0",
+    )  # fmt: skip
+    assert code == 2 and "never in history.csv" in out
+
+    # And for how a deep answer is shown (M2's paired run: whole against by_part).
+    code, out = invoke(*run_args(set_file, "--deep-show", "parts"))
+    assert code == 2 and "--deep-show must be one of whole, by_part" in out
+    code, out = invoke(
+        "run", "--set", str(set_file), "--run-id", "ds", "--deep-show", "by_part", "--max-usd", "0"
+    )
+    assert code == 0, out
+    assert asked[-1]["deep_show"] == "by_part"
+    assert runner.load_info("ds", tmp_path / "runs").deep_show == "by_part"
+    code, out = invoke(
+        "run", "--set", str(set_file), "--run-id", "ds2", "--deep-show", "whole", "--history",
+        "--max-usd", "0",
     )  # fmt: skip
     assert code == 2 and "never in history.csv" in out
 

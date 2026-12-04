@@ -36,7 +36,7 @@ from typing import Literal
 from xml.sax.saxutils import escape
 
 import sqlalchemy as sa
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from vedic.contracts.models import Sentence
 from vedic.core.database import get_engine
@@ -426,8 +426,41 @@ def read_sheet(path: Path) -> dict[str, str]:
     return labels
 
 
+MarkedBy = Literal["people", "second_model", "unnamed"]
+SECOND_MODEL_PREFIX = "gpt"  # D-70: GPT, run by the lead's hand, marks what people would have
+
+
+def marked_by(path: Path) -> MarkedBy:
+    """Who marked a sheet, from its `marked_by` column: the second model when every marker's
+    name begins with "gpt" (the lead's decision of 3 Dec, D-70), people when none does,
+    unnamed when no row names one. A sheet that mixes them is refused: its agreement would
+    count two kinds of marks as one."""
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        names = {(row.get("marked_by") or "").strip().lower() for row in csv.DictReader(handle)} - {
+            ""
+        }
+    if not names:
+        return "unnamed"
+    gpt = {name for name in names if name.startswith(SECOND_MODEL_PREFIX)}
+    if gpt and gpt != names:
+        raise ValueError(
+            f"a sheet is marked by one kind, the second model or people, not both: "
+            f"{', '.join(sorted(names))}"
+        )
+    return "second_model" if gpt else "people"
+
+
+def markers(path: Path) -> list[str]:
+    """The names in a sheet's `marked_by` column, each once, as written."""
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        found = [(row.get("marked_by") or "").strip() for row in csv.DictReader(handle)]
+    return sorted({name for name in found if name})
+
+
 class Agreement(BaseModel):
-    """The judge's labels against people's, on the answers both marked."""
+    """The judge's labels against a second set of marks, on the answers both marked. The
+    marks are people's, or the second model's (D-70); the judge is trusted (D-55) only on
+    people's."""
 
     model_config = ConfigDict(frozen=True)
 
@@ -435,25 +468,43 @@ class Agreement(BaseModel):
     agree: int
     share: float | None
     trusted: bool
-    differences: dict[str, int]  # "people -> judge": how often
+    differences: dict[str, int]  # "marks -> judge": how often
+    marked_by: MarkedBy = "people"  # an agreement kept before 3 Dec was always people's
+    markers: list[str] = Field(default_factory=list)
+    disagreements: dict[str, str] = Field(default_factory=dict)  # qid -> "marks -> judge"
 
 
-def agreement(judge: Mapping[str, str | None], people: Mapping[str, str]) -> Agreement:
-    shared = sorted(q for q in set(judge) & set(people) if judge[q] is not None)
-    agree = sum(judge[q] == people[q] for q in shared)
+def agreement(
+    judge: Mapping[str, str | None],
+    marks: Mapping[str, str],
+    *,
+    marked_by: MarkedBy = "people",
+    markers: Sequence[str] = (),
+) -> Agreement:
+    """The judge's labels against `marks`. Every answer they disagree on is named by its ID.
+    Trusted (D-55: 85 % on 100) only against people's marks, never a second model's."""
+    shared = sorted(q for q in set(judge) & set(marks) if judge[q] is not None)
+    agree = sum(judge[q] == marks[q] for q in shared)
     share = round(agree / len(shared), 4) if shared else None
-    differences = Counter(f"{people[q]} -> {judge[q]}" for q in shared if judge[q] != people[q])
+    apart = {q: f"{marks[q]} -> {judge[q]}" for q in shared if judge[q] != marks[q]}
+    differences = Counter(apart.values())
+    enough = share is not None and share >= TRUSTED_SHARE and len(shared) >= TRUSTED_N
     return Agreement(
         n=len(shared),
         agree=agree,
         share=share,
-        trusted=share is not None and share >= TRUSTED_SHARE and len(shared) >= TRUSTED_N,
+        trusted=enough and marked_by == "people",
         differences=dict(sorted(differences.items())),
+        marked_by=marked_by,
+        markers=list(markers),
+        disagreements=apart,
     )
 
 
 def judge_name(agreed: Agreement | None = None) -> str:
     """The `judge` column of evals/history.csv."""
+    if agreed is not None and agreed.marked_by == "second_model" and agreed.share is not None:
+        return f"{PROMPT.label} agrees with the second model {agreed.share:.2f} on {agreed.n}"
     if agreed is not None and agreed.trusted:
         return f"{PROMPT.label} checked {agreed.share:.2f} on {agreed.n}"
     return f"{PROMPT.label} indicative"

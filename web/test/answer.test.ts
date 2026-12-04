@@ -9,6 +9,7 @@ import {
   commentatorBlocks,
   foldEvent,
   foldEvents,
+  inPlanOrder,
   markers,
   stillWorking,
 } from '../src/stream/answer.ts';
@@ -458,4 +459,70 @@ test('the approved-answer lookups make no progress line, so a normal question sh
   ]);
   assert.deepEqual(hit.stages, []);
   assert.equal(hit.decision, 'approved');
+});
+
+// M2, D-70, C's cfed4c7: a deep answer shown part by part. Parts come in plan order as each is
+// checked; a part the gap round fills comes after later parts. The page draws plan order (C).
+function part(number: number): StreamEvent {
+  return { event: 'part', data: { number, question: `Invented part ${number}?` } };
+}
+
+const BY_PART: StreamEvent[] = [
+  part(1),
+  sentence('Invented sentence 1a.', 'p1', ['wa']),
+  sentence('Invented sentence 1b.', 'p2', ['wa']),
+  part(3),
+  sentence('Invented sentence 3a.', 'p3', ['wb']),
+  part(2), // filled by the gap round, after part 3
+  sentence('Invented sentence 2a.', 'p4', ['wa']),
+  done('answered'),
+];
+
+test('part by part: each sentence keeps its part, and plan order puts a gap-filled part in its place', () => {
+  const view = foldEvents(BY_PART);
+  assert.deepEqual(
+    view.sentences.map((s) => [s.text, s.part]),
+    [
+      ['Invented sentence 1a.', 1],
+      ['Invented sentence 1b.', 1],
+      ['Invented sentence 3a.', 3],
+      ['Invented sentence 2a.', 2],
+    ],
+    'as they came',
+  );
+  assert.deepEqual(
+    inPlanOrder(view.sentences).map((s) => s.text),
+    ['Invented sentence 1a.', 'Invented sentence 1b.', 'Invented sentence 2a.', 'Invented sentence 3a.'],
+    'in plan order, each part in the order it came',
+  );
+  const plain = foldEvents([sentence('Invented one.', 'p1', ['wa']), sentence('Invented two.', 'p2', ['wb'])]);
+  assert.deepEqual(inPlanOrder(plain.sentences), plain.sentences, 'a normal answer keeps its order');
+});
+
+// #137, D-70: session C sends the mantra line once, after the question is understood.
+const MANTRAS = [
+  { mantra_id: 'rig/1/2/3', display: 'Invented Veda 1.2.3', text: 'कखग॑ चछज॒' },
+  { mantra_id: 'rig/1/2/4', display: 'Invented Veda 1.2.4', text: 'टठड॑' },
+];
+
+test('the mantra event is a known kind and folds into the mantra line, kept to the end', () => {
+  const event = toStreamEvent('mantra', JSON.stringify({ mantras: MANTRAS }));
+  assert.ok(event !== null, 'a kind the page knows');
+  assert.deepEqual(EMPTY_VIEW.mantras, []);
+  const early = foldEvents([stage('understand', 'start'), stage('understand', 'done'), event]);
+  assert.equal(early.phase, 'waiting');
+  assert.deepEqual(early.mantras, MANTRAS, 'in the order named, exactly as sent');
+  const ended = foldEvents([event, sentence('An invented sentence.', 'p1', ['wa']), done('answered')]);
+  assert.deepEqual(ended.mantras, MANTRAS, 'still there once the answer is done');
+});
+
+test('an error after the mantra line clears it with the rest of the answer', () => {
+  const event = toStreamEvent('mantra', JSON.stringify({ mantras: MANTRAS }));
+  assert.ok(event !== null);
+  const failed = foldEvent(foldEvents([event]), {
+    event: 'error',
+    data: { request_id: 'req-made-1', fixed_text: null, message_key: KEY_GENERIC },
+  });
+  assert.equal(failed.phase, 'error');
+  assert.deepEqual(failed.mantras, []);
 });

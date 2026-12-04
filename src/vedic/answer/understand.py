@@ -80,6 +80,22 @@ class UnderstandOut(BaseModel):
     clarify_options: list[str]
 
 
+# From prompt v7 (#222, the lead's harm rule of 3 Dec): one more field, whether the question
+# asks for a way to harm someone. A prompt before v7 is sent the shape above, unchanged, so its
+# calls and their recordings stay as they were. prompts/understand/schema_v7.json holds it, for
+# v7 and every later version (v8 changes only the words of the harm line).
+HARM_FROM = 7
+
+
+class UnderstandOutHarm(UnderstandOut):
+    asks_harm: bool  # a mantra, rite or act meant to hurt, kill, curse or subdue someone
+
+
+def output_model(prompt: tuple[str, int]) -> type[UnderstandOut]:
+    """The output shape a version of the understand prompt is sent with."""
+    return UnderstandOutHarm if prompt[1] >= HARM_FROM else UnderstandOut
+
+
 class CodeFacts(BaseModel):
     """What code found in the question, before or beside the model call."""
 
@@ -270,6 +286,9 @@ class Understood(BaseModel):
     understanding: Understanding
     reply: Reply | None  # None when rules alone decided
     listed: Listing | None = None  # the route `list`: what code found (D-54)
+    # #222: the model said the question asks for a way to harm someone. Only a prompt from
+    # v7 asks; rules alone, and an older prompt, never set it.
+    asks_harm: bool = False
 
 
 async def understand(
@@ -346,7 +365,7 @@ async def understand(
         # while the model routes the question (B3.3, #156).
         prefetch(question)
     structured = await complete_structured(
-        ROLE, prompt, user_message(question, earlier), UnderstandOut
+        ROLE, prompt, user_message(question, earlier), output_model(prompt)
     )
     if earlier and not found.spans:
         # A follow-up may name its mantra only in an earlier turn. The stand-alone question
@@ -356,4 +375,5 @@ async def understand(
             update={"mantra_ids": again.mantra_ids, "references_named": bool(again.spans)}
         )
     understanding = to_understanding(question, structured.value, facts)
-    return Understood(understanding=understanding, reply=structured.reply)
+    harm = isinstance(structured.value, UnderstandOutHarm) and structured.value.asks_harm
+    return Understood(understanding=understanding, reply=structured.reply, asks_harm=harm)

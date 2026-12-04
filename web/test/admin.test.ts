@@ -333,6 +333,17 @@ test('a partial answer under review keeps its notice; an answer with none has no
   assert.equal(itemToView(withoutField).fixedText, null, 'an API without the field');
 });
 
+test('an answer under review keeps the mantra line the visitor saw; an answer from before M1 has none', async () => {
+  // D's a9381a3 sends it in the detail; C serves it with an approved answer (#285).
+  const result = await getItem(token, 'draft-invented-deep', { base });
+  assert.ok(result.ok);
+  assert.deepEqual(itemToView(result.data).mantras, [], 'the fake streams carry no mantra line');
+  const mantras = [{ mantra_id: 'rig/1/2/3', display: 'Invented Veda 1.2.3', text: 'कखग॑ चछज॒' }];
+  assert.deepEqual(itemToView({ ...result.data, mantras }).mantras, mantras);
+  const { mantras: _none, ...beforeM1 } = { ...result.data, mantras };
+  assert.deepEqual(itemToView(beforeM1).mantras, [], 'an API without the field');
+});
+
 test('the sums of the page of numbers', () => {
   const numbers = fakeNumbers(3);
   const sums = summarise(numbers);

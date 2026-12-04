@@ -43,17 +43,21 @@ _MARKER = re.compile(r"\[\[\s*PART\s+(\d+)\s*\]\]", re.IGNORECASE)
 _TAGS = re.compile(r"<\s*/?\s*(question|parts|part)\b[^>]*>", re.IGNORECASE)
 
 
-def user_message(question: str, parts: Sequence[str], language: str, script: str) -> str:
-    """The changing part of the call. The documents go before it."""
+def user_message(
+    question: str, parts: Sequence[str], language: str, script: str, note: str | None = None
+) -> str:
+    """The changing part of the call. The documents go before it. A `note` from code, such as
+    the report-only note (#222), goes last."""
     listed = "\n".join(
         f'<part n="{number}">{_TAGS.sub(" ", part)}</part>' for number, part in enumerate(parts, 1)
     )
-    return (
+    message = (
         f"<reply_language>{language}</reply_language>\n"
         f"<reply_script>{script}</reply_script>\n"
         f"<question>\n{_TAGS.sub(' ', question)}\n</question>\n"
         f"<parts>\n{listed}\n</parts>"
     )
+    return f"{message}\n{note}" if note else message
 
 
 class DeepEvent(BaseModel):
@@ -103,11 +107,12 @@ async def write_deep(
     script: str,
     titles: Mapping[str, str] | None = None,
     prompt: tuple[str, int] = PROMPT,
+    note: str | None = None,
 ) -> AsyncIterator[DeepEvent]:
     """Write the deep answer from these passages only, sentence by sentence, then `done`.
 
     Truncated and Refused pass through, as in the normal writer: the sentences already given
-    are whole and keep their checks."""
+    are whole and keep their checks. `note` goes last in the message (#222)."""
     reader = _Parts(len(parts))
     async for event in write(
         question,
@@ -117,7 +122,7 @@ async def write_deep(
         titles=titles,
         role=ROLE,
         prompt=prompt,
-        user=user_message(question, parts, language, script),
+        user=user_message(question, parts, language, script, note),
     ):
         if event.sentence is None:
             yield DeepEvent(

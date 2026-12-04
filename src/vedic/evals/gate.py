@@ -20,6 +20,11 @@ invented library and the gate's own deep settings, so the twenty's requests stay
 new case is recorded on its own (the gate command's --record --only <qid>), which adds its
 recordings and its outcome and changes nothing kept, and it joins the gate once its outcome is
 kept.
+
+A named-mantra case (M1, #137) names an invented mantra by its reference, so code reads that
+mantra's own commentaries and sends the mantra line before the answer. It has its own services:
+a reference finder for the invented mantras, their invented stored texts, and the invented
+library. Its outcome keeps the line's mantra IDs, and a named case with no line fails the gate.
 """
 
 from __future__ import annotations
@@ -143,6 +148,18 @@ DEEP_QUESTIONS = (
 # is never recorded itself. It is kept and checked with its case. case -> twin.
 NO_TIME = {"g21": "g23"}
 
+# (qid, question). The named-mantra cases (M1, #137), run with named_services(): the reference
+# route over an invented mantra, whose line comes before the answer.
+NAMED_QUESTIONS = (("g24", "What do the commentaries say on Rigveda 90.1.1?"),)
+NAMED_IDS = frozenset(qid for qid, _ in NAMED_QUESTIONS)
+
+# The invented mantras' stored texts, as session A's table keeps a mantra (veda, plain text,
+# accented text): invented words, never the library's.
+MANTRA_TEXTS = {
+    "rig/90/1/1": ("rig", "agnim invented guest of the house", "agním invented guest of the house"),
+}
+_REFERENCE = re.compile(r"\bRigveda (\d+)\.(\d+)\.(\d+)\b")
+
 _WORD = re.compile(r"[a-z]+")
 _STOP = frozenset(
     [
@@ -197,6 +214,9 @@ class Outcome(BaseModel):
     support: dict[str, int] = {}
     dropped: dict[str, int] = {}
     not_checked: int = 0
+    # The mantra line's IDs (M1), for a named-mantra case only. A row without one is written
+    # without the key, so the kept rows before M1 stay as they were.
+    mantra_line: tuple[str, ...] = ()
     # The deep path's, for a deep case only. A row without it is written without the key, so
     # the twenty's kept rows stay as they were.
     deep: DeepOutcome | None = None
@@ -308,6 +328,54 @@ def deep_services(*, no_time: bool = False) -> Any:
     return replace(services(), library=InventedLibrary(), deep=settings)
 
 
+@dataclass(frozen=True)
+class InventedMantra:
+    """An invented mantra's row, in the shape of session A's `MantraTextRow`."""
+
+    veda: str
+    text: str
+    text_accented: str
+
+
+def find_named(question: str) -> Any:
+    """Session B's reference parser for the invented mantras only: "Rigveda 90.1.1" and the
+    like. A reference to a mantra the invented library lacks is unresolved, as B's says."""
+    from vedic.answer.understand import References
+
+    found: list[str] = []
+    spans: list[tuple[int, int]] = []
+    groups: list[tuple[str, ...]] = []
+    unresolved: list[str] = []
+    for match in _REFERENCE.finditer(question):
+        mantra_id = "rig/" + "/".join(match.groups())
+        spans.append(match.span())
+        if mantra_id in MANTRA_TEXTS:
+            found.append(mantra_id)
+            groups.append((mantra_id,))
+        else:
+            groups.append(())
+            unresolved.append(mantra_id)
+    return References(
+        mantra_ids=tuple(dict.fromkeys(found)),
+        spans=tuple(spans),
+        groups=tuple(groups),
+        unresolved=tuple(unresolved),
+    )
+
+
+def mantra_texts(mantra_ids: Sequence[str]) -> dict[str, InventedMantra]:
+    """Session A's read of the named mantras' stored texts, over the invented ones."""
+    return {m: InventedMantra(*MANTRA_TEXTS[m]) for m in mantra_ids if m in MANTRA_TEXTS}
+
+
+def named_services() -> Any:
+    """The twenty's services with the invented library, the reference finder and the stored
+    texts, for the named-mantra cases only: with them the twenty's requests would change."""
+    return replace(
+        services(), library=InventedLibrary(), find_references=find_named, mantra_texts=mantra_texts
+    )
+
+
 async def _events(
     question: str,
     request_id: str,
@@ -394,6 +462,7 @@ async def _outcome(
     shown = wrong = inexact = unchecked = 0
     gap_round = False
     shown_parts = 0
+    line: tuple[str, ...] = ()
     record: Any = None
     routes: list[str] = []
     with _watch_routes(routes):
@@ -409,6 +478,8 @@ async def _outcome(
                 gap_round = True
             elif event.kind == "part":
                 shown_parts += 1
+            elif event.kind == "mantra":
+                line = tuple(m.mantra_id for m in event.mantras or ())
             elif event.kind in ("done", "error"):
                 record = event.record
     data = record.model_dump(mode="json") if record is not None else {}
@@ -436,6 +507,7 @@ async def _outcome(
         support=dict(data.get("support") or {}),
         dropped=dict(data.get("dropped") or {}),
         not_checked=unchecked,
+        mantra_line=line,
         deep=deep,
     )
 
@@ -450,17 +522,27 @@ def kept_deep(path: Path = EXPECTED) -> tuple[DeepCase, ...]:
     return tuple(case for case in DEEP_QUESTIONS if case[0] in kept)
 
 
+def kept_named(path: Path = EXPECTED) -> tuple[tuple[str, str], ...]:
+    """The named-mantra cases whose outcomes are kept: as the deep ones, a case joins the gate
+    once it is recorded."""
+    kept = {o.qid for o in load_expected(path)} if path.is_file() else set()
+    return tuple(case for case in NAMED_QUESTIONS if case[0] in kept)
+
+
 async def run_gate(
-    questions: Sequence[tuple[str, str]] = QUESTIONS,
+    questions: Sequence[tuple[str, str]] | None = None,
     deep_questions: Sequence[DeepCase] | None = None,
 ) -> list[Outcome]:
     """Every question once, in order, with the gateway in its current mode: the twenty with
-    their services, then the deep cases with theirs. `deep_questions` None: the kept ones."""
+    their services and the named-mantra cases with theirs, then the deep cases with theirs.
+    None: the twenty and the kept named cases, and the kept deep ones."""
+    asked = [*QUESTIONS, *kept_named()] if questions is None else questions
     deep = kept_deep() if deep_questions is None else deep_questions
     out: list[Outcome] = []
     svc = services()
-    for qid, question in questions:
-        out.append(await _outcome(qid, question, svc))
+    named = named_services() if any(qid in NAMED_IDS for qid, _ in asked) else svc
+    for qid, question in asked:
+        out.append(await _outcome(qid, question, named if qid in NAMED_IDS else svc))
     if deep:
         svc = deep_services()
         for qid, question, detailed in deep:
@@ -498,6 +580,8 @@ def _row(outcome: Outcome) -> dict[str, Any]:
     row = outcome.model_dump(mode="json")
     if outcome.deep is None:
         del row["deep"]  # a question off the deep path is kept as before the deep cases
+    if not outcome.mantra_line:
+        del row["mantra_line"]  # a question with no mantra line is kept as before M1
     return row
 
 
@@ -527,6 +611,7 @@ def differences(expected: Sequence[Outcome], got: Sequence[Outcome]) -> list[str
                 "support",
                 "dropped",
                 "not_checked",
+                "mantra_line",
                 "deep",
             )
             if getattr(before, name) != getattr(o, name)
@@ -549,6 +634,8 @@ def problems(outcomes: Sequence[Outcome]) -> list[str]:
             out.append(f"{o.qid}: the pipeline ended with an error ({o.error})")
         if o.not_checked:
             out.append(f"{o.qid}: {o.not_checked} shown sentences were not support-checked")
+        if o.qid in NAMED_IDS and not o.mantra_line:
+            out.append(f"{o.qid}: a named-mantra case with no mantra line above its answer")
         if o.qid not in deep_cases:
             continue
         if o.deep is None:
@@ -621,7 +708,8 @@ def chosen(
             f"{', '.join(twins)} replays from {', '.join(cases)}'s recordings and is never "
             "recorded itself: name its case"
         )
-    unknown = sorted(set(names) - {q[0] for q in QUESTIONS} - {q[0] for q in DEEP_QUESTIONS})
+    every = {q[0] for q in (*QUESTIONS, *NAMED_QUESTIONS, *DEEP_QUESTIONS)}
+    unknown = sorted(set(names) - every)
     if unknown:
         raise ValueError(f"no such case in the gate: {', '.join(unknown)}")
     kept = {o.qid for o in load_expected(expected)} if expected.is_file() else set()
@@ -632,7 +720,8 @@ def chosen(
             "records every case again"
         )
     wanted = set(names)
-    return [q for q in QUESTIONS if q[0] in wanted], [q for q in DEEP_QUESTIONS if q[0] in wanted]
+    normal = [q for q in (*QUESTIONS, *NAMED_QUESTIONS) if q[0] in wanted]
+    return normal, [q for q in DEEP_QUESTIONS if q[0] in wanted]
 
 
 @dataclass(frozen=True)
@@ -656,7 +745,9 @@ def record_only(
     kept = load_expected(expected) if expected.is_file() else []
     named = {q[0] for q in normal} | {q[0] for q in deep}
     named |= {NO_TIME[qid] for qid in named if qid in NO_TIME}  # a twin goes with its case
-    joined = [q for q in DEEP_QUESTIONS if q[0] in named or q[0] in {o.qid for o in kept}]
+    kept_ids = {o.qid for o in kept}
+    joined = [q for q in DEEP_QUESTIONS if q[0] in named or q[0] in kept_ids]
+    asked = [*QUESTIONS, *(q for q in NAMED_QUESTIONS if q[0] in named or q[0] in kept_ids)]
     with tempfile.TemporaryDirectory() as fresh_dir, tempfile.TemporaryDirectory() as both_dir:
         fresh, both = Path(fresh_dir), Path(both_dir)
         with _gateway("record", fresh):
@@ -665,7 +756,7 @@ def record_only(
             shutil.copyfile(path, both / path.name)
         added, refused = adopt(fresh, both)
         with _gateway("replay", both):
-            outcomes = asyncio.run(run_gate(QUESTIONS, joined))
+            outcomes = asyncio.run(run_gate(asked, joined))
         trouble = [f"{key}: a kept recording, not replaced" for key in refused]
         trouble += problems(outcomes)
         others = [o for o in outcomes if o.qid not in named]

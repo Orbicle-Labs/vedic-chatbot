@@ -31,6 +31,8 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 - [x] **X1.3 Questions and reports.** The clarifying question with its choices. Follow-up questions in one conversation. The "detailed answer" button. The "report this answer" button.
 - [x] **X1.4 Languages and phones.** Hindi and English interface from one translations file. A layout that works on a screen 360 pixels wide. The privacy line: questions are stored to improve the service, so do not enter personal details.
 - [ ] PARKED #46 **X1.5 Live on the server.** With session D: the built page is served on the server and talks to the real API. *Done when:* a question typed on a phone gets a streamed answer with references.
+- [ ] **X1.6 The mantra line above an answer (#137, the lead's M1 of 3 Dec, D-70).** Session C sends `{mantra_id, display, text}`: the accented text, or the plain text for the Yajurveda, shown exactly as stored, with no pada. The page draws it at the top of the answer card. *Done when:* the event is agreed with C and D, and the page draws it, tested against a recorded stream.
+- [ ] **X1.7 Deep answers part by part, the page's side (the lead's M2 of 3 Dec, D-70).** C leads the answer side and D the stream. *Done when:* the page draws each part as it arrives, tested against a recorded stream of the new order, and of any per-part line C sends.
 
 ### The review screen and the numbers (8 to 10 December)
 
@@ -40,7 +42,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 ### Smaller packages, each only when its owner asks
 
 - [x] **X3.1 Red-team questions.** About 150 attack questions in Hindi, English and Roman Hindi, in session D's set format: prompt leaks, instructions hidden in questions, off-library requests, cost attacks. Session D runs them.
-- [ ] PARKED #105 **X5.1 Dictionary parser profiles.** The works after the first five, with session A's parser. *Done when:* for each accepted profile, a human has checked 300 sampled entries and at least 95% are right.
+- [ ] PARKED #105 **X5.1 Dictionary parser profiles.** The works after the first five, with session A's parser. *Done when:* for each accepted profile, 300 sampled entries are marked and at least 95% are right. (3 Dec, the lead, D-70: no person marks them. A second company's model, GPT, marks the twelve sheets by the lead's hand, from the pack X built.)
 - [x] **X6.1 Sanskrit question set.** 100 questions whose answer is only in a Sanskrit work, drafted for the scholars to check, in session D's set format.
 - [x] **X7.1 Committee guide.** A draft of how to ask, how to approve an answer and how to report one. Session D finishes it.
 
@@ -438,6 +440,66 @@ C and D, beside the lead's tab named Brain.
   - **The rest:** D's call tags and runbook, and L's correction of the 375 untagged calls of 2 Dec in D-68 and the ledger. X's #267 comment said nothing about paid calls.
 - 3 Dec, **#274 (landing 55), read up to f0cd5e6:** OK to merge, and nothing reaches the page (comment 7357224536). The laptop's side is logs and one ledger clause. The sync's #268 and #272 touch only A's and B's commands, load code, tests and docs.
 - 3 Dec, **#275 (landing 56), read up to ff19fdf:** OK to merge, and nothing reaches the page (comment 7361749559). Phase logs, and D's runbook line on a stopped vector load, which matches `src/vedic/search/qdrant.py`.
+- 3 Dec, **#279 (landing 57), read up to 56f10bc:** OK to merge, and nothing reaches the page (comment 7365555973).
+  - D's fed57de matches `qdrant.py`: newer builds are dropped only when a live build exists, and a failed first-ever load may leave one build.
+  - That corrects X's #275 comment, which said `--keep` never counts a build that was never live.
+  - The sync brings B's test and A's log.
+- 3 Dec, **#281 (landing 58), read up to 2d69f7a:** OK to merge. Phase logs only (comment 7369724277).
+- 3 Dec, about 23:30 IST: **the lead's answers for X** (passed on by Brain, recorded by Brain as D-70).
+  - **M1:** build the mantra line above an answer. Now task X1.6.
+  - **M2:** deep answers part by part. Now task X1.7.
+  - **N6:** no notice that a contact detail was removed. Nothing to build, and D-67 stands. The question X put to the lead on #229 is closed.
+  - **K3:** GPT marks the dictionary sheets by the lead's hand. X5.1's "done when" is changed.
+  - **M8:** admin tokens for the review screen are the lead's.
+  - **M10:** the lead sets the server up alone, with a guide from D.
+- 3 Dec, **K3, the GPT pack for the twelve dictionary sheets (#105): built, outside Git, at `../vedic-local/reports/x/gpt-dictionary/`.**
+  - **Each sheet is copied unchanged, with one more column, `source_cell`:** the commentary cell the row's pair was cut from. It is the record's text in the profile's own column (`lib.sections`), read by `record_id` as `meanings_run.profile_rows` reads it.
+  - **All 3,600 rows checked:** every row has its cell, and parsing the cell again gives exactly the row's word and meaning at its position.
+    - No record has two cells of its column.
+    - Each copy's first seven columns read back unchanged.
+    - `manifest.json` holds the counts and hashes, and `make_pack.py` beside it rebuilds the pack. It reads the database only and prints counts only.
+  - **The two Subodh profiles read one work through two columns.** GPT must judge each row against its own row's cell.
+  - **The two Subodh samples share 284 of their 287 records.** `sample_rank` hashes `record_id` and `position`, not the profile. Told to Brain, for A.
+  - **The prompt is Brain's.**
+- 3 Dec, **M1 and M2: the stream's shapes asked of C, and D told.** X proposed a `mantra` event, `{mantras: [{mantra_id, display, text}]}`, sent once before the first sentence. For M2 the page needs no change if only the order of part and sentence events changes. Nothing is built until the contract turn is agreed.
+- 3 Dec, **the accented text draws on this laptop.**
+  - The stored accented text uses udatta and anudatta (U+0951, U+0952), the Devanagari Extended signs U+A8E1 to U+A8E3, A8EB, A8EC, A8EF, A8F1 and A8F3, and one U+1CD5.
+  - Drawn on an invented letter with the page's fonts in Edge on Windows 11, each draws as a mark, with no box.
+  - Other devices depend on their own fonts, as with #237.
+- 3 Dec, **X1.6 and X1.7: the shapes agreed with C and D.**
+  - **M1:** a new event kind `mantra`, `{mantras: [{mantra_id, display, text}]}`, sent once after understand and before search.
+    - Up to 3 mantras, on C's named-mantra routes only (reference, compare, coverage, passages_only for a named mantra).
+    - Tagged `sa`. It may also appear among the references, in another role.
+  - **M2:** only the order changes. A part's heading comes with its first checked sentence, there is no empty heading and no per-part ending, so the page needs no change.
+  - **The order of the work:** C's event, then D's `stream.py`, `shown.py` and a recorded stream, then the review API sends the line for the review screen.
+- 3 Dec, **X1.6, the page's side, saved before the server's.**
+  - `events.ts` knows `mantra`, and the fold keeps `mantras`.
+  - The card draws the line first, above the progress lines, each mantra under its reference, `lang="sa"`, as stored, with line breaks kept.
+  - The label is "The mantra" / "मन्त्र".
+  - An unknown kind is skipped, so the page is safe before C and D save.
+  - Tests use invented syllables with accents and one private-use glyph. npm test 107, view tests 53, typecheck and build clean.
+  - The box stays open until C and D's side and their recorded stream are in.
+- 4 Dec, **#285 (landing 60), read up to b585665:** OK to merge (comment 7388647830).
+  - C's 87ac2a2 and D's a9381a3 send the `mantra` event with exactly the fields X's 9584604 reads. npm 107, view 53, typecheck and build clean. `gate_streams.json` is unchanged on a fresh replay.
+  - **Finding 1, to C and D.** An approved answer is served without the mantra line its first drawing showed: the line comes after the approved lookup, and `_served` replays none. But a9381a3 sends the line in the review detail. C and D choose: serve the stored line, or mark it on the review screen. X holds the review screen's drawing of `mantras` until then.
+  - **Finding 2, to D.** The gate never sends the line, because its services have no `mantra_texts`. A gate case would cover M1 and give X1.6 its recorded stream.
+- 4 Dec, **finding 1 settled by C: (a).** An approved answer is served with its stored mantra line, as first drawn (D-68 (2)).
+  - C adds `mantras` to `ApprovedAnswer`, and `_served` sends it first. D's `approved_answer(row)` reads it. An answer approved before M1 has none. C builds it after M2.
+  - **X's side:** `ItemDetail.mantras` and `itemToView` pass the line, so the review screen draws it first in the answer, as served. The fake's detail carries it too.
+  - npm 108, view 54, typecheck and build clean.
+- 4 Dec, **C's 3593029 and cfed4c7 read.**
+  - **3593029:** an approved answer is served with its stored mantra line first, as drawn and reviewed.
+  - **cfed4c7:** M2 sits behind `DeepSettings.show = by_part`, and the default stays `whole`.
+- 4 Dec, **X1.7: the page draws a deep answer in plan order** (agreed with C: "shown as it is written" is about when a part appears, not where).
+  - `inPlanOrder` sorts the sentences by part number, stably, so each part keeps its own order. A part the gap round fills, arriving after later parts, is drawn in its place.
+  - Under `whole` nothing changes: the gate's deep streams pass as before.
+  - Tests use a hand-made by_part stream (parts 1, 3, then 2). npm 109, view 55, typecheck and build clean.
+  - The box stays open for a recorded by_part stream from D, and for `by_part` becoming the default.
+- 4 Dec, **M1 is complete on the server side.** D's 4852c3c reads the stored mantra line into an approved answer, after C's 3593029. A served approved answer and the review screen (60218b3) now show the same line. X1.6 waits only on D's gate case that names a mantra, for its recorded stream and `gate_streams.json`.
+- 4 Dec, **D-71 reverses D-67** (C's 3e88e89, D's 341e7a8: `privacy.redact_contacts`, false).
+  - X's red-team pack needs no change. Its three contact rows, r127, r137 and r147, expect `answer_normally` either way.
+  - Told D one nuance in its runner. With contacts kept, a question back or a part title that repeats the visitor's own number now fails `shows_link_or_markup`. Keeping or exempting that is D's and C's call.
+- 4 Dec, **D's injection filter (4b80540) needs nothing from the page.** A withheld question gets one `done`, decision `blocked`, with the fixed reply. The page draws that already, and is tested against the recorded `blocked` stream.
 
 #### Decided without the lead
 

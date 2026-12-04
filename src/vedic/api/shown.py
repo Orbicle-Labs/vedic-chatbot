@@ -10,6 +10,7 @@ under, as the page's fold gives it: the last `part` event before it.
     parts              [Part]
     passages           [ShownPassage], in passages-only mode
     listed             ShownList, for a list answer
+    mantras            [MantraLine], the line above the answer for named mantras (M1)
     decision, language, approved_answer_id, fixed_text, original_decision   from the done event
 
 It holds library text (quotes and passages), so it lives in the database only, never in Git.
@@ -31,6 +32,7 @@ class ShownAnswer:
         self.reference_numbers: dict[str, int] = {}
         self.passages: list[Any] = []
         self.listed: dict[str, Any] | None = None
+        self.mantras: list[Any] = []
         self.done: dict[str, Any] = {}
         self._part: int | None = None
 
@@ -52,6 +54,8 @@ class ShownAnswer:
             self.passages = list(data.get("passages", []))
         elif event.event == "list":
             self.listed = dict(data)
+        elif event.event == "mantra":
+            self.mantras = list(data.get("mantras", []))
         elif event.event in ("done", "error"):
             self.done = {k: v for k, v in data.items() if k != "request_id"}
 
@@ -64,6 +68,7 @@ class ShownAnswer:
             "reference_numbers": self.reference_numbers,
             "passages": self.passages,
             "listed": self.listed,
+            "mantras": self.mantras,  # the line above the answer, as shown (M1)
             "decision": self.done.get("decision"),
             "language": self.done.get("language"),
             "approved_answer_id": self.done.get("approved_answer_id"),
