@@ -1896,6 +1896,10 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - **If all four pass:** `writer.PROMPT` becomes v7, by the gate's three-step switch. **Otherwise** v6 stays.
     - Beside the line, as a report: each arm's drops by check on the normal path, the support check's above all.
     - **Cost, from 4 Dec's real runs:** about $1.25 a run of 80 and $0.47 a judge. D's estimates were $5.60 and about $2.90, so the ceilings stay as written on 4 Dec: 6 USD a run and 1.50 USD a judge, 15 USD for both arms.
+    - **Added 5 Dec 00:41 IST, after the lead's "45 run" and before either arm is read** (Brain's two conditions):
+      - **Arm A = the full run's rows:** `full360-20261205-mini`, q1000 to q1079, on 1b79736 (the code of a447bce), judged with the whole 360.
+      - **Arm B** = `--write-prompt 7` on the same 80, on the same code, run before Brain's next sync, then judged.
+      - **Nothing else of the line changes:** the set, the counted answers, the four points, their margins and the report beside them.
   - **A pilot on single draws, not a measure, about $0.32:**
     - q1027 took the deep path, so `--write-prompt` did not reach it: no information, about $0.29.
     - q1021 (normal path):
