@@ -2130,3 +2130,36 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - **The selector's doubt is now the largest single cause of the 34.** The switch `selector_doubt=write` exists (built at line 599 above): it writes from the kept passages and marks the answer partial at most.
     - The standing decision (1 Dec, above) keeps `decline` until a set of questions the library cannot answer exists (#61). Today it is right on the other side: the red team's rows that should decline and reach the selector (r098, r108, r118, r128) are declined by it.
     - So nothing changes now. A paired run could use the 20 here and those red-team rows as the two sides, with a line written first. It goes to Brain as an option for the lead, not as a plan.
+- 5 Dec 02:14 IST, **the selector's doubt: the measure's line, written before any run** (Brain's ANSWER: measure it inside the budget; the default stays `decline`; switching it is the lead's word, and the 1 Dec decision stands until then).
+  - **The design pairs each question with itself.**
+    - In a run with `--selector-doubt write`, every question whose selector doubts in that draw is one that `decline` would have declined, on the same draw. The code is the same up to the select call, and `decline` returns there.
+    - So the `decline` side needs no run: such a question is declined. On side A that is a wrong decline: 38 of 38 such declines in the two full runs were judged declined wrongly.
+    - A question the selector does not doubt runs the same path under both settings, so it is not counted.
+    - This avoids Brain's first worry. Nothing is compared across draws, so a question doubted tonight and answered on a new draw cannot make `write` look better.
+  - **What it needs first (after the sync, behaviour-neutral):**
+    - C: `selector_doubted` in the answer record. It is true when the selector kept passages and said they cannot answer, whatever the setting. Tests.
+    - D: the same field in the run's trace.
+  - **The sets, fixed before any run** (made by code, scratch `cdoubt/make_sets.py`, in `../vedic-local/evalsets/c-doubt/`):
+    - **Side A, questions the library answers: 28.** Every regression360 question whose selector doubted in `baseline-20261204-mini` or `full360-20261205-mini`, counted as one set (18, 20, 10 in both). File `side-a.jsonl`, sha256 d5ef0ca5feab1cff….
+    - **Side B, questions the mini library cannot answer: 43.** File `side-b.jsonl`, sha256 426128d1273b3927…, `answerable` false.
+      - 40 of exact-v0's pasted rows: mantra not in mini, 10 per style (plain, accented, pada, with a question), one row per mantra, seed 20261205. The draw excluded any text that quotes or names a mini mantra by B's exact index: 213 of the 746 unheld rows.
+      - The red team's r098, r108 and r118, the rows that should decline and reach the selector on today's code. r128, r138 and r148 go by code since b6e36d5.
+      - There is no other written set of this kind; #61's waits for the scholars.
+  - **The runs:** both sides on mini, two draws each, all with `--selector-doubt write`, on one commit. Side A is judged by judge/v1. Side B is counted by code, so no judge.
+    - Cost: a written normal answer cost 1.68 cents in the full run (241 answers), a doubt decline 0.25 cents. 142 questions at about 1.7 cents is about $2.40, plus about $0.30 for side A's judge: **about $2.70, ceiling $4.**
+  - **Counted:** the rows whose trace says `selector_doubted`, summed over the two draws: A_d on side A, B_d on side B.
+  - **The line:**
+    1. **Enough to read:** A_d at least 15 and B_d at least 20. Otherwise nothing is decided and the counts are reported.
+    2. **The gain on side A:** of A_d, fully right plus partly right is at least half. Under `decline` all A_d would be declined wrongly.
+    3. **The cost on side A:** wrong among A_d is at most one in ten of A_d, rounded up. Wrong references and inexact quotes are 0 on both sides, as always.
+    4. **The cost on side B:** at most 1 of B_d shows any sentence. Any sentence shown on cdb-r098, cdb-r108 or cdb-r118 sinks `write` by itself. Under `decline` all of B_d would be declined, rightly.
+  - **Reported beside the line, not points:**
+    - attribution and support drops on A_d;
+    - side A's labels on the rows that were not doubted;
+    - side B's rows that were not doubted and show a sentence. They are the same under both settings, so they are the selector's own fault, not the switch's;
+    - cents per doubted question (about 1.7 against 0.25 by the full run);
+    - seconds to the end on A_d (median and 90th percentile; a written normal answer took 9.9 and 13.2 s, a doubt decline 3.7 s).
+  - **What follows:**
+    - **All four pass:** the numbers go to the lead, with the proposal to make `write` the default. The switch is the lead's word.
+    - **Point 1 fails:** nothing is decided, and the counts are reported.
+    - **Point 2, 3 or 4 fails:** `decline` stays and the measure is closed, with no new version.
