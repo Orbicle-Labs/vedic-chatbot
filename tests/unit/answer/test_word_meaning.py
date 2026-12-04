@@ -260,3 +260,26 @@ async def test_another_route_or_no_word_asked_never_reads_the_dictionary(
     assert events[-1].record is not None
     assert dictionary.asked == []
     assert selector.seen == ["p1", "p2"]
+
+
+class BrokenDictionary(FakeDictionary):
+    """A lookup that fails, as when the database is down (D's note on landing 65)."""
+
+    def passages_for_word(self, key: str, mantra_ids: Sequence[str]) -> list[Passage]:
+        super().passages_for_word(key, mantra_ids)
+        raise ConnectionError("invented: the database is down")
+
+
+async def test_a_failed_lookup_leaves_search_s_pool_and_the_answer_goes_on(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    replay(tmp_path, monkeypatch, "word_meaning", "दीपक")
+    dictionary = BrokenDictionary({})
+    svc, selector = services(dictionary)
+    events = await run(svc)
+    record = events[-1].record
+    assert record is not None and record.error is None
+    assert dictionary.asked  # it was asked, and its failure did not end the answer
+    assert selector.seen == ["p1", "p2"]
+    assert record.pool_arms == {"dense_passage": 1, "kw_passage": 1}
+    assert record.decision == "answered"

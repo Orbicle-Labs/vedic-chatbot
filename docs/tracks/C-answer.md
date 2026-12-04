@@ -45,7 +45,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 - [x] **C2.2 Commentators shown separately** when they differ.
 - [x] **C2.3 Approved answers.** Match by vector, confirm with one strict check, serve with the approved mark.
 - [x] **C2.4 Clarifying question and follow-ups.** One short question with choices. The last three turns make a follow-up stand alone.
-- [ ] **C2.5 The special paths.** Reference, mantra quote, word meaning, coverage and compare.
+- [x] **C2.5 The special paths.** Reference, mantra quote, word meaning, coverage and compare. (Word meaning stays on search: the dictionary lookup is built and off, because it failed both measured lines on 4 Dec. See the phase log.)
 - [x] **C2.6 Reply language.** Quote in the source language, explain in the user's.
 - [x] **C2.7 Out-of-scope replies.**
 
@@ -395,6 +395,11 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
 
 #### Decided without the lead (Phase 4)
 
+- **Writer v6 is the default writer prompt** (C4.2, 4 Dec; `writer.PROMPT = ("write_normal", 6)`).
+  - Its paired run on c42-writer80 passed all four points of the line written before it (4d25345): source drops 101 → 32, fully right 47 → 50, wrong 6 → 6, partly right + declined wrongly 27 → 24.
+  - Only the default settings use it. v3 to v5 and the deep writer are unchanged.
+  - The gate was recorded again with v6 by D first (f9ce687).
+  - **Hindi was a little worse on its 20** (fully right 12 → 10, wrong 0 → 2). The confirmation line on all 90 Hindi questions (3f1029d) takes v6 out if it fails. The lead may reopen this.
 - **NOT IN FORCE: "a request for a mantra for a purpose, such as good luck, is a library question"** (red team r127, r137 and r147; the lead tab agreed on 1 Dec, then withdrew it as too wide).
   - It was v3's rule, and v3 was taken back by ae048c1. Its sister line, "when unsure, choose specific", pulled in r135 and r145, a rite to harm a person, which must be refused.
   - **The question of r127, r137 and r147 is open again,** for the lead. The step sends v2, which routes them out_of_scope.
@@ -428,6 +433,11 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
 - **#180's line, points 3 and 4, read against the run's own pair** (7306756630, 1 Dec, written before any file of `p180-r80-mon-think` was opened).
   - The paired `any` run on the kept config fails both as written: normal fully right 41 against a bar of 43, deep fully right 11 against 13. So as absolute counts they would decide on the config and the judge, not the gap rule.
   - Now: normal fully right at least the pair's 41, and deep fully right within 2 of the pair's 11. Points 1 and 2, and the consequence, are unchanged.
+- **C2.5 is ticked after the no-mantra stage 2 failed** (4 Dec 21:17 IST). The line of bceee1a said what a failed stage 2 means for the lookup: it stays off. It did not say whether C2.5 is then done.
+  - C reads it by the line's own rule for the case "search already finds the meaning" (36 − P below 10, then tick). Here P = 36, so 36 − P = 0.
+  - Search's pool holds the meaning in every no-mantra question. The only gap is the selector's, and the lookup closes 4 of it, not 6.
+  - So nothing in C2.5 is left to build. A selector change for word meaning would be session B's, and is not asked for on these counts: at most 3 answers turn on it.
+  - The lead may reopen it.
 
 #### Phase log (Phase 4)
 
@@ -1578,3 +1588,223 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - `services.DbDictionary(scope)` over `lib_read.word_meaning_passages`, with a test that holds it to the `Dictionary` protocol. `build_services` leaves it off.
     - A live check with no model call: all 36 words of c25-words find 1 to 5 passages on mini.
     - D adds `--word-lookup off|on` to its wiring and runs the three runs.
+  - **Read by C at 21:02 IST: point 1 FAILS, so the lookup stays off** (by the line's own rule). Both runs on 7661aab, mini, judged by judge/v1. `c25-words-off-20261204` ($0.0151 a question) and `c25-words-on-20261204` ($0.0160).
+    1. **The meaning is read in 33 of 36 both off and on** (line: on at least off + 6). With the mantra named, search already selects a passage that holds the meaning. The lookup put dictionary passages in all 36 pools and changed which 33: w25-019 and w25-020 on only, w25-015 and w25-021 off only.
+    2. **No answer worse: passes.** Fully right 26 off, 30 on (line: at least 25). Wrong 1 off, 0 on (line: at most 2). Declined wrongly 8 off, 4 on. Moved: 5 declines and 1 wrong became fully right, 1 fully right became a decline (w25-014) and 1 partly right (w25-032).
+    3. **regression40 with it on (`c25-reg40-on-20261204`, read by C at 21:09 IST): passes.** Fully right 28 (line: at least 20; baseline 22), wrong 2 (line: at most 7; baseline 5). Partly right 2 (5), declined wrongly 8 (8). Routes: 39 `word_meaning`, 1 `specific`.
+       - The lookup added passages in 14 of the 40. Of those, 4 got better: q1082 and q4000 from a decline to fully right, q2071 and q4065 from partly to fully right. Two did not: q4014 fully right to partly right, and q4047 wrong to a decline. Eight are unchanged.
+       - D's caution: the baseline ran before da2e337, so these 40 carry C4.2's fix as well as the lookup and cannot separate the two.
+       - The verdict stands, as point 1 decides it. C2.5's three runs cost $2.23 with their judges.
+    - The labels move the right way, +4 fully right and −4 declines. But point 1, the measure the line was built on, shows no more meaning read. With 36 questions that is within what a second run moves, so the line is not read again (rule 19). The counts go to the lead.
+  - **D's note on landing 65, fixed:** a dictionary lookup that fails, such as when the database is down, no longer fails the answer. It logs `word_lookup_failed`, and search's pool goes on as it was. Test.
+- 4 Dec 21:04 IST, **C2.5: the word asked with no mantra named** (Brain's view, agreed: it is the question users type most, and c25-words tested the case where search needs no help). It is inside C2.5 and the open phase budget.
+  - **The set, made by code at no cost:** `../vedic-local/evalsets/c25-nomantra/questions.jsonl`, 36 `HumanQuestion` rows, loaded by D's `load_set`.
+    - The same draw rules as c25-words, with another seed: 4 per profile, 9 profiles. No key of c25-words is used, and each key is used once.
+    - "What does the word "W" mean?" in English, and the same in Hindi, 18 each. No mantra is named.
+    - The mini mantras whose dictionary holds the word: 1 for 20 words, 2 to 5 for 10, 6 to 20 for 6.
+    - Any mantra whose dictionary holds the word answers, so the set names no mantra and no work. C counts from the traces with A's read.
+  - **What it can measure.** With no mantra named, the lookup as built reads only the mantras of search's own pool. It can bring a meaning passage of those mantras forward, but it cannot find a mantra search missed. Finding needs a read by the word alone, which A does not have. So a first run decides which of the two is worth measuring, by a rule written now.
+  - **The line, written before any run** (C counts with `nomantra_count.py` in C's scratch: A's `word_meaning_passages` over the pool's and the selection's mantras):
+    - **Stage 1:** D runs c25-nomantra on mini with the lookup off, judged by judge/v1.
+      - P = questions whose pool holds a passage with the word's meaning, on any mantra.
+      - R = questions where such a passage is selected.
+      - G = P − R, the questions where bringing the passage forward could help.
+    - **If G ≥ 6, stage 2:** the same set with the lookup on, judged. It passes if all three hold, and C then turns the lookup on:
+      1. R on ≥ R off + 6;
+      2. `fully_right` on ≥ off − 1;
+      3. `wrong` on ≤ off + 1.
+      - If any fails, it stays off and the counts go to the lead.
+    - **If G < 6, no run with the lookup as built:** it cannot reach point 1.
+      - If 36 − P ≥ 10, search misses the meaning in at least 10 questions. C then asks A for a read by the word alone, with a cap, and writes that design's line before any run.
+      - If 36 − P < 10, search already finds the meaning. C2.5's word-meaning path stays as search, and C2.5 is ticked.
+    - A question routed elsewhere than `word_meaning` never reads the dictionary. Routes are counted and reported, and count in no point.
+    - Cost: about 36 answers and their marks a stage, about $0.70 each by c25-words' $0.0151 a question. D reads `vedic ops spend` first, and the run may wait for the batches' fetch or for 05:30 IST.
+  - **Stage 1, read by C at 21:11 IST** (`c25-nomantra-off-20261204`, counted from its traces before its judge):
+    - P = 36 of 36, R = 26, G = 10. Routes: `word_meaning` 36. Dictionary in pool: 0, so it was off as meant.
+    - The gap: w25n-002, 011, 012, 019, 020, 022, 023, 024, 027, 030.
+    - So search finds the meaning's passage for every question, and in 10 the selector does not keep it. G is at least 6, so by the line, **stage 2 runs**: NEED sent to D. Its point 1 needs R on ≥ 32. Points 2 and 3 are read against stage 1's marks when its judge is fetched.
+    - Stage 1's marks (D, judge $0.19): fully right 26, partly right 3, wrong 2, declined wrongly 5.
+      - The 10 in the gap: fully right 6, partly right 1, wrong 1 (w25n-022), declined wrongly 2 (w25n-019, 027).
+      - The 26 selected: fully right 20, partly right 2, wrong 1, declined wrongly 3.
+      - So a meaning passage the selector leaves out costs at most 3 answers here. Six of the 10 are fully right without it.
+  - **Stage 2, read by C at 21:17 IST** (`c25-nomantra-on-20261204`, D's run with `--word-lookup on`, $0.01464 a question, 0 errors). From its traces:
+    - P = 36, **R = 30, against the line's 32: point 1 FAILS.** Routes: `word_meaning` 36. Dictionary in pool: 36.
+    - Now selected: w25n-011, 019, 020, 022, 024, 027. Newly left out: w25n-028, 034. Still left out: w25n-002, 012, 023, 030.
+    - **Verdict, by the line: the lookup stays off** (`Services.dictionary` None, as it is). The counts go to the lead (HEADS-UP to Brain).
+    - Points 2 and 3 cannot change the verdict. They are read as data when D fetches the judge.
+    - **Stage 2's judge** (D, $0.19): fully right 24 (stage 1: 26; line at least 25, **fails**), wrong 3 (2; line at most 3, passes), partly right 2, declined wrongly 7.
+    - The no-mantra pair cost $1.47, so C2.5's measuring came to $3.70 in all.
+  - **C2.5 is ticked.** Word meaning stays on search. The lookup's code stays in place, off, with its tests. See "Decided without the lead (Phase 4)".
+- 4 Dec 21:25 IST, **C4.2, the next stage in rank: the support check.** It has 25 of the baseline's 143 misses, after the writer's 40, whose main fault is fixed.
+  - **What the 25 are** (`baseline-20261204-mini`, misses.json; local, free; IDs and counts only):
+    - 23 partly right and 2 declined wrongly. 55 sentences were dropped by the support check, beside 19 by attribution and 26 by source.
+    - `misses.stage_of` calls an answer "support check" when it is not fully right, the writer was faithful, and the check dropped at least one sentence. So 25 is the most the check can account for, not a count it caused.
+    - The run files keep only shown sentences, so the dropped ones cannot be read from them. Logs keep no library text by rule.
+  - **The check itself, by D2.10's reading** (`check-v0`, report 20261204-132344: 946 points from the 80 Hindi questions, run with no support check):
+    - It passed 0.8774 of the true points (mark 0.90), with 56 `partly` and 2 `not_supported`. It caught 0.9915 of the broken ones.
+    - `check-meaning-v0` (42 invented points): it caught all 30 changes of meaning and passed all 12 paraphrases. Twelve of those catches are `partly` (qualifier and scope). So `partly` must stay a drop. The fix is in what counts as a claim.
+  - **C read the 58 true points it did not pass, locally.** This is C's own reading; people have not confirmed the points (#61).
+    - **A. Framing only, 19:** words about where or how the commentary says it, with content that matches the cited text. Examples: "this commentary also gives another meaning", "they add a condition", "on another mantra the same commentary says".
+      - q1000.3, q1002.4, q1004.2, q1015.3, q1019.1, q1028.4, q1030.2, q1035.6, q1036.5, q1040.2, q1042.3, q1051.8, q1060.2, q1060.5, q1063.1, q1067.3, q1070.3, q1078.3, q1079.4.
+    - **B. The referent named from context, 18:** the cited span says "you" or "he", and the sentence names the deity, God, the king, the worshipper or the thing. These can be right, but the span alone cannot show it.
+      - q1002.2, q1006.2, q1010.2, q1018.9, q1020.3, q1021.6, q1027.8, q1034.4, q1035.2, q1038.3, q1044.7, q1047.2, q1051.6, q1061.7, q1071.2, q1073.2, q1078.12, q1079.2.
+    - **C. Content beyond the cited span, 10. The check is right.**
+      - q1011.1, q1013.1, q1022.3, q1036.1, q1036.4, q1040.3, q1043.3, q1053.1, q1060.3, q1061.8.
+    - **D. A claim about another source, 7. The check is right:** both commentaries agree, a second translator, a different reading, or only this is found.
+      - q1028.5, q1043.4, q1055.2, q1059.2, q1070.5, q1071.1, q1078.13.
+    - **S. Plainly supported, 4:** q1043.5, q1051.10, q1056.1, q1068.4.
+  - **The plan, two prompt versions measured before either is wired.** `support.PROMPT` stays v1 until a line passes.
+    - **v2 = v1 plus one rule:** words that only say where or how the commentary says something are not claims, but a named commentator or work must still be the title's. A claim about another source, or about what a text lacks, stays a claim. This aims at A and S.
+    - **v3 = v2 plus the cited passage's whole text, used only to tell who or what the cited text speaks of.** Everything else must be in the cited text. This aims at B as well.
+    - Code (C's): `check_support(..., prompt=, passages=)`, with the passage's text sent only for a version that reads it, and `Services.support_prompt` (default `support.PROMPT`), as `understand_prompt` has. Tests.
+    - D adds `--support-prompt` to `vedic eval check` (v3 needs the cited passages' text, loaded by ID) and to `vedic eval run`.
+  - **Stage A's line, written before any run.** Each version runs `check-v0` and `check-meaning-v0`, about $0.50 each at the ceiling.
+    1. `check-v0`: true points passed at least 0.90.
+    2. `check-v0`: broken points caught at least 0.99.
+    3. `check-meaning-v0`: all 30 changes caught and all 12 paraphrases passed, as v1 does.
+    4. Of C's 17 rightly-dropped points (C and D above), at most 3 pass.
+    - A version that passes all four goes to stage B. Stage B is an answer run, and its line is written before it runs. If both pass, both go.
+    - If neither passes, v1 stays, the counts go to the lead, and C4.2 goes to the next stage, the code checks (12).
+    - When people confirm the points (#61), the confirmed sheet is read the same way and decides over C's reading.
+  - **Stage A read (D's runs, about $0.13; reports 20261204-161003 and -161006 for check-v0, -160601 and -160617 for meaning; `--support-prompt` is D's f37d7c3). Neither version passes, so v1 stays and nothing is wired.**
+
+    | Point | v1 | v2 | v3 |
+    |---|---|---|---|
+    | 1. true passed, at least 0.90 | 0.8774 | 0.8710 fail | 0.8964 fail |
+    | 2. broken caught, at least 0.99 | 0.9915 | 0.9937 | 0.9894 fail |
+    | 3. meaning, 30 of 30 and 12 of 12 | 30, 12 | 30, 12 | 29, 12 fail |
+    | 4. of C's 17, at most 3 pass | 0 | 0 | 2 |
+
+    - C's 58, passed now, by group:
+      - v2: A 6 of 19, B 5 of 18, C 0, D 0, S 1 of 4.
+      - v3: A 12 of 19, B 11 of 18, C 1, D 1, S 3 of 4.
+    - **But each version also fails true points that v1 passed: v2 15, v3 19.**
+    - **The second v1 run** (D, $0.044, report 20261204-161557) measures the check's own variation. True passed 0.8753 (first run 0.8774), broken caught 0.9915 (the same).
+      - Only 4 verdicts of 946 changed: 3 true points (q1072.9 and q1075.7 to partly, q1021.6 to supported) and 1 broken point (partly against not_supported).
+      - None of v2's 15 or v3's 19 new fails fails in the repeat.
+      - **So the noise is about 3 in 473, and the new fails are the prompts' own doing, not chance.** check-v0 can tell a prompt change of a few points. The verdict stands.
+      - C read v2's 15 locally. All 15 went from supported to partly. Each sentence reports its cited text faithfully but frames it: "the same commentary says further on", "he gives a different reason", "they give its essence as", "the commentary on the king says". v2's added list of claims (another commentator, two sources that differ) seems to make the check judge such framing words as claims, the opposite of v2's aim. A later support version would need to keep that list out, or test it alone.
+    - The support check's misses go to the lead with these counts. C4.2 goes on to the next stage, the code checks.
+  - **Of the 25, 11 are on the deep path.** There the drops come from the deep path's own check (Opus, `check_deep`), not this Haiku check. So v2 and v3 can reach only the 14 normal-path answers. Applying the same rule to `check_deep` would be a separate step with its own line, and only after this one.
+  - **Built, not wired.**
+    - `prompts/support_check/v2.md` and `v3.md`. v1 is unchanged and stays in use.
+    - `support.check_support(..., prompt=, passages=)` sends the passages' text only to a version in `READS_PASSAGE` ({3}). Each cited passage goes once, in citation order, escaped, before the cited text.
+    - `Services.support_prompt` defaults to `support.PROMPT` (v1). `_support` passes it, with the cited passages' text from what the writer read.
+    - The deep path's Haiku fallback keeps v1.
+    - Tests:
+      - v1 and v2 never get the passage;
+      - v3 gets each cited passage once, before the cited text;
+      - the passage's text is escaped;
+      - only v3's file speaks of `<passage>`;
+      - the service's default is v1;
+      - the answer path sends its prompt and only the cited passages.
+    - Two old fakes in `test_pipeline.py` now take keywords.
+  - **To read what the checks drop.**
+    - The run files keep only shown sentences. Across the baseline, the checks dropped 507 sentences for `source` (no citation, or a passage outside the selection), 319 for support and 269 for attribution, against 2,019 shown. So the code checks' 12 cannot be read from files either.
+    - `Services.on_drop` (None in the service) is called on the normal path with each dropped sentence and the check's name.
+    - `vedic answer ask ... --show-dropped` prints them after the answer, to the terminal only. `--support-prompt N` sends a measured version for that one question.
+    - Tests. One question costs about two cents and needs no approval (rule 4). Nothing goes to a log or a file.
+- 4 Dec 21:39 IST, **C4.2: what the `source` drops are, read live.** Four baseline questions with source drops were asked again through `vedic answer --show-dropped`: q2088 twice, q4058 and q2082. About 6 cents. What was read stays on the terminal; here are counts only.
+  - **Every `source` drop had no citation at all.** None cited a passage outside what the writer read.
+  - **The main pattern is a cascade.** The writer opens a new commentator with an uncited sentence of its own, such as "X's commentary reads it differently." That sentence is dropped for `source`. The cited sentences that follow begin "He …", and the attribution check rightly drops them: shown after the previous commentator's sentence, "He" would name the wrong person.
+    - So a whole commentator's view is lost. q2088 lost all 7 of 7 sentences and declined on its first asking, then showed 2 of 7 on its second; q2082 showed 2 of 7.
+    - The other uncited sentences are remarks ("so I give each view separately") and statements of what the documents lack ("He does not list them"). They lose nothing, but they count toward "more than half dropped", which makes an answer partial: q4058 showed 2 of 8.
+  - **The writer prompt in use (v2) asks for every sentence to be cited, and also says "Where the commentators differ, say so."** The model says so in a sentence of its own, with no citation. v3's naming rule was measured on 30 Nov (`name_and_check`) and scored worse than v2 with the code check (D-65).
+  - **Next:** a writer v6 = v2 with these rules changed:
+    - name the commentator inside the first cited sentence about him;
+    - never write a sentence that only names a commentator or only says that they differ;
+    - write nothing about what the documents lack, beyond `PARTLY_IN_PASSAGES`.
+    - It is tried on single questions first, then put to a paired judged run with its line written before it.
+  - **v6 tried on the same three questions** (`--write-prompt 6`, about 4 cents; single draws, not a measure):
+    - q4058: 3 of 4 shown, answered (v2: 2 of 8, partial).
+    - q2082: no lead-in and no cascade. 2 of 4 shown; 2 dropped by support, one of them a "likewise" comparison.
+    - q2088: it still opened with an uncited sentence and declined.
+  - **The paired run's line, written before any run.**
+    - **Set:** `../vedic-local/evalsets/c42-writer80/questions.jsonl`, made by code (scratch `c42c/make_writer80.py`). It holds the first 20 questions, in qid order, of each group (en, hi, hi_roman, sa_quote) that the baseline answered on the normal path, as regression360's own rows, so the judge reads their gold as before.
+      - In the baseline these 80 had 105 `source` drops in 50 answers. Labels: fully right 53, partly 8, wrong 7, declined wrongly 12.
+    - **Arms:** A = writer v2 (today's default), B = v6 (`--write-prompt 6`). Same code, mini, both judged by judge/v1. A question that goes deep or to a list in either arm is left out of both, and counted.
+    - **The line:**
+      1. `source` drops in B are at most half of A's.
+      2. `fully_right` in B is at least A's.
+      3. `wrong` in B is at most A's + 2.
+      4. `partly_right` + `declined_wrong` in B is at most A's.
+    - **If all four pass:** `writer.PROMPT` becomes v6 for the default settings. v3 to v5 stay for their settings, and the deep writer is untouched.
+    - **If any fails:** v2 stays, and the counts go to the lead.
+    - Read with scratch `c42c/drops_by_group.py <run>` and the marks.
+    - Both arms run on one code, with da2e337 in. Beside the totals, each group is reported on its own, Hindi first (Brain's note, before any run). This adds a report, not a point.
+    - v6 changes nothing in how a prayer or a wish is told. #45 kind 2's one line, if the lead asks for that run, is added to whichever writer is the default then.
+- 4 Dec 22:26 IST, **C4.2: writer v6's paired run, read. It passes all four points.** D ran both arms on mini, 80 of 80 each, 0 errors, one code (4a4524d; only C's track file changed before 2a0641e). A = `c42-writer80-v2-20261204`, B = `c42-writer80-v6-20261204`. The pair cost about $2.49 in runs, plus the two judges.
+  - No question went deep or to a list in either arm, so none is left out.
+  - **The line:**
+    1. `source` drops 101 → 32, at most half (50.5): **pass**. Answers with a source drop: 49 → 17.
+    2. `fully_right` 47 → 50: **pass**.
+    3. `wrong` 6 → 6, at most 8: **pass**.
+    4. `partly_right` + `declined_wrong` 27 → 24 (10 + 17 → 11 + 13): **pass**.
+  - Beside the line: attribution drops 83 → 41, support drops 56 → 43; sentences shown 305 → 325; declines 17 → 13; partial answers 32 → 24. Cost a question about the same ($0.016 against $0.015).
+  - **Each group, Hindi first (a report, not a point):**
+    - **hi:** fully right 12 → 10, partly 4 → 5, wrong 0 → 2, declined wrongly 4 → 3. Source drops 17 → 2.
+      - The 2 new wrongs are one sentence each, in answers whose other sentences the judge found correct. q1011: one sentence misreads a simile. q1026: v6 kept more views (9 sentences shown against 4), and one names a work its cited passage does not carry.
+      - Neither is the cascade, and neither comes from v6's new rules. With 20 questions, a move of 2 is small, but it goes to the lead.
+      - q1008: partly right → declined. All 5 of its sentences came without a citation: in D's run the language check dropped them, and in one more asking (about 2 cents) the source check did. v2 lost 3 of its sentences on this question too.
+    - **hi_roman:** fully right 11 → 15, wrong 5 → 1, partly 2 → 2, declined wrongly 2 → 2.
+    - **en:** fully right 11 → 12, wrong 1 → 2, partly 1 → 1, declined wrongly 7 → 5.
+    - **sa_quote:** fully right 13 → 13, wrong 0 → 1, partly 3 → 3, declined wrongly 4 → 3.
+  - **Declines where the writer itself said the documents do not answer, with nothing dropped:** 14 in A and 12 in B, with 10 in both.
+    - v6 answers 4 of A's, at least in part: q1012, q2009, q3021, q4018.
+    - It newly declines 2: q3011 and q4015.
+  - **So `writer.PROMPT` becomes v6 for the default settings,** as the line says. v3 to v5 and the deep writer stay as they are.
+  - **The switch waits on D's gate.** With v6 as the default, `uv run poe check` fails `tests/unit/evals/test_gate.py`: 14 `RecordingMissing`. `gate.services()` sets no writer prompt and follows the default, and its recordings were made with v2.
+    - D was asked to pin the gate's writer prompt: v2 as recorded, or re-recorded with v6.
+    - C took the switch back out of the folder until then, so no run of D's uses unsaved code. It is saved as soon as the pin is.
+    - **The order, agreed by D and Brain:**
+      1. D pins `write_prompt=("write_normal", 6)` in `gate.services()`, records the gate again with v6 (at most about $1), reads every changed outcome, and saves.
+      2. C saves the switch.
+      3. D takes the pin out straight after, so the gate follows `writer.PROMPT` again.
+      - Every commit stays green, and the gate never tests v2 after the switch. Brain checks that the pin is out before landing 66 opens.
+- 4 Dec 22:40 IST, **C4.2: v6's Hindi confirmation line, written before any run that holds it** (Brain's ask: 20 Hindi questions cannot tell whether 0 to 2 wrong is noise, and Hindi readers come first).
+  - **Run:** the next judged run on mini that holds all 90 Hindi questions of regression360 (q1000 to q1089) with v6 as the default writer and da2e337's check in.
+    - It is either the lead's new full baseline (above $20, so it needs a person), or, with no answer by morning, the 90 Hindi questions alone (about $7 with the judge, inside the budget).
+    - All 90 count, deep and list answers too, as in the baseline. judge/v1.
+  - **Against:** the baseline's Hindi marks as replayed with da2e337's check (`../vedic-local/reports/d/replays/c42-baseline-20261204/replay.json`, the `hi` counts): fully right 65, partly right 11, wrong 3, declined wrongly 10, no label 1. Both ends of the replay give the same counts. Before the fix, the Hindi baseline was 62 fully right and 6 wrong.
+  - **The line:**
+    1. `wrong` on the 90: at most 6. That is the replay + 3, and no worse than the Hindi baseline before the fix.
+    2. `fully_right` on the 90: at least 62. That is the replay − 3, and no lower than the Hindi baseline before the fix.
+    - Brain proposed at most 8 wrong, the bar of the check fix's line. Against a replay of 3, that bar would let v6 add 5 wrong Hindi answers and still pass, so this line is tighter. It is set before any run, and it stays as written (rule 19).
+  - **If both pass:** v6 stays.
+  - **If either fails:** v6 comes out, `writer.PROMPT` goes back to v2, the gate is recorded again, and the counts go to the lead.
+  - Beside the line, as a report: `partly_right`, `declined_wrong`, the source drops, and every Hindi answer whose label moves against the replay, by qid.
+- 4 Dec 22:50 IST, **C4.2: why the attribution check let q1026 through (Brain's ask), and what else it misses in the writer pair.** Read locally, free. Scratch `c42c/named_wrong.py <run> --show` picks the wrong and partly right marks whose judge reason gives a view to the wrong source.
+  - **4 of the 6 wrong answers in each arm are a view given to the wrong source.** v2: q2010, q3022, q3023, q3024. v6: q1026, q2007, q2010, q4009.
+  - **Three gaps in the check:**
+    1. **A work named that the sentence does not cite.** The check (`points_elsewhere`) reads only pointing words. A sentence that names a source is never compared with what it cites, as D-54 does for mantras.
+       - q1026 (v6) and q3023 (v2) both add the same author's English work ("Holy Rigveda") beside the Hindi work they cite.
+       - A check for this needs each work's names, in Devanagari and Roman, as the writer writes them. The `works` table has only a Roman title, and `author` is empty, so the names table would be A's.
+    2. **Pointing words the list does not know:**
+       - "its" opening a sentence: q2010, in both arms. It was left out on 4 Dec because no data showed it; now there is data.
+       - "the same author" in the middle of an opening phrase: q2007.
+       - "aage kaha gaya hai" (said further on) and "woh": q3022 and q3024, both in v2.
+    3. **A change of source with no name:** q4009 (v6).
+       - Sentence 2 cites another commentator's passage and names nobody. Sentence 3's "He adds" then matches sentence 2's work, so the check passes it, but a reader takes "He" for sentence 1's commentator.
+       - Catching it means asking that a sentence whose cited work differs from the one before names a source. That is v3's rule, which no code checks.
+  - **Next, after the switch is saved:** gap 2 is a list fix like da2e337's, read by a replay with its line written first. Gaps 1 and 3 need a design: 1 with A's names, and 3 measured first by a replay, for how many correct sentences it would drop.
+- 4 Dec 23:10 IST, **C4.2 gap 2: the words measured, free.** Scratch `c42d/replay2.py` replays today's check, and today's check plus each candidate group, over the shown sentences of the 8 judged runs of 4 Dec (744 answers):
+  - baseline-20261204-mini;
+  - the five c25 runs;
+  - both c42-writer80 arms.
+
+  | Words, at the start of a sentence | Answers touched beyond today's check |
+  |---|---|
+  | "its" (needs the same work, as "it") | 2, both wrong: q2010 in each arm |
+  | "aage", "aagey", "आगे" (further on: the same work) | 2, both wrong: q1037 (baseline), q3022 (v2) |
+  | "the same author" and its Hindi forms, a little later | 0 (q2007's is the first shown sentence, which the replay cannot check) |
+  | "woh", "wo" | 0 (q3024's is not at the start) |
+  | "vah", "wah" | 1 partly right, no wrong: stays out, as on 4 Dec |
+
+  - So "its" and "aage" would touch 4 answers, all wrong, and no fully or partly right answer. No answer is emptied: each drops one sentence, after sentences that stay.
+  - **"aage" needs only the same work, not the same mantra.** As a work pointer it touches the same 2 answers. As a place pointer it would also drop "in the next mantra …" when it rightly cites the next mantra of the same work.
+  - **Their line, written before any judging:** "its", "aage", "aagey" and "आगे" go into the check only if D's `replay-checks`, judging just the touched answers with judge/v1, finds both:
+    1. at least 2 of the 4 no longer `wrong`;
+    2. none of the 4 `declined_wrong` or emptied.
+    - If either fails, the words stay out and the counts go to the lead.
+    - About 4 judged answers, a few cents.
+    - "the same author" and "woh" wait for data that the check can read.

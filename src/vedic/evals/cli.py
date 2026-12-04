@@ -39,7 +39,7 @@ import hashlib
 import json
 import math
 import sys
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Annotated, Any, NoReturn
 
@@ -607,6 +607,14 @@ def run(
     word_lookup: Annotated[
         bool, typer.Option(help="Session C's word-meaning lookup (C2.5) on for this run.")
     ] = False,
+    write_prompt: Annotated[
+        int,
+        typer.Option(
+            min=0,
+            help="Another prompts/write_normal/vN.md for every normal answer of this run "
+            "(C4.2). 0: as C's settings choose it.",
+        ),
+    ] = 0,
 ) -> None:
     """Run a question set through the pipeline: a trace per question and the measures."""
     limits = _role_limits(role_limit or [])
@@ -614,6 +622,14 @@ def run(
         refuse("the invented pipeline has no dictionary")
     if word_lookup and history:
         refuse("a run with --word-lookup is a measure of a setting: never in history.csv")
+    if write_prompt and invented:
+        refuse("the invented pipeline has no writer prompt")
+    if write_prompt and history:
+        refuse("a run with --write-prompt is a measure of a prompt: never in history.csv")
+    if write_prompt and not (PROMPTS_DIR / "write_normal" / f"v{write_prompt}.md").is_file():
+        refuse(
+            f"--write-prompt {write_prompt}: there is no prompts/write_normal/v{write_prompt}.md"
+        )
     if deep_reading and deep_reading not in wiring_deep_readings():
         refuse(f"--deep-reading must be one of {', '.join(wiring_deep_readings())}")
     if unchecked and unchecked not in wiring_unchecked():
@@ -733,6 +749,8 @@ def run(
         refuse("the run began with another --unchecked or --deadline-s; resume it the same")
     if earlier is not None and earlier.word_lookup != word_lookup:
         refuse("the run began with another --word-lookup; resume it with the same")
+    if earlier is not None and (earlier.write_prompt or 0) != write_prompt:
+        refuse("the run began with another --write-prompt; resume it with the same one")
     todo = [q for q in questions if q.qid not in {t.qid for t in done}]
     mode = recording.current_mode()
     cannot_spend = invented or mode == "replay"
@@ -784,6 +802,8 @@ def run(
             as_api["deadline_s"] = deadline_s
         if word_lookup:
             as_api["word_lookup"] = True
+        if write_prompt:
+            as_api["write_prompt"] = write_prompt
         try:
             answer = runner.live_answer(
                 pipeline,
@@ -863,6 +883,7 @@ def run(
             unchecked_sentence=unchecked or None,
             deadline_s=deadline_s or None,
             word_lookup=word_lookup,
+            write_prompt=write_prompt or None,
         )
 
     def resumed(
@@ -1703,6 +1724,26 @@ async def _support_verdict(sentence: Sentence, titles: Mapping[str, str]) -> Sup
 
     checked = await check_support(sentence, titles, time_limit_s=check.CHECK_TIME_S)
     return checked.sentence.checks.support
+
+
+def _support_checker(
+    prompt: tuple[str, int], passages: Mapping[str, str]
+) -> Callable[[Sentence, Mapping[str, str]], Awaitable[Support]]:
+    """Session C's support check with another prompt version (C4.2): `passages` (passage ID
+    to its whole text) reach only a version that reads them, and only the cited ones."""
+    from vedic.answer.support import check_support
+
+    async def verdict(sentence: Sentence, titles: Mapping[str, str]) -> Support:
+        checked = await check_support(
+            sentence,
+            titles,
+            time_limit_s=check.CHECK_TIME_S,
+            prompt=prompt,
+            passages=passages or None,
+        )
+        return checked.sentence.checks.support
+
+    return verdict
 
 
 GATE_USD_PER_QUESTION = 0.03  # a recorded question: understand, select, write, support checks
@@ -2550,12 +2591,26 @@ def check_run(
             "material detail changed at a time, against faithful paraphrases.",
         ),
     ] = False,
+    support_prompt: Annotated[
+        int,
+        typer.Option(
+            min=0,
+            help="Session C's support_check prompt version for this measure (C4.2). 0: C's.",
+        ),
+    ] = 0,
 ) -> None:
     """Run session C's support check on every check-v0 point: how often the true points pass
     and the broken ones are caught. One Haiku call per point. With --meaning, on the invented
-    set that tests meaning: unsupported claims missed and faithful claims wrongly dropped."""
+    set that tests meaning: unsupported claims missed and faithful claims wrongly dropped.
+    With --support-prompt, another version of C's prompt; one that reads the cited passages
+    whole gets them from the library by ID (an invented passage is not there: none is sent)."""
+    from vedic.answer import support
+
     if meaning and confirmed is not None:
         refuse("--meaning reads an invented set, which needs no people's marks: leave --sheet out")
+    prompt = (support.PROMPT[0], support_prompt) if support_prompt else support.PROMPT
+    if not (PROMPTS_DIR / prompt[0] / f"v{prompt[1]}.md").is_file():
+        refuse(f"there is no prompt {prompt[0]}/v{prompt[1]}")
     if meaning:
         points = check.meaning_points(check.load_meaning())
     else:
@@ -2568,27 +2623,48 @@ def check_run(
             confirmed_by = judging.marked_by(confirmed)  # people, or the second model (D-70)
         except ValueError as error:
             refuse(str(error))
+    passages: dict[str, str] = {}
+    if prompt[1] in support.READS_PASSAGE:
+        from vedic.db.lib_read import passages_by_ids
+
+        ids = sorted({c.passage_id for p in points for c in p.sentence.citations})
+        passages = {pid: row.text for pid, row in passages_by_ids(ids).items()} if ids else {}
     mode = recording.current_mode()
     cannot_spend = mode == "replay" or not points
-    usd = 0.0 if cannot_spend else cents_up(len(points) * check.USD_PER_POINT)
-    tokens = 0 if cannot_spend else len(points) * check.TOKENS_PER_POINT
-    _estimate(len(points), tokens, usd, f"session C's support check, mode {mode}", "points")
+    # A version that reads the passages sends them on top of each point: one token a character.
+    extra = sum(
+        len(passages[pid])
+        for p in points
+        for pid in dict.fromkeys(c.passage_id for c in p.sentence.citations)
+        if pid in passages
+    )
+    tokens = 0 if cannot_spend else len(points) * check.TOKENS_PER_POINT + extra
+    usd = 0.0 if cannot_spend else cents_up(tokens * check.USD_PER_POINT / check.TOKENS_PER_POINT)
+    label = f"{prompt[0]}/v{prompt[1]}"
+    how = f"session C's support check, {label}, mode {mode}"
+    if passages:
+        how += f", with {len(passages)} cited passages whole"
+    _estimate(len(points), tokens, usd, how, "points")
     approve(usd, max_usd, cannot_spend=cannot_spend)
     set_name = check.MEANING_SET if meaning else check.SET_NAME
+    checker = _support_verdict if not support_prompt else _support_checker(prompt, passages)
     with ledger.tagged(f"check-{set_name}"):  # the support check's calls, by the set they read
-        results = asyncio.run(check.check_points(points, _support_verdict))
+        results = asyncio.run(check.check_points(points, checker))
     body: dict[str, Any] = {
         "set": set_name,
         "git": versions()["git"],
+        "support_prompt": label,
+        "passages_sent": len(passages),
         "mode": mode,
         "confirmed_only": confirmed is not None,
         "confirmed_by": confirmed_by,  # "second_model" is GPT's, never people's (D-70)
         **check.report(results),
         "results": [r.model_dump() for r in results],
     }
-    path = runner.runs_dir().parent / "check" / f"{runner.new_run_id(set_name)}.json"
+    name = runner.new_run_id(set_name) + (f"-v{prompt[1]}" if support_prompt else "")
+    path = runner.runs_dir().parent / "check" / f"{name}.json"
     exact.write_report(body, path)
-    typer.echo(f"{set_name}, {len(results)} points. Report: {path}")
+    typer.echo(f"{set_name}, {len(results)} points, {label}. Report: {path}")
     for name in ("true_passed", "broken_caught"):
         value = body[name]
         typer.echo(

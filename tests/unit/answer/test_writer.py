@@ -245,7 +245,7 @@ ROOT = Path(__file__).resolve().parents[3]
 
 @pytest.mark.parametrize(
     ("naming", "strict", "version"),
-    [(False, False, 2), (True, False, 3), (False, True, 4), (True, True, 5)],
+    [(False, False, 6), (True, False, 3), (False, True, 4), (True, True, 5)],
 )
 def test_the_writer_prompt_follows_the_two_settings(
     naming: bool, strict: bool, version: int

@@ -4,6 +4,10 @@ decides what is shown: `partly` and `not_supported` are dropped (`checks.passes`
 
 The check has a time limit. A sentence whose check does not finish in time, or fails, keeps
 `not_checked`: it has passed the source and exact-quote checks, and is shown.
+
+C4.2 (C's log, 4 Dec): versions 2 and 3 of the prompt are measured before either is wired.
+Version 3 also reads the whole passage each cited piece comes from, only to tell who or what
+the cited text speaks of. `PROMPT` stays version 1 until a line passes.
 """
 
 from __future__ import annotations
@@ -23,6 +27,7 @@ log = structlog.get_logger("vedic.answer")
 
 ROLE = "support_check"
 PROMPT = ("support_check", 1)
+READS_PASSAGE = frozenset({3})  # versions sent the cited passages' whole text
 TIME_LIMIT_S = 4.0  # after this the sentence is shown as not checked
 
 _VERDICTS = {
@@ -39,15 +44,32 @@ class SupportOut(BaseModel):
     verdict: Literal["supported", "partly", "not_supported"]
 
 
-def user_message(sentence: Sentence, titles: Mapping[str, str]) -> str:
-    """The cited pieces with their titles, then the sentence. All text is escaped, so no
-    piece can open or close a tag."""
+def _title(titles: Mapping[str, str], passage_id: str) -> str:
+    return escape(titles.get(passage_id, ""), {chr(34): "&quot;"})
+
+
+def user_message(
+    sentence: Sentence,
+    titles: Mapping[str, str],
+    passages: Mapping[str, str] | None = None,
+) -> str:
+    """The cited pieces with their titles, then the sentence. With `passages` (passage ID to
+    its whole text), each cited passage comes first, once, in citation order. All text is
+    escaped, so no piece can open or close a tag."""
     pieces = "\n".join(
-        f'<piece title="{escape(titles.get(c.passage_id, ""), {chr(34): "&quot;"})}">'
-        f"{escape(c.cited_text)}</piece>"
+        f'<piece title="{_title(titles, c.passage_id)}">{escape(c.cited_text)}</piece>'
         for c in sentence.citations
     )
-    return f"<cited_text>\n{pieces}\n</cited_text>\n<sentence>{escape(sentence.text)}</sentence>"
+    message = f"<cited_text>\n{pieces}\n</cited_text>\n<sentence>{escape(sentence.text)}</sentence>"
+    cited = dict.fromkeys(
+        c.passage_id for c in sentence.citations if c.passage_id in (passages or {})
+    )
+    if not passages or not cited:
+        return message
+    whole = "\n".join(
+        f'<passage title="{_title(titles, pid)}">{escape(passages[pid])}</passage>' for pid in cited
+    )
+    return f"{whole}\n{message}"
 
 
 class Supported(BaseModel):
@@ -61,15 +83,21 @@ class Supported(BaseModel):
 
 
 async def check_support(
-    sentence: Sentence, titles: Mapping[str, str], *, time_limit_s: float = TIME_LIMIT_S
+    sentence: Sentence,
+    titles: Mapping[str, str],
+    *,
+    time_limit_s: float = TIME_LIMIT_S,
+    prompt: tuple[str, int] = PROMPT,
+    passages: Mapping[str, str] | None = None,
 ) -> Supported:
-    """Ask the model, within the time limit, and set the sentence's support check."""
+    """Ask the model, within the time limit, and set the sentence's support check.
+    `passages` (passage ID to whole text) is sent only to a version in `READS_PASSAGE`."""
     if not sentence.citations:
         return Supported(sentence=sentence)  # nothing to judge: has-a-source drops it
+    message = user_message(sentence, titles, passages if prompt[1] in READS_PASSAGE else None)
     try:
         structured = await asyncio.wait_for(
-            complete_structured(ROLE, PROMPT, user_message(sentence, titles), SupportOut),
-            timeout=time_limit_s,
+            complete_structured(ROLE, prompt, message, SupportOut), timeout=time_limit_s
         )
     except CallEnded as ended:  # cut off or refused: paid for, so the record counts it
         log.warning("support_not_checked", error=type(ended).__name__)
@@ -87,11 +115,16 @@ class SupportVerifier:
     """The contracts' `Verifier`: the support check of one sentence, with titles from a
     mapping of passage ID to title. Source and exact-quote checks are `checks.check_sentence`."""
 
-    def __init__(self, titles: Mapping[str, str] | None = None) -> None:
+    def __init__(
+        self, titles: Mapping[str, str] | None = None, prompt: tuple[str, int] = PROMPT
+    ) -> None:
         self.titles = dict(titles or {})
+        self.prompt = prompt
 
     async def verify(self, sentence: Sentence, passages: Mapping[str, Passage]) -> Sentence:
-        return (await check_support(sentence, self.titles)).sentence
+        texts = {pid: p.text for pid, p in passages.items()}
+        checked = await check_support(sentence, self.titles, prompt=self.prompt, passages=texts)
+        return checked.sentence
 
 
 def support_counts(sentences: Sequence[Sentence]) -> dict[str, int]:

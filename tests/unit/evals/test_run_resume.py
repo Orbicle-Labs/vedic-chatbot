@@ -654,6 +654,28 @@ def test_a_run_may_measure_the_balanced_named_mantra_pool_and_never_enters_the_h
     code, out = invoke(*run_args(set_file, "--word-lookup", "--invented"))
     assert code == 2 and "has no dictionary" in out
 
+    # And for C4.2's writer prompt: handed on only when asked, kept in run.json, never in
+    # history, and only a version that has its file.
+    version = max(int(p.stem[1:]) for p in (cli.PROMPTS_DIR / "write_normal").glob("v*.md"))
+    code, out = invoke(
+        "run", "--set", str(set_file), "--run-id", "wp", "--write-prompt", str(version),
+        "--max-usd", "0",
+    )  # fmt: skip
+    assert code == 0, out
+    assert asked[-1]["write_prompt"] == version
+    assert runner.load_info("wp", tmp_path / "runs").write_prompt == version
+    assert runner.load_info("wl", tmp_path / "runs").write_prompt is None
+    assert "write_prompt" not in asked[-2]  # a run without it hands nothing on
+    code, out = invoke(
+        "run", "--set", str(set_file), "--run-id", "wp2", "--write-prompt", str(version),
+        "--history", "--max-usd", "0",
+    )  # fmt: skip
+    assert code == 2 and "never in history.csv" in out
+    code, out = invoke(*run_args(set_file, "--write-prompt", str(version), "--invented"))
+    assert code == 2 and "has no writer prompt" in out
+    code, out = invoke(*run_args(set_file, "--write-prompt", "999"))
+    assert code == 2 and "no prompts/write_normal/v999.md" in out
+
 
 # ---------------------------------------------------------------- reading two runs
 

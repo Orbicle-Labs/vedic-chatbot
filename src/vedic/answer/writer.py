@@ -22,7 +22,11 @@ from vedic.llm import Document, Reply, Truncated, stream
 from vedic.llm.prompts import load_prompt
 
 ROLE = "write_normal"
-PROMPT = ("write_normal", 2)
+# C4.2, 4 Dec: v6 is v2 with the commentator named in the cited sentence itself, no sentence that
+# only names or announces, and nothing on what the documents lack. Its paired run on
+# c42-writer80 passed the line written before it (source drops 101 to 32, fully right 47 to 50,
+# wrong 6 to 6, partly right + declined wrong 27 to 24). Only the default settings use it.
+PROMPT = ("write_normal", 6)
 # v2 plus one rule: a sentence that changes source names it (C4.2, setting `attribution`).
 PROMPT_NAMING = ("write_normal", 3)
 # #222, the lead's harm rule of 3 Dec: for a question that asks for a way to harm someone, the
@@ -39,8 +43,9 @@ def report_only_note() -> str:
 
 
 def prompt_for(*, naming: bool, strict_gap: bool) -> tuple[str, int]:
-    """The writer's prompt for the settings: v2 as measured; v3 names a new source (C4.2,
-    `attribution`); v4 and v5 report a gap only for a part nothing covers (`gap_rule`)."""
+    """The writer's prompt for the settings: v6 as measured (C4.2, 4 Dec); v3 names a new source
+    (C4.2, `attribution`); v4 and v5 report a gap only for a part nothing covers (`gap_rule`).
+    v3 to v5 are built on v2 and stay as they were measured."""
     return {
         (False, False): PROMPT,
         (True, False): PROMPT_NAMING,

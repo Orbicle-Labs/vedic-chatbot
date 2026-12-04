@@ -335,6 +335,77 @@ def test_the_support_check_s_calls_carry_the_set_as_their_tag(
     assert seen and set(seen) == {f"check-{check.MEANING_SET}"}
 
 
+def test_another_prompt_version_is_named_and_only_a_reading_one_gets_the_cited_passages(
+    live_run: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """C4.2 (C's NEED, 4 Dec): --support-prompt picks C's prompt version. A version in
+    READS_PASSAGE gets the cited passages whole, from the library by ID; a passage the library
+    lacks (an invented one) is sent as nothing; the estimate grows by their length."""
+    from vedic.answer import support
+    from vedic.db import lib_read
+
+    app_runner.invoke(
+        cli.app, ["check-build", "--run", live_run, "--max-usd", "0"], env=GITHUB_LIKE
+    )
+    asked: list[list[str]] = []
+
+    def library(ids: list[str]) -> dict[str, lib_read.PassageRow]:
+        asked.append(sorted(ids))
+        return {
+            pid: lib_read.PassageRow(
+                passage_id=pid,
+                record_id="r",
+                mantra_id="m",
+                work_id="w",
+                lang="en",
+                sections=[],
+                text="w" * 30_000,
+            )
+            for pid in ids
+            if pid != "p4"  # not in the library
+        }
+
+    monkeypatch.setattr(lib_read, "passages_by_ids", library)
+    reading = min(support.READS_PASSAGE)
+    monkeypatch.setenv("VEDIC_LLM_MODE", "live")
+    plain = app_runner.invoke(cli.app, ["check", "--max-usd", "0"], env=GITHUB_LIKE)
+    assert plain.exit_code == 0 and not asked  # C's version reads no passage
+    assert f"{support.PROMPT[0]}/v{support.PROMPT[1]}" in plain.output
+    wide = app_runner.invoke(
+        cli.app, ["check", "--support-prompt", str(reading), "--max-usd", "0"], env=GITHUB_LIKE
+    )
+    assert wide.exit_code == 0, wide.output
+    assert asked and "p4" in asked[0] and "cited passages whole" in wide.output
+    tokens = [line for line in wide.output.splitlines() if "Tokens" in line]
+    said = int(tokens[0].rsplit(" ", 1)[-1].replace(",", ""))
+    assert said > 6 * check.TOKENS_PER_POINT  # more than the points alone
+
+    monkeypatch.setenv("VEDIC_LLM_MODE", "replay")
+    given: list[tuple[tuple[str, int], dict[str, str]]] = []
+
+    def checker(prompt: tuple[str, int], passages: Mapping[str, str]) -> object:
+        given.append((prompt, dict(passages)))
+        return fake_checker
+
+    monkeypatch.setattr(cli, "_support_checker", checker)
+    result = app_runner.invoke(
+        cli.app, ["check", "--support-prompt", str(reading), "--max-usd", "0"], env=GITHUB_LIKE
+    )
+    assert result.exit_code == 0, result.output
+    [(prompt, passages)] = given
+    assert prompt == (support.PROMPT[0], reading) and passages and "p4" not in passages
+    [path] = (tmp_path / "check").glob(f"*-v{reading}.json")
+    body = json.loads(path.read_text(encoding="utf-8"))
+    assert body["support_prompt"] == f"{support.PROMPT[0]}/v{reading}"
+    assert body["passages_sent"] == len(passages)
+    assert "www" not in path.read_text(encoding="utf-8")  # the report holds no passage text
+
+    missing = app_runner.invoke(
+        cli.app, ["check", "--support-prompt", "999", "--max-usd", "0"], env=GITHUB_LIKE
+    )
+    assert missing.exit_code == 2 and "there is no prompt" in missing.output
+
+
 def test_check_build_refuses_a_run_whose_support_check_was_on(live_run: str) -> None:
     info = runner.load_info(live_run)
     folder = runner.runs_dir() / live_run

@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import typer
 from typer.testing import CliRunner
 
 from vedic.answer import cli
@@ -124,6 +125,7 @@ def test_a_question_that_ends_in_an_error_still_writes_its_audit_row(
         ["--attribution", "maybe"],
         ["--gap-rule", "sometimes"],
         ["--selector-doubt", "perhaps"],
+        ["--support-prompt", "99"],
     ],
 )
 def test_an_unknown_setting_is_refused_before_anything_runs(
@@ -137,6 +139,48 @@ def test_an_unknown_setting_is_refused_before_anything_runs(
 def test_the_settings_change_only_what_is_named() -> None:
     assert cli.switches("off", "", "write") == {"attribution": "off", "selector_doubt": "write"}
     assert cli.switches("", "", "") == {}
+
+
+def test_a_support_prompt_version_is_taken_only_when_its_file_exists() -> None:
+    # C4.2: a version measured before wiring, for one question. 0 keeps C's.
+    assert cli.support_prompt(0) is None
+    assert cli.support_prompt(2) == ("support_check", 2)
+    assert cli.measured_prompt("write_normal", 6) == ("write_normal", 6)
+    with pytest.raises(typer.BadParameter):
+        cli.support_prompt(99)
+    with pytest.raises(typer.BadParameter):
+        cli.measured_prompt("write_normal", 99)
+
+
+def test_the_dropped_sentences_are_listed_with_their_check_and_verdict() -> None:
+    from vedic.contracts.models import Citation, SentenceChecks, Support
+
+    partly = SentenceChecks(id_ok=True, span_ok=True, support=Support.PARTLY)
+
+    def cite(pid: str) -> Citation:
+        return Citation(passage_id=pid, cited_text="x", start_block=0, end_block=1)
+
+    out = cli.dropped_lines(
+        [
+            (Sentence(text="An invented uncited line."), "source"),
+            (
+                Sentence(text="An invented added claim.", checks=partly, citations=[cite("p1")]),
+                "support",
+            ),
+            (
+                Sentence(text="An invented stray cite.", citations=[cite("p1"), cite("p7")]),
+                "source",
+            ),
+        ],
+        read_ids=("p1", "p2"),
+    )
+    assert out == [
+        "",
+        "Dropped by the checks: 3",
+        "  [source, support not_checked, no citation] An invented uncited line.",
+        "  [support, support partly, cites p1] An invented added claim.",
+        "  [source, support not_checked, cites p1, p7*] An invented stray cite.",
+    ]
 
 
 def test_each_event_is_shown_as_the_page_draws_it() -> None:

@@ -10,6 +10,11 @@ on the deep path, the references, then the decision and the cost of all the ques
 With --record it also prints the ask record, which holds the question and IDs, never library
 text.
 
+For C4.2: --show-dropped also prints, after the answer, each sentence the normal path's checks
+dropped with the check's name, to this terminal only. --support-prompt N and --write-prompt N
+send version N of the support check's or the normal writer's prompt, as a measured run does,
+for this question only.
+
 Like the API, it writes the question's audit row (rule 11), with a `cli-` request ID and the
 session `cli`, so the numbers page can leave these rows out. It does not wire the committee's
 approved answers: a question that has one is written fresh here.
@@ -35,8 +40,12 @@ from vedic.answer.pipeline import (
     SelectorDoubt,
     answer_question,
 )
+from vedic.answer.support import PROMPT as SUPPORT_PROMPT
+from vedic.contracts.models import Sentence
+from vedic.core.config import CONFIG_DIR
 
 app = typer.Typer(no_args_is_help=True)
+PROMPTS = CONFIG_DIR.parent / "prompts"
 
 SCOPES = ("mini", "full")
 REQUEST_PREFIX = "cli-"  # the audit rows of this command, apart from visitors' questions
@@ -106,6 +115,39 @@ def lines(event: Event) -> list[str]:
     return []
 
 
+def measured_prompt(name: str, version: int) -> tuple[str, int] | None:
+    """A prompt version for --support-prompt or --write-prompt, checked before anything is
+    built. 0 keeps the service's."""
+    if not version:
+        return None
+    if not (PROMPTS / name / f"v{version}.md").is_file():
+        raise typer.BadParameter(f"no prompts/{name}/v{version}.md")
+    return (name, version)
+
+
+def support_prompt(version: int) -> tuple[str, int] | None:
+    return measured_prompt(SUPPORT_PROMPT[0], version)
+
+
+def _cites(sentence: Sentence, read_ids: tuple[str, ...]) -> str:
+    """The passages a sentence cites, each marked * when the writer did not read it."""
+    if not sentence.citations:
+        return "no citation"
+    ids = dict.fromkeys(c.passage_id for c in sentence.citations)
+    return "cites " + ", ".join(pid if pid in read_ids else f"{pid}*" for pid in ids)
+
+
+def dropped_lines(dropped: list[tuple[Sentence, str]], read_ids: tuple[str, ...] = ()) -> list[str]:
+    """The sentences the normal path's checks dropped, each with the check, its support
+    verdict and what it cites (* not read by the writer), for this terminal only."""
+    out = ["", f"Dropped by the checks: {len(dropped)}"]
+    return out + [
+        f"  [{reason}, support {sentence.checks.support.value}, {_cites(sentence, read_ids)}] "
+        f"{sentence.text}"
+        for sentence, reason in dropped
+    ]
+
+
 async def _ask(
     question: str,
     *,
@@ -114,6 +156,9 @@ async def _ask(
     detailed: bool,
     changes: dict[str, str],
     show_record: bool,
+    show_dropped: bool = False,
+    prompt: tuple[str, int] | None = None,
+    writer: tuple[str, int] | None = None,
 ) -> int:
     from vedic.answer.services import build_services  # the database and Qdrant: only here
     from vedic.api.shown import ShownAnswer
@@ -122,6 +167,15 @@ async def _ask(
     from vedic.ops import audit
 
     services = dataclasses.replace(await build_services(scope), **changes)  # type: ignore[arg-type]
+    dropped: list[tuple[Sentence, str]] = []
+    if show_dropped:
+        services = dataclasses.replace(services, on_drop=lambda s, why: dropped.append((s, why)))
+    if prompt is not None:
+        services = dataclasses.replace(services, support_prompt=prompt)
+        typer.echo(f"Support check prompt: {prompt[0]} v{prompt[1]}")
+    if writer is not None:
+        services = dataclasses.replace(services, write_prompt=writer)
+        typer.echo(f"Writer prompt: {writer[0]} v{writer[1]}")
     typer.echo(f"Search arms: {', '.join(services.arms) or 'none'}")
     # A cli- request ID, so these rows are told apart from visitors' questions.
     request_id = f"{REQUEST_PREFIX}{uuid.uuid4().hex[:12]}"
@@ -135,6 +189,10 @@ async def _ask(
             for line in lines(event):
                 typer.echo(line)
             last = event
+    if show_dropped:
+        read_ids = last.record.read_ids if last is not None and last.record is not None else ()
+        for line in dropped_lines(dropped, read_ids):
+            typer.echo(line)
     if last is not None and last.record is not None:
         # Every answer writes an audit row (rule 11): to ops.ask_log, or to the question log
         # file when the database cannot take it, as the API does.
@@ -164,6 +222,17 @@ def ask(
     ] = "",
     selector_doubt: Annotated[str, typer.Option(help="decline or write. Empty: C's default.")] = "",
     record: Annotated[bool, typer.Option(help="Print the ask record too.")] = False,
+    show_dropped: Annotated[
+        bool, typer.Option(help="Print the sentences the normal path's checks dropped.")
+    ] = False,
+    support_prompt_version: Annotated[
+        int,
+        typer.Option("--support-prompt", help="The support check prompt's version. 0: C's."),
+    ] = 0,
+    write_prompt_version: Annotated[
+        int,
+        typer.Option("--write-prompt", help="The normal path's writer prompt version. 0: C's."),
+    ] = 0,
 ) -> None:
     """Ask one question, live. About two cents; the deep path about 17 cents. Writes its audit
     row with a cli- request ID. The committee's approved answers are not wired: a question that
@@ -173,6 +242,8 @@ def ask(
     if mode not in get_args(Mode):
         raise typer.BadParameter(f"--mode must be one of {get_args(Mode)}")
     changes = switches(attribution, gap_rule, selector_doubt)
+    prompt = support_prompt(support_prompt_version)
+    writer = measured_prompt("write_normal", write_prompt_version)
     code = asyncio.run(
         _ask(
             question,
@@ -181,6 +252,9 @@ def ask(
             detailed=detailed,
             changes=changes,
             show_record=record,
+            show_dropped=show_dropped,
+            prompt=prompt,
+            writer=writer,
         )
     )
     raise typer.Exit(code)
