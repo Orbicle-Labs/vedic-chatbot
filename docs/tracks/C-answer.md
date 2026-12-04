@@ -1673,8 +1673,12 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - C's 58, passed now, by group:
       - v2: A 6 of 19, B 5 of 18, C 0, D 0, S 1 of 4.
       - v3: A 12 of 19, B 11 of 18, C 1, D 1, S 3 of 4.
-    - **But each version also fails true points that v1 passed: v2 15, v3 19.** Some of this is likely the check's own variation from run to run.
-    - A second v1 run on check-v0 (about $0.05, asked of D) measures that variation, as data only; it changes no verdict. If it is near 15, check-v0 cannot tell a prompt change of this size from noise, and the next design of the support check needs a larger effect or repeated draws.
+    - **But each version also fails true points that v1 passed: v2 15, v3 19.**
+    - **The second v1 run** (D, $0.044, report 20261204-161557) measures the check's own variation. True passed 0.8753 (first run 0.8774), broken caught 0.9915 (the same).
+      - Only 4 verdicts of 946 changed: 3 true points (q1072.9 and q1075.7 to partly, q1021.6 to supported) and 1 broken point (partly against not_supported).
+      - None of v2's 15 or v3's 19 new fails fails in the repeat.
+      - **So the noise is about 3 in 473, and the new fails are the prompts' own doing, not chance.** check-v0 can tell a prompt change of a few points. The verdict stands.
+      - C read v2's 15 locally. All 15 went from supported to partly. Each sentence reports its cited text faithfully but frames it: "the same commentary says further on", "he gives a different reason", "they give its essence as", "the commentary on the king says". v2's added list of claims (another commentator, two sources that differ) seems to make the check judge such framing words as claims, the opposite of v2's aim. A later support version would need to keep that list out, or test it alone.
     - The support check's misses go to the lead with these counts. C4.2 goes on to the next stage, the code checks.
   - **Of the 25, 11 are on the deep path.** There the drops come from the deep path's own check (Opus, `check_deep`), not this Haiku check. So v2 and v3 can reach only the 14 normal-path answers. Applying the same rule to `check_deep` would be a separate step with its own line, and only after this one.
   - **Built, not wired.**
