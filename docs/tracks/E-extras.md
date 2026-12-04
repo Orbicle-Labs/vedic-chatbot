@@ -524,6 +524,12 @@ C and D, beside the lead's tab named Brain.
 - 4 Dec, **D-72 (#237): the 30 known private-use code points are replaced in A's reader.** X drew all 24 target sequences of the map (#237, 7401437263) with the page's fonts in Edge on Windows 11. Each draws as a sign, with no box (comment 7401458455).
   - After A's reader, the 4,234 characters show on this laptop. Only the 5 unknown code points (33 characters) stay boxes.
   - The page's code needs no change, and the guides' line on the empty boxes stays true for those 33.
+- 4 Dec, **the page serves its own Devanagari font** (Brain's suggestion after D-72, for a demo on machines we do not control).
+  - **Which:** Noto Sans Devanagari, v2.007 of notofonts/devanagari (released 9 Sep 2026), the unhinted variable TTF with a weight axis. It is 275,904 bytes, and about 117 KB with gzip.
+  - **Licence:** SIL Open Font License 1.1, with no reserved font name. Its licence is served with it, in `web/public/fonts/`.
+  - **What it covers,** read from its own cmap: all 128 Devanagari code points, all 32 of Devanagari Extended, 41 of the Vedic Extensions' 48, and every sign the stored text uses and every target of D-72's map. `web/test/font.test.ts` pins this.
+  - **How it is used:** an `@font-face` with `unicode-range` limited to those blocks, first in the font list. Every other letter keeps the device's own font. It is drawn cleanly in Edge, and the virama now shows clearly.
+  - **It is a file the page serves, not a package:** rule 12 is untouched, and no shared file changes. The build hashes it into `assets/`, so the long-cache rule and `default-src 'self'` already cover it.
 - 4 Dec, **D's injection filter (4b80540) needs nothing from the page.** A withheld question gets one `done`, decision `blocked`, with the fixed reply. The page draws that already, and is tested against the recorded `blocked` stream.
 
 #### Decided without the lead
