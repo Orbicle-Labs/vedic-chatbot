@@ -23,7 +23,7 @@ from vedic.llm.citations import Document
 from vedic.llm.claude import ClaudeResult, RawCitation, RawSegment
 from vedic.llm.gateway import claude_call, embedding_request
 from vedic.llm.gemini import EmbedResult
-from vedic.llm.ledger import LEDGER_ENV
+from vedic.llm.ledger import JOBS_ENV, LEDGER_ENV
 from vedic.llm.prompts import PromptRef
 
 
@@ -34,10 +34,13 @@ class GatewayEnv:
 
 
 def temp_gateway(tmp_path: Path, setenv: Callable[[str, str], None]) -> GatewayEnv:
-    """Replay mode, with recordings and the call log in tmp_path. Pass monkeypatch.setenv."""
+    """Replay mode, with recordings, the call log and the batch job files in tmp_path. Pass
+    monkeypatch.setenv. The job files too, so a live batch of this laptop's, held against the
+    daily cap until it is fetched, never reaches a test's cap check (4 Dec)."""
     env = GatewayEnv(recordings=tmp_path / "recordings", ledger=tmp_path / "llm_calls.jsonl")
     setenv(recording.RECORDINGS_ENV, str(env.recordings))
     setenv(LEDGER_ENV, str(env.ledger))
+    setenv(JOBS_ENV, str(tmp_path / "jobs"))
     setenv(recording.MODE_ENV, "replay")
     return env
 
