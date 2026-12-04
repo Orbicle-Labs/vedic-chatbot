@@ -196,6 +196,10 @@ class Services:
     # the passages that hold its meaning go first in search's pool (paths.with_word_meanings).
     # None, the default: off until a measured run (C's log, 4 Dec). A measured run sets it.
     dictionary: Dictionary | None = None
+    # C4.2: to read what the checks drop (`vedic answer --show-dropped`, a person at the
+    # terminal): called on the normal path with each written sentence a check drops, and the
+    # check's name. None, the default and the service's: nothing is kept. Never a log.
+    on_drop: Callable[[Sentence, str], None] | None = None
 
 
 def _list_fields(listing: Listing | None) -> dict[str, object]:
@@ -1141,6 +1145,8 @@ async def _answer(
                 last_shown.append(supported.sentence)
             else:
                 run.dropped[reason] += 1
+                if services.on_drop is not None:
+                    services.on_drop(supported.sentence, reason)
         return out
 
     naming = services.attribution == "name_and_check"

@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import typer
 from typer.testing import CliRunner
 
 from vedic.answer import cli
@@ -124,6 +125,7 @@ def test_a_question_that_ends_in_an_error_still_writes_its_audit_row(
         ["--attribution", "maybe"],
         ["--gap-rule", "sometimes"],
         ["--selector-doubt", "perhaps"],
+        ["--support-prompt", "99"],
     ],
 )
 def test_an_unknown_setting_is_refused_before_anything_runs(
@@ -137,6 +139,32 @@ def test_an_unknown_setting_is_refused_before_anything_runs(
 def test_the_settings_change_only_what_is_named() -> None:
     assert cli.switches("off", "", "write") == {"attribution": "off", "selector_doubt": "write"}
     assert cli.switches("", "", "") == {}
+
+
+def test_a_support_prompt_version_is_taken_only_when_its_file_exists() -> None:
+    # C4.2: a version measured before wiring, for one question. 0 keeps C's.
+    assert cli.support_prompt(0) is None
+    assert cli.support_prompt(2) == ("support_check", 2)
+    with pytest.raises(typer.BadParameter):
+        cli.support_prompt(99)
+
+
+def test_the_dropped_sentences_are_listed_with_their_check_and_verdict() -> None:
+    from vedic.contracts.models import SentenceChecks, Support
+
+    partly = SentenceChecks(id_ok=True, span_ok=True, support=Support.PARTLY)
+    out = cli.dropped_lines(
+        [
+            (Sentence(text="An invented uncited line."), "source"),
+            (Sentence(text="An invented added claim.", checks=partly), "support"),
+        ]
+    )
+    assert out == [
+        "",
+        "Dropped by the checks: 2",
+        "  [source, support not_checked] An invented uncited line.",
+        "  [support, support partly] An invented added claim.",
+    ]
 
 
 def test_each_event_is_shown_as_the_page_draws_it() -> None:

@@ -1675,3 +1675,8 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
       - the service's default is v1;
       - the answer path sends its prompt and only the cited passages.
     - Two old fakes in `test_pipeline.py` now take keywords.
+  - **To read what the checks drop.**
+    - The run files keep only shown sentences. Across the baseline, the checks dropped 507 sentences for `source` (no citation, or a passage outside the selection), 319 for support and 269 for attribution, against 2,019 shown. So the code checks' 12 cannot be read from files either.
+    - `Services.on_drop` (None in the service) is called on the normal path with each dropped sentence and the check's name.
+    - `vedic answer ask ... --show-dropped` prints them after the answer, to the terminal only. `--support-prompt N` sends a measured version for that one question.
+    - Tests. One question costs about two cents and needs no approval (rule 4). Nothing goes to a log or a file.

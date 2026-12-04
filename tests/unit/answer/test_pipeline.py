@@ -421,6 +421,33 @@ async def test_a_sentence_the_support_check_rejects_is_never_shown(
     assert [r.mantra_id for r in references.references] == ["rig/1/1/1"]
 
 
+async def test_each_sentence_a_check_drops_goes_to_on_drop_with_the_check_s_name(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # C4.2: `vedic answer --show-dropped` reads what the checks drop. The service sets nothing.
+    import dataclasses
+
+    from vedic.answer import pipeline
+    from vedic.answer.support import Supported
+    from vedic.contracts.models import Sentence, Support
+
+    async def judge(sentence: Any, titles: Any, **_: Any) -> Supported:
+        verdict = Support.PARTLY if "sign" in sentence.text else Support.SUPPORTED
+        checks = sentence.checks.model_copy(update={"support": verdict})
+        return Supported(sentence=sentence.model_copy(update={"checks": checks}))
+
+    monkeypatch.setattr(pipeline, "check_support", judge)
+    replay(tmp_path, monkeypatch, segments=GOOD)
+    assert services().on_drop is None
+    dropped: list[tuple[Sentence, str]] = []
+    svc = dataclasses.replace(services(), on_drop=lambda s, why: dropped.append((s, why)))
+    events = await run(QUESTION, svc)
+    assert len([e for e in events if e.sentence is not None]) == 1
+    assert [(s.text, why, s.checks.support) for s, why in dropped] == [
+        ("Another calls it a sign of care.", "support", Support.PARTLY)
+    ]
+
+
 # C2.5: a named mantra is read from the library, and coverage is answered by code.
 
 
