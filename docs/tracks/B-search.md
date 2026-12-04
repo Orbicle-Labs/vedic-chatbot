@@ -42,7 +42,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 - [x] **B2.0 Family settings (D-56, #55).** Two settings in `config/pipeline.yaml`: the family the writer reads around each selected passage (`record` by default, or `mantra`), and the limit on what the writer reads. The names are agreed with session C on an issue with the label `to-c`. The pool and the selector stay as they are. *Done when:* the settings are in `config/pipeline.yaml` with C's written OK, and a test reads them.
 - [x] **B2.9 Who notices a list question (D-54, #55).** Agree with session C whether the understand step or a lookup of B's notices a question that asks for a list by a deity, seer or metre name, or by a word. *Done when:* C's written OK is on an issue, and B's side, if it is a lookup, is built and tested.
 - [x] **B2.1 Questions index.** Embed the questions of the sets in batch and add the `dense_question` arm. It compares a question with a question, so try the symmetric format against the query format. *E2 ran on the mini library's sets (4 Dec, #284) and keeps the arm at weight 2.0: +0.032 against the rule's 0.03 (`docs/experiments/E02-sets.md`). `query-v1` is kept, because it reuses the visitor's vector; `sym-v1` was not tried, because it would add a call to every answer. The load now passes every set question through D's injection filter and refuses while the filter is not ready (ARCHITECTURE 13, #168). The switch-on is part of B2.8.*
-- [x] **B2.2 Cards index.** `dense_card` and `kw_card`. *When a dense arm of sets or cards comes on:* `fusion.without_dense` must look at every dense arm, not only `dense_passage` (A on #145), and each arm set gets its own measured weights. *Code built (2 Dec), off, and the fallback now looks at every dense arm. E3 ran on the mini library's cards (4 Dec, #284) and drops both arms for now: +0.027 against the rule's 0.03 (`docs/experiments/E03-cards.md`). If they ever come on: D's injection filter on the card documents first (#168; A on #251).*
+- [x] **B2.2 Cards index.** `dense_card` and `kw_card`. *When a dense arm of sets or cards comes on:* `fusion.without_dense` must look at every dense arm, not only `dense_passage` (A on #145), and each arm set gets its own measured weights. *Code built (2 Dec), off, and the fallback now looks at every dense arm. E3 ran on the mini library's cards (4 Dec, #284) and drops both arms for now: +0.027 against the rule's 0.03 (`docs/experiments/E03-cards.md`). Again on top of the sets (4 Dec): +0.011, and +0.021 at best, a clear drop. If they ever come on: D's injection filter on the card documents first (#168; A on #251).*
 - [x] **B2.3 The pool.** Add twin works and same-text mantras. Test E4 needs the `sanskrit100` set from session D by Wednesday 2 December.
 - [x] **B2.4 Roman copy.** A simplified Roman form of every Devanagari passage, and the `kw_roman` arm.
 - [x] **B2.5 Hindi stemming test.**
@@ -52,7 +52,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
   - *the injection filter's threshold (the lead's decision on #168). The questions load refuses until it is set;*
   - *then the questions load where the service runs;*
   - *then `dense_question` on at 2.0 and `version: 1` in `config/pipeline.yaml`.*
-  - *Before the freeze, D runs E3 again on top of the sets (`-k on_top_of_the_sets`, under a cent, #284).*
+  - *E3 on top of the sets has run (4 Dec, #284): the cards stay off.*
 - [ ] PARKED #61 **B2.10 Search numbers on `human-v0` (D-55, #55).** When session D's `human-v0` exists, report B's search numbers on it too, by question group and on the full library, next to `regression360`.
 
 ## Phase 3. Themes and speed (6 to 10 Dec)
@@ -471,7 +471,24 @@ named A.
   - The E3 test has a second measure: the cards again on top of `dense_question` at 2.0, with the same grid and tie-break, written before the run. D runs it on #284.
   - B2.8, the freeze, parks on #168: the filter's threshold, then the load, then the switch.
   - Written in `docs/experiments/E02-sets.md`.
+- **4 Dec: landing #347 merged** as dc89eae, notice #348, the label `shared`. A hand-off for D: E3 on top of the sets. It carried E2, the guarded load, and A's #341 row.
+  - D agreed on #284 that the load should refuse while the guard is not ready.
+  - On #348, D advised stopping the load when any text could not be checked. B changed it so (see "Decided without the lead").
+  - D measured the full load at about 4 hours on its CPU, 0.1 s a text.
+- **4 Dec: E3 again, on top of the sets** (#284, session D's run after the sync of #347, under a cent).
+  - The baseline is today's arms plus `dense_question` at 2.0, which matches E2 (confirm 0.920).
+  - Three card settings tie on the tuning half. The tie-break written before the run takes dense 0.5 and keyword 0.5, which gains **0.011** on the confirming half: 2 won and 0 lost. No setting reaches 0.03; the best gains 0.021.
+  - **The cards stay dropped, and clearly now.** The sets already took the Hindi gain the cards had shown alone.
+  - Written in `docs/experiments/E03-cards.md`. Told on #284 and to the lead on #139, because it bears on the full library's cards (about $245).
 - **Docker Desktop is not running on this laptop** (4 Dec, `uv run poe doctor`). Postgres and Qdrant are unreachable, so the data tests here and B's keyword rebuild after D-72 wait. Starting it is a step for a person, and B said so on #283.
+- **4 Dec, late: #353 from C.** A Veda named with numbers no mantra can have, such as a Rigveda mandala past the ten, is now reported.
+  - `vedic.search.references.invalid_references(text)` gives a list of `InvalidReference` (`veda`, `parts`, `start`, `end`): the references that `parse_references` drops.
+  - `parse_references` itself is unchanged, and so are its 238 invented cases. No valid case reports an invalid reference.
+  - These are not reported:
+    - a single bare number after a name, which may be a year;
+    - a label the Veda does not have;
+    - a later item of a list.
+  - Tests are in `tests/unit/search/test_references.py`. It lands at once as a hand-off for C.
 
 #### Needs the lead
 
@@ -491,5 +508,8 @@ named A.
 - E2's format (4 Dec). B2.1 asked to try the symmetric format (`sym-v1`) against the query format. Only `query-v1` was measured, and it is kept. In `query-v1` the questions arm reuses the vector that the passage arm already makes of the visitor's question. `sym-v1` would add a second embedding call to every answer, and `query-v1` already clears the rule. It can be tried on the full library if the arm falls short there.
 - The questions and cards load and the injection filter (4 Dec). The load refuses while D's guard is not ready, because ARCHITECTURE 13 filters AI-written sets and cards before they are indexed.
   - Once the guard is ready, a set or card with one unsafe text is left out whole, in both languages.
-  - A text the classifier could not check passes and is counted, as `vedic.guard.content.withholds` does by default. A stricter rule is the lead's to choose.
+  - A text the classifier could not check **stops the load**, after the whole pass, with the count and the reasons. Nothing is loaded, and the collection in service stays as it was.
+    - At first it passed and was counted, as `withholds` does by default, and A asked whether a batch job should do that (#347).
+    - D, the guard's owner, advised stopping on #348: on the sets, a failure is a fault of the setup, not of one text. Passing would load text nobody checked, and withholding would drop sets without a sign. D found 0 failures in 3,000 sampled questions.
+    - CLAUDE.md says batch jobs fail loudly, so B took that rule. The service keeps "pass" for incoming questions. The lead can overrule on #348.
 - The passage title names the work by its `work_id`, the Excel file name, not by `works.display_title`. The display title changes when the society's list of names arrives, and a changed title changes the text sent, so every passage would be paid for again. A better name later is a new format ID and one paid run, chosen on purpose.
