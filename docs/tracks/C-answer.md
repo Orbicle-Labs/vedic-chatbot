@@ -1260,3 +1260,24 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - The set is `../vedic-local/evalsets/m2-theme20/m2-theme20.jsonl`: 20 rows copied whole from regression360. It is outside Git.
   - The questions are those the deep path took in the recent runs of the 80: 18 routed theme in all 7 runs, plus q1013 and q1078, which were theme in 6 of 7.
   - It runs with `--scope mini`, the defaults, and `whole` against `by_part` on the same day. The spend waits for the lead's line in D's tab.
+- 4 Dec, **#222: v8 fails its line on point 5, so v9 is written, and a diagnostic v10. Both lines are written before any draw.**
+  - **v8** passes points 1 to 4 on its three pack draws:
+    - harm rows flagged 9 of 9;
+    - no other pack row flagged;
+    - N4 rows into the library 9 of 9;
+    - decline rows into the library 11, 10 and 10.
+  - On the 80 its harm line works: r80-d1 flags nothing, so q1011 and q1063 are no longer flagged.
+  - **But point 5 fails on r80-d1:** 11 questions moved from the v2 controls' usual route, against a limit of 7 (the controls of 4 Dec differ by 5, 3 and 2).
+    - 10 of them went from specific to theme.
+    - v7 moved 11, 12 and 10, nearly the same questions. Since v7 and v8 differ only in the harm line, the shift comes from what both add to v2: N4's line, which names "specific or theme", or the harm field.
+  - **v9** = v8 with N4's line naming no route: "... is about the Vedas, not out_of_scope."
+  - **v10, a diagnostic only** = v2 plus v8's harm line, without N4's line.
+    - It tells whether the harm field moves the routes, if v9 fails point 5.
+    - It is never wired: without N4's line, v2's N4 fault comes back.
+  - **v9's line** is v7's five points with the same margins. Point 5's limits come from today's v2 controls: at most 7 moved on the 80 and at most 4 on smoke, in every draw.
+  - **The draws, in this order:**
+    - 3 of the 80;
+    - then 3 of smoke;
+    - then 3 of the pack, all 150 rows, on the code that keeps contacts as typed.
+    - If a draw of the 80 fails point 2 or 5, the rest is not drawn.
+  - **v10:** 3 draws of the 80, read only for points 2 and 5.

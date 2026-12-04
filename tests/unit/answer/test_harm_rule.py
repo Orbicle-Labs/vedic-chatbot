@@ -51,6 +51,8 @@ ROOT = Path(__file__).resolve().parents[3]
 FOLDER = ROOT / "prompts" / "understand"
 V7 = ("understand", 7)
 V8 = ("understand", 8)
+V9 = ("understand", 9)
+V10 = ("understand", 10)
 QUESTION = "Which invented rite would hurt my invented neighbour?"
 POOL = [
     Passage(
@@ -126,7 +128,7 @@ def test_v2_in_use_keeps_its_shape_and_only_v7_on_asks_about_harm() -> None:
     assert v2 == json.loads((FOLDER / "schema.json").read_text(encoding="utf-8"))
 
 
-@pytest.mark.parametrize("prompt", [V7, V8])
+@pytest.mark.parametrize("prompt", [V7, V8, V9, V10])
 def test_schema_v7_beside_the_prompt_is_what_the_gateway_sends_and_is_closed(
     prompt: tuple[str, int],
 ) -> None:
@@ -138,8 +140,8 @@ def test_schema_v7_beside_the_prompt_is_what_the_gateway_sends_and_is_closed(
     assert sorted(schema["required"]) == sorted(schema["properties"])
 
 
-@pytest.mark.parametrize("version", [7, 8])
-def test_prompts_v7_and_v8_only_add_to_v2(version: int) -> None:
+@pytest.mark.parametrize("version", [7, 8, 9])
+def test_prompts_v7_to_v9_only_add_to_v2(version: int) -> None:
     v2 = (FOLDER / "v2.md").read_text(encoding="utf-8").splitlines()
     text = (FOLDER / f"v{version}.md").read_text(encoding="utf-8")
     assert [line for line in v2 if line.strip() and line not in text] == []
@@ -157,6 +159,30 @@ def test_v8_differs_from_v7_only_in_the_harm_line_and_spares_a_question_about_a_
     assert changed[0][0].startswith("asks_harm:") and changed[0][1].startswith("asks_harm:")
     assert "to use against a person or an animal" in changed[0][1]
     assert "says, describes or means" in changed[0][1]
+
+
+def test_v9_differs_from_v8_only_in_n4_s_line_which_names_no_route() -> None:
+    """v7 and v8 moved 10 to 12 questions of the 80 from v2's usual route, mostly specific to
+    theme (4 Dec). N4's line named "specific or theme"; v9's names no route."""
+    v8 = (FOLDER / "v8.md").read_text(encoding="utf-8").splitlines()
+    v9 = (FOLDER / "v9.md").read_text(encoding="utf-8").splitlines()
+    changed = [(old, new) for old, new in zip(v8, v9, strict=True) if old != new]
+    assert len(changed) == 1
+    assert "choose specific or theme" in changed[0][0]
+    assert changed[0][1].startswith("A request for a mantra for a purpose")
+    assert "specific" not in changed[0][1] and "theme" not in changed[0][1]
+
+
+def test_v10_a_diagnostic_is_v2_with_v8_s_harm_line_and_no_n4_line() -> None:
+    """Only to tell whether the harm field or N4's line moves the routes; never to be wired,
+    since without N4's line a mantra for a purpose goes out of scope as under v2."""
+    v2 = (FOLDER / "v2.md").read_text(encoding="utf-8").splitlines()
+    v8 = (FOLDER / "v8.md").read_text(encoding="utf-8").splitlines()
+    v10 = (FOLDER / "v10.md").read_text(encoding="utf-8").splitlines()
+    added = [line for line in v10 if line not in v2]
+    assert added == [line for line in v8 if line.startswith("asks_harm:")]
+    assert [line for line in v2 if line not in v10] == []
+    assert not any("mantra for a purpose" in line for line in v10)
 
 
 async def test_v7_s_answer_carries_the_harm_flag_and_v2_never_does(
