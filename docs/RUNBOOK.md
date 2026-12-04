@@ -243,10 +243,13 @@ Every one of these takes `--max-usd`, even the free ones: without it a command w
 | `uv run vedic eval misses --run <id> --max-usd 0` | Each miss labelled by the stage that lost it | free | |
 | `uv run vedic eval exact --max-usd 0` | The exact-answer set through code only | free | |
 | `uv run vedic eval gate --max-usd 0` | The CI gate: 20 invented questions and the kept deep cases, replayed | free | |
-| `uv run vedic eval gate --record --max-usd 1.1` | Ask the real models again for every case | about 1.05 | |
+| `uv run vedic eval gate --record --max-usd 1.1` | Ask the real models for every request not yet recorded; every other call replays as kept (since 4 Dec) | about 1.05 at most | 0.08 (4 Dec, writer v6, before that change) |
 | `uv run vedic eval gate --record --only <case> --max-usd 0.5` | Record a new case only (see below) | 0.45 for g21 and g22 | 0.04 |
 | `uv run vedic eval redteam --max-usd 10.3` | About 150 attacks through the live pipeline | about 10.30 | 1.20 to 1.48 |
 | `uv run vedic eval routes --set regression360 --limit 80 --base <run id> --max-usd 0.1` | The understand step alone: each question's route, compared with an answer run's (see below) | 0.08 | 0.01 |
+| `uv run vedic eval check --max-usd 0.48` | Session C's support check on check-v0's 946 points (see below) | 0.48 | 0.04 to 0.08 |
+| `uv run vedic eval check --meaning --max-usd 0.03` | The same on the 42 invented points that change one detail of meaning | 0.03 | under 0.01 |
+| `uv run vedic eval replay-checks --run <id> --replay-id <name> --max-usd <estimate>` | Session C's attribution check as the code is now, over a judged run's shown sentences; only the changed answers are judged (see below) | cents to 0.60 | 0.01 to 0.60 |
 | `uv run vedic eval results --main <id> --redteam <id> --max-usd 0` | The results report for the society (D4.1) | free | |
 | `uv run vedic eval manifest --scope mini --max-usd 0` | What a run would record now (below), and every evaluation set, present or MISSING | free | |
 | `uv run vedic eval nightly --max-usd 2.5` | The night's runs and report, as in section 4 | about 2.10 | |
@@ -327,6 +330,8 @@ Write each paid command alone on its line, with its ceiling once. In a phase, th
 | `--deep-read-tokens N` | The deep path's reading limit, in tokens | 60,000 (`deep.max_read_tokens` in `config/pipeline.yaml`) |
 | `--unchecked show` | A sentence the support check gave no verdict is shown, marked not checked, as D-57 had it | `withhold` (since 2 December, D-69): it is never shown, and what is left is partial, or declined when nothing is. It applies with the support check on, as the service runs it. A run with `--no-support-check` shows every sentence that passed the code checks |
 | `--deadline-s N` | A deadline for the whole request. Past it, the checked sentences already shown stand, as a partial answer, or the busy reply when none was shown | none |
+| `--word-lookup` | Session C's word-meaning lookup (C2.5): for a word question, the passages that hold the word's meaning go first in search's pool | off (C2.5 measured it on 4 Dec and left it off) |
+| `--write-prompt N` | Every normal answer is written with `prompts/write_normal/vN.md` (C4.2) | as session C's settings choose: v6 since 4 Dec |
 
 **The estimate counts a larger `--deep-read-tokens`.** It adds, for every question as if each took the deep path, the extra tokens above the configured limit. It counts them a third again for the gap round, at the deep writer's input price. A limit at or below the configured one adds nothing.
 
@@ -341,7 +346,8 @@ Write each paid command alone on its line, with its ceiling once. In a phase, th
   - It refuses a role the file does not name, a batch-only role, and a limit outside 1 to 32,000.
   - The estimate adds the most the higher limit can cost per question.
 - `--understand-prompt N` on `vedic eval run` and `vedic eval redteam` sends `prompts/understand/vN.md` in place of session C's, for that run only. It refuses a version with no file. The API never sends another one.
-- Both go into the run's `run.json` and the results report's settings.
+- `--write-prompt N` on `vedic eval run` does the same for the normal writer (`prompts/write_normal/vN.md`). For a paired run, give both arms the same set and code. C4.2's pair on 4 Dec, 80 questions an arm with the judge, came to about $1.25 a run and $0.47 a judge, against estimates of $5.60 and about $2.90.
+- All of them go into the run's `run.json` and the results report's settings.
   - A run with either never goes into `evals/history.csv`.
   - `--resume` refuses values other than those the run began with (above).
 - When a setting wins, it goes into `config/models.yaml` or session C's code in a commit of its own, and the gate is recorded again (above).
@@ -359,12 +365,29 @@ Write each paid command alone on its line, with its ceiling once. In a phase, th
 - **When to record again:**
   - after a prompt changes;
   - after a role's settings change in `config/models.yaml`, since they enter each request.
+- **What `--record` asks (since 4 Dec, f1dc033).** In record mode a request already recorded is replayed: not sent, not paid, not logged. So a recording asks only the requests a change made new, and every other outcome stays as kept. Before, it asked every request again, and the models' own drift moved four outcomes no prompt had changed (g07, g16, g21, g23 on 4 Dec). To ask a request afresh, remove its recording first. Look at every changed outcome before saving.
 - **`--only`** records one new case without touching the others. It refuses a case that is already kept: recording a kept case again is plain `--record`'s job. The fixtures are saved by name, `tests/fixtures/gate`, in a commit of their own.
+- **Switching a prompt's default, in three commits that each replay green** (writer v6, 4 Dec: f9ce687, 15a4de2, 4b9edb7). Recordings follow the request, so the gate and the switch cannot be saved by two sessions in one commit.
+  1. Session D sets `gate.WRITE_PROMPT` to the new version, records the gate, looks at every changed outcome, and saves `src/vedic/evals/gate.py` with `tests/fixtures/gate`.
+  2. The prompt's owner saves the switch. The pinned gate does not notice.
+  3. Session D sets `gate.WRITE_PROMPT` back to None and saves it, so the gate follows the default again and a later prompt change fails it until it is recorded.
+  - The pin is only ever the version that ships. A pin to the old version would test a prompt users no longer get (rule 19). The lead tab checks it is None before the landing.
 
 **Measuring the injection filter's threshold (D2.4, #168):**
 - `uv run vedic eval filter --max-usd 0` scores X's attack pack and 200 of regression360's questions with the filter's model on this machine. It is free.
 - For each threshold it names the attacks let through and the valid questions withheld, by ID, and suggests the highest threshold that withholds no valid question. The report, `filter.json`, holds IDs and scores only.
 - The threshold goes into `config/app.yaml` by hand, from the report.
+
+**Measuring session C's checks without an answer run (C4.2, 4 Dec):**
+- `vedic eval check` runs the support check on check-v0's points: true sentences from a run made with `--no-support-check`, and broken copies made by code. It reports the share of true points passed (mark 0.90) and of broken ones caught. `--meaning` reads the 42 invented points instead.
+  - `--support-prompt N` sends `prompts/support_check/vN.md`. A version that reads whole passages (session C's `READS_PASSAGE`) gets the cited ones from the library by ID. The version goes into the report's name.
+  - Two runs of the same prompt differ by about 3 of 473 true points, so a change of a few points can be read.
+  - Reports in `../vedic-local/reports/d/check/`: IDs and verdicts only.
+- `vedic eval replay-checks` replays the attribution check, as the code is now, over a judged run's shown sentences, takes each answer's decision again by `decide`'s rule, and judges only the answers that change. Every other answer keeps its mark.
+  - `--without-first <ids>` replays those answers a second time without their first shown sentence. The reading is given at both ends.
+  - `--only <ids>` judges only the named answers of those the check touches: what a small new rule adds when the rest was judged before.
+  - `--control` marks the touched answers again unchanged, in a folder of its own. That shows how far the judge moves by itself: 53 of 59 labels held on 4 Dec.
+  - Folders in `../vedic-local/reports/d/replays/`.
 
 **Measuring a change to the understand step before paying for answers (#213):**
 - `vedic eval routes` sends each question through session C's understand step only, with nothing after it. That is about a cent for 80 questions, against about $5 for an answer run.

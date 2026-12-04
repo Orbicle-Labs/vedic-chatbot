@@ -241,10 +241,32 @@ BOOK = {"p1": PASSAGE, "p2": OTHER_WORK, "p3": OTHER_MANTRA}
         ("Wahan deepak jalta hai.", OTHER_MANTRA, True),  # a place: the same mantra too
         ("Wahin deepak jalta hai.", OTHER_WORK, True),
         ("History tells of the lamp.", OTHER_WORK, False),  # "History" is not "his"
-        ("Its flame is a guide.", OTHER_WORK, False),  # "its" is not on the list
+        # C4.2 gap 2 (4 Dec): "its" points at the work just cited, as "it" does.
+        ("Its summary calls the lamp a guide.", OTHER_WORK, True),
+        ("Its summary calls the lamp a guide.", OTHER_MANTRA, False),  # the same work
+        ("Itself a guide, the lamp burns.", OTHER_WORK, False),  # "Itself" is not "its"
+        # "Further on": the same work, unless the opening words name a source.
+        ("Aage kaha gaya hai ki kalpit deepak jalta hai.", OTHER_WORK, True),
+        ("Aage kaha gaya hai ki kalpit deepak jalta hai.", OTHER_MANTRA, False),  # same work
+        ("Aagey kalpit deepak jalta hai.", OTHER_WORK, True),
+        ("आगे कल्पित टीका दीपक को जलता कहती है।", PASSAGE, False),
+        ("आगे वहीं कल्पित दीपक जलता है।", OTHER_WORK, True),
+        ("आगे कल्पित टीका दीपक को जलता कहती है।", OTHER_WORK, False),  # names a source
+        ("Aage, kalpit bhashya ke anusar deepak jalta hai.", OTHER_WORK, False),  # names one
+        ("Aagman par kalpit deepak jalta hai.", OTHER_WORK, False),  # "Aagman" is not "aage"
+        ("आगेसर कल्पित दीपक जलता है।", OTHER_WORK, False),  # a longer invented word
         ("Items of the rite include a lamp.", OTHER_WORK, False),  # "Items" is not "it"
         ("Inside his hut a lamp burns.", OTHER_WORK, False),  # only "in his" at the start
-        ("Wah deepak jalata hai.", OTHER_WORK, False),  # "wah" is not on the list
+        # C4.2 gap 2b (4 Dec): Roman "us bhashya", and "wah" a little later, as "ve" is.
+        ("Us bhashya mein kalpit deepak jalta hai.", OTHER_WORK, True),
+        ("Us bhashya mein kalpit deepak jalta hai.", OTHER_MANTRA, False),  # the same work
+        ("Isi tika mein kalpit deepak jalta hai.", OTHER_WORK, True),
+        ("Usne kalpit deepak jalaya.", OTHER_WORK, False),  # "Usne" is not "us bhashya"
+        ("Atma ke arth mein wah kalpit deepak kehte hain.", OTHER_WORK, True),
+        ("Atma ke arth mein wah kalpit deepak kehte hain.", PASSAGE, False),
+        ("Wah deepak jalata hai.", OTHER_WORK, True),
+        ("Kalpit bhashya mein woh deepak jalate hain.", OTHER_WORK, False),  # names its work
+        ("Wohi kalpit deepak jalta hai.", OTHER_WORK, False),  # "Wohi" is not "woh"
     ],
 )
 def test_a_sentence_pointing_back_to_another_source_is_caught(

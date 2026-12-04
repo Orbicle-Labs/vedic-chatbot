@@ -428,6 +428,8 @@ async def _complete(
 ) -> Reply:
     call = claude_call(role, prompt, user, schema, documents)
     mode = recording.current_mode()
+    if recording.replays(mode, call.key):
+        mode = "replay"  # recorded already: answered from the recording, nothing paid
     call_id = _new_call_id()
     base = _claude_base(call, call_id)
 
@@ -495,6 +497,8 @@ async def stream(
     """
     call = claude_call(role, prompt, user, None, documents)
     mode = recording.current_mode()
+    if recording.replays(mode, call.key):
+        mode = "replay"  # recorded already: answered from the recording, nothing paid
     call_id = _new_call_id()
     base = _claude_base(call, call_id)
 
@@ -617,6 +621,8 @@ async def embed(
     items: list[str] = request["texts"]
     key = recording.request_key(request)
     mode = recording.current_mode()
+    if recording.replays(mode, key):
+        mode = "replay"  # recorded already: answered from the recording, nothing paid
     call_id = _new_call_id()
     base: dict[str, Any] = {
         "call_id": call_id,

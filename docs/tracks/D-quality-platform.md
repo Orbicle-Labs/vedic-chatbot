@@ -986,6 +986,28 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - Source drops are gone in g01, g09, g13 and g24, and g09 went from partial to answered.
   - The fresh recordings also moved g07 and g16 (the understand step's route), and g21 and g23 (the deep path, now partial).
   - `test_parity` registers the writer the gate asks for.
+  - Done: C's switch is 15a4de2, and the pin came out in 4b9edb7.
+- 4 Dec, **landing 66 cross-checked, OK, read to bb6a390** (pull request 349, 7418682278). Merged as 815d046 at 22:47 IST, with writer v6 the default on `main`. My note: v6 was a little worse on the pair's 20 Hindi questions, and C's 3f1029d line confirms it on all 90.
+- 4 Dec, **record mode asks only what is not yet recorded** (C's note on f9ce687): in record mode, a direct call (complete, stream, embed) whose request is already recorded is replayed. It is not sent, not paid and not logged. The gate's plain `--record` therefore moves only the outcomes whose requests changed. Batch jobs still ask every request. Tests.
+- 4 Dec, **C4.2 gap 2 replayed** (C's NEED; C's check of 9a59468, which adds "its" and "aage" opening a sentence). `vedic eval replay-checks --only` (83bb451) judges only the named answers that the check touches; every other answer keeps its mark. About $0.01 in all.
+  - Baseline: the check touches 60 of 360, da2e337's 59 plus q1037, and only q1037 was judged.
+  - Writer pair: arm A q2010 and q3022, arm B q2010.
+  - All 4 go from wrong to fully right; none is declined or emptied. Folders `replays/c42-gap2-*`. C's verdict (4e73dd5): the line passes, so the new words stay.
+- 4 Dec, **C4.2 gap 2b replayed** (C's NEED; the check of fc62cc9, which adds Roman "us/is bhashya" and "wah/vah/woh/wo" a little later), on 13d6cc7 with `--only`, about $0.05 real. 4 answers judged, none emptied. Folders `replays/c42-gap2b-*`.
+  - Baseline: the check touches 63 of 360. q3042 and q3072 go from wrong to fully right; q3089 stays partly right. Wrong 53 to 51.
+  - Writer pair, arm A: q3024 goes from wrong to fully right, with its answer now partial. Wrong 6 to 5. Arm B needs no run: its only touched answer, q2010, was judged in gap 2.
+  - Read against C's line: 3 of 3 wrong no longer wrong, q3089 neither wrong nor declined wrong. C's verdict (d1e317f): the line passes, so the words stay.
+  - Cross-check of 9a59468 and fc62cc9 for landing 67: the rules and the tests read sound, and `test_checks.py` passes on the head. Three comments dated "5 Dec" were corrected to 4 Dec in d1e317f.
+- 4 Dec, **D4.3 begun: RUNBOOK section 9** (708df3f, after a HEADS-UP). Today's measuring commands and switches, the two-step switch of a prompt with the gate's pin, and the real costs read from the call log: the writer pair about $1.25 a run and $0.47 a judge; the gate recording $0.08; check-v0 $0.04 to $0.08 a run.
+- 4 Dec, **G2's "no wrong reference", so far** (Brain's ask, free): 11 runs of 4 December, 824 answers, 0 wrong references, 0 inexact quotes and 0 errors. 7 of the runs have da2e337, and one writes with v6. The gate replays all 24 cases with every citation from the pool. The full run on today's code adds regression360 whole; the red team's last runs were on 1 December.
+- 4 Dec, **D4.1's frame** (Brain's ask, free): `vedic-local/reports/d/results/d41-frame-20261204.md`, outside Git. It holds:
+  - the versions;
+  - E1 to E9's keep or drop;
+  - the baseline against section 1 (`vedic eval results`, report 20261204-173640): 0 wrong references, fully right 61.8% indicative, first sentence 7.5 s at the median against 6 s, deep path 36.2 s at the 95th against 40 s;
+  - the G2 table above;
+  - C4.2's replay with its control, the writer pair, the support-check stage A and C2.5;
+  - what is parked on #61, #46 and #168.
+  - The full run's table is empty and marked NOT MADE YET. D4.1 stays open until that run.
 - 4 Dec, **#284 E3 on top of the sets for B** (7418065812), after Brain's sync of #347 (40a13d7), under a cent. With today's arms plus `dense_question` at 2.0, confirm is 0.920. B's tie-break setting (dense card 0.5, keyword card 0.5) gives 0.931: +0.011 against the rule's 0.03, 2 won and 0 lost. B's reading (7418132238): the card arms stay dropped, and E2 and E3 are closed on the mini library.
 
 ### Decided without the lead

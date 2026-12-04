@@ -12,7 +12,10 @@ The gate compares each question's outcome with the kept one: the decision, the s
 and their references, and the code's checks (every citation from the pool, every quote word
 for word). A change to the pipeline's code that changes an outcome fails it. A change to a
 prompt changes the requests, so their recordings are missing: record again, which costs about
-half a US dollar, and look at the new outcomes before keeping them.
+half a US dollar at most, and look at the new outcomes before keeping them. Recording asks the
+models only for the requests not yet recorded, and every other call answers from its kept
+recording, so outcomes move only where a request changed. Before 4 Dec it asked every request
+again, and the models' own drift moved outcomes that no prompt had changed (C on f9ce687).
 
 Two deep cases (#207) run C's deep path, which the twenty never reach: a theme question, and a
 specific one sent by the page's "detailed answer" button. They have their own services, with an

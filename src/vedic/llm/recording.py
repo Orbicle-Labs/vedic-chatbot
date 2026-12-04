@@ -2,7 +2,10 @@
 
 VEDIC_LLM_MODE picks the mode:
 - live    call the provider (the default)
-- record  call the provider and save the reply under a hash of the request
+- record  call the provider and save the reply under a hash of the request. A request already
+          recorded is replayed, not asked again: the same request asked twice only adds the
+          model's own drift (C on f9ce687: a gate recording moved outcomes no prompt changed).
+          To record a request afresh, remove its recording first. Batch jobs ask every request.
 - replay  return the saved reply. A missing recording is an error, never a paid call
 
 Recordings of real library calls hold library text, so they live in ../vedic-local/work/recordings.
@@ -44,6 +47,14 @@ def request_key(request: Mapping[str, Any]) -> str:
     """The same request always gets the same key: provider, model, settings, prompt and input."""
     canonical = json.dumps(request, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
     return content_hash(canonical, length=32)
+
+
+def replays(mode: Mode, key: str, directory: Path | None = None) -> bool:
+    """Whether a direct call answers from its recording: always in replay mode, and in record
+    mode when the request is recorded already."""
+    if mode == "replay":
+        return True
+    return mode == "record" and ((directory or recordings_dir()) / f"{key}.json").is_file()
 
 
 def load(key: str, directory: Path | None = None) -> dict[str, Any]:
