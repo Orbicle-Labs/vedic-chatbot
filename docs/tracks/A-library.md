@@ -477,7 +477,7 @@ named B.
 
 - #38: the pilot ran and is reported. Two points wait: the bulk run's yes ($102.54, above the $95 limit) and `max_tokens` for the role `sets` (session D's `config/models.yaml`). A1.7 is parked on it. The bulk run goes to session D (D-60).
 - #37 (to C): review of the new prompt `prompts/sets/v1.md`. C said OK, with one suggestion: `SetsOutput` carries a comment instead of its docstring, so no `description` goes to the model. Done in 62864e7 on 29 Nov, and #37 is closed. Nothing waits here.
-- #105: a second model marks 300 entries per dictionary profile (A2.2, D-70 point 3). Session X builds the pack; the lead runs it.
+- #105: a second model marks 300 entries per dictionary profile (A2.2, D-70 point 2, the lead's #283 point 3). Session X builds the pack; the lead runs it.
   - At the bar: the two Subodh profiles, kshemkaran-atharva-hi, dayanand-rig-hi, harisharan-rig and dayalmuni-rig-gu.
   - The lead tab reads the other six (steps 3 to 5) on the recut after 46cfa1e (#321, 51a9285). On the four sheets already read, no mark moves under c74bc53.
 - #104: the two points stay as they are, written down as known (D-70 point 1). Section 8 of `docs/DATA_SCOPE.md` has the answers (f7fa59e); #79 and #104 are closed.
