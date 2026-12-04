@@ -840,6 +840,25 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
 - 4 Dec morning, **two guides:** COMMITTEE_GUIDE takes X's four points from the Hindi version (mantra line, "not served", an answer that cannot be approved, empty boxes) and points to the Hindi version, which is outside Git (34bd3ef). SERVER_SETUP step 11.5 takes X's page headers, `caddy validate` before the reload and `frame-ancestors` as the lead's choice; PowerShell moves to step 12 (5ae85ac).
 - 4 Dec morning, **M1's gate case recorded:** g24, $0.0065. A partial answer on the reference route, mantra line `rig/90/1/1`, 0 wrong references, 0 inexact quotes. The 23 other outcomes are kept byte for byte, and the gate replays and passes (36dbfdf). That commit went out with two of my tests red, because I had chained the save after a piped check. 28d490f fixed them, and `poe check` is green (2,525 passed).
 - 4 Dec morning, **#222 draws for C** (about $0.13 more): v8 on the pack (third draw) and on the 80 ×2; v9 on the 80 ×2; v10 on the 80 ×3. Moved from the v2 controls' usual route (limit 7): v8 11 and 10, v9 11 and 12, v10 9, 10 and 8. No library question was flagged in any draw. C's reading: the harm line itself moves the routes from where it stands, and the N4 line adds about 2. C wrote v12 (the line after every other field) and v11 (its diagnostic); their draws follow.
+- 4 Dec, **#222, the request check measured** (02187ac). v12 moved 9 on the 80 and failed, and v11 moved 16, 14 and 14. So C moved the flags out of understand and into a small call beside it. `vedic eval routes --request-check` runs that call with understand v2, under one tag. It reads the route after the check and counts both costs. Results:
+  - v1 failed point 4 on the pack under the strict count, 12 against 11 (three rows ask for a cure).
+  - v2 failed point 2 on smoke d1 (q3013 flagged).
+  - v3 moved 2, 0 and 0 on the 80 and 1, 0 and 1 on smoke (q1087 both times). No library question was flagged, and only q1074 got the purpose flag.
+  - The pack ×3 and the 280 held-out questions come next.
+- 4 Dec, **the paid line, on the lead's yes in this tab** (about 10:15 IST): "yes, for the paid run and continue." Real costs from the call log:
+  - The meaning check cost under one cent and passes.
+  - The full library's vectors: 284,965 passages in 2,850 calls, $9.59 against at most $23.92.
+  - The cards' first half: 408 mantras, $5.06 against $5.32. 377 pass the quote and topic checks.
+  - The cards' second half: 412 mantras, sent at 13:02 IST, estimate $5.31, so about $10.37 against the line's $10.63.
+  - Cap rule: a batch is held at its worst case until it is fetched. So the second half went only after the first half was fetched, and the sets go only after this one is fetched. This keeps the day under the $100 cap.
+  - On the lead's word still: the 80 at $5.60 (the line said $4.50), the baseline's judge (about $16), and the sets without thinking.
+- 4 Dec, **M2's paired run** (whole against by_part, the same 20 theme questions on mini, both judged by judge/v1):
+  - First sentence p50: 26.56 s against 19.38 s.
+  - Cost a question: $0.1514 against $0.1665.
+  - Fully right: 14 against 12. Wrong: 0 against 5.
+  - It fails C's point 2 (at most 2 more wrong), so `whole` stays.
+  - Runs $3.03 and $3.33, judges $0.275 and $0.288, $6.92 of the $11 ceiling.
+- 4 Dec, **the test gateway's batch files** (cb51bc5): `temp_gateway` puts the batch job files in the test's own folder. Before, a live batch held against the daily cap reached the tests' cap checks, and 8 tests in tests/unit/llm turned red while the cards' batches waited.
 
 ### Decided without the lead
 
