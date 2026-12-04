@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 
 from vedic.evals import manifest as manifests
+from vedic.guard import content
 
 INVENTED_LIBRARY = "invented library: 0 passages, fingerprint none"
 
@@ -37,3 +38,6 @@ def no_laptop_environment(
         (source / name).write_text("ANSWER = 1\n", encoding="utf-8")
     monkeypatch.setattr(manifests, "environment", invented)
     monkeypatch.setattr(manifests, "SOURCE_DIR", source)
+    # The service's content guard as on a machine without the filter's model under
+    # ../vedic-local: test_parity starts the service, which would load it (1.1 GB, #168).
+    monkeypatch.setattr(content, "_CURRENT", content.AbsentGuard("no model in unit tests"))

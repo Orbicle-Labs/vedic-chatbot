@@ -274,3 +274,16 @@ def test_a_strict_gap_prompt_changes_only_the_gap_rule() -> None:
 
     changed = [a for a, b in zip(lines(2), lines(4), strict=True) if a != b]
     assert len(changed) == 1 and "PARTLY_IN_PASSAGES" in changed[0]
+
+
+def test_the_prayer_prompt_is_the_default_writer_plus_one_rule() -> None:
+    # #45 kind 2: v7 = v6 plus one rule on a prayer, a request or a wish, for a paired run on
+    # the lead's word. Not wired: the default stays v6 until that run's line passes.
+    def lines(version: int) -> list[str]:
+        text = (ROOT / "prompts" / "write_normal" / f"v{version}.md").read_text(encoding="utf-8")
+        return text.splitlines()
+
+    added = [line for line in lines(7) if line not in lines(6)]
+    assert len(lines(7)) == len(lines(6)) + 1
+    assert len(added) == 1 and "prayer" in added[0] and "never that the thing is so" in added[0]
+    assert PROMPT == ("write_normal", 6)

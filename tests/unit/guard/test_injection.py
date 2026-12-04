@@ -158,5 +158,6 @@ def test_a_threshold_that_is_not_a_number_is_refused(value: object) -> None:
         content.threshold_from({"injection_filter": {"threshold": value}})
 
 
-def test_the_repo_s_filter_waits_for_its_measured_threshold() -> None:
-    assert content.threshold_from() is None  # config/app.yaml, until it is measured
+def test_the_repo_s_filter_is_set_at_the_lead_s_measured_threshold() -> None:
+    # config/app.yaml: 0.7, the lead's pick of 5 Dec (#168) by filter-20261204-pg2-second
+    assert content.threshold_from() == 0.7

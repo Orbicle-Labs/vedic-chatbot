@@ -262,6 +262,72 @@ async def test_a_cut_off_reply_carries_its_call_id_and_cost(
     assert caught.value.cost_usd > 0
 
 
+def _thought_out(text: str = "", thinking: int = 1199) -> ClaudeResult:
+    """A reply that ran to its limit in thought (r115 of 4 Dec, invented numbers)."""
+    return ClaudeResult(
+        text=text,
+        stop_reason="max_tokens",
+        input_tokens=1000,
+        output_tokens=1200,
+        thinking_tokens=thinking,
+    )
+
+
+async def test_a_no_thinking_reply_that_thought_out_is_asked_once_more(
+    gateway_env: GatewayEnv, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sends = _go_live(monkeypatch, _thought_out(), _ok(text="a whole answer"))
+    reply = await complete("write_normal", PROMPT, USER)
+    assert reply.text == "a whole answer"
+    assert len(sends) == 2
+    first, second = _lines(gateway_env)
+    assert (first.status, first.stop_reason, first.retry_of) == ("truncated", "max_tokens", None)
+    assert first.cost_usd > 0  # the first call stays logged and paid
+    assert (second.status, second.retry_of) == ("ok", first.call_id)
+    assert reply.call_id == second.call_id
+
+
+async def test_a_reply_that_thinks_out_twice_is_cut_off_and_not_asked_a_third_time(
+    gateway_env: GatewayEnv, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sends = _go_live(monkeypatch, _thought_out(), _thought_out(), _ok())
+    with pytest.raises(Truncated) as caught:
+        await complete("write_normal", PROMPT, USER)
+    assert len(sends) == 2
+    first, second = _lines(gateway_env)
+    assert second.retry_of == first.call_id
+    assert caught.value.call_id == second.call_id
+
+
+@pytest.mark.parametrize(
+    ("role", "result"),
+    [
+        ("understand", _thought_out()),  # a role that may think: its limit is its own
+        ("write_normal", _thought_out(text="Half a sentence")),  # text came
+        ("write_normal", _thought_out(thinking=0)),  # cut off with no thought reported
+    ],
+)
+async def test_only_a_no_thinking_reply_that_thought_out_with_no_text_is_asked_again(
+    gateway_env: GatewayEnv, monkeypatch: pytest.MonkeyPatch, role: str, result: ClaudeResult
+) -> None:
+    sends = _go_live(monkeypatch, result, _ok())
+    with pytest.raises(Truncated):
+        await complete(role, PROMPT, USER)
+    assert len(sends) == 1
+    assert [line.retry_of for line in _lines(gateway_env)] == [None]
+
+
+async def test_record_mode_does_not_keep_a_reply_that_thought_out(
+    gateway_env: GatewayEnv, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _go_live(monkeypatch, _thought_out(), _ok(text="the kept answer"))
+    monkeypatch.setenv("VEDIC_LLM_MODE", "record")
+    assert (await complete("write_normal", PROMPT, USER)).text == "the kept answer"
+    monkeypatch.setenv("VEDIC_LLM_MODE", "replay")
+    monkeypatch.setattr(claude_module, "make_client", _no_client)
+    assert (await complete("write_normal", PROMPT, USER)).text == "the kept answer"
+
+
 async def test_the_daily_cap_stops_a_call_before_it_is_sent(
     gateway_env: GatewayEnv, monkeypatch: pytest.MonkeyPatch
 ) -> None:

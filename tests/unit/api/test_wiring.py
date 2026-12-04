@@ -407,3 +407,32 @@ async def test_a_measuring_run_sets_c_s_writer_prompt_only_when_it_asks(
     assert [e async for e in other("q?", "r1", ())] == ["done"]
     assert [e async for e in usual("q?", "r2", ())] == ["done"]
     assert seen == [("write_normal", 6), None]
+
+
+async def test_a_measuring_run_sets_c_s_request_check_only_when_it_asks(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # #222: Services.request_check stays None for the API and every other run until the lead's
+    # word; a measuring run that asks gets C's check beside understand.
+    from vedic.answer.request_check import check_request
+
+    @dataclasses.dataclass(frozen=True)
+    class Services:
+        request_check: Any = None
+
+    seen: list[Any] = []
+
+    async def build(scope: str) -> Services:
+        return Services()
+
+    async def answer(question: str, *, services: Any, **_: Any) -> AsyncIterator[str]:
+        seen.append(services.request_check)
+        yield "done"
+
+    monkeypatch.setattr(wiring, "build_services", build)
+    monkeypatch.setattr(wiring, "answer_question", answer)
+    checked = await wiring.live_pipeline("mini", request_check=True)
+    usual = await wiring.live_pipeline("mini")
+    assert [e async for e in checked("q?", "r1", ())] == ["done"]
+    assert [e async for e in usual("q?", "r2", ())] == ["done"]
+    assert seen == [check_request, None]

@@ -16,6 +16,7 @@ from vedic.llm import (
     GatewayError,
     ProviderError,
     Refused,
+    Truncated,
     complete,
     ledger,
     recording,
@@ -346,6 +347,68 @@ async def test_a_reader_that_stops_early_is_logged(
     assert live.closed
     [line] = ledger.read(gateway_env.ledger)[0]
     assert (line.status, line.error, line.cost_complete) == ("error", "StreamClosedEarly", False)
+
+
+def _thinking_only() -> _FakeLive:
+    """A stream that thought until its limit and wrote no text (r115 of 4 Dec, invented)."""
+    message = Message.model_validate(
+        {
+            "id": "msg_thought_out",
+            "type": "message",
+            "role": "assistant",
+            "model": "model-s",
+            "content": [{"type": "thinking", "thinking": "", "signature": "sig"}],
+            "stop_reason": "max_tokens",
+            "stop_sequence": None,
+            "usage": {
+                "input_tokens": 300,
+                "output_tokens": 1200,
+                "output_tokens_details": {"thinking_tokens": 1199},
+            },
+        }
+    )
+    events = [
+        _start(0, "thinking"),
+        _delta(0, {"type": "thinking_delta", "thinking": "an invented long thought"}),
+    ]
+    return _FakeLive(events, message)
+
+
+async def test_a_no_thinking_stream_that_thought_out_is_asked_once_more_unseen(
+    gateway_env: GatewayEnv, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls = _go_live(monkeypatch, _thinking_only(), _FakeLive(_events(), _message()))
+    events = [e async for e in stream("write_normal", PROMPT, QUESTION, documents=DOCS)]
+    assert [e.kind for e in events] == ["text", "citation", "text", "done"]  # the second reply
+    assert len(calls) == 2
+    first, second = ledger.read(gateway_env.ledger)[0]
+    assert (first.status, first.thinking_tokens, first.retry_of) == ("truncated", 1199, None)
+    assert (second.status, second.retry_of) == ("ok", first.call_id)
+    reply = events[-1].reply
+    assert reply is not None and reply.call_id == second.call_id
+
+
+async def test_a_stream_of_a_role_that_may_think_is_not_asked_again(
+    gateway_env: GatewayEnv, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls = _go_live(monkeypatch, _thinking_only(), _FakeLive(_events(), _message()))
+    with pytest.raises(Truncated):
+        await _all()  # "understand" may think, so its limit is its own
+    assert len(calls) == 1
+
+
+async def test_a_thought_out_stream_left_by_its_reader_during_the_retry_is_logged_twice(
+    gateway_env: GatewayEnv, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    second = _FakeLive(_events(), _message())
+    _go_live(monkeypatch, _thinking_only(), second)
+    events = stream("write_normal", PROMPT, QUESTION, documents=DOCS)
+    assert (await anext(events)).kind == "text"  # the retry's first text
+    await events.aclose()
+    assert second.closed
+    first, left = ledger.read(gateway_env.ledger)[0]
+    assert first.status == "truncated"
+    assert (left.error, left.retry_of) == ("StreamClosedEarly", first.call_id)
 
 
 async def test_a_refusal_at_the_end_raises_after_the_text(

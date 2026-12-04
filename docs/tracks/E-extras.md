@@ -574,6 +574,20 @@ C and D, beside the lead's tab named Brain.
     - The 300 rows were drawn from the first cut, so an entry that exists only since A's later rules is in the sample only where an old row turned into it (the lead tab's limit, written on #105).
   - **Where the wrong rows and fault kinds are:** #105 (7409754580, 7409863625, 7410581907, 7412318800) and `../vedic-local/reports/l/dictionary/REPORT.md`. X read the table and the counts; X did not mark a row itself.
   - The GPT pack X built (`../vedic-local/reports/x/gpt-dictionary/`) was not used. It stays outside Git, in case the lead wants a second company's marks later.
+- 5 Dec, **the chat page for the lead, on the real API** (Brain's NEED, on the lead's words at about 01:06 IST: "run it also and give me the UI page link").
+  - D started the API on 8010: scope mini, the injection filter on at 0.7. X started the page against it from the packages as installed, with no install.
+  - **X's check:** three questions sent the way the page sends them (`POST /v1/ask` through the page's own address).
+    - English: answered. First sentence at 7.7 s, done at 9.7 s, 5 sentences, 3 references.
+    - Hindi, in the same session: answered. First sentence at 7.9 s, done at 11.4 s. 7 sentences, all in Devanagari, each with one citation and every check passed. 5 references.
+    - Hindi, on a topic the mini library does not hold: declined with the fixed Hindi reply and 5 related mantras, no references, done at 3.9 s.
+    - A headless Edge screenshot shows the page draws: the header, the language switch and the question box.
+  - **The review screen** had no admin token at first (`uv run vedic ops admin-tokens`: none set, so every call got 401). The lead then set one in the keys file and used the screen. D's log shows its calls answering 200.
+  - The lead tried a few questions and named no fault. The page and the API were stopped at 01:31 IST to give the full run its memory back.
+  - **To start it again:**
+    - D starts the API (`uv run poe api`, port 8010) and says when `/readyz` reports ready.
+    - Then, in `web`: `VEDIC_WEB_API=http://127.0.0.1:8010 npm run dev`.
+    - The link is `http://127.0.0.1:5173/`, and the review screen is `http://127.0.0.1:5173/admin.html`.
+    - To stop it, end the task and then Vite's own node process (its command line names `vite.js`): stopping the task alone left the page answering.
 
 #### Decided without the lead
 

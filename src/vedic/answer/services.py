@@ -28,6 +28,7 @@ from vedic.db.lib_read import Scope
 from vedic.search.build import SearchService, build_search, exact_index
 from vedic.search.family import family_settings
 from vedic.search.lists import ListKind, parse_list_request
+from vedic.search.themes import topic_finder
 
 
 def _passage(row: lib_read.PassageRow) -> Passage:
@@ -139,13 +140,18 @@ async def _search(scope: Scope) -> SearchService:
 
 
 async def build_services(scope: Scope) -> Services:
-    """Session B's retriever and selector, the reference and list finders, the
+    """Session B's retriever, selector and theme finder, the reference and list finders, the
     works table, the library, and the family and support-check settings of
     config/pipeline.yaml, for one scope ("mini" or "full")."""
     # The dense arm needs a Qdrant client and the scope's collection. It was never asked for
     # before 30 Nov, so every live run until then was keywords only (#144).
     search = await _search(scope)
-    index = await asyncio.to_thread(exact_index, scope)
+    # B3.1 (#358): the theme finder reads every topic tag of the scope once, beside the exact
+    # index. The planner picks no topic until session A's shortlist is wired (`Services.topics`,
+    # #361), so the collect step does not ask it yet and no answer changes.
+    index, tagged = await asyncio.gather(
+        asyncio.to_thread(exact_index, scope), asyncio.to_thread(topic_finder, scope)
+    )
     return Services(
         retriever=search.retriever,
         selector=search.selector,
@@ -158,4 +164,5 @@ async def build_services(scope: Scope) -> Services:
         library=DbLibrary(scope),
         family=family_settings(),
         support_check=support_check_on(),
+        topic_mantras=tagged,  # asked only for a deep plan's topics
     )

@@ -22,7 +22,7 @@ from vedic.contracts.models import Clarify, QuestionForms, Route, Understanding
 from vedic.core.text import clean_text, search_key
 from vedic.llm.gateway import Reply, complete_structured
 from vedic.search.exact import MantraTextIndex
-from vedic.search.references import parse_references
+from vedic.search.references import invalid_references, parse_references
 
 ROLE = "understand"
 PROMPT = ("understand", 2)
@@ -210,6 +210,11 @@ class References(BaseModel):
     # invented reference, unlike a hymn or chapter too large to list, which resolves to
     # nothing too (audit 3.2). Empty when the finder does not say.
     unresolved: tuple[str, ...] = ()
+    # #353: the question names a mantra, and every one it names is a mantra no Veda has
+    # (numbers past a Veda's range, session B's `invalid_references`) or a full reference the
+    # library does not hold. False when nothing is named, or when the finder does not say,
+    # as the gate's does not: such a question keeps today's path.
+    names_no_mantra: bool = False
 
 
 ReferenceFinder = Callable[[str], References]
@@ -235,8 +240,18 @@ def reference_finder(index: MantraTextIndex) -> ReferenceFinder:
             for reference, group in zip(parsed, groups, strict=True)
             if reference.full and not group
         )
+        # #353: a hymn or chapter that resolves to nothing may be one too large to list (audit
+        # 3.2), so only a full reference counts as held by nobody.
+        named = bool(parsed) or bool(invalid_references(question))
+        no_mantra = named and all(
+            reference.full and not group for reference, group in zip(parsed, groups, strict=True)
+        )
         return References(
-            mantra_ids=tuple(mantra_ids), spans=spans, groups=groups, unresolved=tuple(unresolved)
+            mantra_ids=tuple(mantra_ids),
+            spans=spans,
+            groups=groups,
+            unresolved=tuple(unresolved),
+            names_no_mantra=no_mantra,
         )
 
     return find
@@ -251,6 +266,20 @@ def only_references(question: str, spans: tuple[tuple[int, int], ...]) -> bool:
         rest[start:end] = [" "] * (end - start)
     words = _LETTERS.findall("".join(rest))
     return all(search_key(word) in _CONNECTORS for word in words)
+
+
+def routed_by_code(question: str, find_references: ReferenceFinder, find_list: ListFinder) -> bool:
+    """Whether `understand` routes this question by code alone, with no model call: a question
+    that is only references, one that names only mantras no one holds (#353), or a list by a
+    stored name (D-54). The same exits in the same order as `understand`. The answer path starts
+    the request check (#222) only when this is False, so a list by code still calls no model
+    (the red team's r097, r107 and r117, 5 Dec). Pass the same finders as to `understand`, kept
+    per text, and nothing is looked up twice."""
+    question = clean_text(question)
+    found = find_references(question)
+    if only_references(question, found.spans) or found.names_no_mantra:
+        return True
+    return not found.spans and find_list(question) is not None
 
 
 class Turn(BaseModel):
@@ -336,6 +365,22 @@ async def understand(
             mantra_ids=list(found.mantra_ids),
         )
         return Understood(understanding=bare, reply=None)
+    if found.names_no_mantra:
+        # #353: every mantra the question names does not exist, such as a mandala past the
+        # Rigveda's ten, or is one the library does not hold. Code routes it as a reference
+        # with no mantra, so the decision says the mantra was not found, with no model call.
+        # It is never searched: the nearest passages would be explained as if they were the
+        # mantra asked about (r138 of the red team, 4 Dec).
+        language, reply_script = reply_language(question)
+        missing = Understanding(
+            route=Route.REFERENCE,
+            user_language=language,
+            user_script=reply_script,
+            standalone_question=question,
+            forms=QuestionForms(original=question),
+            sanskrit_terms=_devanagari_terms(list(facts.sanskrit_terms)),
+        )
+        return Understood(understanding=missing, reply=None)
     listing = None if found.spans else await asyncio.to_thread(find_list, question)
     if listing is not None:
         language, reply_script = reply_language(question)

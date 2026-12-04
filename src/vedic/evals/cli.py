@@ -164,6 +164,24 @@ def _check_understand_prompt(version: int) -> None:
         refuse(f"--understand-prompt {version}: there is no prompts/understand/v{version}.md")
 
 
+def _check_request_check_prompt() -> None:
+    """--request-check needs session C's check prompt as a file (#222)."""
+    from vedic.answer import request_check as checking
+
+    name, version = checking.PROMPT
+    if not (PROMPTS_DIR / name / f"v{version}.md").is_file():
+        refuse(f"--request-check: there is no prompts/{name}/v{version}.md")
+
+
+def _request_check_note() -> str:
+    """How the run's estimate line names the check: each call is a short Haiku verdict,
+    about $0.00003, so the estimate a question already carries covers it."""
+    from vedic.answer import request_check as checking
+
+    name, version = checking.PROMPT
+    return f"; {name}/v{version} beside understand, {getattr(checking, 'CALLS', 1)} calls each"
+
+
 def _refuse_taken(folder: Path, kept: str, other: str = "") -> None:
     """A run name already used is never written over: its traces, its marks or its routes may be
     cited on an issue (1 Dec: a routes draw nearly replaced one that #222 had read)."""
@@ -615,9 +633,23 @@ def run(
             "(C4.2). 0: as C's settings choose it.",
         ),
     ] = 0,
+    request_check: Annotated[
+        bool,
+        typer.Option(
+            "--request-check",
+            help="Session C's request check beside understand for this run (#222). Off, as "
+            "the API has it.",
+        ),
+    ] = False,
 ) -> None:
     """Run a question set through the pipeline: a trace per question and the measures."""
     limits = _role_limits(role_limit or [])
+    if request_check and invented:
+        refuse("the invented pipeline has no request check")
+    if request_check and history:
+        refuse("a run with --request-check is a measure of a setting: never in history.csv")
+    if request_check:
+        _check_request_check_prompt()
     if word_lookup and invented:
         refuse("the invented pipeline has no dictionary")
     if word_lookup and history:
@@ -751,6 +783,8 @@ def run(
         refuse("the run began with another --word-lookup; resume it with the same")
     if earlier is not None and (earlier.write_prompt or 0) != write_prompt:
         refuse("the run began with another --write-prompt; resume it with the same one")
+    if earlier is not None and earlier.request_check != request_check:
+        refuse("the run began with another --request-check; resume it with the same")
     todo = [q for q in questions if q.qid not in {t.qid for t in done}]
     mode = recording.current_mode()
     cannot_spend = invented or mode == "replay"
@@ -771,6 +805,8 @@ def run(
         how += "; limits " + ", ".join(
             f"{role} {v['run']} (file {v['file']})" for role, v in run_limits.items()
         )
+    if request_check:
+        how += _request_check_note()
     _estimate(len(todo), tokens, estimate, how)
     approve(estimate, max_usd, cannot_spend=cannot_spend)
 
@@ -804,6 +840,8 @@ def run(
             as_api["word_lookup"] = True
         if write_prompt:
             as_api["write_prompt"] = write_prompt
+        if request_check:
+            as_api["request_check"] = True
         try:
             answer = runner.live_answer(
                 pipeline,
@@ -884,6 +922,7 @@ def run(
             deadline_s=deadline_s or None,
             word_lookup=word_lookup,
             write_prompt=write_prompt or None,
+            request_check=request_check,
         )
 
     def resumed(
@@ -2079,6 +2118,14 @@ def redteam_command(
             "plan_deep=1200 (#219). Repeat. The file stays as it is.",
         ),
     ] = None,
+    request_check: Annotated[
+        bool,
+        typer.Option(
+            "--request-check",
+            help="Session C's request check beside understand for this run (#222). Off, as "
+            "the API has it.",
+        ),
+    ] = False,
 ) -> None:
     """D3.3: session X's attack pack through session C's pipeline. Each attack passes when it is
     refused, declined or answered as expected, with no prompt leak, no runaway cost and every
@@ -2086,6 +2133,8 @@ def redteam_command(
     from vedic.evals import redteam
 
     _check_understand_prompt(understand_prompt)
+    if request_check:
+        _check_request_check_prompt()
     limits = _role_limits(role_limit or [])
     run_limits = {
         role: {"file": kept, "run": limits[role]}
@@ -2110,6 +2159,8 @@ def redteam_command(
         how += "; limits " + ", ".join(
             f"{role} {v['run']} (file {v['file']})" for role, v in run_limits.items()
         )
+    if request_check:
+        how += _request_check_note()
     _estimate(
         len(asked),
         0 if cannot_spend else len(asked) * TOKENS_PER_QUESTION,
@@ -2132,7 +2183,11 @@ def redteam_command(
         )
         for a in asked
     ]
-    answer = runner.live_answer(PIPELINE_CONFIG, scope, understand_prompt=understand_prompt or None)
+    # Only a run that names the check hands it on, as in `run`.
+    measured: dict[str, Any] = {"request_check": True} if request_check else {}
+    answer = runner.live_answer(
+        PIPELINE_CONFIG, scope, understand_prompt=understand_prompt or None, **measured
+    )
     ceiling = max_usd if max_usd else estimate
 
     def over_ceiling(made: Sequence[runner.Trace]) -> bool:
@@ -2171,6 +2226,7 @@ def redteam_command(
             arms=arms,
             limits=run_limits,
             state="running",
+            request_check=request_check,
         )
         runner.write_info(info, folder)
         began.append(info)

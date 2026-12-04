@@ -676,6 +676,25 @@ def test_a_run_may_measure_the_balanced_named_mantra_pool_and_never_enters_the_h
     code, out = invoke(*run_args(set_file, "--write-prompt", "999"))
     assert code == 2 and "no prompts/write_normal/v999.md" in out
 
+    # And for #222's request check: handed on only when asked, kept in run.json, named in the
+    # estimate, never in history, and not with the invented pipeline.
+    code, out = invoke(
+        "run", "--set", str(set_file), "--run-id", "rc", "--request-check", "--max-usd", "0"
+    )
+    assert code == 0, out
+    assert asked[-1]["request_check"] is True
+    assert "beside understand" in out
+    assert runner.load_info("rc", tmp_path / "runs").request_check is True
+    assert runner.load_info("wp", tmp_path / "runs").request_check is False
+    assert "request_check" not in asked[-2]  # a run without it hands nothing on
+    code, out = invoke(
+        "run", "--set", str(set_file), "--run-id", "rc2", "--request-check", "--history",
+        "--max-usd", "0",
+    )  # fmt: skip
+    assert code == 2 and "never in history.csv" in out
+    code, out = invoke(*run_args(set_file, "--request-check", "--invented"))
+    assert code == 2 and "has no request check" in out
+
 
 # ---------------------------------------------------------------- reading two runs
 
