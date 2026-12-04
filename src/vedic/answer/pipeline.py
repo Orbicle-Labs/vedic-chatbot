@@ -53,10 +53,12 @@ from vedic.answer.paths import (
     FROM_NAMED_MANTRAS,
     MAX_MANTRAS,
     NAMED_ALLOCATION,
+    Dictionary,
     Library,
     NamedAllocation,
     coverage_text,
     named_pool,
+    with_word_meanings,
 )
 from vedic.answer.planner import TopicShortlist, no_topics, plan
 from vedic.answer.references import (
@@ -185,6 +187,10 @@ class Services:
     # (`request_check`). None, the default: no such call, nothing changes. A measured run sets
     # `request_check.check_request` until the lead's word on wiring it.
     request_check: RequestCheck | None = None
+    # C2.5: session A's word-meaning dictionary. On the route word_meaning with a word asked,
+    # the passages that hold its meaning go first in search's pool (paths.with_word_meanings).
+    # None, the default: off until a measured run (C's log, 4 Dec). A measured run sets it.
+    dictionary: Dictionary | None = None
 
 
 def _list_fields(listing: Listing | None) -> dict[str, object]:
@@ -1031,6 +1037,10 @@ async def _answer(
     else:
         candidates = await services.retriever.retrieve(u)
         run.searched = True
+        if u.route is Route.WORD_MEANING and u.word_asked and services.dictionary is not None:
+            candidates = await asyncio.to_thread(
+                with_word_meanings, services.dictionary, u.word_asked, u.mantra_ids, candidates
+            )
     yield run.stage("search", "done", len(candidates))
     run.read("select", (candidate.passage for candidate in candidates))
     yield run.stage("select", "start")

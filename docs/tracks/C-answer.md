@@ -1550,3 +1550,8 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - A word set made by code from `kb.word_meanings`, with no model: questions of the form "what does this word mean in this mantra", in English and Hindi, on the mini library. It is kept in `../vedic-local/evalsets/`.
     - D runs it with the dictionary off and on. The line is written when the set is made, before any run.
     - The 40 word-meaning questions of regression360 are run with it on, so that none of today's 22 is lost to the change.
+  - **Built on a fake (20:27 IST), after D's replay judge was fetched:**
+    - `paths.with_word_meanings` and the protocol `Dictionary` (`passages_for_word(key, mantra_ids)`). At most 20 dictionary passages, the `dictionary` arm's k in `config/pipeline.yaml`.
+    - `Services.dictionary`, None by default, so nothing changes until a run sets it. The pipeline calls it only on `word_meaning` with a word asked, after search. The record's `pool_arms` counts `dictionary`.
+    - 14 tests in `tests/unit/answer/test_word_meaning.py`: order, mantras named or from the pool, the search key, a passage found by both, nothing found, no word or no mantra, the pool's size and the dictionary's share, off by default, and only that route reads it.
+    - Wiring in `services.py` comes when A's read (#342) reaches this laptop.
