@@ -54,9 +54,9 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 ## Phase 3. Deep path support and freeze (6 to 10 Dec)
 
 - [ ] PARKED #46 **A3.1 Theme drafts.** With session C, run the deep path on the top 50 themes on the server and store the results as drafts for the committee. Agree the command and the day with C through an issue.
-- [ ] **A3.2 Data fixes** from the society's answers: names, the two author pairs, Yajurveda 25/47 and 25/48, the anthology rows. Also the items L saw in the society's file (#236), listed in the phase log. Since D-70 (#283 point 1) the society's rule stands in for its answers: what a source confirms is corrected, what cannot be corrected is not used. Under it: D-72's font glyphs, and the Atharvaveda block's details from Pt. Jaydev Sharma's bhashya.
+- [x] **A3.2 Data fixes** from the society's answers: names, the two author pairs, Yajurveda 25/47 and 25/48, the anthology rows. Also the items L saw in the society's file (#236), listed in the phase log. Since D-70 (#283 point 1) the society's rule stands in for its answers: what a source confirms is corrected, what cannot be corrected is not used. Under it: D-72's font glyphs, and the Atharvaveda block's details from Pt. Jaydev Sharma's bhashya.
 - [x] **A3.3 Display names and the approved work list** applied. Falls away: the society answers no data question (D-70, #79 closed), so the display names and the work list stay as built.
-- [ ] **A3.4 Freeze the library as version 1.** Dump, snapshot, and a line in `docs/VERSIONS.md`. After A3.2.
+- [ ] PARKED #323 **A3.4 Freeze the library as version 1.** Dump, snapshot, and a line in `docs/VERSIONS.md`. After A3.2.
 
 ## Paid runs
 
@@ -406,6 +406,41 @@ named B.
     - **90da942:** a plain `meanings-sample` keeps every sheet that holds a mark. It reached `main` with #310 because it was pushed before the merge. B cross-checked it after the merge, found it OK, and said so on #310.
   - **Cross-checks:** B's landings #301 and #304. A raised two points on the bulk load (86feb8a) and one on a build reported red (e6c89fc), and B fixed all three before the merges. Landings #308 and #310 (c691f10) carried A's commits only.
   - **For the landings:** B merges only the head it reviewed, so a commit A pushes while a pull request is open goes to the next landing.
+- **4 Dec, later: the rest of the lead's answers on #283, carried out for A.**
+  - **The lead's stop (#312)** held every landing for a while and was then lifted. A saved nothing while it stood.
+  - **d6adf60 (A3.2), landed in #313:** a seer or a deity is confirmed only as a name of its own in its place. In its run of the bhashya, every other word must be a stored name of the same kind outside the left-out mantras.
+    - Deity 279 became 197: 80 of 18/4 stand beside one word that no stored name holds, and 2 of 14/1 stand across a comma of the bhashya. Seer and metre are unchanged.
+    - `detail_corrections` takes the known words. D fixed its own call in `vedic.evals.exact` on the Answer laptop.
+  - **e3452fe (A3.2, D-70), landed in #315:** an anthology row whose reference exists in two Vedas gets the mantra its own text names.
+    - It does so by a whole quote of one of the two (15 rows), or by three words or more that only one of them has (109).
+    - That is 124 of the 515: 97 in searched works, 3 of those on mini-library mantras.
+    - The row keeps its ID, and its occurrence counts after the work's other records of that mantra, so no ID moves. Its `unclear_veda` issue names the mantra.
+    - The other 391 stay out. Records with no single mantra: 613 became 489.
+  - **c74bc53 (A2.2, #105), landed in #317:** the recut reads every place where the old word stands before its old meaning, keeps those an entry holds, and takes the entry nearest the old position.
+    - Fed its own cut, every profile comes back `same`.
+    - On this laptop's old sheets, the changed rows equal the span comparison: 58, 69, 58, 95 and 21.
+  - **ed094db (A3.2), landed in #317:** the lead's yes on #283. The deities of 18/4/1 to 18/4/80 come back through `READ_BY_A_PERSON`, after a person read that part of the bhashya. Deity 197 became 277.
+  - **1e7f158, landed in #319:** `docs/DATA_SCOPE.md` sections 5 and 8 and `docs/RUNBOOK.md` section 15 carry these counts. A sent B a HEADS-UP first.
+  - **#105, L's step 2 (46cfa1e, A2.2), in B's landing at bd2139e:** harisharan-rig scored 299 of 300 and dayalmuni-rig-gu 296, both at the bar.
+    - In the `dash` profiles, a word, a plus sign and a word before one dash are now one word. That is 432 entries of dayalmuni-rig-gu and 39 of dayalmuni-atharva-gu (L counted 431 and 38).
+    - No other profile's spans move. In Subodh's two profiles, the key of a word joined by a plus splits at the plus.
+    - Row 230's guard is not in. It would cut 505 groups, 161 of them on a word of the mantra's own text. L read 20 of them: 19 are right as one group, so it stays out.
+    - The hyphen after a bracket gets no rule (below).
+    - A's wording on #283 about the 2 of 14/1 is corrected in place, by the comment's ID.
+  - **70432ce (A3.2):** `docs/DATA_SCOPE.md` section 8 names every step from 290 deities to 277 (B's note on 1e7f158), and lists the #236 items kept as given.
+    - Read only, from the Excel files: in the block, the bhashya confirms the metre of 15/17/8 as given, and no field of 16/2/4 or 15/6/9.
+  - **A3.2 is done.** Every item it lists is decided:
+    - the names and the two author pairs: nothing done;
+    - Yajurveda 25/47 and 25/48: nothing corrected;
+    - the anthology rows: 124 linked, 391 out;
+    - D-72's font glyphs: 387194b;
+    - the Atharvaveda block: corrected field by field;
+    - #236's items: kept as given.
+  - **Cross-checks:** B's bb54930 on #319: OK.
+  - **A3.4, the freeze, handed to D (#323), free.** No stored library row has changed since e3452fe, so the Answer laptop's build for #316 is version 1 if it prints A's lines. A computed them from the Excel files with the code on `main`, the way the build stores the passages, with no database:
+    - full library: 379,156 passages, fingerprint bff5ef10f579af5a9f9e;
+    - mini library: 14,778 passages, fingerprint 86abb505d06e63d262b7.
+    - D compares them, runs the ingest data tests, and takes a backup by hand with its restore check. A then writes the two rows of `docs/VERSIONS.md`, with a HEADS-UP to B first.
 
 ### Decided without the lead
 
@@ -428,12 +463,26 @@ named B.
 - #265, the first row of a list typed loosely (4 Dec): the lead said "the named form first". Where the question does not type a stored form exactly, A takes the stored name itself that most mantras carry, and a full name found by its first word only when no stored name has the key itself. So a seer typed without his family name gets his own name first even when a full name has more mantras.
 - #283 point 1, the Atharvaveda block (4 Dec): the lead tab read "where the bhashya confirms the order for a mantra, its three cells are corrected". Code confirms all three for only 43 of 760, so A corrects field by field: a seer, deity or metre that the bhashya confirms by exact name in its place goes back into its list, and every other stays out. That is the society's rule taken per cell. The corrected value is the society's own cell moved to its field. Cards and sets do not change.
 - A3.3 (4 Dec): it applied the society's display names and approved work list. D-70 says the society answers no data question, so A3.3 falls away, like A2.8, and the names and the list stay as built.
+- A3.2 (4 Dec), defaults that L agreed to on #283:
+  - **Yajurveda 25/47 and 25/48:** nothing is corrected, because 10 of the 13 commentaries number to 48.
+  - **The names and the two author pairs** of C2's open questions: nothing is done, and no source decides them.
+  - **The 391 anthology rows** that their own text does not name stay out.
+- A3.2 (4 Dec), #236's items under D-70: nothing is corrected where no source decides, so these stay as given:
+  - the 18 paryay-0 references;
+  - the joined deity name of atharva/7/103/1 and 7/104/1;
+  - the empty cells of 20/127 to 20/136 and 11/3/2/32 to 49;
+  - the pada form that is a visarga alone.
+  - The three cells inside the block follow the block's rule.
+- #105 (4 Dec), the hyphen after a bracket in `paren_equals` (harisharan-rig row 269): no rule. L counted under 0.1 % of harisharan-rig and about 0.5 % of harisharan-sama, as a lower bound, and agreed it is not worth a rule now.
+- #105 (4 Dec), row 230's guard (dayalmuni-rig-gu): left out. L read 20 of the 505 groups it would cut (10:53 UTC): 19 are right as one group, and only row 230 itself is that kind. L puts the kind at about 25 of 5,950 comma groups.
 - U+1CE1 (4 Dec, B on 387194b): C2 kept this spacing mark in the mantra key. Since D-72 writes it in the accented columns, the key drops it like the other accents. The plain text holds none, so no group changes.
 
 ### Needs the lead
 
 - #38: the pilot ran and is reported. Two points wait: the bulk run's yes ($102.54, above the $95 limit) and `max_tokens` for the role `sets` (session D's `config/models.yaml`). A1.7 is parked on it. The bulk run goes to session D (D-60).
 - #37 (to C): review of the new prompt `prompts/sets/v1.md`. C said OK, with one suggestion: `SetsOutput` carries a comment instead of its docstring, so no `description` goes to the model. Done in 62864e7 on 29 Nov, and #37 is closed. Nothing waits here.
-- #105: a second model marks 300 entries per dictionary profile (A2.2, D-70 point 3). Session X builds the pack; the lead runs it. Three profiles are accepted: the two Subodh profiles and kshemkaran-atharva-hi (98.3 %). For the other nine, the lead tab reads the recut sheets (3b025e4) under the standard rules of 7226530.
+- #105: a second model marks 300 entries per dictionary profile (A2.2, D-70 point 2, the lead's #283 point 3). Session X builds the pack; the lead runs it.
+  - At the bar: the two Subodh profiles, kshemkaran-atharva-hi, dayanand-rig-hi, harisharan-rig and dayalmuni-rig-gu.
+  - The lead tab reads the other six (steps 3 to 5) on the recut after 46cfa1e (#321, 51a9285). On the four sheets already read, no mark moves under c74bc53.
 - #104: the two points stay as they are, written down as known (D-70 point 1). Section 8 of `docs/DATA_SCOPE.md` has the answers (f7fa59e); #79 and #104 are closed.
 - The local Postgres restarted itself once during an ingest (12:43 UTC). B saw 0.1 GB of 7.7 GB memory free right after; memory pressure on this laptop is the likely cause. A full ingest and passage build fit, but nothing else heavy should run beside them.

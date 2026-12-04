@@ -416,6 +416,23 @@ named A.
   - It also carried A's c74bc53, the recut for #105, which reads every place.
   - B cross-checked both and found them OK. The merge used exactly the reviewed head, 793ffb0.
   - The corrections are computed from the stored rows when the list index is built. So the Answer laptop only syncs and restarts the API, with no library build.
+- **4 Dec: landing #319 merged** as f9c942c, notice #320, with the label `shared`.
+  - It carried A's `docs/DATA_SCOPE.md` sections 5 and 8 and `docs/RUNBOOK.md` section 15 (1e7f158), and B's track (bb54930).
+  - Each tab cross-checked the other's commit.
+- **4 Dec: landing #321 merged** as 51a9285, notice #322 to the lead tab.
+  - It carried A's plus-sign fix to the dictionary cutter (46cfa1e, #105). It landed at once because the lead tab reads the recut sheets from `main`.
+- **4 Dec: A sent PHASE-DONE 3.**
+  - A3.2 and A3.3 are ticked. A3.1 is parked on #46 and A3.4 on #323.
+  - A1.7, A2.2 to A2.6 and A3.4 wait on D's runs, the lead tab's reading or the lead's review.
+- **4 Dec: phase 3 ends on this laptop.** B's tasks of phases 2 and 3 are all ticked or parked:
+  - B2.1, B2.2, B2.7 and B2.8 on #38 (the sets and cards, then E2, E3 and the freeze);
+  - B2.10 on #61;
+  - B3.1 on #109;
+  - B3.3 and B3.4 on #46.
+  - B lands A's last commits and opens the phase report.
+  - Phase 2 had no report of its own, so this report covers phases 2 and 3.
+  - Neither A's nor B's track has a task in phase 4. In phase 4 every session takes fixes from the lead's ranked list (BUILD_PLAN section 4).
+- **Docker Desktop is not running on this laptop** (4 Dec, `uv run poe doctor`). Postgres and Qdrant are unreachable, so the data tests here and B's keyword rebuild after D-72 wait. Starting it is a step for a person, and B said so on #283.
 
 #### Needs the lead
 
