@@ -203,3 +203,38 @@ def test_the_pipeline_keeps_select_v1_until_v2_is_measured() -> None:
     from vedic.core.config import load_config
 
     assert load_config("pipeline")["select"]["prompt_version"] == 1
+
+
+# ---------------------------------------------------------------- prompt v3 (#363)
+
+# G2's full run: 20 of 34 wrong declines were the selector's doubt, and in 12 of them it kept a
+# passage of the right mantra as answers or supports and still said it could not answer.
+V3_CHANGES = (
+    (
+        "- answers: the passage itself answers the question.",
+        "- answers: the passage itself answers the question, or what it mainly asks.",
+    ),
+    (
+        "can_answer: true if the passages you labelled answers or supports, together, answer the"
+        " question. False if they do not.",
+        "can_answer: true if at least one passage you labelled answers says what the question"
+        " mainly asks, even when a smaller part of the question is not covered; name that part in"
+        " missing. False if no passage you labelled answers says it: passages about the right"
+        " mantra or idea that do not say what was asked are not enough.",
+    ),
+)
+
+
+def test_prompt_v3_is_v1_with_only_the_answers_label_and_can_answer_changed() -> None:
+    v1, v3 = load_prompt(("select", 1)).text, load_prompt(("select", 3)).text
+    changed = v1
+    for old, new in V3_CHANGES:
+        assert v1.count(old) == 1
+        changed = changed.replace(old, new)
+    assert changed == v3
+
+
+def test_the_pipeline_keeps_select_v1_until_v3_is_measured() -> None:
+    from vedic.core.config import load_config
+
+    assert load_config("pipeline")["select"]["prompt_version"] == 1

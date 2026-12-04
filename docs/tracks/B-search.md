@@ -540,6 +540,18 @@ named A.
     - the picks by label;
     - whether `missing` was given.
   - If the pool held the gold mantra, B drafts select v3 for C's review, with a line before a paired run. If it did not, the cause is on the search side.
+- **D's table on #363** (from the run's records, free). Of the 20 doubts in G2's run:
+  - 12 had the gold mantra in the pool and picked (7 at rank 1);
+  - 4 had it in the pool but not picked;
+  - 4 had it absent.
+  - In the 4 Dec baseline the split is 10, 6 and 2 of 18, and 10 questions are doubted in both runs.
+  - "Picked" means kept, and `picked_numbers` keeps only `answers` and `supports` picks. So in 12 of the 20 the model itself labelled a passage of the right mantra `answers` or `supports`, and still returned `can_answer` false.
+  - That is the strict `can_answer`, cause 2. Search's part is the 4 absent, and perhaps the 4 low in the pool.
+- **Select v3 (`prompts/select/v3.md`)** is v1 with two lines changed, for C's review:
+  - `answers` may answer what the question mainly asks;
+  - `can_answer` is true when an `answers` pick says what the question mainly asks, with the smaller part left out named in `missing`;
+  - it stays false when only passages about the right mantra or idea are kept.
+  - A test pins it to v1 plus those two changes. `select.prompt_version` stays 1 until a paired run with a line written first, run by D and C on the Answer laptop (`--select-prompt 3`), passes.
 
 #### Needs the lead
 
