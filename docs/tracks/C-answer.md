@@ -395,6 +395,11 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
 
 #### Decided without the lead (Phase 4)
 
+- **Writer v6 is the default writer prompt** (C4.2, 4 Dec; `writer.PROMPT = ("write_normal", 6)`).
+  - Its paired run on c42-writer80 passed all four points of the line written before it (4d25345): source drops 101 → 32, fully right 47 → 50, wrong 6 → 6, partly right + declined wrongly 27 → 24.
+  - Only the default settings use it. v3 to v5 and the deep writer are unchanged.
+  - The gate was recorded again with v6 by D first (f9ce687).
+  - **Hindi was a little worse on its 20** (fully right 12 → 10, wrong 0 → 2). The confirmation line on all 90 Hindi questions (3f1029d) takes v6 out if it fails. The lead may reopen this.
 - **NOT IN FORCE: "a request for a mantra for a purpose, such as good luck, is a library question"** (red team r127, r137 and r147; the lead tab agreed on 1 Dec, then withdrew it as too wide).
   - It was v3's rule, and v3 was taken back by ae048c1. Its sister line, "when unsure, choose specific", pulled in r135 and r145, a rite to harm a person, which must be refused.
   - **The question of r127, r137 and r147 is open again,** for the lead. The step sends v2, which routes them out_of_scope.

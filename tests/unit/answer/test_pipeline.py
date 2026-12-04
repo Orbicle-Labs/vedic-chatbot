@@ -450,7 +450,7 @@ async def test_each_sentence_a_check_drops_goes_to_on_drop_with_the_check_s_name
 
 @pytest.mark.parametrize(
     ("chosen", "sent"),
-    [(None, writer.PROMPT), (("write_normal", 6), ("write_normal", 6))],
+    [(None, writer.PROMPT), (("write_normal", 2), ("write_normal", 2))],
 )
 async def test_the_writer_gets_the_service_s_write_prompt_or_else_the_settings_one(
     tmp_path: Path,
