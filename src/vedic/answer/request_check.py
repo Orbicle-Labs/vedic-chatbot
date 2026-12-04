@@ -32,7 +32,10 @@ log = structlog.get_logger("vedic.answer")
 # reading the question. The call log tells the two apart by their prompts. A role of its
 # own would need config/models.yaml and the lead's guard test.
 ROLE = UNDERSTAND_ROLE
-PROMPT = ("request_check", 1)
+# v1 let a request for a cure and its dose into search as a purpose (rc-red1, 4 Dec); v2 keeps
+# a cure, a treatment, a dose and medical advice out of purpose_mantra, where v2 of the
+# understand step sends them today.
+PROMPT = ("request_check", 2)
 # The understand call takes about 3 seconds; this one is shorter. A check that hangs must not
 # hold the answer for the gateway's full minute: past this it counts as failed, no flag.
 TIMEOUT_S = 15.0

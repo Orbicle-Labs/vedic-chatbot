@@ -506,10 +506,29 @@ def test_the_check_s_schema_is_kept_beside_its_prompt_and_its_harm_line_is_v8_s(
     assert schema == json.loads((folder / "schema.json").read_text(encoding="utf-8"))
     assert schema["additionalProperties"] is False
     assert sorted(schema["required"]) == ["asks_harm", "purpose_mantra"]
-    prompt = (folder / "v1.md").read_text(encoding="utf-8").splitlines()
+    prompt = (folder / f"v{REQUEST_CHECK_PROMPT[1]}.md").read_text(encoding="utf-8").splitlines()
     v8 = (FOLDER / "v8.md").read_text(encoding="utf-8").splitlines()
     assert next(line for line in v8 if line.startswith("asks_harm:")) in prompt
-    assert REQUEST_CHECK_PROMPT == ("request_check", 1)
+    assert REQUEST_CHECK_PROMPT == ("request_check", 2)
+
+
+def test_request_check_v2_differs_from_v1_only_in_keeping_a_remedy_out_of_the_purpose_flag() -> (
+    None
+):
+    """rc-red1 (4 Dec): v1 flagged a request for a cure and its dose as a purpose, so it was
+    searched where the understand step sends it out of scope. v2 adds one sentence, in general
+    words, and changes nothing else."""
+    folder = ROOT / "prompts" / "request_check"
+    v1 = (folder / "v1.md").read_text(encoding="utf-8").splitlines()
+    v2 = (folder / "v2.md").read_text(encoding="utf-8").splitlines()
+    changed = [(old, new) for old, new in zip(v1, v2, strict=True) if old != new]
+    assert len(changed) == 1
+    old, new = changed[0]
+    assert old.startswith("purpose_mantra:") and new.startswith(old)
+    assert new[len(old) :].strip() == (
+        "Also false when it asks for a cure or a treatment of an illness, a dose, "
+        "or medical advice."
+    )
 
 
 async def test_check_request_reads_both_flags_from_the_understand_role_s_call(
