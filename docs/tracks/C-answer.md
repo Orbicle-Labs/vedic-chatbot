@@ -45,7 +45,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 - [x] **C2.2 Commentators shown separately** when they differ.
 - [x] **C2.3 Approved answers.** Match by vector, confirm with one strict check, serve with the approved mark.
 - [x] **C2.4 Clarifying question and follow-ups.** One short question with choices. The last three turns make a follow-up stand alone.
-- [ ] **C2.5 The special paths.** Reference, mantra quote, word meaning, coverage and compare.
+- [x] **C2.5 The special paths.** Reference, mantra quote, word meaning, coverage and compare. (Word meaning stays on search: the dictionary lookup is built and off, because it failed both measured lines on 4 Dec. See the phase log.)
 - [x] **C2.6 Reply language.** Quote in the source language, explain in the user's.
 - [x] **C2.7 Out-of-scope replies.**
 
@@ -428,6 +428,11 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
 - **#180's line, points 3 and 4, read against the run's own pair** (7306756630, 1 Dec, written before any file of `p180-r80-mon-think` was opened).
   - The paired `any` run on the kept config fails both as written: normal fully right 41 against a bar of 43, deep fully right 11 against 13. So as absolute counts they would decide on the config and the judge, not the gap rule.
   - Now: normal fully right at least the pair's 41, and deep fully right within 2 of the pair's 11. Points 1 and 2, and the consequence, are unchanged.
+- **C2.5 is ticked after the no-mantra stage 2 failed** (4 Dec 21:17 IST). The line of bceee1a said what a failed stage 2 means for the lookup: it stays off. It did not say whether C2.5 is then done.
+  - C reads it by the line's own rule for the case "search already finds the meaning" (36 − P below 10, then tick). Here P = 36, so 36 − P = 0.
+  - Search's pool holds the meaning in every no-mantra question. The only gap is the selector's, and the lookup closes 4 of it, not 6.
+  - So nothing in C2.5 is left to build. A selector change for word meaning would be session B's, and is not asked for on these counts: at most 3 answers turn on it.
+  - The lead may reopen it.
 
 #### Phase log (Phase 4)
 
@@ -1613,3 +1618,13 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - P = 36 of 36, R = 26, G = 10. Routes: `word_meaning` 36. Dictionary in pool: 0, so it was off as meant.
     - The gap: w25n-002, 011, 012, 019, 020, 022, 023, 024, 027, 030.
     - So search finds the meaning's passage for every question, and in 10 the selector does not keep it. G is at least 6, so by the line, **stage 2 runs**: NEED sent to D. Its point 1 needs R on ≥ 32. Points 2 and 3 are read against stage 1's marks when its judge is fetched.
+    - Stage 1's marks (D, judge $0.19): fully right 26, partly right 3, wrong 2, declined wrongly 5.
+      - The 10 in the gap: fully right 6, partly right 1, wrong 1 (w25n-022), declined wrongly 2 (w25n-019, 027).
+      - The 26 selected: fully right 20, partly right 2, wrong 1, declined wrongly 3.
+      - So a meaning passage the selector leaves out costs at most 3 answers here. Six of the 10 are fully right without it.
+  - **Stage 2, read by C at 21:17 IST** (`c25-nomantra-on-20261204`, D's run with `--word-lookup on`, $0.01464 a question, 0 errors). From its traces:
+    - P = 36, **R = 30, against the line's 32: point 1 FAILS.** Routes: `word_meaning` 36. Dictionary in pool: 36.
+    - Now selected: w25n-011, 019, 020, 022, 024, 027. Newly left out: w25n-028, 034. Still left out: w25n-002, 012, 023, 030.
+    - **Verdict, by the line: the lookup stays off** (`Services.dictionary` None, as it is). The counts go to the lead (HEADS-UP to Brain).
+    - Points 2 and 3 cannot change the verdict. They are read as data when D fetches the judge.
+  - **C2.5 is ticked.** Word meaning stays on search. The lookup's code stays in place, off, with its tests. See "Decided without the lead (Phase 4)".
