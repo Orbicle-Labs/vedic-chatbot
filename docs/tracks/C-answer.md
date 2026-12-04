@@ -2008,3 +2008,26 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - An unflagged theme question gets no note and the usual decline.
     - `poe mine C`: 681 passed.
   - **No code changed:** every deep writer call already passed the note. Brain asks D for `--request-check` on `vedic eval run` and the red-team answer run, by the line in a7149a9. `Services.request_check` stays None, and the pick stays the lead's.
+- 5 Dec 00:20 IST, **#353, C's side built: a mantra no Veda has gets the not-found reply by code.**
+  - **B's part:** `invalid_references` (2f95abc, #354), synced in b809832. I started after D's red-team run had started (redteam-20261205-rc), so that run is on the code before this change.
+  - **The change (`understand.py`):**
+    - `reference_finder` sets a new `References.names_no_mantra`. It is true when the question names a mantra and every one it names is invalid (B's function) or a full reference the library does not hold.
+    - A hymn or chapter reference that resolves to nothing keeps today's path, because it may be one too large to list (audit 3.2).
+    - When it is true, code routes the question `reference` with no mantra, before any model call, in every mode. The pipeline's existing rule then gives the fixed not-found reply with no search and no related mantras. A request flagged by the harm check gets the refusal.
+    - A finder that does not set the field keeps today's path: the gate's `find_named` and every fake. The gate's 35 tests pass, so nothing is re-recorded.
+  - **Today already:** code routes a model's specific, theme, quote or clarify reply to `reference` when a named mantra is unheld, and that declines. So for an unheld reference the change mostly saves the model call. The gap was the invalid number, which was dropped and so searched.
+  - **The line (a7149a9), read before the save:**
+    1. **Passes.** Checked by `c353/measure.py` over regression360, smoke, sanskrit100, exact-v0 (references 1565, pasted 800, lists 360), the c25 sets and the red-team pack, on mini and full.
+       - On full, only 3 questions get the new decline: r128, r138 and r148, the same mantra no Veda has in English, Hindi and Roman Hindi.
+       - On mini, the same 3, plus 1403 of exact-v0's 1565 reference questions.
+         - Each of the 1403 names a mantra mini does not hold. Crossed with each row's expected mantras, the rule declines a held mantra 0 times.
+         - 36 unheld ones (partial or list references) keep today's path.
+       - regression360, smoke and the other sets: no change.
+       - The built finder agrees with the measure's own copy of the rule on every question.
+    2. **Passes:** r138 declines with the fixed text (and r128 and r148, which passed by draw before).
+    3. **Passes:** unit tests in `tests/unit/answer/test_no_such_mantra.py`, all invented.
+       - Out of range for each Veda, a zero, too many numbers, Devanagari digits, and a well-formed unheld reference.
+       - One held and one not keeps today's path, and so does a hymn reference or a bare single number.
+       - It is routed by code with the right reply language, a follow-up too, with no model call.
+       - The answer path gives the not-found text with nothing searched or offered, and the refusal when flagged.
+       - `poe mine C`: 703 passed.
