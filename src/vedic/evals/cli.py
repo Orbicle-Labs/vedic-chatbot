@@ -1413,14 +1413,20 @@ def _exact(items: Sequence[exact.ExactItem], scope: str) -> tuple[dict[str, Any]
 
 
 def _extras_line(values: Mapping[str, Any]) -> str:
-    """For a kind of list: how many lists hold a mantra the item does not expect, and whether
-    that fails them. A share of 60 of 60 must not hide the lists that wait for #265."""
+    """For a kind of list: how many lists hold a mantra the item does not expect, each wrong,
+    and for a deity or seer how many show other stored names or hide the item's own (#265),
+    which are named and never wrong."""
+    parts = []
     held = len(values.get("with_extras") or ())
-    if not held:
-        return ""
-    if values.get("extras_fail", True):
-        return f"{held} list(s) hold an extra mantra: each is wrong"
-    return f"{held} list(s) hold an extra mantra: counted and named, not failed, until #265"
+    if held:
+        parts.append(f"{held} list(s) hold an extra mantra: each is wrong")
+    others = len(values.get("with_other_forms") or ())
+    if others:
+        parts.append(f"{others} list(s) show other stored names too: named, not wrong (#265)")
+    hidden = len(values.get("own_row_hidden") or ())
+    if hidden:
+        parts.append(f"{hidden} list(s) show the item's own name past the rows shown: not wrong")
+    return "; ".join(parts)
 
 
 @app.command("exact")

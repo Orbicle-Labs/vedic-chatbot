@@ -10,19 +10,27 @@ Each item is a question and the mantras code must reach. Six kinds:
                elsewhere, or for a pada text a mantra with the same pada text. Target: 95%.
     deity, seer, metre
                a list of mantras by a name, asked in Hindi, English and Roman Hindi. Expected:
-               every mantra whose stored field, split at its commas, holds exactly that name.
-               For a metre (D-58), a main metre expects its whole family, every stored name
-               that holds it, and a variant expects itself only. The Atharvaveda kandas 14 to
-               19 are left out (D-59): their name cells are shifted in the export (#62), and a
-               list that holds one of their mantras is wrong.
+               for a deity or a seer, every mantra whose stored field, split at its commas,
+               holds that stored form (#265: a form as session A's `exact_form` reads a name,
+               so a final visarga or an anusvara before a consonant is no other form). For a
+               metre (D-58), a main metre expects its whole family, every stored name that
+               holds it, and a variant expects itself only. The Atharvaveda kandas 14 to 19 are
+               left out (D-59): their name cells are shifted in the export (#62), and a list
+               that holds one of their mantras is wrong.
     word       where a word occurs. Expected: every mantra whose pada text holds that exact form.
 
 A list item goes through session C's list route (`ListReader`), so the question's wording is
 tested as well as session A's reader. A list is right only when it is whole (4.2): no expected
-mantra missing, none unexpected (another spelling of a name too, until the lead rules that one
-belongs), none listed twice, none of a Veda the item does not ask for, in Veda and reference
-order. With the route's count and pages (`ListAnswer`), the count the reply states and the
-first page shown are checked too. Each wrong list names its causes.
+mantra missing, none unexpected, none listed twice, none of a Veda the item does not ask for, in
+Veda and reference order. With the route's count and pages (`ListAnswer`), the count the reply
+states and the first page shown are checked too. Each wrong list names its causes.
+
+A deity or seer list comes one row per stored form (#265, the lead's answer of 4 Dec, read by
+sessions C and D the same day). The item's own form's row is scored as the whole list above,
+its own count and first page too. The other rows are other stored names that match the words
+typed: counted and named, never wrong. A Devanagari question that typed the stored form must
+find it first, as session A's reader promises; a Roman or English one need not. An own row
+past the rows the page shows is counted and named, not wrong.
 
 The reference items hold IDs and references only, so they are in Git:
 `evals/sets/exact_v0_references.jsonl`. The other kinds hold library text and stay in
@@ -49,8 +57,15 @@ from pydantic import BaseModel, ConfigDict
 
 from vedic.core.config import REPO_ROOT, get_settings
 from vedic.core.ids import VEDAS, parse_mantra_id
+from vedic.library.lists import (
+    exact_form,
+    metre_fold,
+    name_key,
+    pada_forms,
+    split_names,
+    word_key,
+)
 from vedic.library.lists import metre_families as metre_key_families
-from vedic.library.lists import metre_fold, name_key, pada_forms, split_names, word_key
 from vedic.library.shifted import DetailCells, shifted_mantras
 
 SET_NAME = "exact-v0"
@@ -399,6 +414,17 @@ def name_index(
     return index
 
 
+def name_forms(index: Mapping[str, Sequence[str]]) -> dict[str, list[str]]:
+    """#265: each stored form of a deity or seer -> its stored spellings, the one with the most
+    mantras first. A form is a stored name as session A's `exact_form` reads it, the key of one
+    row of A's reader."""
+    forms: dict[str, list[str]] = defaultdict(list)
+    for name in sorted(index, key=lambda n: (-len(index[n]), n)):
+        if form := exact_form(name):
+            forms[form].append(name)
+    return dict(forms)
+
+
 def metre_key(name: str) -> str:
     """A metre name as session A's lists match it: its loose key, sandhi spellings folded."""
     return metre_fold(name_key(name))
@@ -430,9 +456,10 @@ def _ids(index: Mapping[str, Sequence[str]], names: Iterable[str]) -> tuple[str,
 
 
 def list_items(facts: Sequence[MantraFacts]) -> list[ExactItem]:
-    """Lists by a stored name, each asked in Hindi, English and Roman Hindi. Deity and seer
-    names are exact. A metre (D-58): a main metre's question expects its whole family, and a
-    variant's question expects that variant only."""
+    """Lists by a stored name, each asked in Hindi, English and Roman Hindi. A deity or seer
+    item is one stored form (#265), asked by its commonest spelling, and expects the mantras
+    of every spelling of that form. A metre (D-58): a main metre's question expects its whole
+    family, and a variant's question expects that variant only."""
     items: list[ExactItem] = []
     shifted = shifted_ids(facts)
 
@@ -442,10 +469,12 @@ def list_items(facts: Sequence[MantraFacts]) -> list[ExactItem]:
 
     for kind in ("deity", "seer"):
         index = name_index(facts, kind, shifted)
-        frequent = sorted(index, key=lambda n: (-len(index[n]), n))[: NAMES_PER_FIELD // 2]
-        others = [n for n in _ranked(index, kind) if len(index[n]) >= 2 and n not in frequent]
-        for name in [*frequent, *others[: NAMES_PER_FIELD - len(frequent)]]:
-            add(kind, "stored_name", name, _ids(index, [name]))
+        forms = name_forms(index)
+        size = {form: len(_ids(index, names)) for form, names in forms.items()}
+        frequent = sorted(forms, key=lambda f: (-size[f], f))[: NAMES_PER_FIELD // 2]
+        others = [f for f in _ranked(forms, kind) if size[f] >= 2 and f not in frequent]
+        for form in [*frequent, *others[: NAMES_PER_FIELD - len(frequent)]]:
+            add(kind, "stored_name", forms[form][0], _ids(index, forms[form]))
 
     index = name_index(facts, "metre", shifted)
     keyed = metre_keys(index)
@@ -518,9 +547,23 @@ def build(facts: Sequence[MantraFacts], folder: Path | None = None) -> dict[str,
 # ---------------------------------------------------------------- the run
 
 
+class RowAnswer(BaseModel):
+    """One row of a list answer (#265): its stored name, its mantras in the order shown, and,
+    when the page shows the row, the count it states and its first page."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    name: str
+    ids: tuple[str, ...]
+    count: int | None = None  # None: the row is past the rows the page shows
+    page: tuple[str, ...] = ()
+    first_page: int = 0  # how many mantras a full first page of this row holds
+
+
 class ListAnswer(BaseModel):
     """What the list route shows for an item (4.2): every mantra in the order shown, the count
-    the reply states, and each row's first page, row by row (D-58)."""
+    the reply states, and each row's first page, row by row (D-58). For a deity or seer list
+    also each row as a `RowAnswer` (#265)."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -528,6 +571,7 @@ class ListAnswer(BaseModel):
     total: int
     pages: tuple[tuple[str, ...], ...]
     first_page: int  # how many mantras the route shows on a full first page
+    rows: tuple[RowAnswer, ...] = ()
 
 
 # A list item -> the mantra IDs the list route answers with, in the order shown, or with the
@@ -543,19 +587,16 @@ LIST_CAUSES = (
     "duplicate",  # a mantra is listed twice
     "wrong_veda",  # a mantra of a Veda the question does not ask for
     "order",  # not in Veda and reference order
+    "own_not_first",  # #265: a Devanagari question that typed the stored form, not first
     "left_in",  # a mantra left out by D-59 and D-66
     "total",  # the count the reply states is not the expected count
     "page",  # a first page is not the head of its row, in order
 )
-# The lead's decision of 2 Dec 2026 on #265, "count only": until session A's proposal (one row
-# for each stored form) is decided, an extra mantra in a deity or seer list is counted and
-# named, but does not mark the list wrong. Its count and first page are then judged with the
-# extras taken in. Every other cause fails a list as before; a metre or word list's extras too.
-EXTRAS_COUNT_ONLY = frozenset({"deity", "seer"})
-EXTRAS_NOTE = (
-    "extras in a deity or seer list are counted and named but do not fail it until #265 is "
-    "decided (the lead's decision of 2 Dec 2026)"
-)
+# #265, the lead's answer of 4 Dec: a deity or seer list comes one row per stored form, and is
+# scored on the item's own form's row. It replaces the lead's "count only" of 2 Dec.
+NAME_KINDS = frozenset({"deity", "seer"})
+# The question language that types the stored form in Devanagari, so its row must come first.
+TYPED_FORM_LANGUAGE = "hi"
 
 
 class Result(BaseModel):
@@ -578,6 +619,8 @@ class Result(BaseModel):
     page_right: bool | None = None  # None: the reader gave no pages
     causes: tuple[str, ...] = ()  # why a list is wrong, from LIST_CAUSES
     first: str | None = None
+    other_forms: int = 0  # #265: rows of other stored names beside the item's own, not wrong
+    own_row_hidden: bool = False  # #265: the own row is past the rows shown, not wrong
 
 
 def check_reference(item: ExactItem, index: Any) -> Result:
@@ -615,7 +658,8 @@ def check_list(
     shifted kandas in a deity, seer or metre list. A metre family comes row by row, so only
     its members are checked, not their order across rows. With a `ListAnswer`, the count the
     reply states and each row's first page are checked too. A question that does not reach
-    the list route is wrong."""
+    the list route is wrong. A deity or seer list with rows is scored on its own form's row
+    (#265, `_own_row`)."""
     if reader is None:
         return Result(iid=item.iid, kind=item.kind, style=item.style, right=None)
     answered = reader(item)
@@ -623,12 +667,59 @@ def check_list(
         return Result(
             iid=item.iid, kind=item.kind, style=item.style, right=False, causes=("not_a_list",)
         )
-    shown: ListAnswer | None = None
-    if isinstance(answered, ListAnswer):
-        shown = answered
-        got = list(answered.ids)
-    else:
-        got = list(answered)
+    if not isinstance(answered, ListAnswer):
+        return _scored(item, list(answered), left_out)
+    if item.kind in NAME_KINDS and answered.rows:
+        return _own_row(item, answered.rows, left_out)
+    wanted = set(item.expected)
+    family = item.style == "main_family"
+    return _scored(
+        item,
+        list(answered.ids),
+        left_out,
+        total_right=answered.total == len(wanted),
+        page_right=_pages_right(item, answered, family, wanted),
+    )
+
+
+def _own_row(item: ExactItem, rows: Sequence[RowAnswer], left_out: Container[str] | None) -> Result:
+    """#265: the item's own form's row, found by session A's `exact_form` and not by its place,
+    scored as a whole list with its own count and first page. Every other row is another stored
+    name that matches the words typed: counted, never wrong. A Devanagari question typed the
+    stored form, so its row must come first; a Roman or English one may find it anywhere. An
+    own row past the rows the page shows is named, and its count and page stay unchecked."""
+    form = exact_form(item.name)
+    own_at = next((n for n, row in enumerate(rows) if exact_form(row.name) == form), None)
+    if own_at is None:  # a named Veda may leave the form no mantra: then none is expected
+        return _scored(item, [], left_out, other_forms=len(rows))
+    own = rows[own_at]
+    shown = own.count is not None
+    wanted = set(item.expected)
+    head = tuple(sorted(wanted, key=mantra_order)[: own.first_page])
+    return _scored(
+        item,
+        list(own.ids),
+        left_out,
+        total_right=own.count == len(wanted) if shown else None,
+        page_right=own.page == head if shown else None,
+        own_not_first=item.language == TYPED_FORM_LANGUAGE and own_at > 0,
+        other_forms=len(rows) - 1,
+        own_row_hidden=not shown,
+    )
+
+
+def _scored(
+    item: ExactItem,
+    got: list[str],
+    left_out: Container[str] | None,
+    *,
+    total_right: bool | None = None,
+    page_right: bool | None = None,
+    own_not_first: bool = False,
+    other_forms: int = 0,
+    own_row_hidden: bool = False,
+) -> Result:
+    """A list's mantras, in the order shown, against the item (4.2)."""
     unique = list(dict.fromkeys(got))
     wanted = set(item.expected)
     missing = len(wanted - set(unique))
@@ -645,29 +736,23 @@ def check_list(
     # holds one is wrong. Without the set nothing is counted.
     named = item.kind != "word" and left_out is not None
     left_in = sum(m in left_out for m in unique) if named and left_out is not None else 0
-    # #265: in a deity or seer list the extras are taken in for the count and the first page,
-    # so a list that differs only by its extras fails through neither.
-    count_only = item.kind in EXTRAS_COUNT_ONLY
-    known = wanted | (listed - wanted) if count_only else wanted
-    total_right = shown.total == len(known) if shown is not None else None
-    page_right = _pages_right(item, shown, family, known) if shown is not None else None
     failed = {
         "missing": missing > 0,
         "extra": extra > 0,
         "duplicate": duplicate > 0,
         "wrong_veda": wrong_veda > 0,
         "order": not ordered,
+        "own_not_first": own_not_first,
         "left_in": named and left_in > 0,
         "total": total_right is False,
         "page": page_right is False,
     }
     causes = tuple(cause for cause in LIST_CAUSES if failed.get(cause))
-    failing = [cause for cause in causes if not (count_only and cause == "extra")]
     return Result(
         iid=item.iid,
         kind=item.kind,
         style=item.style,
-        right=not failing,
+        right=not causes,
         got=len(got),
         missing=missing,
         extra=extra,
@@ -677,15 +762,16 @@ def check_list(
         total_right=total_right,
         page_right=page_right,
         causes=causes,
+        other_forms=other_forms,
+        own_row_hidden=own_row_hidden,
     )
 
 
 def _pages_right(item: ExactItem, shown: ListAnswer, family: bool, known: set[str]) -> bool:
-    """Every row's page holds known mantras only (the expected ones, and for #265 a deity or
-    seer list's extras), once each, in Veda and reference order. For one name, the page is the
-    head of the known list in that order: its first `first_page` mantras, or all of them when
-    there are fewer. A family's rows are not known here, only its members, so each of its
-    pages is checked for order and membership."""
+    """Every row's page holds known mantras only, once each, in Veda and reference order. For
+    one name, the page is the head of the known list in that order: its first `first_page`
+    mantras, or all of them when there are fewer. A family's rows are not known here, only its
+    members, so each of its pages is checked for order and membership."""
     for page in shown.pages:
         if not set(page) <= known or list(page) != sorted(set(page), key=mantra_order):
             return False
@@ -698,19 +784,32 @@ def _pages_right(item: ExactItem, shown: ListAnswer, family: bool, known: set[st
 def list_reader(find: Callable[[str], Any]) -> ListReader:
     """Session C's list route (`find_list`, as the service wires it) as exact-v0's reader: the
     mantras in the order shown, the count the reply states, and each row's first page as the
-    page shows it."""
-    from vedic.answer.lists import FIRST_ROW_SHOWN, shown_list
+    page shows it. Each of the listing's rows too, with its own count and page when the page
+    shows it (#265)."""
+    from vedic.answer.lists import FIRST_ROW_SHOWN, OTHER_ROW_SHOWN, shown_list
 
     def read(item: ExactItem) -> ListAnswer | None:
         listing = find(item.text)
         if listing is None:
             return None
         shown = shown_list(listing, script="Latn")
+        pages = tuple(tuple(r.mantra_id for r in row.references) for row in shown.rows)
+        rows = tuple(
+            RowAnswer(
+                name=row.name,
+                ids=tuple(row.mantra_ids),
+                count=shown.rows[n].count if n < len(shown.rows) else None,
+                page=pages[n] if n < len(pages) else (),
+                first_page=FIRST_ROW_SHOWN if n == 0 else OTHER_ROW_SHOWN,
+            )
+            for n, row in enumerate(listing.rows)
+        )
         return ListAnswer(
             ids=tuple(listing.ids()),
             total=shown.total,
-            pages=tuple(tuple(r.mantra_id for r in row.references) for row in shown.rows),
+            pages=pages,
             first_page=FIRST_ROW_SHOWN,
+            rows=rows,
         )
 
     return read
@@ -764,9 +863,9 @@ def report(results: Sequence[Result]) -> dict[str, Any]:
             counted_causes = Counter(cause for r in marked for cause in r.causes)
             kinds[kind]["causes"] = {c: counted_causes[c] for c in LIST_CAUSES if counted_causes[c]}
             kinds[kind]["with_extras"] = [r.iid for r in marked if "extra" in r.causes]
-            kinds[kind]["extras_fail"] = kind not in EXTRAS_COUNT_ONLY
-            if kind in EXTRAS_COUNT_ONLY:
-                kinds[kind]["extras_note"] = EXTRAS_NOTE
+        if kind in NAME_KINDS:  # #265: named, never wrong
+            kinds[kind]["with_other_forms"] = [r.iid for r in marked if r.other_forms]
+            kinds[kind]["own_row_hidden"] = [r.iid for r in marked if r.own_row_hidden]
     return kinds
 
 

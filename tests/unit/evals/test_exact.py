@@ -146,6 +146,20 @@ def test_a_list_holds_every_mantra_whose_field_names_it_exactly() -> None:
     assert all(2 <= len(i.expected) <= exact.WORD_MAX_MANTRAS for i in items if i.kind == "word")
 
 
+def test_a_deity_item_is_one_stored_form_with_the_mantras_of_each_of_its_spellings() -> None:
+    # #265: a final visarga is no other form to session A's reader, so it is one row and one
+    # item, asked by its commonest spelling. Invented names.
+    rows = [
+        *facts(),
+        MantraFacts(mantra_id="rig/2/1/1", deity="कलपः"),
+        MantraFacts(mantra_id="rig/2/1/2", deity="कलपः"),
+    ]
+    deity = {i.name: i.expected for i in exact.list_items(rows) if i.kind == "deity"}
+    assert set(deity) == {"कलप", "खगम"}
+    assert {"rig/2/1/1", "rig/2/1/2"} <= set(deity["कलप"]) and len(deity["कलप"]) == 15
+    assert exact.name_forms({"कलपः": ["a"], "कलप": ["b", "c"]}) == {"कलप": ["कलप", "कलपः"]}
+
+
 def test_lists_leave_out_the_mantras_session_a_finds_shifted() -> None:
     # Session A's rule leaves out the two kand-14 mantras both ways: D-59 by their signs (a
     # deity cell holding a metre name, a metre cell holding a seer name; "मयर" is a metre 13
@@ -221,10 +235,9 @@ def test_a_list_is_right_when_it_holds_the_expected_mantras_in_order_and_no_othe
     item = item_of()
     assert exact.check_list(item, None).right is None
     assert exact.check_list(item, lambda i: ["rig/1/1/1", "sama/2"]).right
-    # The lead's decision of 2 Dec (#265): in a deity list a mantra not expected is counted
-    # and named, and fails nothing until session A's proposal is decided.
+    # #265, the lead's answer of 4 Dec: a mantra not expected makes a deity list wrong too.
     more = exact.check_list(item, lambda i: ["rig/1/1/1", "rig/1/1/2", "sama/2"])
-    assert more.right and more.extra == 1 and more.causes == ("extra",)
+    assert not more.right and more.extra == 1 and more.causes == ("extra",)
     turned = exact.check_list(item, lambda i: ["sama/2", "rig/1/1/1"])
     assert not turned.right
     short = exact.check_list(item, lambda i: ["rig/1/1/1"])
