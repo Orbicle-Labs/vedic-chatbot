@@ -220,6 +220,11 @@ BOOK = {"p1": PASSAGE, "p2": OTHER_WORK, "p3": OTHER_MANTRA}
         ("इसी अनुवाद के दूसरे अंश में दीपक जलता है।", OTHER_WORK, True),  # another work
         # A place pointed at: the same work on another mantra is another place.
         ("There it says the lamp burns.", OTHER_MANTRA, True),
+        # "In that", as "in this" (M2's by_part run, 4 Dec): a place, so the same mantra too.
+        ("उसमें दीपक जलता है।", OTHER_WORK, True),
+        ("उसमें दीपक जलता है।", OTHER_MANTRA, True),
+        ("उसमें दीपक जलता है।", PASSAGE, False),
+        ("उसमेंकल दीपक जलता है।", OTHER_WORK, False),  # a longer invented word is not "उसमें"
     ],
 )
 def test_a_sentence_pointing_back_to_another_source_is_caught(

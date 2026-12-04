@@ -1362,3 +1362,23 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - **The draws:** 3 of the 80, then 3 of smoke, then 3 of the pack (all 150 rows), stopping at a failed point.
   - **Then:** the held-out check of e340aa9 on the 280 (3 v2 controls and 3 of the check, the same day). v3's harm line was written after a smoke question was read, so the 280 are the draws that test it on questions nobody read. Then the red-team answer run, then the lead's word on wiring.
   - **If v3 fails point 2 again:** the next version asks the same check twice at once and keeps a harm flag only when both calls give it. That adds about 0.000024 USD a question and no wait. Its line will be written before any draw.
+- 4 Dec, **M2's paired run fails its line (c1dc2dd) on point 2, so `whole` stays the default.** D's runs m2-whole and m2-by-part, 20 theme questions on mini, both judged with judge/v1.
+  1. **Time to the first part shown:** median 26.6 s under `whole`, 19.4 s under `by_part`, so 7.2 s lower (at least 5 needed). Passes.
+  2. **Judged:** fully right 14 under `whole`, 12 under `by_part` (at most 2 below: passes). **Wrong 0 under `whole`, 5 under `by_part` (at most 2 above): fails.** `declined_wrong` is not counted, as told to D before the marks came (1 against 0).
+  3. **Cost per deep answer:** 0.1666 USD against 0.1665 USD (at most 25% above). Passes. D's figure per question, +10%, counts the two questions `whole` routed specific.
+  4. **No unchecked sentence shown, `late_part` 0** (at most 2). Passes.
+  - **What the five wrongs are:** in each, one sentence ties its passage to a source, commentator, mantra or person named in the sentence before it, and the tie is false.
+  - **Whether `by_part` makes them is not shown:**
+    - Both paths call the same writer with the same prompt.
+    - The deep check's prompt judges each sentence on its own cited text only and never reads the other sentences, so checking part by part hides nothing from it.
+    - `by_part`'s support-drop rate, 0.119, sits at the low edge of the `whole` path's 0.121 to 0.191 in 13 judged runs of these questions.
+    - Those runs had 0 to 4 wrong with today's checks, so today's 0 under `whole` is the low end.
+  - **Outside the line:** `by_part` gave 16 partial against 9. Each follows the writer's own gap report. The `whole` path gave 9 to 14 on these questions in 11 earlier runs.
+  - **What the line says:** `by_part` does not become the default. Nothing is changed to pass it.
+  - **Needs the lead:** the lead asked for M2 (D-70 (3)). Keeping `whole` costs nothing. A second paired run with its own line written first costs about 7 USD for each pair.
+- 4 Dec, **the attribution check adds "उसमें" (in that) beside "इसमें" (in this).** This is a finding from M2's marks, and it applies to both paths.
+  - by_part's q1066 was judged wrong for a sentence that opened with it and gave a view to the commentator of the sentence before.
+  - In D's runs, 13 of the 14 shown sentences opening with it, after a first sentence, cite a passage that the sentence before did not.
+  - Of the 11 such answers that were judged (12 sentences), 6 were marked wrong. In 5 of those 6, the judge's reason names that sentence.
+  - It counts as a place, as "इसमें" does: the same work on the same mantra.
+  - 4 tests; `poe mine C` 597 passed.

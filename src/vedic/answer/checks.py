@@ -94,11 +94,13 @@ def names_unknown_mantra(sentence: Sentence, find: ReferenceFinder) -> bool:
 
 # Words at the start of a sentence that point back to a source instead of naming it: he, they,
 # there, this commentary, in the same context (C4.2, docs/experiments/attribution.md). A
-# word must end there, so "वेद" is not "वे".
+# word must end there, so "वेद" is not "वे". "उसमें" (in that) joined "इसमें" on 4 Dec: in D's
+# judged runs, 6 of the 11 answers with a sentence that opened with it and cited a passage the
+# sentence before did not were marked wrong, M2's by_part q1066 among them.
 _POINTERS = re.compile(
     r"^\W*(?:"
     r"वे|वह|यह|ये|यही|वही|वहीं|उन्होंने|उनके|उनका|उनकी|उनमें|उन्हीं|इन्होंने|वहाँ|वहां|यहाँ|यहां|इसी|उसी|"
-    r"इसमें|(?:इस|यह)\s+(?:भाष्य|टीका|अनुवाद)|"
+    r"इसमें|उसमें|(?:इस|यह)\s+(?:भाष्य|टीका|अनुवाद)|"
     r"he|she|they|there|here|the\s+same|in\s+the\s+same|according\s+to\s+(?:him|her|them)|"
     r"this\s+(?:commentary|translation|work|bhashya)|"
     r"ve|unke|unka|unki|unhone|vahan|vahaan|yahan|isi|usi"
