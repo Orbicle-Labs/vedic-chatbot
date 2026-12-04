@@ -9,7 +9,13 @@ changes nothing. Nothing is deleted here: a fresh export is task A2.8.
 
 Every row of every work becomes a record, in every language. A row whose reference names no
 single mantra keeps its Excel row as its ID (`<work_id>|row/<excel row>|1`), has no mantra
-and gets no passages until the society resolves it.
+and gets no passages.
+
+An anthology row whose reference exists in two Vedas gets its mantra from its own text (D-70,
+A3.2): when it quotes one of the two mantras whole, or holds `MIN_OWN_WORDS` words that only one
+of them has and none that only the other has. It keeps its row ID, since nothing is deleted
+here and a work holds one record per Excel row, and it counts its occurrence after the work's
+other records of that mantra, so their IDs never move.
 """
 
 from __future__ import annotations
@@ -17,7 +23,7 @@ from __future__ import annotations
 import re
 import subprocess
 from collections import Counter
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Container, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal, cast
@@ -29,6 +35,7 @@ from vedic.core.ids import content_hash, mantra_id, record_id
 from vedic.db import lib_write
 from vedic.library.clean import clean_cell, is_filler
 from vedic.library.excel import ExcelFile, Sheet, file_sha256, list_files, read_sheet
+from vedic.library.lists import pada_forms, word_key
 from vedic.library.mantras import mantra_key
 from vedic.library.records import record_text
 from vedic.library.refs import parse_ref, ref_text, vedas_for
@@ -143,36 +150,99 @@ def work_row(work: Work, sheet: Sheet, sha256: str, scope: Scope) -> Row:
     }
 
 
-def _resolve(work: Work, parts: tuple[int, ...] | None, mantra_ids: set[str]) -> str | None:
-    """The one mantra a reference names in this work, or None."""
+MIN_OWN_WORDS = 3  # words that only one mantra has, which name an anthology row's mantra
+MIN_WORD = 3  # characters of a word's key: shorter words say nothing
+_DEVANAGARI_WORD = re.compile(r"[\u0900-\u097f\u1cd0-\u1cff\ua8e0-\ua8ff]+")
+
+
+@dataclass(frozen=True)
+class MantraWords:
+    """What an anthology row's own text is matched on: a mantra's key and its words."""
+
+    text_key: str
+    words: frozenset[str]
+
+
+def mantra_words(mantras: Iterable[Row]) -> dict[str, MantraWords]:
+    """The key and the words of every mantra: its pada forms and the words of its text."""
+    found: dict[str, MantraWords] = {}
+    for row in mantras:
+        words = {word_key(form) for form in pada_forms(row["pada"] or "")}
+        words |= {word_key(word) for word in _DEVANAGARI_WORD.findall(row["text"] or "")}
+        found[row["mantra_id"]] = MantraWords(
+            row["text_key"], frozenset(word for word in words if len(word) >= MIN_WORD)
+        )
+    return found
+
+
+def named_by_text(
+    cells: Mapping[str, str], hits: Sequence[str], mantras: Mapping[str, MantraWords]
+) -> str | None:
+    """The one of `hits` that a row's own text names, or None (D-70, A3.2)."""
+    text = " ".join(clean_cell(value) for value in cells.values())
+    key = mantra_key(text)
+    whole = [hit for hit in hits if mantras[hit].text_key and mantras[hit].text_key in key]
+    if whole:
+        return whole[0] if len(whole) == 1 else None
+    row_words = {word_key(word) for word in _DEVANAGARI_WORD.findall(text)}
+    own = {
+        hit: len(
+            row_words.intersection(
+                mantras[hit].words.difference(
+                    *(mantras[other].words for other in hits if other != hit)
+                )
+            )
+        )
+        for hit in hits
+    }
+    named = [hit for hit in hits if own[hit] >= MIN_OWN_WORDS]
+    touched = [hit for hit in hits if own[hit]]
+    return named[0] if len(named) == 1 and len(touched) == 1 else None
+
+
+def _hits(work: Work, parts: tuple[int, ...] | None, mantra_ids: Container[str]) -> list[str]:
+    """The mantras a reference may name in this work."""
     if parts is None:
-        return None
+        return []
     vedas: Sequence[str] = vedas_for(parts) if work.veda == "multi" else (work.veda,)
-    hits = [f"{veda}/{ref_text(parts)}" for veda in vedas]
-    hits = [hit for hit in hits if hit in mantra_ids]
-    return hits[0] if len(hits) == 1 else None
+    return [hit for hit in (f"{veda}/{ref_text(parts)}" for veda in vedas) if hit in mantra_ids]
 
 
-def record_rows(work: Work, sheet: Sheet, mantra_ids: set[str]) -> list[Row]:
+def record_rows(
+    work: Work,
+    sheet: Sheet,
+    mantra_ids: Container[str],
+    mantras: Mapping[str, MantraWords] | None = None,
+) -> list[Row]:
     """One row per Excel row of a work, in sheet order."""
-    return records_and_sections(work, sheet, mantra_ids)[0]
+    return records_and_sections(work, sheet, mantra_ids, mantras)[0]
 
 
 def records_and_sections(
-    work: Work, sheet: Sheet, mantra_ids: set[str]
+    work: Work,
+    sheet: Sheet,
+    mantra_ids: Container[str],
+    mantras: Mapping[str, MantraWords] | None = None,
 ) -> tuple[list[Row], list[Row]]:
     """The record rows of a work, and the section rows of those that have text: one per
-    commentary column, with its language and its place in the record text."""
+    commentary column, with its language and its place in the record text. With `mantras`,
+    an anthology row whose reference exists in two Vedas gets the mantra its own text names."""
     occurrences: Counter[str] = Counter()
     rows: list[Row] = []
     sections: list[Row] = []
+    by_text: list[tuple[Row, str]] = []  # anthology rows and the mantra their text names
     for sheet_row in sheet.rows:
         ref_cell = sheet_row.cells[REF_COLUMN]
-        mid = _resolve(work, parse_ref(ref_cell), mantra_ids)
+        hits = _hits(work, parse_ref(ref_cell), mantra_ids)
+        mid = hits[0] if len(hits) == 1 else None
+        named = None
+        if len(hits) > 1 and mantras is not None:
+            named = named_by_text(sheet_row.cells, hits, mantras)
         flags: list[str] = []
         if mid is None:
-            flags.append("no_single_mantra")
             rid, occurrence = record_id(work.work_id, f"row/{sheet_row.excel_row}"), 1
+            if named is None:
+                flags.append("no_single_mantra")
         else:
             occurrences[mid] += 1
             occurrence = occurrences[mid]
@@ -202,6 +272,8 @@ def records_and_sections(
                 "flags": flags,
             }
         )
+        if named is not None:
+            by_text.append((rows[-1], named))
         for ordinal, section in enumerate(record.sections if record else (), start=1):
             sections.append(
                 {
@@ -213,6 +285,11 @@ def records_and_sections(
                     "end_pos": section.end,
                 }
             )
+    for row, named in by_text:  # after every other record of the mantra, so no ID moves
+        occurrences[named] += 1
+        row["mantra_id"], row["occurrence"] = named, occurrences[named]
+        if row["occurrence"] > 1:
+            row["flags"].append("repeated_reference")
     return rows, sections
 
 
@@ -238,10 +315,14 @@ def _issue(work_id: str | None, kind: str, excel_row: int, ref_cell: str, **more
     }
 
 
-def issue_rows(work: Work, sheet: Sheet, records: Sequence[Row], mantra_ids: set[str]) -> list[Row]:
+def issue_rows(
+    work: Work, sheet: Sheet, records: Sequence[Row], mantra_ids: Container[str]
+) -> list[Row]:
     """The data issues of one work. Ported from issues() in legacy/c2/C/data_issues.py, plus
-    the rows that hold only filler, which C2 counted in its audit and not in that file."""
+    the rows that hold only filler, which C2 counted in its audit and not in that file. An
+    anthology row stays an issue when its own text named its mantra, and its detail says so."""
     record_of = {record["excel_row"]: record["record_id"] for record in records}
+    mantra_of = {record["excel_row"]: record["mantra_id"] for record in records}
     rows: list[Row] = []
     by_ref: dict[str, list[int]] = {}
     for sheet_row in sheet.rows:
@@ -267,6 +348,8 @@ def issue_rows(work: Work, sheet: Sheet, records: Sequence[Row], mantra_ids: set
             hits = [veda for veda in vedas if f"{veda}/{ref}" in mantra_ids]
             if len(hits) > 1:
                 detail = "anthology row; the reference exists in both " + " and ".join(hits)
+                if mantra_of.get(excel_row):
+                    detail += f"; the row's own text names {mantra_of[excel_row]} (D-70)"
                 rows.append(
                     _issue(
                         work.work_id, "unclear_veda", excel_row, ref_cell, detail=detail, **found
@@ -467,6 +550,7 @@ def run_ingest(
             summary.built["mantras"] = len(mantras)
             summary.changed["mantras"] = lib_write.upsert(conn, "mantras", mantras, summary.run_id)
             known = {row["mantra_id"] for row in mantras}
+            words = mantra_words(mantras)
             del mantras
 
             work_files = {found.name: found for found in files if found.kind == "work"}
@@ -476,7 +560,7 @@ def run_ingest(
                 row = work_row(work, sheet, hashes[found.copies[0]], scope)
                 summary.built["works"] += 1
                 summary.changed["works"] += lib_write.upsert(conn, "works", [row], summary.run_id)
-                records, sections = records_and_sections(work, sheet, known)
+                records, sections = records_and_sections(work, sheet, known, words)
                 found_issues = issue_rows(work, sheet, records, known)
                 if library == "mini":
                     records = [r for r in records if keep_for_mini(r, row, mini)]
