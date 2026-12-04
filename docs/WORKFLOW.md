@@ -280,7 +280,7 @@ Everything in the folder is shared, and so are the services. Each shared thing h
 | Postgres schemas `ops` and `qa` | Session D's code |
 | The database schema itself | The session that holds the migration turn. HEADS-UP, then apply |
 | The services: `uv run poe up` and `down` | The developer. Tell every tab |
-| Port 8000, the API | Session D. Session C tests the pipeline by calling it as a function |
+| Port 8010, the API | Session D. Session C tests the pipeline by calling it as a function |
 | Port 5173, the web page in development | Session X |
 | `vedic-local/work/library` and `work/knowledge` | Session A |
 | `vedic-local/work/vectors` and `work/indexes` | Session B |

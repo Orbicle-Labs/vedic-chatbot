@@ -99,7 +99,7 @@ Phase mode is the normal way of working. It starts when the human pastes the pha
 | `uv run poe budget` | The phase budget for paid runs: what is open, what was let through, what is left. `open` asks the lead |
 | `uv run poe bus` | The open issues for the sessions of this laptop. `uv run poe bus watch` is the lead tab's watch: it ends when news arrives |
 | `uv run poe up` and `down` | Start and stop local Postgres and Qdrant. A lead tab may run `up` when a phase starts. Only the human runs `down` |
-| `uv run poe api` | Start the API on port 8000. Session D only |
+| `uv run poe api` | Start the API on port 8010. Session D only |
 | `uv run pytest -m data` | Tests that need the local library |
 
 ## Folder map
