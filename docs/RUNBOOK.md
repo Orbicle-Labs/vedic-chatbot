@@ -45,7 +45,7 @@ The keys the app reads are `VEDIC_ANTHROPIC_API_KEY`, `VEDIC_GEMINI_API_KEY` and
 
 ## 3. Every day
 
-**Spend.** `uv run vedic ops spend` shows today's model spend (UTC day) against the daily cap. The cap is 100 US dollars, in `config/app.yaml`. The lead raised it from 40 on 1 December.
+**Spend.** `uv run vedic ops spend` shows today's model spend (UTC day) against the daily cap. The cap is 150 US dollars, in `config/app.yaml`. The lead raised it from 40 to 100 on 1 December, and to 150 on 5 December so that no tab waits for the day to turn (D-75).
 
 **What the cap counts.** Since 2 December every paid attempt first takes a hold for its worst case. The gateway refuses the attempt when four things together would pass the cap:
 - the day's spend in the call log;
