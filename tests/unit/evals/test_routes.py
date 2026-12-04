@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from types import SimpleNamespace
 from typing import Any
 
@@ -84,12 +85,22 @@ async def test_each_row_records_the_harm_flag_and_the_summary_lists_the_flagged(
     assert routes.summary(rows)["asks_harm"] == ["q1"]
 
 
+def check_reply(asks_harm: bool, ms: int = 640, usd: float = 0.0002) -> Any:
+    flags = json.dumps({"asks_harm": asks_harm, "purpose_mantra": False})
+    return SimpleNamespace(cost_usd=usd, duration_ms=ms, text=flags)
+
+
 def checked(
-    asks_harm: bool = False, purpose_mantra: bool = False, failed: str | None = None
+    asks_harm: bool = False,
+    purpose_mantra: bool = False,
+    failed: str | None = None,
+    replies: tuple[Any, ...] | None = None,
 ) -> Any:
-    reply = None if failed else SimpleNamespace(cost_usd=0.0002, duration_ms=640)
+    """C's `Checked` as the measure reads it: the flags and every call's reply (223fd98)."""
+    if replies is None:
+        replies = () if failed else (check_reply(asks_harm),)
     return SimpleNamespace(
-        asks_harm=asks_harm, purpose_mantra=purpose_mantra, failed=failed, reply=reply
+        asks_harm=asks_harm, purpose_mantra=purpose_mantra, failed=failed, replies=replies
     )
 
 
@@ -139,6 +150,40 @@ async def test_the_request_check_runs_beside_understand_and_its_route_is_read_af
     assert body["moved_by_check"] == ["q1", "q2"] and body["purpose_mantra"] == ["q2"]
     assert body["check_failed"] == ["q4"] and body["check_usd"] == 0.0006
     assert body["usd"] == round(4 * 0.0001 + 3 * 0.0002, 6)  # both calls are paid
+
+
+async def test_every_call_of_the_check_is_paid_and_its_own_harm_flag_is_counted() -> None:
+    # C's 223fd98: the check asks twice at once and keeps harm only when both calls give it.
+    # The cost is both calls', the time the longer call's, and each call's flag is counted, so
+    # a flag that comes now and then shows in one draw.
+    both = checked(asks_harm=True, replies=(check_reply(True, 600), check_reply(True, 700)))
+    one = checked(replies=(check_reply(True, 650, 0.0003), check_reply(False, 610)))
+    flags = {"An invented harm question?": both, "An invented herb question?": one}
+
+    async def fake(question: str) -> Any:
+        return understood("specific")
+
+    async def check(question: str) -> Any:
+        return flags[question]
+
+    rows = await routes.route_all(
+        [("q1", "An invented harm question?"), ("q2", "An invented herb question?")],
+        fake,
+        tag="t",
+        check=check,
+    )
+    assert [(r.check_calls, r.harm_calls) for r in rows] == [(2, 2), (2, 1)]
+    assert [r.asks_harm for r in rows] == [True, False]
+    assert rows[1].check_cost_usd == pytest.approx(0.0005) and rows[1].check_ms == 650
+    body = routes.summary(rows)
+    assert body["asks_harm"] == ["q1"] and body["harm_in_a_call"] == ["q1", "q2"]
+    assert body["check_usd"] == 0.0009
+
+
+def test_a_check_reply_that_does_not_read_gives_no_harm() -> None:
+    assert not routes._gave_harm(SimpleNamespace(text="not JSON"))
+    assert not routes._gave_harm(SimpleNamespace(text='["a list"]'))
+    assert not routes._gave_harm(None)
 
 
 async def test_a_failed_understand_call_keeps_the_check_beside_it() -> None:
@@ -212,6 +257,8 @@ def test_no_text_of_a_question_is_kept() -> None:
         "check_cost_usd",
         "understand_ms",
         "check_ms",
+        "check_calls",  # counts of the check's calls (223fd98)
+        "harm_calls",
     }
 
 

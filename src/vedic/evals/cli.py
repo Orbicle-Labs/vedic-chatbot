@@ -1698,7 +1698,9 @@ def routes_command(
         and not (PROMPTS_DIR / checking.PROMPT[0] / f"v{checking.PROMPT[1]}.md").is_file()
     ):
         refuse(f"--request-check: no prompts/{checking.PROMPT[0]}/v{checking.PROMPT[1]}.md")
-    calls = 2 if request_check else 1  # the check is a second call of the same size
+    # Each of the check's calls is as large as understand's, and it asks CALLS of them at once
+    check_calls = getattr(checking, "CALLS", 1) if request_check else 0
+    calls = 1 + check_calls
     if not (PROMPTS_DIR / prompt[0] / f"v{prompt[1]}.md").is_file():
         refuse(f"--understand-prompt {understand_prompt}: no prompts/{prompt[0]}/v{prompt[1]}.md")
     if set_name == "redteam":
@@ -1720,9 +1722,8 @@ def routes_command(
     mode = recording.current_mode()
     cannot_spend = mode == "replay"
     estimate = 0.0 if cannot_spend else cents_up(len(asked) * calls * routes.USD_PER_QUESTION)
-    check_note = (
-        f", with {checking.PROMPT[0]}/v{checking.PROMPT[1]} beside it" if request_check else ""
-    )
+    check_name = f"{checking.PROMPT[0]}/v{checking.PROMPT[1]} x{check_calls}"
+    check_note = f", with {check_name} beside it" if request_check else ""
     _estimate(
         len(asked),
         0 if cannot_spend else len(asked) * calls * routes.TOKENS_PER_QUESTION,
@@ -1771,7 +1772,7 @@ def routes_command(
         "scope": scope,
         "base": base or None,
         "prompt": f"{prompt[0]}/v{prompt[1]}",
-        "request_check": f"{checking.PROMPT[0]}/v{checking.PROMPT[1]}" if request_check else None,
+        "request_check": check_name if request_check else None,
         "git": versions()["git"],
         "config_sha": versions()["config_sha"],
         **routes.summary(rows, base_routes),
@@ -1793,6 +1794,7 @@ def routes_command(
         typer.echo(f"  moved by the check {body['moved_by_check'] or 'none'}")
         typer.echo(f"  purpose_mantra {body['purpose_mantra'] or 'none'}")
         typer.echo(f"  check failed {body['check_failed'] or 'none'}")
+        typer.echo(f"  harm in at least one call {body['harm_in_a_call'] or 'none'}")
     if base_routes is not None:
         typer.echo(f"  against {base}: {body['changed_n']} changed, deep there {body['base_deep']}")
         for line in body["changed"]:
