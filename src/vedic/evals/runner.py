@@ -247,6 +247,9 @@ class RunInfo(BaseModel):
     deadline_s: float | None = None
     # Session C's word-meaning lookup (C2.5) in this run. False: off, as the API has it.
     word_lookup: bool = False
+    # Session C's normal writer prompt version (C4.2). None: chosen by C's settings, as the
+    # API has it.
+    write_prompt: int | None = None
 
 
 def new_run_id(set_name: str) -> str:
@@ -359,6 +362,7 @@ def live_answer(
     unchecked_sentence: str | None = None,
     deadline_s: float | None = None,
     word_lookup: bool = False,
+    write_prompt: int | None = None,
 ) -> LiveAnswer:
     """Session C's pipeline on live services, built once, at the first question, by the same
     function that builds it for /v1/ask (`vedic.api.wiring.live_pipeline`). Session B's search
@@ -398,6 +402,8 @@ def live_answer(
         more["deadline_s"] = deadline_s
     if word_lookup:
         more["word_lookup"] = True
+    if write_prompt is not None:
+        more["write_prompt"] = write_prompt
 
     async def build() -> tuple[Any, list[str] | None]:
         pipeline = await wiring.live_pipeline(

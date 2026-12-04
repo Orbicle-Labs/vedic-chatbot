@@ -1,0 +1,27 @@
+{
+  "cache_read_tokens": 1434,
+  "cache_write_tokens": 0,
+  "input_tokens": 195,
+  "output_tokens": 79,
+  "request_id": null,
+  "segments": [
+    {
+      "citations": [],
+      "text": "According to An Invented Commentary on Ushas, "
+    },
+    {
+      "citations": [
+        {
+          "cited_text": "At the coming of Ushas, this commentary says, the youngest priest lets the fire rest and the eldest greets the river, so that night and day are both honoured.",
+          "document_index": 0,
+          "end_block_index": 1,
+          "start_block_index": 0
+        }
+      ],
+      "text": "when Ushas comes, the youngest priest lets the fire rest and the eldest greets the river, so that night and day are both honoured."
+    }
+  ],
+  "stop_reason": "end_turn",
+  "text": "According to An Invented Commentary on Ushas, when Ushas comes, the youngest priest lets the fire rest and the eldest greets the river, so that night and day are both honoured.",
+  "thinking_tokens": 0
+}

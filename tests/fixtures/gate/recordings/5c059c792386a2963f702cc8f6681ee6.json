@@ -2,15 +2,15 @@
   "cache_read_tokens": 1616,
   "cache_write_tokens": 0,
   "input_tokens": 34,
-  "output_tokens": 182,
-  "request_id": "req_011Chah9ZmYaBsx53zpBwbww",
+  "output_tokens": 179,
+  "request_id": "req_011Chh3PAGgKNfZk3ocwNBJP",
   "segments": [
     {
       "citations": [],
-      "text": "{\"route\":\"theme\",\"user_language\":\"en\",\"standalone_question\":\"What links the dawn, the river and the fire in these commentaries?\",\"devanagari\":\"इन टीकाओं में उषा, नदी और अग्नि को कौन सा तत्व जोड़ता है?\",\"english\":\"What links the dawn (Ushas), the river and the fire (Agni) in these commentaries?\",\"sanskrit_terms\":[\"उषस्\",\"अग्नि\"],\"commentators\":[],\"word_asked\":null,\"clarify_question\":null,\"clarify_options\":[]}"
+      "text": "{\"route\":\"theme\",\"user_language\":\"en\",\"standalone_question\":\"What links the dawn, the river and the fire in these commentaries?\",\"devanagari\":\"इन टीकाओं में उषा, नदी और अग्नि को कौन सी बात जोड़ती है?\",\"english\":\"What links the dawn (Ushas), the river and the fire (Agni) in these commentaries?\",\"sanskrit_terms\":[\"उषा\",\"अग्नि\"],\"commentators\":[],\"word_asked\":null,\"clarify_question\":null,\"clarify_options\":[]}"
     }
   ],
   "stop_reason": "end_turn",
-  "text": "{\"route\":\"theme\",\"user_language\":\"en\",\"standalone_question\":\"What links the dawn, the river and the fire in these commentaries?\",\"devanagari\":\"इन टीकाओं में उषा, नदी और अग्नि को कौन सा तत्व जोड़ता है?\",\"english\":\"What links the dawn (Ushas), the river and the fire (Agni) in these commentaries?\",\"sanskrit_terms\":[\"उषस्\",\"अग्नि\"],\"commentators\":[],\"word_asked\":null,\"clarify_question\":null,\"clarify_options\":[]}",
+  "text": "{\"route\":\"theme\",\"user_language\":\"en\",\"standalone_question\":\"What links the dawn, the river and the fire in these commentaries?\",\"devanagari\":\"इन टीकाओं में उषा, नदी और अग्नि को कौन सी बात जोड़ती है?\",\"english\":\"What links the dawn (Ushas), the river and the fire (Agni) in these commentaries?\",\"sanskrit_terms\":[\"उषा\",\"अग्नि\"],\"commentators\":[],\"word_asked\":null,\"clarify_question\":null,\"clarify_options\":[]}",
   "thinking_tokens": 0
 }

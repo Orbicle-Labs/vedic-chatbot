@@ -72,6 +72,7 @@ from vedic.answer.replies import FixedKind, fixed_reply
 from vedic.answer.request_check import Checked, RequestCheck
 from vedic.answer.request_check import apply as apply_request_check
 from vedic.answer.script import detect_script, roman_hindi
+from vedic.answer.support import PROMPT as SUPPORT_PROMPT
 from vedic.answer.support import Supported, check_support, support_counts
 from vedic.answer.understand import PROMPT as UNDERSTAND_PROMPT
 from vedic.answer.understand import (
@@ -182,6 +183,14 @@ class Services:
     # service; a measured answer run (the red team) may set a newer version, so it can be
     # measured before it is wired. The default leaves every request as it was.
     understand_prompt: tuple[str, int] = UNDERSTAND_PROMPT
+    # C4.2 (C's log, 4 Dec): the support check's prompt on the normal path. Always
+    # `support.PROMPT` in the service; a measured run may set version 2 or 3 before either is
+    # wired. Version 3 is also sent the cited passages' whole text (`support.READS_PASSAGE`).
+    support_prompt: tuple[str, int] = SUPPORT_PROMPT
+    # C4.2 (C's log, 4 Dec): the normal path's writer prompt, for a measured run of a version
+    # before it is wired. None, the default and the service's: chosen by the settings
+    # (`writer.prompt_for`, from `attribution` and `gap_rule`), as before.
+    write_prompt: tuple[str, int] | None = None
     # #222 from 4 Dec: what the person asks for (a harm request, a mantra for a purpose), asked
     # by one small call beside the understand step, so the understand prompt stays as it is
     # (`request_check`). None, the default: no such call, nothing changes. A measured run sets
@@ -191,6 +200,10 @@ class Services:
     # the passages that hold its meaning go first in search's pool (paths.with_word_meanings).
     # None, the default: off until a measured run (C's log, 4 Dec). A measured run sets it.
     dictionary: Dictionary | None = None
+    # C4.2: to read what the checks drop (`vedic answer --show-dropped`, a person at the
+    # terminal): called on the normal path with each written sentence a check drops, and the
+    # check's name. None, the default and the service's: nothing is kept. Never a log.
+    on_drop: Callable[[Sentence, str], None] | None = None
 
 
 def _list_fields(listing: Listing | None) -> dict[str, object]:
@@ -740,13 +753,22 @@ def _works(sentence: Sentence, passages: Mapping[str, Passage]) -> tuple[str, ..
 
 
 async def _support(
-    sentence: Sentence, titles: Mapping[str, str], rules: SentenceRules, *, on: bool = True
+    sentence: Sentence,
+    titles: Mapping[str, str],
+    rules: SentenceRules,
+    *,
+    on: bool = True,
+    prompt: tuple[str, int] = SUPPORT_PROMPT,
 ) -> Supported:
     """The support check, only for a sentence that passed every code check: a sentence that
-    code drops anyway is not paid for. With the check off, the sentence stays not checked."""
+    code drops anyway is not paid for. With the check off, the sentence stays not checked.
+    The cited passages' whole text goes along; `check_support` sends it only to a version
+    that reads it."""
     if not on or rules.dropped_by(sentence, judged=False) is not None:
         return Supported(sentence=sentence)
-    return await check_support(sentence, titles)
+    cited = {c.passage_id for c in sentence.citations}
+    texts = {pid: p.text for pid, p in rules.passages.items() if pid in cited}
+    return await check_support(sentence, titles, prompt=prompt, passages=texts)
 
 
 async def answer_question(
@@ -1038,9 +1060,12 @@ async def _answer(
         candidates = await services.retriever.retrieve(u)
         run.searched = True
         if u.route is Route.WORD_MEANING and u.word_asked and services.dictionary is not None:
-            candidates = await asyncio.to_thread(
-                with_word_meanings, services.dictionary, u.word_asked, u.mantra_ids, candidates
-            )
+            try:
+                candidates = await asyncio.to_thread(
+                    with_word_meanings, services.dictionary, u.word_asked, u.mantra_ids, candidates
+                )
+            except Exception as error:  # the lookup only adds: search's pool answers without it
+                log.warning("word_lookup_failed", error=type(error).__name__)
     yield run.stage("search", "done", len(candidates))
     run.read("select", (candidate.passage for candidate in candidates))
     yield run.stage("select", "start")
@@ -1124,10 +1149,12 @@ async def _answer(
                 last_shown.append(supported.sentence)
             else:
                 run.dropped[reason] += 1
+                if services.on_drop is not None:
+                    services.on_drop(supported.sentence, reason)
         return out
 
     naming = services.attribution == "name_and_check"
-    writer_prompt = write_prompt_for(
+    writer_prompt = services.write_prompt or write_prompt_for(
         naming=naming, strict_gap=services.gap_rule in STRICT_GAP_NORMAL
     )
     yield run.stage("write", "start")
@@ -1144,7 +1171,13 @@ async def _answer(
             ):
                 if written.sentence is not None:
                     checked = check_sentence(written.sentence, by_id, documents)
-                    checking = _support(checked, titles, rules, on=services.support_check)
+                    checking = _support(
+                        checked,
+                        titles,
+                        rules,
+                        on=services.support_check,
+                        prompt=services.support_prompt,
+                    )
                     pending.append(asyncio.create_task(checking))
                 else:
                     gap = written.gap_reported

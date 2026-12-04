@@ -55,7 +55,9 @@ def replay(
 
     The decision follows `decide` (ARCHITECTURE 8.4): written is the shown sentences plus the
     ones the run's checks dropped (the trace's counts). Nothing kept is a decline; more than
-    half dropped, or a gap the writer reported, is partial. A partial answer stays partial."""
+    half dropped, or a gap the writer reported, is partial. A partial answer stays partial.
+    A deep answer is decided the same way, on its whole counts: a part left with nothing
+    would start a second writing round live, which a replay cannot (C's rule, q2033)."""
     if answer.decision not in REPLAYED or not answer.sentences:
         return None
     kept: list[Sentence] = []

@@ -148,10 +148,11 @@ def register_the_reference_answer(recordings: Path) -> None:
     )
     titles = document_titles(read, gate.works(sorted({p.work_id for p in read})))
     documents = writer.documents_for(read, titles)
+    prompt = gate.WRITE_PROMPT or writer.PROMPT  # the writer the gate's services ask
     register_reply(
         recordings,
         role=writer.ROLE,
-        prompt=writer.PROMPT,
+        prompt=prompt,
         user=writer.user_message(REFERENCE, language, script),
         documents=documents,
         segments=[
@@ -168,7 +169,7 @@ def register_the_reference_answer(recordings: Path) -> None:
     async def written() -> list[Sentence]:
         out = []
         async for piece in writer.write(
-            REFERENCE, read, language=language, script=script, titles=titles, prompt=writer.PROMPT
+            REFERENCE, read, language=language, script=script, titles=titles, prompt=prompt
         ):
             if piece.sentence is not None:
                 out.append(piece.sentence)

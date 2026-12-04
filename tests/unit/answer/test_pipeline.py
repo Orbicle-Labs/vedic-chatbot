@@ -402,7 +402,7 @@ async def test_a_sentence_the_support_check_rejects_is_never_shown(
     from vedic.answer.support import Supported
     from vedic.contracts.models import Support
 
-    async def judge(sentence: Any, titles: Any) -> Supported:
+    async def judge(sentence: Any, titles: Any, **_: Any) -> Supported:
         verdict = Support.NOT_SUPPORTED if "sign" in sentence.text else Support.SUPPORTED
         checks = sentence.checks.model_copy(update={"support": verdict})
         return Supported(sentence=sentence.model_copy(update={"checks": checks}))
@@ -419,6 +419,59 @@ async def test_a_sentence_the_support_check_rejects_is_never_shown(
     assert done.record.support == {"supported": 1, "not_supported": 1}
     references = next(e for e in events if e.kind == "references")
     assert [r.mantra_id for r in references.references] == ["rig/1/1/1"]
+
+
+async def test_each_sentence_a_check_drops_goes_to_on_drop_with_the_check_s_name(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # C4.2: `vedic answer --show-dropped` reads what the checks drop. The service sets nothing.
+    import dataclasses
+
+    from vedic.answer import pipeline
+    from vedic.answer.support import Supported
+    from vedic.contracts.models import Sentence, Support
+
+    async def judge(sentence: Any, titles: Any, **_: Any) -> Supported:
+        verdict = Support.PARTLY if "sign" in sentence.text else Support.SUPPORTED
+        checks = sentence.checks.model_copy(update={"support": verdict})
+        return Supported(sentence=sentence.model_copy(update={"checks": checks}))
+
+    monkeypatch.setattr(pipeline, "check_support", judge)
+    replay(tmp_path, monkeypatch, segments=GOOD)
+    assert services().on_drop is None
+    dropped: list[tuple[Sentence, str]] = []
+    svc = dataclasses.replace(services(), on_drop=lambda s, why: dropped.append((s, why)))
+    events = await run(QUESTION, svc)
+    assert len([e for e in events if e.sentence is not None]) == 1
+    assert [(s.text, why, s.checks.support) for s, why in dropped] == [
+        ("Another calls it a sign of care.", "support", Support.PARTLY)
+    ]
+
+
+@pytest.mark.parametrize(
+    ("chosen", "sent"),
+    [(None, writer.PROMPT), (("write_normal", 2), ("write_normal", 2))],
+)
+async def test_the_writer_gets_the_service_s_write_prompt_or_else_the_settings_one(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    chosen: tuple[str, int] | None,
+    sent: tuple[str, int],
+) -> None:
+    # C4.2: a measured run may send a writer version before it is wired; None changes nothing.
+    from vedic.answer import pipeline
+
+    replay(tmp_path, monkeypatch, segments=GOOD)
+    prompts: list[tuple[str, int]] = []
+
+    async def write(*args: Any, **kwargs: Any) -> Any:
+        prompts.append(kwargs["prompt"])
+        yield writer.WriterEvent(kind="done")
+
+    monkeypatch.setattr(pipeline, "write", write)
+    assert services().write_prompt is None
+    await run(QUESTION, dataclasses.replace(services(), write_prompt=chosen))
+    assert prompts == [sent]
 
 
 # C2.5: a named mantra is read from the library, and coverage is answered by code.
@@ -665,7 +718,7 @@ async def test_a_support_check_cut_off_is_counted_and_its_sentence_shown_not_che
     from vedic.contracts.models import Support
     from vedic.llm.errors import Truncated
 
-    async def judge(sentence: Any, titles: Any) -> Supported:
+    async def judge(sentence: Any, titles: Any, **_: Any) -> Supported:
         if "sign" in sentence.text:
             return Supported(sentence=sentence, ended=Truncated("x", call_id="c-s", cost_usd=0.5))
         checks = sentence.checks.model_copy(update={"support": Support.SUPPORTED})
