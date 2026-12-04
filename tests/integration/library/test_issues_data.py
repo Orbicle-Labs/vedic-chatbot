@@ -122,3 +122,24 @@ def test_the_read_functions_return_names_and_text_by_id(conn: Connection) -> Non
     assert set(mantras) == {"rig/1/1/1", "atharva/1/16/0/3"}
     assert all(row.text and row.pada for row in mantras.values())
     assert lib_read.works_by_ids([]) == {} and lib_read.mantras_by_ids([]) == {}
+
+
+def test_the_work_names_give_each_twin_either_way_round(conn: Connection) -> None:
+    w = lib.works
+    pairs = conn.execute(
+        select(w.c.work_id, w.c.twin_work_id).where(w.c.twin_work_id.is_not(None))
+    ).all()
+    assert len(pairs) == 9
+    names = lib_read.works_by_ids([work for pair in pairs for work in pair])
+    assert all(names[sa].twin == hi and names[hi].twin == sa for sa, hi in pairs)
+    sanskrit, hindi = pairs[0]
+    assert lib_read.works_by_ids([hindi])[hindi].twin == sanskrit  # asked from the Hindi side
+    alone = conn.execute(
+        select(w.c.work_id)
+        .where(
+            w.c.twin_work_id.is_(None),
+            w.c.work_id.not_in(select(w.c.twin_work_id).where(w.c.twin_work_id.is_not(None))),
+        )
+        .limit(1)
+    ).scalar_one()
+    assert lib_read.works_by_ids([alone])[alone].twin is None

@@ -7,12 +7,12 @@ left out. The rows are frozen values. Pass `engine` only in tests; it defaults t
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from functools import lru_cache
 from typing import Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import ColumnElement, Engine, case, func, select, text, true
+from sqlalchemy import ColumnElement, Engine, case, func, or_, select, text, true
 
 from vedic.core.database import get_engine
 from vedic.db import lib_tables as lib
@@ -32,11 +32,14 @@ class _Frozen(BaseModel):
 
 
 class WorkNamesRow(_Frozen):
-    """A work's names for a reference. Same fields as `vedic.answer.references.WorkNames`."""
+    """A work's names for a reference, the fields of `vedic.answer.references.WorkNames`, and
+    its twin: the same author's Sanskrit and Hindi work, either way round, as `twin_passages`
+    joins them (#340). None for a work with no twin."""
 
     work_id: str
     title: str
     author: str | None = None
+    twin: str | None = None
 
 
 class MantraTextRow(_Frozen):
@@ -273,21 +276,44 @@ def coverage_by_work(engine: Engine | None = None) -> dict[str, int]:
 
 def works_by_ids(work_ids: Sequence[str], engine: Engine | None = None) -> dict[str, WorkNamesRow]:
     """Names of the given works: the display title, and the author when the society's list
-    has given one."""
+    has given one. With each, its twin either way round: the work it points to, or the work
+    that points to it."""
     if not work_ids:
         return {}
     w = lib.works
-    stmt = select(w.c.work_id, w.c.display_title, w.c.display_author).where(
-        w.c.work_id.in_(list(set(work_ids)))
+    asked = list(set(work_ids))
+    names = select(w.c.work_id, w.c.display_title, w.c.display_author).where(w.c.work_id.in_(asked))
+    pairs = (
+        select(w.c.work_id, w.c.twin_work_id)
+        .where(
+            w.c.twin_work_id.is_not(None),
+            or_(w.c.work_id.in_(asked), w.c.twin_work_id.in_(asked)),
+        )
+        .order_by(w.c.work_id)
     )
     with (engine or get_engine()).connect() as conn:
-        rows = conn.execute(stmt).all()
+        rows = conn.execute(names).all()
+        twins = _twins(conn.execute(pairs).tuples().all())
     return {
         row.work_id: WorkNamesRow(
-            work_id=row.work_id, title=row.display_title, author=row.display_author
+            work_id=row.work_id,
+            title=row.display_title,
+            author=row.display_author,
+            twin=twins.get(row.work_id),
         )
         for row in rows
     }
+
+
+def _twins(pairs: Iterable[tuple[str, str]]) -> dict[str, str]:
+    """Each work's twin, either way round, from (work_id, twin_work_id) pairs. The table points
+    from a Sanskrit work to its Hindi twin, which points nowhere (`vedic.library.tables`). A
+    work's own pointer comes first; if two works point to one, the first pair given wins."""
+    found: dict[str, str] = {}
+    for work, twin in pairs:
+        found[work] = twin
+        found.setdefault(twin, work)
+    return found
 
 
 def mantras_by_ids(
