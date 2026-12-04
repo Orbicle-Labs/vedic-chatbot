@@ -33,6 +33,7 @@ KEPT = {
     "deadline_stage",  # audit 6.4: the stage the request deadline cut
     "asks_harm",  # #222: understand v7's flag, a yes or no, no visitor text
     "selector_doubted",  # C's selector-doubt measure: a yes or no, no visitor text
+    "selector_missing",  # #363: the selector named a missing part, a yes or no, never the words
     "part_ms",  # M2: each deep part's time to show, in ms, no visitor text
     "route",
     "language",

@@ -1143,6 +1143,19 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - Three invented test questions, one each in English, Hindi and Roman Hindi, all on the deep path: answered with 13 sentences and 14 references in 30.0 s; partial with 15 and 12 in 35.2 s; answered in Hindi with 14 and 8 in 32.0 s. The day stood at $81.92 after them.
 - 5 Dec, **the phase budget at 800 US dollars** (the lead's "budget 300" in the lead's tab, about 01:05 IST; `poe budget` shows it set at 19:35 UTC). By ceilings, 387.36 let through and 412.64 left. A run above $20 still asks a person. Real spend from the call log since 29 Nov, by Brain's read: Claude 170.06, Gemini 11.89, 181.95 in all; the lead compared it with the providers' pages.
   6. **"speed ok":** in D4.1's frame, beside the 6 s target in both tables: the lead, 5 Dec, 7.5 s accepted, even 9 s no issue.
+- 5 Dec, **B's table on #363** (B's 7424318631, relayed by Brain; free, counts and IDs only): 7424382255.
+  - The rows are the wrong declines whose trace shows a decline after select, with passages kept and no write. That finds C's 20 in the full run and the 18 in the baseline; 10 questions are in both.
+  - Full run: the gold mantra is in the pool of 80 and picked in 12 (7 at rank 1), in the pool and not picked in 4, absent in 4. Baseline: 10, 6, 2.
+  - Two of B's columns cannot be filled: the kind of each pick (answers, supports, related) and whether `missing` was given. No record keeps them, the call log included. My proposal, no paid run: C records the counts of each kind and missing yes/no in the AskRecord, and I record them on the `Trace` and in retention's KEPT, before C's paired run. It is for C and B; I do my part on C's NEED.
+  - C took half of it at once (C's NEED): `selector_missing` in the AskRecord, yes or no, never the words. Mine: the field on the `Trace` and in retention's KEPT test, saved right after C's. The pick kinds cannot be counted on C's side: the `Selection` contract carries only passage IDs, `can_answer` and `missing`, so B would add them to the contract (a shared change, B's choice, put on #363 by C).
+- 5 Dec, **D4.1's frame, section 3b filled** (`vedic eval results --main full360-20261205-mini`, report `results/20261204-211422.md`, free):
+  - Wrong references 0 and inexact quotes 0 in 360 (met).
+  - Fully right 72.1% (253 of 351), indicative, against 61.8% in the baseline.
+  - First sentence 7.4 s at the median (7.5 s).
+  - Deep answer 41.2 s at the 95th against 40 s (36.2 s). Not met, and the window explains it:
+    - The 31 deep answers written while the API ran beside the run have a median of 27.9 s and a slowest of 94.2 s (q3018, right after the two errors).
+    - The other 49 have 36.6 s at the 95th.
+    - The frame says the miss is a fact about the window, and that a clean reading needs a run with nothing beside it. D4.1 stays open for the freeze.
 - 4 Dec, **D4.3 begun: RUNBOOK section 9** (708df3f, after a HEADS-UP). Today's measuring commands and switches, the two-step switch of a prompt with the gate's pin, and the real costs read from the call log: the writer pair about $1.25 a run and $0.47 a judge; the gate recording $0.08; check-v0 $0.04 to $0.08 a run.
 - 4 Dec, **G2's "no wrong reference", so far** (Brain's ask, free): 11 runs of 4 December, 824 answers, 0 wrong references, 0 inexact quotes and 0 errors. 7 of the runs have da2e337, and one writes with v6. The gate replays all 24 cases with every citation from the pool. The full run on today's code adds regression360 whole; the red team's last runs were on 1 December.
 - 4 Dec, **D4.1's frame** (Brain's ask, free): `vedic-local/reports/d/results/d41-frame-20261204.md`, outside Git. It holds:

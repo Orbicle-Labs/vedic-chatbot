@@ -124,6 +124,9 @@ class Trace(BaseModel):
     # `selector_doubt` then did (the selector-doubt measure, C's log of 5 Dec). False in
     # older traces, and for a selector that failed.
     selector_doubted: bool = False
+    # Session C's record (#363): the selector named a part its picks do not cover. A yes or
+    # no, never the words. False in older traces, and for a selector that failed.
+    selector_missing: bool = False
     language: str | None = None
     candidate_ids: tuple[str, ...] = ()
     selected_ids: tuple[str, ...] = ()
@@ -512,6 +515,7 @@ async def run_question(question: SetQuestion, answer: AnswerFn, run_id: str) -> 
         route=data.get("route"),
         asks_harm=bool(data.get("asks_harm", False)),
         selector_doubted=bool(data.get("selector_doubted", False)),
+        selector_missing=bool(data.get("selector_missing", False)),
         language=data.get("language"),
         candidate_ids=tuple(data.get("candidate_ids", ())),
         selected_ids=tuple(data.get("selected_ids", ())),
