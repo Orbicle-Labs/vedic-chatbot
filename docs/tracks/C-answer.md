@@ -1573,3 +1573,8 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     3. **regression360's 40 word-meaning questions, with it on, against the baseline's marks:** `fully_right` at least 20 (baseline 22), `wrong` at most 7 (baseline 5).
     - If all three pass, C turns it on in `build_services` and logs it. If any fails, it stays off and the counts go to the lead.
     - Estimate: about 112 answers and their marks, roughly $3. It needs A's read synced here, C's `db_dictionary` in `services.py`, and a flag in D's wiring.
+    - D's estimate is nearer $6, at the baseline's $0.047 a question plus the judge. It is inside the phase budget.
+  - **Wired for runs (20:42 IST), after Brain's sync brought A's read (230b12a; both data tests passed here, #342 comment 7415479477):**
+    - `services.DbDictionary(scope)` over `lib_read.word_meaning_passages`, with a test that holds it to the `Dictionary` protocol. `build_services` leaves it off.
+    - A live check with no model call: all 36 words of c25-words find 1 to 5 passages on mini.
+    - D adds `--word-lookup off|on` to its wiring and runs the three runs.
