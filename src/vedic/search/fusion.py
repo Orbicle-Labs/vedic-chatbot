@@ -81,3 +81,46 @@ def fuse_mantras(
         )
         for mantra_id in order
     ]
+
+
+def with_floor(
+    ranked: Sequence[MantraScore], arms: Sequence[str], n: int, top: int, reserved: int
+) -> list[MantraScore]:
+    """The first `top` of `ranked`, changed so that each named arm's best `n` mantras are in
+    it (E8b, #363). Not wired: E8b measures it first.
+
+    `ranked` is the whole fused order, longer than `top`. A named arm's best mantras are those
+    with its lowest `best_ranks`. One that fusion left below `top` is lifted, best fused first,
+    into the place of the last mantra in the top that no named arm keeps. At most `reserved`
+    mantras are lifted, and only places from `top - reserved` on change, so the first
+    `top - reserved` never move. With the weights of E8, a mantra that only a keyword arm finds,
+    even at rank 1, ranks below every mantra in the dense arm's top 50; this lets it in.
+    """
+    keep: set[str] = set()
+    for arm in arms:
+        found = sorted(
+            (m for m in ranked if arm in m.best_ranks),
+            key=lambda m: (m.best_ranks[arm], m.mantra_id),
+        )
+        keep.update(m.mantra_id for m in found[:n])
+    chosen = list(ranked[:top])
+    first_free = max(top - reserved, 0)
+    lifted: list[MantraScore] = []
+    for mantra in ranked[top:]:
+        if len(lifted) == reserved:
+            break
+        if mantra.mantra_id not in keep:
+            continue
+        spot = next(
+            (
+                i
+                for i in range(len(chosen) - 1, first_free - 1, -1)
+                if chosen[i].mantra_id not in keep
+            ),
+            None,
+        )
+        if spot is None:
+            break
+        del chosen[spot]
+        lifted.append(mantra)
+    return chosen + lifted

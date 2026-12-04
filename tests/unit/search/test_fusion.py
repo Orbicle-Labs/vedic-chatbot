@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from vedic.contracts.models import Hit
-from vedic.search.fusion import RRF_K, fuse_mantras, rrf
+from vedic.search.fusion import RRF_K, MantraScore, fuse_mantras, rrf, with_floor
 
 WEIGHTS = {"exact_mantra": 2.0, "kw_passage": 1.0, "dense_passage": 1.0}
 
@@ -118,3 +118,70 @@ def test_a_hit_from_an_arm_with_no_weight_is_an_error() -> None:
 
 def test_no_hits_gives_no_mantras() -> None:
     assert fuse_mantras([], WEIGHTS) == []
+
+
+# ---------------------------------------------------------------- with_floor, E8b (#363)
+
+
+def scored(mantra_id: str, **ranks: int) -> MantraScore:
+    return MantraScore(mantra_id=mantra_id, score=0.0, best_ranks=ranks)
+
+
+# Fused order m1..m8. kw_passage's best is m7 (rank 1), then m4 (rank 2); kw_roman's is m8.
+RANKED = [
+    scored("m1", dense_passage=1),
+    scored("m2", dense_passage=2),
+    scored("m3", dense_passage=3),
+    scored("m4", dense_passage=4, kw_passage=2),
+    scored("m5", dense_passage=5),
+    scored("m6", dense_passage=6),
+    scored("m7", kw_passage=1),
+    scored("m8", kw_roman=1),
+]
+
+
+def ids(mantras: list[MantraScore]) -> list[str]:
+    return [m.mantra_id for m in mantras]
+
+
+def test_a_keyword_best_below_the_top_takes_the_place_of_the_last_mantra_no_arm_keeps() -> None:
+    assert ids(with_floor(RANKED, ["kw_passage"], 1, 5, 2)) == ["m1", "m2", "m3", "m4", "m7"]
+
+
+def test_a_kept_mantra_already_in_the_top_is_not_dropped_to_make_room() -> None:
+    # kw_passage's best two are m7 and m4. The free places are 4 and 5: m4 is kept and stays,
+    # and m5 makes room
+    floored = with_floor(RANKED, ["kw_passage"], 2, 5, 2)
+    assert ids(floored) == ["m1", "m2", "m3", "m4", "m7"]
+
+
+def test_the_first_top_minus_reserved_never_move() -> None:
+    floored = with_floor(RANKED, ["kw_passage", "kw_roman"], 1, 5, 2)
+    assert ids(floored)[:3] == ["m1", "m2", "m3"] and ids(floored) == ["m1", "m2", "m3", "m7", "m8"]
+
+
+def test_no_more_than_reserved_are_lifted() -> None:
+    floored = with_floor(RANKED, ["kw_passage", "kw_roman"], 1, 5, 1)
+    assert ids(floored) == ["m1", "m2", "m3", "m4", "m7"]
+
+
+def test_lifting_stops_when_every_free_place_is_kept() -> None:
+    # top 4 with 1 free place: m4 is kept (kw_passage rank 2), so m7 has nowhere to go
+    assert ids(with_floor(RANKED, ["kw_passage"], 2, 4, 1)) == ["m1", "m2", "m3", "m4"]
+
+
+def test_no_arms_or_no_reserve_leaves_the_fused_top_as_it_was() -> None:
+    assert ids(with_floor(RANKED, [], 2, 5, 2)) == ["m1", "m2", "m3", "m4", "m5"]
+    assert ids(with_floor(RANKED, ["kw_passage"], 1, 5, 0)) == ["m1", "m2", "m3", "m4", "m5"]
+
+
+def test_a_short_order_is_returned_whole() -> None:
+    assert ids(with_floor(RANKED[:3], ["kw_passage"], 1, 5, 2)) == ["m1", "m2", "m3"]
+
+
+def test_the_floor_works_on_what_fuse_mantras_returns() -> None:
+    weights = {"kw_passage": 0.25, "dense_passage": 2.0}
+    hits = [hit("dense_passage", f"d{i}", i) for i in range(1, 6)] + [hit("kw_passage", "k1", 1)]
+    ranked = fuse_mantras(hits, weights, top=100)
+    assert ids(ranked[:5]) == ["d1", "d2", "d3", "d4", "d5"]  # the keyword rank 1 is last
+    assert ids(with_floor(ranked, ["kw_passage"], 1, 5, 1)) == ["d1", "d2", "d3", "d4", "k1"]
