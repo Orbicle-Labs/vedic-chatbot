@@ -1409,3 +1409,8 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - Where the words typed are not part of every row's name, the rows differ from them only in a final visarga or a case ending, which A's loose key folds together. They match as A defines a match.
     - Every deity and seer key with 2 or more stored forms, asked three ways: 532 lists of 2 or more rows (deity 164, seer 368). In none of them does `typed` hold a word of the question frame ("as", "seer", "ऋषि" and the like).
     - Once, a seer asked by its first word matched over the next English word too. That list has one row, so the reply shows the stored name and the span is never shown.
+- 4 Dec, **D's exact-v0 after D-72 and #301:** deity 58/60. l0053 (en) and l0054 (hi_roman) are `not_a_list`, new items chosen by form. Traced by C:
+  - B's parser gives `deity`. C's `with_devanagari` rightly adds nothing, as the name has no marks.
+  - A's `name_key` drops a visarga anywhere on the Devanagari side, but a Roman `h` only at the end of a word. A one-word Roman spelling with a visarga inside it gives another key.
+  - On the full library: 5 deity, 7 seer and 9 metre stored names. The question goes the normal path, never to a wrong list.
+  - Sent to A on #306 with an invented example. C changes nothing.
