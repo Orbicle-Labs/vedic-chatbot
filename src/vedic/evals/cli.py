@@ -39,7 +39,7 @@ import hashlib
 import json
 import math
 import sys
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Annotated, Any, NoReturn
 
@@ -1705,6 +1705,26 @@ async def _support_verdict(sentence: Sentence, titles: Mapping[str, str]) -> Sup
     return checked.sentence.checks.support
 
 
+def _support_checker(
+    prompt: tuple[str, int], passages: Mapping[str, str]
+) -> Callable[[Sentence, Mapping[str, str]], Awaitable[Support]]:
+    """Session C's support check with another prompt version (C4.2): `passages` (passage ID
+    to its whole text) reach only a version that reads them, and only the cited ones."""
+    from vedic.answer.support import check_support
+
+    async def verdict(sentence: Sentence, titles: Mapping[str, str]) -> Support:
+        checked = await check_support(
+            sentence,
+            titles,
+            time_limit_s=check.CHECK_TIME_S,
+            prompt=prompt,
+            passages=passages or None,
+        )
+        return checked.sentence.checks.support
+
+    return verdict
+
+
 GATE_USD_PER_QUESTION = 0.03  # a recorded question: understand, select, write, support checks
 # A recorded deep case at its token limits (config/models.yaml): understand, the plan (Sonnet,
 # 700 out), the writer (Sonnet, 3,000 out), the Opus check (3,000 out) and a gap round of one
@@ -2550,12 +2570,26 @@ def check_run(
             "material detail changed at a time, against faithful paraphrases.",
         ),
     ] = False,
+    support_prompt: Annotated[
+        int,
+        typer.Option(
+            min=0,
+            help="Session C's support_check prompt version for this measure (C4.2). 0: C's.",
+        ),
+    ] = 0,
 ) -> None:
     """Run session C's support check on every check-v0 point: how often the true points pass
     and the broken ones are caught. One Haiku call per point. With --meaning, on the invented
-    set that tests meaning: unsupported claims missed and faithful claims wrongly dropped."""
+    set that tests meaning: unsupported claims missed and faithful claims wrongly dropped.
+    With --support-prompt, another version of C's prompt; one that reads the cited passages
+    whole gets them from the library by ID (an invented passage is not there: none is sent)."""
+    from vedic.answer import support
+
     if meaning and confirmed is not None:
         refuse("--meaning reads an invented set, which needs no people's marks: leave --sheet out")
+    prompt = (support.PROMPT[0], support_prompt) if support_prompt else support.PROMPT
+    if not (PROMPTS_DIR / prompt[0] / f"v{prompt[1]}.md").is_file():
+        refuse(f"there is no prompt {prompt[0]}/v{prompt[1]}")
     if meaning:
         points = check.meaning_points(check.load_meaning())
     else:
@@ -2568,27 +2602,48 @@ def check_run(
             confirmed_by = judging.marked_by(confirmed)  # people, or the second model (D-70)
         except ValueError as error:
             refuse(str(error))
+    passages: dict[str, str] = {}
+    if prompt[1] in support.READS_PASSAGE:
+        from vedic.db.lib_read import passages_by_ids
+
+        ids = sorted({c.passage_id for p in points for c in p.sentence.citations})
+        passages = {pid: row.text for pid, row in passages_by_ids(ids).items()} if ids else {}
     mode = recording.current_mode()
     cannot_spend = mode == "replay" or not points
-    usd = 0.0 if cannot_spend else cents_up(len(points) * check.USD_PER_POINT)
-    tokens = 0 if cannot_spend else len(points) * check.TOKENS_PER_POINT
-    _estimate(len(points), tokens, usd, f"session C's support check, mode {mode}", "points")
+    # A version that reads the passages sends them on top of each point: one token a character.
+    extra = sum(
+        len(passages[pid])
+        for p in points
+        for pid in dict.fromkeys(c.passage_id for c in p.sentence.citations)
+        if pid in passages
+    )
+    tokens = 0 if cannot_spend else len(points) * check.TOKENS_PER_POINT + extra
+    usd = 0.0 if cannot_spend else cents_up(tokens * check.USD_PER_POINT / check.TOKENS_PER_POINT)
+    label = f"{prompt[0]}/v{prompt[1]}"
+    how = f"session C's support check, {label}, mode {mode}"
+    if passages:
+        how += f", with {len(passages)} cited passages whole"
+    _estimate(len(points), tokens, usd, how, "points")
     approve(usd, max_usd, cannot_spend=cannot_spend)
     set_name = check.MEANING_SET if meaning else check.SET_NAME
+    checker = _support_verdict if not support_prompt else _support_checker(prompt, passages)
     with ledger.tagged(f"check-{set_name}"):  # the support check's calls, by the set they read
-        results = asyncio.run(check.check_points(points, _support_verdict))
+        results = asyncio.run(check.check_points(points, checker))
     body: dict[str, Any] = {
         "set": set_name,
         "git": versions()["git"],
+        "support_prompt": label,
+        "passages_sent": len(passages),
         "mode": mode,
         "confirmed_only": confirmed is not None,
         "confirmed_by": confirmed_by,  # "second_model" is GPT's, never people's (D-70)
         **check.report(results),
         "results": [r.model_dump() for r in results],
     }
-    path = runner.runs_dir().parent / "check" / f"{runner.new_run_id(set_name)}.json"
+    name = runner.new_run_id(set_name) + (f"-v{prompt[1]}" if support_prompt else "")
+    path = runner.runs_dir().parent / "check" / f"{name}.json"
     exact.write_report(body, path)
-    typer.echo(f"{set_name}, {len(results)} points. Report: {path}")
+    typer.echo(f"{set_name}, {len(results)} points, {label}. Report: {path}")
     for name in ("true_passed", "broken_caught"):
         value = body[name]
         typer.echo(
