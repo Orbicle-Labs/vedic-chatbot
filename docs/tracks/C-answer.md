@@ -2174,3 +2174,10 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - **What follows:** `writer.PROMPT` stays at v6, and v7.md stays in the folder, unwired, as the recorded run's prompt.
     - Brain may hand the lead arm A's 26 rows with sentences alone. That would show whether v6 itself tells a wish as a fact in at least 3 answers.
     - If so, kind 2 may get another try, in a form other than v7's rule, with its own line first. If not, kind 2 is closed.
+- 5 Dec 02:42 IST, **the selector's doubt: where the gold mantra stood, read free for B on #363** (comment 7424374811; scratch `cdoubt/gold_rank.py`). Every doubt decline of side A in the two full runs, 38 in all (18 and 20):
+  - **The gold record picked: 13. The gold mantra picked, by another work's record: 9.** So in 22 of 38 the selector picked the right mantra and still said its picks cannot answer: B's "too strict" cause. The gold mantra was first in the pool in 12 of the 22.
+  - **In the pool, not picked: 10.** These are q1049, q2002, q2004, q2014 twice, q2017 twice (rank 1 both times), q2035, q2079 and q1084.
+  - **Absent from the pool: 6.** These are q1005 and q2018 in both runs, q1012 and q3064. `write` cannot help these.
+  - The traces keep neither `missing` nor the pick labels.
+  - **Added to the paired run's report, beside the line, before any run:** side A's doubted rows are split by these four kinds, with each kind's labels under `write`. The four points do not change.
+  - B may draft select v3 (a question answered in its main point is answerable). C reviews it.
