@@ -422,6 +422,8 @@ def wired_settings(services: Any) -> dict[str, Any]:
     out["library"] = getattr(services, "library", None) is not None
     if getattr(services, "dictionary", None) is not None:  # C2.5's word lookup, when a run sets it
         out["dictionary"] = True
+    if getattr(services, "write_prompt", None) is not None:  # C4.2's writer, when a run sets it
+        out["write_prompt"] = _plain(services.write_prompt)
     return out
 
 

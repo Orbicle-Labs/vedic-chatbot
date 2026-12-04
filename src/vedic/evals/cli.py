@@ -607,6 +607,14 @@ def run(
     word_lookup: Annotated[
         bool, typer.Option(help="Session C's word-meaning lookup (C2.5) on for this run.")
     ] = False,
+    write_prompt: Annotated[
+        int,
+        typer.Option(
+            min=0,
+            help="Another prompts/write_normal/vN.md for every normal answer of this run "
+            "(C4.2). 0: as C's settings choose it.",
+        ),
+    ] = 0,
 ) -> None:
     """Run a question set through the pipeline: a trace per question and the measures."""
     limits = _role_limits(role_limit or [])
@@ -614,6 +622,14 @@ def run(
         refuse("the invented pipeline has no dictionary")
     if word_lookup and history:
         refuse("a run with --word-lookup is a measure of a setting: never in history.csv")
+    if write_prompt and invented:
+        refuse("the invented pipeline has no writer prompt")
+    if write_prompt and history:
+        refuse("a run with --write-prompt is a measure of a prompt: never in history.csv")
+    if write_prompt and not (PROMPTS_DIR / "write_normal" / f"v{write_prompt}.md").is_file():
+        refuse(
+            f"--write-prompt {write_prompt}: there is no prompts/write_normal/v{write_prompt}.md"
+        )
     if deep_reading and deep_reading not in wiring_deep_readings():
         refuse(f"--deep-reading must be one of {', '.join(wiring_deep_readings())}")
     if unchecked and unchecked not in wiring_unchecked():
@@ -733,6 +749,8 @@ def run(
         refuse("the run began with another --unchecked or --deadline-s; resume it the same")
     if earlier is not None and earlier.word_lookup != word_lookup:
         refuse("the run began with another --word-lookup; resume it with the same")
+    if earlier is not None and (earlier.write_prompt or 0) != write_prompt:
+        refuse("the run began with another --write-prompt; resume it with the same one")
     todo = [q for q in questions if q.qid not in {t.qid for t in done}]
     mode = recording.current_mode()
     cannot_spend = invented or mode == "replay"
@@ -784,6 +802,8 @@ def run(
             as_api["deadline_s"] = deadline_s
         if word_lookup:
             as_api["word_lookup"] = True
+        if write_prompt:
+            as_api["write_prompt"] = write_prompt
         try:
             answer = runner.live_answer(
                 pipeline,
@@ -863,6 +883,7 @@ def run(
             unchecked_sentence=unchecked or None,
             deadline_s=deadline_s or None,
             word_lookup=word_lookup,
+            write_prompt=write_prompt or None,
         )
 
     def resumed(

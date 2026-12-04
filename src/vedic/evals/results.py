@@ -477,6 +477,7 @@ def settings(info: RunInfo) -> str:
             "selector_doubt",
             "select_prompt",
             "understand_prompt",
+            "write_prompt",
             "family",
         )
         if getattr(info, name) is not None
