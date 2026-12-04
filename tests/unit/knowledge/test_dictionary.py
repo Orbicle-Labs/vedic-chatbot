@@ -238,6 +238,40 @@ def test_a_word_a_plus_sign_and_a_word_before_one_dash_are_one_word() -> None:
     assert is_pada_word("न+गमत", PADA)
 
 
+def test_a_word_of_the_mantra_a_dash_and_the_next_word_before_one_dash_are_one_word() -> None:
+    # #105, dayalmuni-atharva-gu rows 87, 128, 148 and 244: word, dash, word, dash, meaning.
+    cell = "कलम् - કાંઠો आ-गमत - આવે છે न-वनधरः−રક્ષક નહીં"
+    assert cut(cell, "dash", full_stop=True) == [
+        ("कलम्", "કાંઠો"),
+        ("आ-गमत", "આવે છે"),
+        ("न-वनधरः", "રક્ષક નહીં"),
+    ]
+    assert entry_key("आ-गमत") == "आ गमत"
+    assert is_pada_word("आ-गमत", PADA)
+    # After a word that is no pada form, or with a space at the dash, the next word stands alone.
+    assert cut("कलम्-गमत - આવે", "dash") == [("गमत", "આવે")]
+    assert cut("आ- गमत - આવે", "dash") == [("गमत", "આવે")]
+
+
+def test_a_note_in_brackets_stays_inside_its_meaning_where_the_profile_says_so() -> None:
+    # #105, vedkumar-yajur-mr: the commentator's explanations in round brackets.
+    cell = "(कलम्) तट (चछडा टठा) असा (पुनः) फिर (आ गमत) येतो"
+    entries = parse(cell, "paren", pada_keys=PADA, bracket_notes=True)
+    assert [(e.word, cell[e.meaning_start : e.meaning_end]) for e in entries] == [
+        ("कलम्", "तट (चछडा टठा) असा"),
+        ("पुनः", "फिर"),  # one word: no note
+        ("आ गमत", "येतो"),  # a pada word: no note
+    ]
+    assert cut(cell, "paren")[1] == ("चछडा टठा", "असा")  # every other profile: a word
+    assert {p.name for p in PROFILES if p.bracket_notes} == {"vedkumar-yajur-mr"}
+
+
+def test_an_entry_whose_meaning_holds_no_letter_is_left_out() -> None:
+    # #105, dayanand-rig-sa rows 63, 141 and 235: the cell's last bracket, then a verse mark only.
+    assert cut("(कलम्) तट (पुनः) ॥३॥", "paren") == [("कलम्", "तट")]
+    assert cut("(कलम्) तट (पुनः) । २", "paren") == [("कलम्", "तट")]
+
+
 def test_the_subodh_rules_keep_their_cut() -> None:
     # The standard sentence end does not reach Subodh's accepted profiles.
     assert subodh("(कखा) गघा। चछा (टठा) डढा") == [("कखा", "गघा। चछा"), ("टठा", "डढा")]

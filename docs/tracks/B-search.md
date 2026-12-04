@@ -432,11 +432,25 @@ named A.
   - B lands A's last commits and opens the phase report.
   - Phase 2 had no report of its own, so this report covers phases 2 and 3.
   - Neither A's nor B's track has a task in phase 4. In phase 4 every session takes fixes from the lead's ranked list (BUILD_PLAN section 4).
+- **4 Dec: landing #325 merged** as fd7a254, notice #326, the label `shared`. It was the landing at the end of phase 3: A's `docs/DATA_SCOPE.md` section 8 (70432ce), A's track with A3.2 ticked and A3.4 parked on #323, and B's track. Each tab cross-checked the other's commits.
+- **4 Dec: the phase 3 report is #327** (to-l), and it covers phases 2 and 3.
+  - The gates: G2 and G3 are not met on this laptop's side. They wait on the sets and cards (#38, #139), the server (#46) and the topics (#109).
+  - No landing of this laptop changed a guard file.
+  - This laptop has spent 0.69 US dollars in all, on 29 Nov.
+  - B told the developer: PHASE 3 ENDED on this laptop.
+- **4 Dec: PHASE-START 4 sent to A.** Neither track has a phase 4 task, so both tabs keep the bus and take the lead's ranked fixes when they come.
+  - No budget is open on this laptop (D-60), so there is nothing for `uv run poe budget keep` to keep.
 - **Docker Desktop is not running on this laptop** (4 Dec, `uv run poe doctor`). Postgres and Qdrant are unreachable, so the data tests here and B's keyword rebuild after D-72 wait. Starting it is a step for a person, and B said so on #283.
 
 #### Needs the lead
 
-- Nothing that only the lead can give. B's open tasks wait for session D's E8 run (#133), the topic list (#109), the server (#46) and `human-v0` (#61).
+- Nothing that only the lead can give. B's open tasks wait for:
+  - the mini library's sets and cards (#38, #139), run by session D;
+  - the topic sheet's review (#109);
+  - the server (#46);
+  - the set that D reworks from the society's book in place of `human-v0` (#61).
+  - #133, D's E8 interim run, is closed.
+- A person starts Docker Desktop on the Data laptop.
 
 #### Decided without the lead
 
