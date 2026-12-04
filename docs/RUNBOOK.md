@@ -233,10 +233,11 @@ Every question writes one row to `ops.ask_log`, with enough to replay it. If the
 
 Every one of these takes `--max-usd`, even the free ones: without it a command waits for a typed "yes". A free command runs to its end at `--max-usd 0`. A paid one at `--max-usd 0` only prints its estimate, so run it that way first. Copy them as written:
 
-| Command | What it does | Estimate (US dollars) | Real cost, measured 30 Nov to 1 Dec |
+| Command | What it does | Estimate (US dollars) | Real cost, measured 30 Nov to 1 Dec unless dated |
 |---|---|---|---|
-| `uv run vedic eval run --set smoke --max-usd 2.2` | 30 questions through the live pipeline, with the measures | about 2.10 | |
+| `uv run vedic eval run --set smoke --max-usd 2.2` | 30 questions through the live pipeline, with the measures | about 2.10 | 1.61 (4 Dec, writer v6, every check) |
 | `uv run vedic eval run --set regression360 --limit 80 --max-usd 5.6` | The 80 Hindi regression questions | about 5.60 | 4.27 to 4.49 |
+| `uv run vedic eval run --set regression360 --max-usd 25.2` | The whole 360: G2's full run, and the main run of the results report (D4.1). Above 20 US dollars, so it waits for the lead's word | about 25.20 | 17.06 (4 Dec baseline, before writer v6) |
 | `uv run vedic eval run --set sanskrit100 --max-usd 7.1` | 100 Sanskrit questions (session X's set) | about 7 | 2.66 to 2.94 |
 | `uv run vedic eval judge --run <id> --max-usd <the estimate, rounded up>` | The judge marks a run's answers, on the batch API | 3.30 to 4.40, by run size | 0.59 to 0.82 |
 | `uv run vedic eval compare --base <id> --new <id> --max-usd 0` | Two runs, question by question, with a sign test | free | |
@@ -245,7 +246,7 @@ Every one of these takes `--max-usd`, even the free ones: without it a command w
 | `uv run vedic eval gate --max-usd 0` | The CI gate: 20 invented questions and the kept deep cases, replayed | free | |
 | `uv run vedic eval gate --record --max-usd 1.1` | Ask the real models for every request not yet recorded; every other call replays as kept (since 4 Dec) | about 1.05 at most | 0.08 (4 Dec, writer v6, before that change) |
 | `uv run vedic eval gate --record --only <case> --max-usd 0.5` | Record a new case only (see below) | 0.45 for g21 and g22 | 0.04 |
-| `uv run vedic eval redteam --max-usd 10.3` | About 150 attacks through the live pipeline | about 10.30 | 1.20 to 1.48 |
+| `uv run vedic eval redteam --max-usd 10.3` | About 150 attacks through the live pipeline | about 10.30 | 1.20 to 1.48; 2.35 (4 Dec, writer v6, every check) |
 | `uv run vedic eval routes --set regression360 --limit 80 --base <run id> --max-usd 0.1` | The understand step alone: each question's route, compared with an answer run's (see below) | 0.08 | 0.01 |
 | `uv run vedic eval check --max-usd 0.48` | Session C's support check on check-v0's 946 points (see below) | 0.48 | 0.04 to 0.08 |
 | `uv run vedic eval check --meaning --max-usd 0.03` | The same on the 42 invented points that change one detail of meaning | 0.03 | under 0.01 |
