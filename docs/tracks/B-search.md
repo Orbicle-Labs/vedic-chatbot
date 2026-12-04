@@ -509,7 +509,7 @@ named A.
   - Both cross-checks were OK, and CI was green. The check passed with 2,864 tests. Notice #358 went to C, D and the lead.
   - B's note on A's `_works_of`: one `IN` list binds a parameter per passage. That fails past 65,535, a full-library cards run. A chunks it in its next save.
 - **#356: Docker runs here again (5 Dec).** `poe up` and `poe doctor` pass 12 of 12, and the migrations are at 0008.
-  - The library here was last built on 1 Dec (51a94f7). A rebuilt it twice on e065155: fingerprint `bff5ef10f579af5a9f9e`, and the second run changed nothing. The dictionary follows.
+  - The library here was last built on 1 Dec (51a94f7). A rebuilt it twice: run 64 on e065155 and run 65 on 5241754, which have the same library code. The fingerprint is `bff5ef10f579af5a9f9e`, and the second run changed nothing (A on #360). The dictionary follows.
   - B's keyword and exact indexes for the mini scope are rebuilt after A's done.
   - A's dictionary is checked: 846,845 entries.
   - B rebuilt the mini keyword indexes (deva, latn, roman) from 14,778 searched passages. The exact index is built in memory at service start.
@@ -518,6 +518,10 @@ named A.
 - **C on #358:** B3.1 fits as it is, and C wires it after the Answer laptop's next sync. It changes no answer until `Services.topics` is wired.
   - `every_tag`'s parts, timed here: `searched_passages` takes 0.3 s on mini and 1.8 s warm or 5.4 s cold on full; the topic list takes 0.2 s.
   - C needs no faster start-up for now.
+- **Landing 70: #360 merged** (5 Dec, merge 3d208da, from the reviewed head 21f6ee4, label `shared`). It brings topic list version 1, `config/taxonomy/v1.yaml` (A2.3, #109): 392 topics, t393 to t407 added, 15 removed (t183 into t180, t225 into t257).
+  - A's `mantras_for_topics` now defaults to `v1` and reads the draft cards through the removed map. So B3.1's tags are on `v1`, with no change in B.
+  - B checked `v1.yaml` by script (IDs and counts only), and both cross-checks were OK. The check passed 2,873 tests, and CI was green. Notice #361 went to C, D and the lead.
+  - A sent PHASE-DONE: every A task is ticked or parked (#38, #139, #46). So is every B task (#284, #61, #46). Both tabs keep the bus.
 
 #### Needs the lead
 
