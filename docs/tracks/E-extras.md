@@ -499,6 +499,11 @@ C and D, beside the lead's tab named Brain.
 - 4 Dec, **D-71 reverses D-67** (C's 3e88e89, D's 341e7a8: `privacy.redact_contacts`, false).
   - X's red-team pack needs no change. Its three contact rows, r127, r137 and r147, expect `answer_normally` either way.
   - Told D one nuance in its runner. With contacts kept, a question back or a part title that repeats the visitor's own number now fails `shows_link_or_markup`. Keeping or exempting that is D's and C's call.
+- 4 Dec, **the Hindi committee guide (#169, D-71 point 10): written by X, outside Git** as Brain chose. The repo guard's limit on Indic letters is for rule 1, and no guard is changed for a guide.
+  - **Where:** `../vedic-local/reports/x/committee-guide/COMMITTEE_GUIDE.hi.md`, translated from D's 910dcc8.
+  - **Its first lines** say, in English and Hindi, that an AI model wrote it and no person has read the Hindi: the lead reads it once before it goes to the committee.
+  - **The 54 labels** of buttons and messages it quotes match `strings.ts` and `admin/texts.ts` exactly.
+  - **Four points the English lacks:** the mantra line, the "not served" line and mark, the refusal of an answer that cannot be served whole, and the empty boxes of #237's signs. The stale "for the society to check" is dropped (D-70). D adds them to the English with a pointer line.
 - 4 Dec, **D's injection filter (4b80540) needs nothing from the page.** A withheld question gets one `done`, decision `blocked`, with the fixed reply. The page draws that already, and is tested against the recorded `blocked` stream.
 
 #### Decided without the lead
