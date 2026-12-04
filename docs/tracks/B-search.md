@@ -35,7 +35,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 - [x] **B1.3 Keyword indexes.** One for Devanagari text, one for English, routed by the script of each question form. *Done when:* a Devanagari form never searches the English index.
 - [x] **B1.4 Exact lookup.** A reference parser for all four Vedas in Hindi, English and Roman forms, with Devanagari digits. Then pasted mantra text: exact key match, then near match over mantra and pada text. *Done when:* 200 invented reference strings parse correctly, and mantra recall is reported for the questions that quote Sanskrit words.
 - [x] **B1.5 Retriever and selector.** Arms run in parallel on the three forms. Fusion at mantra level. The pool. The Haiku selector with a fixed output shape. *Done when:* it is on `main`, and session C calls `retrieve` and `select` on the Answer laptop's mini library.
-- [ ] PARKED #46 **B1.6 Baseline numbers.** Run the regression set on the mini library, then on the full library. *Done when:* the numbers are in `docs/experiments/baseline.md` next to the C2 figures for bge-m3 (mantra recall at 10 of 0.74 on the test corpus, and 0.50 to 0.52 on the full library).
+- [ ] PARKED #307 **B1.6 Baseline numbers.** Run the regression set on the mini library, then on the full library. *Done when:* the numbers are in `docs/experiments/baseline.md` next to the C2 figures for bge-m3 (mantra recall at 10 of 0.74 on the test corpus, and 0.50 to 0.52 on the full library).
 
 ## Phase 2. Layers and experiments (1 to 5 Dec)
 
@@ -364,6 +364,24 @@ named A.
     1. Whether a config-only `update_collection` starts the optimizer at once. The first status read could be green before indexing starts, or grey for the whole wait.
     2. `upsert_batch` also retries a 4xx, which cannot pass.
   - D's first full load reports on #300 how long the wait lasted.
+- **4 Dec: the full library's vectors are live on the Answer laptop** (D on #300, D-71's stopgap). The load ran on #301's code:
+  - 6 min 33 s, 300,822 points, all indexed, 8 segments;
+  - no retry or nudge line in the log;
+  - preflight DENSE, with 0 missing and 0 stale everywhere;
+  - the 192 passages that D-72 changed were embedded again for $0.0094.
+  #300 is closed.
+- **4 Dec: landing #304 merged** as d2e0bb8, notice #305.
+  - It carried B's follow-up to A's points (86feb8a):
+    - a held index update is sent again;
+    - done means green with no optimization running or queued (Qdrant 1.17+ `/optimizations`);
+    - grey is nudged once;
+    - a 4xx is final.
+  - A's third point became e6c89fc: a red build is raised and dropped, so `--keep 1` cannot drop the good one.
+  - A's #303 data test came along. D needs no second load.
+- **B1.6 moves from #46 to #307.** The full-library half of the baseline needs the full collection, not the server: only B3.3 and B3.4 need the server.
+  - `test_baseline_dense_data.py` now takes both scopes and records the weights (8f01302).
+  - D runs it on the Answer laptop for about half a cent (#307).
+  - Mini runs again so that both scopes use today's weights (E8 interim).
 
 #### Needs the lead
 
