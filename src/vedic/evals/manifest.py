@@ -420,6 +420,8 @@ def wired_settings(services: Any) -> dict[str, Any]:
     retriever = getattr(services, "retriever", None)
     out["pool"] = _plain(getattr(retriever, "settings", None))
     out["library"] = getattr(services, "library", None) is not None
+    if getattr(services, "dictionary", None) is not None:  # C2.5's word lookup, when a run sets it
+        out["dictionary"] = True
     return out
 
 

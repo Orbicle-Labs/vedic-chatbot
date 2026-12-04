@@ -602,9 +602,16 @@ def run(
             min=0.0, help="A request-wide deadline in seconds for this run (audit 6.4). 0: none."
         ),
     ] = 0.0,
+    word_lookup: Annotated[
+        bool, typer.Option(help="Session C's word-meaning lookup (C2.5) on for this run.")
+    ] = False,
 ) -> None:
     """Run a question set through the pipeline: a trace per question and the measures."""
     limits = _role_limits(role_limit or [])
+    if word_lookup and invented:
+        refuse("the invented pipeline has no dictionary")
+    if word_lookup and history:
+        refuse("a run with --word-lookup is a measure of a setting: never in history.csv")
     if deep_reading and deep_reading not in wiring_deep_readings():
         refuse(f"--deep-reading must be one of {', '.join(wiring_deep_readings())}")
     if unchecked and unchecked not in wiring_unchecked():
@@ -722,6 +729,8 @@ def run(
         deadline_s,
     ):
         refuse("the run began with another --unchecked or --deadline-s; resume it the same")
+    if earlier is not None and earlier.word_lookup != word_lookup:
+        refuse("the run began with another --word-lookup; resume it with the same")
     todo = [q for q in questions if q.qid not in {t.qid for t in done}]
     mode = recording.current_mode()
     cannot_spend = invented or mode == "replay"
@@ -771,6 +780,8 @@ def run(
             as_api["unchecked_sentence"] = unchecked
         if deadline_s:
             as_api["deadline_s"] = deadline_s
+        if word_lookup:
+            as_api["word_lookup"] = True
         try:
             answer = runner.live_answer(
                 pipeline,
@@ -849,6 +860,7 @@ def run(
             deep_show=deep_show or None,
             unchecked_sentence=unchecked or None,
             deadline_s=deadline_s or None,
+            word_lookup=word_lookup,
         )
 
     def resumed(
