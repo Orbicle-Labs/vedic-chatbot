@@ -424,7 +424,7 @@ named B.
   - **#105, L's step 2 (46cfa1e, A2.2), in B's landing at bd2139e:** harisharan-rig scored 299 of 300 and dayalmuni-rig-gu 296, both at the bar.
     - In the `dash` profiles, a word, a plus sign and a word before one dash are now one word. That is 432 entries of dayalmuni-rig-gu and 39 of dayalmuni-atharva-gu (L counted 431 and 38).
     - No other profile's spans move. In Subodh's two profiles, the key of a word joined by a plus splits at the plus.
-    - Row 230's guard is not in. It would cut 505 groups, 161 of them on a word of the mantra's own text. 20 IDs wait for L's reading on #105.
+    - Row 230's guard is not in. It would cut 505 groups, 161 of them on a word of the mantra's own text. L read 20 of them: 19 are right as one group, so it stays out.
     - The hyphen after a bracket gets no rule (below).
     - A's wording on #283 about the 2 of 14/1 is corrected in place, by the comment's ID.
   - **70432ce (A3.2):** `docs/DATA_SCOPE.md` section 8 names every step from 290 deities to 277 (B's note on 1e7f158), and lists the #236 items kept as given.
@@ -470,7 +470,7 @@ named B.
   - the pada form that is a visarga alone.
   - The three cells inside the block follow the block's rule.
 - #105 (4 Dec), the hyphen after a bracket in `paren_equals` (harisharan-rig row 269): no rule. L counted under 0.1 % of harisharan-rig and about 0.5 % of harisharan-sama, as a lower bound, and agreed it is not worth a rule now.
-- #105 (4 Dec), row 230's guard (dayalmuni-rig-gu): left out until L reads 20 of the 505 groups it would cut. One known fault weighs less than a possible 161 or more right groups broken.
+- #105 (4 Dec), row 230's guard (dayalmuni-rig-gu): left out. L read 20 of the 505 groups it would cut (10:53 UTC): 19 are right as one group, and only row 230 itself is that kind. L puts the kind at about 25 of 5,950 comma groups.
 - U+1CE1 (4 Dec, B on 387194b): C2 kept this spacing mark in the mantra key. Since D-72 writes it in the accented columns, the key drops it like the other accents. The plain text holds none, so no group changes.
 
 ### Needs the lead
@@ -479,6 +479,6 @@ named B.
 - #37 (to C): review of the new prompt `prompts/sets/v1.md`. C said OK, with one suggestion: `SetsOutput` carries a comment instead of its docstring, so no `description` goes to the model. Done in 62864e7 on 29 Nov, and #37 is closed. Nothing waits here.
 - #105: a second model marks 300 entries per dictionary profile (A2.2, D-70 point 3). Session X builds the pack; the lead runs it.
   - At the bar: the two Subodh profiles, kshemkaran-atharva-hi, dayanand-rig-hi, harisharan-rig and dayalmuni-rig-gu.
-  - The lead tab reads the other six (steps 3 to 5) on the recut of c74bc53, and 20 IDs for row 230's guard.
+  - The lead tab reads the other six (steps 3 to 5) on the recut after 46cfa1e (#321, 51a9285). On the four sheets already read, no mark moves under c74bc53.
 - #104: the two points stay as they are, written down as known (D-70 point 1). Section 8 of `docs/DATA_SCOPE.md` has the answers (f7fa59e); #79 and #104 are closed.
 - The local Postgres restarted itself once during an ingest (12:43 UTC). B saw 0.1 GB of 7.7 GB memory free right after; memory pressure on this laptop is the likely cause. A full ingest and passage build fit, but nothing else heavy should run beside them.
