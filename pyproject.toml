@@ -121,4 +121,4 @@ sql = "alembic upgrade head --sql"
 bus = "python scripts/bus.py"
 # On the server only: take the latest main and its packages.
 update = [{ cmd = "git pull --ff-only" }, { cmd = "uv sync" }]
-api = "uvicorn vedic.api.app:app --reload --port 8000"
+api = "uvicorn vedic.api.app:app --reload --port 8010"

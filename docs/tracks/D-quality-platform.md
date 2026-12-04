@@ -18,7 +18,7 @@
 
 **Start from:** `legacy/c2/common/score.py` (the scorer) and `evals/sets/regression360.c2.jsonl` (the 360 questions).
 
-**In the shared folder:** you alone run the API on port 8000. Your code is the only writer of the schemas `ops` and `qa`. You alone append to `evals/history.csv`. C's files sit in this same folder. Read them when you need to, and never change them.
+**In the shared folder:** you alone run the API on port 8010 (8000 is another project's on the Answer laptop; the lead, 4 Dec). Your code is the only writer of the schemas `ops` and `qa`. You alone append to `evals/history.csv`. C's files sit in this same folder. Read them when you need to, and never change them.
 
 Tick a task's box when its "done when" line is true, and save the track file with the task's last commit.
 

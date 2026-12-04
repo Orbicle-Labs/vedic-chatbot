@@ -170,7 +170,7 @@ After=docker.service
 User=vedic
 WorkingDirectory=/srv/vedic/vedic-chatbot
 Environment=VEDIC_API_SCOPE=full
-ExecStart=/home/vedic/.local/bin/uv run uvicorn vedic.api.app:app --host 127.0.0.1 --port 8000 --proxy-headers --forwarded-allow-ips 127.0.0.1
+ExecStart=/home/vedic/.local/bin/uv run uvicorn vedic.api.app:app --host 127.0.0.1 --port 8010 --proxy-headers --forwarded-allow-ips 127.0.0.1
 Restart=always
 
 [Install]
@@ -180,7 +180,7 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now vedic-api
 ```
 
-2. Check it on the server: `curl -s http://127.0.0.1:8000/readyz`. It must say `"ready": true`.
+2. Check it on the server: `curl -s http://127.0.0.1:8010/readyz`. It must say `"ready": true`.
 3. The web page. Build it on a laptop (RUNBOOK section 13: `npm ci` and `npm run build` in `web`). Then copy it: `scp -r web/dist vedic@<server address>:/srv/vedic/web-dist`
 4. Caddy, which gets the HTTPS certificate by itself:
 
@@ -204,12 +204,12 @@ chat.example.org {
         -Server
     }
     handle /v1/* {
-        reverse_proxy 127.0.0.1:8000 {
+        reverse_proxy 127.0.0.1:8010 {
             flush_interval -1
         }
     }
     handle /healthz {
-        reverse_proxy 127.0.0.1:8000
+        reverse_proxy 127.0.0.1:8010
     }
     handle {
         root * /srv/vedic/web-dist
@@ -229,7 +229,7 @@ Only `/v1/*` and `/healthz` reach the API. `/readyz` stays inside (RUNBOOK secti
 
 The `header` lines are the page's own (session X, `web/README.md`). The built pages hold no inline script or style, so the strict policy breaks nothing. The two pages are never cached, so a new build reaches visitors on their next visit. The files in `assets` change name with their content, so they are cached for a year. Caddy serves HTTPS only, but it does not send `Strict-Transport-Security` by itself. `-Server` drops Caddy's name from each reply. `encode` compresses the page's files, such as its one font (about 276 KB, about 117 KB sent). It stays inside the page's block, so it never touches `/v1/*`, whose stream must reach the visitor as it is written.
 
-**Your choice:** `frame-ancestors 'none'` is right while the page lives on its own address. If you show it inside the society's site, replace `'none'` with that site's address, such as `https://vedicscriptures.in` (ARCHITECTURE 15.6). Otherwise the browser refuses to show it there.
+**Decided:** the page lives on its own address, not inside the society's site (the lead, 4 Dec: it is a demo). So `frame-ancestors 'none'` stays. If that ever changes, replace `'none'` with the site's address, such as `https://vedicscriptures.in` (ARCHITECTURE 15.6), or the browser refuses to show it there.
 
 6. Check from your laptop: open `https://chat.example.org`, ask one question, and open `https://chat.example.org/admin.html` with a reviewer's token.
 
@@ -267,5 +267,4 @@ cd /srv/vedic/vedic-chatbot && git pull --ff-only && uv sync && uv run poe migra
 ## Still open
 
 - Which folders of `vedic-local` step 9 copies: session D says when the full library's vectors exist (D-28).
-- Whether the page is shown on its own address or inside the society's site: the lead (step 11.5, `frame-ancestors`).
 - A restore of a backup over live data has never been rehearsed. Do it once on the server, with session D, at the full deployment, before the public comes (D-71).
