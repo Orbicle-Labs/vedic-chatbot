@@ -1627,4 +1627,51 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - Now selected: w25n-011, 019, 020, 022, 024, 027. Newly left out: w25n-028, 034. Still left out: w25n-002, 012, 023, 030.
     - **Verdict, by the line: the lookup stays off** (`Services.dictionary` None, as it is). The counts go to the lead (HEADS-UP to Brain).
     - Points 2 and 3 cannot change the verdict. They are read as data when D fetches the judge.
+    - **Stage 2's judge** (D, $0.19): fully right 24 (stage 1: 26; line at least 25, **fails**), wrong 3 (2; line at most 3, passes), partly right 2, declined wrongly 7.
+    - The no-mantra pair cost $1.47, so C2.5's measuring came to $3.70 in all.
   - **C2.5 is ticked.** Word meaning stays on search. The lookup's code stays in place, off, with its tests. See "Decided without the lead (Phase 4)".
+- 4 Dec 21:25 IST, **C4.2, the next stage in rank: the support check.** It has 25 of the baseline's 143 misses, after the writer's 40, whose main fault is fixed.
+  - **What the 25 are** (`baseline-20261204-mini`, misses.json; local, free; IDs and counts only):
+    - 23 partly right and 2 declined wrongly. 55 sentences were dropped by the support check, beside 19 by attribution and 26 by source.
+    - `misses.stage_of` calls an answer "support check" when it is not fully right, the writer was faithful, and the check dropped at least one sentence. So 25 is the most the check can account for, not a count it caused.
+    - The run files keep only shown sentences, so the dropped ones cannot be read from them. Logs keep no library text by rule.
+  - **The check itself, by D2.10's reading** (`check-v0`, report 20261204-132344: 946 points from the 80 Hindi questions, run with no support check):
+    - It passed 0.8774 of the true points (mark 0.90), with 56 `partly` and 2 `not_supported`. It caught 0.9915 of the broken ones.
+    - `check-meaning-v0` (42 invented points): it caught all 30 changes of meaning and passed all 12 paraphrases. Twelve of those catches are `partly` (qualifier and scope). So `partly` must stay a drop. The fix is in what counts as a claim.
+  - **C read the 58 true points it did not pass, locally.** This is C's own reading; people have not confirmed the points (#61).
+    - **A. Framing only, 19:** words about where or how the commentary says it, with content that matches the cited text. Examples: "this commentary also gives another meaning", "they add a condition", "on another mantra the same commentary says".
+      - q1000.3, q1002.4, q1004.2, q1015.3, q1019.1, q1028.4, q1030.2, q1035.6, q1036.5, q1040.2, q1042.3, q1051.8, q1060.2, q1060.5, q1063.1, q1067.3, q1070.3, q1078.3, q1079.4.
+    - **B. The referent named from context, 18:** the cited span says "you" or "he", and the sentence names the deity, God, the king, the worshipper or the thing. These can be right, but the span alone cannot show it.
+      - q1002.2, q1006.2, q1010.2, q1018.9, q1020.3, q1021.6, q1027.8, q1034.4, q1035.2, q1038.3, q1044.7, q1047.2, q1051.6, q1061.7, q1071.2, q1073.2, q1078.12, q1079.2.
+    - **C. Content beyond the cited span, 10. The check is right.**
+      - q1011.1, q1013.1, q1022.3, q1036.1, q1036.4, q1040.3, q1043.3, q1053.1, q1060.3, q1061.8.
+    - **D. A claim about another source, 7. The check is right:** both commentaries agree, a second translator, a different reading, or only this is found.
+      - q1028.5, q1043.4, q1055.2, q1059.2, q1070.5, q1071.1, q1078.13.
+    - **S. Plainly supported, 4:** q1043.5, q1051.10, q1056.1, q1068.4.
+  - **The plan, two prompt versions measured before either is wired.** `support.PROMPT` stays v1 until a line passes.
+    - **v2 = v1 plus one rule:** words that only say where or how the commentary says something are not claims, but a named commentator or work must still be the title's. A claim about another source, or about what a text lacks, stays a claim. This aims at A and S.
+    - **v3 = v2 plus the cited passage's whole text, used only to tell who or what the cited text speaks of.** Everything else must be in the cited text. This aims at B as well.
+    - Code (C's): `check_support(..., prompt=, passages=)`, with the passage's text sent only for a version that reads it, and `Services.support_prompt` (default `support.PROMPT`), as `understand_prompt` has. Tests.
+    - D adds `--support-prompt` to `vedic eval check` (v3 needs the cited passages' text, loaded by ID) and to `vedic eval run`.
+  - **Stage A's line, written before any run.** Each version runs `check-v0` and `check-meaning-v0`, about $0.50 each at the ceiling.
+    1. `check-v0`: true points passed at least 0.90.
+    2. `check-v0`: broken points caught at least 0.99.
+    3. `check-meaning-v0`: all 30 changes caught and all 12 paraphrases passed, as v1 does.
+    4. Of C's 17 rightly-dropped points (C and D above), at most 3 pass.
+    - A version that passes all four goes to stage B. Stage B is an answer run, and its line is written before it runs. If both pass, both go.
+    - If neither passes, v1 stays, the counts go to the lead, and C4.2 goes to the next stage, the code checks (12).
+    - When people confirm the points (#61), the confirmed sheet is read the same way and decides over C's reading.
+  - **Of the 25, 11 are on the deep path.** There the drops come from the deep path's own check (Opus, `check_deep`), not this Haiku check. So v2 and v3 can reach only the 14 normal-path answers. Applying the same rule to `check_deep` would be a separate step with its own line, and only after this one.
+  - **Built, not wired.**
+    - `prompts/support_check/v2.md` and `v3.md`. v1 is unchanged and stays in use.
+    - `support.check_support(..., prompt=, passages=)` sends the passages' text only to a version in `READS_PASSAGE` ({3}). Each cited passage goes once, in citation order, escaped, before the cited text.
+    - `Services.support_prompt` defaults to `support.PROMPT` (v1). `_support` passes it, with the cited passages' text from what the writer read.
+    - The deep path's Haiku fallback keeps v1.
+    - Tests:
+      - v1 and v2 never get the passage;
+      - v3 gets each cited passage once, before the cited text;
+      - the passage's text is escaped;
+      - only v3's file speaks of `<passage>`;
+      - the service's default is v1;
+      - the answer path sends its prompt and only the cited passages.
+    - Two old fakes in `test_pipeline.py` now take keywords.

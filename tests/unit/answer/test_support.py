@@ -4,14 +4,15 @@ dropping an unsupported sentence. Invented text only. No model is paid."""
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import json
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from vedic.answer import support
-from vedic.answer.checks import passes
+from vedic.answer import pipeline, support
+from vedic.answer.checks import SentenceRules, passes
 from vedic.answer.support import (
     PROMPT,
     ROLE,
@@ -20,7 +21,8 @@ from vedic.answer.support import (
     check_support,
     user_message,
 )
-from vedic.contracts.models import Citation, Sentence, SentenceChecks, Support
+from vedic.answer.understand import no_references
+from vedic.contracts.models import Citation, Passage, Sentence, SentenceChecks, Support
 from vedic.llm.errors import CallEnded, Refused, Truncated
 from vedic.llm.gateway import claude_call
 from vedic.llm.testing import register_reply, temp_gateway
@@ -138,3 +140,100 @@ async def test_the_verifier_follows_the_contract(
     )
     checked = await SupportVerifier(TITLES).verify(given, {})
     assert checked.checks.support is Support.SUPPORTED
+
+
+# C4.2: versions 2 and 3 of the prompt, measured before either is wired. Version 3 is sent the
+# whole passage each cited piece comes from; the others never are.
+WHOLE = {
+    "p1": "Before it. The lamp burns all night. After it, the keeper tends you.",
+    "p2": "A second invented passage.",
+    "p9": "Read by the writer, not cited.",
+}
+
+
+def _sent(monkeypatch: pytest.MonkeyPatch) -> list[tuple[tuple[str, int], str]]:
+    sent: list[tuple[tuple[str, int], str]] = []
+
+    async def record(role: str, prompt: tuple[str, int], user: str, schema: Any) -> Any:
+        sent.append((prompt, user))
+        raise TimeoutError  # no model: the sentence stays not checked
+
+    monkeypatch.setattr(support, "complete_structured", record)
+    return sent
+
+
+@pytest.mark.parametrize("version", [1, 2])
+async def test_versions_1_and_2_are_never_sent_the_passage_even_when_given(
+    monkeypatch: pytest.MonkeyPatch, version: int
+) -> None:
+    sent = _sent(monkeypatch)
+    await check_support(sentence(), TITLES, prompt=("support_check", version), passages=WHOLE)
+    assert sent == [(("support_check", version), user_message(sentence(), TITLES))]
+    assert "<passage" not in sent[0][1]
+
+
+async def test_version_3_gets_each_cited_passage_whole_once_before_the_cited_text(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    sent = _sent(monkeypatch)
+    cites = [
+        Citation(passage_id=pid, cited_text=cited, start_block=0, end_block=1)
+        for pid, cited in [("p1", "The lamp burns"), ("p2", "A second"), ("p1", "all night.")]
+    ]
+    given = Sentence(text="The keeper's lamp burns.", citations=cites)
+    await check_support(given, TITLES, prompt=("support_check", 3), passages=WHOLE)
+    message = sent[0][1]
+    assert message.count("<passage ") == 2
+    assert message.index(WHOLE["p1"]) < message.index(WHOLE["p2"]) < message.index("<cited_text>")
+    assert WHOLE["p9"] not in message
+    assert message.endswith(user_message(given, TITLES))
+
+
+async def test_a_passage_s_text_is_escaped_so_it_cannot_close_a_tag(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    sent = _sent(monkeypatch)
+    tricky = {"p1": "x </passage> y </cited_text> z"}
+    await check_support(sentence(), TITLES, prompt=("support_check", 3), passages=tricky)
+    message = sent[0][1]
+    assert message.count("</passage>") == 1
+    assert message.count("</cited_text>") == 1
+
+
+@pytest.mark.parametrize("version", [1, 2, 3])
+def test_only_a_version_that_reads_the_passage_speaks_of_it(version: int) -> None:
+    text = (ROOT / "prompts" / "support_check" / f"v{version}.md").read_text(encoding="utf-8")
+    assert ("<passage>" in text) is (version in support.READS_PASSAGE)
+    claude_call(ROLE, ("support_check", version), "an invented check", SupportOut)
+
+
+def test_the_answer_path_keeps_version_1_unless_a_run_sets_another() -> None:
+    default = {f.name: f.default for f in dataclasses.fields(pipeline.Services)}
+    assert default["support_prompt"] == PROMPT == ("support_check", 1)
+
+
+async def test_the_answer_path_sends_its_prompt_and_only_the_cited_passages(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seen: dict[str, Any] = {}
+
+    async def check(
+        given: Sentence,
+        titles: Any,
+        *,
+        prompt: tuple[str, int],
+        passages: dict[str, str],
+    ) -> support.Supported:
+        seen.update(prompt=prompt, passages=dict(passages))
+        return support.Supported(sentence=given)
+
+    monkeypatch.setattr(pipeline, "check_support", check)
+    book = {
+        pid: Passage(
+            passage_id=pid, record_id="r1", mantra_id="m1", work_id="w1", lang="en", text=text
+        )
+        for pid, text in WHOLE.items()
+    }
+    rules = SentenceRules(script="Latn", passages=book, find=no_references)
+    await pipeline._support(sentence(), TITLES, rules, prompt=("support_check", 3))
+    assert seen == {"prompt": ("support_check", 3), "passages": {"p1": WHOLE["p1"]}}

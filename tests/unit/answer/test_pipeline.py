@@ -402,7 +402,7 @@ async def test_a_sentence_the_support_check_rejects_is_never_shown(
     from vedic.answer.support import Supported
     from vedic.contracts.models import Support
 
-    async def judge(sentence: Any, titles: Any) -> Supported:
+    async def judge(sentence: Any, titles: Any, **_: Any) -> Supported:
         verdict = Support.NOT_SUPPORTED if "sign" in sentence.text else Support.SUPPORTED
         checks = sentence.checks.model_copy(update={"support": verdict})
         return Supported(sentence=sentence.model_copy(update={"checks": checks}))
@@ -665,7 +665,7 @@ async def test_a_support_check_cut_off_is_counted_and_its_sentence_shown_not_che
     from vedic.contracts.models import Support
     from vedic.llm.errors import Truncated
 
-    async def judge(sentence: Any, titles: Any) -> Supported:
+    async def judge(sentence: Any, titles: Any, **_: Any) -> Supported:
         if "sign" in sentence.text:
             return Supported(sentence=sentence, ended=Truncated("x", call_id="c-s", cost_usd=0.5))
         checks = sentence.checks.model_copy(update={"support": Support.SUPPORTED})
