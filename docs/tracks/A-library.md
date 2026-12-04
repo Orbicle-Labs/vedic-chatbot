@@ -486,6 +486,24 @@ named B.
   - the ingest data tests passed, 4 of 4;
   - the backup by hand 20261204-112055 passed its restore check.
   - `docs/VERSIONS.md` has the two rows in c117307, after B's yes. The dictionary in `kb` is not part of library 1, so no second backup; it gets its own row when A2.2 is accepted.
+- **Phase 4 (5 Dec): A2.6 in part, for B3.1 (B's NEED), e065155.** `vedic.knowledge.for_search.mantras_for_topics(topic_ids or None, scope, topics_version)`:
+  - for each topic, the mantras of the scope whose newest study card names it, as `TopicTag`. The strength is the rank, the topic's place in its card's list;
+  - the evidence is the searched passages that the card's exact points quote, with their works;
+  - a read over the card store: no table, no migration, no paid run.
+  - B's finder reads it (75bb959). Both landed in #357 (fb662d3), with A's cross-check.
+  - f20d805, on B's note on #357: the works of the evidence passages are read 10,000 IDs at a time, far under PostgreSQL's 65,535 parameters.
+- **Phase 4 (5 Dec): A2.3, the import of the reviewed sheet (#109).** The sheet has not reached this laptop yet; the lead copies it to `../vedic-local/reports/l/gpt/2-topics/` (#359 point 3).
+  - 5241754, `vedic.knowledge.topic_review`: the sheet in the format of the lead tab's comment 7420815940 becomes version 1. IDs never change. A removed topic is gone or folded into the one it duplicates; an UNSURE row stays as the draft had it until it is settled.
+  - 723e7b8, `vedic lib topics-import`, free: it checks the sheet, A's settled UNSURE rows and A's added themes, prints IDs and counts, and writes `config/taxonomy/v1.yaml` only with `--write`. The file names the list it is `based_on` and the `removed` IDs, so `mantras_for_topics` on v1 reads the 1,012 v1-draft cards through the review, as A wrote on #357. No card is written again.
+  - The default list of `mantras_for_topics` stays v1-draft until v1.yaml lands.
+- **Phase 4 (5 Dec): the local library rebuilt.** The full build ran again on this laptop:
+  - fingerprint bff5ef10f579af5a9f9e and 379,156 passages, as version 1; a second run changed nothing;
+  - `kb.word_meanings` 846,845 entries, every profile as the lead tab's table (#341).
+  - B rebuilt its mini keyword indexes on it.
+- **A's data tests on the rebuilt library (5 Dec).** Two list cases failed: the deity and seer first rows were "wider than their form", 12 and 4 of them.
+  - Every extra mantra was a left-out one listed under its corrected value (D-70, 373a9e9). The check came before that (9a7ed11) and did not count them.
+  - d86ca85 counts them. The 16 list data tests pass.
+  - Two tests skip: the ingest's second-run test (the last two runs here used different code), and the quarantine test (no card store on this laptop).
 
 ### Decided without the lead
 
