@@ -1514,3 +1514,4 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
         - A first shown sentence is checked against "nothing shown" when a dropped sentence came before it, which the files do not record. 16 such answers are judged both with and without it.
       - The three points are read at both ends. If both agree, the verdict stands. If they differ, or q2033 and q3041 alone decide it, the full run goes to the lead.
       - About 75 judged answers, about $0.65.
+  - **The twin step is asked of A as #340** (`to-a`, no hurry): `works_by_ids` to give each work's twin, either way round. Replayed with the saved check, twins as one person leave 38 wrong, 8 fully right and 7 partly right touched (84 sentences), against 38, 12 and 9 (98). C uses it only if the verdict keeps the new words, and measures it on its own.
