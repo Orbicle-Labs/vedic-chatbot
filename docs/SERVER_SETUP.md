@@ -82,7 +82,8 @@ sudo usermod -aG docker vedic
    Log out and in again, so the user may run Docker.
 
 2. uv, which runs the project's Python: `curl -LsSf https://astral.sh/uv/install.sh | sh`. Then log out and in again.
-3. PowerShell, for the nightly script: `sudo snap install powershell --classic`
+
+PowerShell, which the nightly script needs, comes later with step 12.
 
 ## 7. The three folders
 
@@ -190,11 +191,18 @@ curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' | sudo 
 sudo apt update && sudo apt -y install caddy
 ```
 
-5. Its settings. Replace `chat.example.org` with your name from step 1:
+5. Its settings. Replace `chat.example.org` with your name from step 1. Then check the file before Caddy reads it, and reload only if the check passes:
 
 ```bash
 sudo tee /etc/caddy/Caddyfile > /dev/null <<'EOF'
 chat.example.org {
+    header {
+        Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "no-referrer"
+        Strict-Transport-Security "max-age=31536000"
+        -Server
+    }
     handle /v1/* {
         reverse_proxy 127.0.0.1:8000 {
             flush_interval -1
@@ -205,14 +213,22 @@ chat.example.org {
     }
     handle {
         root * /srv/vedic/web-dist
+        @pages path / /index.html /admin.html
+        header @pages Cache-Control "no-cache"
+        header /assets/* Cache-Control "public, max-age=31536000, immutable"
         file_server
     }
 }
 EOF
+sudo caddy validate --config /etc/caddy/Caddyfile
 sudo systemctl reload caddy
 ```
 
-Only `/v1/*` and `/healthz` reach the API. `/readyz` stays inside (RUNBOOK section 2). The page's security headers are in `web/README.md`. Session X gives the lines to add.
+Only `/v1/*` and `/healthz` reach the API. `/readyz` stays inside (RUNBOOK section 2).
+
+The `header` lines are the page's own (session X, `web/README.md`). The built pages hold no inline script or style, so the strict policy breaks nothing. The two pages are never cached, so a new build reaches visitors on their next visit. The files in `assets` change name with their content, so they are cached for a year. Caddy serves HTTPS only, but it does not send `Strict-Transport-Security` by itself. `-Server` drops Caddy's name from each reply.
+
+**Your choice:** `frame-ancestors 'none'` is right while the page lives on its own address. If you show it inside the society's site, replace `'none'` with that site's address, such as `https://vedicscriptures.in` (ARCHITECTURE 15.6). Otherwise the browser refuses to show it there.
 
 6. Check from your laptop: open `https://chat.example.org`, ask one question, and open `https://chat.example.org/admin.html` with a reviewer's token.
 
@@ -220,6 +236,7 @@ Only `/v1/*` and `/healthz` reach the API. `/readyz` stays inside (RUNBOOK secti
 
 **Skip this step for the prototype** (D-71, 4 December). The lead put the nightly run and the backups off to the full deployment. Until then, one free command by hand once a month removes what visitors typed after 90 days, in `/srv/vedic/vedic-chatbot`: `uv run vedic ops retention --apply`. At the full deployment:
 
+0. Install PowerShell, which runs the nightly script: `sudo snap install powershell --classic`
 1. Run the night at 00:15 UTC. Type `crontab -e`, and add this line at the end:
 
 ```text
@@ -249,5 +266,5 @@ cd /srv/vedic/vedic-chatbot && git pull --ff-only && uv sync && uv run poe migra
 ## Still open
 
 - Which folders of `vedic-local` step 9 copies: session D says when the full library's vectors exist (D-28).
-- The page's security headers: session X.
+- Whether the page is shown on its own address or inside the society's site: the lead (step 11.5, `frame-ancestors`).
 - A restore of a backup over live data has never been rehearsed. Do it once on the server, with session D, at the full deployment, before the public comes (D-71).
