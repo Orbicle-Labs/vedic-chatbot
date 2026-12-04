@@ -65,8 +65,9 @@ def test_a_mantra_pasted_from_the_site_with_its_glyphs_finds_itself() -> None:
                 "pada_accented": row.cells.get(columns.pada_accented, ""),
             }
             raw[key] = cells
-            text = clean_cell(cells["text"], plain=True) or clean_cell(cells["text_accented"])
-            pada = clean_cell(cells["pada"], plain=True) or clean_cell(cells["pada_accented"])
+            # As ingest stores them and `build.exact_index` reads them: no fallback (A on #298).
+            text = clean_cell(cells["text"], plain=True)
+            pada = clean_cell(cells["pada"], plain=True)
             stored.append(MantraText(key, text, pada, clean_cell(cells["text_accented"])))
     index = MantraTextIndex(stored)
 
