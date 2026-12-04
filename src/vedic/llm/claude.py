@@ -244,6 +244,6 @@ def classify(error: Exception) -> Failure | None:
         return Failure("overloaded", f"OverloadedError {error.status_code}")
     if isinstance(error, anthropic.APIStatusError):
         return Failure("error", f"{type(error).__name__} {error.status_code}")
-    if isinstance(error, anthropic.APIConnectionError):
-        return Failure("error", type(error).__name__)
+    if isinstance(error, anthropic.APIConnectionError):  # no reply at all: asked again
+        return Failure("error", type(error).__name__, dropped=True)
     return None

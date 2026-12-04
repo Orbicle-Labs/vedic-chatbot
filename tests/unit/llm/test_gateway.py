@@ -206,6 +206,22 @@ async def test_a_timeout_is_retried_and_every_attempt_is_logged(
     ]
 
 
+async def test_a_dropped_connection_is_asked_again_and_every_attempt_is_logged(
+    gateway_env: GatewayEnv, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # q3016 and q3017 of the full run of 5 Dec: `select` failed on its first attempt with no
+    # reply at all, and the question was lost.
+    dropped = anthropic.APIConnectionError(request=httpx2.Request("POST", "https://x.invalid"))
+    sends = _go_live(monkeypatch, dropped, _ok())
+    reply = await complete("understand", PROMPT, USER)
+    assert reply.attempts == 2
+    assert len(sends) == 2
+    assert [(line.attempt, line.status, line.error) for line in _lines(gateway_env)] == [
+        (1, "error", "APIConnectionError"),
+        (2, "ok", None),
+    ]
+
+
 async def test_a_call_cut_by_the_callers_time_limit_is_logged_with_an_unknown_cost(
     gateway_env: GatewayEnv, monkeypatch: pytest.MonkeyPatch
 ) -> None:

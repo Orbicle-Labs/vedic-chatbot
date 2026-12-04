@@ -335,6 +335,20 @@ async def test_the_stream_is_retried_only_before_its_first_event(
     assert [line.status for line in ledger.read(gateway_env.ledger)[0]] == ["timeout", "error"]
 
 
+async def test_a_stream_whose_connection_drops_while_opening_is_asked_again(
+    gateway_env: GatewayEnv, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dropped = anthropic.APIConnectionError(request=httpx2.Request("POST", "https://x"))
+    calls = _go_live(monkeypatch, dropped, _FakeLive(_events(), _message()))
+    events = await _all()
+    assert len(calls) == 2 and events[0].kind == "text"
+    lines = ledger.read(gateway_env.ledger)[0]
+    assert [(line.status, line.error) for line in lines] == [
+        ("error", "APIConnectionError"),
+        ("ok", None),
+    ]
+
+
 async def test_a_reader_that_stops_early_is_logged(
     gateway_env: GatewayEnv, monkeypatch: pytest.MonkeyPatch
 ) -> None:

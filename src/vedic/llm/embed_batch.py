@@ -29,7 +29,7 @@ from vedic.llm.batch import _KEY, jobs_dir
 from vedic.llm.config import model_book
 from vedic.llm.errors import GatewayError
 from vedic.llm.recording import Mode
-from vedic.llm.retry import with_retries
+from vedic.llm.retry import no_resend, with_retries
 
 INLINE_LIMIT_BYTES = 18_000_000  # Google takes inline batches under 20 MB
 ENDED = {"SUCCEEDED", "FAILED", "CANCELLED", "EXPIRED", "PARTIALLY_SUCCEEDED"}
@@ -160,7 +160,7 @@ async def submit_embed_batch(
     try:
         done = await with_retries(
             lambda: client.aio.batches.create_embeddings(model=model.id, src=source),
-            classify=gemini.classify,
+            classify=no_resend(gemini.classify),  # a second batch would be paid unseen
             before_attempt=guard.before_attempt,
             log_failure=guard.log_failure,
         )

@@ -7,6 +7,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+import anthropic
+import httpx2
 import pytest
 from anthropic.types import Message
 from anthropic.types.messages import MessageBatchRequestCounts
@@ -24,7 +26,7 @@ from vedic.llm.batch import (
     submit_batch,
 )
 from vedic.llm.config import model_book
-from vedic.llm.errors import GatewayError
+from vedic.llm.errors import GatewayError, ProviderError
 from vedic.llm.testing import GatewayEnv, register_reply
 
 PROMPT = ("test", 1)
@@ -180,6 +182,22 @@ def _go_live(monkeypatch: pytest.MonkeyPatch) -> _Batches:
     monkeypatch.setenv("VEDIC_LLM_MODE", "live")
     monkeypatch.setattr(claude_module, "make_client", lambda settings, timeout_s: _Client(batches))
     return batches
+
+
+async def test_a_batch_whose_submission_lost_its_connection_is_not_sent_again(
+    jobs: Path, gateway_env: GatewayEnv, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # It may have been made before the line dropped: a second would be paid unseen.
+    batches = _go_live(monkeypatch)
+
+    async def drops(requests: Any) -> Any:
+        batches.created.append(requests)
+        raise anthropic.APIConnectionError(request=httpx2.Request("POST", "https://x.invalid"))
+
+    monkeypatch.setattr(batches, "create", drops)
+    with pytest.raises(ProviderError):
+        await submit_batch("sets", PROMPT, ITEMS)
+    assert len(batches.created) == 1
 
 
 async def test_a_live_batch_is_submitted_polled_and_fetched_once(

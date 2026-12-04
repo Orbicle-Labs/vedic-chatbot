@@ -7,7 +7,7 @@ import pytest
 from vedic.llm import ledger
 from vedic.llm.errors import ProviderError, SpendCapReached
 from vedic.llm.ledger import CallRecord
-from vedic.llm.retry import Failure, backoff_s, with_retries
+from vedic.llm.retry import Failure, backoff_s, no_resend, with_retries
 
 
 def _record(day: str = "2026-11-29", cost: float = 0.001, call_id: str = "c1") -> CallRecord:
@@ -125,6 +125,45 @@ async def test_a_bad_request_is_not_retried() -> None:
     assert caught.value.status == "error"
     assert send.calls == 1
     assert logged == [(1, "error")]
+
+
+class Dropped(Exception):
+    pass
+
+
+def _with_drops(error: Exception) -> Failure | None:
+    if isinstance(error, Dropped):
+        return Failure("error", "APIConnectionError", dropped=True)
+    return _classify(error)
+
+
+async def test_a_dropped_connection_is_logged_as_an_error_and_asked_again() -> None:
+    # The full run of 5 Dec lost q3016 and q3017 to two such drops on its first attempt.
+    send, logged = _Flaky(Dropped()), []
+    done = await with_retries(
+        send,
+        classify=_with_drops,
+        before_attempt=lambda attempt: None,
+        log_failure=lambda attempt, failure, took: logged.append((attempt, failure.status)),
+        sleep=_no_wait,
+    )
+    assert (done.value, done.attempt) == ("done", 2)
+    assert logged == [(1, "error")]
+
+
+async def test_a_batch_submission_does_not_ask_again_after_a_dropped_connection() -> None:
+    send, logged = _Flaky(Dropped()), []
+    with pytest.raises(ProviderError):
+        await with_retries(
+            send,
+            classify=no_resend(_with_drops),
+            before_attempt=lambda attempt: None,
+            log_failure=lambda attempt, failure, took: logged.append((attempt, failure.status)),
+            sleep=_no_wait,
+        )
+    assert send.calls == 1 and logged == [(1, "error")]
+    assert no_resend(_with_drops)(Timeout()) == Failure("timeout", "Timeout")  # still retried
+    assert no_resend(_with_drops)(ValueError("bug")) is None
 
 
 async def test_retries_stop_after_three_attempts() -> None:
