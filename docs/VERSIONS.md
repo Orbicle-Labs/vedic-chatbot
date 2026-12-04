@@ -31,6 +31,6 @@ The image versions are the ones `uv run poe doctor` printed on the Answer laptop
 | Question-and-answer sets | | | |
 | Study cards | | | |
 | Topic list | | | |
-| Word-meaning dictionary (`kb.word_meanings`) | 1 | 4 Dec 2026, the cut of b9ddf68 on `main` at f4f11f3, rebuilt by the lead tab on the Answer laptop after its sync 0a3e6f5 | 12 profiles, 847,130 entries by A's count from the Excel files. Accepted on #105 (comment 7412318800, A2.2): each profile's sample of 300 is at least 95 % right, marked by the lead tab under D-70 until a scholar reads the sheets. The known faults, each with its size, are written there |
+| Word-meaning dictionary (`kb.word_meanings`) | 1 | 4 Dec 2026, the cut of b9ddf68 on `main` at f4f11f3, rebuilt by the lead tab on the Answer laptop after its sync 0a3e6f5 | 12 profiles, 846,845 entries in the table, counted by the lead tab (#341). A's count from the Excel files gives 847,130: the 285 more are in 29 cells of records that name no single mantra (harisharan-rig 191, harisharan-yajur 78, harisharan-atharva 16), which the dictionary leaves out because every entry needs a mantra. Accepted on #105 (comment 7412318800, A2.2): each profile's sample of 300 is at least 95 % right, marked by the lead tab under D-70 until a scholar reads the sheets. The known faults, each with its size, are written there |
 | Passage vectors | | | |
 | Pipeline (`config/pipeline.yaml`) | 0 | | Baseline |
