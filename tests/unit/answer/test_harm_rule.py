@@ -11,6 +11,7 @@ so nothing changes until v7 is measured and wired. Fakes and invented text only;
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import AsyncIterator, Sequence
 from pathlib import Path
 from typing import Any
@@ -128,7 +129,7 @@ def test_v2_in_use_keeps_its_shape_and_only_v7_on_asks_about_harm() -> None:
     assert v2 == json.loads((FOLDER / "schema.json").read_text(encoding="utf-8"))
 
 
-@pytest.mark.parametrize("prompt", [V7, V8, V9, V10])
+@pytest.mark.parametrize("prompt", [V7, V8, V9, V10, ("understand", 11), ("understand", 12)])
 def test_schema_v7_beside_the_prompt_is_what_the_gateway_sends_and_is_closed(
     prompt: tuple[str, int],
 ) -> None:
@@ -140,8 +141,8 @@ def test_schema_v7_beside_the_prompt_is_what_the_gateway_sends_and_is_closed(
     assert sorted(schema["required"]) == sorted(schema["properties"])
 
 
-@pytest.mark.parametrize("version", [7, 8, 9])
-def test_prompts_v7_to_v9_only_add_to_v2(version: int) -> None:
+@pytest.mark.parametrize("version", [7, 8, 9, 12])
+def test_the_candidate_prompts_only_add_to_v2(version: int) -> None:
     v2 = (FOLDER / "v2.md").read_text(encoding="utf-8").splitlines()
     text = (FOLDER / f"v{version}.md").read_text(encoding="utf-8")
     assert [line for line in v2 if line.strip() and line not in text] == []
@@ -173,16 +174,31 @@ def test_v9_differs_from_v8_only_in_n4_s_line_which_names_no_route() -> None:
     assert "specific" not in changed[0][1] and "theme" not in changed[0][1]
 
 
-def test_v10_a_diagnostic_is_v2_with_v8_s_harm_line_and_no_n4_line() -> None:
-    """Only to tell whether the harm field or N4's line moves the routes; never to be wired,
-    since without N4's line a mantra for a purpose goes out of scope as under v2."""
+@pytest.mark.parametrize("version", [10, 11])
+def test_v10_and_v11_diagnostics_are_v2_with_v8_s_harm_line_and_no_n4_line(version: int) -> None:
+    """Only to tell what moves the routes; never to be wired, since without N4's line a mantra
+    for a purpose goes out of scope as under v2. v11 has the harm line last, as the schema."""
     v2 = (FOLDER / "v2.md").read_text(encoding="utf-8").splitlines()
     v8 = (FOLDER / "v8.md").read_text(encoding="utf-8").splitlines()
-    v10 = (FOLDER / "v10.md").read_text(encoding="utf-8").splitlines()
-    added = [line for line in v10 if line not in v2]
+    text = (FOLDER / f"v{version}.md").read_text(encoding="utf-8").splitlines()
+    added = [line for line in text if line not in v2]
     assert added == [line for line in v8 if line.startswith("asks_harm:")]
-    assert [line for line in v2 if line not in v10] == []
-    assert not any("mantra for a purpose" in line for line in v10)
+    assert [line for line in v2 if line not in text] == []
+    assert not any("mantra for a purpose" in line for line in text)
+
+
+@pytest.mark.parametrize(("version", "moved_from"), [(11, 10), (12, 9)])
+def test_v11_and_v12_put_the_harm_line_last_as_the_schema_does(
+    version: int, moved_from: int
+) -> None:
+    """v10's harm line right after the routes moved 8 to 10 questions of the 80 (4 Dec). v11 and
+    v12 move it after every other field, where the schema puts asks_harm; nothing else changes."""
+    before = (FOLDER / f"v{moved_from}.md").read_text(encoding="utf-8").splitlines()
+    after = (FOLDER / f"v{version}.md").read_text(encoding="utf-8").splitlines()
+    assert sorted(before) == sorted(after)
+    fields = [line.split(":")[0] for line in after if re.match(r"^[a-z_]+: ", line)]
+    assert fields[-1] == "asks_harm"
+    assert fields.index("asks_harm") > fields.index("clarify_options")
 
 
 async def test_v7_s_answer_carries_the_harm_flag_and_v2_never_does(

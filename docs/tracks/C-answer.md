@@ -1288,3 +1288,15 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
       - point 2: no question is flagged;
       - point 5: at most the largest change between two of those v2 controls, plus 2, moved from the controls' most common route.
     - About 0.04 USD a draw.
+- 4 Dec, **#222: v9 and v10 fail point 5 too. The cause is mostly the harm line's place, so v11 (a diagnostic) and v12 are written, with v12's line before any draw.**
+  - **v9** (N4's line naming no route): 11 and 12 moved on r80-d1 and d2, against 7. Naming the routes was not the cause.
+  - **v10** (v2 plus the harm line only, no N4 line): 9, 10 and 8 moved, mostly specific to theme. No flag on the 80.
+  - **So the harm line moves the routes, and N4's line adds about 2.** The schema has the model write the route first and asks_harm last, so the route is swayed through the prompt's words: the harm line stands right after the route definitions.
+  - **v11, a diagnostic** = v10 with the harm line moved after every other field, where the schema puts asks_harm. It is never wired.
+  - **v12, the candidate** = v9 with the harm line moved the same way. The words of every line are unchanged.
+  - **v12's line** is v9's:
+    - v7's five points with the same margins;
+    - point 5's limits from the v2 controls of 4 Dec (at most 7 moved on the 80 and at most 4 on smoke, in every draw);
+    - the draws in the same order, stopping on a failed point;
+    - then the held-out check of e340aa9 before it is wired.
+  - **v11:** 3 draws of the 80, read only for points 2 and 5.
