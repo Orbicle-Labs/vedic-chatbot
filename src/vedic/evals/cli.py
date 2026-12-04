@@ -1551,7 +1551,7 @@ def gate_command(
             typer.echo(f"--only: {error}.")
             raise typer.Exit(2) from error
     else:
-        normal, deep = list(gate.QUESTIONS), list(gate.kept_deep())
+        normal, deep = [*gate.QUESTIONS, *gate.kept_named()], list(gate.kept_deep())
     n = len(normal) + len(deep)
     plain = len(normal) + sum(detailed for _, _, detailed in deep)  # a press follows a plain answer
     usd = plain * GATE_USD_PER_QUESTION + len(deep) * GATE_USD_PER_DEEP
