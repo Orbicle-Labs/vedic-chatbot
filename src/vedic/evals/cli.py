@@ -287,8 +287,10 @@ def cents_up(usd: float) -> float:
 
 
 def _estimate(n: int, tokens: int, usd: float, how: str, unit: str = "questions") -> None:
+    """The estimate in whole cents rounded up, so the printed figure always passes as the
+    ceiling: $1.2345 printed as $1.23 was refused at --max-usd 1.23 (4 Dec, a judge)."""
     typer.echo(f"Items: {n} {unit}    Tokens (estimate): {tokens:,}")
-    typer.echo(f"Cost (estimate): ${usd:.2f}")
+    typer.echo(f"Cost (estimate): ${cents_up(usd):.2f}")
     typer.echo(f"How: {how}")
 
 

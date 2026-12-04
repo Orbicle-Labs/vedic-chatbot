@@ -792,6 +792,14 @@ def test_an_estimate_is_never_below_the_true_cost() -> None:
             assert cli.cents_up(n * price) >= round(n * price, 9)
 
 
+def test_the_printed_estimate_passes_as_its_own_ceiling(capsys: pytest.CaptureFixture[str]) -> None:
+    # 4 Dec: a judge estimated at $1.2345 printed $1.23 and was refused at --max-usd 1.23.
+    cli._estimate(28, 0, 1.2345, "invented")
+    printed = float(capsys.readouterr().out.split("Cost (estimate): $")[1].split()[0])
+    assert printed == 1.24
+    cli.approve(1.2345, printed, cannot_spend=False)  # no refusal at the printed figure
+
+
 def test_the_results_report_refuses_an_invented_run(set_file: Path) -> None:
     code, out = invoke(
         "run", "--set", str(set_file), "--invented", "--max-usd", "0", "--run-id", "i"
