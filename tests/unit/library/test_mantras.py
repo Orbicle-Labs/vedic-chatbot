@@ -43,4 +43,10 @@ def test_only_combining_vedic_marks_count_as_accents() -> None:
     assert is_vedic_accent("᳐")
     assert not is_vedic_accent("़")  # nukta
     assert not is_vedic_accent("ᳵ")  # a Vedic sign that is a letter, not a mark
-    assert not is_vedic_accent("᳡")  # a spacing mark: C2 kept it in the key too
+
+
+def test_the_atharvaveda_independent_svarita_is_an_accent_though_a_spacing_mark() -> None:
+    # D-72 writes U+1CE1 in the accented columns; the plain text holds none (B on 387194b).
+    assert is_vedic_accent("᳡")
+    assert mantra_key("क᳡ख॑") == mantra_key("कख") == "कख"
+    assert not is_vedic_accent("᳷")  # another spacing mark of the block, a sign
