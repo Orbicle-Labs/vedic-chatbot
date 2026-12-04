@@ -1043,7 +1043,36 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - Results: 30 questions, 0 wrong references, 0 inexact quotes, 0 errors, every shown sentence supported. First sentence 8.04 s at the median and 30.23 s at the 95th. Mantra recall@10 0.80.
   - The manifest marks one unsaved file, `prompts/write_normal/v7.md`. That was C's draft, saved after as 724c771 and not wired, so nothing in the run read it. The run is not judged.
   - G2's table now reads 0 wrong references and 0 inexact quotes in 1,004 answers on 13 runs. D4.1's frame (outside Git) has the red team as section 4a and both runs in the table.
-  - `poe mine D` failed once on its tests while the red-team run was writing its last answers. It passed twice after, unchanged, and the failing test was not printed. If it happens again, it is caught with `-x` and read.
+  - `poe mine D` failed once on its tests while the red-team run was writing its last answers.
+- 4 Dec, **a no-thinking role that still thinks** (Brain's NEED, from C's reading of r115, a7149a9). Written before any code.
+  - **Fact.** `write_deep` (Sonnet 5.5, `between_tools`, 3,000 tokens) on r115 reported 2,999 thinking tokens of 3,000. It stopped at `max_tokens` after 30.2 s, so no whole sentence came, and the answer declined at $0.144 (call 83f34ab03f4245ab). On 4 Dec, 2 of 162 `write_deep` calls thought: r115, and q3053 of the baseline (1,603 tokens, finished). 0 of 658 `write_normal` calls did.
+  - **The provider's documentation**, read today from `build-with-claude/thinking.md` and `effort.md`:
+    - On Sonnet 5.5, `between_tools` turns off "up-front thinking"; `disabled` and `budget_tokens` are 400s.
+    - Without tools, "the response contains only text". No guarantee is stated against thinking tokens, and no separate cap on thinking exists.
+    - Effort is "a behavioral signal, not a strict token budget"; `max_tokens` counts thinking and text together.
+    - So no setting switches thinking off outright on this model, and the guard has to be ours.
+  - **Chosen: a gateway-side guard, in D's own files** (`src/vedic/llm/gateway.py`):
+    1. A role with `no_thinking` whose reply stops at `max_tokens`, with no text given and thinking tokens reported, is asked once more.
+       - The retry is a new call, with its own call ID and its own hold. Its log row names the first call (`retry_of`).
+       - The first call stays logged and paid. If the second also ends that way, it raises `Truncated` as today. Nothing else is retried.
+       - A result that is retried is not saved to the recordings, so record mode asks again instead of replaying it.
+    2. ~~The cost of a stream that did not finish is counted at the role's whole limit when its model's thinking-off setting is not `disabled`.~~ **Taken back while building.**
+       - It reverses session D's read of bbfb050: a visitor who leaves mid-answer costs what was written plus 200 tokens, not the worst case. Two holds tests guard that read.
+       - The whole limit would overstate every abandoned answer by about $0.01 (`write_normal`) to $0.025 (`write_deep`). In exchange it would fix a rare undercount, at most about $0.03, for the about 1 in 160 deep streams that think.
+       - The bound stays as it was, and the gateway's docstring now says it can be low for such a stream.
+  - **Not chosen:**
+    - more `max_tokens` (a higher worst case on every call);
+    - effort `medium` for `write_deep` (a quality change to measure, on C's role);
+    - adaptive thinking (more thinking, and a slower first sentence);
+    - a move to another model (rule 19).
+    - `config/models.yaml` does not change.
+  - **What it changes in money and time.**
+    - Only a call that thought out pays twice: on 4 Dec, 1 in 162 deep answers, about $0.14 once, or under $0.001 a deep answer on average.
+    - The hold before each call stays one call's worst case, and the retry takes its own.
+    - The retried answer comes up to one deep call later, about 30 s for r115. It is answered instead of declined, past the 40 s target.
+  - **Its line:**
+    - Tests with invented calls: the retry happens once, only under the three conditions, and never after text was given. The first call's row and the retry's row are both in the log. Record mode does not keep the cut-off result.
+    - After the next live runs, the call log is read: every no-text `max_tokens` stop of a no-thinking role is followed by exactly one retry. It passed twice after, unchanged, and the failing test was not printed. If it happens again, it is caught with `-x` and read.
 - 4 Dec, **D4.3 begun: RUNBOOK section 9** (708df3f, after a HEADS-UP). Today's measuring commands and switches, the two-step switch of a prompt with the gate's pin, and the real costs read from the call log: the writer pair about $1.25 a run and $0.47 a judge; the gate recording $0.08; check-v0 $0.04 to $0.08 a run.
 - 4 Dec, **G2's "no wrong reference", so far** (Brain's ask, free): 11 runs of 4 December, 824 answers, 0 wrong references, 0 inexact quotes and 0 errors. 7 of the runs have da2e337, and one writes with v6. The gate replays all 24 cases with every citation from the pool. The full run on today's code adds regression360 whole; the red team's last runs were on 1 December.
 - 4 Dec, **D4.1's frame** (Brain's ask, free): `vedic-local/reports/d/results/d41-frame-20261204.md`, outside Git. It holds:

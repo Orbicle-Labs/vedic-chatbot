@@ -15,7 +15,8 @@ from __future__ import annotations
 
 import time
 import uuid
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncGenerator, AsyncIterator, Sequence
+from contextlib import aclosing
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -285,8 +286,8 @@ class CapGuard:
             holds.release(hold)
 
 
-def _claude_base(call: ClaudeCall, call_id: str) -> dict[str, Any]:
-    return {
+def _claude_base(call: ClaudeCall, call_id: str, retry_of: str | None = None) -> dict[str, Any]:
+    base: dict[str, Any] = {
         "call_id": call_id,
         "provider": "anthropic",
         "model": call.model.id,
@@ -294,6 +295,20 @@ def _claude_base(call: ClaudeCall, call_id: str) -> dict[str, Any]:
         "prompt": call.prompt.ref.label,
         "prompt_sha": call.prompt.sha,
     }
+    if retry_of is not None:
+        base["retry_of"] = retry_of
+    return base
+
+
+def _thought_out(call: ClaudeCall, result: claude.ClaudeResult) -> bool:
+    """A role that asked for no thinking ran to its output limit in thought and gave no text
+    (r115, 4 Dec: 2,999 of 3,000 tokens). Asked once more, the reply is most likely whole."""
+    return (
+        call.role.no_thinking
+        and result.stop_reason == "max_tokens"
+        and not result.text
+        and (result.thinking_tokens or 0) > 0
+    )
 
 
 def _claude_worst(call: ClaudeCall, user: str) -> float:
@@ -310,7 +325,12 @@ def _claude_bound(call: ClaudeCall, user: str, written_chars: int) -> float:
     """The most a stream that did not finish can have cost: its whole prompt, and as output the
     characters it had streamed (a character is never less than a token for our texts) plus a
     margin, and never more than the role's output limit. A role that thinks is counted at its
-    whole limit: thinking is billed as output and is not among the streamed text."""
+    whole limit: thinking is billed as output and is not among the streamed text.
+
+    A no-thinking role on Sonnet 5.5 can still think now and then (`between_tools` turns off
+    only up-front thinking; 2 of 162 `write_deep` calls on 4 Dec), so this bound can be low
+    for such a stream, by at most its limit. It is kept: counting the whole limit would
+    overstate every answer a visitor leaves (session D's read of bbfb050)."""
     chars = len(call.prompt.text) + len(call.shared) + len(user)
     chars += sum(len(block) for doc in call.documents for block in doc.blocks)
     limit = int(call.request["max_tokens"])
@@ -425,15 +445,17 @@ async def _complete(
     schema: type[BaseModel] | None,
     documents: Sequence[Document],
     timeout_s: float,
+    retry_of: str | None = None,
 ) -> Reply:
     call = claude_call(role, prompt, user, schema, documents)
     mode = recording.current_mode()
     if recording.replays(mode, call.key):
         mode = "replay"  # recorded already: answered from the recording, nothing paid
     call_id = _new_call_id()
-    base = _claude_base(call, call_id)
+    base = _claude_base(call, call_id, retry_of)
 
     guard: CapGuard | None = None
+    again = False  # a no-thinking reply that thought out is asked once more (`_thought_out`)
     if mode == "replay":
         result = claude.ClaudeResult.model_validate(recording.load(call.key))
         attempt, took_ms = 1, 0
@@ -451,16 +473,21 @@ async def _complete(
         finally:
             await client.close()
         result, attempt, took_ms = done.value, done.attempt, done.duration_ms
-        if mode == "record":
+        again = retry_of is None and _thought_out(call, result)
+        if mode == "record" and not again:  # a reply asked again is not kept to replay
             recording.save(call.key, result.model_dump())
 
     try:
         return _finish(
             call, result, mode=mode, call_id=call_id, base=base, attempt=attempt, took_ms=took_ms
         )
+    except Truncated:
+        if not again:
+            raise
     finally:
         if guard is not None:  # the cost is logged, also for a refused or cut-off reply
             guard.settle(attempt)
+    return await _complete(role, prompt, user, schema, documents, timeout_s, retry_of=call_id)
 
 
 async def complete(
@@ -494,13 +521,35 @@ async def stream(
     caller has not shown yet must be thrown away. Text it already showed, such as checked
     sentences, is the caller's to handle: the page clears an answer that ends in an error.
     Replay mode gives the same events from a recording.
+
+    A no-thinking reply that thought until its limit and gave no event is asked once more,
+    as a new call that names the first (`_thought_out`). Nothing was shown, so the caller sees
+    only the second reply.
     """
+    # aclosing: a caller that stops reading closes the inner stream at once, so its cost is
+    # logged and its hold given back then, not when the generator is collected.
+    async with aclosing(
+        _stream(role, prompt, user, documents=documents, timeout_s=timeout_s)
+    ) as events:
+        async for event in events:
+            yield event
+
+
+async def _stream(
+    role: str,
+    prompt: PromptRef | tuple[str, int],
+    user: str,
+    *,
+    documents: Sequence[Document],
+    timeout_s: float,
+    retry_of: str | None = None,
+) -> AsyncGenerator[StreamEvent]:
     call = claude_call(role, prompt, user, None, documents)
     mode = recording.current_mode()
     if recording.replays(mode, call.key):
         mode = "replay"  # recorded already: answered from the recording, nothing paid
     call_id = _new_call_id()
-    base = _claude_base(call, call_id)
+    base = _claude_base(call, call_id, retry_of)
 
     if mode == "replay":
         result = claude.ClaudeResult.model_validate(recording.load(call.key))
@@ -509,8 +558,10 @@ async def stream(
                 yield StreamEvent(kind="text", segment=number, text=segment.text)
             for citation in segment.citations:
                 yield StreamEvent(kind="citation", segment=number, citation=citation)
-        reply = _finish(call, result, mode=mode, call_id=call_id, base=base, attempt=1, took_ms=0)
-        yield StreamEvent(kind="done", reply=reply)
+        replayed = _finish(
+            call, result, mode=mode, call_id=call_id, base=base, attempt=1, took_ms=0
+        )
+        yield StreamEvent(kind="done", reply=replayed)
         return
 
     client = claude.make_client(get_settings(), timeout_s)
@@ -518,6 +569,7 @@ async def stream(
     opened_at: int | None = None  # the attempt that opened the stream
     finished = False
     written_chars = 0  # the text streamed so far: the bound of a stream that does not finish
+    given = False  # an event reached the caller: the reply is never asked again after that
     try:
         opened = await with_retries(
             lambda: claude.open_stream(client, call.request),
@@ -530,6 +582,7 @@ async def stream(
         started = time.perf_counter()
         try:
             async for number, piece in claude.stream_pieces(live):
+                given = True
                 if isinstance(piece, str):
                     written_chars += len(piece)
                     yield StreamEvent(kind="text", segment=number, text=piece)
@@ -577,9 +630,11 @@ async def stream(
         await client.close()
 
     result = claude.result_from_message(message)
-    if mode == "record":
+    again = retry_of is None and not given and _thought_out(call, result)
+    if mode == "record" and not again:  # a reply asked again is not kept to replay
         recording.save(call.key, result.model_dump())
     took_ms = opened.duration_ms + elapsed_ms(started)
+    reply: Reply | None = None
     try:
         reply = _finish(
             call,
@@ -590,8 +645,18 @@ async def stream(
             attempt=opened.attempt,
             took_ms=took_ms,
         )
+    except Truncated:
+        if not again:
+            raise
     finally:
         guard.settle(opened.attempt)  # the cost is logged, also for a refused or cut-off reply
+    if reply is None:  # thought out with nothing shown: asked once more, as a new call
+        async with aclosing(
+            _stream(role, prompt, user, documents=documents, timeout_s=timeout_s, retry_of=call_id)
+        ) as again_events:
+            async for event in again_events:
+                yield event
+        return
     yield StreamEvent(kind="done", reply=reply)
 
 

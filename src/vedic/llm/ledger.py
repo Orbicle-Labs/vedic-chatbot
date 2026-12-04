@@ -59,6 +59,9 @@ class CallRecord(BaseModel):
     request_id: str | None = None  # the provider's ID of the request
     error: str | None = None  # an error class and status code, never the message text
     tag: str | None = None  # the caller's label, such as a test run's request ID (`tagged`)
+    # The call this one asks again: a no-thinking reply that thought until its limit and gave
+    # no text (`gateway._thought_out`, r115 of 4 Dec). The first call stays logged and paid.
+    retry_of: str | None = None
 
 
 def now_utc() -> datetime:
