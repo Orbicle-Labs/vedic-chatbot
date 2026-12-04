@@ -1816,3 +1816,25 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - 11 tests with invented text, among them "Itself", "Aagman", a longer invented word, and "aage" before a named source. `poe mine C` 667 tests, `poe check` 2,803 tests and the repo guard.
     - **The judging is asked of D:** `replay-checks` on those three runs, judging only the touched answers.
     - If the line fails, the words come out.
+- 4 Dec 23:45 IST, **C4.2: what is still wrong in the baseline after da2e337.** 22 answers are wrong in the replay at its with-first end. The judge's reasons were read locally; here are IDs only.
+  - **13 are a misread or a claim beyond the passage,** which a code check cannot see: q1079, q2003, q2006, q2086, q3051, q3056, q3074, q4017, q4019, q4020, q4046, q4047, q4063. Four of them are on the deep path.
+  - **9 give a view to the wrong source:**
+    - q1037: "आगे वहीं", caught by 9a59468.
+    - **Gap 3, a change of commentator with no name:** q1088, q2066, q2083, q3016, and likely q2008. In each, a sentence cites another commentator without naming him, so a later "he" or "his" matches it and passes, but reads as the earlier one. With q4009 (v6), this is the largest kind left.
+    - Words not on the list: "us bhashya" (q3042, on the deep path) and "wah kehte hain" a little after the start (q3072). "wah" at the start was left out on 4 Dec (one partly right answer). Later in the sentence, it needs its own count.
+    - q4080: "It also" opens the answer, pointing at nothing.
+  - **Next:** gap 3 is measured free, over the 8 runs, for how many right answers a rule would touch.
+- 4 Dec 23:55 IST, **C4.2 gap 3 measured, free: not now.**
+  - **The rule tried:** a shown sentence that cites a work the sentence before it did not cite, and names no source, is dropped. Scratch `c42d/gap3.py <runs> [--twins]` checks "names a source" with today's cue words plus a scratch list of commentator name stems in Roman and Devanagari, made from the works' display titles. It runs after today's check, over the shown sentences of the 8 judged runs of 4 Dec.
+  - **On the runs written with v2 it is far too blunt:**
+    - the baseline: 28 fully right, 12 partly right and 9 wrong answers touched;
+    - all 8 runs: 43 fully right, 19 partly right, 15 wrong;
+    - with twin works counted as one: 35, 17 and 14.
+    - Most commentators' sentences that follow on without a name are right as they stand.
+  - **On v6 it touches 2 answers of 80: q4002 (fully right) and q4009 (wrong).** With twins counted as one, only q4009. v6 names its sources, so the rule finds almost nothing to drop, and 80 answers are too few to judge it.
+  - **Its line, written before any run with v6 holds more data:**
+    - It is read by the same free count on the next judged run or runs with v6 as the default, such as the Hindi 90 of 3f1029d. Twins count as one.
+    - Step 2 follows only if, across those runs, it touches more wrong answers than fully right ones, and at most 2 fully right per 100 answers.
+    - **Step 2:** the rule is built, and the touched answers are judged by D's `replay-checks`. It stays only if wrong among them falls by at least half and fully right among them falls by at most 1.
+    - Building it needs each work's names in Devanagari and Roman, which the `works` table lacks (`display_author` is empty for all 107). That would be asked of A.
+  - Until then, v6's own rule (name the commentator in the cited sentence) is the guard.
