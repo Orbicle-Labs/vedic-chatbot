@@ -25,6 +25,7 @@ from vedic.db.lib_read import list_index, mantras_listed
 from vedic.library.lists import (
     NAME_KINDS,
     ListKind,
+    exact_form,
     is_question_word,
     name_key,
     pada_forms,
@@ -130,11 +131,13 @@ def test_every_stored_name_finds_every_mantra_that_carries_it_and_no_shifted_one
     engine: Engine, ordered: list[Row], shifted: set[str], kind: ListKind
 ) -> None:
     expected: dict[str, set[str]] = defaultdict(set)
+    by_form: dict[str, set[str]] = defaultdict(set)  # a deity's or seer's row (#265)
     for row in ordered:
         if row.mantra_id not in shifted:
             for name in split_names(getattr(row, kind)):
                 expected[name].add(row.mantra_id)
-    missed, skipped, leaked = [], 0, 0
+                by_form[exact_form(name)].add(row.mantra_id)
+    missed, widened, skipped, leaked = [], [], 0, 0
     for name, mantra_ids in expected.items():
         if is_question_word(name):  # a name that is also a word of every question
             skipped += 1
@@ -142,12 +145,16 @@ def test_every_stored_name_finds_every_mantra_that_carries_it_and_no_shifted_one
         rows = mantras_listed(kind, name, engine=engine)
         if not rows or not mantra_ids <= set(rows[0].mantra_ids):
             missed.append(len(mantra_ids))
+        elif kind != "metre" and set(rows[0].mantra_ids) != by_form[exact_form(name)]:
+            widened.append(len(rows[0].mantra_ids) - len(by_form[exact_form(name)]))
         leaked += sum(len(shifted.intersection(row.mantra_ids)) for row in rows)
     print(
         f"\n{kind}: {len(expected):,} names, {skipped} skipped as question words,"
-        f" {len(missed)} missed ({sum(missed)} mantras), {leaked} shifted mantras listed"
+        f" {len(missed)} missed ({sum(missed)} mantras), {len(widened)} first rows wider"
+        f" than their form, {leaked} shifted mantras listed"
     )
     assert missed == []
+    assert widened == []  # the named form's row holds only its own mantras
     assert skipped <= 2
     assert leaked == 0
 

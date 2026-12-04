@@ -3,9 +3,17 @@ word occurs in its pada form. These are the rules, with no database. `vedic.db.l
 builds a `ListIndex` from `lib.mantras` and asks it.
 
 A name is found in a question by a loose key, so that plain Roman, IAST and Devanagari find
-the same stored name, and the spelling variants of the data fall together. The key takes
-Devanagari to IAST, drops case, diacritics and everything that is not a letter, folds common
-Roman spellings and cuts the case ending. It is for matching only and is never shown.
+the same stored name. The key takes Devanagari to IAST, drops case, diacritics and everything
+that is not a letter, folds common Roman spellings and cuts the case ending. It is for matching
+only and is never shown.
+
+The key only finds the name. A deity's or a seer's list comes back as one row per stored form
+of that key, each with only its own mantras (D-71 point 11, #265): the form the question named
+first, then the most mantras first. A form is a stored name as `exact_form` reads it, so a
+final visarga, a colon typed for it and an anusvara before a consonant make no other form. A
+seer's full name found by its first word is a row of its own, never counted under another
+name. A metre keeps one row per key, its sandhi spellings together (#118), and its family
+(D-58).
 
 A loose key can also hit an ordinary word of the question: a Hindi word that differs from a
 rare name only in its ending has the same key. Three rules keep that out. A key shorter than
@@ -289,6 +297,9 @@ class _Entry:
     mantra_ids: set[str] = field(default_factory=set)
     spellings: Counter[str] = field(default_factory=Counter)  # names with this key
     aliases: Counter[str] = field(default_factory=Counter)  # names whose first word has it
+    # A name's stored forms, by exact form, each with its own mantras: the rows of a deity's or
+    # a seer's list (#265). A full name found by its first word is a form with only aliases.
+    forms: dict[str, _Entry] = field(default_factory=dict)
 
     def shown(self) -> str:
         """The spelling that most mantras carry. A name found only as a first word shows
@@ -310,9 +321,13 @@ class _NameIndex:
             return
         entry = self.entries[key]
         entry.mantra_ids.add(mantra_id)
+        form = entry.forms.setdefault(exact_form(alias_of or name), _Entry())
+        form.mantra_ids.add(mantra_id)
         if alias_of is not None:
             entry.aliases[alias_of] += 1
+            form.aliases[alias_of] += 1
             return
+        form.spellings[name] += 1
         entry.spellings[name] += 1
         self.max_words = min(MAX_RUN, max(self.max_words, len(question_tokens(name))))
         self.exact.setdefault(exact_form(name), key)
@@ -404,9 +419,7 @@ class ListIndex:
                     self._words[key].spellings[form] += 1
         self._families = metre_families(self._names["metre"].entries)
 
-    def _match(self, kind: ListKind, key: str, typed: str) -> ListMatch:
-        entries = self._words if kind == "word" else self._names[kind].entries
-        entry = entries[key]
+    def _row(self, kind: ListKind, entry: _Entry, typed: str) -> ListMatch:
         return ListMatch(
             kind=kind,
             name=entry.shown(),
@@ -414,17 +427,41 @@ class ListIndex:
             mantra_ids=sorted(entry.mantra_ids, key=self._order.__getitem__),
         )
 
+    def _match(self, kind: ListKind, key: str, typed: str) -> ListMatch:
+        entries = self._words if kind == "word" else self._names[kind].entries
+        return self._row(kind, entries[key], typed)
+
+    def _form_rows(
+        self, kind: ListKind, key: str, typed: str, named: str | None
+    ) -> list[ListMatch]:
+        """One row per stored form of the key (#265). The form the question named comes first:
+        the exact form typed, else the stored name that most mantras carry. A full name found
+        by its first word comes first only when no stored name has the key itself."""
+        forms = self._names[kind].entries[key].forms
+        rows = {exact: self._row(kind, form, typed) for exact, form in forms.items()}
+
+        def most(exact: str) -> tuple[int, str]:
+            return -len(rows[exact].mantra_ids), rows[exact].name
+
+        own = [exact for exact, form in forms.items() if form.spellings]
+        first = named if named is not None and named in rows else min(own or list(rows), key=most)
+        return [rows[first], *(rows[exact] for exact in sorted(rows.keys() - {first}, key=most))]
+
     def find(self, kind: ListKind, text: str) -> list[ListMatch]:
         """The stored name of this kind, or the pada form, found in the text, with its
         mantras. A name typed in its exact Devanagari form wins, then the longest key, then
         the earliest place. Empty when nothing is found.
 
-        One row, except for a main metre (D-58): its own row first, then a row for each
-        variant in its family, the most mantras first, then by name."""
+        A deity or a seer: one row per stored form of the name found, the named form first,
+        then the most mantras first, then by name (#265). A metre: its own row, and for a main
+        metre (D-58) a row for each variant in its family, ordered the same way. A word: one
+        row."""
         best = self._best(kind, text)
         if best is None:
             return []
         key, typed = best[3], text[best[4].start : best[5].end]
+        if kind in ("deity", "seer"):
+            return self._form_rows(kind, key, typed, exact_form(typed) if best[0] else None)
         rows = [self._match(kind, key, typed)]
         if kind == "metre":
             family = [self._match(kind, other, typed) for other in self._families.get(key, [])]
