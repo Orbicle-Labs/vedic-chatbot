@@ -456,6 +456,12 @@ named B.
       - It is not applied to the other `paren` profiles. It would take 876 brackets of kshemkaran-atharva-hi and 122 of dayanand-rig-hi, among them dayanand-rig-hi row 94, which L marked right.
   - The refrain note and the stray form get no rule; both are small.
   - Landed in #329 (6b86f2f). B's two docstring nits are fixed in 11ede6b, for the next landing.
+  - **L's steps 5 and 6 (11:48 UTC):** eleven of the twelve sheets are at the bar, all three harisharan sheets among them. No sampled Subodh row is gone, so no letter, no entry stays in every profile. vedkumar-yajur-mr is not at the bar yet.
+  - **b9ddf68, vedkumar-yajur-mr only:** the profile goes from 34,644 entries to 34,598, and no other profile moves.
+    - The narrowing: a bracket of words is a note only when no part is a pada form. 90 entries come back.
+    - (b): a one-word non-pada bracket that ends in a Marathi case ending or postposition is a note. -ne after a long a or i is left out. 174 entries go.
+    - (a): a one-word non-pada bracket with no meaning of its own is a note, unless it ends in a visarga or a virama. That guard is A's own. 282 meanings grow.
+    - Of the 406 brackets that (a) reaches, at most 87 carry a sign of a Sanskrit word, and 6 surely are mantra words. A did not count that as many, so it took (a) (#105, comment 7410932461).
 - **Phase 4 (4 Dec): A3.4 done.** D's four steps on #323 hold:
   - the two fingerprint lines equal A's;
   - the second ingest run (45 after 44, on 21d03bb) changed nothing;

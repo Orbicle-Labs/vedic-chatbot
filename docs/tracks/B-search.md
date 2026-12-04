@@ -440,6 +440,12 @@ named A.
   - B told the developer: PHASE 3 ENDED on this laptop.
 - **4 Dec: PHASE-START 4 sent to A.** Neither track has a phase 4 task, so both tabs keep the bus and take the lead's ranked fixes when they come.
   - No budget is open on this laptop (D-60), so there is nothing for `uv run poe budget keep` to keep.
+- **4 Dec: landing #329 merged** as 6b86f2f, notice #330 to the lead tab. A hand-off: A's three cutter rules for #105 (1af4c80), which the lead tab waited for before reading vedkumar-yajur-mr.
+  - B stopped the bus watch before the sync, because the sync brought #324's two new packages (torch and transformers) and `uv sync` ran.
+  - B's two docstring nits went into A's 11ede6b.
+- **4 Dec: landing #331 merged** as dfdd3d0, notice #332, the label `shared`.
+  - **The library's version 1 is in `docs/VERSIONS.md`** (A3.4, #323): ingest runs 44 and 45 on 21d03bb, the full and mini fingerprint lines, and the backup by hand 20261204-112055 with its restore check.
+  - The dictionary in `kb` is not part of version 1.
 - **Docker Desktop is not running on this laptop** (4 Dec, `uv run poe doctor`). Postgres and Qdrant are unreachable, so the data tests here and B's keyword rebuild after D-72 wait. Starting it is a step for a person, and B said so on #283.
 
 #### Needs the lead
