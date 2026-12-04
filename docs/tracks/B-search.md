@@ -35,7 +35,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 - [x] **B1.3 Keyword indexes.** One for Devanagari text, one for English, routed by the script of each question form. *Done when:* a Devanagari form never searches the English index.
 - [x] **B1.4 Exact lookup.** A reference parser for all four Vedas in Hindi, English and Roman forms, with Devanagari digits. Then pasted mantra text: exact key match, then near match over mantra and pada text. *Done when:* 200 invented reference strings parse correctly, and mantra recall is reported for the questions that quote Sanskrit words.
 - [x] **B1.5 Retriever and selector.** Arms run in parallel on the three forms. Fusion at mantra level. The pool. The Haiku selector with a fixed output shape. *Done when:* it is on `main`, and session C calls `retrieve` and `select` on the Answer laptop's mini library.
-- [ ] PARKED #307 **B1.6 Baseline numbers.** Run the regression set on the mini library, then on the full library. *Done when:* the numbers are in `docs/experiments/baseline.md` next to the C2 figures for bge-m3 (mantra recall at 10 of 0.74 on the test corpus, and 0.50 to 0.52 on the full library).
+- [x] **B1.6 Baseline numbers.** Run the regression set on the mini library, then on the full library. *Done when:* the numbers are in `docs/experiments/baseline.md` next to the C2 figures for bge-m3 (mantra recall at 10 of 0.74 on the test corpus, and 0.50 to 0.52 on the full library).
 
 ## Phase 2. Layers and experiments (1 to 5 Dec)
 
@@ -382,6 +382,11 @@ named A.
   - `test_baseline_dense_data.py` now takes both scopes and records the weights (8f01302).
   - D runs it on the Answer laptop for about half a cent (#307).
   - Mini runs again so that both scopes use today's weights (E8 interim).
+- **4 Dec: B1.6 done** (#307, D's run at 15:26 IST, half a cent). Mantra recall at 10 with all four arms:
+  - Full library: **0.664**, against C2's 0.50 to 0.52. The dense arm alone gives 0.572.
+  - Mini library: 0.900, where the weights of 30 November gave 0.839.
+  - The mini library overstates the full library by about 0.24, and Hindi falls most (0.811 to 0.422). So each layer that E2, E3 or the freeze keeps is to be confirmed on the full library too.
+  - Written in `docs/experiments/baseline.md`.
 - **4 Dec: landing #308 merged** as ea19a8f, notice #309.
   - It carried B's two-scope baseline test (8f01302) and A's cutter rules (7226530, #105).
   - B's two points on 7226530 went into A's 3b025e4:

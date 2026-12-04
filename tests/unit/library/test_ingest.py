@@ -10,6 +10,7 @@ import pytest
 from vedic.core.ids import content_hash
 from vedic.library.excel import CellValue, ExcelFile, Sheet, sheet_from_rows
 from vedic.library.ingest import (
+    MantraWords,
     Scope,
     check_files,
     display_title,
@@ -17,10 +18,12 @@ from vedic.library.ingest import (
     keep_for_mini,
     mantra_rows,
     mantra_table_issues,
+    mantra_words,
     record_rows,
     with_groups,
     work_row,
 )
+from vedic.library.mantras import mantra_key
 from vedic.library.tables import REF_COLUMN, Tables, Work, parse_tables
 
 TEXT, ACC, PADA, PACC = "Text", "Text with accents", "Pada", "Pada with accents"
@@ -303,3 +306,87 @@ def test_the_mini_library_keeps_listed_mantras_in_searched_works_only() -> None:
     assert not keep_for_mini({"mantra_id": "rig/1/1/2"}, searched, mini)
     assert not keep_for_mini({"mantra_id": "rig/1/1/1"}, unsearched, mini)
     assert not keep_for_mini({"mantra_id": None}, searched, mini)
+
+
+# A3.2 (D-70): an anthology row whose reference exists in two Vedas, named by its own text.
+RIG_TEXT = "कलमः वनधरः पुनरगमत् टठडः"
+ATHARVA_TEXT = "कलमः सुधरः मेघपतिः तरुणः"
+TWO = {"rig/1/1/1", "atharva/1/1/1"}
+
+
+def _two_mantras() -> dict[str, MantraWords]:
+    return mantra_words(
+        [
+            {
+                "mantra_id": "rig/1/1/1",
+                "text": RIG_TEXT,
+                "pada": "कलमः । वनधरः । पुनः । अगमत् । टठडः ॥",
+                "text_key": mantra_key(RIG_TEXT),
+            },
+            {
+                "mantra_id": "atharva/1/1/1",
+                "text": ATHARVA_TEXT,
+                "pada": "कलमः । सुधरः । मेघपतिः । तरुणः ॥",
+                "text_key": mantra_key(ATHARVA_TEXT),
+            },
+        ]
+    )
+
+
+def _anthology(*rows: tuple[str, str, str]) -> list[dict[str, Any]]:
+    work = _tables(veda="multi").works["RiverNotesHindi"]
+    return record_rows(work, _work_sheet(*rows), TWO, _two_mantras())
+
+
+def test_an_anthology_row_that_quotes_one_mantra_whole_gets_it_and_keeps_its_row_id() -> None:
+    [row] = _anthology(("1/1/1", f"मन्त्रः {RIG_TEXT} इति", "अर्थ"))
+    assert (row["mantra_id"], row["record_id"], row["occurrence"]) == (
+        "rig/1/1/1",
+        "RiverNotesHindi|row/2|1",
+        1,
+    )
+    assert row["flags"] == []
+
+
+def test_three_words_that_only_one_mantra_has_name_it() -> None:
+    [row] = _anthology(
+        ("1/1/1", "सुधरः मेघपतिः तरुणः का अर्थ", "कलमः")
+    )  # the shared word counts for neither
+    assert row["mantra_id"] == "atharva/1/1/1"
+
+
+@pytest.mark.parametrize(
+    "meaning",
+    [
+        "सुधरः मेघपतिः का अर्थ",  # two words only
+        "वनधरः सुधरः मेघपतिः तरुणः",  # words that only one has, of both
+        f"{RIG_TEXT} {ATHARVA_TEXT}",  # both quoted whole
+        "कोई शब्द नहीं",  # no word of either
+    ],
+)
+def test_a_row_whose_text_names_neither_alone_stays_without_a_mantra(meaning: str) -> None:
+    [row] = _anthology(("1/1/1", meaning, ""))
+    assert (row["mantra_id"], row["flags"]) == (None, ["no_single_mantra"])
+
+
+def test_two_rows_named_by_text_for_one_mantra_count_their_occurrence() -> None:
+    rows = _anthology(("1/1/1", RIG_TEXT, ""), ("1/1/1", RIG_TEXT, ""))
+    assert [(r["record_id"], r["occurrence"], r["flags"]) for r in rows] == [
+        ("RiverNotesHindi|row/2|1", 1, []),
+        ("RiverNotesHindi|row/3|1", 2, ["repeated_reference"]),
+    ]
+
+
+def test_without_the_mantras_words_an_anthology_row_stays_without_a_mantra() -> None:
+    work = _tables(veda="multi").works["RiverNotesHindi"]
+    [row] = record_rows(work, _work_sheet(("1/1/1", RIG_TEXT, "")), TWO)
+    assert row["mantra_id"] is None
+
+
+def test_an_anthology_row_named_by_its_text_stays_an_issue_that_says_so() -> None:
+    work = _tables(veda="multi").works["RiverNotesHindi"]
+    sheet = _work_sheet(("1/1/1", RIG_TEXT, ""))
+    [issue] = issue_rows(work, sheet, record_rows(work, sheet, TWO, _two_mantras()), TWO)
+    assert issue["kind"] == "unclear_veda"
+    assert issue["record_id"] == "RiverNotesHindi|row/2|1"
+    assert issue["detail"].endswith("the row's own text names rig/1/1/1 (D-70)")
