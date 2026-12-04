@@ -39,6 +39,7 @@ COLUMNS = ("id", "parent", "label_hi", "label_en", "label_roman", "keep", "new_l
 # the missing themes that hold. `why` says on what, for the lead.
 SETTLED_COLUMNS = ("id", "take", "why")
 ADDED_COLUMNS = ("id", "parent", "label_hi", "label_en", "label_roman", "why")
+REWORDED_COLUMNS = ("id", "label_hi", "label_roman", "why")
 REASONS = ("too narrow", "too broad", "not a theme", "not neutral", "unclear")
 _DUPLICATE = re.compile(r"duplicate of (t\d{3})", re.IGNORECASE)
 _MOVE = re.compile(r"move under (t\d{3})", re.IGNORECASE)
@@ -109,6 +110,7 @@ class Imported:
     unsure: tuple[str, ...]  # UNSURE rows still as the draft had them, for the lead
     changed: dict[str, tuple[str, ...]] = field(default_factory=dict)  # ID: what changed
     noted: tuple[str, ...] = ()  # rows whose note has a part kept as a comment, to be read
+    reworded: tuple[str, ...] = ()  # labels reworded for the commit check, after the review
 
     def card_topic(self, draft_id: str) -> str | None:
         """What a card's draft topic is in version 1: itself while kept, the topic it
@@ -124,10 +126,14 @@ def apply_review(
     *,
     settled: Mapping[str, bool] | None = None,
     added: Sequence[Topic] = (),
+    reworded: Mapping[str, tuple[str, str]] | None = None,
 ) -> Imported:
     """Version 1 from the draft and the reviewed sheet. `settled` names the UNSURE rows that
     have been settled: True takes the reviewer's edits, False keeps the draft's row. `added`
-    are the missing themes that hold, with IDs after the draft's, in order.
+    are the missing themes that hold, with IDs after the draft's, in order. `reworded` gives
+    a topic of version 1 a new Hindi and Roman label last, where the commit check met its
+    label as five words in a row of the library (rule 1); a reworded ID that version 1 does
+    not hold fails.
 
     The sheet must hold the draft's rows in the draft's order with the draft's fields: anything
     else fails loudly, before any edit."""
@@ -140,7 +146,6 @@ def apply_review(
     topics: list[Topic] = []
     removed: dict[str, str | None] = {}
     unsure: list[str] = []
-    changed: dict[str, tuple[str, ...]] = {}
     for topic, edits in zip(draft.topics, all_edits, strict=True):
         if edits.unsure is not None and not settled.get(edits.id, False):
             if edits.id not in settled:
@@ -150,30 +155,47 @@ def apply_review(
         if not edits.keep:
             removed[edits.id] = edits.duplicate_of
             continue
-        new = topic.model_copy(
-            update={
-                "parent": edits.move_under or topic.parent,
-                "label_hi": edits.new_label or topic.label_hi,
-                "label_en": edits.label_en or topic.label_en,
-                "label_roman": edits.label_roman or topic.label_roman,
-            }
+        topics.append(
+            topic.model_copy(
+                update={
+                    "parent": edits.move_under or topic.parent,
+                    "label_hi": edits.new_label or topic.label_hi,
+                    "label_en": edits.label_en or topic.label_en,
+                    "label_roman": edits.label_roman or topic.label_roman,
+                }
+            )
         )
-        what = tuple(
-            name
-            for name in ("parent", "label_hi", "label_en", "label_roman")
-            if getattr(new, name) != getattr(topic, name)
-        )
-        if what:
-            changed[edits.id] = what
-        topics.append(new)
     topics.extend(Topic(**{**t.model_dump(), **_nfc_labels(t)}) for t in added)
+    reworded = reworded or {}
+    missing = sorted(set(reworded) - {t.id for t in topics})
+    if missing:
+        raise ValueError(f"reworded names {missing}, which version 1 does not hold")
+    topics = [_reworded(t, reworded[t.id]) if t.id in reworded else t for t in topics]
     return Imported(
         output=TopicListOutput(topics=topics),
         removed=removed,
         unsure=tuple(unsure),
-        changed=changed,
+        changed=_changed(draft, topics),
         noted=tuple(e.id for e in all_edits if e.comments),
+        reworded=tuple(t.id for t in topics if t.id in reworded),
     )
+
+
+def _reworded(topic: Topic, labels: tuple[str, str]) -> Topic:
+    return topic.model_copy(update={"label_hi": _nfc(labels[0]), "label_roman": _nfc(labels[1])})
+
+
+def _changed(draft: TopicListOutput, topics: Sequence[Topic]) -> dict[str, tuple[str, ...]]:
+    """Each draft topic that version 1 holds with another parent or label: what changed."""
+    before = {t.id: t for t in draft.topics}
+    changed: dict[str, tuple[str, ...]] = {}
+    for topic in topics:
+        if topic.id in before:
+            old = before[topic.id]
+            what = tuple(n for n in ("parent", *_LABELS) if getattr(topic, n) != getattr(old, n))
+            if what:
+                changed[topic.id] = what
+    return changed
 
 
 def import_problems(draft: TopicListOutput, imported: Imported) -> list[str]:
@@ -217,6 +239,7 @@ def summary(draft: TopicListOutput, imported: Imported) -> list[str]:
         f"UNSURE, kept as the draft had them: {_ids(imported.unsure)}.",
         f"Added {len(added)}: {_ids(added)}.",
         f"Notes with a comment to read: {_ids(imported.noted)}.",
+        f"Reworded for the commit check: {_ids(imported.reworded)}.",
     ]
 
 
@@ -248,6 +271,14 @@ def read_added(path: Path) -> list[Topic]:
         )
         for row in _rows(path, ADDED_COLUMNS)
     ]
+
+
+def read_reworded(path: Path) -> dict[str, tuple[str, str]]:
+    """A's labels reworded for the commit check: ID to the Hindi and the Roman label."""
+    return {
+        row["id"].strip(): (row["label_hi"], row["label_roman"])
+        for row in _rows(path, REWORDED_COLUMNS)
+    }
 
 
 def _rows(path: Path, columns: Sequence[str]) -> list[dict[str, str]]:

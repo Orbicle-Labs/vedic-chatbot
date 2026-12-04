@@ -24,6 +24,7 @@ from vedic.knowledge.topic_review import (
     apply_review,
     import_problems,
     read_added,
+    read_reworded,
     read_settled,
     read_sheet,
     summary,
@@ -199,14 +200,19 @@ def topics_import(
         Path | None,
         typer.Option(help="The missing themes that hold, labelled. Default: v1-added.csv."),
     ] = None,
+    reworded: Annotated[
+        Path | None,
+        typer.Option(help="Labels reworded for the commit check. Default: v1-reworded.csv."),
+    ] = None,
     write: Annotated[
         bool, typer.Option("--write", help="Write config/taxonomy/v1.yaml. Else only check.")
     ] = False,
 ) -> None:
     """Import the reviewed topic sheet as version 1 of the topic list (task A2.3, #109). Free:
     no model call. Reads config/taxonomy/v1-draft.yaml and the sheet, with A's settled UNSURE
-    rows and added themes from the work folder's topics when they are there. Prints IDs and
-    counts, no label. Writes nothing while a check fails, and nothing without --write."""
+    rows, added themes and reworded labels from the work folder's topics when they are there.
+    Prints IDs and counts, no label. Writes nothing while a check fails, and nothing without
+    --write."""
     settings = get_settings()
     folder = settings.work_dir / "knowledge" / "topics"
     sheet = sheet or settings.local_dir.joinpath(*REVIEWED_SHEET)
@@ -215,6 +221,7 @@ def topics_import(
         raise typer.Exit(1)
     settled_file = _beside(settled, folder / "v1-settled.csv")
     added_file = _beside(added, folder / "v1-added.csv")
+    reworded_file = _beside(reworded, folder / "v1-reworded.csv")
     draft = load_taxonomy(FIRST_LIST)
     try:
         imported = apply_review(
@@ -222,6 +229,7 @@ def topics_import(
             read_sheet(sheet),
             settled=read_settled(settled_file) if settled_file else None,
             added=read_added(added_file) if added_file else (),
+            reworded=read_reworded(reworded_file) if reworded_file else None,
         )
     except ValueError as error:
         typer.echo(f"Refused: {error}")
@@ -236,7 +244,7 @@ def topics_import(
     if not write:
         typer.echo("Every check passes. Nothing written: --write writes config/taxonomy/v1.yaml.")
         return
-    inputs = [p for p in (sheet, settled_file, added_file) if p is not None]
+    inputs = [p for p in (sheet, settled_file, added_file, reworded_file) if p is not None]
     key = content_hash(*(p.read_text(encoding="utf-8-sig") for p in inputs))
     source = f"review of {FIRST_LIST}: {', '.join(p.name for p in inputs)} {key}"
     path = write_taxonomy(

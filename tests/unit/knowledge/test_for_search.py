@@ -195,7 +195,12 @@ def test_a_topic_gives_the_mantras_whose_card_names_it_the_strongest_first(
         ],
     )  # fmt: skip
     found = mantras_for_topics(
-        ["t001", "t002", "t404"], "mini", root=tmp_path, passages=TAG_PASSAGES, works=WORKS
+        ["t001", "t002", "t404"],
+        "mini",
+        topics_version=FIRST_TOPICS,
+        root=tmp_path,
+        passages=TAG_PASSAGES,
+        works=WORKS,
     )
     # rank 1 first; at one rank, more evidence first, then Veda and reference order
     assert [(t.mantra_id, t.rank, t.evidence, t.evidence_works) for t in found["t001"]] == [
@@ -211,7 +216,9 @@ def test_a_topic_gives_the_mantras_whose_card_names_it_the_strongest_first(
 
 def test_no_topic_ids_give_every_topic_of_the_list(tmp_path: Path, topic_lists: list[str]) -> None:
     _tagged(tmp_path, [a_card("c2", "rig/1/1/2", topics=["t002"], topics_unknown=[])])
-    found = mantras_for_topics(None, "mini", root=tmp_path, passages=PASSAGES, works=WORKS)
+    found = mantras_for_topics(
+        None, "mini", topics_version=FIRST_TOPICS, root=tmp_path, passages=PASSAGES, works=WORKS
+    )
     assert list(found) == ["t001", "t002"]  # the draft list's topics, in its order
     assert found["t001"] == [] and [t.mantra_id for t in found["t002"]] == ["rig/1/1/2"]
 
@@ -226,7 +233,9 @@ def test_only_cards_written_on_the_asked_topic_list_tag_a_mantra(
             a_card("c2", "rig/1/1/2", topics=["t001"], topics_unknown=[]),
         ],
     )
-    on_draft = mantras_for_topics(["t001"], "mini", root=tmp_path, passages=PASSAGES, works=WORKS)
+    on_draft = mantras_for_topics(
+        ["t001"], "mini", topics_version=FIRST_TOPICS, root=tmp_path, passages=PASSAGES, works=WORKS
+    )
     assert [t.mantra_id for t in on_draft["t001"]] == ["rig/1/1/2"]
     on_next = mantras_for_topics(
         ["t001"], "mini", topics_version="v-next", root=tmp_path, passages=PASSAGES, works=WORKS

@@ -44,6 +44,8 @@ from vedic.library.shifted import is_left_out
 
 # The topic list of the cards stored before a card named its own: the pilot's 200 (#140).
 FIRST_TOPICS = "v1-draft"
+# The list that theme questions are asked on: version 1, reviewed from the draft (A2.3, #109).
+CURRENT_TOPICS = "v1"
 
 
 class SetForSearch(BaseModel):
@@ -210,7 +212,7 @@ def mantras_for_topics(
     topic_ids: Iterable[str] | None = None,
     scope: str = "full",
     *,
-    topics_version: str = FIRST_TOPICS,
+    topics_version: str = CURRENT_TOPICS,
     root: Path | None = None,
     passages: Mapping[str, str] | None = None,
     works: Mapping[str, str] | None = None,

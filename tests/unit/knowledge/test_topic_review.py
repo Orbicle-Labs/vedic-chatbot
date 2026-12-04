@@ -10,16 +10,18 @@ import pytest
 from typer.testing import CliRunner
 
 from vedic.knowledge import cards_run, topics_run
+from vedic.knowledge.for_search import CURRENT_TOPICS, FIRST_TOPICS
 from vedic.knowledge.topic_review import (
     apply_review,
     import_problems,
     read_added,
     read_edits,
+    read_reworded,
     read_settled,
     read_sheet,
     summary,
 )
-from vedic.knowledge.topics import Topic, TopicListOutput
+from vedic.knowledge.topics import Topic, TopicListOutput, problems
 from vedic.library import cli as lib_cli
 
 DIGITS = "०१२३४५६७८९"
@@ -191,6 +193,7 @@ def test_the_summary_gives_ids_and_counts_and_no_label() -> None:
         "UNSURE, kept as the draft had them: t040.",
         "Added 1: t311.",
         "Notes with a comment to read: t022.",
+        "Reworded for the commit check: none.",
     ]
     assert not any(label in line for line in lines for label in ("नया", "Better", "नई"))
 
@@ -296,3 +299,30 @@ def test_the_import_command_writes_nothing_while_a_check_fails(taxonomy: Path) -
     )
     assert refused.exit_code == 1 and "Refused: row t004" in refused.output
     assert not (taxonomy / "taxonomy" / "v1.yaml").exists()
+
+
+def test_version_1_in_config_keeps_every_draft_id_it_did_not_remove_and_names_its_draft() -> None:
+    draft, v1 = topics_run.load_taxonomy("v1-draft"), topics_run.load_taxonomy(CURRENT_TOPICS)
+    basis = cards_run.list_basis(CURRENT_TOPICS)
+    kept = {t.id for t in v1.topics}
+    assert basis.based_on == FIRST_TOPICS and problems(v1) == []
+    assert all(target is None or target in kept for target in basis.removed.values())
+    assert {t.id for t in draft.topics} - set(basis.removed) <= kept
+    added = [t.id for t in v1.topics if t.id not in {d.id for d in draft.topics}]
+    assert added == [f"t{n:03d}" for n in range(393, 393 + len(added))]
+
+
+def test_a_label_reworded_for_the_commit_check_is_applied_last_and_named(tmp_path: Path) -> None:
+    draft = _draft()
+    sheet = _sheet(draft, t022=("yes", "नया विषय", ""))
+    path = _write_csv(
+        tmp_path / "r.csv",
+        [{"id": "t022", "label_hi": "नया-विषय", "label_roman": "naya-vishay", "why": "5 words"}],
+    )
+    imported = apply_review(draft, sheet, reworded=read_reworded(path))
+    t022 = next(t for t in imported.output.topics if t.id == "t022")
+    assert (t022.label_hi, t022.label_roman) == ("नया-विषय", "naya-vishay")
+    assert imported.reworded == ("t022",)
+    assert imported.changed == {"t022": ("label_hi", "label_roman")}
+    with pytest.raises(ValueError, match=r"reworded names \['t999'\]"):
+        apply_review(draft, sheet, reworded={"t999": ("नया", "naya")})
