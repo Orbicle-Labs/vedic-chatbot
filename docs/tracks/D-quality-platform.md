@@ -954,6 +954,8 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - Touched: 59 answers, the same IDs and positions as C's own replay; 11 go to partial. Without the first sentence, 5 answers are emptied.
   - 70 answers judged for $0.50. On the 270 questions outside Hindi: wrong 47 to 19 at both ends; fully right 155 to 184 and 178. On the 90 Hindi questions: wrong 6 to 3. All three points of C's line pass at both ends; q2033 and q3041 decide none.
   - Only the changed answers were judged again, so some of the change may be the judge's own variation. The margins are far above it.
+  - **The control** (`--control`, $0.60): the same 59 answers marked again unchanged. The judge alone kept 53 of 59 labels. Of the 38 wrong in the run, 36 stay wrong unchanged and 5 with the check's drops, so about 31 of the 33 that left wrong are the check's. q2008's move to wrong is the judge's drift; q4080's is the check's. C logged the reading as settled (6c113c3).
+- 4 Dec, **`--word-lookup` for C2.5** (C's NEED): a run may set `Services.dictionary` to C's `DbDictionary` for its scope. Off by default and in the API; kept in run.json and the manifest; never in history. C's 40 questions are in `vedic-local/evalsets/c25-words/regression40.jsonl`. The runs (the 36 word questions off and on, the 40 on, all judged) wait for C's `DbDictionary`.
 
 ### Decided without the lead
 
