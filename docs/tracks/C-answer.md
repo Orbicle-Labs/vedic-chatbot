@@ -1706,3 +1706,19 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - never write a sentence that only names a commentator or only says that they differ;
     - write nothing about what the documents lack, beyond `PARTLY_IN_PASSAGES`.
     - It is tried on single questions first, then put to a paired judged run with its line written before it.
+  - **v6 tried on the same three questions** (`--write-prompt 6`, about 4 cents; single draws, not a measure):
+    - q4058: 3 of 4 shown, answered (v2: 2 of 8, partial).
+    - q2082: no lead-in and no cascade. 2 of 4 shown; 2 dropped by support, one of them a "likewise" comparison.
+    - q2088: it still opened with an uncited sentence and declined.
+  - **The paired run's line, written before any run.**
+    - **Set:** `../vedic-local/evalsets/c42-writer80/questions.jsonl`, made by code (scratch `c42c/make_writer80.py`). It holds the first 20 questions, in qid order, of each group (en, hi, hi_roman, sa_quote) that the baseline answered on the normal path, as regression360's own rows, so the judge reads their gold as before.
+      - In the baseline these 80 had 105 `source` drops in 50 answers. Labels: fully right 53, partly 8, wrong 7, declined wrongly 12.
+    - **Arms:** A = writer v2 (today's default), B = v6 (`--write-prompt 6`). Same code, mini, both judged by judge/v1. A question that goes deep or to a list in either arm is left out of both, and counted.
+    - **The line:**
+      1. `source` drops in B are at most half of A's.
+      2. `fully_right` in B is at least A's.
+      3. `wrong` in B is at most A's + 2.
+      4. `partly_right` + `declined_wrong` in B is at most A's.
+    - **If all four pass:** `writer.PROMPT` becomes v6 for the default settings. v3 to v5 stay for their settings, and the deep writer is untouched.
+    - **If any fails:** v2 stays, and the counts go to the lead.
+    - Read with scratch `c42c/drops_by_group.py <run>` and the marks.
