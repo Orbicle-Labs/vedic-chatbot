@@ -1584,3 +1584,25 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     3. regression40 with it on: its judge is still running. It cannot change the verdict, and is read when it ends.
     - The labels move the right way, +4 fully right and −4 declines. But point 1, the measure the line was built on, shows no more meaning read. With 36 questions that is within what a second run moves, so the line is not read again (rule 19). The counts go to the lead.
   - **D's note on landing 65, fixed:** a dictionary lookup that fails, such as when the database is down, no longer fails the answer. It logs `word_lookup_failed`, and search's pool goes on as it was. Test.
+- 4 Dec 21:04 IST, **C2.5: the word asked with no mantra named** (Brain's view, agreed: it is the question users type most, and c25-words tested the case where search needs no help). It is inside C2.5 and the open phase budget.
+  - **The set, made by code at no cost:** `../vedic-local/evalsets/c25-nomantra/questions.jsonl`, 36 `HumanQuestion` rows, loaded by D's `load_set`.
+    - The same draw rules as c25-words, with another seed: 4 per profile, 9 profiles. No key of c25-words is used, and each key is used once.
+    - "What does the word "W" mean?" in English, and the same in Hindi, 18 each. No mantra is named.
+    - The mini mantras whose dictionary holds the word: 1 for 20 words, 2 to 5 for 10, 6 to 20 for 6.
+    - Any mantra whose dictionary holds the word answers, so the set names no mantra and no work. C counts from the traces with A's read.
+  - **What it can measure.** With no mantra named, the lookup as built reads only the mantras of search's own pool. It can bring a meaning passage of those mantras forward, but it cannot find a mantra search missed. Finding needs a read by the word alone, which A does not have. So a first run decides which of the two is worth measuring, by a rule written now.
+  - **The line, written before any run** (C counts with `nomantra_count.py` in C's scratch: A's `word_meaning_passages` over the pool's and the selection's mantras):
+    - **Stage 1:** D runs c25-nomantra on mini with the lookup off, judged by judge/v1.
+      - P = questions whose pool holds a passage with the word's meaning, on any mantra.
+      - R = questions where such a passage is selected.
+      - G = P − R, the questions where bringing the passage forward could help.
+    - **If G ≥ 6, stage 2:** the same set with the lookup on, judged. It passes if all three hold, and C then turns the lookup on:
+      1. R on ≥ R off + 6;
+      2. `fully_right` on ≥ off − 1;
+      3. `wrong` on ≤ off + 1.
+      - If any fails, it stays off and the counts go to the lead.
+    - **If G < 6, no run with the lookup as built:** it cannot reach point 1.
+      - If 36 − P ≥ 10, search misses the meaning in at least 10 questions. C then asks A for a read by the word alone, with a cap, and writes that design's line before any run.
+      - If 36 − P < 10, search already finds the meaning. C2.5's word-meaning path stays as search, and C2.5 is ticked.
+    - A question routed elsewhere than `word_meaning` never reads the dictionary. Routes are counted and reported, and count in no point.
+    - Cost: about 36 answers and their marks a stage, about $0.70 each by c25-words' $0.0151 a question. D reads `vedic ops spend` first, and the run may wait for the batches' fetch or for 05:30 IST.
