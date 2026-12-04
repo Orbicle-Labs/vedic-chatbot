@@ -180,14 +180,15 @@ def sets(
 ) -> None:
     """Question-and-answer sets for searched passages, through the batch interface. A passage
     that has its sets, or waits in a batch, is never sent again. Run it again to fetch."""
+    # Refusals are plain lines: rich's error box for typer.BadParameter wraps on a narrow terminal.
     try:
         root = sets_run.store_dir(experiment)
     except ValueError as error:
-        raise typer.BadParameter(str(error)) from error
+        typer.echo(f"Refused: --experiment: {error}.")
+        raise typer.Exit(2) from None
     if no_thinking and not experiment:
-        raise typer.BadParameter(
-            "--no-thinking needs --experiment: product sets keep the setting of the role sets"
-        )
+        typer.echo("Refused: --no-thinking needs --experiment. Product sets keep the role sets.")
+        raise typer.Exit(2)
     role = ROLE_NO_THINKING if no_thinking else ROLE
     made_with = sets_run.recorded_role(root) if experiment else None
     if made_with is not None and made_with != role:
