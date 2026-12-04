@@ -6,7 +6,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from vedic.knowledge.dictionary import Profile
-from vedic.knowledge.meanings_run import RECUT_HEADER, has_marks, old_place, recut
+from vedic.knowledge.meanings_run import RECUT_HEADER, has_marks, old_places, recut
 
 PAREN = Profile("invented-paren", "InventedWork", "पदार्थ", "paren")
 DASH = Profile("invented-dash", "InventedWork", "पदार्थ", "dash", full_stop=True)
@@ -66,9 +66,23 @@ def test_the_place_is_found_in_its_own_cell_of_the_record() -> None:
 
 def test_the_old_word_must_stand_before_its_meaning_with_no_letter_between() -> None:
     text = "कलम् क तट (कलम्) तट"
-    assert old_place(text, "कलम्", "तट", 0, len(text)) == text.index("(कलम्)") + 1
-    assert old_place(text, "कलम्", "नदी", 0, len(text)) is None
-    assert old_place(text, "", "तट", 0, len(text)) is None
+    assert old_places(text, "कलम्", "तट", 0, len(text)) == [text.index("(कलम्)") + 1]
+    assert old_places(text, "कलम्", "नदी", 0, len(text)) == []
+    assert old_places(text, "", "तट", 0, len(text)) == []
+
+
+def test_a_pair_that_also_stands_in_a_meaning_s_prose_is_read_where_an_entry_holds_it() -> None:
+    # #105: reading only the first place gave `gone` to 164 entries of subodh-rig-hi's own cut.
+    text = "(पुनः) फिर कलम् तट कहा (कलम्) तट"
+    assert recut(text, whole(text), None, PAREN, "कलम्", "तट") == ("कलम्", "तट", "same")
+
+
+def test_of_two_places_an_entry_holds_the_one_nearest_the_old_position_is_taken() -> None:
+    # The same pair twice as entries; the second has changed under the new rules.
+    text = "(कलम्) तट (पुनः) फिर (कलम्) तट। यह कथन"
+    assert recut(text, whole(text), None, PAREN, "कलम्", "तट", 1)[2] == "same"
+    old = "तट। यह कथन"
+    assert recut(text, whole(text), None, PAREN, "कलम्", old, 3) == ("कलम्", "तट।", "changed")
 
 
 def test_the_recut_sheet_keeps_the_old_columns_and_adds_the_new_cut() -> None:

@@ -203,18 +203,18 @@ def write_samples(
     return written, kept
 
 
-def old_place(text: str, word: str, meaning: str, lo: int, hi: int) -> int | None:
-    """Where an old sheet's word stands in a record's text: the first place inside the cell
-    `text[lo:hi]` where the word is followed, after no more than its marker, by the old
-    meaning. None if the text no longer holds that pair."""
+def old_places(text: str, word: str, meaning: str, lo: int, hi: int) -> list[int]:
+    """Every place inside the cell `text[lo:hi]` where an old sheet's word stands followed,
+    after no more than its marker, by the old meaning."""
+    places: list[int] = []
     at = text.find(word, lo, hi) if word and meaning else -1
     while at != -1:
         after = at + len(word)
         found = text.find(meaning, after, min(hi, after + MARKER_GAP + len(meaning)))
         if found != -1 and not any(unicodedata.category(c)[0] == "L" for c in text[after:found]):
-            return at
+            places.append(at)
         at = text.find(word, at + 1, hi)
-    return None
+    return places
 
 
 def recut(
@@ -224,23 +224,37 @@ def recut(
     profile: Profile,
     word: str,
     meaning: str,
+    position: int | None = None,
 ) -> tuple[str, str, str]:
     """The new cut of an old sheet's row: the word and meaning of the entry that now holds the
     old word, which for a comma word or a dash group is the whole group, and its state. The
     state is `same`, `changed`, `gone` where no entry holds the old word any more, or
-    `not found` where the record's text no longer holds the old pair."""
+    `not found` where the record's text no longer holds the old pair.
+
+    The same word and meaning may stand in more than one place of a record, once as a pair and
+    once in a meaning's prose. So every place is tried, an entry must hold it, and of those the
+    entry whose number in the record is nearest the old row's `position` is taken."""
+    held: list[tuple[int, int, Entry, int]] = []  # distance, place, entry, its cell's start
+    places: list[int] = []
+    number = 0
     for lo, hi in cells:
-        place = old_place(text, word, meaning, lo, hi)
-        if place is None:
-            continue
         entries, _ = cut_cell(text[lo:hi], pada, profile)
+        found = old_places(text, word, meaning, lo, hi)
+        places += found
         for entry in entries:
-            if lo + entry.word_start <= place < lo + entry.word_end:
-                new_meaning = text[lo + entry.meaning_start : lo + entry.meaning_end]
-                same = entry.word == word and new_meaning == meaning
-                return entry.word, new_meaning, "same" if same else "changed"
+            number += 1
+            for place in found:
+                if lo + entry.word_start <= place < lo + entry.word_end:
+                    distance = abs(number - position) if position is not None else 0
+                    held.append((distance, place, entry, lo))
+    if not places:
+        return "", "", "not found"
+    if not held:
         return "", "", "gone"
-    return "", "", "not found"
+    _, _, entry, lo = min(held, key=lambda found: found[:2])
+    new_meaning = text[lo + entry.meaning_start : lo + entry.meaning_end]
+    same = entry.word == word and new_meaning == meaning
+    return entry.word, new_meaning, "same" if same else "changed"
 
 
 def write_recut(
@@ -282,7 +296,8 @@ def write_recut(
             sheet.writerow(RECUT_HEADER)
             for number, row in enumerate(rows, start=1):
                 text, pada, cells = found.get(row["record_id"], ("", None, []))
-                new = recut(text, cells, pada, profile, row["word"], row["meaning"])
+                position = int(row["position"]) if row.get("position", "").isdigit() else None
+                new = recut(text, cells, pada, profile, row["word"], row["meaning"], position)
                 states[new[2]] += 1
                 sheet.writerow(
                     [
