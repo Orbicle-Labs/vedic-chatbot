@@ -32,7 +32,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 - [x] **X1.4 Languages and phones.** Hindi and English interface from one translations file. A layout that works on a screen 360 pixels wide. The privacy line: questions are stored to improve the service, so do not enter personal details.
 - [ ] PARKED #46 **X1.5 Live on the server.** With session D: the built page is served on the server and talks to the real API. *Done when:* a question typed on a phone gets a streamed answer with references.
 - [x] **X1.6 The mantra line above an answer (#137, the lead's M1 of 3 Dec, D-70).** Session C sends `{mantra_id, display, text}`: the accented text, or the plain text for the Yajurveda, shown exactly as stored, with no pada. The page draws it at the top of the answer card. *Done when:* the event is agreed with C and D, and the page draws it, tested against a recorded stream.
-- [ ] **X1.7 Deep answers part by part, the page's side (the lead's M2 of 3 Dec, D-70).** C leads the answer side and D the stream. *Done when:* the page draws each part as it arrives, tested against a recorded stream of the new order, and of any per-part line C sends.
+- [ ] PARKED #294 **X1.7 Deep answers part by part, the page's side (the lead's M2 of 3 Dec, D-70).** C leads the answer side and D the stream. *Done when:* the page draws each part as it arrives, tested against a recorded stream of the new order, and of any per-part line C sends.
 
 ### The review screen and the numbers (8 to 10 December)
 
@@ -530,6 +530,11 @@ C and D, beside the lead's tab named Brain.
   - **What it covers,** read from its own cmap: all 128 Devanagari code points, all 32 of Devanagari Extended, 41 of the Vedic Extensions' 48, and every sign the stored text uses and every target of D-72's map. `web/test/font.test.ts` pins this.
   - **How it is used:** an `@font-face` with `unicode-range` limited to those blocks, first in the font list. Every other letter keeps the device's own font. It is drawn cleanly in Edge, and the virama now shows clearly.
   - **It is a file the page serves, not a package:** rule 12 is untouched, and no shared file changes. The build hashes it into `assets/`, so the long-cache rule and `default-src 'self'` already cover it.
+- 4 Dec, **X1.7 PARKED on #294.**
+  - M2's paired run failed its line on judged wrongs (C: 0 against 5), so `DeepSettings.show` stays `whole`. A second paired run is the lead's choice.
+  - The page's plan-order drawing (43249e8) and its hand-made by_part test stand.
+  - D's run m2-by-part cannot test the drawing order. Its `answers.jsonl` keeps the headings as strings and the sentences without a part number or an order of arrival, so the stream's order is not in it (read as keys and counts only).
+  - X1.7 waits for the lead's choice, and then for a recorded by_part stream, such as a gate case.
 - 4 Dec, **D's injection filter (4b80540) needs nothing from the page.** A withheld question gets one `done`, decision `blocked`, with the fixed reply. The page draws that already, and is tested against the recorded `blocked` stream.
 
 #### Decided without the lead
