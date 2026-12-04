@@ -14,6 +14,14 @@ from vedic.answer.services import DbDictionary, DbLibrary, db_works
 from vedic.db import lib_read
 
 
+@pytest.fixture(autouse=True)
+def _no_card_store(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No test here reads the card store: session B's theme finder is given no tags."""
+    from vedic.search.themes import TopicFinder
+
+    monkeypatch.setattr(services, "topic_finder", lambda scope: TopicFinder({}))
+
+
 def test_the_library_maps_a_passages_rows_and_keeps_the_scope(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -182,6 +190,33 @@ async def test_the_service_asks_for_the_dense_arm_when_the_pipeline_enables_it(
     assert built.arms == ("exact_mantra", "dense_passage")  # kept for every run to show
     assert seen["dense"] is enabled
     assert (seen["qdrant"] is not None) is enabled
+
+
+async def test_the_theme_finder_is_built_once_for_the_scope_and_is_the_topic_hook(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """B3.1 (#358): session B's finder is read once, for the service's scope, and handed to the
+    collect step as it is. The planner picks no topic yet (`topics` is none), so it is not asked."""
+    from vedic.answer.planner import no_topics
+
+    asked: list[str] = []
+
+    def finder(scope: str) -> Any:
+        asked.append(scope)
+        return lambda topic_ids: [f"rig/1/1/{n}" for n, _ in enumerate(topic_ids, 1)]
+
+    async def build(scope: str, *, dense: bool = False, qdrant: Any = None) -> _Search:
+        return _Search()
+
+    monkeypatch.setattr(services, "build_search", build)
+    monkeypatch.setattr(services, "exact_index", lambda scope: None)
+    monkeypatch.setattr(services, "reference_finder", lambda index: lambda text: None)
+    monkeypatch.setattr(services, "dense_on", lambda pipeline=None: False)
+    monkeypatch.setattr(services, "topic_finder", finder)
+    built = await services.build_services("full")
+    assert asked == ["full"]
+    assert built.topic_mantras(["invented-topic"]) == ["rig/1/1/1"]
+    assert built.topics is no_topics
 
 
 def test_the_dense_switch_is_read_from_the_pipeline_file() -> None:

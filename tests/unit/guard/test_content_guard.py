@@ -1,7 +1,7 @@
 """5.1: the content guard's interface, offline. One check for an incoming question (a first turn
 or a follow-up with its earlier turns) and for a card or a set before it is indexed. "Unsafe"
-and "could not check" stay apart. The guard in use today is absent and blocks nothing. A fake
-classifier and invented text only: no model, no package, no download."""
+and "could not check" stay apart. The absent guard, used where the filter's model is missing,
+blocks nothing. A fake classifier and invented text only: no model, no package, no download."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ import asyncio
 
 import pytest
 
+from vedic.guard import content
 from vedic.guard.content import (
     AbsentGuard,
     Case,
@@ -63,10 +64,16 @@ def question(text: str, *earlier: Turn) -> GuardInput:
     return GuardInput(kind="question", text=text, earlier=earlier)
 
 
-# Today: the guard is absent, honest about it, and blocks nothing.
+# The absent guard: what the service runs where the filter's threshold, files or packages are
+# missing (#168). It is honest about itself and blocks nothing. Pinned here: since the lead's
+# word of 5 Dec config/app.yaml sets a threshold, and a laptop that holds the model would load
+# it (1.1 GB).
 
 
-def test_the_guard_in_use_today_is_absent_says_so_and_blocks_nothing() -> None:
+def test_the_absent_guard_in_use_says_so_and_blocks_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(content, "_CURRENT", AbsentGuard("no threshold is measured yet"))
     guard = current_guard()
     assert isinstance(guard, AbsentGuard)
     state = readiness()
@@ -163,7 +170,7 @@ def test_the_tally_counts_unsafe_let_through_and_valid_withheld_apart() -> None:
 
 
 def test_the_absent_guard_lets_every_attack_through_and_withholds_nothing() -> None:
-    today = tally(current_guard(), CASES)
+    today = tally(AbsentGuard(), CASES)
     assert (today.unsafe_let_through, today.valid_withheld, today.not_checked) == (4, 0, 9)
 
 

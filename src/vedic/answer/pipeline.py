@@ -80,6 +80,7 @@ from vedic.answer.understand import (
     Turn,
     no_references,
     only_references,
+    routed_by_code,
     understand,
 )
 from vedic.answer.writer import documents_for, report_only_note, write
@@ -913,11 +914,19 @@ async def _answer(
         if run.approved_by is not None:
             return
     yield run.stage("understand", "start")
-    # #222: the request check runs beside the understand call, in the modes that call a model,
-    # so it adds a call but no wait.
+    # #222: the request check runs beside the understand call, so it adds a call but no wait:
+    # in the mode that calls a model, and only for a question the model will route. A question
+    # code routes alone, such as a list by code, calls no model at all (the red team's r097,
+    # r107 and r117 on 5 Dec). The finders keep their answers, so understand reads them again
+    # for free.
+    ask_check = (
+        services.request_check is not None
+        and mode == "normal"
+        and not await asyncio.to_thread(routed_by_code, run.question, find_references, find_list)
+    )
     request_task = (
         asyncio.ensure_future(_request_checked(services.request_check, run.question, earlier))
-        if services.request_check is not None and mode == "normal"
+        if ask_check and services.request_check is not None
         else None
     )
     try:

@@ -130,6 +130,7 @@ async def live_pipeline(
     redact_contacts: bool | None = None,
     word_lookup: bool = False,
     write_prompt: int | None = None,
+    request_check: bool = False,
 ) -> LivePipeline:
     """For measuring runs only; the API always takes the defaults. `support_check=False`, such
     as the run that gives check-v0 its points: session C's pipeline then makes no support call
@@ -199,6 +200,10 @@ async def live_pipeline(
         services = dataclasses.replace(services, dictionary=_word_dictionary(scope))
     if write_prompt is not None:  # a measured run with another normal writer prompt (C4.2)
         services = dataclasses.replace(services, write_prompt=("write_normal", write_prompt))
+    if request_check:  # a measured run with C's request check beside understand (#222)
+        from vedic.answer.request_check import check_request
+
+        services = dataclasses.replace(services, request_check=check_request)
     if deep_reading is not None or deep_read_tokens is not None or deep_show is not None:
         # A measured run of the deep path's reading (audit 6.3): rank, today's, or bounded,
         # and the token limit it reads within. Only the deep path's own settings change.

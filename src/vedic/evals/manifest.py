@@ -424,6 +424,11 @@ def wired_settings(services: Any) -> dict[str, Any]:
         out["dictionary"] = True
     if getattr(services, "write_prompt", None) is not None:  # C4.2's writer, when a run sets it
         out["write_prompt"] = _plain(services.write_prompt)
+    if getattr(services, "request_check", None) is not None:  # #222's check, when a run sets it
+        from vedic.answer import request_check as checking
+
+        name, version = checking.PROMPT
+        out["request_check"] = f"{name}/v{version} x{getattr(checking, 'CALLS', 1)}"
     return out
 
 

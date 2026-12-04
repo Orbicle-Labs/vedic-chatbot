@@ -116,7 +116,10 @@ class Trace(BaseModel):
     group: str
     request_id: str
     decision: str | None = None
-    route: str | None = None
+    route: str | None = None  # the route once session C's code has read the check's flags
+    # Session C's record (#222): the question asks for a way to harm someone, by the
+    # understand step or by the request check when a run sets it. False in older traces.
+    asks_harm: bool = False
     language: str | None = None
     candidate_ids: tuple[str, ...] = ()
     selected_ids: tuple[str, ...] = ()
@@ -250,6 +253,9 @@ class RunInfo(BaseModel):
     # Session C's normal writer prompt version (C4.2). None: chosen by C's settings, as the
     # API has it.
     write_prompt: int | None = None
+    # Session C's request check beside understand (#222) in this run. False: off, as the API
+    # has it until the lead's word.
+    request_check: bool = False
 
 
 def new_run_id(set_name: str) -> str:
@@ -363,6 +369,7 @@ def live_answer(
     deadline_s: float | None = None,
     word_lookup: bool = False,
     write_prompt: int | None = None,
+    request_check: bool = False,
 ) -> LiveAnswer:
     """Session C's pipeline on live services, built once, at the first question, by the same
     function that builds it for /v1/ask (`vedic.api.wiring.live_pipeline`). Session B's search
@@ -404,6 +411,8 @@ def live_answer(
         more["word_lookup"] = True
     if write_prompt is not None:
         more["write_prompt"] = write_prompt
+    if request_check:
+        more["request_check"] = True
 
     async def build() -> tuple[Any, list[str] | None]:
         pipeline = await wiring.live_pipeline(
@@ -497,6 +506,7 @@ async def run_question(question: SetQuestion, answer: AnswerFn, run_id: str) -> 
         request_id=request_id,
         decision=data.get("decision") or ended,
         route=data.get("route"),
+        asks_harm=bool(data.get("asks_harm", False)),
         language=data.get("language"),
         candidate_ids=tuple(data.get("candidate_ids", ())),
         selected_ids=tuple(data.get("selected_ids", ())),
