@@ -350,3 +350,39 @@ async def test_the_answer_path_redacts_contacts_only_as_the_setting_says(
     monkeypatch.setattr(privacy, "redact_contacts_on", lambda: True)
     await wiring.live_pipeline("mini", on_services=seen.append)
     assert [s.redact_contacts for s in seen] == [False, True, True]
+
+
+async def test_a_measuring_run_wires_c_s_word_lookup_only_when_it_asks(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # C2.5: Services.dictionary stays None for the API and every other run; a run with the
+    # lookup on gets session C's DbDictionary for its scope, and stops at once while there is
+    # none to build.
+    from vedic.answer import services as answer_services
+
+    @dataclasses.dataclass(frozen=True)
+    class Services:
+        dictionary: Any = None
+
+    seen: list[Any] = []
+
+    async def build(scope: str) -> Services:
+        return Services()
+
+    async def answer(question: str, *, services: Any, **_: Any) -> AsyncIterator[str]:
+        seen.append(services.dictionary)
+        yield "done"
+
+    monkeypatch.setattr(wiring, "build_services", build)
+    monkeypatch.setattr(wiring, "answer_question", answer)
+    monkeypatch.delattr(answer_services, "DbDictionary", raising=False)
+    with pytest.raises(ValueError, match="needs session C's DbDictionary"):
+        await wiring.live_pipeline("mini", word_lookup=True)
+    monkeypatch.setattr(
+        answer_services, "DbDictionary", lambda scope: f"dictionary-{scope}", raising=False
+    )
+    looked = await wiring.live_pipeline("mini", word_lookup=True)
+    usual = await wiring.live_pipeline("mini")
+    assert [e async for e in looked("q?", "r1", ())] == ["done"]
+    assert [e async for e in usual("q?", "r2", ())] == ["done"]
+    assert seen == ["dictionary-mini", None]

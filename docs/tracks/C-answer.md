@@ -1466,3 +1466,115 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
       3. Judge/v1 on the 80: B's fully right is at most 2 below A's, and B's wrong is at most 2 above A's.
       4. B's "not found" replies are at most 2 above A's.
     - If all four pass, B becomes the default and the deep writer takes the same line. Otherwise v2 stays.
+- 4 Dec, **landing 64 (#336) cross-checked, OK, read to 0a3e6f5** (7412317677): D's human-v0 stored records (73c1244), `batch_hold_usd` (24855b6, no caller yet), the baseline's history row (c636518), D's and L's logs. One note, not blocking: in 73c1244, a failed twin lookup also skips the stored records. Nothing in the answer path changed.
+  - Merged as 243f33e. D's note on C's 2a89756 (7412315281): a spaced ". . ." still ends a sentence at each dot. In D's runs, 0 of 12,132 shown sentences hold a spaced run of dots or a lone dot at an edge, so it waits until one is seen. A lone "." would be no sentence anyway, as `_tidy` leaves it empty.
+- 4 Dec evening, **C4.2, D's baseline read** (`baseline-20261204-mini`: regression360 on mini, 360 answers at 1d91043, judged by judge/v1; `vedic eval misses` at no cost; IDs and counts only).
+  - **Labels:** 217 fully right, 51 partly right, 53 wrong, 30 declined wrongly, 9 lists (no label).
+    - The 80 Hindi questions are as before: 4 wrong.
+    - The wrong answers are in the new groups: sa_quote 19 of 90, en 16, hi_roman 12, hi 6.
+  - **Misses by stage (143):**
+    - C's stages: writer 40, support check 25, code checks 12, code route 9, deep path 6, selector doubt 5.
+    - B's stages: selector 27, search 19.
+  - **The writer's 40 are all wrong, and 33 of them are one fault: a view given to the wrong commentator.** The judge's reasons name a pointing word that the attribution check does not know:
+    - English: "His", "It", "For him", "In his ...".
+    - Roman Hindi spelled with w: "wahan", "wahi (bhashya)".
+    - Hindi: "उसके".
+    - The other 7 misread a passage.
+  - **Measured by replaying `points_elsewhere` over the shown sentences in order, with the words added in scratch only:**
+    - **The baseline:**
+      - Of the 53 wrong answers, it touches 38 (69 sentences). In 28 of the 33 attribution misses, the sentence the judge names is among those dropped.
+      - It touches 12 fully right answers (17 sentences) and 9 partly right (12). No answer is emptied.
+      - **The 12 fully right:**
+        - q2008 and q2058 hold a real attribution fault the judge passed. q2051's "His" is a king's, but its sentence cites another commentator without naming him.
+        - Six are a Sanskrit and Hindi pair of one author ("His Hindi commentary says the same"): q2052, q3052, q4005, q4029, q4072 and q4085.
+        - q2019 and q2061 are Harisharan's commentaries on other Vedas, which the library does not link. q2089 names its source later in the sentence.
+      - **The 9 partly right:**
+        - q2011, q2053, q3009, q4065 (s3) and q4080 hold a real fault.
+        - q4021, q4058 and q4065 (s2) are such a pair. q2071 is Krishnakant's English and Hindi works. q2033's "It" is not a work.
+    - **The earlier judged runs of the 80:** 0 to 3 answers touched a run, all wrong, except one fully right sentence in m2-whole.
+    - Matching by the works' author changes nothing, because `display_author` is empty for every work. A's `twin_work_id` links 9 Sanskrit and Hindi pairs of one author. Counting a twin as the same person would leave 8 fully right answers touched (12 sentences), but it needs A's `works_by_ids` to give the twin, so it is a later step.
+  - **The fix, built when D's run of 80 has ended:** the attribution check learns only the words found above, as spellings or forms of the kinds it already has.
+    - A person or a work, where the same work is needed: his, for him, in his, it, उसके, उसका, उसकी, "wahi bhashya" and "vahi bhashya".
+    - A place, where the same work on the same mantra is needed: wahan, wahaan, wahi, wahin, vahi, vahin.
+    - "wah" (one partly right, no wrong), her, their and its stay out, as no data supports them.
+    - The check only gets stricter, and each word gets a test with invented text.
+  - **Its line, written before any run with it, read on the next judged run of regression360 on mini, against this baseline:**
+    1. Wrong on the 270 questions of en, hi_roman and sa_quote: at most 37 (baseline 47).
+    2. Fully right on those 270: at least 147 (baseline 155).
+    3. Wrong on the 90 Hindi questions: at most 8 (baseline 6).
+    - If any point fails, the new words come out and the counts go to the lead.
+    - The line's baseline figures were checked against marks.jsonl, on D's ask: 47 and 155 on the 270, and 6 on the 90.
+    - **No judged run of regression360 on mini is planned.** D's estimate is $25.20, above the $20 that needs a person. The baseline really cost $17.06 and its judge $2.99. The gates run on the full library, so they cannot read this line.
+    - The run was put to the lead through Brain, beside #222 and the #45 run. C advises the full 360; the 270 alone would be about $19, with point 3 left out. Until the lead answers, the fix goes in as earlier C4.2 fixes did, and its line waits for a run.
+    - **The line is read by a replay, not a new run (Brain's idea, agreed; D builds it). The reading rule, written before any judging:**
+      - D applies the real check, once this fix lands, to the baseline's recorded answers. It recomputes each decision by `decide`'s rule: written = shown + the trace's drops, and more than half dropped is partial.
+      - judge/v1 judges only the answers that change, about 59. Every other answer keeps its baseline mark.
+      - It is exact on the normal path. It has two edges:
+        - A deep part the check empties gets a second writing round live. Sentences carry no part number, so q2033 (surely) and q3041 (maybe) are judged as replayed.
+        - A first shown sentence is checked against "nothing shown" when a dropped sentence came before it, which the files do not record. 16 such answers are judged both with and without it.
+      - The three points are read at both ends. If both agree, the verdict stands. If they differ, or q2033 and q3041 alone decide it, the full run goes to the lead.
+      - About 75 judged answers, about $0.65.
+      - **Before judging, D's build and C's agree:** the same 59 answers at the same positions, 11 to partial.
+        - The 16 without their first sentence follow the live `_before` rule (pipeline.py:1736): once a sentence is dropped and nothing is shown, each later sentence is checked against nothing shown. So q2082, q4035 and q4085 also lose sentence 2, and 5 are emptied: q2011, q2088, q3083, q4003, q4080. 6 of the 16 are among the 59. 70 answers are judged.
+        - Points 1 and 3 count the label `wrong` only, as the baseline's 47 and 6 did. `declined_wrong` stays apart (baseline 20 on the 270, 10 on the 90) and is reported beside. Point 2 counts `fully_right`, so an emptied answer leaves it: q3083 and q4003 were fully right.
+  - **The twin step is asked of A as #340** (`to-a`, no hurry): `works_by_ids` to give each work's twin, either way round. Replayed with the saved check, twins as one person leave 38 wrong, 8 fully right and 7 partly right touched (84 sentences), against 38, 12 and 9 (98). C uses it only if the verdict keeps the new words, and measures it on its own.
+      - The judge was sent by D after its command was saved as 83ea76a (20:19 IST): 70 answers, ceiling $3.10, `vedic eval replay-checks`. Results to `../vedic-local/reports/d/replays/c42-baseline-20261204/`.
+      - **Verdict (read by C at 20:26 IST from replay.json, D's figures confirmed): the line passes at both ends, so the new words stay.** 70 answers judged for $0.50, replay at 1d2759b.
+
+        | Point | Baseline | With first | Without first | Line |
+        |---|---|---|---|---|
+        | 1. `wrong` on the 270 | 47 | 19 | 19 | at most 37 |
+        | 2. `fully_right` on the 270 | 155 | 184 | 178 | at least 147 |
+        | 3. `wrong` on the 90 | 6 | 3 | 3 | at most 8 |
+
+        - `declined_wrong` on the 270: 20, 20, 25. The 5 more are the 5 emptied answers at the without-first end.
+        - **Edges:** q2033 stays partly right at both ends. q3041 goes from wrong to fully right at both ends. Together they move a point by at most 1, so neither decides one.
+        - **The 59 touched, baseline to with-first:** wrong to fully right 29, wrong to partly right 4, partly right to fully right 4. Unchanged: 11 fully right, 5 wrong, 4 partly right. Worse: 2, q2008 (fully right to wrong) and q4080 (partly right to wrong).
+        - **The 16 without their first sentence:** 5 emptied (q2011, q2088, q4080 partly right; q3083, q4003 fully right). q2085 fully right to wrong. q4085 and q4087 fully right to partly right.
+        - 11 of the 12 fully right answers the check touches stay fully right. So the twin step (#340) would keep sentences, not answers, by this reading. C uses A's field only if a later run shows a twin drop costing an answer.
+        - **D's caution, kept:** only the 70 were marked again, so part of the change can be the judge's own variation, and the replay has no control arm. The margins (18, 31, 5) are far above what 70 re-marks could plausibly move.
+        - **D's control answers it (read by C at 20:37 IST from control.json, $0.60):** the same 59 touched answers, marked again unchanged.
+          - The judge alone moved 6 of 59: q2008 fully right to wrong, q4065 partly right to wrong, q4085 fully right to partly right, q3009 partly right to fully right, q3016 wrong to partly right, q3045 wrong to fully right.
+          - Of the 38 that were wrong: 36 stay wrong unchanged, but only 5 with the drops. So about 31 of the 33 that left wrong are the check's doing, and about 2 the judge's.
+          - q2008's fall is the judge's (wrong in the control too). q4080's is the check's (partly right in the control, wrong with the drop).
+          - The drift is about 2 either way on the wrong count, so it cannot move a point.
+- 4 Dec 20:21 IST, **C2.5's word-meaning path taken up again.** #105 is closed and the dictionary is version 1: `kb.word_meanings`, 12 profiles (Brain's HEADS-UP).
+  - **Measured first** (local, no call; `baseline-20261204-mini` and the set's gold spans; IDs and counts only):
+    - The baseline routed 40 questions to `word_meaning`.
+    - Their gold record has dictionary entries in 6 cases. The gold span lies on an entry in 2. A word of the question is an entry of the gold span in 2 (q1082, declined_wrong; q4086, fully right), counted with the dictionary's own key `search_key(entry_key(word))`, as A pointed out on #342. With `search_key` alone it was 1.
+    - 22 of the 40 are fully right through search today, and the gold record is selected in 25.
+    - So regression360 cannot measure a dictionary path, and a path that replaced search would put those 22 at risk.
+  - **The plan: the dictionary adds, it never replaces.**
+    - Only on the route `word_meaning`, with understand's `word_asked` (Devanagari). Its key is made by `search_key`.
+    - The mantras are the ones the question names. Otherwise they are the mantras of search's own pool, in pool order. A word asked with no mantra has entries on many mantras, so search picks the mantras and the dictionary picks the passage within them.
+    - The passages that hold an entry for the word go first in the pool, marked with the arm `dictionary`. Search's follow, and the pool stays at 80.
+    - No model call and no prompt change. The writer quotes the passage as stored, so the parser's known faults never reach a reader. C3.8's read step brings the rest of the record.
+    - **Off until a measured run turns it on,** like `NAMED_ALLOCATION`. Built on a fake `Dictionary` protocol.
+    - Needs A's read function: `word_meaning_passages(key, mantra_ids, scope)`, asked as #342.
+  - **How it is measured:**
+    - A word set made by code from `kb.word_meanings`, with no model: questions of the form "what does this word mean in this mantra", in English and Hindi, on the mini library. It is kept in `../vedic-local/evalsets/`.
+    - D runs it with the dictionary off and on. The line is written when the set is made, before any run.
+    - The 40 word-meaning questions of regression360 are run with it on, so that none of today's 22 is lost to the change.
+  - **Built on a fake (20:27 IST), after D's replay judge was fetched:**
+    - `paths.with_word_meanings` and the protocol `Dictionary` (`passages_for_word(key, mantra_ids)`). At most 20 dictionary passages, the `dictionary` arm's k in `config/pipeline.yaml`.
+    - `Services.dictionary`, None by default, so nothing changes until a run sets it. The pipeline calls it only on `word_meaning` with a word asked, after search. The record's `pool_arms` counts `dictionary`.
+    - 14 tests in `tests/unit/answer/test_word_meaning.py`: order, mantras named or from the pool, the search key, a passage found by both, nothing found, no word or no mantra, the pool's size and the dictionary's share, off by default, and only that route reads it.
+    - Wiring in `services.py` comes when A's read (#342) reaches this laptop.
+  - **The key, from A's answer on #342 (20:30 IST):** the dictionary stores `search_key(entry_key(word))`, with `entry_key` from `vedic.knowledge.dictionary`: accents, avagraha and joiners dropped, a colon read as the visarga. `with_word_meanings` now makes the same key, with a test for each of these. A's read is 56230a1 on `data`, in the shape asked.
+  - **The word set, made by code at no cost (20:31 IST):** `../vedic-local/evalsets/c25-words/questions.jsonl`, 36 `HumanQuestion` rows, loaded by D's `load_set`. The script that made it is in C's scratch; how it draws is written here.
+    - 4 entries per profile, drawn with a fixed seed from the mini library. The word is a pada form of its mantra, its key has at least 3 characters, and the passage that holds it is searched. One question per mantra.
+    - Only 9 of the 12 profiles qualify: the Gujarati and Marathi columns are not searched.
+    - "What does the word "W" mean in Rigveda x.y.z?" in English, and the same in Hindi with the Devanagari label. 18 each. W is the word as a reader types it (`entry_key`: no accents).
+    - `work_ids` are every work with an entry for the same key on that mantra: 1 work for 15 questions, 2 for 3, 3 for 12, 4 for 6. By Veda: Rig 20, Atharva 8, Sama 4, Yajur 4.
+    - The words come from the dictionary, so the lookup finds them by design. The set measures whether finding the passage helps the answer, not how often a reader's word is found.
+  - **The line, written before any run.** D runs c25-words twice on mini, the dictionary off and on, the same code otherwise, judged by judge/v1. Then regression360's 40 word-meaning questions run once with it on.
+    1. **The meaning is read:** questions where a selected passage holds an entry for the word on the asked mantra. C counts this from `selected_ids` and A's read, at no cost. On must be at least off + 6 (of 36).
+    2. **No answer is worse:** on c25-words, `fully_right` on at least off − 1, and `wrong` on at most off + 1.
+    3. **regression360's 40 word-meaning questions, with it on, against the baseline's marks:** `fully_right` at least 20 (baseline 22), `wrong` at most 7 (baseline 5).
+    - If all three pass, C turns it on in `build_services` and logs it. If any fails, it stays off and the counts go to the lead.
+    - Estimate: about 112 answers and their marks, roughly $3. It needs A's read synced here, C's `db_dictionary` in `services.py`, and a flag in D's wiring.
+    - D's estimate is nearer $6, at the baseline's $0.047 a question plus the judge. It is inside the phase budget.
+  - **Wired for runs (20:42 IST), after Brain's sync brought A's read (230b12a; both data tests passed here, #342 comment 7415479477):**
+    - `services.DbDictionary(scope)` over `lib_read.word_meaning_passages`, with a test that holds it to the `Dictionary` protocol. `build_services` leaves it off.
+    - A live check with no model call: all 36 words of c25-words find 1 to 5 passages on mini.
+    - D adds `--word-lookup off|on` to its wiring and runs the three runs.

@@ -58,6 +58,19 @@ class DbLibrary:
         return [WorkNames(work_id=r.work_id, title=r.title, author=r.author) for r in rows]
 
 
+class DbDictionary:
+    """C2.5's `Dictionary`, over session A's `lib_read.word_meaning_passages` (#342). Off in
+    `build_services` until a measured run turns it on (C's log, 4 Dec): a run sets it."""
+
+    def __init__(self, scope: Scope, engine: Engine | None = None) -> None:
+        self.scope = scope
+        self.engine = engine
+
+    def passages_for_word(self, key: str, mantra_ids: Sequence[str]) -> list[Passage]:
+        rows = lib_read.word_meaning_passages(key, mantra_ids, self.scope, self.engine)
+        return [_passage(row) for row in rows]
+
+
 def db_works(work_ids: Sequence[str], engine: Engine | None = None) -> dict[str, WorkNames]:
     """The works lookup for references, over `works_by_ids`."""
     rows = lib_read.works_by_ids(work_ids, engine)

@@ -97,13 +97,18 @@ def names_unknown_mantra(sentence: Sentence, find: ReferenceFinder) -> bool:
 # word must end there, so "वेद" is not "वे". "उसमें" (in that) joined "इसमें" on 4 Dec: in D's
 # judged runs, 6 of the 11 answers with a sentence that opened with it and cited a passage the
 # sentence before did not were marked wrong, M2's by_part q1066 among them.
+# D's baseline of 4 Dec (regression360, C4.2): 33 of the 40 wrong answers lost at the writer
+# gave a view to the wrong commentator after a word the list did not know: "his", "it", "for
+# him", "in his", "उसके", and Roman Hindi spelled with w ("wahan", "wahi bhashya"). Replayed
+# over the shown sentences, these words touch 38 of the 53 wrong answers and 12 of the 217
+# fully right. Words no data showed ("her", "their", "its", "wah") stay out.
 _POINTERS = re.compile(
     r"^\W*(?:"
     r"वे|वह|यह|ये|यही|वही|वहीं|उन्होंने|उनके|उनका|उनकी|उनमें|उन्हीं|इन्होंने|वहाँ|वहां|यहाँ|यहां|इसी|उसी|"
-    r"इसमें|उसमें|(?:इस|यह)\s+(?:भाष्य|टीका|अनुवाद)|"
-    r"he|she|they|there|here|the\s+same|in\s+the\s+same|according\s+to\s+(?:him|her|them)|"
-    r"this\s+(?:commentary|translation|work|bhashya)|"
-    r"ve|unke|unka|unki|unhone|vahan|vahaan|yahan|isi|usi"
+    r"इसमें|उसमें|उसके|उसका|उसकी|(?:इस|यह)\s+(?:भाष्य|टीका|अनुवाद)|"
+    r"he|she|they|his|it|for\s+him|in\s+his|there|here|the\s+same|in\s+the\s+same|"
+    r"according\s+to\s+(?:him|her|them)|this\s+(?:commentary|translation|work|bhashya)|"
+    r"ve|unke|unka|unki|unhone|vahan|vahaan|wahan|wahaan|vahi|wahi|vahin|wahin|yahan|isi|usi"
     r")(?![\wऀ-ॿ])",
     re.IGNORECASE,
 )
@@ -128,9 +133,11 @@ OPENING_WORDS = 6
 # with the check off, 7 of 41 such sentences went on with the same work on another mantra.
 _AT_A_PERSON_OR_WORK = re.compile(
     r"^\W*(?:"
-    r"वे|उन्होंने|उनके|उनका|उनकी|उनमें|उन्हीं|इन्होंने|(?:इस|इसी|यह|उस|उसी)\s+(?:भाष्य|टीका|अनुवाद)|"
-    r"he|she|they|according\s+to\s+(?:him|her|them)|this\s+(?:commentary|translation|work|bhashya)|"
-    r"ve|unke|unka|unki|unhone"
+    r"वे|उन्होंने|उनके|उनका|उनकी|उनमें|उन्हीं|इन्होंने|उसके|उसका|उसकी|"
+    r"(?:इस|इसी|यह|उस|उसी)\s+(?:भाष्य|टीका|अनुवाद)|"
+    r"he|she|they|his|it|for\s+him|in\s+his|according\s+to\s+(?:him|her|them)|"
+    r"this\s+(?:commentary|translation|work|bhashya)|"
+    r"ve|unke|unka|unki|unhone|(?:vahi|wahi)\s+bhashya"
     r")(?![\wऀ-ॿ])",
     re.IGNORECASE,
 )

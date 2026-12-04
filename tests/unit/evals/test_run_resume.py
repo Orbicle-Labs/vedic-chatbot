@@ -637,6 +637,23 @@ def test_a_run_may_measure_the_balanced_named_mantra_pool_and_never_enters_the_h
     )
     assert code == 2  # a whole run, and in any case not without its own settings
 
+    # And for C2.5's word lookup: on only when asked, kept in run.json, never in history.
+    code, out = invoke(
+        "run", "--set", str(set_file), "--run-id", "wl", "--word-lookup", "--max-usd", "0"
+    )
+    assert code == 0, out
+    assert asked[-1]["word_lookup"] is True
+    assert runner.load_info("wl", tmp_path / "runs").word_lookup is True
+    assert runner.load_info("wh", tmp_path / "runs").word_lookup is False
+    assert "word_lookup" not in asked[-2]  # a run without it hands nothing on
+    code, out = invoke(
+        "run", "--set", str(set_file), "--run-id", "wl2", "--word-lookup", "--history",
+        "--max-usd", "0",
+    )  # fmt: skip
+    assert code == 2 and "never in history.csv" in out
+    code, out = invoke(*run_args(set_file, "--word-lookup", "--invented"))
+    assert code == 2 and "has no dictionary" in out
+
 
 # ---------------------------------------------------------------- reading two runs
 

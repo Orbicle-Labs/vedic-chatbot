@@ -717,12 +717,13 @@ async def test_a_sentence_naming_a_mantra_it_does_not_cite_is_dropped_and_counte
     segments: list[CannedSegment] = [
         ("The lamp always burns.", [("p1", 0, 1)]),
         (" Rigveda 1.1.3 says the lamp is a sign of care.", [("p2", 0, 1)]),
-        (" It is a sign of care.", [("p2", 0, 1)]),
+        # Not "It is ...": since C4.2 of 4 Dec, "it" after another source is an attribution drop.
+        (" The lamp is a sign of care.", [("p2", 0, 1)]),
     ]
     replay(tmp_path, monkeypatch, segments=segments)
     events = await run(QUESTION, services(find=find))
     shown = [e.sentence.text for e in events if e.sentence is not None]
-    assert shown == ["The lamp always burns.", "It is a sign of care."]
+    assert shown == ["The lamp always burns.", "The lamp is a sign of care."]
     record = events[-1].record
     assert record is not None
     assert record.dropped == {"uncited_mantra": 1}
