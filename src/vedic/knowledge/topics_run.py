@@ -10,6 +10,7 @@ the stored draft, and the files for the scholars.
 from __future__ import annotations
 
 import csv
+from collections.abc import Mapping
 from pathlib import Path
 
 import yaml
@@ -63,18 +64,36 @@ def load_draft(key: str) -> TopicListOutput | None:
     return TopicListOutput.model_validate_json(path.read_text(encoding="utf-8"))
 
 
-def write_taxonomy(output: TopicListOutput, source: str, name: str = "v1-draft") -> Path:
-    """The draft's labels as YAML in config/taxonomy, in the model's order."""
+def write_taxonomy(
+    output: TopicListOutput,
+    source: str,
+    name: str = "v1-draft",
+    *,
+    based_on: str | None = None,
+    removed: Mapping[str, str | None] | None = None,
+) -> Path:
+    """A list's labels as YAML in config/taxonomy, in the list's order. A reviewed list names
+    the list it was `based_on` and the IDs it `removed` from it, each with the kept topic it
+    was folded into or none, so the cards written on that list are read through it."""
     TAXONOMY_DIR.mkdir(parents=True, exist_ok=True)
     path = TAXONOMY_DIR / f"{name}.yaml"
-    body = {
-        "version": name,
-        "source": source,
-        "topics": [topic.model_dump() for topic in output.topics],
-    }
+    body: dict[str, object] = {"version": name, "source": source}
+    if based_on is not None:
+        body["based_on"] = based_on
+        body["removed"] = dict(removed or {})
+    body["topics"] = [topic.model_dump() for topic in output.topics]
     text = yaml.safe_dump(body, allow_unicode=True, sort_keys=False, width=100)
     path.write_text(text, encoding="utf-8", newline="\n")
     return path
+
+
+def load_taxonomy(name: str) -> TopicListOutput:
+    """A list in config/taxonomy as topics, in its order. A missing list fails loudly."""
+    path = TAXONOMY_DIR / f"{name}.yaml"
+    if not path.is_file():
+        raise FileNotFoundError(f"no topic list {path.name} in config/taxonomy")
+    body = yaml.safe_load(path.read_text(encoding="utf-8"))
+    return TopicListOutput.model_validate({"topics": body["topics"]})
 
 
 def write_sheet(output: TopicListOutput, name: str = "v1-draft") -> Path:
