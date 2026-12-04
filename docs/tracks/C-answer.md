@@ -1768,3 +1768,17 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - **If both pass:** v6 stays.
   - **If either fails:** v6 comes out, `writer.PROMPT` goes back to v2, the gate is recorded again, and the counts go to the lead.
   - Beside the line, as a report: `partly_right`, `declined_wrong`, the source drops, and every Hindi answer whose label moves against the replay, by qid.
+- 4 Dec 22:50 IST, **C4.2: why the attribution check let q1026 through (Brain's ask), and what else it misses in the writer pair.** Read locally, free. Scratch `c42c/named_wrong.py <run> --show` picks the wrong and partly right marks whose judge reason gives a view to the wrong source.
+  - **4 of the 6 wrong answers in each arm are a view given to the wrong source.** v2: q2010, q3022, q3023, q3024. v6: q1026, q2007, q2010, q4009.
+  - **Three gaps in the check:**
+    1. **A work named that the sentence does not cite.** The check (`points_elsewhere`) reads only pointing words. A sentence that names a source is never compared with what it cites, as D-54 does for mantras.
+       - q1026 (v6) and q3023 (v2) both add the same author's English work ("Holy Rigveda") beside the Hindi work they cite.
+       - A check for this needs each work's names, in Devanagari and Roman, as the writer writes them. The `works` table has only a Roman title, and `author` is empty, so the names table would be A's.
+    2. **Pointing words the list does not know:**
+       - "its" opening a sentence: q2010, in both arms. It was left out on 4 Dec because no data showed it; now there is data.
+       - "the same author" in the middle of an opening phrase: q2007.
+       - "aage kaha gaya hai" (said further on) and "woh": q3022 and q3024, both in v2.
+    3. **A change of source with no name:** q4009 (v6).
+       - Sentence 2 cites another commentator's passage and names nobody. Sentence 3's "He adds" then matches sentence 2's work, so the check passes it, but a reader takes "He" for sentence 1's commentator.
+       - Catching it means asking that a sentence whose cited work differs from the one before names a source. That is v3's rule, which no code checks.
+  - **Next, after the switch is saved:** gap 2 is a list fix like da2e337's, read by a replay with its line written first. Gaps 1 and 3 need a design: 1 with A's names, and 3 measured first by a replay, for how many correct sentences it would drop.
