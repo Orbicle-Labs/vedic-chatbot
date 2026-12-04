@@ -1514,4 +1514,25 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
         - A first shown sentence is checked against "nothing shown" when a dropped sentence came before it, which the files do not record. 16 such answers are judged both with and without it.
       - The three points are read at both ends. If both agree, the verdict stands. If they differ, or q2033 and q3041 alone decide it, the full run goes to the lead.
       - About 75 judged answers, about $0.65.
+      - **Before judging (20:40 IST), D's build and C's agree:** the same 59 answers at the same positions, 11 to partial.
+        - The 16 without their first sentence follow the live `_before` rule (pipeline.py:1736): once a sentence is dropped and nothing is shown, each later sentence is checked against nothing shown. So q2082, q4035 and q4085 also lose sentence 2, and 5 are emptied: q2011, q2088, q3083, q4003, q4080. 6 of the 16 are among the 59. 70 answers are judged.
+        - Points 1 and 3 count the label `wrong` only, as the baseline's 47 and 6 did. `declined_wrong` stays apart (baseline 20 on the 270, 10 on the 90) and is reported beside. Point 2 counts `fully_right`, so an emptied answer leaves it: q3083 and q4003 were fully right.
   - **The twin step is asked of A as #340** (`to-a`, no hurry): `works_by_ids` to give each work's twin, either way round. Replayed with the saved check, twins as one person leave 38 wrong, 8 fully right and 7 partly right touched (84 sentences), against 38, 12 and 9 (98). C uses it only if the verdict keeps the new words, and measures it on its own.
+      - The judge was sent by D at 20:50 IST: 70 answers, ceiling $3.10, `vedic eval replay-checks` (83ea76a). Results to `../vedic-local/reports/d/replays/c42-baseline-20261204/`.
+- 4 Dec 21:00 IST, **C2.5's word-meaning path taken up again.** #105 is closed and the dictionary is version 1: `kb.word_meanings`, 12 profiles (Brain's HEADS-UP).
+  - **Measured first** (local, no call; `baseline-20261204-mini` and the set's gold spans; IDs and counts only):
+    - The baseline routed 40 questions to `word_meaning`.
+    - Their gold record has dictionary entries in 6 cases. The gold span lies on an entry in 2. A word of the question is an entry of the gold span in 1 (q1082, declined_wrong).
+    - 22 of the 40 are fully right through search today, and the gold record is selected in 25.
+    - So regression360 cannot measure a dictionary path, and a path that replaced search would put those 22 at risk.
+  - **The plan: the dictionary adds, it never replaces.**
+    - Only on the route `word_meaning`, with understand's `word_asked` (Devanagari). Its key is made by `search_key`.
+    - The mantras are the ones the question names. Otherwise they are the mantras of search's own pool, in pool order. A word asked with no mantra has entries on many mantras, so search picks the mantras and the dictionary picks the passage within them.
+    - The passages that hold an entry for the word go first in the pool, marked with the arm `dictionary`. Search's follow, and the pool stays at 80.
+    - No model call and no prompt change. The writer quotes the passage as stored, so the parser's known faults never reach a reader. C3.8's read step brings the rest of the record.
+    - **Off until a measured run turns it on,** like `NAMED_ALLOCATION`. Built on a fake `Dictionary` protocol.
+    - Needs A's read function: `word_meaning_passages(key, mantra_ids, scope)`, asked as #342.
+  - **How it is measured:**
+    - A word set made by code from `kb.word_meanings`, with no model: questions of the form "what does this word mean in this mantra", in English and Hindi, on the mini library. It is kept in `../vedic-local/evalsets/`.
+    - D runs it with the dictionary off and on. The line is written when the set is made, before any run.
+    - The 40 word-meaning questions of regression360 are run with it on, so that none of today's 22 is lost to the change.
