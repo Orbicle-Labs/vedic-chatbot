@@ -21,6 +21,13 @@ index behind.
 The card weights are tuned on one half of the questions and confirmed on the other, with the
 halves of E8. Today's weights stay as E8 set them. Mantra recall at 10, same-text mantras
 count. Numbers only, to ../vedic-local/reports/b/e03_cards_mini.json.
+
+The second test measures the cards again on top of the sets (E03's "what would change it"):
+today's arms plus `dense_question` at the weight E2 kept, from the archived question vectors,
+as E2 measures it. The same grid, the same halves and the same tie-break, all written before
+the run. It needs the mini library's set questions embedded (#38, #284). Numbers only, to
+../vedic-local/reports/b/e03_cards_on_sets_mini.json. To run one of the two, add
+`-k on_top_of_the_sets` or `-k one_half`.
 """
 
 from __future__ import annotations
@@ -41,7 +48,7 @@ from qdrant_client import AsyncQdrantClient
 
 from vedic.contracts.models import Hit, QuestionForms, Route, Understanding
 from vedic.core.config import REPO_ROOT, get_settings, load_config
-from vedic.knowledge.for_search import cards_for_search
+from vedic.knowledge.for_search import cards_for_search, sets_for_search
 from vedic.llm.config import model_book
 from vedic.search.build import dense_alias, exact_index, indexes_root, vectors_root
 from vedic.search.embed import GeminiEmbedder
@@ -50,7 +57,13 @@ from vedic.search.fusion import fuse_mantras
 from vedic.search.keyword import KeywordPassageArm, KeywordRomanArm, build_indexes, load_indexes
 from vedic.search.qdrant import DensePassageArm, pipeline_dim
 from vedic.search.retriever import RetrieverSettings
-from vedic.search.sets_cards import KeywordCardArm, SearchUnit, card_rows, card_units
+from vedic.search.sets_cards import (
+    KeywordCardArm,
+    SearchUnit,
+    card_rows,
+    card_units,
+    question_units,
+)
 from vedic.search.vectors import VectorArchive
 
 pytestmark = [pytest.mark.data, pytest.mark.paid]
@@ -60,6 +73,7 @@ TOP = 10
 BASE = ("exact_mantra", "kw_passage", "kw_roman", "dense_passage")
 GRID = {"dense_card": (0.5, 1.0, 2.0, 3.0), "kw_card": (0.0, 0.25, 0.5, 1.0)}
 CHUNK = 20_000  # unit vectors scored at a time, so memory stays small
+E2_KEPT = 2.0  # `dense_question`'s weight, kept by E2 on 4 Dec (#284, docs/experiments/E02-sets.md)
 
 
 class Precomputed:
@@ -138,7 +152,31 @@ def card_hits(units: Sequence[SearchUnit], picks: list[int], scores_k: int) -> l
     ]
 
 
+def question_hits(units: Sequence[SearchUnit], picks: list[int]) -> list[Hit]:
+    """As E2 makes them: each picked set question names its mantra and its passage."""
+    return [
+        Hit(
+            arm="dense_question",
+            unit="question",
+            unit_id=units[i].unit_id,
+            mantra_id=units[i].mantra_id,
+            passage_id=units[i].passage_id,
+            rank=rank,
+            score=0.0,
+        )
+        for rank, i in enumerate(picks, 1)
+    ]
+
+
 def test_e03_the_card_arms_tuned_on_one_half_confirmed_on_the_other(tmp_path: Path) -> None:
+    measure(tmp_path, on_sets=False)
+
+
+def test_e03_again_on_top_of_the_sets_kept_by_e2(tmp_path: Path) -> None:
+    measure(tmp_path, on_sets=True)
+
+
+def measure(tmp_path: Path, *, on_sets: bool) -> None:
     keyword = load_indexes(indexes_root("mini"))
     if "roman" not in keyword:
         pytest.skip("no Roman copy: run uv run vedic index keyword --scope mini")
@@ -151,10 +189,19 @@ def test_e03_the_card_arms_tuned_on_one_half_confirmed_on_the_other(tmp_path: Pa
     unembedded = [u for u in units if u.item().key(model_id) not in archive]
     if unembedded:
         pytest.skip(f"{len(unembedded)} of {len(units)} card documents are not embedded yet")
+    asked_units: list[SearchUnit] = []
+    if on_sets:
+        try:
+            asked_units = question_units(sets_for_search("mini"))
+        except FileNotFoundError as missing:
+            pytest.skip(f"no sets yet (#38): {missing}")
+        gaps = sum(1 for u in asked_units if u.item().key(model_id) not in archive)
+        if gaps or not asked_units:
+            pytest.skip(f"{gaps} of {len(asked_units)} set questions are not embedded yet")
     build_indexes(card_rows(units), tmp_path / "cards")
     kw_card = KeywordCardArm(load_indexes(tmp_path / "cards"))
     arms_config = load_config("pipeline")["arms"]
-    k = {name: int(arms_config[name]["k"]) for name in (*BASE, *GRID)}
+    k = {name: int(arms_config[name]["k"]) for name in (*BASE, *GRID, "dense_question")}
     settings = RetrieverSettings.from_pipeline()
     lines = QUESTIONS.read_text(encoding="utf-8").split("\n")
     questions = [json.loads(line) for line in lines if line.strip()]
@@ -190,12 +237,18 @@ def test_e03_the_card_arms_tuned_on_one_half_confirmed_on_the_other(tmp_path: Pa
     queries = np.array([vectors[q["question"]] for q in questions], dtype=np.float32)
     queries /= np.linalg.norm(queries, axis=1, keepdims=True)
     picks = nearest(units, archive, model_id, queries, k["dense_card"])
-    for question_hits, chosen in zip(hits, picks, strict=True):
-        question_hits.extend(card_hits(units, chosen, k["dense_card"]))
+    for found, chosen in zip(hits, picks, strict=True):
+        found.extend(card_hits(units, chosen, k["dense_card"]))
+    if on_sets:
+        asked = nearest(asked_units, archive, model_id, queries, k["dense_question"])
+        for found, chosen in zip(hits, asked, strict=True):
+            found.extend(question_hits(asked_units, chosen))
 
     halves = [half_of(q["qid"]) for q in questions]
     groups = sorted({q["group"] for q in questions})
     base = {name: settings.weights[name] for name in BASE}
+    if on_sets:
+        base["dense_question"] = E2_KEPT
 
     def outcome(weights: dict[str, float]) -> list[bool]:
         return [
@@ -247,11 +300,13 @@ def test_e03_the_card_arms_tuned_on_one_half_confirmed_on_the_other(tmp_path: Pa
             sum(1 for q in questions if q["verse_id"] in carded) / len(questions), 3
         ),
         "questions": {"tune": halves.count("tune"), "confirm": halves.count("confirm")},
+        "on_top_of": base,
         "today": row(current),
         "best_on_tune": [row(w) for w in tuned[:5]],
         "rule": "keep the card arms if recall on the confirming half rises by 0.03 or more",
     }
-    out = get_settings().local_dir / "reports" / "b" / "e03_cards_mini.json"
+    name = "e03_cards_on_sets_mini.json" if on_sets else "e03_cards_mini.json"
+    out = get_settings().local_dir / "reports" / "b" / name
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(json.dumps(report, indent=2))

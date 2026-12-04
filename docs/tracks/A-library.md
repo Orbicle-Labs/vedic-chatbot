@@ -470,7 +470,15 @@ named B.
     - one-word notes with no case ending, and mantra words typed with a space (Marathi);
     - -la after a long e is no listed ending: 2 entries, among them row 191.
   - The sample was drawn from the first cut. An entry that exists only since 1af4c80 or b9ddf68 is in it only where an old row turned into one.
-  - `docs/VERSIONS.md` has the dictionary's version 1 in a24b2ab: 12 profiles, 847,130 entries.
+  - `docs/VERSIONS.md` has the dictionary's version 1 in a24b2ab: 12 profiles. Since ede4541 (#341) the row gives the table's 846,845 entries.
+- **#341 (from L), ede4541:** the table holds 846,845 entries, and A's count from the Excel files was 847,130.
+  - The 285 more are in 29 cells of records that name no single mantra: harisharan-rig 191 in 22 cells, harisharan-yajur 78 in 6, harisharan-atharva 16 in 1.
+  - The dictionary leaves those cells out, because every entry needs a mantra.
+  - Every profile matches the table once they are left out. The row now gives the table's count and the cause.
+- **#340 (from C, for C4.2), 6faf18d:** `works_by_ids` gives each work's twin, either way round, as `twin_passages` joins. The new field defaults to None.
+- **#342 (from C, for C2.5), 56230a1:** `lib_read.word_meaning_passages(key, mantra_ids, scope)` gives the searched passages of the given mantras that hold a dictionary entry of exactly that key.
+  - The key is made as the dictionary makes it: `search_key(entry_key(word))`.
+  - Both went to `main` in #343 (5c51ece). The lead tab ran their data tests on the Answer laptop against the rebuilt dictionary: 10 passed (#342). Each of 200 entries was found in its passage, and the twin test passed.
 - **#335 (from D), be135ef:** the sets, cards and translations commands print the gateway's hold against the daily cap beside A's estimate, also at `--max-usd 0`. The hold comes from `batch_hold_usd` over the same batches that are sent. `--max-usd` is still checked on the estimate.
 - **Phase 4 (4 Dec): A3.4 done.** D's four steps on #323 hold:
   - the two fingerprint lines equal A's;
