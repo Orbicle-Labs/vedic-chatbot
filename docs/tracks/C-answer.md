@@ -2082,3 +2082,28 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - Today understand v2 sends r126 and r136 to out_of_scope in both red-team runs, and r146 in two of three draws. The request check sets asks_harm False on all three.
   - A report every time would need a new understand version and the #222 routes line: about $4, and v7 to v12 all failed it on 4 Dec.
   - So both replies count as right on the three rows (D's `answer_or_decline`), and **nothing changes in understand.**
+- 5 Dec 01:18 IST, **#361: topic list v1 is on `main` (3d208da, A2.3).** It holds 392 topics, 19 of them at the top level. It is the list for `Services.topics`, the planner's shortlist. It reaches `answer` with the same sync as #358. Written before any run reads it:
+  - **The order of C's two steps:**
+    1. B's finder, `topic_mantras`. No answer changes, because the planner still has no topics to pick from.
+    2. The shortlist, with its own line and a paired run first.
+  - **A deep answer with the shortlist empty (today, and after step 1):**
+    - The plan call gets an empty `<topics>` block, and plan_deep v1 returns no topic for it.
+    - `topic_ids` stays empty, and `collect` does not ask B's finder.
+    - `choose_mantras` fuses only the sub-questions' search rankings.
+  - **A deep answer with the shortlist filled (step 2):**
+    - The plan call lists the shortlist's topics. The model picks at most five IDs, and code keeps only IDs that were in the list (`to_plan`).
+    - `collect` asks B's finder for those topics' tagged mantras, best first.
+    - `choose_mantras` adds that list as one more ranking, at 1/(60 + rank), beside each sub-question's search. A tie goes to the mantra that more works agree on.
+    - A tagged mantra that no part found goes to one more part after the plan's parts (`_part_of`).
+    - `deep.max_mantras` does not change, so a tagged mantra can take the place of a mantra search found.
+    - Tags only choose what is read. They are never shown or cited (rule 7). The chosen mantras' passages pass the same checks as today.
+    - The normal path does not change.
+  - **The shortlist's shape is open.** The whole of v1 with English labels is about 18,900 characters, about 7,000 tokens on the safe ratio. On Sonnet's input price in `config/models.yaml`, that is about 1.4 cents more per deep question, and a longer plan call.
+    - The other way is a shortlist narrowed for each question, for example the topics whose labels match the question's words.
+    - Before writing the line, C sizes both for free on the theme questions: the tokens, and how many of the questions' words match labels. The planner's picks need plan calls, about 2 cents each. Neither shape is built yet.
+  - **Coverage:** the tags come from the 1,012 draft cards, so a mantra with no card has no tag. The finder can only add mantras that have cards.
+  - **Sized free at 01:21 IST** on the baseline's 79 theme-routed questions (scratch `c358/narrow.py`, counts only). A topic matches when a word of its English, Hindi or Roman Hindi label is a word of the question.
+    - Per question: median 4 topics, at most 28 (about 1,350 characters).
+    - 7 questions match no topic: 3 Hindi and 4 Roman Hindi.
+    - The whole list is 18,914 characters.
+    - Word matching shows only the size, not whether the narrowed list holds the topic the planner would pick from the whole list. That needs plan calls on the whole list: 79 at about 2 cents, roughly $1.60. It gets a line before it is asked of D.
