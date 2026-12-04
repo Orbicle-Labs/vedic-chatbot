@@ -563,6 +563,10 @@ named A.
   - The other 5 are not found by the keyword side, which is expected for `reworded` and `broad` questions.
   - With vectors, `kw_passage` weighs 0.25 against `dense_passage` at 2.0 (k 60). So any mantra in the dense top 50 outranks a mantra that only the keyword arm found, even at rank 1. That likely explains q1005 and q1084.
   - B asked D for their gold position in G2's `candidate_ids` and `pool_arms`. If confirmed, B measures a keyword floor or a higher `kw_passage` weight against #133's English cost.
+- **E8b, a keyword floor** (`docs/experiments/E08b-keyword-floor.md`, the line written before the run). It is named E8b because BUILD_PLAN's E9 is the pool size.
+  - `fusion.with_floor` keeps each named arm's best `n` mantras in the top 12. At most 2 are lifted, so places 1 to 10 never move. It has unit tests, and it is not wired.
+  - `test_e08b_keyword_floor_data.py` runs where the vectors are, under one cent. It measures `pool12` and `recall10` on E8's halves, on today's arms plus `dense_question` at 2.0.
+  - The setting is kept if, on the confirming half, `pool12` rises by 0.03 or more, `recall10` does not fall, and no group loses more than one question. D runs it after landing 72.
 
 #### Needs the lead
 
