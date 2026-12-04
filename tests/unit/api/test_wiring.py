@@ -356,8 +356,7 @@ async def test_a_measuring_run_wires_c_s_word_lookup_only_when_it_asks(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # C2.5: Services.dictionary stays None for the API and every other run; a run with the
-    # lookup on gets session C's DbDictionary for its scope, and stops at once while there is
-    # none to build.
+    # lookup on gets session C's DbDictionary for its scope.
     from vedic.answer import services as answer_services
 
     @dataclasses.dataclass(frozen=True)
@@ -375,12 +374,7 @@ async def test_a_measuring_run_wires_c_s_word_lookup_only_when_it_asks(
 
     monkeypatch.setattr(wiring, "build_services", build)
     monkeypatch.setattr(wiring, "answer_question", answer)
-    monkeypatch.delattr(answer_services, "DbDictionary", raising=False)
-    with pytest.raises(ValueError, match="needs session C's DbDictionary"):
-        await wiring.live_pipeline("mini", word_lookup=True)
-    monkeypatch.setattr(
-        answer_services, "DbDictionary", lambda scope: f"dictionary-{scope}", raising=False
-    )
+    monkeypatch.setattr(answer_services, "DbDictionary", lambda scope: f"dictionary-{scope}")
     looked = await wiring.live_pipeline("mini", word_lookup=True)
     usual = await wiring.live_pipeline("mini")
     assert [e async for e in looked("q?", "r1", ())] == ["done"]

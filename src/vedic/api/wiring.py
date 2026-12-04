@@ -52,15 +52,11 @@ FAMILIES = ("off", "record", "mantra")
 
 
 def _word_dictionary(scope: Scope) -> Any:
-    """Session C's dictionary over session A's word meanings for the scope (C2.5), read by
-    name so this file does not wait for it: until C's `DbDictionary` exists, a run that asks
-    for the lookup stops before its first question."""
-    from vedic.answer import services as answer_services
+    """Session C's dictionary over session A's word meanings for the scope (C2.5, 7661aab).
+    Imported here, as the other measured settings are, so the API never loads it."""
+    from vedic.answer.services import DbDictionary
 
-    make = getattr(answer_services, "DbDictionary", None)
-    if make is None:
-        raise ValueError("the word lookup needs session C's DbDictionary, not there yet")
-    return make(scope)
+    return DbDictionary(scope)
 
 
 def family_for(choice: str, current: FamilySettings) -> FamilySettings:
