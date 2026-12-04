@@ -213,6 +213,7 @@ chat.example.org {
     }
     handle {
         root * /srv/vedic/web-dist
+        encode zstd gzip
         @pages path / /index.html /admin.html
         header @pages Cache-Control "no-cache"
         header /assets/* Cache-Control "public, max-age=31536000, immutable"
@@ -226,7 +227,7 @@ sudo systemctl reload caddy
 
 Only `/v1/*` and `/healthz` reach the API. `/readyz` stays inside (RUNBOOK section 2).
 
-The `header` lines are the page's own (session X, `web/README.md`). The built pages hold no inline script or style, so the strict policy breaks nothing. The two pages are never cached, so a new build reaches visitors on their next visit. The files in `assets` change name with their content, so they are cached for a year. Caddy serves HTTPS only, but it does not send `Strict-Transport-Security` by itself. `-Server` drops Caddy's name from each reply.
+The `header` lines are the page's own (session X, `web/README.md`). The built pages hold no inline script or style, so the strict policy breaks nothing. The two pages are never cached, so a new build reaches visitors on their next visit. The files in `assets` change name with their content, so they are cached for a year. Caddy serves HTTPS only, but it does not send `Strict-Transport-Security` by itself. `-Server` drops Caddy's name from each reply. `encode` compresses the page's files, such as its one font (about 276 KB, about 117 KB sent). It stays inside the page's block, so it never touches `/v1/*`, whose stream must reach the visitor as it is written.
 
 **Your choice:** `frame-ancestors 'none'` is right while the page lives on its own address. If you show it inside the society's site, replace `'none'` with that site's address, such as `https://vedicscriptures.in` (ARCHITECTURE 15.6). Otherwise the browser refuses to show it there.
 
