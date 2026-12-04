@@ -24,6 +24,7 @@ import typer
 
 from vedic.db import lib_read
 from vedic.db.lib_read import IndexPassageRow, Scope
+from vedic.knowledge import sets_run
 from vedic.knowledge.for_search import cards_for_search, sets_for_search
 from vedic.llm import Embeddings, embed, ledger
 from vedic.llm.config import model_book
@@ -262,18 +263,36 @@ LimitArg = Annotated[
 
 
 @app.command("questions")
-def questions(scope: ScopeArg = "mini", limit: LimitArg = None, max_usd: MaxUsd = None) -> None:
+def questions(
+    scope: ScopeArg = "mini",
+    limit: LimitArg = None,
+    experiment: Annotated[
+        str | None,
+        typer.Option(
+            "--experiment",
+            help="Read the sets of session A's experiment of this name "
+            "(sets-experiments/<name>/), for E2, in place of the product's sets.",
+        ),
+    ] = None,
+    max_usd: MaxUsd = None,
+) -> None:
     """Embed the questions of a scope's checked sets (B2.1) into the archive, Hindi and English,
-    in `query-v1`. Archived keys cost nothing (rule 10)."""
+    in `query-v1`. Archived keys cost nothing (rule 10): a question two experiments both wrote
+    is paid once."""
     chosen = _scope_or_exit(scope)
     try:
-        units = question_units(sets_for_search(chosen))[:limit]
+        root = sets_run.store_dir(experiment)
+    except ValueError as wrong:
+        typer.echo(f"--experiment: {wrong}.")
+        raise typer.Exit(2) from None
+    try:
+        units = question_units(sets_for_search(chosen, root=root))[:limit]
     except FileNotFoundError as missing:
         typer.echo(f"Session A's sets are not readable: {missing}. Nothing was sent.")
         raise typer.Exit(1) from None
-    _embed_units(
-        units, f"set questions of scope {chosen}", max_usd, tag=f"embed-questions-{chosen}"
-    )
+    what = f"set questions of scope {chosen}" + (f", experiment {experiment}" if experiment else "")
+    tag = f"embed-questions-{chosen}" + (f"-{experiment}" if experiment else "")
+    _embed_units(units, what, max_usd, tag=tag)
 
 
 @app.command("cards")

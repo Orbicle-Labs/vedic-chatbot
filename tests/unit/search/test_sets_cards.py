@@ -318,7 +318,7 @@ def test_a_missing_store_stops_the_embed_command_before_anything_is_sent(
 
     import vedic.search.embed_cli as embed_cli
 
-    def no_store(scope: str = "full") -> list[object]:
+    def no_store(scope: str = "full", root: object = None) -> list[object]:
         raise FileNotFoundError(f"no {reader}.jsonl in invented/store")
 
     monkeypatch.setattr(embed_cli, f"{reader}_for_search", no_store)
