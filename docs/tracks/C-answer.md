@@ -2163,3 +2163,14 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - **All four pass:** the numbers go to the lead, with the proposal to make `write` the default. The switch is the lead's word.
     - **Point 1 fails:** nothing is decided, and the counts are reported.
     - **Point 2, 3 or 4 fails:** `decline` stays and the measure is closed, with no new version.
+- 5 Dec 02:27 IST, **#45 kind 2 read: point 3 FAILS, so v6 stays and v7 is not wired** (the line of 724c771 with b38260e's addition).
+  - Arm A = `full360-20261205-mini` q1000 to q1079 (v6). Arm B = `c45-armb-v7-20261205` (v7). Same code: B's run records fca0b74, and since 1b79736 only `config/app.yaml` changed, which eval runs do not read. Judge/v1. 58 counted, normal path in both arms.
+  - **Point 3: fully right A 43, B 41 (at least 41: passes). Wrong A 0, B 6 (at most 2: FAILS).**
+    - B's wrong: q1033, q1037, q1040, q1064 and q1078 were fully right in A; q1005 was declined in A.
+    - Fully right to not fully right: 9. Not fully right to fully right: 7.
+  - **Point 4 passes:** not found A 8, B 6.
+  - Points 1 and 2 (GPT's marks) can no longer change the verdict. D's caution, that the two arms were judged in separate batches, is noted. The line is read as written (rule 19).
+  - **Beside the line:** answered 31 against 34; shown sentences 217 against 228; drops: support 34 against 18, source 39 against 35, attribution 26 against 23.
+  - **What follows:** `writer.PROMPT` stays at v6, and v7.md stays in the folder, unwired, as the recorded run's prompt.
+    - Brain may hand the lead arm A's 26 rows with sentences alone. That would show whether v6 itself tells a wish as a fact in at least 3 answers.
+    - If so, kind 2 may get another try, in a form other than v7's rule, with its own line first. If not, kind 2 is closed.
