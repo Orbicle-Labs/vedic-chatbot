@@ -504,6 +504,14 @@ C and D, beside the lead's tab named Brain.
   - **Its first lines** say, in English and Hindi, that an AI model wrote it and no person has read the Hindi: the lead reads it once before it goes to the committee.
   - **The 54 labels** of buttons and messages it quotes match `strings.ts` and `admin/texts.ts` exactly.
   - **Four points the English lacks:** the mantra line, the "not served" line and mark, the refusal of an answer that cannot be served whole, and the empty boxes of #237's signs. The stale "for the society to check" is dropped (D-70). D adds them to the English with a pointer line.
+- 4 Dec, **#288 (landing 61), read up to 10fb9d7:** OK to merge (comment 7400765686). npm 109, view 55, typecheck and build clean. `gate_streams.json` is unchanged on a fresh replay.
+  - **D's 0f50220 adds gate case g24**, a named invented mantra with its own services, kept once D records it. Then X extends `gate_streams.py` to the kept named cases and adds the recorded-stream test, the last step of X1.6.
+  - **D's `docs/SERVER_SETUP.md` lacked the page's headers and cache rules,** as its line 215 said ("Session X gives the lines"). X sent D the whole Caddyfile:
+    - `web/README.md`'s security policy, with `frame-ancestors 'none'` until the lead says the page is shown inside the society's site;
+    - nosniff, the referrer policy and HSTS;
+    - `no-cache` on the two pages, and a year's cache on `assets/`.
+    - The built pages hold no inline script or style, so the policy holds.
+    - Not validated here, since no Caddy is installed. `caddy validate` is asked before the reload.
 - 4 Dec, **D's injection filter (4b80540) needs nothing from the page.** A withheld question gets one `done`, decision `blocked`, with the fixed reply. The page draws that already, and is tested against the recorded `blocked` stream.
 
 #### Decided without the lead
