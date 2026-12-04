@@ -31,5 +31,6 @@ The image versions are the ones `uv run poe doctor` printed on the Answer laptop
 | Question-and-answer sets | | | |
 | Study cards | | | |
 | Topic list | | | |
+| Word-meaning dictionary (`kb.word_meanings`) | 1 | 4 Dec 2026, the cut of b9ddf68 on `main` at f4f11f3, rebuilt by the lead tab on the Answer laptop after its sync 0a3e6f5 | 12 profiles, 847,130 entries by A's count from the Excel files. Accepted on #105 (comment 7412318800, A2.2): each profile's sample of 300 is at least 95 % right, marked by the lead tab under D-70 until a scholar reads the sheets. The known faults, each with its size, are written there |
 | Passage vectors | | | |
 | Pipeline (`config/pipeline.yaml`) | 0 | | Baseline |

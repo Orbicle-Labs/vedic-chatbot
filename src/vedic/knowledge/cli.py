@@ -8,6 +8,10 @@ cost estimate, then:
 - with no `--max-usd` it waits for a typed "yes", refuses where nobody can type, and never
   takes an empty input as a yes.
 
+A batch command also prints what the gateway holds against the daily cap until its batches
+are fetched (#335). That hold is the gateway's own worst case and lies above the estimate; it
+is for reading only, and `--max-usd` is checked on the estimate.
+
 The budget gate checks every command that names `vedic` before it runs (WORKFLOW section 11).
 Only the pilots fit a phase budget; a bulk run waits for the lead.
 
@@ -46,7 +50,14 @@ from vedic.knowledge.sets import (
     user_message,
 )
 from vedic.llm import UnknownRole, complete_structured, ledger
-from vedic.llm.batch import BatchItem, fetch_batch, parse_results, poll_batch, submit_batch
+from vedic.llm.batch import (
+    BatchItem,
+    batch_hold_usd,
+    fetch_batch,
+    parse_results,
+    poll_batch,
+    submit_batch,
+)
 from vedic.llm.config import Role, model_book
 from vedic.llm.prompts import load_prompt
 
@@ -92,6 +103,24 @@ def may_spend(estimate_usd: float, max_usd: float | None) -> bool:
         typer.echo(f"Refused: the estimate is above --max-usd {max_usd}.")
         raise typer.Exit(1)
     return True
+
+
+def in_batches[T](pending: list[T], size: int) -> list[list[T]]:
+    """The batches a run sends, in order: the same for the printed hold and for the submit."""
+    return [pending[start : start + size] for start in range(0, len(pending), size)]
+
+
+def print_hold(holds: list[float]) -> None:
+    """What the gateway holds against the daily cap until the batches are fetched (#335): its
+    own worst case, one token a character and every reply at max_tokens at the undiscounted
+    price, so above the estimate. For reading only: `--max-usd` is checked on the estimate."""
+    if len(holds) == 1:
+        typer.echo(f"The gateway holds at most ${holds[0]:.2f} until the batch is fetched.")
+    elif holds:
+        typer.echo(
+            f"The gateway holds at most ${sum(holds):.2f} until the {len(holds)} batches are "
+            f"fetched, ${max(holds):.2f} for the largest."
+        )
 
 
 def _only_thinking_differs(role: Role, base: Role) -> bool:
@@ -244,17 +273,22 @@ def sets(
         f"Items: {est.items:,}. Tokens: about {est.input_tokens:,} in and {est.output_tokens:,} "
         f"out. If every reply used max_tokens: at most ${est.usd_worst:.2f}."
     )
+    batches = in_batches(list(todo.items()), batch_items)
+    print_hold(
+        [
+            batch_hold_usd(role, PROMPT, [user_message(p) for _, p in part], schema=SetsOutput)
+            for part in batches
+        ]
+    )
     if todo and not may_spend(est.usd, max_usd):
         return
     if not todo:  # nothing to send, so nothing can be spent: fetch even at --max-usd 0 (rule 4)
         typer.echo("Nothing to send. Fetching the batches that have ended; no model is called.")
     with ledger.tagged(f"gen-sets-{experiment}" if experiment else "gen-sets"):
         jobs = _fetch_ended(jobs, root)
-        pending = list(todo.items())
-        if pending and experiment:
+        if batches and experiment:
             sets_run.record_role(root, role)
-        for start in range(0, len(pending), batch_items):
-            part = pending[start : start + batch_items]
+        for part in batches:
             items = [BatchItem(key=key, user=user_message(p)) for key, p in part]
             job = asyncio.run(submit_batch(role, PROMPT, items, schema=SetsOutput))
             jobs.append({"job_id": job.job_id, "keys": {key: p.passage_id for key, p in part}})
@@ -409,15 +443,26 @@ def cards(
         f"with none: ${est.usd_no_cache:.2f}. If every reply used max_tokens: at most "
         f"${est.usd_worst:.2f}."
     )
+    batches = in_batches(list(todo.items()), batch_items)
+    print_hold(
+        [
+            batch_hold_usd(
+                card_rules.ROLE,
+                card_rules.PROMPT,
+                [card_rules.user_message(m) for _, m in part],
+                schema=card_rules.CardOutput,
+                shared=shared,
+            )
+            for part in batches
+        ]
+    )
     if todo and not may_spend(est.usd, max_usd):
         return
     if not todo:  # nothing to send, so nothing can be spent: fetch even at --max-usd 0 (rule 4)
         typer.echo("Nothing to send. Fetching the batches that have ended; no model is called.")
     with ledger.tagged(f"gen-cards-{topics_version}"):
         jobs = _fetch_cards(jobs, root, topic_ids, topics_version)
-        pending = list(todo.items())
-        for start in range(0, len(pending), batch_items):
-            part = pending[start : start + batch_items]
+        for part in batches:
             items = [BatchItem(key=key, user=card_rules.user_message(m)) for key, m in part]
             job = asyncio.run(
                 submit_batch(
@@ -534,15 +579,25 @@ def translations(
         f"Items: {est.items:,}. Tokens: about {est.input_tokens:,} in and {est.output_tokens:,} "
         f"out. If every reply used max_tokens: at most ${est.usd_worst:.2f}."
     )
+    batches = in_batches(list(todo.items()), batch_items)
+    print_hold(
+        [
+            batch_hold_usd(
+                tr.ROLE,
+                tr.PROMPT,
+                [tr.user_message(p) for _, p in part],
+                schema=tr.TranslationOutput,
+            )
+            for part in batches
+        ]
+    )
     if todo and not may_spend(est.usd, max_usd):
         return
     if not todo:  # nothing to send, so nothing can be spent: fetch even at --max-usd 0 (rule 4)
         typer.echo("Nothing to send. Fetching the batches that have ended; no model is called.")
     with ledger.tagged("gen-translations"):
         jobs = _fetch_translations(jobs, root)
-        pending = list(todo.items())
-        for start in range(0, len(pending), batch_items):
-            part = pending[start : start + batch_items]
+        for part in batches:
             items = [BatchItem(key=key, user=tr.user_message(p)) for key, p in part]
             job = asyncio.run(submit_batch(tr.ROLE, tr.PROMPT, items, schema=tr.TranslationOutput))
             jobs.append({"job_id": job.job_id, "keys": {key: p.passage_id for key, p in part}})
