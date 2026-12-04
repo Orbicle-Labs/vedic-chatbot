@@ -1961,3 +1961,39 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     2. Every other row the check flags is named by ID. At most 1 of them passed without the check and fails with it. Rows it does not flag differ only by draws, like r146 above.
     3. 0 wrong references and 0 inexact quotes, as today.
     - **Not needed:** a run of the 80 with the check on. A wrongly flagged library question changes only its decline text, from not found to the refusal, when nothing passes. Report-only writing is what the writer does anyway. The route runs already counted the flags on library questions (rc3: one held-out flag).
+- 4 Dec 23:48 IST, **where the first sentence's time goes** (Brain's ask, for D's results report; free, nothing built).
+  - **Sources:**
+    - The traces of `baseline-20261204-mini` (1d91043, writer v2). Its 360 questions ran one at a time (80 minutes), so the times have no contention.
+    - The call log's `duration_ms` per call, which splits the writer's first sentence from the check that holds it back. Scratch tool: `c42e/first_time.py <run>`.
+    - The same read on the paired `c42-writer80-v2-20261204` and `-v6-20261204`.
+  - **Normal path, 243 answers with a shown sentence (median / 95th percentile, ms):**
+
+    | Stage before the first shown sentence | Owner | Median | p95 |
+    |---|---|---|---|
+    | First shown sentence, from the request | | **7533** | **9915** |
+    | Understand (one Haiku call; search's prefetch runs beside it) | C | 2005 | 2959 |
+    | Search (prefetched) and read | B, C | 44 | 72 |
+    | Select (one Haiku call; it reads understand's output, so it cannot start earlier) | B | 1388 | 2022 |
+    | The writer's call, until its first sentence is whole | C | **2505** | 3962 |
+    | The support check of that sentence (one Haiku call) | C | 831 | 1259 |
+    | After that check, until a sentence is shown (the first one dropped, or held for order) | C | 449 | 1767 |
+
+    - The medians do not add up exactly. The pieces do: code between stages is 5 ms.
+    - **v6 does not change it.** In the paired run of the 80 the first sentence was 7497 with v2 and 7465 with v6. The writer's first sentence was 2267 and 2360.
+  - **Deep path, 78 answers:** first sentence 24178 at the median, 36135 at p95. The pieces:
+    - understand 1914, plan 2919, search 1102;
+    - the writer's whole call 11201, since the whole path shows nothing until the writer ends;
+    - the Opus check 6208.
+    - M2's `by_part` (built, waiting for its paired run) is the change already made for this path.
+  - **The largest piece the answer path owns:** the writer's first sentence, 2.5 s, then understand at 2.0 s. To reach 6 s from 7.5 s, 1.5 s must go.
+  - **What could shorten each piece** (none is built, and each needs its line first):
+    1. **The writer's first sentence (2.5 s).** The first-token time of a Sonnet call over about 16 documents, then the sentence itself.
+       - A shorter first sentence would help a little. v6's named commentator lengthens it, yet showed no change.
+       - The assembler gives a sentence only when the next segment begins, because its citations may come after. That hold is a few hundred ms at most.
+       - No change here reaches 1.5 s.
+    2. **Understand (2.0 s).** About 200 output tokens of structured output, so the time follows the length.
+       - A shorter output, or select starting as soon as the fields it needs have arrived (a streamed structured call, D's gateway), could save perhaps 0.5 to 1 s.
+       - A change to understand's prompt or schema moved routes every time it was tried (#222, v3 to v12). So a paired route measure must come first.
+    3. **The support check (0.8 s) and the drop after it (0.45 s at the median, up to 1.8 s).** The hold is the lead's rule (3.1: no unchecked sentence is shown), so it stays. Fewer first-sentence drops would shorten the tail, not the median.
+    4. **Select (1.4 s)** is B's. It needs understand's output, so it can overlap only if select is started on the question as typed, which changes what it sees and so the answers.
+  - **For the report:** 7.5 s is about 3.4 s before the writer (understand 2.0, select 1.4), 2.5 s for the writer's first sentence and 0.8 s for its check, plus 0.45 s when the first sentence is dropped. No single piece is 1.5 s that can go without a change to what is answered. The server measure (B3.3) stays parked on #46.
