@@ -2107,3 +2107,26 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - 7 questions match no topic: 3 Hindi and 4 Roman Hindi.
     - The whole list is 18,914 characters.
     - Word matching shows only the size, not whether the narrowed list holds the topic the planner would pick from the whole list. That needs plan calls on the whole list: 79 at about 2 cents, roughly $1.60. It gets a line before it is asked of D.
+- 5 Dec 02:08 IST, **the full run read: v6 stays, gap 3 stays unbuilt.** The run is `full360-20261205-mini` on 1b79736 (code as a447bce), judge/v1, 360 of 360. It has 2 errors, q3016 and q3017, dropped connections on this machine's side.
+  - **The Hindi confirmation line (3f1029d) PASSES. v6 stays the default.** Scratch `c42e/hindi90.py`.
+    1. Wrong on the 90: **2** (line: at most 6; against 3).
+    2. Fully right on the 90: **65** (line: at least 62; against 65).
+    - Beside the line: partly right 13 (against 11), declined wrongly 9 (against 10), source drops on the 90: 55.
+    - 27 labels moved, 13 worse and 14 better:
+      - Worse: q1003, q1009, q1012, q1013, q1015, q1022, q1036, q1042, q1051, q1053, q1066, q1071, q1084.
+      - Better: q1001, q1021, q1029, q1030, q1035, q1037, q1040, q1041, q1047, q1049, q1075, q1079, q1082, q1088.
+  - **Gap 3, by its line (22:55 IST on 4 Dec): step 2 does NOT follow.** Scratch `c42d/gap3.py --twins` on the 360.
+    - It touches 21 fully right, 6 partly right and 3 wrong answers.
+    - The line needs more wrong than fully right touched (3 against 21: fails) and at most 2 fully right per 100 (5.8: fails).
+    - Gap 3 is closed for now. v6's own rule, to name the commentator, stays the guard.
+  - **The 34 wrongly declined (the baseline had 30), read from the traces:**
+    - **20: the selector's doubt.** The selector picked passages and said they do not answer the question. With `selector_doubt=decline`, the default, that is a decline before any writer call. The baseline had 18. In both runs every such decline on this set is judged declined wrongly.
+    - **5: every written sentence dropped by the checks:** q1032, q2007 and q2009 (attribution and support), q1071 (support), q2088 (attribution and source). The baseline had 4.
+    - **4: understand sends them out of scope:** q2005, q2042, q3065, q4012. The baseline had 5.
+    - **2: the writer wrote no sentence:** q1009, q3040. The baseline had 3.
+    - **1: nothing selected:** q2002. The baseline had none.
+    - **2: the errors,** q3016 and q3017.
+    - Only 17 of the 34 were also declined wrongly in the baseline. Of the 17 new ones, 9 are the selector's doubt, which is a model's call and moves from draw to draw.
+  - **The selector's doubt is now the largest single cause of the 34.** The switch `selector_doubt=write` exists (built at line 599 above): it writes from the kept passages and marks the answer partial at most.
+    - The standing decision (1 Dec, above) keeps `decline` until a set of questions the library cannot answer exists (#61). Today it is right on the other side: the red team's rows that should decline and reach the selector (r098, r108, r118, r128) are declined by it.
+    - So nothing changes now. A paired run could use the 20 here and those red-team rows as the two sides, with a line written first. It goes to Brain as an option for the lead, not as a plan.
