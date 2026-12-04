@@ -79,6 +79,9 @@ class Recorder:
     async def get_collection(self, name: str) -> Any:
         return SimpleNamespace(status=qm.CollectionStatus.GREEN)
 
+    async def get_optimizations(self, name: str) -> Any:
+        return SimpleNamespace(running=[], summary=SimpleNamespace(queued_optimizations=0))
+
     async def get_aliases(self) -> Any:
         return SimpleNamespace(
             aliases=[

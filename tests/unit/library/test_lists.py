@@ -61,6 +61,24 @@ def test_roman_iast_and_devanagari_give_one_key() -> None:
     assert name_key("वनपतिः सुधरः") == name_key("Vanapati-Sudhara") == name_key("vanapati sudhara")
 
 
+def test_a_visarga_typed_as_h_inside_a_roman_word_finds_its_name() -> None:
+    # #306: the Devanagari key drops a visarga anywhere, the Roman key only an h at a word end.
+    index = ListIndex([mantra("rig/1/1/1", deity="कल्पःनामः"), mantra("rig/1/1/2", deity="वह्निः")])
+    assert name_key("Kalpahnamah") != name_key("कल्पःनामः")
+    assert name_key("Kalpahnamah", inner_visarga=True) == name_key("कल्पःनामः")
+    for typed in ("Kalpahnamah", "Kalpanamah"):
+        assert found(index, "deity", f"mantras of {typed}") == ("कल्पःनामः", typed, ["rig/1/1/1"])
+    # An h of the name's own is found as it is, tried first.
+    assert found(index, "deity", "mantras of Vahni") == ("वह्निः", "Vahni", ["rig/1/1/2"])
+    assert name_key("वह्निः", inner_visarga=True) == name_key("वह्निः")  # Devanagari: no change
+
+
+def test_a_name_with_an_h_of_its_own_is_never_joined_to_one_without() -> None:
+    index = ListIndex([mantra("rig/1/1/1", deity="वह्निः"), mantra("rig/1/1/2", deity="वनिः")])
+    assert found(index, "deity", "mantras of Vahni") == ("वह्निः", "Vahni", ["rig/1/1/1"])
+    assert found(index, "deity", "mantras of Vani") == ("वनिः", "Vani", ["rig/1/1/2"])
+
+
 def test_a_plural_s_goes_only_when_asked() -> None:
     assert name_key("Surathas") != name_key("सुरथौ")
     assert name_key("Surathas", plural=True) == name_key("सुरथौ") == name_key("Suratha")

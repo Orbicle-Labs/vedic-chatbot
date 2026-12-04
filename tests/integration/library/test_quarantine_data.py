@@ -11,6 +11,7 @@ IDs and counts only: no library text is written here.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterator
 
 import pytest
@@ -131,9 +132,23 @@ def test_the_left_out_mantras_are_still_reached_by_reference(
 
 
 def test_search_uses_no_card_stored_with_a_left_out_mantras_cells() -> None:
-    if not (cards_run.store_dir() / "cards.jsonl").is_file():
+    # A left-out mantra's card is kept only when it was written without the cells (4.5): its
+    # stored row says `details_left_out`. Cards stored before 4.5 lack the flag (#303).
+    path = cards_run.store_dir() / "cards.jsonl"
+    if not path.is_file():
         pytest.skip("no cards stored on this laptop")
+    flagged: dict[str, bool] = {}
+    with path.open(encoding="utf-8") as handle:
+        for line in handle:
+            if line.strip():
+                row = json.loads(line)
+                flagged[row["card_id"]] = row.get("details_left_out") is True
+    unflagged = {card_id for card_id, flag in flagged.items() if not flag}
     kept = list(cards_for_search("full"))
-    left_kept = [c.mantra_id for c in kept if is_left_out(c.mantra_id)]
-    print(f"\ncards kept for search: {len(kept)}")
-    assert left_kept == []
+    left_kept = [c for c in kept if is_left_out(c.mantra_id)]
+    with_cells = [c.mantra_id for c in left_kept if c.card_id in unflagged]
+    print(
+        f"\ncards kept for search: {len(kept)}, of left-out mantras: {len(left_kept)},"
+        f" stored with the cells: {len(with_cells)}"
+    )
+    assert with_cells == []

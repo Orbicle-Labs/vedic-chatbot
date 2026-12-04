@@ -127,5 +127,104 @@ def test_subodh_a_closing_comma_or_danda_ends_the_meaning_before_a_supplied_word
 
 
 def test_only_the_two_subodh_profiles_take_the_subodh_rules() -> None:
-    # The other profiles' sheets were built with the standard cut and stay valid.
+    # The lead tab accepted their sheets as cut; the standard rules below leave them as they are.
     assert {p.name for p in PROFILES if p.rules == "subodh"} == {"subodh-rig-hi", "subodh-rig-mds"}
+
+
+# The standard rules of #105 (the lead tab's marks of 4 Dec), on invented syllables.
+PADA = frozenset({"आ", "गमत", "न", "वनधरः"})
+
+
+def cut(text: str, fmt: str, *, keys: frozenset[str] = PADA, full_stop: bool = False) -> list:
+    entries = parse(text, fmt, pada_keys=keys, full_stop=full_stop)  # type: ignore[arg-type]
+    for e in entries:
+        assert text[e.word_start : e.word_end] == e.word
+    return [(e.word, text[e.meaning_start : e.meaning_end]) for e in entries]
+
+
+def test_a_comma_bracket_of_pada_forms_is_one_word() -> None:
+    # dayanand-rig-hi: a prefix or a negation written apart from its verb.
+    cell = "(कलम्) तट को (आ, गमत) आता है (न, आ, गमत) नहीं आता"
+    assert cut(cell, "paren") == [
+        ("कलम्", "तट को"),
+        ("आ, गमत", "आता है"),
+        ("न, आ, गमत", "नहीं आता"),
+    ]
+    assert entry_key("आ, गमत") == "आ गमत"
+    assert is_pada_word("आ, गमत", PADA)
+
+
+def test_a_comma_bracket_of_other_words_is_an_explanation_inside_the_meaning() -> None:
+    # vedkumar-yajur-mr rows 36 and 218: the commentary's own words, not the mantra's.
+    cell = "(कलम्) तट (चछडा, टठा) को (वनधरः) रक्षक"
+    assert cut(cell, "paren") == [("कलम्", "तट (चछडा, टठा) को"), ("वनधरः", "रक्षक")]
+    assert cut("(कलम्) तट (आ, गमत) को", "paren", keys=frozenset()) == [("कलम्", "तट (आ, गमत) को")]
+
+
+def test_a_word_may_hold_a_joiner_and_with_an_equals_sign_a_hyphen() -> None:
+    assert cut("(कलम्) तट (क‍ष) अर्थ", "paren") == [("कलम्", "तट"), ("क‍ष", "अर्थ")]
+    assert cut("(कलम्) = तट (वन-धरः) = रक्षक", "paren_equals") == [
+        ("कलम्", "तट"),
+        ("वन-धरः", "रक्षक"),
+    ]
+    assert cut("(कलम्) तट (वन-धरः) रक्षक", "paren") == [("कलम्", "तट (वन-धरः) रक्षक")]
+
+
+def test_a_meaning_ends_at_the_danda_of_its_sentence() -> None:
+    # harisharan-rig: the commentator's prose after the danda is no meaning.
+    cell = "(कलम्) = नदी का तट। यह कथन आगे चलता है (वनधरः) = रक्षक। २. (पुनः) = फिर।"
+    assert cut(cell, "paren_equals") == [
+        ("कलम्", "नदी का तट।"),
+        ("वनधरः", "रक्षक।"),  # a section number after the danda is no meaning either
+        ("पुनः", "फिर।"),
+    ]
+
+
+def test_a_vocative_ends_at_its_exclamation_mark_unless_only_its_gloss_follows() -> None:
+    cell = "(कलम्) हे देव! तुम (वनधरः) हे रक्षक! [गोप्ता] (पुनः) फिर"
+    assert cut(cell, "paren") == [("कलम्", "हे देव!"), ("वनधरः", "हे रक्षक! [गोप्ता]"), ("पुनः", "फिर")]
+    # B on #308: a gloss and then more words; the gloss stays, the words after it go.
+    assert cut("(वनधरः) हे रक्षक! [गोप्ता] [पालक] तुम (पुनः) फिर", "paren") == [
+        ("वनधरः", "हे रक्षक! [गोप्ता] [पालक]"),
+        ("पुनः", "फिर"),
+    ]
+
+
+def test_a_danda_ends_a_meaning_before_a_supplied_word_but_not_inside_brackets() -> None:
+    # kshemkaran-atharva-hi rows 268 and 37.
+    assert cut("(कलम्) तट है। [और] (पुनः) फिर", "paren") == [("कलम्", "तट है।"), ("पुनः", "फिर")]
+    assert cut("(कलम्) तट [पद १। अर्थ] (पुनः) फिर", "paren") == [
+        ("कलम्", "तट [पद १। अर्थ]"),
+        ("पुनः", "फिर"),
+    ]
+
+
+def test_a_verse_mark_with_its_number_ends_a_meaning_before_a_note() -> None:
+    # dayanand-rig-sa row 92; a verse mark at the end of the cell stays with the last meaning.
+    assert cut("(कलम्) तट ॥३॥ [टिप्पणी] (पुनः) फिर ॥४॥", "paren") == [
+        ("कलम्", "तट ॥३॥"),
+        ("पुनः", "फिर ॥४॥"),
+    ]
+
+
+def test_a_full_stop_ends_a_sentence_only_where_the_profile_says_so() -> None:
+    cell = "(कलम्) तट. पुढे टीप (पुनः) फिर"
+    assert cut(cell, "paren", full_stop=True) == [("कलम्", "तट."), ("पुनः", "फिर")]
+    assert cut(cell, "paren") == [("कलम्", "तट. पुढे टीप"), ("पुनः", "फिर")]
+    names = {p.name for p in PROFILES if p.full_stop}
+    assert names == {"dayalmuni-rig-gu", "dayalmuni-atharva-gu", "vedkumar-yajur-mr"}
+
+
+def test_the_words_before_one_dash_are_one_word() -> None:
+    # dayalmuni: a prefix and its verb, or a phrase, before one dash; a minus sign as the dash.
+    cell = "જે आ, गमत - આવે છે. कलम् वनधरः — કાંઠો वनधरः − રક્ષક"
+    assert cut(cell, "dash", full_stop=True) == [
+        ("आ, गमत", "આવે છે."),
+        ("कलम् वनधरः", "કાંઠો"),
+        ("वनधरः", "રક્ષક"),
+    ]
+
+
+def test_the_subodh_rules_keep_their_cut() -> None:
+    # The standard sentence end does not reach Subodh's accepted profiles.
+    assert subodh("(कखा) गघा। चछा (टठा) डढा") == [("कखा", "गघा। चछा"), ("टठा", "डढा")]

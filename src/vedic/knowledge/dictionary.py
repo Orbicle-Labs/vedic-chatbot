@@ -12,16 +12,32 @@ export:
 (The words above are invented syllables, as in the tests: no mantra text in Git, rule 1.)
 
 A meaning runs from the end of its word's marker to the start of the next word, without the
-spaces at its ends. Every entry keeps its place in the record text, so a meaning shown to a
-reader is always the record's own text (rule 6). An entry also says whether its word is a pada
-form of the mantra, the check code can make. Whether the meanings are right is checked on a
-sample: 300 entries per profile, at least 95 % right (the "done when" of A2.2), marked by a
-second model since D-70 (#283 point 3, #105).
+spaces at its ends, and stops at the sign that ends its sentence (below). Every entry keeps its
+place in the record text, so a meaning shown to a reader is always the record's own text
+(rule 6). An entry also says whether its word is a pada form of the mantra, the check code can
+make. Whether the meanings are right is checked on a sample: 300 entries per profile, at least
+95 % right (the "done when" of A2.2), marked by a second model since D-70 (#283 point 3, #105).
+
+The standard rules, every profile but Subodh's two (#105, the lead tab's marks of 4 Dec):
+- A word may hold a zero-width joiner or non-joiner.
+- In "paren" a round bracket of two or three words joined by commas is one word, a prefix or a
+  negation written apart from its verb, when one of its words is a pada form of the mantra; a
+  bracket of words that are not is an explanation inside a meaning. In "paren_equals" the equals
+  sign marks such a bracket, and a bracketed word may also hold a hyphen.
+- In "dash" the Devanagari words before one dash, joined by commas or spaces, are one word. A
+  minus sign may stand for the dash.
+- A meaning ends at the sign that ends its sentence. A danda, an exclamation mark, and in a
+  column whose language ends a sentence with one (Marathi, Gujarati) a full stop end it when more
+  words or a number follow; a verse mark with its number ends it when more words follow. A gloss
+  in square brackets right after an exclamation mark still belongs to the word, so the meaning
+  ends after it. A sign inside round or square brackets ends nothing. The sign stays with the
+  meaning; the commentator's notes after it are no meaning.
 """
 
 from __future__ import annotations
 
 import re
+import unicodedata
 from dataclasses import dataclass
 from typing import Literal
 
@@ -30,14 +46,23 @@ from vedic.library.lists import word_key
 Format = Literal["paren_equals", "paren", "dash"]
 
 _DEVANAGARI = r"ऀ-ॿ᳐-᳿꣠-ꣿ"
+_WORD = _DEVANAGARI + "‌‍"  # the zero-width non-joiner and joiner inside a word
 # A word in brackets: Devanagari letters, marks, the avagraha, a colon for the visarga and spaces,
 # up to 60 characters. Brackets around anything else (a note, an English gloss) are no word.
-_BRACKET_WORD = rf"\(([{_DEVANAGARI}:\s]{{1,60}})\)"
+_BRACKET_WORD = rf"\(([{_WORD}:\s]{{1,60}})\)"
+_HYPHEN_WORD = rf"\(([{_WORD}:\s\-]{{1,60}})\)"
+# Two or three words joined by commas in one bracket: the first group of the pattern.
+_COMMA_WORD = rf"\(([{_WORD}:]+(?:\s*,\s*[{_WORD}:]+){{1,2}})\)"
 _PATTERNS: dict[Format, re.Pattern[str]] = {
-    "paren_equals": re.compile(_BRACKET_WORD + r"\s*=\s*"),
-    "paren": re.compile(_BRACKET_WORD + r"\s*"),
-    "dash": re.compile(rf"([{_DEVANAGARI}]+)\s*[-‐–—]\s*"),
+    "paren_equals": re.compile(rf"(?:{_COMMA_WORD}|{_HYPHEN_WORD})\s*=\s*"),
+    "paren": re.compile(rf"(?:{_COMMA_WORD}|{_BRACKET_WORD})\s*"),
+    "dash": re.compile(rf"([{_WORD}]+(?:[\s,]+[{_WORD}]+)*)\s*[-‐–—−]\s*"),
 }
+_PARTS = re.compile(r"[\s,]+")
+_SENTENCE_SIGNS = "।!"
+_FULL_STOP = "."
+_VERSE_MARK = re.compile(r"॥\s*[0-9०-९]+\s*॥")
+_GLOSSES = re.compile(r"(?:\s*\[[^\[\]]*\])+")  # square-bracketed glosses, one after another
 
 # Subodh's two columns (#105, the lead tab's marks of 4 Dec). A word may also stand in round
 # brackets with a plus sign that joins its parts, or in curly brackets, which may hold round
@@ -59,6 +84,7 @@ class Profile:
     column: str
     format: Format
     rules: BracketRules = "standard"
+    full_stop: bool = False  # the column's language ends a sentence with a full stop
 
 
 @dataclass(frozen=True)
@@ -84,29 +110,90 @@ def _word_span(mark: re.Match[str]) -> tuple[int, int]:
     return mark.start(group), mark.end(group)
 
 
-def _markers(text: str, fmt: Format, rules: BracketRules) -> list[re.Match[str]]:
-    if rules == "standard" or fmt != "paren":
-        return list(_PATTERNS[fmt].finditer(text))
-    return [
-        mark
-        for mark in _SUBODH_WORD.finditer(text)
-        if len(text[slice(*_word_span(mark))].split()) <= NOTE_WORDS
-    ]
+def _parts(word: str) -> list[str]:
+    """The words of an entry's word: split at spaces and at the commas of a comma bracket."""
+    return [part for part in _PARTS.split(word) if part]
 
 
-def parse(text: str, fmt: Format, rules: BracketRules = "standard") -> list[Entry]:
-    """The entries of one cell, in order. A meaning runs to the next word's marker. An entry
-    whose word or meaning is empty is left out. `rules` "subodh" adds the bracket rules of
-    Subodh's columns (#105) to the format "paren"."""
-    marks = _markers(text, fmt, rules)
+def _markers(
+    text: str, fmt: Format, rules: BracketRules, pada_keys: frozenset[str]
+) -> list[re.Match[str]]:
+    if rules == "subodh" and fmt == "paren":
+        return [
+            mark
+            for mark in _SUBODH_WORD.finditer(text)
+            if len(text[slice(*_word_span(mark))].split()) <= NOTE_WORDS
+        ]
+    marks = []
+    for mark in _PATTERNS[fmt].finditer(text):
+        comma = fmt != "dash" and mark.group(1) is not None
+        if (
+            comma
+            and fmt == "paren"
+            and not any(word_key(part) in pada_keys for part in _parts(mark.group(1)))
+        ):
+            continue  # an explanation in the commentary's words, not a word of the mantra
+        marks.append(mark)
+    return marks
+
+
+def _no_letter(text: str) -> bool:
+    return not any(unicodedata.category(char)[0] == "L" for char in text)
+
+
+def _sentence_end(text: str, start: int, end: int, full_stop: bool) -> int:
+    """Where a meaning that runs from `start` to `end` ends: after the first sign outside
+    brackets that ends its sentence and that more words or a number follow (#105)."""
+    signs = _SENTENCE_SIGNS + (_FULL_STOP if full_stop else "")
+    depth = 0  # inside round or square brackets
+    for i in range(start, end):
+        char = text[i]
+        if char in "([":
+            depth += 1
+        elif char in ")]":
+            depth = max(0, depth - 1)
+        elif depth:
+            continue
+        elif char == "॥":
+            verse = _VERSE_MARK.match(text, i, end)
+            stop = verse.end() if verse else i + 1
+            if not _no_letter(text[stop:end]):
+                return stop
+        elif char in signs:
+            stop = i + 1
+            if char == "!":  # the word's own gloss after a vocative stays with it
+                gloss = _GLOSSES.match(text, stop, end)
+                stop = gloss.end() if gloss else stop
+            if any(unicodedata.category(c)[0] in "LN" for c in text[stop:end]):
+                return stop
+    return end
+
+
+def parse(
+    text: str,
+    fmt: Format,
+    rules: BracketRules = "standard",
+    *,
+    pada_keys: frozenset[str] = frozenset(),
+    full_stop: bool = False,
+) -> list[Entry]:
+    """The entries of one cell, in order. A meaning runs to the next word's marker, or under
+    the standard rules to the end of its sentence. An entry whose word or meaning is empty is
+    left out. `rules` "subodh" adds the bracket rules of Subodh's columns (#105) to the format
+    "paren". `pada_keys` are the keys of the mantra's pada forms, which decide a comma bracket
+    in "paren"; `full_stop` is the profile's."""
+    marks = _markers(text, fmt, rules, pada_keys)
     entries: list[Entry] = []
     for i, mark in enumerate(marks):
         word_start, word_end = _trim(text, *_word_span(mark))
         next_mark = marks[i + 1].start() if i + 1 < len(marks) else len(text)
         start, end = _trim(text, mark.end(), next_mark)
-        tail = _SUPPLIED_TAIL.search(text, start, end) if rules == "subodh" else None
-        if tail is not None:
-            end = tail.start() + 1  # the comma or danda stays with the meaning
+        if rules == "subodh":
+            tail = _SUPPLIED_TAIL.search(text, start, end)
+            if tail is not None:
+                end = tail.start() + 1  # the comma or danda stays with the meaning
+        else:
+            start, end = _trim(text, start, _sentence_end(text, start, end, full_stop))
         if word_end > word_start and end > start:
             entries.append(Entry(text[word_start:word_end], word_start, word_end, start, end))
     return entries
@@ -114,13 +201,13 @@ def parse(text: str, fmt: Format, rules: BracketRules = "standard") -> list[Entr
 
 def entry_key(word: str) -> str:
     """The key a word is matched on: without accents, avagraha and joiners, a colon read as
-    the visarga, spaces collapsed."""
-    return " ".join(word_key(part) for part in word.split())
+    the visarga, spaces and the commas of a comma bracket collapsed."""
+    return " ".join(word_key(part) for part in _parts(word))
 
 
 def is_pada_word(word: str, pada_keys: frozenset[str]) -> bool:
     """True when every word of the entry is a pada form of the mantra."""
-    parts = word.split()
+    parts = _parts(word)
     return bool(parts) and all(word_key(part) in pada_keys for part in parts)
 
 
@@ -136,7 +223,13 @@ PROFILES: tuple[Profile, ...] = (
         "पदार्थ",
         "paren_equals",
     ),
-    Profile("dayalmuni-rig-gu", "RigvedaBhashyaVaidyaDayalmuniAryaGujarati", "पदार्थ", "dash"),
+    Profile(
+        "dayalmuni-rig-gu",
+        "RigvedaBhashyaVaidyaDayalmuniAryaGujarati",
+        "पदार्थ",
+        "dash",
+        full_stop=True,
+    ),
     Profile(
         "harisharan-yajur",
         "YajurVedaBhashyamHarisharanSiddhantalankarHindi",
@@ -168,7 +261,13 @@ PROFILES: tuple[Profile, ...] = (
         "पदार्थ",
         "paren",
     ),
-    Profile("vedkumar-yajur-mr", "YajurVedBhashyaPtVedkumarVedalankarMarathi", "शब्दार्थ", "paren"),
+    Profile(
+        "vedkumar-yajur-mr",
+        "YajurVedBhashyaPtVedkumarVedalankarMarathi",
+        "शब्दार्थ",
+        "paren",
+        full_stop=True,
+    ),
     Profile(
         "subodh-rig-mds",
         "RigvedabhashyamSubodhBhashyaDrKrishnakantVaidikShastriHindi",
@@ -177,6 +276,10 @@ PROFILES: tuple[Profile, ...] = (
         "subodh",
     ),
     Profile(
-        "dayalmuni-atharva-gu", "AtharvavedaBhashyaVaidyaDayalmuniAryaGujarati", "पदार्थ", "dash"
+        "dayalmuni-atharva-gu",
+        "AtharvavedaBhashyaVaidyaDayalmuniAryaGujarati",
+        "पदार्थ",
+        "dash",
+        full_stop=True,
     ),
 )
