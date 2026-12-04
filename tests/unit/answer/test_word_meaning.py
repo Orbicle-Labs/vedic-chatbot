@@ -18,6 +18,7 @@ from vedic.answer.references import WorkNames, document_titles
 from vedic.answer.understand import UnderstandOut
 from vedic.contracts.models import Candidate, Passage, Selection, Understanding
 from vedic.core.text import search_key
+from vedic.knowledge.dictionary import entry_key
 from vedic.llm.testing import CannedSegment, register_reply, temp_gateway
 
 
@@ -48,7 +49,7 @@ class FakeDictionary:
         return [p for m in mantra_ids for p in self.entries.get((key, m), [])]
 
 
-KEY = search_key("दीपक")
+KEY = search_key(entry_key("दीपक"))  # the dictionary's own key (#342)
 A1, A2, B1, C1 = passage(1), passage(2), passage(3, "rig/1/1/2"), passage(4, "rig/1/1/3")
 MEANING_A, MEANING_C = passage(11), passage(14, "rig/1/1/3")  # word-meaning columns
 SEARCH = [hit(A1), hit(B1), hit(A2), hit(C1)]
@@ -75,10 +76,18 @@ def test_a_named_mantra_is_asked_instead_of_the_pool_s() -> None:
     assert pool[0].passage.passage_id == "p20"
 
 
-def test_the_word_is_looked_up_by_its_search_key() -> None:
+@pytest.mark.parametrize(
+    ("word", "stored"),
+    [
+        ("\u0926\u0940\u0951\u092a\u0915", "\u0926\u0940\u092a\u0915"),  # an accent mark is dropped
+        ("\u0926\u0940\u200d\u092a\u0915", "\u0926\u0940\u092a\u0915"),  # a joiner is dropped
+        ("दीप:", "दीपः"),  # a colon is read as the visarga
+    ],
+)
+def test_the_word_is_looked_up_by_the_dictionary_s_own_key(word: str, stored: str) -> None:
     dictionary = FakeDictionary({})
-    with_word_meanings(dictionary, "दी‍पक", [], SEARCH)  # a joiner inside the word
-    assert dictionary.asked[0][0] == KEY
+    with_word_meanings(dictionary, word, [], SEARCH)
+    assert dictionary.asked[0][0] == search_key(entry_key(stored)) == search_key(stored)
 
 
 def test_a_passage_search_found_too_keeps_its_arms_and_moves_first_once() -> None:

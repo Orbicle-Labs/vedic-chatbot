@@ -1536,7 +1536,7 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
 - 4 Dec 20:21 IST, **C2.5's word-meaning path taken up again.** #105 is closed and the dictionary is version 1: `kb.word_meanings`, 12 profiles (Brain's HEADS-UP).
   - **Measured first** (local, no call; `baseline-20261204-mini` and the set's gold spans; IDs and counts only):
     - The baseline routed 40 questions to `word_meaning`.
-    - Their gold record has dictionary entries in 6 cases. The gold span lies on an entry in 2. A word of the question is an entry of the gold span in 1 (q1082, declined_wrong).
+    - Their gold record has dictionary entries in 6 cases. The gold span lies on an entry in 2. A word of the question is an entry of the gold span in 2 (q1082, declined_wrong; q4086, fully right), counted with the dictionary's own key `search_key(entry_key(word))`, as A pointed out on #342. With `search_key` alone it was 1.
     - 22 of the 40 are fully right through search today, and the gold record is selected in 25.
     - So regression360 cannot measure a dictionary path, and a path that replaced search would put those 22 at risk.
   - **The plan: the dictionary adds, it never replaces.**
@@ -1555,3 +1555,4 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - `Services.dictionary`, None by default, so nothing changes until a run sets it. The pipeline calls it only on `word_meaning` with a word asked, after search. The record's `pool_arms` counts `dictionary`.
     - 14 tests in `tests/unit/answer/test_word_meaning.py`: order, mantras named or from the pool, the search key, a passage found by both, nothing found, no word or no mantra, the pool's size and the dictionary's share, off by default, and only that route reads it.
     - Wiring in `services.py` comes when A's read (#342) reaches this laptop.
+  - **The key, from A's answer on #342 (20:30 IST):** the dictionary stores `search_key(entry_key(word))`, with `entry_key` from `vedic.knowledge.dictionary`: accents, avagraha and joiners dropped, a colon read as the visarga. `with_word_meanings` now makes the same key, with a test for each of these. A's read is 56230a1 on `data`, in the shape asked.

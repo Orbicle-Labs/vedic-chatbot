@@ -19,6 +19,7 @@ from typing import Literal, Protocol, get_args
 from vedic.answer.references import WorkNames, mantra_label
 from vedic.contracts.models import Candidate, Passage, Route
 from vedic.core.text import search_key
+from vedic.knowledge.dictionary import entry_key
 
 # Routes that read the named mantras' commentaries instead of searching.
 FROM_NAMED_MANTRAS = frozenset({Route.REFERENCE, Route.COMPARE})
@@ -119,7 +120,9 @@ def with_word_meanings(
 
     The meaning is never shown from the dictionary: the writer quotes the passage as stored,
     and the read step brings the rest of its record."""
-    key = search_key(word)
+    # The dictionary's own key (#342): accents, avagraha and joiners dropped, a colon read as
+    # the visarga, as A made the stored keys.
+    key = search_key(entry_key(word))
     mantras = list(dict.fromkeys(named or [c.passage.mantra_id for c in candidates]))
     if not key or not mantras:
         return list(candidates)
