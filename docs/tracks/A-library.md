@@ -56,7 +56,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 - [ ] PARKED #46 **A3.1 Theme drafts.** With session C, run the deep path on the top 50 themes on the server and store the results as drafts for the committee. Agree the command and the day with C through an issue.
 - [x] **A3.2 Data fixes** from the society's answers: names, the two author pairs, Yajurveda 25/47 and 25/48, the anthology rows. Also the items L saw in the society's file (#236), listed in the phase log. Since D-70 (#283 point 1) the society's rule stands in for its answers: what a source confirms is corrected, what cannot be corrected is not used. Under it: D-72's font glyphs, and the Atharvaveda block's details from Pt. Jaydev Sharma's bhashya.
 - [x] **A3.3 Display names and the approved work list** applied. Falls away: the society answers no data question (D-70, #79 closed), so the display names and the work list stay as built.
-- [ ] PARKED #323 **A3.4 Freeze the library as version 1.** Dump, snapshot, and a line in `docs/VERSIONS.md`. After A3.2.
+- [x] **A3.4 Freeze the library as version 1.** Dump, snapshot, and a line in `docs/VERSIONS.md`. After A3.2.
 
 ## Paid runs
 
@@ -455,6 +455,13 @@ named B.
     - **Bracket notes, vedkumar-yajur-mr only:** a bracket of words with a space and no comma that is not a pada word is a note inside the meaning. That makes 2,446 entries fewer, net.
       - It is not applied to the other `paren` profiles. It would take 876 brackets of kshemkaran-atharva-hi and 122 of dayanand-rig-hi, among them dayanand-rig-hi row 94, which L marked right.
   - The refrain note and the stray form get no rule; both are small.
+  - Landed in #329 (6b86f2f). B's two docstring nits are fixed in 11ede6b, for the next landing.
+- **Phase 4 (4 Dec): A3.4 done.** D's four steps on #323 hold:
+  - the two fingerprint lines equal A's;
+  - the second ingest run (45 after 44, on 21d03bb) changed nothing;
+  - the ingest data tests passed, 4 of 4;
+  - the backup by hand 20261204-112055 passed its restore check.
+  - `docs/VERSIONS.md` has the two rows in c117307, after B's yes. The dictionary in `kb` is not part of library 1, so no second backup; it gets its own row when A2.2 is accepted.
 
 ### Decided without the lead
 
@@ -496,7 +503,7 @@ named B.
 - #38: the pilot ran and is reported. Two points wait: the bulk run's yes ($102.54, above the $95 limit) and `max_tokens` for the role `sets` (session D's `config/models.yaml`). A1.7 is parked on it. The bulk run goes to session D (D-60).
 - #37 (to C): review of the new prompt `prompts/sets/v1.md`. C said OK, with one suggestion: `SetsOutput` carries a comment instead of its docstring, so no `description` goes to the model. Done in 62864e7 on 29 Nov, and #37 is closed. Nothing waits here.
 - #105: a second model marks 300 entries per dictionary profile (A2.2, D-70 point 2, the lead's #283 point 3). Session X builds the pack; the lead runs it.
-  - At the bar: the two Subodh profiles, kshemkaran-atharva-hi, dayanand-rig-hi, harisharan-rig and dayalmuni-rig-gu.
-  - The lead tab reads the other six (steps 3 to 5) on the recut after 46cfa1e (#321, 51a9285). On the four sheets already read, no mark moves under c74bc53.
+  - At the bar so far: the two Subodh profiles, kshemkaran-atharva-hi, dayanand-rig-hi, harisharan-rig, dayalmuni-rig-gu, dayanand-rig-sa and dayalmuni-atharva-gu.
+  - The lead tab reads harisharan-atharva, harisharan-sama, harisharan-yajur and vedkumar-yajur-mr on the recut after 1af4c80 (#329, 6b86f2f). It also says whether a sampled Subodh row is now `gone`; if one was marked right, no letter, no entry goes back to the standard profiles only.
 - #104: the two points stay as they are, written down as known (D-70 point 1). Section 8 of `docs/DATA_SCOPE.md` has the answers (f7fa59e); #79 and #104 are closed.
 - The local Postgres restarted itself once during an ingest (12:43 UTC). B saw 0.1 GB of 7.7 GB memory free right after; memory pressure on this laptop is the likely cause. A full ingest and passage build fit, but nothing else heavy should run beside them.
