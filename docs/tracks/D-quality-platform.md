@@ -76,7 +76,7 @@ Added at PHASE-START 2 from the lead's decisions D-55 and D-56, and done first:
 ## Phase 4. Freeze and demo (11 to 15 Dec)
 
 - [ ] **D4.1 Results report** for the society.
-- [ ] **D4.2 Committee guide:** how to ask, how to approve an answer, how to report one. Session X drafts it as task X7.1.
+- [x] **D4.2 Committee guide:** how to ask, how to approve an answer, how to report one. Session X drafts it as task X7.1. Done 4 Dec: `docs/COMMITTEE_GUIDE.md` with the lead's defaults (910dcc8, 34bd3ef); the Hindi version by X, outside Git (#169).
 - [ ] **D4.3 Handover notes** in `docs/RUNBOOK.md`.
 
 ## Paid runs
