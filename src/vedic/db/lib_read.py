@@ -1,5 +1,6 @@
 """Reads from the lib tables, for sessions B and C. They call these and write no SQL of their own
-against lib (CLAUDE.md, ARCHITECTURE 4.1).
+against lib (CLAUDE.md, ARCHITECTURE 4.1). `word_meaning_passages` also reads the dictionary
+in kb.
 
 Every function takes a list of IDs and returns a dict keyed by ID. An ID that is not stored is
 left out. The rows are frozen values. Pass `engine` only in tests; it defaults to the service's.
@@ -7,14 +8,15 @@ left out. The rows are frozen values. Pass `engine` only in tests; it defaults t
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from functools import lru_cache
 from typing import Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import ColumnElement, Engine, case, func, select, text, true
+from sqlalchemy import ColumnElement, Engine, case, exists, func, or_, select, text, true
 
 from vedic.core.database import get_engine
+from vedic.db import kb_tables as kb
 from vedic.db import lib_tables as lib
 from vedic.library.corrections import (
     SOURCE_WORK,
@@ -32,11 +34,14 @@ class _Frozen(BaseModel):
 
 
 class WorkNamesRow(_Frozen):
-    """A work's names for a reference. Same fields as `vedic.answer.references.WorkNames`."""
+    """A work's names for a reference, the fields of `vedic.answer.references.WorkNames`, and
+    its twin: the same author's Sanskrit and Hindi work, either way round, as `twin_passages`
+    joins them (#340). None for a work with no twin."""
 
     work_id: str
     title: str
     author: str | None = None
+    twin: str | None = None
 
 
 class MantraTextRow(_Frozen):
@@ -130,6 +135,50 @@ def searched_passages_for_mantras(
     )
     with (engine or get_engine()).connect() as conn:
         return [PassageRow(**row._asdict()) for row in conn.execute(stmt).all()]
+
+
+def word_meaning_passages(
+    key: str, mantra_ids: Sequence[str], scope: Scope = "full", engine: Engine | None = None
+) -> list[PassageRow]:
+    """The searched passages of the given mantras that hold a word-meaning entry (A2.2,
+    `kb.word_meanings`, every profile) whose search key is exactly `key`. A passage holds an
+    entry when it is cut from the entry's record and its span contains the entry's word_start.
+    Make `key` as the dictionary does: `search_key(entry_key(word))`, from
+    `vedic.knowledge.dictionary`.
+
+    In the order of `mantra_ids`, then by record and passage, each passage once. A mantra
+    outside the scope is left out. An empty key or no mantras gives an empty list, with no
+    query (#342)."""
+    if not key or not mantra_ids:
+        return []
+    p, m, e = lib.passages, lib.mantras, kb.word_meanings
+    asked = list(dict.fromkeys(mantra_ids))
+    holds = exists().where(
+        e.c.record_id == p.c.record_id,
+        e.c.search_key == key,
+        e.c.word_start >= p.c.start_pos,
+        e.c.word_start < p.c.end_pos,
+    )
+    stmt = (
+        select(
+            p.c.passage_id,
+            p.c.record_id,
+            p.c.mantra_id,
+            p.c.work_id,
+            p.c.lang,
+            p.c.sections,
+            p.c.text,
+            p.c.ordinal,
+        )
+        .join(m, m.c.mantra_id == p.c.mantra_id)
+        .where(p.c.mantra_id.in_(asked), p.c.searched, _in_scope(scope), holds)
+    )
+    with (engine or get_engine()).connect() as conn:
+        rows = conn.execute(stmt).all()
+    place = {mantra_id: n for n, mantra_id in enumerate(asked)}
+    # records by code point, not by the database's collation, so every laptop agrees
+    rows = sorted(rows, key=lambda row: (place[row.mantra_id], row.record_id, row.ordinal))
+    return [PassageRow(**{f: getattr(row, f) for f in PassageRow.model_fields}) for row in rows]
 
 
 def searched_passages(
@@ -273,21 +322,44 @@ def coverage_by_work(engine: Engine | None = None) -> dict[str, int]:
 
 def works_by_ids(work_ids: Sequence[str], engine: Engine | None = None) -> dict[str, WorkNamesRow]:
     """Names of the given works: the display title, and the author when the society's list
-    has given one."""
+    has given one. With each, its twin either way round: the work it points to, or the work
+    that points to it."""
     if not work_ids:
         return {}
     w = lib.works
-    stmt = select(w.c.work_id, w.c.display_title, w.c.display_author).where(
-        w.c.work_id.in_(list(set(work_ids)))
+    asked = list(set(work_ids))
+    names = select(w.c.work_id, w.c.display_title, w.c.display_author).where(w.c.work_id.in_(asked))
+    pairs = (
+        select(w.c.work_id, w.c.twin_work_id)
+        .where(
+            w.c.twin_work_id.is_not(None),
+            or_(w.c.work_id.in_(asked), w.c.twin_work_id.in_(asked)),
+        )
+        .order_by(w.c.work_id)
     )
     with (engine or get_engine()).connect() as conn:
-        rows = conn.execute(stmt).all()
+        rows = conn.execute(names).all()
+        twins = _twins(conn.execute(pairs).tuples().all())
     return {
         row.work_id: WorkNamesRow(
-            work_id=row.work_id, title=row.display_title, author=row.display_author
+            work_id=row.work_id,
+            title=row.display_title,
+            author=row.display_author,
+            twin=twins.get(row.work_id),
         )
         for row in rows
     }
+
+
+def _twins(pairs: Iterable[tuple[str, str]]) -> dict[str, str]:
+    """Each work's twin, either way round, from (work_id, twin_work_id) pairs. The table points
+    from a Sanskrit work to its Hindi twin, which points nowhere (`vedic.library.tables`). A
+    work's own pointer comes first; if two works point to one, the first pair given wins."""
+    found: dict[str, str] = {}
+    for work, twin in pairs:
+        found[work] = twin
+        found.setdefault(twin, work)
+    return found
 
 
 def mantras_by_ids(

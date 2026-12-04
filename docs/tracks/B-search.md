@@ -451,6 +451,10 @@ named A.
   - the setting chosen on the tuning half (dense card 0.5, keyword card 0.5) gains **0.027** on the confirming half, with 6 questions won and 1 lost. The rule asks 0.03, so both card arms are **dropped for now** and stay disabled.
   - Hindi gains most (0.795 to 0.864). That is where the full library is weakest, but the full library's cards are the lead's spend (#139).
   - Written in `docs/experiments/E03-cards.md`. E2 waits on the mini library's sets: one batch of four is fetched so far (#38).
+- **4 Dec: the sync of #336** (ca98bee). It brought D's `batch_hold_usd` for A's #335. There was no migration and no package. `uv run poe check` passed (2,708).
+- **4 Dec: landing #338 merged** as c3ca3e6, notice #339, the label `shared`. It was a hand-off for D: A's #335 (be135ef) prints the gateway's hold beside the estimate.
+  - It also holds the dictionary's version 1 row in `docs/VERSIONS.md` (a24b2ab, A2.2 done) and E3 (10ab8ab).
+  - A's nit: E03 gave about $240 for the full library's cards, but #139 says about $245. Fixed after the merge.
 - **Docker Desktop is not running on this laptop** (4 Dec, `uv run poe doctor`). Postgres and Qdrant are unreachable, so the data tests here and B's keyword rebuild after D-72 wait. Starting it is a step for a person, and B said so on #283.
 
 #### Needs the lead
