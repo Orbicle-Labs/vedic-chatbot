@@ -29,18 +29,19 @@ The standard rules, every profile but Subodh's two (#105, the lead tab's marks o
   the mantra, a dash with no space and the next word are one word too (#105, dayalmuni-atharva-gu
   rows 87, 128, 148 and 244); after a word that is not a pada form, such a dash ends a word with
   no meaning, and the next word stands alone.
-- An entry whose meaning holds no letter, only signs and numbers, explains nothing and is left
-  out (#105, dayanand-rig-sa rows 63, 141 and 235).
-
-A profile may also take one rule of its own. With `bracket_notes` (vedkumar-yajur-mr, #105), a
-bracket of words with a space and no comma that is not a pada word is the commentator's note: it
-makes no entry and stays inside the meaning before it.
 - A meaning ends at the sign that ends its sentence. A danda, an exclamation mark, and in a
   column whose language ends a sentence with one (Marathi, Gujarati) a full stop end it when more
   words or a number follow; a verse mark with its number ends it when more words follow. A gloss
   in square brackets right after an exclamation mark still belongs to the word, so the meaning
   ends after it. A sign inside round or square brackets ends nothing. The sign stays with the
   meaning; the commentator's notes after it are no meaning.
+
+In every profile, Subodh's two included, an entry whose meaning holds no letter, only signs and
+numbers, explains nothing and is left out (#105, dayanand-rig-sa rows 63, 141 and 235).
+
+A profile may also take one rule of its own. With `bracket_notes` (vedkumar-yajur-mr, #105), a
+bracket of words with a space and no comma that is not a pada word is the commentator's note: it
+makes no entry and stays inside the meaning before it.
 """
 
 from __future__ import annotations
