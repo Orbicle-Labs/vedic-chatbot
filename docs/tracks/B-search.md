@@ -455,6 +455,8 @@ named A.
 - **4 Dec: landing #338 merged** as c3ca3e6, notice #339, the label `shared`. It was a hand-off for D: A's #335 (be135ef) prints the gateway's hold beside the estimate.
   - It also holds the dictionary's version 1 row in `docs/VERSIONS.md` (a24b2ab, A2.2 done) and E3 (10ab8ab).
   - A's nit: E03 gave about $240 for the full library's cards, but #139 says about $245. Fixed after the merge.
+- **4 Dec: landing #343 merged** as 5c51ece, notice #344. A hand-off for C: A's `word_meaning_passages` (56230a1, #342, C2.5) and `WorkNamesRow.twin` (6faf18d, #340, C4.2).
+  - Their two data tests have not run on any database, because Postgres is down here. The notice asks the Answer laptop to run them and answer on #342.
 - **Docker Desktop is not running on this laptop** (4 Dec, `uv run poe doctor`). Postgres and Qdrant are unreachable, so the data tests here and B's keyword rebuild after D-72 wait. Starting it is a step for a person, and B said so on #283.
 
 #### Needs the lead
