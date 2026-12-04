@@ -538,6 +538,32 @@ def test_the_judge_labels_a_run_and_session_d_adds_the_judged_row(
     assert "resumes the batch" in out
 
 
+def test_the_check_replay_needs_a_judged_run_and_keeps_its_marks_when_nothing_changes(
+    set_file: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from vedic.db import lib_read
+
+    judged_run(tmp_path, monkeypatch, set_file)
+    monkeypatch.setattr(lib_read, "passages_by_ids", lambda ids: {})
+    args = ("replay-checks", "--run", "r1", "--replay-id", "c42", "--max-usd", "0")
+    code, out = invoke(*args)
+    assert code == 2 and "is not judged" in out
+    code, out = invoke("judge", "--run", "r1", "--max-usd", "0")
+    assert code == 0, out
+    code, out = invoke(*args, "--without-first", "q-none")
+    assert code == 2 and "not in run r1: q-none" in out
+    code, out = invoke(*args)
+    assert code == 0, out
+    assert "Touched: 0 answers of 3" in out and "Items: 0 changed answers to mark" in out
+    body = json.loads((tmp_path / "replays" / "c42" / "replay.json").read_text("utf-8"))
+    assert body["touched"] == {} and body["judged"] == 0
+    assert body["counts"]["run"] == body["counts"]["with_first"] == body["counts"]["without_first"]
+    every = body["counts_hindi_apart"]["run"]["all"]
+    assert every == body["counts"]["run"]["all"]
+    assert (every["fully_right"], every["wrong"], every["declined_wrong"]) == (2, 1, 0)
+    assert body["labels"] == {}
+
+
 def test_an_invented_run_is_not_judged(set_file: Path) -> None:
     code, _ = invoke(
         "run", "--set", str(set_file), "--invented", "--max-usd", "0", "--run-id", "inv"
