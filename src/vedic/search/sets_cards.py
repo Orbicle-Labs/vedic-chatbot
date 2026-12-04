@@ -17,12 +17,14 @@ and no set or card is shown or cited (rule 7).
 - Each kind has its own Qdrant collection, `questions_<scope>` and `cards_<scope>`, loaded
   from the vector archive only. A load never pays; `vedic embed questions|cards` pays.
 - A load first passes every text through session D's injection filter (`guard_units`) and
-  leaves out a set or card the filter finds unsafe. It refuses while the filter is not ready.
+  leaves out a set or card the filter finds unsafe. It refuses while the filter is not ready,
+  and stops, loading nothing, if the filter could not check any text.
 """
 
 from __future__ import annotations
 
 import uuid
+from collections import Counter
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Literal
@@ -33,7 +35,7 @@ from qdrant_client import models as qm
 from vedic.contracts.interfaces import Embedder
 from vedic.contracts.models import Hit, Understanding, UnitKind
 from vedic.core.ids import parse_mantra_id
-from vedic.guard.content import ContentGuard, GuardInput, withholds
+from vedic.guard.content import ContentGuard, GuardInput
 from vedic.knowledge.for_search import CardForSearch, SetForSearch
 from vedic.search.embed import VEDA_NAMES, EmbedItem, format_text, shorten
 from vedic.search.keyword import KeywordHit, KeywordIndex, KeywordPassageArm, Script
@@ -141,7 +143,12 @@ class Guarded:
 
     kept: list[SearchUnit]
     unsafe: frozenset[str]  # the sets or cards left out, by ID, in every language
-    not_checked: int  # texts the classifier could not score; they pass, the guard's default
+    failures: dict[str, int]  # texts the classifier could not score, by the guard's reason
+
+    @property
+    def not_checked(self) -> int:
+        """Texts the classifier could not score. A load stops on any (batch jobs fail loudly)."""
+        return sum(self.failures.values())
 
 
 def guarded_text(unit: SearchUnit) -> str:
@@ -151,10 +158,11 @@ def guarded_text(unit: SearchUnit) -> str:
 
 async def guard_units(units: Sequence[SearchUnit], guard: ContentGuard) -> Guarded:
     """Each unit's text through session D's content guard, as a set or a card. One unsafe text
-    leaves its whole set or card out, in both languages. "Could not check" passes, as
-    `vedic.guard.content.withholds` does by default; a stricter policy is the lead's."""
+    leaves its whole set or card out, in both languages. A text the classifier could not score
+    is counted by the guard's reason, and the pass goes on to the end, so the caller sees every
+    failure at once and stops (#348: a failure is a fault of the setup, not of one text)."""
     unsafe: set[str] = set()
-    not_checked = 0
+    failures: Counter[str] = Counter()
     for unit in units:
         if unit.unit_id in unsafe:
             continue
@@ -162,12 +170,12 @@ async def guard_units(units: Sequence[SearchUnit], guard: ContentGuard) -> Guard
         verdict = await guard.check(
             GuardInput(kind=kind, text=guarded_text(unit), item_id=unit.unit_id)
         )
-        if withholds(verdict):
+        if verdict.outcome == "unsafe":
             unsafe.add(unit.unit_id)
         elif verdict.outcome == "not_checked":
-            not_checked += 1
+            failures[verdict.reason] += 1
     kept = [unit for unit in units if unit.unit_id not in unsafe]
-    return Guarded(kept=kept, unsafe=frozenset(unsafe), not_checked=not_checked)
+    return Guarded(kept=kept, unsafe=frozenset(unsafe), failures=dict(failures))
 
 
 def unit_points(

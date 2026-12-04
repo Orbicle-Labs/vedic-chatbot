@@ -378,10 +378,11 @@ def test_one_unsafe_question_leaves_its_whole_set_out_in_both_languages() -> Non
     assert [(item.kind, item.item_id) for item in guard.seen] == [("set", "s1"), ("set", "s2")]
 
 
-def test_a_text_the_filter_could_not_check_passes_and_is_counted() -> None:
-    guard = _Guard(unsafe="no such phrase", fails="river")
+def test_a_text_the_filter_could_not_check_is_counted_by_reason_and_the_pass_goes_on() -> None:
+    guard = _Guard(unsafe="no such phrase", fails="invented")
     guarded = asyncio.run(guard_units(question_units(GUARDED_SETS), guard))
-    assert len(guarded.kept) == 3 and not guarded.unsafe and guarded.not_checked == 1
+    assert not guarded.unsafe and len(guard.seen) == 3  # every text was still put to the guard
+    assert guarded.failures == {"classifier failed": 2} and guarded.not_checked == 2
 
 
 def test_a_card_is_checked_as_a_card_with_its_title_above_its_text() -> None:
@@ -439,3 +440,15 @@ def test_a_questions_load_leaves_out_the_sets_the_filter_finds_unsafe(
     assert loaded == [["s2:en"]]
     output = result.output
     assert "left out 1 of 2 questions items" in output and "Loaded 1 questions texts" in output
+
+
+def test_a_questions_load_stops_if_the_filter_could_not_check_a_text(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """#348: a failure is a fault of the setup, so the load stops after the whole pass, names
+    the count and the reason, and loads nothing, rather than load or drop unchecked text."""
+    result, loaded = _load_questions(monkeypatch, _Guard(fails="river"))
+    assert result.exit_code == 1
+    output = result.output
+    assert "could not check 1 of 3 questions texts (classifier failed: 1)" in output
+    assert "Nothing was loaded" in output and loaded == []

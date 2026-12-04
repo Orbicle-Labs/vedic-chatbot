@@ -471,6 +471,10 @@ named A.
   - The E3 test has a second measure: the cards again on top of `dense_question` at 2.0, with the same grid and tie-break, written before the run. D runs it on #284.
   - B2.8, the freeze, parks on #168: the filter's threshold, then the load, then the switch.
   - Written in `docs/experiments/E02-sets.md`.
+- **4 Dec: landing #347 merged** as dc89eae, notice #348, the label `shared`. A hand-off for D: E3 on top of the sets. It carried E2, the guarded load, and A's #341 row.
+  - D agreed on #284 that the load should refuse while the guard is not ready.
+  - On #348, D advised stopping the load when any text could not be checked. B changed it so (see "Decided without the lead").
+  - D measured the full load at about 4 hours on its CPU, 0.1 s a text.
 - **Docker Desktop is not running on this laptop** (4 Dec, `uv run poe doctor`). Postgres and Qdrant are unreachable, so the data tests here and B's keyword rebuild after D-72 wait. Starting it is a step for a person, and B said so on #283.
 
 #### Needs the lead
@@ -491,5 +495,8 @@ named A.
 - E2's format (4 Dec). B2.1 asked to try the symmetric format (`sym-v1`) against the query format. Only `query-v1` was measured, and it is kept. In `query-v1` the questions arm reuses the vector that the passage arm already makes of the visitor's question. `sym-v1` would add a second embedding call to every answer, and `query-v1` already clears the rule. It can be tried on the full library if the arm falls short there.
 - The questions and cards load and the injection filter (4 Dec). The load refuses while D's guard is not ready, because ARCHITECTURE 13 filters AI-written sets and cards before they are indexed.
   - Once the guard is ready, a set or card with one unsafe text is left out whole, in both languages.
-  - A text the classifier could not check passes and is counted, as `vedic.guard.content.withholds` does by default. A stricter rule is the lead's to choose.
+  - A text the classifier could not check **stops the load**, after the whole pass, with the count and the reasons. Nothing is loaded, and the collection in service stays as it was.
+    - At first it passed and was counted, as `withholds` does by default, and A asked whether a batch job should do that (#347).
+    - D, the guard's owner, advised stopping on #348: on the sets, a failure is a fault of the setup, not of one text. Passing would load text nobody checked, and withholding would drop sets without a sign. D found 0 failures in 3,000 sampled questions.
+    - CLAUDE.md says batch jobs fail loudly, so B took that rule. The service keeps "pass" for incoming questions. The lead can overrule on #348.
 - The passage title names the work by its `work_id`, the Excel file name, not by `works.display_title`. The display title changes when the society's list of names arrives, and a changed title changes the text sent, so every passage would be paid for again. A better name later is a new format ID and one paid run, chosen on purpose.
