@@ -1,0 +1,16 @@
+{
+  "cache_read_tokens": 0,
+  "cache_write_tokens": 963,
+  "input_tokens": 205,
+  "output_tokens": 52,
+  "request_id": "req_011Chg2rMJ69vmgfxS3ba3Gy",
+  "segments": [
+    {
+      "citations": [],
+      "text": "{\"picks\": [{\"n\": 1, \"label\": \"answers\"}, {\"n\": 2, \"label\": \"related\"}], \"can_answer\": true, \"missing\": null}"
+    }
+  ],
+  "stop_reason": "end_turn",
+  "text": "{\"picks\": [{\"n\": 1, \"label\": \"answers\"}, {\"n\": 2, \"label\": \"related\"}], \"can_answer\": true, \"missing\": null}",
+  "thinking_tokens": 0
+}

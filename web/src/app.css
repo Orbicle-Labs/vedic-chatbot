@@ -1,3 +1,17 @@
+/* Noto Sans Devanagari, v2.007 of notofonts/devanagari, under the SIL Open Font License 1.1
+   (public/fonts/NotoSansDevanagari-OFL.txt). It is served with the page, so that the Vedic signs
+   draw on a device whose own fonts lack them (#237, D-72). It is used only for Devanagari, the
+   Vedic Extensions and Devanagari Extended; every other letter keeps the device's own font. It
+   is a file the page serves, not a package. */
+@font-face {
+  font-family: 'Vedic Devanagari';
+  src: url('./fonts/NotoSansDevanagari-wght.ttf') format('truetype');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0900-097F, U+1CD0-1CFF, U+A8E0-A8FF, U+200C-200D, U+25CC;
+}
+
 :root {
   --bg: #fbfaf7;
   --surface: #ffffff;
@@ -9,7 +23,7 @@
   --ok: #2f6b3a;
   --warn: #8a5a00;
   --error: #9b2c2c;
-  font-family: system-ui, 'Noto Sans', 'Noto Sans Devanagari', sans-serif;
+  font-family: 'Vedic Devanagari', system-ui, 'Noto Sans', 'Noto Sans Devanagari', sans-serif;
   line-height: 1.6;
   color: var(--text);
   background: var(--bg);

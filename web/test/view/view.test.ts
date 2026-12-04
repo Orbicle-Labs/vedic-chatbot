@@ -315,6 +315,30 @@ test('the twenty gate streams draw as the page shows them: the answer in its lan
   }
 });
 
+test('the gate’s named-mantra stream draws its mantra line first, tagged sa, above a partial answer', () => {
+  // M1, #137: g24, recorded with the real models (D's 36dbfdf). The line's text is the invented
+  // mantra's stored text, shown as it came.
+  const gate = JSON.parse(readFileSync(new URL('../fixtures/gate_streams.json', import.meta.url), 'utf-8')) as {
+    named_streams: { qid: string; kept: { decision: string }; events: { event: string; data: unknown }[] }[];
+  };
+  assert.ok(gate.named_streams.length >= 1);
+  for (const stream of gate.named_streams) {
+    const events = stream.events
+      .map((line) => toStreamEvent(line.event, JSON.stringify(line.data)))
+      .filter((event): event is StreamEvent => event !== null);
+    const view = foldEvents(events);
+    assert.ok(view.mantras.length > 0, stream.qid);
+    const html = card(view);
+    assert.match(html, /^<div class="answer"[^>]*><section class="mantra-line" aria-label="The mantra"><figure><figcaption>/, stream.qid);
+    for (const mantra of view.mantras) {
+      assert.ok(html.includes(`<figcaption>${mantra.display}</figcaption><p lang="sa">${mantra.text}</p>`), stream.qid);
+    }
+    assert.ok(html.indexOf('class="mantra-line"') < html.indexOf('class="sentence"'), stream.qid);
+    if (stream.kept.decision === 'partial') assert.match(html, /class="fixed partial"/, stream.qid);
+    assert.match(html, /<h2>References<\/h2>/, `${stream.qid}: the cited commentary is listed too`);
+  }
+});
+
 test('the gate’s deep streams draw one heading per shown part, each above its sentences, with no detailed button', () => {
   const gate = JSON.parse(readFileSync(new URL('../fixtures/gate_streams.json', import.meta.url), 'utf-8')) as {
     deep_streams: {

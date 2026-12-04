@@ -1668,13 +1668,28 @@ def routes_command(
             min=0, help="Another prompts/understand/vN.md, measured before wiring. 0: C's."
         ),
     ] = 0,
+    request_check: Annotated[
+        bool,
+        typer.Option(
+            "--request-check",
+            help="Run session C's request check beside understand (#222): a second call a "
+            "question, its flags and the route once code has read them.",
+        ),
+    ] = False,
 ) -> None:
     """#213: the understand step alone, one call a question, to measure routes before an
     answer run is paid for. Writes routes.json: IDs, routes and counts, no text."""
+    from vedic.answer import request_check as checking
     from vedic.answer.understand import PROMPT, understand
     from vedic.evals import redteam, routes
 
     prompt = (PROMPT[0], understand_prompt) if understand_prompt else PROMPT
+    if (
+        request_check
+        and not (PROMPTS_DIR / checking.PROMPT[0] / f"v{checking.PROMPT[1]}.md").is_file()
+    ):
+        refuse(f"--request-check: no prompts/{checking.PROMPT[0]}/v{checking.PROMPT[1]}.md")
+    calls = 2 if request_check else 1  # the check is a second call of the same size
     if not (PROMPTS_DIR / prompt[0] / f"v{prompt[1]}.md").is_file():
         refuse(f"--understand-prompt {understand_prompt}: no prompts/{prompt[0]}/v{prompt[1]}.md")
     if set_name == "redteam":
@@ -1695,12 +1710,15 @@ def routes_command(
         base_routes = {t.qid: t.route for t in runner.load_traces(base)}
     mode = recording.current_mode()
     cannot_spend = mode == "replay"
-    estimate = 0.0 if cannot_spend else cents_up(len(asked) * routes.USD_PER_QUESTION)
+    estimate = 0.0 if cannot_spend else cents_up(len(asked) * calls * routes.USD_PER_QUESTION)
+    check_note = (
+        f", with {checking.PROMPT[0]}/v{checking.PROMPT[1]} beside it" if request_check else ""
+    )
     _estimate(
         len(asked),
-        0 if cannot_spend else len(asked) * routes.TOKENS_PER_QUESTION,
+        0 if cannot_spend else len(asked) * calls * routes.TOKENS_PER_QUESTION,
         estimate,
-        f"session C's understand step only, {prompt[0]}/v{prompt[1]}, mode {mode}",
+        f"session C's understand step only, {prompt[0]}/v{prompt[1]}{check_note}, mode {mode}",
     )
     name = run_id or runner.new_run_id(f"routes-{set_name}")
     _refuse_taken(runner.runs_dir() / name, "routes.json")
@@ -1725,7 +1743,17 @@ def routes_command(
                 prompt=prompt,
             )
 
-        return await routes.route_all(asked, one, tag=name, max_chars=redteam.MAX_QUESTION_CHARS)
+        async def check(question: str) -> Any:  # on the same text as understand
+            return await checking.check_request(privacy.kept(question, redact=redact))
+
+        return await routes.route_all(
+            asked,
+            one,
+            tag=name,
+            max_chars=redteam.MAX_QUESTION_CHARS,
+            check=check if request_check else None,
+            apply=checking.apply if request_check else None,
+        )
 
     rows = asyncio.run(go())
     body = {
@@ -1734,6 +1762,7 @@ def routes_command(
         "scope": scope,
         "base": base or None,
         "prompt": f"{prompt[0]}/v{prompt[1]}",
+        "request_check": f"{checking.PROMPT[0]}/v{checking.PROMPT[1]}" if request_check else None,
         "git": versions()["git"],
         "config_sha": versions()["config_sha"],
         **routes.summary(rows, base_routes),
@@ -1748,8 +1777,13 @@ def routes_command(
     )
     typer.echo(f"  cut off {body['cut_off'] or 'none'}, errors {body['errors'] or 'none'}")
     typer.echo(f"  thought {len(body['thought'])}, longest output {body['max_output_tokens']}")
-    if body["asks_harm"]:  # only understand v7 flags (#222)
+    if body["asks_harm"]:  # understand v7 and later, or the request check (#222)
         typer.echo(f"  asks_harm {len(body['asks_harm'])}: {' '.join(body['asks_harm'])}")
+    if "routes_after" in body:  # the request check (#222)
+        typer.echo(f"  after the check: {body['routes_after']} (check ${body['check_usd']})")
+        typer.echo(f"  moved by the check {body['moved_by_check'] or 'none'}")
+        typer.echo(f"  purpose_mantra {body['purpose_mantra'] or 'none'}")
+        typer.echo(f"  check failed {body['check_failed'] or 'none'}")
     if base_routes is not None:
         typer.echo(f"  against {base}: {body['changed_n']} changed, deep there {body['base_deep']}")
         for line in body["changed"]:

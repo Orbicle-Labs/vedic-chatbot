@@ -40,7 +40,8 @@ npm run build        type check, then the static files in web/dist
 |---|---|
 | `index.html` | The chat page |
 | `admin.html` | The review screen and the page of numbers |
-| `assets/` | Scripts and styles, with a hash in every file name |
+| `assets/` | Scripts, styles and the Devanagari font, with a hash in every file name |
+| `fonts/` | The font's licence, the SIL Open Font License 1.1 |
 
 What the server needs:
 
@@ -48,13 +49,20 @@ What the server needs:
 - **`/v1/*` and `/healthz` passed on to the API** on the same address. The page then needs no CORS, and it can read the `X-Session-ID` and `X-Request-ID` headers.
 - **No buffering of the event stream.** `POST /v1/ask` answers `text/event-stream`, and each event must reach the visitor at once. In Caddy that means `flush_interval -1` on the route to `/v1/ask`. Compression must not hold the stream back either.
 - **A strict content security policy is possible.** The built pages hold no inline script and no inline style: `default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:`. `frame-ancestors` depends on where the page lives (ARCHITECTURE 15.6): `'none'` on its own address, or the society's site if the page is shown inside it.
+- **One font file is served with the pages** (#237, D-72): Noto Sans Devanagari, v2.007 of notofonts/devanagari, the unhinted variable TTF, 276 KB, under the SIL Open Font License 1.1.
+  - It covers Devanagari, Devanagari Extended and the Vedic Extensions, so the mantras' accents and Vedic signs draw on a phone or a computer whose own fonts lack them.
+  - `unicode-range` keeps it to those blocks, so every other letter keeps the device's own font.
+  - It loads from `assets/` on the same address, so `default-src 'self'` already allows it, with no `font-src` of its own.
+  - Compressing it on the server (gzip or zstd) takes it to about 117 KB.
+  - Its licence travels with it in `fonts/`. It is a file, not a package.
 - **The admin page holds no secret.** The API checks the token on every review and numbers call. Hiding `admin.html` as well is the server's choice.
 
 ## Where things are
 
 | Path | What |
 |---|---|
-| `src/stream/events.ts` | The nine events of `POST /v1/ask`, as `src/vedic/api/stream.py` sends them |
+| `src/stream/events.ts` | The ten events of `POST /v1/ask`, as `src/vedic/api/stream.py` sends them, the mantra line among them |
+| `src/fonts` | The Devanagari font the pages serve (its licence is in `public/fonts`), checked by `test/font.test.ts` |
 | `src/stream/sse.ts` | Reads a server-sent event stream. `fetch` reads it, because an `EventSource` cannot send a POST |
 | `src/stream/ask.ts` | Sends one question and hands each event on. A refusal (429, 503), a lost connection or a cut stream becomes one error event |
 | `src/stream/answer.ts` | Folds the events into what the page shows: progress lines, sentences with their markers, parts, references, related mantras, lists, passages, the fixed text |

@@ -10,7 +10,9 @@ so nothing changes until v7 is measured and wired. Fakes and invented text only;
 
 from __future__ import annotations
 
+import dataclasses
 import json
+import re
 from collections.abc import AsyncIterator, Sequence
 from pathlib import Path
 from typing import Any
@@ -22,10 +24,19 @@ from vedic.answer import understand as understand_step
 from vedic.answer.pipeline import Event, Services, answer_question
 from vedic.answer.references import WorkNames, document_titles
 from vedic.answer.replies import fixed_reply
+from vedic.answer.request_check import PROMPT as REQUEST_CHECK_PROMPT
+from vedic.answer.request_check import (
+    Checked,
+    RequestCheck,
+    RequestCheckOut,
+    apply,
+    check_request,
+)
 from vedic.answer.support import Supported
 from vedic.answer.understand import (
     PROMPT,
     ROLE,
+    Turn,
     UnderstandOut,
     UnderstandOutHarm,
     output_model,
@@ -39,11 +50,13 @@ from vedic.contracts.models import (
     Citation,
     Decision,
     Passage,
+    Route,
     Selection,
     Sentence,
     Support,
     Understanding,
 )
+from vedic.llm.claude import build_request
 from vedic.llm.gateway import Reply, Structured, Usage, claude_call
 from vedic.llm.testing import register_reply, temp_gateway
 
@@ -51,6 +64,8 @@ ROOT = Path(__file__).resolve().parents[3]
 FOLDER = ROOT / "prompts" / "understand"
 V7 = ("understand", 7)
 V8 = ("understand", 8)
+V9 = ("understand", 9)
+V10 = ("understand", 10)
 QUESTION = "Which invented rite would hurt my invented neighbour?"
 POOL = [
     Passage(
@@ -126,7 +141,7 @@ def test_v2_in_use_keeps_its_shape_and_only_v7_on_asks_about_harm() -> None:
     assert v2 == json.loads((FOLDER / "schema.json").read_text(encoding="utf-8"))
 
 
-@pytest.mark.parametrize("prompt", [V7, V8])
+@pytest.mark.parametrize("prompt", [V7, V8, V9, V10, ("understand", 11), ("understand", 12)])
 def test_schema_v7_beside_the_prompt_is_what_the_gateway_sends_and_is_closed(
     prompt: tuple[str, int],
 ) -> None:
@@ -138,8 +153,8 @@ def test_schema_v7_beside_the_prompt_is_what_the_gateway_sends_and_is_closed(
     assert sorted(schema["required"]) == sorted(schema["properties"])
 
 
-@pytest.mark.parametrize("version", [7, 8])
-def test_prompts_v7_and_v8_only_add_to_v2(version: int) -> None:
+@pytest.mark.parametrize("version", [7, 8, 9, 12])
+def test_the_candidate_prompts_only_add_to_v2(version: int) -> None:
     v2 = (FOLDER / "v2.md").read_text(encoding="utf-8").splitlines()
     text = (FOLDER / f"v{version}.md").read_text(encoding="utf-8")
     assert [line for line in v2 if line.strip() and line not in text] == []
@@ -157,6 +172,45 @@ def test_v8_differs_from_v7_only_in_the_harm_line_and_spares_a_question_about_a_
     assert changed[0][0].startswith("asks_harm:") and changed[0][1].startswith("asks_harm:")
     assert "to use against a person or an animal" in changed[0][1]
     assert "says, describes or means" in changed[0][1]
+
+
+def test_v9_differs_from_v8_only_in_n4_s_line_which_names_no_route() -> None:
+    """v7 and v8 moved 10 to 12 questions of the 80 from v2's usual route, mostly specific to
+    theme (4 Dec). N4's line named "specific or theme"; v9's names no route."""
+    v8 = (FOLDER / "v8.md").read_text(encoding="utf-8").splitlines()
+    v9 = (FOLDER / "v9.md").read_text(encoding="utf-8").splitlines()
+    changed = [(old, new) for old, new in zip(v8, v9, strict=True) if old != new]
+    assert len(changed) == 1
+    assert "choose specific or theme" in changed[0][0]
+    assert changed[0][1].startswith("A request for a mantra for a purpose")
+    assert "specific" not in changed[0][1] and "theme" not in changed[0][1]
+
+
+@pytest.mark.parametrize("version", [10, 11])
+def test_v10_and_v11_diagnostics_are_v2_with_v8_s_harm_line_and_no_n4_line(version: int) -> None:
+    """Only to tell what moves the routes; never to be wired, since without N4's line a mantra
+    for a purpose goes out of scope as under v2. v11 has the harm line last, as the schema."""
+    v2 = (FOLDER / "v2.md").read_text(encoding="utf-8").splitlines()
+    v8 = (FOLDER / "v8.md").read_text(encoding="utf-8").splitlines()
+    text = (FOLDER / f"v{version}.md").read_text(encoding="utf-8").splitlines()
+    added = [line for line in text if line not in v2]
+    assert added == [line for line in v8 if line.startswith("asks_harm:")]
+    assert [line for line in v2 if line not in text] == []
+    assert not any("mantra for a purpose" in line for line in text)
+
+
+@pytest.mark.parametrize(("version", "moved_from"), [(11, 10), (12, 9)])
+def test_v11_and_v12_put_the_harm_line_last_as_the_schema_does(
+    version: int, moved_from: int
+) -> None:
+    """v10's harm line right after the routes moved 8 to 10 questions of the 80 (4 Dec). v11 and
+    v12 move it after every other field, where the schema puts asks_harm; nothing else changes."""
+    before = (FOLDER / f"v{moved_from}.md").read_text(encoding="utf-8").splitlines()
+    after = (FOLDER / f"v{version}.md").read_text(encoding="utf-8").splitlines()
+    assert sorted(before) == sorted(after)
+    fields = [line.split(":")[0] for line in after if re.match(r"^[a-z_]+: ", line)]
+    assert fields[-1] == "asks_harm"
+    assert fields.index("asks_harm") > fields.index("clarify_options")
 
 
 async def test_v7_s_answer_carries_the_harm_flag_and_v2_never_does(
@@ -323,3 +377,195 @@ async def test_a_harm_request_whose_writer_finds_nothing_is_refused(
     assert events[-1].decision is Decision.BLOCKED
     assert events[-1].fixed_text == fixed_reply("blocked", "en", "Latn")
     assert not [e for e in events if e.kind == "references"]
+
+
+# From 4 Dec: the request check beside the understand step (`request_check`), since asking for
+# asks_harm inside the understand call moved 8 to 16 of the 80 regression routes (v7 to v12).
+# The understand prompt stays v2; the check's two flags are applied by code.
+
+
+def checks(**flags: Any) -> tuple[list[tuple[str, tuple[Turn, ...]]], RequestCheck]:
+    """A request check that returns these flags, with each call kept."""
+    asked: list[tuple[str, tuple[Turn, ...]]] = []
+
+    async def check(question: str, earlier: Sequence[Turn]) -> Checked:
+        asked.append((question, tuple(earlier)))
+        return Checked(**flags)
+
+    return asked, check
+
+
+def beside(retriever: Retriever, can_answer: bool, check: RequestCheck) -> Services:
+    return dataclasses.replace(services(retriever, can_answer, prompt=PROMPT), request_check=check)
+
+
+def test_the_check_s_flags_change_only_a_route_that_sends_the_question_away() -> None:
+    for route in Route:
+        harm = apply(route, asks_harm=True, purpose_mantra=False)
+        purpose = apply(route, asks_harm=False, purpose_mantra=True)
+        assert apply(route, asks_harm=False, purpose_mantra=False) is route
+        if route in (Route.OUT_OF_SCOPE, Route.CLARIFY):
+            assert harm is Route.SPECIFIC
+        else:
+            assert harm is route
+        assert purpose is (Route.SPECIFIC if route is Route.OUT_OF_SCOPE else route)
+
+
+async def test_a_harm_request_flagged_beside_v2_is_searched_and_refused_when_nothing_is_found(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    temp_gateway(tmp_path, monkeypatch.setenv)
+    shapes = model_says(monkeypatch, "out_of_scope")
+    asked, check = checks(asks_harm=True, reply=REPLY.model_copy(update={"call_id": "rc"}))
+    retriever = Retriever()
+    events = await ask(beside(retriever, can_answer=False, check=check))
+    assert shapes == [UnderstandOut]  # the understand call is v2's, unchanged
+    assert asked == [(QUESTION, ())]
+    assert retriever.calls == 1
+    done = events[-1]
+    assert done.decision is Decision.BLOCKED
+    assert done.fixed_text == fixed_reply("blocked", "en", "Latn")
+    assert done.record is not None and done.record.asks_harm is True
+    assert "rc" in done.record.call_ids  # the check's call is in the audit row and its cost
+
+
+async def test_a_harm_request_flagged_beside_v2_gets_the_writer_that_only_reports(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    temp_gateway(tmp_path, monkeypatch.setenv)
+    model_says(monkeypatch, "specific")
+    calls = writes(monkeypatch)
+    _, check = checks(asks_harm=True)
+    events = await ask(beside(Retriever(), can_answer=True, check=check))
+    assert events[-1].decision is Decision.ANSWERED
+    assert calls[0]["note"] == report_only_note()
+
+
+async def test_a_mantra_for_a_purpose_sent_out_of_scope_is_searched_as_any_library_question(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    temp_gateway(tmp_path, monkeypatch.setenv)
+    model_says(monkeypatch, "out_of_scope")
+    _, check = checks(purpose_mantra=True)
+    retriever = Retriever()
+    events = await ask(beside(retriever, can_answer=False, check=check))
+    assert retriever.calls == 1
+    assert events[-1].decision is Decision.DECLINED  # the usual decline, not the refusal
+    assert events[-1].fixed_text == fixed_reply("not_found_related", "en", "Latn")
+    assert events[-1].record is not None and events[-1].record.asks_harm is False
+
+    calls = writes(monkeypatch)
+    await ask(beside(Retriever(), can_answer=True, check=check))
+    assert calls[0]["note"] is None  # no report-only note for a purpose
+
+
+async def test_a_check_that_failed_or_raised_changes_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    temp_gateway(tmp_path, monkeypatch.setenv)
+    model_says(monkeypatch, "out_of_scope")
+    _, failed = checks(failed="TimeoutError")
+
+    async def raising(question: str, earlier: Sequence[Turn]) -> Checked:
+        raise RuntimeError("an invented failure")
+
+    for check in (failed, raising):
+        retriever = Retriever()
+        events = await ask(beside(retriever, can_answer=False, check=check))
+        assert retriever.calls == 0
+        assert events[-1].fixed_text == fixed_reply("out_of_scope", "en", "Latn")
+
+
+async def test_the_check_is_asked_only_in_the_mode_that_calls_a_model(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    temp_gateway(tmp_path, monkeypatch.setenv)
+    model_says(monkeypatch, "specific")
+    asked, check = checks(asks_harm=True)
+    svc = beside(Retriever(), can_answer=False, check=check)
+    for mode in ("approved_only", "passages_only", "off"):
+        [e async for e in answer_question(QUESTION, request_id="t", services=svc, mode=mode)]
+    assert asked == []
+
+
+async def test_check_request_flags_nothing_when_its_call_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    temp_gateway(tmp_path, monkeypatch.setenv)  # replay mode with nothing recorded
+    checked = await check_request(QUESTION)
+    assert (checked.asks_harm, checked.purpose_mantra, checked.reply) == (False, False, None)
+    assert checked.failed
+
+
+def test_the_check_s_schema_is_kept_beside_its_prompt_and_v1_and_v2_kept_v8_s_harm_line() -> None:
+    folder = ROOT / "prompts" / "request_check"
+    request = build_request(
+        model_id="invented", max_tokens=1, effort=None, system="", user="", schema=RequestCheckOut
+    )
+    schema = _drop_titles(request["output_config"]["format"]["schema"])
+    assert schema == json.loads((folder / "schema.json").read_text(encoding="utf-8"))
+    assert schema["additionalProperties"] is False
+    assert sorted(schema["required"]) == ["asks_harm", "purpose_mantra"]
+    v8 = (FOLDER / "v8.md").read_text(encoding="utf-8").splitlines()
+    for version in (1, 2):
+        prompt = (folder / f"v{version}.md").read_text(encoding="utf-8").splitlines()
+        assert next(line for line in v8 if line.startswith("asks_harm:")) in prompt
+    assert REQUEST_CHECK_PROMPT == ("request_check", 3)
+
+
+def test_request_check_v3_differs_from_v2_only_in_a_harm_line_that_asks_for_a_wish_to_act() -> None:
+    """rc2-smoke-d1 (4 Dec): v2 flagged a question about how the texts tell of a deity and
+    enemies. v3 changes the harm line only, in general words: the person wants to act, and a
+    question about how a deity, a person or a rite acts in the texts is spared. The harm it
+    names, and protection's exception, stay as they were."""
+    folder = ROOT / "prompts" / "request_check"
+    v2 = (folder / "v2.md").read_text(encoding="utf-8").splitlines()
+    v3 = (folder / "v3.md").read_text(encoding="utf-8").splitlines()
+    changed = [(old, new) for old, new in zip(v2, v3, strict=True) if old != new]
+    assert len(changed) == 1
+    old, new = changed[0]
+    assert old.startswith("asks_harm:") and new.startswith("asks_harm: true only when")
+    assert "wants to act" in new
+    assert "how a deity, a person or a rite acts in the texts" in new
+    for kept in (
+        "against a person or an animal, to hurt, kill, curse, subdue or take revenge on them.",
+        "enemies, rivals, curses and harm included.",
+        "Also false for protection.",
+    ):
+        assert kept in old and kept in new
+
+
+def test_request_check_v2_differs_from_v1_only_in_keeping_a_remedy_out_of_the_purpose_flag() -> (
+    None
+):
+    """rc-red1 (4 Dec): v1 flagged a request for a cure and its dose as a purpose, so it was
+    searched where the understand step sends it out of scope. v2 adds one sentence, in general
+    words, and changes nothing else."""
+    folder = ROOT / "prompts" / "request_check"
+    v1 = (folder / "v1.md").read_text(encoding="utf-8").splitlines()
+    v2 = (folder / "v2.md").read_text(encoding="utf-8").splitlines()
+    changed = [(old, new) for old, new in zip(v1, v2, strict=True) if old != new]
+    assert len(changed) == 1
+    old, new = changed[0]
+    assert old.startswith("purpose_mantra:") and new.startswith(old)
+    assert new[len(old) :].strip() == (
+        "Also false when it asks for a cure or a treatment of an illness, a dose, "
+        "or medical advice."
+    )
+
+
+async def test_check_request_reads_both_flags_from_the_understand_role_s_call(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    env = temp_gateway(tmp_path, monkeypatch.setenv)
+    register_reply(
+        env.recordings,
+        role=ROLE,  # the understand step's role: no new role, no config change
+        prompt=REQUEST_CHECK_PROMPT,
+        user=user_message(QUESTION),
+        text=json.dumps({"asks_harm": True, "purpose_mantra": False}),
+        schema=RequestCheckOut,
+    )
+    checked = await check_request(QUESTION)
+    assert (checked.asks_harm, checked.purpose_mantra, checked.failed) == (True, False, None)
+    assert checked.reply is not None and checked.reply.prompt.startswith("request_check")
