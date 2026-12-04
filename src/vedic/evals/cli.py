@@ -1359,7 +1359,7 @@ def exact_build(max_usd: MaxUsd = None) -> None:
     _estimate(0, 0, 0.0, "reads the mantra table and writes three files, no model call", "items")
     approve(0.0, max_usd, cannot_spend=True)
     facts = exact.read_facts()
-    written = exact.build(facts)
+    written = exact.build(facts, fixes=exact.read_fixes(facts))  # D-70, as A's lists read them
     typer.echo(f"From {len(facts)} mantras:")
     typer.echo(f"  reference {written['reference']:>5}  {exact.REFERENCES_FILE}")
     typer.echo(f"  pasted    {written['pasted']:>5}  {exact.local_dir() / exact.PASTED_FILE}")
@@ -1396,14 +1396,17 @@ def _exact(items: Sequence[exact.ExactItem], scope: str) -> tuple[dict[str, Any]
     from vedic.search.build import exact_index  # session B's index of session A's table
 
     index = exact_index("full" if scope == "full" else "mini")
-    left_out = exact.shifted_ids(exact.read_facts())  # D-59 and D-66, session A's rule
+    # D-59 and D-66 by session A's rule, less the mantras D-70 gives a confirmed field (#283)
+    facts = exact.read_facts()
+    _, left_out = exact.listed_facts(facts, exact.read_fixes(facts))
     results = exact.run_items(items, index, reader=_list_reader(scope), left_out=left_out)
     kinds = exact.report(results)
     body: dict[str, Any] = {
         "set": exact.SET_NAME,
         "scope": scope,
         "git": versions()["git"],
-        "left_out": len(left_out),  # the mantras no list may hold: 776 since D-66 (#224)
+        # the mantras no list may hold: 776 after D-66 (#224), fewer since D-70 (#283)
+        "left_out": len(left_out),
         "kinds": kinds,
         "results": [r.model_dump() for r in results],
     }

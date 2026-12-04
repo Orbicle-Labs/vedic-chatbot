@@ -179,6 +179,30 @@ def test_lists_leave_out_the_mantras_session_a_finds_shifted() -> None:
     assert "atharva/14/1/1" not in {m for i in items if i.kind != "word" for m in i.expected}
 
 
+def test_a_left_out_mantra_counts_under_the_fields_a_second_source_confirms() -> None:
+    # D-70 on 4 Dec (#283), as session A's lists read it: a left-out mantra's confirmed field
+    # holds the corrected value; one with no confirmed field stays out of every name list.
+    from vedic.library.corrections import Correction
+
+    rows = [
+        *facts(),
+        MantraFacts(mantra_id="atharva/14/1/1", deity="मयर", seer="घङच", metre="तथद"),
+        MantraFacts(mantra_id="atharva/14/1/2", deity="मयर", seer="घङच", metre="तथद"),
+    ]
+    fix = Correction("atharva/14/1/1", "deity", "कलप", "Rishi", "invented-record")
+    listed, left_out = exact.listed_facts(rows, [fix])
+    assert left_out == {"atharva/14/1/2"}
+    fixed = next(f for f in listed if f.mantra_id == "atharva/14/1/1")
+    assert (fixed.deity, fixed.seer, fixed.metre) == ("कलप", None, None)
+    items = exact.list_items(rows, [fix])
+    deity = {i.name: i.expected for i in items if i.kind == "deity"}
+    assert "atharva/14/1/1" in deity["कलप"]
+    named = {m for i in items if i.kind != "word" for m in i.expected}
+    assert "atharva/14/1/2" not in named
+    # Without a fix both stay out, as before D-70.
+    assert exact.listed_facts(rows)[1] == {"atharva/14/1/1", "atharva/14/1/2"}
+
+
 def test_every_list_is_asked_in_hindi_english_and_roman_hindi() -> None:
     items = exact.list_items(facts())
     asked = {(i.kind, i.language) for i in items}
@@ -298,6 +322,7 @@ def built(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[MantraFacts]:
     monkeypatch.setattr(exact, "local_dir", lambda: tmp_path / "exact-v0")
     monkeypatch.setattr(runner, "runs_dir", lambda: tmp_path / "reports" / "runs")
     monkeypatch.setattr(exact, "read_facts", lambda engine=None: rows)
+    monkeypatch.setattr(exact, "read_fixes", lambda facts, engine=None: [])
     import vedic.search.build as search_build
 
     monkeypatch.setattr(search_build, "exact_index", lambda scope: index_of(rows))

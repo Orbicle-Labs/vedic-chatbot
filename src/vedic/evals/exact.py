@@ -15,8 +15,10 @@ Each item is a question and the mantras code must reach. Six kinds:
                so a final visarga or an anusvara before a consonant is no other form). For a
                metre (D-58), a main metre expects its whole family, every stored name that
                holds it, and a variant expects itself only. The Atharvaveda kandas 14 to 19 are
-               left out (D-59): their name cells are shifted in the export (#62), and a list
-               that holds one of their mantras is wrong.
+               left out (D-59, D-66): their name cells are shifted in the export (#62). Since
+               D-70 (#283) such a mantra counts under each field a second source confirms,
+               with the corrected value, as session A's lists read it; a list that holds one
+               with no confirmed field is wrong.
     word       where a word occurs. Expected: every mantra whose pada text holds that exact form.
 
 A list item goes through session C's list route (`ListReader`), so the question's wording is
@@ -57,6 +59,7 @@ from pydantic import BaseModel, ConfigDict
 
 from vedic.core.config import REPO_ROOT, get_settings
 from vedic.core.ids import VEDAS, parse_mantra_id
+from vedic.library.corrections import Correction
 from vedic.library.lists import (
     exact_form,
     metre_fold,
@@ -360,6 +363,40 @@ def shifted_ids(facts: Sequence[MantraFacts]) -> set[str]:
     return set(shifted_mantras(cells))
 
 
+def listed_facts(
+    facts: Sequence[MantraFacts], fixes: Iterable[Correction] = ()
+) -> tuple[list[MantraFacts], frozenset[str]]:
+    """The mantras as session A's lists read their names (`lib_read.list_index`, D-70 on 4 Dec,
+    #283): a left-out mantra (D-59, D-66) keeps only the fields a second source confirms, with
+    the corrected value, and one with no such field stays out. Returns those facts and the
+    mantras still left out, which no list may hold."""
+    shifted = shifted_ids(facts)
+    fixed: dict[str, dict[str, str]] = defaultdict(dict)
+    for found in fixes:
+        if found.mantra_id in shifted:
+            fixed[found.mantra_id][found.field] = found.value
+    listed = [
+        fact
+        if fact.mantra_id not in shifted
+        else fact.model_copy(
+            update={field: fixed[fact.mantra_id].get(field) for field in ("deity", "seer", "metre")}
+        )
+        for fact in facts
+        if fact.mantra_id not in shifted or fact.mantra_id in fixed
+    ]
+    return listed, frozenset(shifted - fixed.keys())
+
+
+def read_fixes(facts: Sequence[MantraFacts], engine: Any = None) -> list[Correction]:
+    """Session A's confirmed fields of the left-out mantras (D-70), computed from the stored rows
+    as A's lists compute them. Read only."""
+    from vedic.core.database import get_engine
+    from vedic.db.lib_read import detail_corrections
+
+    shifted = shifted_ids(facts)
+    return detail_corrections(engine or get_engine(), [f for f in facts if f.mantra_id in shifted])
+
+
 def iast_name(name: str) -> str:
     """A stored Devanagari word in IAST with its marks, such as "agnīm"."""
     from indic_transliteration import sanscript  # type: ignore[import-untyped]  # no types
@@ -455,20 +492,21 @@ def _ids(index: Mapping[str, Sequence[str]], names: Iterable[str]) -> tuple[str,
     return tuple(sorted(found, key=mantra_order))
 
 
-def list_items(facts: Sequence[MantraFacts]) -> list[ExactItem]:
+def list_items(facts: Sequence[MantraFacts], fixes: Iterable[Correction] = ()) -> list[ExactItem]:
     """Lists by a stored name, each asked in Hindi, English and Roman Hindi. A deity or seer
     item is one stored form (#265), asked by its commonest spelling, and expects the mantras
     of every spelling of that form. A metre (D-58): a main metre's question expects its whole
-    family, and a variant's question expects that variant only."""
+    family, and a variant's question expects that variant only. A left-out mantra counts by
+    its confirmed fields only (`listed_facts`, D-70); a word list reads every pada (D-59)."""
     items: list[ExactItem] = []
-    shifted = shifted_ids(facts)
+    named, _ = listed_facts(facts, fixes)
 
     def add(kind: Kind, style: str, name: str, expected: tuple[str, ...]) -> None:
         for language, text in _questions(kind, name):
             items.append(_item(kind, style, language, text, expected, name))
 
     for kind in ("deity", "seer"):
-        index = name_index(facts, kind, shifted)
+        index = name_index(named, kind)
         forms = name_forms(index)
         size = {form: len(_ids(index, names)) for form, names in forms.items()}
         frequent = sorted(forms, key=lambda f: (-size[f], f))[: NAMES_PER_FIELD // 2]
@@ -476,7 +514,7 @@ def list_items(facts: Sequence[MantraFacts]) -> list[ExactItem]:
         for form in [*frequent, *others[: NAMES_PER_FIELD - len(frequent)]]:
             add(kind, "stored_name", forms[form][0], _ids(index, forms[form]))
 
-    index = name_index(facts, "metre", shifted)
+    index = name_index(named, "metre")
     keyed = metre_keys(index)
     families = metre_key_families(keyed)  # main key -> the keys that hold it
 
@@ -533,14 +571,18 @@ def read_facts(engine: Any = None) -> list[MantraFacts]:
     return [MantraFacts(**row._asdict()) for row in rows]
 
 
-def build(facts: Sequence[MantraFacts], folder: Path | None = None) -> dict[str, int]:
+def build(
+    facts: Sequence[MantraFacts],
+    folder: Path | None = None,
+    fixes: Iterable[Correction] = (),
+) -> dict[str, int]:
     """Write the three files. Returns the item count of each."""
     target = folder or local_dir()
     ids = sorted((f.mantra_id for f in facts), key=mantra_order)
     return {
         "reference": write_items(reference_items(ids), REFERENCES_FILE),
         "pasted": write_items(pasted_items(facts), target / PASTED_FILE),
-        "lists": write_items(list_items(facts), target / LISTS_FILE),
+        "lists": write_items(list_items(facts, fixes), target / LISTS_FILE),
     }
 
 
