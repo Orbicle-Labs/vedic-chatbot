@@ -1533,6 +1533,11 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
         - **The 16 without their first sentence:** 5 emptied (q2011, q2088, q4080 partly right; q3083, q4003 fully right). q2085 fully right to wrong. q4085 and q4087 fully right to partly right.
         - 11 of the 12 fully right answers the check touches stay fully right. So the twin step (#340) would keep sentences, not answers, by this reading. C uses A's field only if a later run shows a twin drop costing an answer.
         - **D's caution, kept:** only the 70 were marked again, so part of the change can be the judge's own variation, and the replay has no control arm. The margins (18, 31, 5) are far above what 70 re-marks could plausibly move.
+        - **D's control answers it (read by C at 20:37 IST from control.json, $0.60):** the same 59 touched answers, marked again unchanged.
+          - The judge alone moved 6 of 59: q2008 fully right to wrong, q4065 partly right to wrong, q4085 fully right to partly right, q3009 partly right to fully right, q3016 wrong to partly right, q3045 wrong to fully right.
+          - Of the 38 that were wrong: 36 stay wrong unchanged, but only 5 with the drops. So about 31 of the 33 that left wrong are the check's doing, and about 2 the judge's.
+          - q2008's fall is the judge's (wrong in the control too). q4080's is the check's (partly right in the control, wrong with the drop).
+          - The drift is about 2 either way on the wrong count, so it cannot move a point.
 - 4 Dec 20:21 IST, **C2.5's word-meaning path taken up again.** #105 is closed and the dictionary is version 1: `kb.word_meanings`, 12 profiles (Brain's HEADS-UP).
   - **Measured first** (local, no call; `baseline-20261204-mini` and the set's gold spans; IDs and counts only):
     - The baseline routed 40 questions to `word_meaning`.
