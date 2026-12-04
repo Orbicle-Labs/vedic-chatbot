@@ -1816,6 +1816,12 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - 11 tests with invented text, among them "Itself", "Aagman", a longer invented word, and "aage" before a named source. `poe mine C` 667 tests, `poe check` 2,803 tests and the repo guard.
     - **The judging is asked of D:** `replay-checks` on those three runs, judging only the touched answers.
     - If the line fails, the words come out.
+  - **Verdict, 5 Dec 00:05 IST: the line passes, so the words stay.** D ran `replay-checks` on 9a59468, judging only the named answers (`--only`, D's 83bb451), for about $0.01. Folders `../vedic-local/reports/d/replays/c42-gap2-*`, read by C from `replay.json`.
+    - The baseline: the check touches 60 of 360, da2e337's 59 plus q1037. q1037 drops sentence 4, goes from answered to partial, and from wrong to fully right.
+    - v2: q2010 (s3, answered to partial) and q3022 (s5, stays partial), both wrong to fully right.
+    - v6: q2010 (s3, stays answered), wrong to fully right.
+    - Point 1: 4 of 4 are no longer wrong (at least 2 needed). Point 2: none is declined wrongly or emptied. The same at both ends of each replay.
+    - Only the changed answers were judged again, so the judge's own drift is not measured apart here. In D's control of 4 Dec it kept 36 of 38 wrong answers wrong, so 4 of 4 is beyond that.
 - 4 Dec 23:45 IST, **C4.2: what is still wrong in the baseline after da2e337.** 22 answers are wrong in the replay at its with-first end. The judge's reasons were read locally; here are IDs only.
   - **13 are a misread or a claim beyond the passage,** which a code check cannot see: q1079, q2003, q2006, q2086, q3051, q3056, q3074, q4017, q4019, q4020, q4046, q4047, q4063. Four of them are on the deep path.
   - **9 give a view to the wrong source:**
