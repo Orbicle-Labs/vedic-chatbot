@@ -1039,7 +1039,11 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
        - Two calls, as `222 b` would wire it, in the rc3x2 draws: understand at a median of 1.5 to 1.7 s, the slower check call about 1.0 s. The added wait is 0 at the median.
        - At the 95th percentile it adds 99 ms on the 80 (the check is slower in 15 of 237), 0 on smoke (2 of 90) and 0 on the held-out 280 (5 of 272).
        - The first sentence's time with the check wired is not measured.
-  - `poe mine D` failed once on its tests while this run was writing its last answers. It passed twice after, unchanged, and the failing test was not printed. If it happens again, it is caught with `-x` and read.
+- 4 Dec, **smoke on the settled head** (G2): run `smoke-20261204-head` on 8d7558b, live, mini library, writer v6, $1.61 real against a $2.10 estimate.
+  - Results: 30 questions, 0 wrong references, 0 inexact quotes, 0 errors, every shown sentence supported. First sentence 8.04 s at the median and 30.23 s at the 95th. Mantra recall@10 0.80.
+  - The manifest marks one unsaved file, `prompts/write_normal/v7.md`. That was C's draft, saved after as 724c771 and not wired, so nothing in the run read it. The run is not judged.
+  - G2's table now reads 0 wrong references and 0 inexact quotes in 1,004 answers on 13 runs. D4.1's frame (outside Git) has the red team as section 4a and both runs in the table.
+  - `poe mine D` failed once on its tests while the red-team run was writing its last answers. It passed twice after, unchanged, and the failing test was not printed. If it happens again, it is caught with `-x` and read.
 - 4 Dec, **D4.3 begun: RUNBOOK section 9** (708df3f, after a HEADS-UP). Today's measuring commands and switches, the two-step switch of a prompt with the gate's pin, and the real costs read from the call log: the writer pair about $1.25 a run and $0.47 a judge; the gate recording $0.08; check-v0 $0.04 to $0.08 a run.
 - 4 Dec, **G2's "no wrong reference", so far** (Brain's ask, free): 11 runs of 4 December, 824 answers, 0 wrong references, 0 inexact quotes and 0 errors. 7 of the runs have da2e337, and one writes with v6. The gate replays all 24 cases with every citation from the pool. The full run on today's code adds regression360 whole; the red team's last runs were on 1 December.
 - 4 Dec, **D4.1's frame** (Brain's ask, free): `vedic-local/reports/d/results/d41-frame-20261204.md`, outside Git. It holds:
