@@ -63,7 +63,12 @@ def cut_cell(cell: str, pada: str | None, profile: Profile) -> tuple[list[Entry]
     forms, which those rules read."""
     keys = frozenset(word_key(form) for form in pada_forms(pada or ""))
     entries = parse(
-        cell, profile.format, profile.rules, pada_keys=keys, full_stop=profile.full_stop
+        cell,
+        profile.format,
+        profile.rules,
+        pada_keys=keys,
+        full_stop=profile.full_stop,
+        bracket_notes=profile.bracket_notes,
     )
     return entries, keys
 

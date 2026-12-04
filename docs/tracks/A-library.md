@@ -441,6 +441,20 @@ named B.
     - full library: 379,156 passages, fingerprint bff5ef10f579af5a9f9e;
     - mini library: 14,778 passages, fingerprint 86abb505d06e63d262b7.
     - D compares them, runs the ingest data tests, and takes a backup by hand with its restore check. A then writes the two rows of `docs/VERSIONS.md`, with a HEADS-UP to B first.
+- **Phase 4 (4 Dec): #105, the lead tab's steps 3 and 4 (A2.2).**
+  - The scores so far, out of 300:
+    - dayanand-rig-sa 294;
+    - dayalmuni-atharva-gu 289;
+    - dayalmuni-rig-gu 297 after 46cfa1e;
+    - vedkumar-yajur-mr at most 271, below the bar, so L stopped reading it.
+  - **1af4c80, three rules:**
+    - **A dash join, in `dash`:** a pada form, one dash with no space, and the next word are one word: 535 entries of dayalmuni-rig-gu and 1,032 of dayalmuni-atharva-gu.
+      - After a word that is no pada form, the cut stays, for row 93's kind.
+      - Keys and pada checks split at such a dash. No pada text holds a hyphen, so harisharan keys of hyphen words split too; no span moves there.
+    - **No letter, no entry:** an entry whose meaning holds no letter is left out, in every profile. That is 656 in dayanand-rig-sa, 393 in vedkumar-yajur-mr and 79 elsewhere. The commit message says 75 by mistake.
+    - **Bracket notes, vedkumar-yajur-mr only:** a bracket of words with a space and no comma that is not a pada word is a note inside the meaning. That makes 2,446 entries fewer, net.
+      - It is not applied to the other `paren` profiles. It would take 876 brackets of kshemkaran-atharva-hi and 122 of dayanand-rig-hi, among them dayanand-rig-hi row 94, which L marked right.
+  - The refrain note and the stray form get no rule; both are small.
 
 ### Decided without the lead
 
