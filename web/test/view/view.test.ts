@@ -369,6 +369,32 @@ test('a tag in an answer, a fixed reply, a clarifying question or a reference sh
   assert.ok(count(html, '&lt;script&gt;alert(&quot;invented&quot;)&lt;/script&gt;') >= 4, 'every place shows the tag as text');
 });
 
+test('a deep answer shown part by part is drawn in plan order, a gap-filled part in its place', () => {
+  // M2, C's cfed4c7 behind by_part: part 2 comes last, from the gap round. The page draws 1, 2, 3.
+  const part = (number: number): StreamEvent => ({ event: 'part', data: { number, question: `Invented part ${number}?` } });
+  const sentence = (text: string, passageId: string): StreamEvent => ({
+    event: 'sentence',
+    data: {
+      sentence: {
+        text,
+        citations: [{ passage_id: passageId, cited_text: 'An invented span.', start_block: 0, end_block: 1 }],
+        checks: { id_ok: true, span_ok: true, support: 'supported' },
+      },
+      works: ['w-invented'],
+    },
+  });
+  const html = card(
+    foldEvents([part(1), sentence('Invented one.', 'p1'), part(3), sentence('Invented three.', 'p3'), part(2), sentence('Invented two.', 'p2')]),
+  );
+  const at = (text: string) => html.indexOf(text);
+  assert.equal(count(html, 'class="part"'), 3);
+  assert.ok(at('Invented part 1?') < at('Invented one.'));
+  assert.ok(at('Invented one.') < at('Invented part 2?'));
+  assert.ok(at('Invented part 2?') < at('Invented two.'));
+  assert.ok(at('Invented two.') < at('Invented part 3?'));
+  assert.ok(at('Invented part 3?') < at('Invented three.'));
+});
+
 // #137, D-70: the mantra line above the answer. Invented syllables, with accent marks and one
 // private-use glyph (#237), shown exactly as sent.
 const MANTRA_TEXT = 'कखग॑ चछज॒\u{F11E}\nटठड॑';

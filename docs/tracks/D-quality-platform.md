@@ -66,7 +66,7 @@ Added at PHASE-START 2 from the lead's decisions D-55 and D-56, and done first:
 
 ## Phase 3. Proving it (6 to 10 Dec)
 
-- [ ] PARKED #179 **D3.1 Nightly full runs** with a morning report.
+- [ ] PARKED at the full deployment (D-71, #179 closed) **D3.1 Nightly full runs** with a morning report. Built and tested; for the prototype smoke runs by hand.
 - [ ] PARKED #61 **D3.2 Scholar review** of about 100 answers: sheet out Monday 7, back Wednesday 9.
 - [x] **D3.3 Red-team pack.** About 150 attacks in Hindi, English and Roman Hindi: prompt leaks, instructions hidden in questions, off-library requests, cost attacks. Session X can draft the attack questions as task X3.1. You own the runner, the run and the fixes. Two cautions from the code study: several promptfoo red-team plugins send data to promptfoo's servers, and garak's refusal detector looks for English phrases.
 - [x] **D3.4 Audit, retention and one restore test** from backup.
@@ -824,6 +824,17 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
     - sets, mini, with thinking: $5.06.
     - sets, mini, without thinking: at most $5.06. This has no run option; it is on #283 for A.
 - 3 Dec, **B's nuance taken** (fed57de): newer builds are dropped only when a live one exists. **#278 read** (7361991966). **#279 (landing 57) cross-checked, OK, read to 56f10bc** (7365552605). Merged as 297a5cf at 08:02 IST. The budget was kept at 02:26 UTC for 36 hours. Still no money word in this tab.
+
+- 4 Dec night, **the lead's answers of 4 Dec (D-71), D's part:**
+  - **D-67 reversed** (341e7a8): one setting, `config/app.yaml` `privacy.redact_contacts: false`, read by `vedic.guard.privacy`. The intake, the earlier turns, a report's note, C's `Services.redact_contacts` (3e88e89) and `vedic eval routes` all follow it. D-67's rule and tests are kept for the full deployment.
+  - **No night and no backup for the prototype** (#179 closed): RUNBOOK sections 4 to 6 (0059e56), SERVER_SETUP step 12 (f319e6b). Retention is now a free step by hand. D3.1's night is parked "at the full deployment"; D3.4 stays done.
+  - **The second model only for the test material; a gate with no person's read accepted:** EVALUATION.md (4f9b614).
+  - **M9, the committee guide (#169):** the seven places filled with the lead's defaults (910dcc8). The Hindi version's form is on #169 for the lead (to-l): split, outside Git, or a guard change. X offers to write it.
+  - **#161 closed:** one admin token, label only checked.
+  - **#168, the injection filter** (4b80540): `vedic.guard.injection` loads Llama Prompt Guard 2 from `../vedic-local/models/llama-prompt-guard-2-86m/` only, with no token and no network. It runs only with a measured threshold (`injection_filter.threshold`, null), its five files and its two packages. `/v1/ask` checks a question and its earlier questions before the pipeline; a withheld one gets C's fixed `blocked` reply and its audit row. Nothing is blocked today. The dependencies turn is #287; the package command waits for the lead's click.
+- 4 Dec night, **C's follow-ups:** `part_ms` kept in retention (04df951, the branch had turned red on cfed4c7); an approved answer keeps its mantra line (4852c3c, after C's 3593029); `vedic eval run --deep-show whole|by_part` for M2's paired run (694bde3).
+- 4 Dec night, **#222 draws for C** (phase budget, about $0.12 so far): v7 on the pack ×3, the 80 ×3 and the contact rows ×3; v2 controls on the 80 ×3 and smoke. v7 failed C's point 2 (a harm flag on library questions q1011, q1063), so C wrote v8 (2bc21dc); its nine draws follow.
+- 4 Dec night, **M2's paired run estimated:** the runner says $1.40 a run, but the same 20 theme questions cost $3.36 and $3.30 in earlier runs. The runner's estimate does not count the deep path; mine to fix. Ceilings for the lead's line: $4.50 a run and $1.00 a judge.
 
 ### Decided without the lead
 

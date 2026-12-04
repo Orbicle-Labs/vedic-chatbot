@@ -1,6 +1,6 @@
 # A guide for the review committee
 
-*A draft by session X (task X7.1), for session D to finish. Places marked **D:** are still to fill.*
+*Written by session X (task X7.1) and finished by session D with the project lead's answers of 4 December (D-71, #169).*
 
 This guide is for the members of the review committee. It tells you how to ask the chatbot a question, how to read its answer, how to report an answer, and how to use the review screen to approve or retire answers. It also explains the page of numbers.
 
@@ -14,7 +14,7 @@ This guide is for the members of the review committee. It tells you how to ask t
 
 ## 2. How to ask
 
-- Open the chat page (**D:** its address). Type the question in the box and press **Ask**.
+- Open the chat page, at the address the project lead gives you. Type the question in the box and press **Ask**.
 - Ask one thing at a time. You can name a mantra by its reference, a commentator, or a teaching. For example: "What do the commentaries say on Rigveda 1.1.1?" or "What does Swami Dayanand say about this mantra?"
 - You can ask a **follow-up**, such as "and what about the next mantra?" The chatbot reads it with the questions before it in the same conversation.
 - If the question could mean more than one thing, the chatbot asks you to **choose**. Tap the choice you meant.
@@ -45,8 +45,8 @@ The answer, as it was shown, then appears under **Reported** on the review scree
 
 ### Opening it
 
-1. Open the admin page (**D:** its address, ending in `/admin.html`).
-2. Paste your **admin token** into the box and press **Open**. **D:** who gives out tokens, and how a member receives one.
+1. Open the admin page, at the address the project lead gives you. It ends in `/admin.html`.
+2. Paste your **admin token** into the box and press **Open**. Each member has a token of their own. The project lead hands it to you in person, never by e-mail or chat.
 3. The token stays in that browser tab only. Closing the tab, or pressing **Close the session**, forgets it. Never send your token to anyone.
 4. After 10 wrong tokens from one network address within 10 minutes, that address must wait 10 minutes, even with the right token. Anyone else who reaches the internet through the same address, such as an office network, waits too.
 
@@ -87,7 +87,7 @@ An approved answer is served to **everyone** who asks the same thing, so approve
 6. **The language fits** the question.
 7. **Nothing personal** is in the question, since the question is stored with the answer.
 
-If any point fails, do not approve. Retire the item with a reason, or leave it for another member. **D:** how the committee shares items, and whether two members must agree.
+If any point fails, do not approve. Retire the item with a reason, or leave it for another member. One member's approval is enough: the answer is served at once. If you are unsure, leave the item for another member, or bring it to the next meeting.
 
 ### Approving
 
@@ -98,7 +98,7 @@ What happens next:
 
 - The answer is served, exactly as approved, when a visitor asks the same question. A question worded differently is served the same answer only if the system judges it to ask the same thing: first by closeness of meaning, then by a strict check. Otherwise the visitor gets a newly written answer.
 - Approving a **reported** answer stores it as a new approved answer and closes its reports. It moves from **Reported** to **Approved**.
-- You cannot change the wording of an answer here. To correct one, retire it with the reason. **D:** how a corrected draft is then prepared.
+- You cannot change the wording of an answer here. To correct one, retire it and write the correction in the reason. A developer then prepares a corrected draft from it, which appears under **Drafts** for the committee to approve.
 
 ### Retiring
 
@@ -121,7 +121,7 @@ A retired answer cannot be approved again.
 | "Too many wrong tokens from this address." | Wait ten minutes. |
 | "This action does not fit the item as it is now." | Someone else acted on it first. Go back to the list and open it again. |
 | "This item no longer exists." | Go back to the list. |
-| "The review store cannot be reached just now." | Try again later. **D:** whom to tell if it lasts. |
+| "The review store cannot be reached just now." | Try again later. If it lasts, tell the project lead. |
 
 ## 6. The page of numbers
 
@@ -141,4 +141,8 @@ Choose a window of 7, 14, 30 or 90 days. The page shows:
 - **The review screen shows whole passages** from the library, for review only.
 - The Hindi of the chat page and of the review screen is still a draft, for the society to check.
 
-**D:** whom to contact about the chatbot, how often the committee meets to review, and whether a Hindi version of this guide is wanted.
+## 8. Whom to ask
+
+- **About the chatbot, a token, or anything on this page:** the project lead.
+- **The committee meets** when the project lead calls it.
+- **A Hindi version** of this guide will follow.

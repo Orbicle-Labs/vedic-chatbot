@@ -263,3 +263,16 @@ test('a partial answer under review shows its notice below its sentences, as it 
   assert.ok(answered.sentences.length > 0);
   assert.doesNotMatch(render.renderItem(answered), /class="fixed/, 'no notice where none was shown');
 });
+
+test('an answer under review shows the mantra line first, as the visitor saw it and as it is served', () => {
+  // M1: D's detail sends the line; C serves it with an approved answer (#285).
+  const reported = item('reqinventedreported1');
+  const text = 'कखग॑ चछज॒';
+  const html = render.renderItem({ ...reported, mantras: [{ mantra_id: 'rig/1/2/3', display: 'Invented Veda 1.2.3', text }] });
+  assert.match(
+    html,
+    /<div class="answer"[^>]*><section class="mantra-line" aria-label="The mantra"><figure><figcaption>Invented Veda 1\.2\.3<\/figcaption><p lang="sa">कखग॑ चछज॒<\/p>/,
+  );
+  assert.ok(html.indexOf('class="mantra-line"') < html.indexOf('class="sentence"'));
+  assert.doesNotMatch(render.renderItem(reported), /mantra-line/, 'no line where none was shown');
+});

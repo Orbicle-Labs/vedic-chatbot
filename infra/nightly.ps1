@@ -28,7 +28,9 @@ $ErrorActionPreference = "Continue"
 $repo = Split-Path -Parent $PSScriptRoot
 Set-Location $repo
 $day = (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd")
-$folder = Join-Path (Split-Path -Parent $repo) "vedic-local\reports\d\nightly"
+# One part at a time, so the path is right on Windows and on the server's Linux (pwsh) alike.
+$folder = Join-Path (Split-Path -Parent $repo) "vedic-local" | Join-Path -ChildPath "reports" |
+    Join-Path -ChildPath "d" | Join-Path -ChildPath "nightly"
 New-Item -ItemType Directory -Force -Path $folder | Out-Null
 Start-Transcript -Path (Join-Path $folder "$day.log") -Append | Out-Null
 

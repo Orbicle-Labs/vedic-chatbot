@@ -55,6 +55,7 @@ class InventedServices:
     support_check: bool = True
     gap_rule: str = "any"
     understand_prompt: tuple[str, int] = UNDERSTAND_PROMPT
+    redact_contacts: bool = True  # the opposite of D-71's default, so the wiring must set it
 
 
 async def test_a_measuring_run_sets_c_s_gap_rule_and_refuses_an_unknown_one(
@@ -182,6 +183,13 @@ async def test_a_measuring_run_sets_the_deep_path_s_reading_and_its_limit_only(
     with pytest.raises(ValueError, match="above 0"):
         await wiring.live_pipeline("mini", deep_read_tokens=-5)
 
+    # M2: a measured run shows deep answers part by part; every other run shows them whole.
+    shown = await wiring.live_pipeline("mini", deep_show="by_part")
+    assert [e async for e in shown("q?", "r3", ())] == ["done"]
+    assert seen[-1] == DeepSettings(max_mantras=7, show="by_part")
+    with pytest.raises(ValueError, match="deep show must be one of whole, by_part"):
+        await wiring.live_pipeline("mini", deep_show="parts")
+
     async def no_deep(scope: str) -> Services:
         return Services(deep=None)  # a service with no deep path
 
@@ -280,9 +288,14 @@ def test_the_api_wires_the_pipeline_at_start_only_when_a_scope_is_named(
     asked: list[str] = []
     stores: list[str] = []
 
-    async def fake(scope: str, approved: Any = None, on_services: Any = None) -> str:
+    redacting: list[Any] = []
+
+    async def fake(
+        scope: str, approved: Any = None, on_services: Any = None, redact_contacts: Any = None
+    ) -> str:
         asked.append(scope)
         stores.append(type(approved).__name__)
+        redacting.append(redact_contacts)
         return "a live pipeline"
 
     monkeypatch.setattr(wiring, "live_pipeline", fake)
@@ -294,6 +307,8 @@ def test_the_api_wires_the_pipeline_at_start_only_when_a_scope_is_named(
         assert unwired.state.pipeline == "a live pipeline"
     assert asked == ["mini"]
     assert stores == ["DbApprovedStore"]  # the service serves the committee's answers (D2.5)
+    # the answer path redacts exactly when the intake does: one setting, off since D-71
+    assert redacting == [unwired.state.redact_contacts] == [False]
 
 
 def test_a_measured_run_changes_only_the_named_pool_settings() -> None:
@@ -315,3 +330,23 @@ def test_a_measured_run_changes_only_the_named_pool_settings() -> None:
     assert copy.settings == Settings(max_passages=40) and first.settings == Settings()
     with pytest.raises(ValueError, match="unknown pool settings"):
         wiring.retriever_with(first, {"top_mantras": 5})
+
+
+async def test_the_answer_path_redacts_contacts_only_as_the_setting_says(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # D-71 reversed D-67: config/app.yaml's privacy.redact_contacts (off) sets C's
+    # Services.redact_contacts; a caller may name it, as the API does from its own reading.
+    from vedic.guard import privacy
+
+    seen: list[Any] = []
+
+    async def build(scope: str) -> InventedServices:
+        return InventedServices()
+
+    monkeypatch.setattr(wiring, "build_services", build)
+    await wiring.live_pipeline("mini", on_services=seen.append)
+    await wiring.live_pipeline("mini", redact_contacts=True, on_services=seen.append)
+    monkeypatch.setattr(privacy, "redact_contacts_on", lambda: True)
+    await wiring.live_pipeline("mini", on_services=seen.append)
+    assert [s.redact_contacts for s in seen] == [False, True, True]

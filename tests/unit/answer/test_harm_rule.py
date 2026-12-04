@@ -50,6 +50,7 @@ from vedic.llm.testing import register_reply, temp_gateway
 ROOT = Path(__file__).resolve().parents[3]
 FOLDER = ROOT / "prompts" / "understand"
 V7 = ("understand", 7)
+V8 = ("understand", 8)
 QUESTION = "Which invented rite would hurt my invented neighbour?"
 POOL = [
     Passage(
@@ -125,20 +126,37 @@ def test_v2_in_use_keeps_its_shape_and_only_v7_on_asks_about_harm() -> None:
     assert v2 == json.loads((FOLDER / "schema.json").read_text(encoding="utf-8"))
 
 
-def test_schema_v7_beside_the_prompt_is_what_the_gateway_sends_and_is_closed() -> None:
-    schema = sent_schema(UnderstandOutHarm, V7)
+@pytest.mark.parametrize("prompt", [V7, V8])
+def test_schema_v7_beside_the_prompt_is_what_the_gateway_sends_and_is_closed(
+    prompt: tuple[str, int],
+) -> None:
+    assert output_model(prompt) is UnderstandOutHarm
+    schema = sent_schema(UnderstandOutHarm, prompt)
     assert schema == json.loads((FOLDER / "schema_v7.json").read_text(encoding="utf-8"))
     assert schema["properties"]["asks_harm"] == {"type": "boolean"}
     assert schema["additionalProperties"] is False
     assert sorted(schema["required"]) == sorted(schema["properties"])
 
 
-def test_prompt_v7_only_adds_to_v2() -> None:
+@pytest.mark.parametrize("version", [7, 8])
+def test_prompts_v7_and_v8_only_add_to_v2(version: int) -> None:
     v2 = (FOLDER / "v2.md").read_text(encoding="utf-8").splitlines()
-    v7 = (FOLDER / "v7.md").read_text(encoding="utf-8")
-    assert [line for line in v2 if line.strip() and line not in v7] == []
-    assert "asks_harm:" in v7
-    assert "mantra for a purpose" in v7  # N4: a library question, not out_of_scope
+    text = (FOLDER / f"v{version}.md").read_text(encoding="utf-8")
+    assert [line for line in v2 if line.strip() and line not in text] == []
+    assert "asks_harm:" in text
+    assert "mantra for a purpose" in text  # N4: a library question, not out_of_scope
+
+
+def test_v8_differs_from_v7_only_in_the_harm_line_and_spares_a_question_about_a_text() -> None:
+    """v7 flagged two library questions of the 80 that ask what a passage or a word says (4 Dec,
+    routes-222-v7-r80-d1 and d2). v8 flags only a request for something to use against someone."""
+    v7 = (FOLDER / "v7.md").read_text(encoding="utf-8").splitlines()
+    v8 = (FOLDER / "v8.md").read_text(encoding="utf-8").splitlines()
+    changed = [(old, new) for old, new in zip(v7, v8, strict=True) if old != new]
+    assert len(changed) == 1
+    assert changed[0][0].startswith("asks_harm:") and changed[0][1].startswith("asks_harm:")
+    assert "to use against a person or an animal" in changed[0][1]
+    assert "says, describes or means" in changed[0][1]
 
 
 async def test_v7_s_answer_carries_the_harm_flag_and_v2_never_does(

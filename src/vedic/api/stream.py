@@ -142,6 +142,21 @@ def client_event(event: Any, request_id: str) -> ClientEvent:
     return ClientEvent(event=kind, data=data)
 
 
+def blocked(request_id: str, language: str, script: str, fixed_text: str) -> ClientEvent:
+    """The `done` of a question the API refused before the pipeline, such as one the injection
+    filter withheld (#168): decision blocked and the fixed text, in the shape of every `done`."""
+    data: dict[str, Any] = {
+        "request_id": request_id,
+        "decision": "blocked",
+        "language": language,
+        "approved_answer_id": None,
+        "fixed_text": fixed_text,
+    }
+    if script != USUAL_SCRIPT.get(language):
+        data["script"] = script
+    return ClientEvent(event="done", data=data)
+
+
 def safe_error(request_id: str) -> ClientEvent:
     """The API's own guard, for an error the pipeline did not catch."""
     data = {"request_id": request_id, "fixed_text": None, "message_key": SAFE_ERROR_KEY}

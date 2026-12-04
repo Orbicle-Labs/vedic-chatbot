@@ -31,6 +31,15 @@ def stored() -> Iterator[list[dict[str, Any]]]:
     app.state.feedback, app.state.report_limits = saved
 
 
+@pytest.fixture
+def redacting() -> Iterator[None]:
+    """D-67's redaction switched on for one test (privacy.redact_contacts), then back."""
+    saved = app.state.redact_contacts
+    app.state.redact_contacts = True
+    yield
+    app.state.redact_contacts = saved
+
+
 def test_a_report_is_stored_and_its_id_returned(stored: list[dict[str, Any]]) -> None:
     body = {"request_id": "req-1", "kind": "wrong", "note": "An invented note.", "session_id": "s1"}
     response = TestClient(app).post("/v1/report", json=body)
@@ -40,10 +49,20 @@ def test_a_report_is_stored_and_its_id_returned(stored: list[dict[str, Any]]) ->
     ]
 
 
-def test_a_reports_note_is_stored_with_its_contact_details_redacted(
+def test_a_reports_note_is_stored_as_typed_since_the_lead_reversed_d67(
     stored: list[dict[str, Any]],
 ) -> None:
-    # D-67 (#229): invented details only; the note as typed is never stored.
+    # D-71: invented details only; privacy.redact_contacts is off.
+    note = "Wrong source. Write to an.invented@example.test or call +91 00000 00000."
+    body = {"request_id": "req-3", "kind": "wrong", "note": note}
+    assert TestClient(app).post("/v1/report", json=body).status_code == 201
+    assert stored[-1]["note"] == note
+
+
+def test_a_reports_note_is_stored_with_its_contact_details_redacted_when_the_setting_is_on(
+    stored: list[dict[str, Any]], redacting: None
+) -> None:
+    # D-67 (#229), switched on again: invented details only; the note as typed is never stored.
     note = "Wrong source. Write to an.invented@example.test or call +91 00000 00000."
     body = {"request_id": "req-2", "kind": "wrong", "note": note}
     assert TestClient(app).post("/v1/report", json=body).status_code == 201

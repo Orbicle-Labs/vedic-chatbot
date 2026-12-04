@@ -156,7 +156,7 @@ def test_the_api_notes_what_was_wired_at_its_start(
     class Services:
         arms = ("exact_mantra", "kw_passage")
 
-    async def live(scope: str, approved: Any = None, on_services: Any = None) -> Any:
+    async def live(scope: str, approved: Any = None, on_services: Any = None, **_: Any) -> Any:
         on_services(Services())
         return demo.invented_pipeline
 

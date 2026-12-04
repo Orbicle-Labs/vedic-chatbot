@@ -47,6 +47,9 @@ DOCUMENT_OVERHEAD_TOKENS = 150
 TopicMantras = Callable[[Sequence[str]], Sequence[str]]
 # 6.3: rank, today's reading and the default; bounded, shared across parts and works.
 DeepReading = Literal["rank", "bounded"]
+# M2 (the lead's answer of 3 Dec): whole, today's, shows the deep answer after the check of
+# every part; by_part checks each part as the writer leaves it and shows it at once, in order.
+DeepShow = Literal["whole", "by_part"]
 
 
 def no_topic_mantras(topic_ids: Sequence[str]) -> Sequence[str]:
@@ -64,6 +67,10 @@ class DeepSettings(BaseModel):
     # 6.3: how the chosen mantras are read. Not in config/pipeline.yaml: a measured run sets it,
     # and the default changes only on the lead's word.
     reading: DeepReading = "rank"
+    # M2: how the answer is shown. Not in config/pipeline.yaml. `whole` stays the default until
+    # a paired run of the theme questions has measured `by_part`'s time and cost; the lead has
+    # already said yes to showing deep answers part by part.
+    show: DeepShow = "whole"
 
     @classmethod
     def from_pipeline(cls, pipeline: Mapping[str, Any] | None = None) -> DeepSettings:

@@ -54,6 +54,26 @@ def test_a_stored_answer_is_session_c_s_approved_answer() -> None:
     assert answer.approved_answer_id == "a1" and answer.language == "en"
     assert answer.sentences[0].text == SENTENCE["text"]
     assert answer.references[0].display == "Invented Veda 1.1.1"
+    assert answer.mantras == ()  # a row stored before M1 has no mantra line
+
+
+def test_a_stored_answer_keeps_the_mantra_line_the_page_drew() -> None:
+    line = {"mantra_id": "rig/1/1/1", "display": "Invented Veda 1.1.1", "text": "invented lu ma"}
+    row = {
+        "approved_answer_id": "a1",
+        "question": "What does the invented mantra say?",
+        "language": "en",
+        "answer": {**ANSWER, "mantras": [line]},
+    }
+    [mantra] = approved.approved_answer(row).mantras
+    assert (mantra.mantra_id, mantra.display, mantra.text) == (
+        "rig/1/1/1",
+        "Invented Veda 1.1.1",
+        "invented lu ma",
+    )
+    # a line in a shape C's model does not take makes the row unreadable, never served
+    bad = {**row, "answer": {**ANSWER, "mantras": [{**line, "extra": 1}]}}
+    assert approved.servable(bad) == (None, "unreadable:ValidationError")
 
 
 async def test_nearest_ranks_the_approved_answers_by_cosine() -> None:

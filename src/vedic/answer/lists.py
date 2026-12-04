@@ -10,7 +10,12 @@ name that is not in the tables gives no rows.
 
 - **D-58:** a main metre gives its family, one row per stored name, the main metre first. Each
   row is shown by its stored name with its own count. The reply never says a variant is the
-  same metre. Deity and seer names are exact: one row.
+  same metre.
+- **#265, the lead's answer of 4 Dec:** a deity or a seer comes back the same way when session
+  A's reader gives one row per stored form, the form the question named first: the reply says
+  how many stored names match, never that they are one deity or seer, and shows at most
+  NAME_ROWS_SHOWN of them. A reader that gives one merged row, as today's does, is answered as
+  before.
 - **D-59:** some Atharvaveda mantras are left out of the deity, seer and metre lists until the
   society answers (session A's reader does that). The reply says so, so it never promises a
   complete list. A list of other Vedas only leaves nothing out and does not say it.
@@ -38,6 +43,11 @@ from vedic.search.lists import ListKind, ListRequest, without_vedas
 
 FIRST_ROW_SHOWN = 50  # mantras shown for the first (or only) name
 OTHER_ROW_SHOWN = 10  # mantras shown for each further name of a metre family
+# #265, the lead's answer of 4 Dec: a deity or seer list comes back one row per stored name.
+# At most this many rows are shown, the name asked for first; the reply says how many there
+# are. A metre family shows every row, as before.
+NAME_ROWS_SHOWN = 6
+CAPPED_KINDS = frozenset({"deity", "seer"})
 LEFT_OUT_KINDS = frozenset({"deity", "seer", "metre"})  # D-59
 LEFT_OUT_VEDA = "atharva"  # D-59, D-66: every left-out mantra is of the Atharvaveda
 
@@ -192,6 +202,14 @@ class ShownList(BaseModel):
     complete: bool  # False where D-59 leaves mantras out until the source is checked
 
 
+def rows_shown(listing: Listing) -> int:
+    """How many of the list's rows are shown: every row, except past NAME_ROWS_SHOWN for a
+    deity or a seer (#265)."""
+    if listing.kind in CAPPED_KINDS:
+        return min(len(listing.rows), NAME_ROWS_SHOWN)
+    return len(listing.rows)
+
+
 def shown_list(listing: Listing, *, script: str) -> ShownList:
     rows = tuple(
         ShownRow(
@@ -204,7 +222,7 @@ def shown_list(listing: Listing, *, script: str) -> ShownList:
                 )
             ),
         )
-        for number, row in enumerate(listing.rows)
+        for number, row in enumerate(listing.rows[: rows_shown(listing)])
     )
     return ShownList(
         kind=listing.kind,
@@ -274,42 +292,87 @@ _KINDS: dict[str, dict[str, tuple[str, str]]] = {
 }
 _MORE: dict[str, dict[str, str]] = {
     "en": {
-        "family": (
-            "The library has {total} mantras under {names} metre names that contain {name}."
-        ),
-        "family_in_veda": (
-            "The library has {total} mantras of {veda} under {names} metre names that contain "
-            "{name}."
-        ),
         "all": "They are listed below.",
         "first": "The first {shown} are listed below.",
         "each": "Each name is listed below with its count and its first mantras.",
+        "each_first": (
+            "The first {shown} names are listed below, each with its count and its first mantras."
+        ),
         "left_out": "Some Atharvaveda mantras are not in this list until their source is checked.",
     },
     "hi-Deva": {
-        "family": "पुस्तकालय में {total} मन्त्र छन्द के {names} ऐसे नामों में हैं जिनमें {name} आता है।",
-        "family_in_veda": (
-            "पुस्तकालय में {veda} के {total} मन्त्र छन्द के {names} ऐसे नामों में हैं जिनमें {name} आता है।"
-        ),
         "all": "वे नीचे दिए गए हैं।",
         "first": "पहले {shown} नीचे दिए गए हैं।",
         "each": "हर नाम अपनी संख्या और पहले मन्त्रों के साथ नीचे दिया गया है।",
+        "each_first": "पहले {shown} नाम अपनी संख्या और पहले मन्त्रों के साथ नीचे दिए गए हैं।",
         "left_out": "अथर्ववेद के कुछ मन्त्र स्रोत की जाँच होने तक इस सूची में नहीं हैं।",
     },
     "hi-Latn": {
-        "family": (
-            "Pustakalaya mein {total} mantra chhand ke {names} aise naamon mein hain "
-            "jinmein {name} aata hai."
-        ),
-        "family_in_veda": (
-            "Pustakalaya mein {veda} ke {total} mantra chhand ke {names} aise naamon mein hain "
-            "jinmein {name} aata hai."
-        ),
         "all": "Ve neeche diye gaye hain.",
         "first": "Pehle {shown} neeche diye gaye hain.",
         "each": "Har naam apni sankhya aur pehle mantron ke saath neeche diya gaya hai.",
+        "each_first": (
+            "Pehle {shown} naam apni sankhya aur pehle mantron ke saath neeche diye gaye hain."
+        ),
         "left_out": (
             "Atharvaveda ke kuchh mantra srot ki jaanch hone tak is soochi mein nahin hain."
+        ),
+    },
+}
+
+# A list of several stored names: a metre family (D-58), or a deity's or a seer's stored forms
+# (#265). (all Vedas, the Vedas named). The words never say that two names are the same metre,
+# deity or seer: each row is shown under its own stored name, with its own count.
+_FAMILY: dict[str, dict[str, tuple[str, str]]] = {
+    "en": {
+        "metre": (
+            "The library has {total} mantras under {names} metre names that contain {name}.",
+            "The library has {total} mantras of {veda} under {names} metre names that contain "
+            "{name}.",
+        ),
+        "deity": (
+            "The library has {total} mantras under {names} stored deity names that match {name}.",
+            "The library has {total} mantras of {veda} under {names} stored deity names that "
+            "match {name}.",
+        ),
+        "seer": (
+            "The library has {total} mantras under {names} stored seer names that match {name}.",
+            "The library has {total} mantras of {veda} under {names} stored seer names that "
+            "match {name}.",
+        ),
+    },
+    "hi-Deva": {
+        "metre": (
+            "पुस्तकालय में {total} मन्त्र छन्द के {names} ऐसे नामों में हैं जिनमें {name} आता है।",
+            "पुस्तकालय में {veda} के {total} मन्त्र छन्द के {names} ऐसे नामों में हैं जिनमें {name} आता है।",
+        ),
+        "deity": (
+            "पुस्तकालय में {total} मन्त्र देवता के {names} संगृहीत नामों में हैं जो {name} से मेल खाते हैं।",
+            "पुस्तकालय में {veda} के {total} मन्त्र देवता के {names} संगृहीत नामों में हैं जो {name} से मेल खाते हैं।",
+        ),
+        "seer": (
+            "पुस्तकालय में {total} मन्त्र ऋषि के {names} संगृहीत नामों में हैं जो {name} से मेल खाते हैं।",
+            "पुस्तकालय में {veda} के {total} मन्त्र ऋषि के {names} संगृहीत नामों में हैं जो {name} से मेल खाते हैं।",
+        ),
+    },
+    "hi-Latn": {
+        "metre": (
+            "Pustakalaya mein {total} mantra chhand ke {names} aise naamon mein hain "
+            "jinmein {name} aata hai.",
+            "Pustakalaya mein {veda} ke {total} mantra chhand ke {names} aise naamon mein hain "
+            "jinmein {name} aata hai.",
+        ),
+        "deity": (
+            "Pustakalaya mein {total} mantra devata ke {names} sangrihit naamon mein hain "
+            "jo {name} se mel khaate hain.",
+            "Pustakalaya mein {veda} ke {total} mantra devata ke {names} sangrihit naamon mein "
+            "hain jo {name} se mel khaate hain.",
+        ),
+        "seer": (
+            "Pustakalaya mein {total} mantra rishi ke {names} sangrihit naamon mein hain "
+            "jo {name} se mel khaate hain.",
+            "Pustakalaya mein {veda} ke {total} mantra rishi ke {names} sangrihit naamon mein "
+            "hain jo {name} se mel khaate hain.",
         ),
     },
 }
@@ -404,13 +467,14 @@ def list_text(listing: Listing, *, language: str, script: str) -> str:
     key = ("hi-Latn" if script == "Latn" else "hi-Deva") if language == "hi" else "en"
     more = _MORE[key]
     veda = _vedas_text(listing.vedas, key) if listing.vedas else ""
-    if len(listing.rows) > 1:  # a metre family (D-58)
-        family = more["family_in_veda"] if veda else more["family"]
+    if len(listing.rows) > 1 and listing.kind in _FAMILY[key]:  # D-58, and #265
+        family = _FAMILY[key][listing.kind][1 if veda else 0]
+        shown = rows_shown(listing)
         parts = [
             family.format(
                 total=listing.total, names=len(listing.rows), name=listing.name, veda=veda
             ),
-            more["each"],
+            more["each"] if shown == len(listing.rows) else more["each_first"].format(shown=shown),
         ]
     else:
         count = listing.total

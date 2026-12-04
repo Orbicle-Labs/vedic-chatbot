@@ -32,6 +32,7 @@ KEPT = {
     "prefetch_discarded",
     "deadline_stage",  # audit 6.4: the stage the request deadline cut
     "asks_harm",  # #222: understand v7's flag, a yes or no, no visitor text
+    "part_ms",  # M2: each deep part's time to show, in ms, no visitor text
     "route",
     "language",
     "candidate_ids",

@@ -241,6 +241,56 @@ async def test_a_failing_reader_leaves_the_line_out_and_the_answer_whole(
     assert "passages" in kinds(events)
 
 
+class Store:
+    """An approved-answer store that holds one answer for one exact question."""
+
+    def __init__(self, answer: Any) -> None:
+        self.answer = answer
+
+    async def nearest(self, vector: Sequence[float], k: int) -> list[tuple[Any, float]]:
+        return []
+
+    async def exact(self, key: str, language: str) -> Any:
+        return self.answer
+
+
+def approved(**changes: Any) -> Any:
+    from vedic.answer.approved import ApprovedAnswer
+    from vedic.contracts.models import Reference
+
+    docs = {d.passage_id: d for d in documents_for(POOL, document_titles(POOL, WORKS))}
+    cite = Citation(passage_id="p1", cited_text=docs["p1"].blocks[0], start_block=0, end_block=1)
+    fields: dict[str, Any] = {
+        "approved_answer_id": "a1",
+        "question": "What does the invented lamp do?",
+        "language": "en",
+        "sentences": (Sentence(text="It burns.", citations=[cite]),),
+        "references": (Reference(mantra_id="rig/1/1/1", work_id="wa", display="Rigveda 1.1.1"),),
+        "reference_numbers": {"p1": 1},
+    }
+    fields.update(changes)
+    return ApprovedAnswer(**fields)
+
+
+async def test_an_approved_answer_is_served_with_the_mantra_line_it_was_drawn_with(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # X and D on #285: the committee sees the line on review, so the served answer shows it too.
+    temp_gateway(tmp_path, monkeypatch.setenv)
+    line = MantraLine(
+        mantra_id="rig/1/1/1", display="Rigveda 1.1.1", text=ROWS["rig/1/1/1"].text_accented
+    )
+    svc = services(find_references=names(), approved=Store(approved(mantras=(line,))))
+    events = await ask(svc, "What does the invented lamp do?")
+    shown = [e.kind for e in events if e.kind != "stage"]
+    assert shown[0] == "mantra" and events[-1].decision is Decision.APPROVED
+    assert next(e for e in events if e.kind == "mantra").mantras == (line,)
+
+    svc = services(find_references=names(), approved=Store(approved()))
+    events = await ask(svc, "What does the invented lamp do?")
+    assert "mantra" not in kinds(events)  # an answer approved before M1 had no line
+
+
 async def test_coverage_shows_the_one_mantra_it_answers_about(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

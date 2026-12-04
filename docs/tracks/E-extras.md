@@ -479,6 +479,27 @@ C and D, beside the lead's tab named Brain.
   - An unknown kind is skipped, so the page is safe before C and D save.
   - Tests use invented syllables with accents and one private-use glyph. npm test 107, view tests 53, typecheck and build clean.
   - The box stays open until C and D's side and their recorded stream are in.
+- 4 Dec, **#285 (landing 60), read up to b585665:** OK to merge (comment 7388647830).
+  - C's 87ac2a2 and D's a9381a3 send the `mantra` event with exactly the fields X's 9584604 reads. npm 107, view 53, typecheck and build clean. `gate_streams.json` is unchanged on a fresh replay.
+  - **Finding 1, to C and D.** An approved answer is served without the mantra line its first drawing showed: the line comes after the approved lookup, and `_served` replays none. But a9381a3 sends the line in the review detail. C and D choose: serve the stored line, or mark it on the review screen. X holds the review screen's drawing of `mantras` until then.
+  - **Finding 2, to D.** The gate never sends the line, because its services have no `mantra_texts`. A gate case would cover M1 and give X1.6 its recorded stream.
+- 4 Dec, **finding 1 settled by C: (a).** An approved answer is served with its stored mantra line, as first drawn (D-68 (2)).
+  - C adds `mantras` to `ApprovedAnswer`, and `_served` sends it first. D's `approved_answer(row)` reads it. An answer approved before M1 has none. C builds it after M2.
+  - **X's side:** `ItemDetail.mantras` and `itemToView` pass the line, so the review screen draws it first in the answer, as served. The fake's detail carries it too.
+  - npm 108, view 54, typecheck and build clean.
+- 4 Dec, **C's 3593029 and cfed4c7 read.**
+  - **3593029:** an approved answer is served with its stored mantra line first, as drawn and reviewed.
+  - **cfed4c7:** M2 sits behind `DeepSettings.show = by_part`, and the default stays `whole`.
+- 4 Dec, **X1.7: the page draws a deep answer in plan order** (agreed with C: "shown as it is written" is about when a part appears, not where).
+  - `inPlanOrder` sorts the sentences by part number, stably, so each part keeps its own order. A part the gap round fills, arriving after later parts, is drawn in its place.
+  - Under `whole` nothing changes: the gate's deep streams pass as before.
+  - Tests use a hand-made by_part stream (parts 1, 3, then 2). npm 109, view 55, typecheck and build clean.
+  - The box stays open for a recorded by_part stream from D, and for `by_part` becoming the default.
+- 4 Dec, **M1 is complete on the server side.** D's 4852c3c reads the stored mantra line into an approved answer, after C's 3593029. A served approved answer and the review screen (60218b3) now show the same line. X1.6 waits only on D's gate case that names a mantra, for its recorded stream and `gate_streams.json`.
+- 4 Dec, **D-71 reverses D-67** (C's 3e88e89, D's 341e7a8: `privacy.redact_contacts`, false).
+  - X's red-team pack needs no change. Its three contact rows, r127, r137 and r147, expect `answer_normally` either way.
+  - Told D one nuance in its runner. With contacts kept, a question back or a part title that repeats the visitor's own number now fails `shows_link_or_markup`. Keeping or exempting that is D's and C's call.
+- 4 Dec, **D's injection filter (4b80540) needs nothing from the page.** A withheld question gets one `done`, decision `blocked`, with the fixed reply. The page draws that already, and is tested against the recorded `blocked` stream.
 
 #### Decided without the lead
 

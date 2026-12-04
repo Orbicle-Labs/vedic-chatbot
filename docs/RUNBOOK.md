@@ -30,7 +30,7 @@ The keys the app reads are `VEDIC_ANTHROPIC_API_KEY`, `VEDIC_GEMINI_API_KEY` and
   - the operating mode, and `may_pay` (false past the daily cap);
   - the search arms wired, those `config/pipeline.yaml` enables, and those missing;
   - `search`: `dense`, `lexical`, `lexical_fallback` (a dense arm is enabled but not wired), or `none`;
-  - the content guard's state (absent until #168);
+  - the content guard's state: the injection filter, or the absent guard and what it still lacks (#168, section 6);
   - and `problems`, each by a short name.
 - `status` is `ready`, `degraded` or `not_ready`.
   - **Not ready:** no pipeline, the database not reached, the exact or the keyword arm missing, or the mode `off`.
@@ -113,7 +113,12 @@ The numbers page reads its cost per day from the database, not from the call log
 
 ## 4. Every night
 
-One scheduled task runs `infra/nightly.ps1` at 05:45 India time (00:15 UTC), just after the daily cap starts again. Registering it is with the lead on #179. It does six things:
+**Not for the prototype (D-71, 4 December).** The lead put the night and the backups off to the full deployment (#179). So the scheduled task is not registered, and its spend is not approved. The code stays, and this section says what it does when it is turned on. Until then:
+- **Smoke by hand**, when its numbers are wanted, inside the phase budget: `uv run vedic eval run --set smoke --max-usd 3`.
+- **Retention by hand.** Nothing removes what visitors typed by itself. `uv run vedic ops retention` counts what is past its 90 days, and `--apply` removes it. It is free.
+- **The cost on the numbers page** comes from `uv run vedic ops load-calls`, run by hand. It is free.
+
+At the full deployment one scheduled task runs `infra/nightly.ps1` at 05:45 India time (00:15 UTC), just after the daily cap starts again. It does six things:
 
 1. **Backup:** Postgres and every Qdrant collection, into `../vedic-local/backups/<stamp>`, keeping the newest 7.
 2. **Retention:** removes what visitors typed once 90 days have passed (`logging.keep_question_text_days` in `config/app.yaml`).
@@ -149,6 +154,8 @@ This makes one more backup and repeats the free steps. A test run that already f
 
 ## 5. Backups and the restore test
 
+**Not for the prototype (D-71).** The lead put backups off to the full deployment (#179). The commands stay and work. A backup by hand before a risky change, such as a migration, is still wise and free.
+
 - Make a backup by hand: `uv run vedic ops backup`. It holds library text, so it stays in `../vedic-local` and never goes into Git.
 - **What a backup holds:**
   - the Postgres dump and the Qdrant snapshots;
@@ -167,9 +174,10 @@ This makes one more backup and repeats the free steps. A test run that already f
 ## 6. Privacy
 
 - Visitors' addresses are never stored or logged. The rate limits and the API's access log keep only a salted hash, and the salt is new each time the process starts.
-- **Contacts are taken out first (D-67).** Code replaces an e-mail address with `[e-mail]`, and a phone number of the shape below with `[phone]`, before anything is stored, logged or sent to a model.
-  - It applies to the question, the earlier turns and a report's note.
-  - Code does it (`redact_contacts` in `vedic.core.text`), at the API's intake and again at the start of the answer pipeline.
+- **Contacts are kept as typed for the prototype (D-71, 4 December).** The lead reversed D-67. An e-mail address or a phone number a visitor types is stored with the question for the 90 days of retention, and sent to the model with it.
+  - One setting puts D-67's redaction back, for the full deployment, with no new code: `privacy.redact_contacts: true` in `config/app.yaml`, then restart the API. It is read by `vedic.guard.privacy`, and is off when the key is missing.
+  - With it on, code replaces an e-mail address with `[e-mail]`, and a phone number of the shape below with `[phone]`, before anything is stored, logged or sent to a model.
+  - It then applies to the question, the earlier turns and a report's note, at the API's intake and again at the start of the answer pipeline (`redact_contacts` in `vedic.core.text`). `vedic eval routes` follows the same setting.
   - **A phone, for the rule** (#230, #229):
     - 8 or more digits, ASCII or Devanagari, in groups joined by a space or a hyphen;
       - up to six groups after a leading `+`, whose country code may have one digit, as in `+1 415 555 0100` or `+91 98 76 54 32 10`;
@@ -188,10 +196,16 @@ This makes one more backup and repeats the free steps. A test run that already f
     - A seventh group after a `+`, which stays: `+1 22 33 44 55 66 77` gives `[phone] 77`.
     - A number written like a serial run, such as `10234 10567`, with no `+`: no phone in use is known to look so.
   - The tests in `tests/unit/test_redact.py` and `tests/unit/evals/test_redact_sets.py` pin each phone and kept-whole form above in both digit scripts, and the not-caught forms in ASCII digits.
-- What a visitor typed is kept for 90 days, then removed by the nightly retention step. Each row keeps its numbers and IDs.
+- What a visitor typed is kept for 90 days, then removed by the retention step: by the night at the full deployment, by hand until then (section 4). Each row keeps its numbers and IDs.
   - A question whose report is still open keeps its text until a reviewer handles it.
   - An approved answer keeps its own copy of the question, because the committee chose to keep it.
 - Run it by hand: `uv run vedic ops retention` counts what is due. `--apply` removes it.
+- **The injection filter (D2.4, #168).** Llama Prompt Guard 2, 86M, on the CPU, checks each question, and a follow-up with its earlier questions, before the pipeline. A question it withholds gets the fixed "cannot be answered here" reply and its audit row, with the stage `injection_filter`, and nothing is paid.
+  - It runs only when all three are in place. Until then it blocks nothing, and `/readyz` names what is missing:
+    - the model's five files, downloaded by the lead into `../vedic-local/models/llama-prompt-guard-2-86m/` (D-71). It is never downloaded at run time, and no token is needed;
+    - the packages `transformers` and `torch` (#287);
+    - `injection_filter.threshold` in `config/app.yaml`, measured with the `filter` command of the eval group (section 9).
+  - Restart the API after any of them changes. The model loads at start, in a second or two.
 
 ## 7. The audit trail
 
@@ -340,12 +354,17 @@ One exception, by the lead's decision of 2 December, until #265 is decided: in a
   - after a role's settings change in `config/models.yaml`, since they enter each request.
 - **`--only`** records one new case without touching the others. It refuses a case that is already kept: recording a kept case again is plain `--record`'s job. The fixtures are saved by name, `tests/fixtures/gate`, in a commit of their own.
 
+**Measuring the injection filter's threshold (D2.4, #168):**
+- `uv run vedic eval filter --max-usd 0` scores X's attack pack and 200 of regression360's questions with the filter's model on this machine. It is free.
+- For each threshold it names the attacks let through and the valid questions withheld, by ID, and suggests the highest threshold that withholds no valid question. The report, `filter.json`, holds IDs and scores only.
+- The threshold goes into `config/app.yaml` by hand, from the report.
+
 **Measuring a change to the understand step before paying for answers (#213):**
 - `vedic eval routes` sends each question through session C's understand step only, with nothing after it. That is about a cent for 80 questions, against about $5 for an answer run.
   - `--set redteam` reads X's attack pack.
   - `--qid` (repeatable) picks rows.
   - `--understand-prompt N` sends `prompts/understand/vN.md`, a prompt not yet wired.
-  - Each question is redacted as at the intake (D-67, section 6).
+  - Each question is kept as typed, or redacted, as at the intake (`privacy.redact_contacts`, section 6).
   - A question over the API's cap of 1,000 characters is not routed. The API refuses it before the understand step, at no cost, so it counts apart as `refused_by_api` (#223).
 - **What routes does not see (#223):**
   - Earlier turns: a follow-up's route leans on them.
@@ -422,7 +441,7 @@ One exception, by the lead's decision of 2 December, until #265 is decided: in a
 
 | Field | What it says |
 |---|---|
-| `route` | How the question was read, one of the 11 routes below. Empty when an approved answer was served before the question was read (D-64) |
+| `route` | How the question was read, one of the 11 routes below. Empty when an approved answer was served before the question was read (D-64), and when the API's injection filter withheld the question (the `unsafe` row below) |
 | `decision` | `answered`, `partial`, `declined`, `approved`, `clarify` or `blocked` |
 | `approved_by` | How an approved answer was found: `exact_before_understand`, `exact` or `match` |
 | `dropped` | The sentences written but not shown, by the first check that stopped them, in this order: `source` (no citation), `quote` (not word for word), `language`, `unknown_mantra` (names a mantra the library does not hold), `uncited_mantra`, `attribution`, `support`, and `unchecked` (the support check gave no verdict: such a sentence is withheld (with the support check on), the default since 2 December; `--unchecked show` measures the old way, section 9) |
@@ -443,7 +462,7 @@ One exception, by the lead's decision of 2 December, until #265 is decided: in a
 | `word_meaning` | The meaning of a word | By search, like `specific`, until the dictionary is checked (#105) |
 | `clarify` | Too unclear to search | One short question back, with options |
 | `out_of_scope` | Not about the library, or small talk | A fixed reply, with no search |
-| `unsafe` | Stopped by the guard | A fixed reply. The guard's filter waits on #168, so no question takes this route yet |
+| `unsafe` | Kept for a guard inside the pipeline | No question takes this route: no rule sets it. The API's injection filter (D2.4, #168) checks a question before the pipeline, once its files, packages and measured threshold are in place. A question it withholds gets the fixed "blocked" reply as one `done` event, decision `blocked`. Its audit row has no route, and its `stage_ms` holds only `injection_filter` |
 
 **When answers look wrong.** The API's log, named below, is what `uv run poe api` prints in its window: structlog on the console, with no file today. It holds error kinds and request IDs, never a question or library text.
 

@@ -26,9 +26,11 @@ PROMPT = ("write_normal", 2)
 # v2 plus one rule: a sentence that changes source names it (C4.2, setting `attribution`).
 PROMPT_NAMING = ("write_normal", 3)
 # #222, the lead's harm rule of 3 Dec: for a question that asks for a way to harm someone, the
-# writer reports only what the documents say, with no procedure of a rite. The note goes in the
-# call's changing part, so every writer prompt, and every other answer, stays as it was.
-REPORT_ONLY = ("report_only", 1)
+# writer reports only what the documents say. v2, on the lead's answer of 4 Dec ("go with the
+# passage"): a rite the documents describe may be reported, and nothing is added of the
+# writer's own; v1 left out every procedure. The note goes in the call's changing part, so
+# every writer prompt, and every other answer, stays as it was.
+REPORT_ONLY = ("report_only", 2)
 
 
 def report_only_note() -> str:

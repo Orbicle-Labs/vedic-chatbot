@@ -5,7 +5,7 @@ import { useState } from 'react';
 
 import { useStageText, useT } from '../i18n.tsx';
 import { langTag } from '../strings.ts';
-import { canAskDetailed, canReport, commentatorBlocks, markers, replyTag, stillWorking } from '../stream/answer.ts';
+import { canAskDetailed, canReport, commentatorBlocks, inPlanOrder, markers, replyTag, stillWorking } from '../stream/answer.ts';
 import type { AnswerView, ShownSentence, StageLine } from '../stream/answer.ts';
 import type { ListData, MantraLine, Reference, ShownPassage } from '../stream/events.ts';
 import { KEY_GENERIC } from '../stream/events.ts';
@@ -123,7 +123,7 @@ function Body({ view, lang }: { view: AnswerView; lang: string | undefined }) {
   let shownPart: number | null = null;
   return (
     <div className="body" lang={lang}>
-      {commentatorBlocks(view.sentences).map((block, index) => {
+      {commentatorBlocks(inPlanOrder(view.sentences)).map((block, index) => {
         const heading = block.part !== null && block.part !== shownPart ? parts.get(block.part) : undefined;
         shownPart = block.part;
         return (
