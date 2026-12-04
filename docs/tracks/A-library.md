@@ -505,6 +505,8 @@ named B.
 - **Phase 4 (5 Dec): A2.6 done, f62010f.** `mantras_for_topics` asks on v1 by default and reads the 1,012 v1-draft cards through `v1.yaml`'s removed map, so B3.1's finder moves with it.
   - B and C read the library only through A's functions: C's services import only the `Engine` type.
   - A2.5 stays parked, now on #139: the whole library's tags come from its cards.
+- **Landing 70: #360 merged** (5 Dec, merge 3d208da, from the reviewed head 21f6ee4). `config/taxonomy/v1.yaml` is on `main`, with the import, `mantras_for_topics` on v1, and the list data test fix. Both cross-checks were OK; A's one nit on B's track is fixed in B's next save.
+  - A sent PHASE-DONE to B: A1.7 waits on #38, A2.4 and A2.5 on #139, A3.1 on #46. None of them can move on this laptop.
 - **Phase 4 (5 Dec): the local library rebuilt.** The full build ran again on this laptop:
   - fingerprint bff5ef10f579af5a9f9e and 379,156 passages, as version 1; a second run changed nothing;
   - `kb.word_meanings` 846,845 entries, every profile as the lead tab's table (#341).
