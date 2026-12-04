@@ -1,5 +1,5 @@
-"""Session D's gate as the chat page receives it, for the page's tests: the twenty questions, and
-the deep cases the gate keeps.
+"""Session D's gate as the chat page receives it, for the page's tests: the twenty questions, the
+deep cases the gate keeps, and the named-mantra cases it keeps (M1: the mantra line).
 
 It replays tests/fixtures/gate with no paid call (replay mode fails on a missing recording),
 passes every pipeline event through the API's `client_event`, and writes gate_streams.json beside
@@ -26,7 +26,8 @@ from typing import Any
 OUT = Path(__file__).with_name("gate_streams.json")
 SOURCE = (
     "Session D's gate (tests/fixtures/gate), replayed with no paid call and passed through "
-    "vedic.api.stream.client_event: the twenty questions and the kept deep cases. Made by "
+    "vedic.api.stream.client_event: the twenty questions, the kept deep cases and the kept "
+    "named-mantra cases. Made by "
     "web/test/fixtures/gate_streams.py."
 )
 
@@ -71,6 +72,8 @@ def _kept(outcome: Any) -> dict[str, Any]:
             "shown_parts": outcome.deep.shown_parts,
             "button": outcome.deep.button,
         }
+    if outcome.mantra_line:  # a named-mantra case (M1, #137): the mantra line's IDs
+        kept["mantra_line"] = list(outcome.mantra_line)
     return kept
 
 
@@ -123,6 +126,23 @@ async def _deep_streams() -> list[dict[str, Any]]:
     return streams
 
 
+async def _named_streams() -> list[dict[str, Any]]:
+    """The named-mantra cases the gate keeps (M1, #137), each asked with their own services as
+    `gate.run_gate` asks them, so the replay reads the same recordings. Their streams carry the
+    mantra line above the answer."""
+    from vedic.evals import gate
+
+    kept = {outcome.qid: outcome for outcome in gate.load_expected()}
+    services = gate.named_services()
+    streams: list[dict[str, Any]] = []
+    for qid, question in gate.kept_named():
+        events = await _stream(question, f"gate-{qid}", services)
+        streams.append(
+            {"qid": qid, "question": question, "kept": _kept(kept[qid]), "events": events}
+        )
+    return streams
+
+
 def main() -> None:
     from vedic.evals import gate
     from vedic.llm.recording import MODE_ENV, RECORDINGS_ENV
@@ -133,10 +153,15 @@ def main() -> None:
     os.environ["VEDIC_LLM_LEDGER"] = str(Path(tempfile.mkdtemp()) / "llm_calls.jsonl")
     streams = asyncio.run(_streams())
     deep = asyncio.run(_deep_streams())
-    body = {"source": SOURCE, "streams": streams, "deep_streams": deep}
+    named = asyncio.run(_named_streams())
+    body = {"source": SOURCE, "streams": streams, "deep_streams": deep, "named_streams": named}
     out.write_text(json.dumps(body, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    events = sum(len(s["events"]) + len(s.get("plain_events", ())) for s in [*streams, *deep])
-    print(f"{len(streams)} streams and {len(deep)} deep streams, {events} events -> {out}")
+    every = [*streams, *deep, *named]
+    events = sum(len(s["events"]) + len(s.get("plain_events", ())) for s in every)
+    print(
+        f"{len(streams)} streams, {len(deep)} deep and {len(named)} named streams, "
+        f"{events} events -> {out}"
+    )
 
 
 if __name__ == "__main__":

@@ -1,5 +1,5 @@
 {
- "source": "Session D's gate (tests/fixtures/gate), replayed with no paid call and passed through vedic.api.stream.client_event: the twenty questions and the kept deep cases. Made by web/test/fixtures/gate_streams.py.",
+ "source": "Session D's gate (tests/fixtures/gate), replayed with no paid call and passed through vedic.api.stream.client_event: the twenty questions, the kept deep cases and the kept named-mantra cases. Made by web/test/fixtures/gate_streams.py.",
  "streams": [
   {
    "qid": "g01",
@@ -3632,6 +3632,174 @@
     "shown_parts": 1,
     "button": true
    }
+  }
+ ],
+ "named_streams": [
+  {
+   "qid": "g24",
+   "question": "What do the commentaries say on Rigveda 90.1.1?",
+   "kept": {
+    "decision": "partial",
+    "sentences": 1,
+    "references": [
+     "rig/90/1/1|w-fire"
+    ],
+    "mantra_line": [
+     "rig/90/1/1"
+    ]
+   },
+   "events": [
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g24",
+      "stage": "understand",
+      "status": "start",
+      "message_key": "stage.understand",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g24",
+      "stage": "understand",
+      "status": "done",
+      "message_key": "stage.understand",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "mantra",
+     "data": {
+      "mantras": [
+       {
+        "mantra_id": "rig/90/1/1",
+        "display": "Rigveda 90.1.1",
+        "text": "agním invented guest of the house"
+       }
+      ]
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g24",
+      "stage": "search",
+      "status": "start",
+      "message_key": "stage.search",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g24",
+      "stage": "search",
+      "status": "done",
+      "message_key": "stage.search",
+      "elapsed_ms": null,
+      "count": 2
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g24",
+      "stage": "select",
+      "status": "start",
+      "message_key": "stage.select",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g24",
+      "stage": "select",
+      "status": "done",
+      "message_key": "stage.select",
+      "elapsed_ms": null,
+      "count": 1
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g24",
+      "stage": "write",
+      "status": "start",
+      "message_key": "stage.write",
+      "elapsed_ms": null,
+      "count": null
+     }
+    },
+    {
+     "event": "sentence",
+     "data": {
+      "sentence": {
+       "text": "According to the same commentary, the household fire is kindled by the youngest priest at dusk, so that the evening hymn to Agni begins in light.",
+       "citations": [
+        {
+         "passage_id": "g-p02",
+         "cited_text": "According to this commentary, the household fire is kindled by the youngest priest at dusk, so that the evening hymn to Agni begins in light.",
+         "start_block": 0,
+         "end_block": 1
+        }
+       ],
+       "checks": {
+        "id_ok": true,
+        "span_ok": true,
+        "support": "supported"
+       }
+      },
+      "works": [
+       "w-fire"
+      ]
+     }
+    },
+    {
+     "event": "stage",
+     "data": {
+      "request_id": "gate-g24",
+      "stage": "write",
+      "status": "done",
+      "message_key": "stage.write",
+      "elapsed_ms": null,
+      "count": 4
+     }
+    },
+    {
+     "event": "references",
+     "data": {
+      "references": [
+       {
+        "mantra_id": "rig/90/1/1",
+        "work_id": "w-fire",
+        "display": "Rigveda 90.1.1 · An Invented Commentary on Agni, Invented Commentator One"
+       }
+      ],
+      "related": [],
+      "reference_numbers": {
+       "g-p02": 1
+      }
+     }
+    },
+    {
+     "event": "done",
+     "data": {
+      "request_id": "gate-g24",
+      "decision": "partial",
+      "language": "en",
+      "approved_answer_id": null,
+      "fixed_text": "Part of your question is not answered by the commentaries in the library."
+     }
+    }
+   ]
   }
  ]
 }

@@ -31,7 +31,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 - [x] **X1.3 Questions and reports.** The clarifying question with its choices. Follow-up questions in one conversation. The "detailed answer" button. The "report this answer" button.
 - [x] **X1.4 Languages and phones.** Hindi and English interface from one translations file. A layout that works on a screen 360 pixels wide. The privacy line: questions are stored to improve the service, so do not enter personal details.
 - [ ] PARKED #46 **X1.5 Live on the server.** With session D: the built page is served on the server and talks to the real API. *Done when:* a question typed on a phone gets a streamed answer with references.
-- [ ] **X1.6 The mantra line above an answer (#137, the lead's M1 of 3 Dec, D-70).** Session C sends `{mantra_id, display, text}`: the accented text, or the plain text for the Yajurveda, shown exactly as stored, with no pada. The page draws it at the top of the answer card. *Done when:* the event is agreed with C and D, and the page draws it, tested against a recorded stream.
+- [x] **X1.6 The mantra line above an answer (#137, the lead's M1 of 3 Dec, D-70).** Session C sends `{mantra_id, display, text}`: the accented text, or the plain text for the Yajurveda, shown exactly as stored, with no pada. The page draws it at the top of the answer card. *Done when:* the event is agreed with C and D, and the page draws it, tested against a recorded stream.
 - [ ] **X1.7 Deep answers part by part, the page's side (the lead's M2 of 3 Dec, D-70).** C leads the answer side and D the stream. *Done when:* the page draws each part as it arrives, tested against a recorded stream of the new order, and of any per-part line C sends.
 
 ### The review screen and the numbers (8 to 10 December)
@@ -512,6 +512,15 @@ C and D, beside the lead's tab named Brain.
     - `no-cache` on the two pages, and a year's cache on `assets/`.
     - The built pages hold no inline script or style, so the policy holds.
     - Not validated here, since no Caddy is installed. `caddy validate` is asked before the reload.
+- 4 Dec, **X1.6 done: the mantra line, tested against a real recording.** D recorded the gate's case g24 (36dbfdf, 28d490f): a partial answer on the reference route, with the line `rig/90/1/1`.
+  - `gate_streams.py` now also asks the kept named-mantra cases with `gate.named_services()`, and keeps their `mantra_line`.
+  - `gate_streams.json` is regenerated: the 20 + 3 streams are unchanged, and `named_streams` adds g24.
+  - **New tests:**
+    - g24 is kept with its line;
+    - its stream sends one `mantra` event, before any sentence, part, passage, list, reference or question back, and folds to its kept decision, sentences, references and line;
+    - no stream of the twenty or the deep cases carries a line;
+    - the card draws g24's line first, `lang="sa"`, above its partial answer.
+  - npm 112, view 56, typecheck and build clean, ruff clean on the script.
 - 4 Dec, **D's injection filter (4b80540) needs nothing from the page.** A withheld question gets one `done`, decision `blocked`, with the fixed reply. The page draws that already, and is tested against the recorded `blocked` stream.
 
 #### Decided without the lead
