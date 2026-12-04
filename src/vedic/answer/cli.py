@@ -124,12 +124,21 @@ def support_prompt(version: int) -> tuple[str, int] | None:
     return (SUPPORT_PROMPT[0], version)
 
 
-def dropped_lines(dropped: list[tuple[Sentence, str]]) -> list[str]:
-    """The sentences the normal path's checks dropped, each with the check and its support
-    verdict, for this terminal only."""
+def _cites(sentence: Sentence, read_ids: tuple[str, ...]) -> str:
+    """The passages a sentence cites, each marked * when the writer did not read it."""
+    if not sentence.citations:
+        return "no citation"
+    ids = dict.fromkeys(c.passage_id for c in sentence.citations)
+    return "cites " + ", ".join(pid if pid in read_ids else f"{pid}*" for pid in ids)
+
+
+def dropped_lines(dropped: list[tuple[Sentence, str]], read_ids: tuple[str, ...] = ()) -> list[str]:
+    """The sentences the normal path's checks dropped, each with the check, its support
+    verdict and what it cites (* not read by the writer), for this terminal only."""
     out = ["", f"Dropped by the checks: {len(dropped)}"]
     return out + [
-        f"  [{reason}, support {sentence.checks.support.value}] {sentence.text}"
+        f"  [{reason}, support {sentence.checks.support.value}, {_cites(sentence, read_ids)}] "
+        f"{sentence.text}"
         for sentence, reason in dropped
     ]
 
@@ -172,7 +181,8 @@ async def _ask(
                 typer.echo(line)
             last = event
     if show_dropped:
-        for line in dropped_lines(dropped):
+        read_ids = last.record.read_ids if last is not None and last.record is not None else ()
+        for line in dropped_lines(dropped, read_ids):
             typer.echo(line)
     if last is not None and last.record is not None:
         # Every answer writes an audit row (rule 11): to ops.ask_log, or to the question log

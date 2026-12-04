@@ -150,20 +150,33 @@ def test_a_support_prompt_version_is_taken_only_when_its_file_exists() -> None:
 
 
 def test_the_dropped_sentences_are_listed_with_their_check_and_verdict() -> None:
-    from vedic.contracts.models import SentenceChecks, Support
+    from vedic.contracts.models import Citation, SentenceChecks, Support
 
     partly = SentenceChecks(id_ok=True, span_ok=True, support=Support.PARTLY)
+
+    def cite(pid: str) -> Citation:
+        return Citation(passage_id=pid, cited_text="x", start_block=0, end_block=1)
+
     out = cli.dropped_lines(
         [
             (Sentence(text="An invented uncited line."), "source"),
-            (Sentence(text="An invented added claim.", checks=partly), "support"),
-        ]
+            (
+                Sentence(text="An invented added claim.", checks=partly, citations=[cite("p1")]),
+                "support",
+            ),
+            (
+                Sentence(text="An invented stray cite.", citations=[cite("p1"), cite("p7")]),
+                "source",
+            ),
+        ],
+        read_ids=("p1", "p2"),
     )
     assert out == [
         "",
-        "Dropped by the checks: 2",
-        "  [source, support not_checked] An invented uncited line.",
-        "  [support, support partly] An invented added claim.",
+        "Dropped by the checks: 3",
+        "  [source, support not_checked, no citation] An invented uncited line.",
+        "  [support, support partly, cites p1] An invented added claim.",
+        "  [source, support not_checked, cites p1, p7*] An invented stray cite.",
     ]
 
 
