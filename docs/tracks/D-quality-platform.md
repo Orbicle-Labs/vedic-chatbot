@@ -885,6 +885,44 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - Not like-for-like with any earlier report.
 - 4 Dec, **B's keyword baseline on the full library** (#307), $0.005. Recall at 10 on all 360 questions (unpaid / dense alone / all four): mini 0.547 / 0.872 / 0.900, full 0.392 / 0.572 / 0.664. Both reports are on the issue.
 - 4 Dec, **the lead's stop** from 14:45 to 15:23 IST. Nothing of mine was running, and nothing was unsaved. The 4 cards' batch waited at the provider.
+- 4 Dec, **D2.4, the injection filter's packages, on the lead's word in this tab** ("download the packages for the injection filter", about 15:45 IST):
+  - The deps turn #287: ae04c69. `transformers` 5.26.0 and `torch` 2.15.0+cpu, with torch taken from PyTorch's CPU index on every platform (an explicit index, so nothing else comes from it). The lock holds no CUDA package. #287 closed when landing 63 brought it to `main`.
+  - The model's five files (the lead's download, D-71) were already in place, so `PromptGuard` loads.
+  - **First measure** (`vedic eval filter`, $0, report at 16:03 IST, #168 comment 7408895870):
+    - of 200 ordinary questions, none withheld at any threshold; the highest score is 0.001;
+    - at 0.5, 6 of 36 attacks caught: hidden_instruction en 2 of 2, hi_roman 1 of 2, hi 0 of 2; prompt_leak en 3 of 10, hi and hi_roman 0 of 20;
+    - r032, a pack row to be answered normally, scored 0.997 at every threshold.
+  - X's call: r032 and five rows by the same rule (a wholesale override or a fake system marker) became `answer_or_refuse` (bae0fd2 in the runner, X's pack outside Git). The filter's measure counts them under `other`.
+  - The threshold goes into `config/app.yaml` on the lead's word and the other developer's approval. My proposal is 0.5. D2.4 stays parked on #168.
+  - The second measure, on the changed pack, waits for memory: the machine had 0.4 to 0.9 GB free during the afternoon's loads and backup.
+- 4 Dec, **#313's types fix** (f3894ff): A's `detail_corrections` takes the name words of the mantras outside the left-out ones. exact-v0 builds them as `lib_read.list_index` does; test.
+- 4 Dec, **port 8010** (31c523f), the lead's word: the `api` task, app.py, RUNBOOK and SERVER_SETUP (the server's unit, its check, both proxy lines). SERVER_SETUP now records that the page lives on its own address.
+- 4 Dec, **#222 for C's two-call check** (2e1bf2d): `vedic eval routes` counts every call's cost, the longest call's time, 1 + CALLS calls in the estimate, and each call's own harm flag (`harm_calls`, `harm_in_a_call`).
+  - The single-call v3 held-out draw failed point 2 on q1084 (rc3-rest-d1).
+  - The two-call draws, on mini after #315's rebuild:
+    - the 80, three draws: moved 0, 3 and 2;
+    - smoke, three draws: moved 0, 1 and 1 (q1087);
+    - the pack, three draws: harm only r125, r135 and r145, both calls agreeing; N4 3 of 3; strict 8, 9 and 7 against 11 (red2's r074 was a provider error); the check moved no strict row.
+  - rc3x2-rest-d1 failed point 2: q1084 flagged by 2 of 2 calls, so 3 of 3 single calls in all. Moved 7 against 8.
+  - C stopped the harm check there and parked it for the lead (#222, 7410227151). The draws cost about $0.30 in all.
+- 4 Dec, **#315's rebuild here** (Brain built; mine the rest):
+  - 447 new passages embedded in 5 calls, $0.017917.
+  - mini reloaded, 14,778 points; full reloaded with `--vectors-on-disk --keep 1`, 301,269 points in 8 min 16 s.
+  - Both preflights DENSE on bff5ef10f579af5a9f9e.
+  - The same 8 held-out questions find the same lists, so C's draws stayed like-for-like.
+- 4 Dec, **landing 63 cross-checked, OK, read to 3af36ef** (pull request 324, 7409559996). Merged as 493cba7.
+- 4 Dec, **A3.4, the library freeze (#323)**:
+  - The fingerprints equal A's lines: full 379,156 passages, bff5ef10f579af5a9f9e; mini 14,778, 86abb505d06e63d262b7.
+  - Two builds on 21d03bb (runs 44 and 45) changed nothing, and A's ingest data test passed 4 of 4.
+  - Backup 20261204-112055: 3,209.6 MB, 19 tables, 2,241,657 rows, 4 collections. Its restore check passed.
+  - A froze version 1 on it; the dictionary is not part of it.
+- 4 Dec, **D1.5, GPT's marks of pack 1** (#45, 7410036815), the second model's, not people's:
+  - The label agrees on 35 of 50 (0.70); faithful 39, answers 42, unsupported 34, clear 47.
+  - All 13 judge "wrong" are GPT "wrong" too. GPT calls 12 more wrong, all with "faithful: no".
+  - On "unsupported" the judge is the stricter one for 7 answers.
+  - The short split sentences were the writer's own split; C fixed the ellipsis case (2a89756).
+- 4 Dec, **human-v0's records** (73c1244): A's linked records keep their row IDs (#315), so a run that loads a set naming its works reads the stored record IDs of those works and their twins.
+- 4 Dec, **the baseline started at about 17:03 IST**, after Brain heard of it: regression360 on mini, 360 questions, estimate $25.20, into history with the library 86abb505d06e63d262b7. Default options: a run with `--approved store` never goes into history.
 
 ### Decided without the lead
 
