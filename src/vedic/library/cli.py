@@ -16,7 +16,7 @@ from sqlalchemy.exc import DBAPIError
 
 from vedic.core.config import get_settings
 from vedic.core.database import get_engine
-from vedic.knowledge.meanings_run import run_meanings, write_samples
+from vedic.knowledge.meanings_run import run_meanings, write_recut, write_samples
 from vedic.library.build import fingerprint as fingerprint_of
 from vedic.library.build import run_passages
 from vedic.library.ingest import Scope, run_ingest
@@ -98,11 +98,29 @@ def meanings() -> None:
 
 
 @app.command("meanings-sample")
-def meanings_sample() -> None:
+def meanings_sample(
+    recut: Annotated[
+        bool,
+        typer.Option(
+            "--recut",
+            help="Leave the sheets as they are and write beside each its rows under the"
+            " current rules (#105).",
+        ),
+    ] = False,
+) -> None:
     """Write one sheet per profile, 300 entries in a fixed random order, for the person who
-    checks the dictionary. The sheets quote the commentaries, so they stay in vedic-local."""
-    for path in write_samples(get_engine()):
-        typer.echo(f"wrote {path}")
+    checks the dictionary. The sheets quote the commentaries, so they stay in vedic-local.
+    With --recut, read each sheet there is and write `<profile>-recut.csv` beside it: every
+    old row with the word and meaning the current rules give the same place, and whether they
+    are the same, changed or gone. Prints paths and counts only."""
+    with quiet_database_errors():
+        if recut:
+            for path, states in write_recut(get_engine()):
+                counts = ", ".join(f"{state} {n}" for state, n in sorted(states.items()))
+                typer.echo(f"wrote {path}: {counts}")
+            return
+        for path in write_samples(get_engine()):
+            typer.echo(f"wrote {path}")
 
 
 def _library(scope: str) -> Literal["full", "mini"]:

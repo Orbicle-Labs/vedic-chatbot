@@ -183,6 +183,11 @@ def test_a_meaning_ends_at_the_danda_of_its_sentence() -> None:
 def test_a_vocative_ends_at_its_exclamation_mark_unless_only_its_gloss_follows() -> None:
     cell = "(कलम्) हे देव! तुम (वनधरः) हे रक्षक! [गोप्ता] (पुनः) फिर"
     assert cut(cell, "paren") == [("कलम्", "हे देव!"), ("वनधरः", "हे रक्षक! [गोप्ता]"), ("पुनः", "फिर")]
+    # B on #308: a gloss and then more words; the gloss stays, the words after it go.
+    assert cut("(वनधरः) हे रक्षक! [गोप्ता] [पालक] तुम (पुनः) फिर", "paren") == [
+        ("वनधरः", "हे रक्षक! [गोप्ता] [पालक]"),
+        ("पुनः", "फिर"),
+    ]
 
 
 def test_a_danda_ends_a_meaning_before_a_supplied_word_but_not_inside_brackets() -> None:

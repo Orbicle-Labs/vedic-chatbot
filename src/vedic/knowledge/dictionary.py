@@ -26,11 +26,12 @@ The standard rules, every profile but Subodh's two (#105, the lead tab's marks o
   sign marks such a bracket, and a bracketed word may also hold a hyphen.
 - In "dash" the Devanagari words before one dash, joined by commas or spaces, are one word. A
   minus sign may stand for the dash.
-- A meaning ends at the sign that ends its sentence, when more words or a number follow: a
-  danda, an exclamation mark (a gloss in square brackets after it still belongs to the word), a
-  verse mark with its number, and in a column whose language ends a sentence with one (Marathi,
-  Gujarati) a full stop. A sign inside round or square brackets ends nothing. The sign stays with
-  the meaning; the commentator's notes after it are no meaning.
+- A meaning ends at the sign that ends its sentence. A danda, an exclamation mark, and in a
+  column whose language ends a sentence with one (Marathi, Gujarati) a full stop end it when more
+  words or a number follow; a verse mark with its number ends it when more words follow. A gloss
+  in square brackets right after an exclamation mark still belongs to the word, so the meaning
+  ends after it. A sign inside round or square brackets ends nothing. The sign stays with the
+  meaning; the commentator's notes after it are no meaning.
 """
 
 from __future__ import annotations
@@ -61,7 +62,7 @@ _PARTS = re.compile(r"[\s,]+")
 _SENTENCE_SIGNS = "।!"
 _FULL_STOP = "."
 _VERSE_MARK = re.compile(r"॥\s*[0-9०-९]+\s*॥")
-_SQUARE_BRACKETS = re.compile(r"\[[^\[\]]*\]")
+_GLOSSES = re.compile(r"(?:\s*\[[^\[\]]*\])+")  # square-bracketed glosses, one after another
 
 # Subodh's two columns (#105, the lead tab's marks of 4 Dec). A word may also stand in round
 # brackets with a plus sign that joins its parts, or in curly brackets, which may hold round
@@ -159,11 +160,12 @@ def _sentence_end(text: str, start: int, end: int, full_stop: bool) -> int:
             if not _no_letter(text[stop:end]):
                 return stop
         elif char in signs:
-            rest = text[i + 1 : end]
-            if char == "!":
-                rest = _SQUARE_BRACKETS.sub(" ", rest)  # the word's own gloss after a vocative
-            if any(unicodedata.category(c)[0] in "LN" for c in rest):
-                return i + 1
+            stop = i + 1
+            if char == "!":  # the word's own gloss after a vocative stays with it
+                gloss = _GLOSSES.match(text, stop, end)
+                stop = gloss.end() if gloss else stop
+            if any(unicodedata.category(c)[0] in "LN" for c in text[stop:end]):
+                return stop
     return end
 
 
