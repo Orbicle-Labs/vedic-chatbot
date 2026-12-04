@@ -1722,3 +1722,5 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - **If all four pass:** `writer.PROMPT` becomes v6 for the default settings. v3 to v5 stay for their settings, and the deep writer is untouched.
     - **If any fails:** v2 stays, and the counts go to the lead.
     - Read with scratch `c42c/drops_by_group.py <run>` and the marks.
+    - Both arms run on one code, with da2e337 in. Beside the totals, each group is reported on its own, Hindi first (Brain's note, before any run). This adds a report, not a point.
+    - v6 changes nothing in how a prayer or a wish is told. #45 kind 2's one line, if the lead asks for that run, is added to whichever writer is the default then.
