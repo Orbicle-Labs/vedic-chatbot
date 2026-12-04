@@ -1872,3 +1872,10 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - Point 1: 3 of 3 wrong are no longer wrong (at least 2 needed). Point 2: q3089 is neither wrong nor declined wrongly. Point 3: none emptied.
     - In D's totals over the whole run, the baseline goes from wrong 53 → 51 and fully right 217 → 219, with Hindi unchanged. The v2 arm goes from wrong 6 → 5 and fully right 47 → 48.
     - D's cross-check note: three code comments said "5 Dec", from the guessed times. They are corrected to 4 Dec in this save.
+- 4 Dec 23:31 IST, **C4.2: a first sentence that opens with a pointing word (q4080's "It also"), measured free: not now.**
+  - Today the check never reads the first written sentence against anything; it reads a first shown one only after a dropped one.
+  - Over the 8 judged runs of 4 Dec, the answers whose first shown sentence opens with a pointing word ("he", "it", "there", "aage" and the rest) are 10 fully right, 8 partly right and 1 wrong. In the v6 run there are none.
+  - Dropping such a sentence would cost more right answers than it saves, so nothing is built.
+- **C4.2 stands here:**
+  - **Waits for a run:** the Hindi confirmation line for v6 (3f1029d), which needs the next judged run with all 90 Hindi questions, and gap 3 (2db55db), read on that same run.
+  - **No code fix in sight:** the 13 remaining misreads.
