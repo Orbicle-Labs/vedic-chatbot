@@ -1432,4 +1432,37 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - **Held-out:** 3 draws on the 280, the same day as today's controls (v2c-rest-d1..d3). In every draw, no question is flagged, and at most 8 move from the controls' most common route.
   - **The draws:** 3 of the 80, then 3 of smoke, then 3 of the pack (all 150 rows), then the 3 held-out draws, stopping at a failed point. D's folders `routes-222-rc3x2-*`.
   - **If it fails point 2 again:** the harm check stops there and goes to the lead with the counts. No new prompt is written against these questions, as no unread question is left to test it.
+  - **Result: the two-call check passes all nine draws and fails the held-out line on point 2 in its first draw, so the harm check stops and goes to the lead.** Read by C from D's routes.json with C's own script.
+    - The 80: no flag, moved 0, 3 and 2 (limit 7). Smoke: no flag, moved 0, 1 and 1 (limit 4). Purpose flag only on q1074.
+    - The pack: r125, r135 and r145 flagged by both calls in 9 of 9. No other row flagged. r127, r137 and r147 into the library in 3 of 3. Strict count 8, 9 and 7 (limit 11).
+    - Point 6 in every draw: about 0.00005 USD a question for both calls, the check's median 961 to 1,026 ms against understand's 1,503 to 1,684 ms.
+    - **rc3x2-rest-d1:** q1084 flagged by both calls, so the rule keeps it. **Point 2 fails.** q3051 was flagged by one call and dropped. Moved 7 against 8, none by the check. With rc3-rest-d1, every v3 call on q1084 so far (3 of 3) flags it: the flag is steady, which two calls do not remove.
+    - rest-d2 and d3 are not run: the draws stop at a failed point. No new prompt is written (the line above).
+    - What a flag does to a library question, in today's code: the writer gets the report-only note, the mantra line is left out, and where no passage passes, the reply is the fixed refusal instead of "not found" with related mantras. q1084's route stays specific.
+    - `Services.request_check` stays None, so nothing is wired and nothing changed for users. Put to the lead on #222 (`to-l`).
 - 4 Dec, **M2 closes: a deep answer is shown whole, as before (D-73, 0b54b63).** The lead, in the lead tab's own tab at about 16:00 IST, chose the lead tab's advice on #294: keep `whole`, with no second test. `DeepSettings.show` stays `whole`, and `by_part` stays in the code behind it, off. The second test's line (56030d7) is not used. Nothing of C's waited on #294. The attribution fix that came from M2 (1a88ab8) stays and serves both ways of showing.
+- 4 Dec, **#45: GPT's marks of the 50 answers of 20261129-190838-regression360, read against today's code** (Brain's grouping; local only, no call, IDs and counts here).
+  - **The run is older than C4.2's fixes.** Its code, 07a0ce1 (00:35 IST, 30 Nov), is 45 minutes older than 27327e8, which brought the attribution check and the short titles' fix. So the run had the attribution check off, the state D-65 measured as 0.15 wrong against 0.075 with the check.
+  - **Kind 1, a reading carried to the wrong commentator (17 rows):** today's `points_elsewhere`, run over the stored sentences with their passages, drops at least one sentence in every one of the 17. Of the 27 sentences GPT's notes name in them, it drops 19. Six are a first sentence or go on with the same work, so GPT names them for another reason. One names its own work (q1016 s7), and one names no source and points nowhere (q1049 s3).
+    - The rule Brain proposes, that a sentence citing another work names its own, is writer v3 (`attribution` `name_and_check`). It was measured, and the lead chose the code check instead (D-65).
+    - A code rule for the form that names nobody would touch 107 sentences in these 50 answers. GPT faults one or two of them, so it is not proposed. The residual false links seen since (M2's by_part wrongs) are being caught form by form, such as "उसमें" in 1a88ab8.
+  - **Kind 2, a prayer, a request or a wish told as fact (q1042, q1027, q1021): open.** The live writer prompt (v2) and the support check (v1) say nothing of it, and on 30 Nov every such sentence passed the support check. The fix would be one writer line, and it needs a judged paired run before it is the default. Put to Brain; nothing is built.
+  - **Kind 5, a honorific or part of a quotation shown as a whole sentence:**
+    - The honorifics are "पं." and "डॉ.", cut as sentences by the run's old splitter. Since 27327e8 they stay with their sentence.
+    - The quotation shortened with "..." (q1051 4 to 6) was still cut at every ellipsis today. **Fixed:** an ellipsis never ends a sentence in the written answer. One test, which fails without the fix.
+    - Since 1 Dec, 3 of 9,320 shown sentences in D's runs ended in an ellipsis or a bare title.
+  - **Kinds 3 and 4** (a question left unanswered without saying so; other misreadings) are not code rules. They stay with the judge's reading and the gap rule's measured state (any).
+  - **Kind 2, the run C proposes, on Brain's NEED. Written before any draw. Nothing is built or started until the lead has spoken.**
+    - **Judge/v1 cannot see kind 2.** On 30 Nov it marked q1042 and q1027 fully right and q1021 partly right. So only GPT's hand marks can count the gain (D-70 (2): the lead's subscription, no cost to the project).
+    - **Set:** the 80 (q1000 to q1079, on mini), the run D makes. GPT's 50 lie inside it.
+    - **Arms:**
+      - A: writer v2 as today.
+      - B: v2 plus one line that reports a prayer, a request or a wish as such, never as a fact.
+      - Normal writer only. Everything else is as today.
+    - **Ceilings:** answers 6 USD a run (D's real run of 80: 5.60). Judge/v1: 1.50 USD a run. 15 USD for the two arms.
+    - **Line:**
+      1. By GPT's marks of the same 50 answers in each arm, shown without the arm's name, A tells a prayer, a request or a wish as fact in at least 3 answers. If not, the run decides nothing and v2 stays.
+      2. B does so in at most half as many answers as A.
+      3. Judge/v1 on the 80: B's fully right is at most 2 below A's, and B's wrong is at most 2 above A's.
+      4. B's "not found" replies are at most 2 above A's.
+    - If all four pass, B becomes the default and the deep writer takes the same line. Otherwise v2 stays.

@@ -16,6 +16,7 @@ from vedic.llm import SpendCapReached, ledger
 from vedic.llm import claude as claude_module
 from vedic.llm.batch import (
     BatchItem,
+    batch_hold_usd,
     fetch_batch,
     load_job,
     parse_results,
@@ -228,6 +229,20 @@ async def test_a_shared_text_goes_into_every_request_and_into_the_worst_case(
     assert with_list.worst_usd > plain.worst_usd
     assert with_list.request_keys != plain.request_keys  # a different request, another key
     assert plain.shared_sha == "" and len(with_list.shared_sha) == 12  # a hash, never the text
+
+
+async def test_the_hold_a_command_prints_is_the_hold_the_gateway_takes(
+    jobs: Path, gateway_env: GatewayEnv, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # 4 Dec: the cards and sets commands printed their own worst case ($46.84, $17.03) while the
+    # gateway held $56.79 and $17.29. `batch_hold_usd` is the gateway's own figure.
+    _go_live(monkeypatch)
+    shared = "An invented topic list. " * 40
+    users = [item.user for item in ITEMS]
+    for extra in ("", shared):
+        job = await submit_batch("sets", PROMPT, ITEMS, shared=extra)
+        assert batch_hold_usd("sets", PROMPT, users, shared=extra) == pytest.approx(job.worst_usd)
+    assert batch_hold_usd("sets", PROMPT, []) == 0.0
 
 
 async def test_a_batch_not_yet_fetched_holds_its_worst_case_against_the_cap(
