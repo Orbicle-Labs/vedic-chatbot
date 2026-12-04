@@ -16,6 +16,7 @@ from fastapi.testclient import TestClient
 
 from vedic.api import demo, ready
 from vedic.api.app import app
+from vedic.guard import content
 from vedic.guard.limits import Limits, RateLimiter
 from vedic.llm import ledger
 from vedic.ops import asklog
@@ -55,9 +56,27 @@ def test_a_wired_service_with_its_database_and_every_arm_is_ready(state: Any) ->
     assert (body["pipeline"], body["scope"], body["database"]) == (True, "mini", "ok")
     assert (body["mode"], body["may_pay"], body["search"]) == ("normal", True, "dense")
     assert body["arms"] == {"wired": ARMS, "enabled": ARMS, "missing": []}
-    # The content guard says of itself that it is absent (#168 is the lead's to decide). It is
-    # shown, and does not make the service unready: it blocks nothing today.
+    # The content guard says of itself that it is absent (pinned here, as on a machine without
+    # the filter's model, #168). It is shown, and does not make the service unready.
     assert body["guard"]["ready"] is False and body["guard"]["guard"] == "absent"
+
+
+class Scorer:
+    """A stand-in for the injection filter's model."""
+
+    name = "fake-filter"
+
+    def score(self, text: str) -> float:
+        return 0.1
+
+
+def test_a_loaded_filter_shows_its_name_and_threshold(
+    state: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(content, "_CURRENT", content.ClassifierGuard(Scorer(), 0.7))
+    code, body = readyz()
+    assert code == 200 and body["ready"] is True
+    assert body["guard"] == {"ready": True, "guard": "fake-filter", "detail": "threshold 0.7"}
 
 
 def test_the_process_can_be_up_and_not_ready(state: Any) -> None:
