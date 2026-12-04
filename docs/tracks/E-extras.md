@@ -521,6 +521,9 @@ C and D, beside the lead's tab named Brain.
     - no stream of the twenty or the deep cases carries a line;
     - the card draws g24's line first, `lang="sa"`, above its partial answer.
   - npm 112, view 56, typecheck and build clean, ruff clean on the script.
+- 4 Dec, **D-72 (#237): the 30 known private-use code points are replaced in A's reader.** X drew all 24 target sequences of the map (#237, 7401437263) with the page's fonts in Edge on Windows 11. Each draws as a sign, with no box (comment 7401458455).
+  - After A's reader, the 4,234 characters show on this laptop. Only the 5 unknown code points (33 characters) stay boxes.
+  - The page's code needs no change, and the guides' line on the empty boxes stays true for those 33.
 - 4 Dec, **D's injection filter (4b80540) needs nothing from the page.** A withheld question gets one `done`, decision `blocked`, with the fixed reply. The page draws that already, and is tested against the recorded `blocked` stream.
 
 #### Decided without the lead
