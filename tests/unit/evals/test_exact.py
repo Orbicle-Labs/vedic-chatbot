@@ -203,6 +203,33 @@ def test_a_left_out_mantra_counts_under_the_fields_a_second_source_confirms() ->
     assert exact.listed_facts(rows)[1] == {"atharva/14/1/1", "atharva/14/1/2"}
 
 
+def test_the_fixes_are_asked_with_the_name_words_of_the_mantras_outside_the_left_out_ones(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # #313: session A's `detail_corrections` takes the word keys of the stored names outside
+    # the left-out mantras, as `lib_read.list_index` builds them. A left-out mantra's own cells
+    # never count among them.
+    import vedic.db.lib_read as lib_read
+    from vedic.library.corrections import known_words
+    from vedic.library.shifted import DetailCells
+
+    rows = [
+        *facts(),
+        MantraFacts(mantra_id="atharva/14/1/1", deity="मयर", seer="घङच", metre="तथद"),
+    ]
+    monkeypatch.setattr(exact, "shifted_ids", lambda facts: {"atharva/14/1/1"})
+    asked: list[tuple[list[str], object]] = []
+
+    def detail_corrections(engine: object, mantras: list[MantraFacts], known: object) -> list[str]:
+        asked.append(([m.mantra_id for m in mantras], known))
+        return []
+
+    monkeypatch.setattr(lib_read, "detail_corrections", detail_corrections)
+    assert exact.read_fixes(rows, engine=object()) == []
+    outside = [DetailCells(f.mantra_id, f.seer, f.deity, f.metre) for f in facts()]
+    assert asked == [(["atharva/14/1/1"], known_words(outside))]
+
+
 def test_every_list_is_asked_in_hindi_english_and_roman_hindi() -> None:
     items = exact.list_items(facts())
     asked = {(i.kind, i.language) for i in items}

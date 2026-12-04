@@ -59,7 +59,7 @@ from pydantic import BaseModel, ConfigDict
 
 from vedic.core.config import REPO_ROOT, get_settings
 from vedic.core.ids import VEDAS, parse_mantra_id
-from vedic.library.corrections import Correction
+from vedic.library.corrections import Correction, known_words
 from vedic.library.lists import (
     exact_form,
     metre_fold,
@@ -389,12 +389,19 @@ def listed_facts(
 
 def read_fixes(facts: Sequence[MantraFacts], engine: Any = None) -> list[Correction]:
     """Session A's confirmed fields of the left-out mantras (D-70), computed from the stored rows
-    as A's lists compute them. Read only."""
+    as A's lists compute them (`lib_read.list_index`): the word keys of the names outside the
+    left-out mantras decide which moved cell is a name of its own (#313). Read only."""
     from vedic.core.database import get_engine
     from vedic.db.lib_read import detail_corrections
 
     shifted = shifted_ids(facts)
-    return detail_corrections(engine or get_engine(), [f for f in facts if f.mantra_id in shifted])
+    known = known_words(
+        DetailCells(f.mantra_id, f.seer, f.deity, f.metre)
+        for f in facts
+        if f.mantra_id not in shifted
+    )
+    left_out = [f for f in facts if f.mantra_id in shifted]
+    return detail_corrections(engine or get_engine(), left_out, known)
 
 
 def iast_name(name: str) -> str:
