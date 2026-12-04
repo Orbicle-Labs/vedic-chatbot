@@ -478,7 +478,7 @@ named B.
 - **#340 (from C, for C4.2), 6faf18d:** `works_by_ids` gives each work's twin, either way round, as `twin_passages` joins. The new field defaults to None.
 - **#342 (from C, for C2.5), 56230a1:** `lib_read.word_meaning_passages(key, mantra_ids, scope)` gives the searched passages of the given mantras that hold a dictionary entry of exactly that key.
   - The key is made as the dictionary makes it: `search_key(entry_key(word))`.
-  - Both went to `main` in #343 (5c51ece). Their data tests have not run on this laptop, because Postgres is down here.
+  - Both went to `main` in #343 (5c51ece). The lead tab ran their data tests on the Answer laptop against the rebuilt dictionary: 10 passed (#342). Each of 200 entries was found in its passage, and the twin test passed.
 - **#335 (from D), be135ef:** the sets, cards and translations commands print the gateway's hold against the daily cap beside A's estimate, also at `--max-usd 0`. The hold comes from `batch_hold_usd` over the same batches that are sent. `--max-usd` is still checked on the estimate.
 - **Phase 4 (4 Dec): A3.4 done.** D's four steps on #323 hold:
   - the two fingerprint lines equal A's;
