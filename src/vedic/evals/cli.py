@@ -1304,10 +1304,19 @@ def replay_checks(
             "else: how far the judge moves on its own."
         ),
     ] = False,
+    only: Annotated[
+        str,
+        typer.Option(
+            help="Question IDs, comma-separated: of the answers the check touches, only these "
+            "are replayed and judged; every other answer keeps its mark."
+        ),
+    ] = "",
 ) -> None:
     """Session C's attribution check, as the code is now, over a judged run's shown sentences
     (C4.2). The answers that change go to judge/v1; every other answer keeps its mark. With
-    --control, the same answers are marked again unchanged instead, in a folder of its own."""
+    --control, the same answers are marked again unchanged instead, in a folder of its own.
+    With --only, only the named answers are replayed: what a new rule adds, when the rest of
+    the check was judged before (C4.2 gap 2)."""
     from vedic.contracts.models import Passage
     from vedic.db.lib_read import passages_by_ids
     from vedic.evals import replay
@@ -1320,9 +1329,12 @@ def replay_checks(
     rows = passages_by_ids(ids) if ids else {}
     passages = {p: Passage.model_validate(row.model_dump()) for p, row in rows.items()}
     asked = {q.strip() for q in without_first.split(",") if q.strip()}
-    unknown = sorted(asked - base.keys())
+    named = {q.strip() for q in only.split(",") if q.strip()}
+    unknown = sorted((asked | named) - base.keys())
     if unknown:
         refuse(f"not in run {run}: {', '.join(unknown)}")
+    if named and asked - named:
+        refuse("--without-first names a question --only leaves out")
     changed: list[replay.Replayed] = []
     seconds: list[replay.Replayed] = []
     for answer in answers:
@@ -1335,6 +1347,17 @@ def replay_checks(
             if second is None:
                 refuse(f"{answer.qid} has no model sentence to leave out")
             seconds.append(second)
+    in_all = len(changed)
+    not_touched: list[str] = []
+    if named:
+        not_touched = sorted(named - {r.qid for r in changed})
+        changed = [r for r in changed if r.qid in named]
+        typer.echo(
+            f"The check touches {in_all} answers of {len(answers)}; --only replays "
+            f"{len(changed)} of them, and every other answer keeps its mark."
+        )
+        if not_touched:
+            typer.echo(f"Named, but the check does not touch them: {', '.join(not_touched)}")
     to_partial = sorted(
         r.qid for r in changed if r.decision == "partial" and base[r.qid].decision == "answered"
     )
@@ -1425,6 +1448,9 @@ def replay_checks(
         "check": "vedic.answer.checks.points_elsewhere",
         "judge": judging.PROMPT.label,
         "touched": {r.qid: list(r.dropped) for r in changed},
+        "only": sorted(named) or None,  # --only: the rest of the check keeps the run's marks
+        "touched_in_all": in_all,
+        "named_not_touched": not_touched,
         "without_first": {r.qid: list(r.dropped) for r in seconds},
         "to_partial": to_partial,
         "emptied": emptied,
