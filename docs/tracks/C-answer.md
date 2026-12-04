@@ -2181,3 +2181,21 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - The traces keep neither `missing` nor the pick labels.
   - **Added to the paired run's report, beside the line, before any run:** side A's doubted rows are split by these four kinds, with each kind's labels under `write`. The four points do not change.
   - B may draft select v3 (a question answered in its main point is answerable). C reviews it.
+  - **`selector_missing` added to the record** (D's proposal on #363, B's column): yes or no only, never the words, behaviour-neutral, with a test. B's other column, the kinds of pick, needs a `picks` field on the `Selection` contract. That is B's change, one at a time; C recorded it as B's choice (comment 7424449704).
+- 5 Dec 02:46 IST, **C4.2's ranked order from the full run** (D's `vedic eval misses`, free; 107 answers not fully right):
+  - **By stage:**
+    - selector 21, plus the selector's doubt 8 (B's side, and C's measure of 1684de1);
+    - support check 20;
+    - search 14;
+    - writer 13;
+    - code checks 10;
+    - deep path 8;
+    - "code route" 9: lists by code, which the judge does not mark, as in the baseline;
+    - errors 2, judge 2.
+  - **By label: 12 of the run's 18 wrong answers are on the deep path** (12 of 80 deep answers; the baseline had 10 of 79). The normal path has 6 wrong in 271.
+  - **What the 12 deep wrongs are** (the judge's reasons, read locally; IDs only here). Most are one bad sentence among 6 to 19 good ones:
+    - **5, a claim about the passages themselves:** that two are on the same or another mantra, that one work wrote both, or that a deity is addressed where the passage names none. q1066, q2031, q2033, q2077, q2086.
+    - **3, a view given to the wrong commentator through a pronoun** ("He" after another name, or a translator credited with the original's view): q2051, q2062, q3086.
+    - **4, misreadings or drift:** q1013, q2030, q2038, q3053.
+  - **A code rule on such claims would be too blunt** (scratch `c42f/cross_claims.py`). Its cue words appear in 27 of 80 deep answers in the full run and 30 of 79 in the baseline: 33 fully right, 14 partly right and 10 wrong in all. So, as with gap 3, there is no code drop.
+  - **The next C4.2 candidate is the deep path's cross-passage claims,** in the deep writer's prompt (`write_deep`) or the deep check's (`check_deep`). The deep check passed these sentences. Each would get a line and a measured run first. A paired deep run on the 83 theme questions costs about $13.40 an arm at $0.1618 a deep answer, so it goes to Brain before any NEED.

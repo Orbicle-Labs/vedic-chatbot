@@ -179,6 +179,25 @@ async def test_the_record_says_the_selector_doubted_whatever_the_doubt_policy_di
     assert done.record is not None and done.record.selector_doubted is True
 
 
+async def test_the_record_says_whether_the_selector_named_a_missing_part_never_what(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """B on #363: yes or no only. The words of `missing` never reach the record, and the
+    answer is the same as with no part named."""
+    replay(tmp_path, monkeypatch)
+    named = await ask(DOUBT, selector_doubt="write")
+    unnamed = await ask(DOUBT.model_copy(update={"missing": None}), selector_doubt="write")
+    blank = await ask(DOUBT.model_copy(update={"missing": "  "}), selector_doubt="write")
+    assert named[-1].record is not None and named[-1].record.selector_missing is True
+    assert unnamed[-1].record is not None and unnamed[-1].record.selector_missing is False
+    assert blank[-1].record is not None and blank[-1].record.selector_missing is False
+    assert "invented wick" not in named[-1].record.model_dump_json()
+    shown = [[e.sentence for e in events if e.kind == "sentence"] for events in (named, unnamed)]
+    assert shown[0] == shown[1] and named[-1].decision is unnamed[-1].decision
+    failed = (await ask(FAILED.model_copy(update={"missing": "the invented wick"})))[-1]
+    assert failed.record is not None and failed.record.selector_missing is False
+
+
 async def test_a_failed_selector_or_a_confident_one_is_not_a_doubt(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
