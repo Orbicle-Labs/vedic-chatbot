@@ -39,6 +39,10 @@ PAYLOAD_INDEXES = ("mantra_id", "work_id", "lang", "veda")
 QUANTILE = 0.99
 OVERSAMPLING = 2.0
 UPSERT_BATCH = 256
+LOAD_TIMEOUT_S = 120  # a load's client: an upsert of 256 points can pass httpx's 5 s (#300)
+UPSERT_TRIES = 3  # a batch that timed out is sent again: its point IDs are fixed
+INDEXING_THRESHOLD_KB = 20_000  # Qdrant's default, set back once the points are in
+GREEN_WAIT_S = 1800  # how long a load waits for the new build's index before the alias moves
 
 
 def pipeline_dim() -> int:
@@ -112,17 +116,23 @@ def points_from_archive(
 
 
 async def create_collection(
-    client: AsyncQdrantClient, name: str, dim: int, *, on_disk: bool = False
+    client: AsyncQdrantClient, name: str, dim: int, *, on_disk: bool = False, bulk: bool = False
 ) -> None:
     """A collection of `dim` vectors, cosine, with an INT8 copy kept in RAM. With `on_disk`
     the original vectors are `cold` (qdrant-client 1.20: `memory`, which replaces the
     deprecated `on_disk` flag): kept on disk and read on use, for a library larger than the
     RAM to spare. Search runs on the INT8 copy either way and rescores from the originals, so
-    the results are the same; a rescore may read from disk."""
+    the results are the same; a rescore may read from disk.
+
+    With `bulk` the vector index is off (`indexing_threshold: 0`), as Qdrant advises for a bulk
+    upload: the optimizer then does not index while points still arrive, which made an upsert
+    of the full library time out (#300). `index_after_bulk` turns it back on."""
     memory = qm.Memory.COLD if on_disk else None
+    optimizers = qm.OptimizersConfigDiff(indexing_threshold=0) if bulk else None
     await client.create_collection(
         name,
         vectors_config=qm.VectorParams(size=dim, distance=qm.Distance.COSINE, memory=memory),
+        optimizers_config=optimizers,
         quantization_config=qm.ScalarQuantization(
             scalar=qm.ScalarQuantizationConfig(
                 type=qm.ScalarType.INT8, quantile=QUANTILE, always_ram=True
@@ -131,6 +141,43 @@ async def create_collection(
     )
     for field in PAYLOAD_INDEXES:
         await client.create_payload_index(name, field, qm.PayloadSchemaType.KEYWORD)
+
+
+async def upsert_batch(client: AsyncQdrantClient, name: str, batch: list[qm.PointStruct]) -> None:
+    """One batch, sent again on a failure up to `UPSERT_TRIES` times. Safe, since an upsert of
+    the same point IDs writes the same points (#300)."""
+    for attempt in range(1, UPSERT_TRIES + 1):
+        try:
+            await client.upsert(name, points=batch)
+            return
+        except Exception as error:  # a timeout or a dropped connection; the last one is raised
+            if attempt == UPSERT_TRIES:
+                raise
+            log.warning(
+                "upsert_retry", collection=name, attempt=attempt, error=type(error).__name__
+            )
+            await asyncio.sleep(2 * attempt)
+
+
+async def index_after_bulk(
+    client: AsyncQdrantClient, name: str, wait_s: float = GREEN_WAIT_S, poll_s: float = 2.0
+) -> bool:
+    """Turn the vector index back on and wait for the build to be indexed (status green). Returns
+    False if `wait_s` passed first. Search is right either way; an unindexed build is only
+    slower, so the load still moves the alias and logs it."""
+    await client.update_collection(
+        name, optimizers_config=qm.OptimizersConfigDiff(indexing_threshold=INDEXING_THRESHOLD_KB)
+    )
+    waited = 0.0
+    while True:
+        status = (await client.get_collection(name)).status
+        if status == qm.CollectionStatus.GREEN:
+            return True
+        if waited >= wait_s:
+            log.warning("index_not_finished", collection=name, status=str(status), waited_s=waited)
+            return False
+        await asyncio.sleep(poll_s)
+        waited += poll_s
 
 
 KEEP_BUILDS = 2  # the live build and the one before it, for a quick way back
@@ -169,16 +216,17 @@ async def load_structs(
         raise ValueError("keep must be at least 1: the live build")
     await _drop_failed_builds(client, alias)
     name = f"{alias}__{datetime.now(UTC):%Y%m%dT%H%M%S%f}"
-    await create_collection(client, name, dim, on_disk=on_disk)
+    await create_collection(client, name, dim, on_disk=on_disk, bulk=True)
     try:
         batch: list[qm.PointStruct] = []
         for struct in structs:
             batch.append(struct)
             if len(batch) == UPSERT_BATCH:
-                await client.upsert(name, points=batch)
+                await upsert_batch(client, name, batch)
                 batch = []
         if batch:
-            await client.upsert(name, points=batch)
+            await upsert_batch(client, name, batch)
+        await index_after_bulk(client, name)
         await _move_alias(client, alias, name)
     except BaseException:
         # A load that stops leaves no half-built collection: the alias still points to the

@@ -35,6 +35,7 @@ from vedic.search.keyword import PassageRow as KeywordRow
 from vedic.search.keyword import build_indexes
 from vedic.search.qdrant import (
     KEEP_BUILDS,
+    LOAD_TIMEOUT_S,
     DensePassage,
     DensePoint,
     load_collection,
@@ -166,7 +167,7 @@ def load(
 
 
 async def _load(alias: str, points: Iterator[DensePoint], *, on_disk: bool, keep: int) -> str:
-    client = AsyncQdrantClient(url=get_settings().qdrant_url)
+    client = AsyncQdrantClient(url=get_settings().qdrant_url, timeout=LOAD_TIMEOUT_S)  # #300
     try:
         return await load_collection(
             client, alias, points, pipeline_dim(), on_disk=on_disk, keep=keep
@@ -209,7 +210,7 @@ def _load_units(collection: str, scope: Scope, *, on_disk: bool, keep: int) -> N
 async def _load_points(
     alias: str, points: Iterator[qm.PointStruct], *, on_disk: bool, keep: int
 ) -> str:
-    client = AsyncQdrantClient(url=get_settings().qdrant_url)
+    client = AsyncQdrantClient(url=get_settings().qdrant_url, timeout=LOAD_TIMEOUT_S)  # #300
     try:
         return await load_structs(client, alias, points, pipeline_dim(), on_disk=on_disk, keep=keep)
     finally:

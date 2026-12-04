@@ -1,0 +1,67 @@
+"""D-70 on the Atharvaveda block (#283): a field is corrected only where the source's sukta cell
+confirms it in its place. Invented names and cells only; never library text."""
+
+from __future__ import annotations
+
+from vedic.library.corrections import corrections, sukta_details
+from vedic.library.shifted import DetailCells
+
+# The source's cell of one invented sukta: the seer, the deity, then numbers and their metres.
+SUKTA = "सुकविः। वनपतिः। १, ३ वेणुका। २ निचृद्वेणुका। (४ सुधरः) ५-७ कलिका। तृचम्॥"
+
+
+def found(cells: DetailCells, source: str = SUKTA) -> list[tuple[str, str, str]]:
+    return [(c.field, c.value, c.given_column) for c in corrections(cells, source, "w|r1")]
+
+
+def block(number: int, rishi: str | None, devata: str | None, chhanda: str | None) -> DetailCells:
+    """A mantra of the block, its cells as headed: seer = Rishi, deity = Devata, metre = Chhanda."""
+    return DetailCells(f"atharva/14/1/{number}", seer=rishi, deity=devata, metre=chhanda)
+
+
+def test_the_source_cell_is_read_by_place() -> None:
+    details = sukta_details(SUKTA)
+    assert "sukav" in details.seer and "vanapat" in details.deity
+    assert "venuk" in details.numbered(3) and "venuk" not in details.numbered(2)
+    assert "kalik" in details.numbered(6)  # a range
+
+
+def test_a_block_mantra_gets_each_field_from_the_cell_it_stands_in() -> None:
+    # In the block the seer stands under Chhanda, the deity under Rishi, the metre under Devata.
+    assert found(block(1, rishi="वनपतिः", devata="वेणुका", chhanda="सुकविः")) == [
+        ("seer", "सुकविः", "Chhanda"),
+        ("deity", "वनपतिः", "Rishi"),
+        ("metre", "वेणुका", "Devata"),
+    ]
+
+
+def test_a_metre_must_be_named_for_the_mantra_s_own_number() -> None:
+    assert ("metre", "वेणुका", "Devata") not in found(block(2, "वनपतिः", "वेणुका", "सुकविः"))
+    # the same metre in another sandhi spelling is the same metre
+    assert ("metre", "निचृत् वेणुका", "Devata") in found(block(2, "वनपतिः", "निचृत् वेणुका", None))
+
+
+def test_a_deity_may_be_named_for_its_number() -> None:
+    assert ("deity", "सुधरः", "Rishi") in found(block(4, "सुधरः", None, None))
+    assert found(block(5, "सुधरः", None, None)) == []
+
+
+def test_a_name_found_only_in_part_confirms_nothing() -> None:
+    assert found(block(1, rishi=None, devata=None, chhanda="सुकविः कौशलः")) == []
+    assert found(block(1, rishi="वनपतिः, धीरः", devata=None, chhanda=None)) == []  # one of two
+
+
+def test_a_field_the_source_does_not_name_stays_out() -> None:
+    assert found(block(1, rishi="धीरः", devata="धीरः", chhanda="धीरः")) == []
+    assert found(block(1, rishi=None, devata=None, chhanda=None)) == []
+    assert found(block(1, "वनपतिः", "वेणुका", "सुकविः"), source="") == []
+
+
+def test_the_mantra_outside_the_block_reads_as_headed() -> None:
+    cells = DetailCells("atharva/19/71/1", seer="सुकविः", deity="वनपतिः", metre="कलिका")
+    assert found(cells) == [("seer", "सुकविः", "Rishi"), ("deity", "वनपतिः", "Devata")]
+
+
+def test_every_correction_names_its_source_record() -> None:
+    [first, *_] = corrections(block(1, "वनपतिः", "वेणुका", "सुकविः"), SUKTA, "w|r1")
+    assert (first.mantra_id, first.source_record_id) == ("atharva/14/1/1", "w|r1")

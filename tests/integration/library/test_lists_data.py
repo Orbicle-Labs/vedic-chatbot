@@ -21,7 +21,7 @@ from sqlalchemy.exc import OperationalError
 
 from vedic.core.database import get_engine
 from vedic.db import lib_tables as lib
-from vedic.db.lib_read import list_index, mantras_listed
+from vedic.db.lib_read import detail_corrections, list_index, mantras_listed
 from vedic.library.lists import (
     NAME_KINDS,
     ListKind,
@@ -130,6 +130,9 @@ def test_the_name_check_finds_nothing_outside_the_left_out_mantras(
 def test_every_stored_name_finds_every_mantra_that_carries_it_and_no_shifted_one(
     engine: Engine, ordered: list[Row], shifted: set[str], kind: ListKind
 ) -> None:
+    # D-70 (#283): a left-out mantra is listed only under a field the source confirms.
+    fixed = detail_corrections(engine, [r for r in ordered if r.mantra_id in shifted])
+    corrected = {(found.mantra_id, found.field) for found in fixed}
     expected: dict[str, set[str]] = defaultdict(set)
     by_form: dict[str, set[str]] = defaultdict(set)  # a deity's or seer's row (#265)
     for row in ordered:
@@ -147,12 +150,28 @@ def test_every_stored_name_finds_every_mantra_that_carries_it_and_no_shifted_one
             missed.append(len(mantra_ids))
         elif kind != "metre" and set(rows[0].mantra_ids) != by_form[exact_form(name)]:
             widened.append(len(rows[0].mantra_ids) - len(by_form[exact_form(name)]))
-        leaked += sum(len(shifted.intersection(row.mantra_ids)) for row in rows)
+        leaked += sum(
+            1
+            for row in rows
+            for mantra_id in shifted.intersection(row.mantra_ids)
+            if (mantra_id, kind) not in corrected
+        )
     print(
         f"\n{kind}: {len(expected):,} names, {skipped} skipped as question words,"
         f" {len(missed)} missed ({sum(missed)} mantras), {len(widened)} first rows wider"
         f" than their form, {leaked} shifted mantras listed"
     )
+    unlisted = [
+        found.mantra_id
+        for found in fixed
+        if found.field == kind
+        and found.mantra_id
+        not in {
+            m for row in mantras_listed(kind, found.value, engine=engine) for m in row.mantra_ids
+        }
+    ]
+    print(f"{kind}: {sum(f.field == kind for f in fixed)} corrected, {len(unlisted)} not listed")
+    assert unlisted == []  # every corrected field is in its list
     assert missed == []
     assert widened == []  # the named form's row holds only its own mantras
     assert skipped <= 2
