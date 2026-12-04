@@ -200,14 +200,18 @@ async def index_after_bulk(
     """Turn the vector index back on and wait until the build is indexed: status green, and no
     optimization running or queued. Green alone could be read before the optimizer has taken up
     the new setting (A on #301). Grey means paused optimizations, which any update starts
-    again (Qdrant's docs), so the setting is sent once more. Returns False if `wait_s` passed
-    first. Search is right either way; an unindexed build is only slower, so the load still
-    moves the alias and logs it."""
+    again (Qdrant's docs), so the setting is sent once more. Red, an error Qdrant could not
+    recover from, is raised: the load then drops the build and the alias stays where it was.
+    Returns False if `wait_s` passed first. Search is right either way; an unindexed build is
+    only slower, so the load still moves the alias and logs it."""
     await _indexing_on(client, name)
     waited = 0.0
     nudged = False
     while True:
-        status = (await client.get_collection(name)).status
+        info = await client.get_collection(name)
+        status = info.status
+        if status == qm.CollectionStatus.RED:  # an error Qdrant could not recover from (A on #304)
+            raise RuntimeError(f"Qdrant reports the build {name} red: {info.optimizer_status}")
         if status == qm.CollectionStatus.GREEN and not await _optimizing(client, name):
             return True
         if status == qm.CollectionStatus.GREY and not nudged:

@@ -78,7 +78,7 @@ class Fake:
 
     async def get_collection(self, name: str) -> Any:
         status = self.statuses.pop(0) if len(self.statuses) > 1 else self.statuses[0]
-        return SimpleNamespace(status=qm.CollectionStatus(status))
+        return SimpleNamespace(status=qm.CollectionStatus(status), optimizer_status="ok")
 
     async def get_optimizations(self, name: str) -> Any:
         busy = self.optimizing.pop(0) if len(self.optimizing) > 1 else self.optimizing[0]
@@ -195,6 +195,18 @@ def test_grey_sends_the_index_setting_once_more() -> None:
     fake = Fake(statuses=["grey", "grey", "yellow", "green"])
     assert asyncio.run(index_after_bulk(fake, "build"))  # type: ignore[arg-type]
     assert [call for call, _ in fake.calls].count("indexing_on") == 2  # once, then one nudge
+
+
+def test_a_build_qdrant_reports_red_never_goes_live_and_the_live_one_stays() -> None:
+    fake = Fake(statuses=["yellow", "red"])
+    live = "passages_full__20261201T000000000000"
+    fake.collections.append(live)
+    fake.aliases[ALIAS] = live
+    with pytest.raises(RuntimeError, match="red"):
+        asyncio.run(load_structs(fake, ALIAS, points(3), DIM, keep=1))  # type: ignore[arg-type]
+    assert fake.collections == [live]  # the red build was dropped, the live one kept
+    assert fake.aliases[ALIAS] == live
+    assert "alias" not in [call for call, _ in fake.calls]
 
 
 def test_where_optimizations_are_not_reported_green_decides(
