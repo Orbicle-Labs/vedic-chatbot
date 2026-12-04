@@ -28,9 +28,10 @@ logging:
 injection_filter:
   # D2.4 (#168): Llama Prompt Guard 2 86M, loaded only from the folder the lead fills by hand,
   # ../vedic-local/models/llama-prompt-guard-2-86m/ (D-71). A score at or above the threshold
-  # gets the fixed refusal. null until it is measured on the red-team pack and on ordinary
-  # questions: the filter then loads nothing and blocks nothing (vedic.guard.content).
-  threshold: null
+  # gets the fixed refusal. null loads nothing and blocks nothing (vedic.guard.content).
+  # 0.7: the lead's pick of 5 Dec (#168), by the second measure on the pack and 200 ordinary
+  # questions (filter-20261204-pg2-second): 6 of 36 attacks caught, no ordinary question held.
+  threshold: 0.7
 
 privacy:
   # D-71, the lead on 4 Dec: D-67 is reversed for the prototype. An e-mail address or a phone
