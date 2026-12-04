@@ -219,6 +219,19 @@ def test_a_hindi_sentence_ending_in_a_full_stop_still_ends_there() -> None:
     assert [s.text for s in out] == ["पं. कल्पित कहते हैं.", "दूसरा वाक्य है।"]
 
 
+def test_an_ellipsis_inside_a_quotation_does_not_end_the_sentence() -> None:
+    # #45: a quotation shortened with "..." was shown as three sentences, two of them a few
+    # words only (q1051 of 29 Nov). An ellipsis never ends a sentence; the end after it does.
+    assembler = SentenceAssembler()
+    sentences = [
+        'कल्पित भाष्य में पंक्ति है "अमुक न ... तमुक ... धमुक" इसी उपमा में।',
+        'The invented line reads "amuka ... tamuka" and it ends.',
+        "Next one.",
+    ]
+    out = assembler.add(" ".join(sentences), []) + assembler.finish()
+    assert [s.text for s in out] == sentences
+
+
 def test_a_short_veda_reference_stays_inside_its_sentence() -> None:
     # "ऋ. 1.1.1" is how commentaries write a reference; its full stop ends no block.
     text = "इसका प्रमाण ऋ. 1.1.1 में है। Compare RV. 1.1.2 here."

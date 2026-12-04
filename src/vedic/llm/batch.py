@@ -132,6 +132,24 @@ def _status_of(result: claude.ClaudeResult) -> ItemStatus:
     return "errored"
 
 
+def batch_hold_usd(
+    role: str,
+    prompt: PromptRef | tuple[str, int],
+    users: Sequence[str],
+    *,
+    schema: type[BaseModel] | None = None,
+    shared: str = "",
+) -> float:
+    """What the gateway holds against the daily cap for a batch of these user turns until it
+    is fetched: the worst case `submit_batch` takes, one token a character and every reply at
+    its role's max_tokens, at the undiscounted price. A command prints it beside its own
+    estimate, so the cap's room is planned on the figure that is held. No call is made."""
+    if not users:
+        return 0.0
+    call = gateway.claude_call(role, prompt, users[0], schema, for_batch=True, shared=shared)
+    return sum(gateway._claude_worst(call, user) for user in users)
+
+
 async def submit_batch(
     role: str,
     prompt: PromptRef | tuple[str, int],

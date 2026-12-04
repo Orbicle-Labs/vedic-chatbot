@@ -56,14 +56,15 @@ PARTLY_IN_PASSAGES = "PARTLY_IN_PASSAGES"
 # Where a sentence of the written answer ends: a danda or double danda (with a verse number
 # between two of them), a question or exclamation mark, a full stop before a space (not after
 # a digit or a capital, so "1.1.1" and initials hold together), or a line break. Closing
-# quotes and the spaces after the end stay with the sentence. Passages are cut by C2's rule
-# instead (split_sentences), because the library's sections use it too.
+# quotes and the spaces after the end stay with the sentence. An ellipsis is no end: a
+# quotation shortened with "..." was shown as three sentences (#45, q1051 of 29 Nov). Passages
+# are cut by C2's rule instead (split_sentences), because the library's sections use it too.
 _END = re.compile(
     r"""
     (?:
         [।॥]+(?:[ \t]*[0-9०-९]+[ \t]*[।॥]+)?
       | [?!]+
-      | (?<![0-9A-Z])\.(?=["'”’)\]]*\s)
+      | (?<![0-9A-Z.])\.(?=["'”’)\]]*\s)
       | \n
     )
     ["'”’)\]]*

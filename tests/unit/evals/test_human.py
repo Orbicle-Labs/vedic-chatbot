@@ -275,6 +275,31 @@ def test_the_twin_work_s_record_counts_in_its_own_measure_only() -> None:
     assert runner.twin_works([("Sk", "Hi")]) == {"Sk": {"Hi"}, "Hi": {"Sk"}}
 
 
+def test_a_record_linked_by_its_text_counts_under_its_stored_row_id() -> None:
+    # #315 (A on #283): a record A linked by its own text keeps its row ID, which an ID built
+    # from the work and the mantra does not name. The stored IDs are read when a run loads the
+    # set, for the named works and their twins, on the named mantras only.
+    q = asked("s1", "open", work_ids=("W",), mantra_keys=("rig/9/9/9", "rig/8/8/*"))
+    twinned = runner.with_twin_works([q], runner.twin_works([("W", "T")]))
+    stored = [
+        ("W", "rig/9/9/9", "W|row/354|1"),
+        ("T", "rig/9/9/9", "T|row/12|1"),
+        ("W", "rig/7/7/7", "W|row/99|1"),  # a mantra the question does not name
+        ("X", "rig/9/9/9", "X|row/5|1"),  # a work the question does not name
+    ]
+    loaded = runner.with_stored_records(twinned, stored)[0]
+    assert isinstance(loaded, HumanQuestion)
+    assert loaded.expected_records() == {"W|rig/9/9/9|1", "W|row/354|1"}
+    assert loaded.twin_records() == {"T|rig/9/9/9|1", "T|row/12|1"}
+    found = {"p1": Ranked(mantra_id="rig/9/9/9", record_id="W|row/354|1")}
+    chosen = trace("s1", "p1").model_copy(update={"selected_ids": ("p1",)})
+    assert runner.question_hits(loaded, chosen, found, {}, None)["record_in_selected"] is True
+    assert "stored_records" not in loaded.model_dump_json()  # never written into a set file
+    # a question that names no works is left as it is
+    plain = asked("h1", "open")
+    assert runner.with_stored_records([plain], stored) == [plain]
+
+
 def test_a_sheet_without_its_columns_is_refused(tmp_path: Path) -> None:
     path = tmp_path / "sheet.csv"
     path.write_text("qid,question\nh001,An invented question?\n", encoding="utf-8")

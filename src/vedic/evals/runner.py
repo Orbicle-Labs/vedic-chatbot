@@ -741,6 +741,49 @@ def library_twin_works(engine: sa.Engine | None = None) -> dict[str, set[str]]:
     return twin_works((work, twin) for work, twin in rows)
 
 
+def with_stored_records(
+    questions: Sequence[SetQuestion], stored: Iterable[tuple[str, str, str]]
+) -> list[SetQuestion]:
+    """Each question that names its works gets the stored records of those works and their
+    twins on its mantras, as (work_id, mantra_id, record_id) (#315: A's linked records keep
+    their row IDs)."""
+    by_work: dict[str, list[tuple[str, str, str]]] = defaultdict(list)
+    for row in stored:
+        by_work[row[0]].append(row)
+    out: list[SetQuestion] = []
+    for q in questions:
+        if isinstance(q, HumanQuestion) and q.work_ids:
+            mantras = set(q.mantra_keys)
+            rows = sorted(
+                row
+                for work in (*q.work_ids, *q.twin_work_ids)
+                for row in by_work.get(work, [])
+                if row[1] in mantras
+            )
+            q = q.model_copy(update={"stored_records": tuple(rows)})
+        out.append(q)
+    return out
+
+
+def library_records(
+    questions: Sequence[SetQuestion], engine: sa.Engine | None = None
+) -> list[tuple[str, str, str]]:
+    """Session A's records of the works the questions name, and their twins, on the mantras
+    they name, read only: (work_id, mantra_id, record_id)."""
+    from vedic.db.lib_tables import records
+
+    named = [q for q in questions if isinstance(q, HumanQuestion) and q.work_ids]
+    works = sorted({w for q in named for w in (*q.work_ids, *q.twin_work_ids)})
+    mantras = sorted({m for q in named for m in q.mantra_keys if not m.endswith("/*")})
+    if not works or not mantras:
+        return []
+    stmt = sa.select(records.c.work_id, records.c.mantra_id, records.c.record_id).where(
+        records.c.work_id.in_(works), records.c.mantra_id.in_(mantras)
+    )
+    with (engine or get_engine()).connect() as conn:
+        return [(w, m, r) for w, m, r in conn.execute(stmt).all()]
+
+
 def same_text_for(questions: Sequence[SetQuestion]) -> dict[str, list[str]]:
     """For the mantras that people expected, the other mantras with the same text, from
     session A's table. Empty for a set with no such mantras."""
