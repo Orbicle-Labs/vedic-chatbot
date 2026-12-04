@@ -446,9 +446,12 @@ def mantras_listed(
     it across spellings and scripts, the longest first. For "word", Devanagari only, with
     accents and the avagraha mark ignored. Empty when no stored name or form is in the text.
 
-    One row, except for a main metre (D-58): its own row first, then one row per stored
-    variant that holds it, the most mantras first. Every row carries the same `typed`. The
-    left-out Atharvaveda mantras of D-59 and D-66 are in no deity, seer or metre row."""
+    A deity or a seer gives one row per stored form of the name found, each with only its own
+    mantras: the form the question named first, then the most mantras first (D-71 point 11,
+    #265). A metre gives one row, and a main metre (D-58) its own row first, then one row per
+    stored variant that holds it, the most mantras first. A word gives one row. Every row
+    carries the same `typed`. The left-out Atharvaveda mantras of D-59 and D-66 are in no
+    deity, seer or metre row."""
     return [
         MantraListRow(kind=row.kind, name=row.name, typed=row.typed, mantra_ids=row.mantra_ids)
         for row in list_index(engine or get_engine(), scope).find(kind, text)

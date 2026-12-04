@@ -48,10 +48,11 @@ def load_mantras() -> tuple[list[MantraText], Counter[str]]:
             if parts is None:
                 left_out["no_reference"] += 1
                 continue
-            text = clean_cell(row.cells.get(columns.text, "")) or clean_cell(
+            # As ingest stores them since D-72: the plain columns without accent marks.
+            text = clean_cell(row.cells.get(columns.text, ""), plain=True) or clean_cell(
                 row.cells.get(columns.text_accented, "")
             )
-            pada = clean_cell(row.cells.get(columns.pada, "")) or clean_cell(
+            pada = clean_cell(row.cells.get(columns.pada, ""), plain=True) or clean_cell(
                 row.cells.get(columns.pada_accented, "")
             )
             rows.append(MantraText(mantra_id(veda, parts), text, pada))

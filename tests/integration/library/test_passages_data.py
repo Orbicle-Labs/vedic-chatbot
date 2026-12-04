@@ -45,7 +45,7 @@ def test_the_mantra_key_finds_the_same_text_groups_c2_found(data_dir: Path) -> N
             parts = parse_ref(row.cells[REF_COLUMN])
             if parts is not None:
                 keys[f"{found.name}/{ref_text(parts)}"] = mantra_key(
-                    clean_cell(row.cells[tables.mantra_columns.text])
+                    clean_cell(row.cells[tables.mantra_columns.text], plain=True)  # as ingest
                 )
     sizes = collections.Counter(key for key in keys.values() if key)
     in_group = sum(1 for key in keys.values() if key and sizes[key] > 1)

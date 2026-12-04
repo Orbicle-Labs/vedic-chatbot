@@ -65,7 +65,8 @@ def profile_rows(engine: Engine, profile: Profile) -> tuple[list[dict[str, Any]]
     with engine.connect() as conn:
         for found in conn.execute(stmt):
             cells += 1
-            entries = parse(found.text[found.start_pos : found.end_pos], profile.format)
+            cell = found.text[found.start_pos : found.end_pos]
+            entries = parse(cell, profile.format, profile.rules)
             with_entries += bool(entries)
             keys = frozenset(word_key(form) for form in pada_forms(found.pada or ""))
             for entry in entries:

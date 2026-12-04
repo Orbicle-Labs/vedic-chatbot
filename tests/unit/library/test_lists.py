@@ -91,7 +91,7 @@ NAMES = ListIndex(
 
 
 def test_a_deity_is_found_in_roman_iast_or_devanagari() -> None:
-    ids = ["rig/1/1/1", "rig/1/1/2", "atharva/1/1/0/1"]
+    ids = ["rig/1/1/1", "atharva/1/1/0/1"]
     assert found(NAMES, "deity", "Which mantras are addressed to Kalasha?") == (
         "कलशः",
         "Kalasha",
@@ -102,10 +102,30 @@ def test_a_deity_is_found_in_roman_iast_or_devanagari() -> None:
     assert found(NAMES, "deity", "Kalash ke mantra") == ("कलशः", "Kalash", ids)
 
 
-def test_spellings_of_one_name_fall_together_and_the_commonest_is_shown() -> None:
-    [match] = NAMES.find("deity", "कलशो")
-    assert match.name == "कलशः"  # two mantras against one
-    assert len(match.mantra_ids) == 3
+def rows_of(index: ListIndex, kind: str, text: str) -> list[tuple[str, list[str]]]:
+    return [(row.name, row.mantra_ids) for row in index.find(kind, text)]  # type: ignore[arg-type]
+
+
+def test_each_stored_form_of_a_deity_is_its_own_row_and_the_named_form_comes_first() -> None:
+    # #265 (D-71 point 11): the loose key finds the name; the forms are never merged.
+    kalasha = ("कलशः", ["rig/1/1/1", "atharva/1/1/0/1"])
+    kalasho = ("कलशो", ["rig/1/1/2"])
+    assert rows_of(NAMES, "deity", "कलशो") == [kalasho, kalasha]  # typed exactly
+    assert rows_of(NAMES, "deity", "Kalasha") == [kalasha, kalasho]  # loose: the commonest
+    assert rows_of(NAMES, "deity", "कलश") == [kalasha, kalasho]  # no visarga: the same form
+
+
+def test_a_visarga_or_an_anusvara_written_otherwise_is_the_same_form() -> None:
+    index = ListIndex(
+        [
+            mantra("rig/1/1/1", deity="कंदरः"),
+            mantra("rig/1/1/2", deity="कन्दर"),
+            mantra("rig/1/1/3", deity="कन्दर:"),
+        ]
+    )
+    [(name, ids)] = rows_of(index, "deity", "Kandara")
+    assert ids == ["rig/1/1/1", "rig/1/1/2", "rig/1/1/3"]
+    assert name in {"कंदरः", "कन्दर", "कन्दरः"}
 
 
 def test_a_plural_finds_the_name() -> None:
@@ -138,19 +158,48 @@ def test_an_exact_devanagari_name_beats_a_longer_loose_one() -> None:
     assert match.name == "वनी"
 
 
-def test_a_seer_is_found_by_his_own_name_without_the_family_name() -> None:
-    assert found(NAMES, "seer", "mantras seen by Sukavi") == (
-        "सुकविः",
-        "Sukavi",
-        ["rig/1/1/1", "rig/1/1/2"],
-    )
+def test_a_seer_is_found_by_his_own_name_and_a_full_name_is_a_row_of_its_own() -> None:
+    # #265: a full name found by its first word is never counted under the seer's own name.
+    assert rows_of(NAMES, "seer", "mantras seen by Sukavi") == [
+        ("सुकविः", ["rig/1/1/2"]),
+        ("सुकविः कौशलः", ["rig/1/1/1"]),
+    ]
     assert found(NAMES, "seer", "Sukavi Kaushala") == (
         "सुकविः कौशलः",
         "Sukavi Kaushala",
         ["rig/1/1/1"],
     )
-    assert found(NAMES, "seer", "Dhira") == ("धीरः", "Dhira", ["rig/1/1/3", "sama/5"])
+    assert rows_of(NAMES, "seer", "Dhira") == [("धीरः", ["rig/1/1/3"]), ("धीरः कौशलः", ["sama/5"])]
     assert found(NAMES, "seer", "Kaushala") is None  # the family name alone is no seer
+
+
+def test_the_seer_s_own_name_comes_first_even_when_a_full_name_has_more_mantras() -> None:
+    index = ListIndex(
+        [
+            mantra("rig/1/1/1", seer="मधुकः वैरः"),
+            mantra("rig/1/1/2", seer="मधुकः वैरः"),
+            mantra("rig/1/1/3", seer="मधुकः"),
+        ]
+    )
+    assert rows_of(index, "seer", "Madhuka") == [
+        ("मधुकः", ["rig/1/1/3"]),
+        ("मधुकः वैरः", ["rig/1/1/1", "rig/1/1/2"]),
+    ]
+
+
+def test_a_seer_known_only_by_full_names_gives_each_full_name_as_a_row() -> None:
+    index = ListIndex(
+        [
+            mantra("rig/1/1/1", seer="मधुकः वैरः"),
+            mantra("rig/1/1/2", seer="मधुकः वैरः"),
+            mantra("rig/1/1/3", seer="मधुकः सौरः"),
+        ]
+    )
+    assert rows_of(index, "seer", "Madhuka") == [
+        ("मधुकः वैरः", ["rig/1/1/1", "rig/1/1/2"]),
+        ("मधुकः सौरः", ["rig/1/1/3"]),
+    ]
+    assert {row.typed for row in index.find("seer", "Madhuka")} == {"Madhuka"}
 
 
 def test_a_named_metre_variant_gives_only_itself() -> None:

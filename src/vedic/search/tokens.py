@@ -10,6 +10,11 @@ One change from C2, as ARCHITECTURE 7.7 asks: the text first becomes its search 
 that holds a joiner stays one token. C2 split it in two.
 
 The same function makes the tokens of the index and of the question.
+
+A visitor may paste text from the society's site, which still writes some Vedic signs as font
+glyphs (private-use code points). The library is built with the 30 known ones as standard
+characters (D-72, `vedic.library.glyphs`), so the text is mapped the same way first. Text
+already standard is unchanged, so an index's tokens do not change.
 """
 
 from __future__ import annotations
@@ -17,6 +22,7 @@ from __future__ import annotations
 import re
 
 from vedic.core.text import search_key
+from vedic.library.glyphs import standard_glyphs
 
 _WORD = re.compile(
     r"[\w"
@@ -34,4 +40,4 @@ _WORD = re.compile(
 
 def tokens(text: str) -> list[str]:
     """Return the keyword tokens of a text, in the order they appear."""
-    return _WORD.findall(search_key(text))
+    return _WORD.findall(search_key(standard_glyphs(text)))
