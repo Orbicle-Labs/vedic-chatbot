@@ -21,13 +21,14 @@ from vedic.library.tables import load_tables
 pytestmark = pytest.mark.data
 
 # Measured on the export of 17 November, 4 Dec 2026 (#283): the seer in 448 block mantras and
-# 19/71/1, the deity in 197 and 19/71/1, the metre in 161; 16 mantras have no row in the source.
-# A seer or deity named only beside a word that is no known name of its kind confirms nothing:
-# 82 deities so (80 beside one word, 2 across a comma), no seer.
+# 19/71/1, the deity in 277 and 19/71/1, the metre in 161; 16 mantras have no row in the source.
+# A seer or deity named only beside a word that is no known name of its kind confirms nothing
+# (d6adf60): 82 deities so, until the lead said yes for the 80 of atharva/18/4 that a person
+# read (READ_BY_A_PERSON); the 2 of atharva/14/1, across a comma of the source, stay out.
 EXPECTED = {
     "seer from Chhanda": 448,
     "seer from Rishi": 1,
-    "deity from Rishi": 197,
+    "deity from Rishi": 277,
     "deity from Devata": 1,
     "metre from Devata": 161,
 }

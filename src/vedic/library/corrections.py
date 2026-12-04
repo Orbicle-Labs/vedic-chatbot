@@ -18,7 +18,9 @@ A seer or a deity is a name of its own only where the source writes it so: in a 
 between separators, numbers and the words that say what a name is (ऋषिः, देवता), every other
 word must be a known name of the same kind, as in a list written without commas. A run that holds
 another word may be a longer name, so it confirms nothing until a person has read it (A3.2,
-4 Dec). The known names are the stored names of the mantras outside the left-out ones.
+4 Dec). The known names are the stored names of the mantras outside the left-out ones. Where a
+person has read the source and the lead has said that its run names the society's names and
+no other, `READ_BY_A_PERSON` names the field and the mantras, and the place alone confirms.
 
 The order of the cells (#224): in the block, the seer stands in the `Chhanda` cell, the deity in
 the `Rishi` cell and the metre in the `Devata` cell. 19/71/1 reads as headed. A mantra whose
@@ -61,6 +63,12 @@ _SEPARATORS = re.compile(r"[।॥,;()\[\]{}]")
 # The words after a name that say what it is: no part of the name.
 _LABELS = frozenset(name_key(word) for word in ("ऋषिः", "ऋषिका", "देवता", "देवताः", "छन्दः"))
 KnownWords = Mapping[Field, frozenset[str]]
+# The fields of a sukta's mantras whose run in the source a person has read, and the lead has
+# said names the society's names only (#283).
+READ_BY_A_PERSON: dict[tuple[str, Field], range] = {
+    # The lead, 4 Dec: the extra words of the deity's sentence say "and many", no third name.
+    ("atharva/18/4", "deity"): range(1, 81),
+}
 
 
 @dataclass(frozen=True)
@@ -217,7 +225,12 @@ def sukta_details(cell: str) -> SuktaDetails:
 
 
 def _confirmed(
-    field: Field, cell: str | None, details: SuktaDetails, number: int, known: KnownWords
+    field: Field,
+    cell: str | None,
+    details: SuktaDetails,
+    number: int,
+    known: KnownWords,
+    read: bool = False,
 ) -> bool:
     names = split_names(cell)
     keys = [name_key(name) for name in names]
@@ -226,18 +239,26 @@ def _confirmed(
     numbered = details.numbered(number)
     if field == "metre":
         return all(metre_fold(key) in numbered for key in keys)
-    own = known[field]
+
+    def own(name: str, runs: Runs) -> bool:
+        return read or _a_name_of_its_own(name, runs, known[field])
+
     if field == "seer":
         return all(
-            key in details.seer and _a_name_of_its_own(name, details.seer_runs, own)
+            key in details.seer and own(name, details.seer_runs)
             for name, key in zip(names, keys, strict=True)
         )
     in_lists = details.numbered_runs(number)
     return all(
-        (key in details.deity and _a_name_of_its_own(name, details.deity_runs, own))
-        or (key in numbered and _a_name_of_its_own(name, in_lists, own))
+        (key in details.deity and own(name, details.deity_runs))
+        or (key in numbered and own(name, in_lists))
         for name, key in zip(names, keys, strict=True)
     )
+
+
+def _read_by_a_person(mantra_id: str, field: Field) -> bool:
+    sukta, number = mantra_id.rsplit("/", 1)
+    return int(number) in READ_BY_A_PERSON.get((sukta, field), range(0))
 
 
 def corrections(
@@ -253,7 +274,8 @@ def corrections(
     for field in FIELDS:
         stands_in = order[field]
         value = getattr(cells, stands_in)
-        if value and _confirmed(field, value, details, number, known):
+        read = _read_by_a_person(cells.mantra_id, field)
+        if value and _confirmed(field, value, details, number, known, read):
             found.append(
                 Correction(cells.mantra_id, field, value, GIVEN_COLUMN[stands_in], source_record_id)
             )
