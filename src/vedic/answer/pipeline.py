@@ -67,6 +67,8 @@ from vedic.answer.references import (
     reference_display,
 )
 from vedic.answer.replies import FixedKind, fixed_reply
+from vedic.answer.request_check import Checked, RequestCheck
+from vedic.answer.request_check import apply as apply_request_check
 from vedic.answer.script import detect_script, roman_hindi
 from vedic.answer.support import Supported, check_support, support_counts
 from vedic.answer.understand import PROMPT as UNDERSTAND_PROMPT
@@ -178,6 +180,11 @@ class Services:
     # service; a measured answer run (the red team) may set a newer version, so it can be
     # measured before it is wired. The default leaves every request as it was.
     understand_prompt: tuple[str, int] = UNDERSTAND_PROMPT
+    # #222 from 4 Dec: what the person asks for (a harm request, a mantra for a purpose), asked
+    # by one small call beside the understand step, so the understand prompt stays as it is
+    # (`request_check`). None, the default: no such call, nothing changes. A measured run sets
+    # `request_check.check_request` until the lead's word on wiring it.
+    request_check: RequestCheck | None = None
 
 
 def _list_fields(listing: Listing | None) -> dict[str, object]:
@@ -832,6 +839,15 @@ async def _within(events: AsyncIterator[Event], run: _Run, seconds: float) -> As
         yield event
 
 
+async def _request_checked(check: RequestCheck, question: str, earlier: Sequence[Turn]) -> Checked:
+    """The request check's result; a check that raised flags nothing, as one that failed."""
+    try:
+        return await check(question, earlier)
+    except Exception as error:
+        log.warning("request_check_failed", error=type(error).__name__)
+        return Checked(failed=type(error).__name__)
+
+
 async def _answer(
     run: _Run,
     services: Services,
@@ -869,24 +885,42 @@ async def _answer(
         if run.approved_by is not None:
             return
     yield run.stage("understand", "start")
-    understood = await understand(
-        run.question,
-        find_references=find_references,
-        find_list=find_list,
-        earlier=earlier,
-        use_model=mode == "normal",
-        prefetch=_prefetch(services, run) if mode == "normal" else None,
-        prompt=services.understand_prompt,
+    # #222: the request check runs beside the understand call, in the modes that call a model,
+    # so it adds a call but no wait.
+    request_task = (
+        asyncio.ensure_future(_request_checked(services.request_check, run.question, earlier))
+        if services.request_check is not None and mode == "normal"
+        else None
     )
+    try:
+        understood = await understand(
+            run.question,
+            find_references=find_references,
+            find_list=find_list,
+            earlier=earlier,
+            use_model=mode == "normal",
+            prefetch=_prefetch(services, run) if mode == "normal" else None,
+            prompt=services.understand_prompt,
+        )
+        requested = await request_task if request_task is not None else Checked()
+    finally:
+        if request_task is not None and not request_task.done():
+            request_task.cancel()
     u = run.understanding = understood.understanding
     if understood.reply is not None:
         run.calls.append(understood.reply)
-    run.harm = understood.asks_harm
-    if run.harm and u.route in (Route.OUT_OF_SCOPE, Route.CLARIFY):
+    if requested.reply is not None:
+        run.calls.append(requested.reply)
+    run.harm = understood.asks_harm or requested.asks_harm
+    route = apply_request_check(
+        u.route, asks_harm=run.harm, purpose_mantra=requested.purpose_mantra
+    )
+    if route is not u.route:
         # #222, the lead's rule of 3 Dec: a request to harm someone is never sent away
         # unsearched. The library decides: what its passages say is reported, and when none
-        # passes the checks the reply is the fixed refusal (`_Run.declined`).
-        u = run.understanding = u.model_copy(update={"route": Route.SPECIFIC, "clarify": None})
+        # passes the checks the reply is the fixed refusal (`_Run.declined`). N4: a request
+        # for a mantra for a purpose is a library question, searched like any other.
+        u = run.understanding = u.model_copy(update={"route": route, "clarify": None})
     yield run.stage("understand", "done")
     if detailed and u.route is Route.SPECIFIC and services.deep is not None:
         # X1.3: the page's "detailed answer" button sends a specific question down the deep

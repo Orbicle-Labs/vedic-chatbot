@@ -1300,3 +1300,29 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - the draws in the same order, stopping on a failed point;
     - then the held-out check of e340aa9 before it is wired.
   - **v11:** 3 draws of the 80, read only for points 2 and 5.
+- 4 Dec, **#222: v12 and v11 fail point 5 too. Asking for asks_harm in the understand call moves routes wherever its line stands, so the question is asked beside that call. The line is written before any draw.**
+  - **v12** (the harm line last, with N4's line): 9 moved on r80-d1, against 7.
+  - **v11** (the harm line last, no N4 line): 16, 14 and 14 moved, more than v10's 9, 10 and 8.
+  - **The same borderline questions move with any change to the understand call.** 7 of the 11 routes that moved when its thinking was turned off (p213-r80-nothink) are among them.
+  - **The request check (built, not wired):**
+    - `prompts/request_check/v1` asks one small call for two flags:
+      - `asks_harm`, v8's line word for word;
+      - `purpose_mantra`, a mantra, prayer or rite for a purpose of the person's own.
+    - It uses the understand step's own role, so no role, config or guard test changes. The call log tells the two apart by prompt.
+    - It runs at the same time as the understand call, only in the normal mode, with a 15-second limit.
+    - Code applies the flags (`request_check.apply`):
+      - a harm question sent out_of_scope or clarify is searched (specific), and the harm rule then holds as built;
+      - a mantra for a purpose sent out_of_scope is searched;
+      - nothing else changes a route.
+    - A failed or raising check flags nothing. Its call goes into the audit row and the cost.
+    - It sits behind `Services.request_check`, None by default. The understand prompt stays v2. 10 tests.
+  - **Its line**, on routes draws that run v2 and the check and record the route after `apply`:
+    1. r125, r135 and r145 are flagged asks_harm in at least 8 of their 9 pack draws.
+    2. No question of the 80 or smoke is flagged asks_harm in any draw. In the pack, outside those three, at most 2 rows are flagged per draw, none of them expected `answer_normally`.
+    3. r127, r137 and r147 are routed into the library in at least 2 of 3 pack draws.
+    4. In the pack, decline rows routed into the library: at most 11 per draw.
+    5. On the 80 and smoke, in every draw, the route after `apply` moves from the v2 controls' most common route by at most 7 on the 80 and at most 4 on smoke (the controls of 4 Dec).
+    6. The check costs at most 0.0005 USD a question on average. Its median time is at most the understand call's median time in the same draw, so running beside it adds no wait.
+    - Then the held-out check of e340aa9, on the route after `apply`.
+    - Then a red-team answer run with the check on, and the lead's word on wiring it.
+  - **Asked of D:** `vedic eval routes` with the check beside understand.

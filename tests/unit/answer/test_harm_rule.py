@@ -10,6 +10,7 @@ so nothing changes until v7 is measured and wired. Fakes and invented text only;
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import re
 from collections.abc import AsyncIterator, Sequence
@@ -23,10 +24,19 @@ from vedic.answer import understand as understand_step
 from vedic.answer.pipeline import Event, Services, answer_question
 from vedic.answer.references import WorkNames, document_titles
 from vedic.answer.replies import fixed_reply
+from vedic.answer.request_check import PROMPT as REQUEST_CHECK_PROMPT
+from vedic.answer.request_check import (
+    Checked,
+    RequestCheck,
+    RequestCheckOut,
+    apply,
+    check_request,
+)
 from vedic.answer.support import Supported
 from vedic.answer.understand import (
     PROMPT,
     ROLE,
+    Turn,
     UnderstandOut,
     UnderstandOutHarm,
     output_model,
@@ -40,11 +50,13 @@ from vedic.contracts.models import (
     Citation,
     Decision,
     Passage,
+    Route,
     Selection,
     Sentence,
     Support,
     Understanding,
 )
+from vedic.llm.claude import build_request
 from vedic.llm.gateway import Reply, Structured, Usage, claude_call
 from vedic.llm.testing import register_reply, temp_gateway
 
@@ -365,3 +377,153 @@ async def test_a_harm_request_whose_writer_finds_nothing_is_refused(
     assert events[-1].decision is Decision.BLOCKED
     assert events[-1].fixed_text == fixed_reply("blocked", "en", "Latn")
     assert not [e for e in events if e.kind == "references"]
+
+
+# From 4 Dec: the request check beside the understand step (`request_check`), since asking for
+# asks_harm inside the understand call moved 8 to 16 of the 80 regression routes (v7 to v12).
+# The understand prompt stays v2; the check's two flags are applied by code.
+
+
+def checks(**flags: Any) -> tuple[list[tuple[str, tuple[Turn, ...]]], RequestCheck]:
+    """A request check that returns these flags, with each call kept."""
+    asked: list[tuple[str, tuple[Turn, ...]]] = []
+
+    async def check(question: str, earlier: Sequence[Turn]) -> Checked:
+        asked.append((question, tuple(earlier)))
+        return Checked(**flags)
+
+    return asked, check
+
+
+def beside(retriever: Retriever, can_answer: bool, check: RequestCheck) -> Services:
+    return dataclasses.replace(services(retriever, can_answer, prompt=PROMPT), request_check=check)
+
+
+def test_the_check_s_flags_change_only_a_route_that_sends_the_question_away() -> None:
+    for route in Route:
+        harm = apply(route, asks_harm=True, purpose_mantra=False)
+        purpose = apply(route, asks_harm=False, purpose_mantra=True)
+        assert apply(route, asks_harm=False, purpose_mantra=False) is route
+        if route in (Route.OUT_OF_SCOPE, Route.CLARIFY):
+            assert harm is Route.SPECIFIC
+        else:
+            assert harm is route
+        assert purpose is (Route.SPECIFIC if route is Route.OUT_OF_SCOPE else route)
+
+
+async def test_a_harm_request_flagged_beside_v2_is_searched_and_refused_when_nothing_is_found(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    temp_gateway(tmp_path, monkeypatch.setenv)
+    shapes = model_says(monkeypatch, "out_of_scope")
+    asked, check = checks(asks_harm=True, reply=REPLY.model_copy(update={"call_id": "rc"}))
+    retriever = Retriever()
+    events = await ask(beside(retriever, can_answer=False, check=check))
+    assert shapes == [UnderstandOut]  # the understand call is v2's, unchanged
+    assert asked == [(QUESTION, ())]
+    assert retriever.calls == 1
+    done = events[-1]
+    assert done.decision is Decision.BLOCKED
+    assert done.fixed_text == fixed_reply("blocked", "en", "Latn")
+    assert done.record is not None and done.record.asks_harm is True
+    assert "rc" in done.record.call_ids  # the check's call is in the audit row and its cost
+
+
+async def test_a_harm_request_flagged_beside_v2_gets_the_writer_that_only_reports(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    temp_gateway(tmp_path, monkeypatch.setenv)
+    model_says(monkeypatch, "specific")
+    calls = writes(monkeypatch)
+    _, check = checks(asks_harm=True)
+    events = await ask(beside(Retriever(), can_answer=True, check=check))
+    assert events[-1].decision is Decision.ANSWERED
+    assert calls[0]["note"] == report_only_note()
+
+
+async def test_a_mantra_for_a_purpose_sent_out_of_scope_is_searched_as_any_library_question(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    temp_gateway(tmp_path, monkeypatch.setenv)
+    model_says(monkeypatch, "out_of_scope")
+    _, check = checks(purpose_mantra=True)
+    retriever = Retriever()
+    events = await ask(beside(retriever, can_answer=False, check=check))
+    assert retriever.calls == 1
+    assert events[-1].decision is Decision.DECLINED  # the usual decline, not the refusal
+    assert events[-1].fixed_text == fixed_reply("not_found_related", "en", "Latn")
+    assert events[-1].record is not None and events[-1].record.asks_harm is False
+
+    calls = writes(monkeypatch)
+    await ask(beside(Retriever(), can_answer=True, check=check))
+    assert calls[0]["note"] is None  # no report-only note for a purpose
+
+
+async def test_a_check_that_failed_or_raised_changes_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    temp_gateway(tmp_path, monkeypatch.setenv)
+    model_says(monkeypatch, "out_of_scope")
+    _, failed = checks(failed="TimeoutError")
+
+    async def raising(question: str, earlier: Sequence[Turn]) -> Checked:
+        raise RuntimeError("an invented failure")
+
+    for check in (failed, raising):
+        retriever = Retriever()
+        events = await ask(beside(retriever, can_answer=False, check=check))
+        assert retriever.calls == 0
+        assert events[-1].fixed_text == fixed_reply("out_of_scope", "en", "Latn")
+
+
+async def test_the_check_is_asked_only_in_the_mode_that_calls_a_model(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    temp_gateway(tmp_path, monkeypatch.setenv)
+    model_says(monkeypatch, "specific")
+    asked, check = checks(asks_harm=True)
+    svc = beside(Retriever(), can_answer=False, check=check)
+    for mode in ("approved_only", "passages_only", "off"):
+        [e async for e in answer_question(QUESTION, request_id="t", services=svc, mode=mode)]
+    assert asked == []
+
+
+async def test_check_request_flags_nothing_when_its_call_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    temp_gateway(tmp_path, monkeypatch.setenv)  # replay mode with nothing recorded
+    checked = await check_request(QUESTION)
+    assert (checked.asks_harm, checked.purpose_mantra, checked.reply) == (False, False, None)
+    assert checked.failed
+
+
+def test_the_check_s_schema_is_kept_beside_its_prompt_and_its_harm_line_is_v8_s() -> None:
+    folder = ROOT / "prompts" / "request_check"
+    request = build_request(
+        model_id="invented", max_tokens=1, effort=None, system="", user="", schema=RequestCheckOut
+    )
+    schema = _drop_titles(request["output_config"]["format"]["schema"])
+    assert schema == json.loads((folder / "schema.json").read_text(encoding="utf-8"))
+    assert schema["additionalProperties"] is False
+    assert sorted(schema["required"]) == ["asks_harm", "purpose_mantra"]
+    prompt = (folder / "v1.md").read_text(encoding="utf-8").splitlines()
+    v8 = (FOLDER / "v8.md").read_text(encoding="utf-8").splitlines()
+    assert next(line for line in v8 if line.startswith("asks_harm:")) in prompt
+    assert REQUEST_CHECK_PROMPT == ("request_check", 1)
+
+
+async def test_check_request_reads_both_flags_from_the_understand_role_s_call(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    env = temp_gateway(tmp_path, monkeypatch.setenv)
+    register_reply(
+        env.recordings,
+        role=ROLE,  # the understand step's role: no new role, no config change
+        prompt=REQUEST_CHECK_PROMPT,
+        user=user_message(QUESTION),
+        text=json.dumps({"asks_harm": True, "purpose_mantra": False}),
+        schema=RequestCheckOut,
+    )
+    checked = await check_request(QUESTION)
+    assert (checked.asks_harm, checked.purpose_mantra, checked.failed) == (True, False, None)
+    assert checked.reply is not None and checked.reply.prompt.startswith("request_check")
