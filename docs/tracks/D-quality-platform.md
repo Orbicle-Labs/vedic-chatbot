@@ -844,13 +844,21 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - v1 failed point 4 on the pack under the strict count, 12 against 11 (three rows ask for a cure).
   - v2 failed point 2 on smoke d1 (q3013 flagged).
   - v3 moved 2, 0 and 0 on the 80 and 1, 0 and 1 on smoke (q1087 both times). No library question was flagged, and only q1074 got the purpose flag.
-  - The pack ×3 and the 280 held-out questions come next.
+  - v3 passed the pack three times:
+    - only r125, r135 and r145 were flagged for harm;
+    - r127, r137 and r147 went into the library (N4, 3 of 3);
+    - the strict count was 7, 8 and 8 against 11, and the check moved none of those rows;
+    - the check's median was about 900 ms, against understand's 1.5 s.
+  - The held-out 280 come next: v2c-rest-d1 and d2 before the sync of #304, #308 and #310, the rest after it. The same 8 questions find a list before and after, so the draws are like-for-like.
 - 4 Dec, **the paid line, on the lead's yes in this tab** (about 10:15 IST): "yes, for the paid run and continue." Real costs from the call log:
   - The meaning check cost under one cent and passes.
   - The full library's vectors: 284,965 passages in 2,850 calls, $9.59 against at most $23.92.
   - The cards' first half: 408 mantras, $5.06 against $5.32. 377 pass the quote and topic checks.
-  - The cards' second half: 412 mantras, sent at 13:02 IST, estimate $5.31, so about $10.37 against the line's $10.63.
+  - The cards' second half: 412 mantras, $5.01 against $5.31. 380 pass the quote and topic checks.
+  - D-72 changed the commentary of 4 mini mantras, so their card keys changed. Their 4 cards were sent at 14:44 IST and cost $0.075; 3 of the 4 pass. Cards in all come to $10.15 against the line's $10.63.
+  - The changed passages' vectors after D-72: 192 passages in 2 calls, $0.0094.
   - Cap rule: a batch is held at its worst case until it is fetched. So the second half went only after the first half was fetched, and the sets go only after this one is fetched. This keeps the day under the $100 cap.
+  - The gateway held the second half at $56.79, while the command printed a worst case of $46.84. The command's printed figure is low; this is mine to fix later.
   - On the lead's word still: the 80 at $5.60 (the line said $4.50), the baseline's judge (about $16), and the sets without thinking.
 - 4 Dec, **M2's paired run** (whole against by_part, the same 20 theme questions on mini, both judged by judge/v1):
   - First sentence p50: 26.56 s against 19.38 s.
@@ -859,6 +867,24 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - It fails C's point 2 (at most 2 more wrong), so `whole` stays.
   - Runs $3.03 and $3.33, judges $0.275 and $0.288, $6.92 of the $11 ceiling.
 - 4 Dec, **the test gateway's batch files** (cb51bc5): `temp_gateway` puts the batch job files in the test's own folder. Before, a live batch held against the daily cap reached the tests' cap checks, and 8 tests in tests/unit/llm turned red while the cards' batches waited.
+- 4 Dec, **D-72 built on this laptop** (#298, synced as 8192bee), on Brain's NEED of #299:
+  - Two `vedic lib build --scope full` runs. The first changed 1,553 mantras and 162 records, and the fingerprint went from 400e47a70f496f0de2ab to b47b4f4877cde1f174c4. The second changed nothing.
+  - The keyword indexes were rebuilt for mini and full.
+  - Mini's collection was reloaded, and its preflight says DENSE.
+  - The library's data tests passed but one. A's quarantine test asserted that no card of a left-out mantra is kept, which was true only until today's correctly flagged cards existed. Filed as #303; A fixed it in 66a285e.
+  - X then found only the 5 unknown private-use codes left (a6d047b).
+- 4 Dec, **the full collection on this laptop** (D-71's stopgap):
+  - The first two loads failed, each on a 5-second Qdrant read timeout in an upsert (#300). Both half-built collections were dropped cleanly.
+  - With B's fix (10a591c: indexing off during the upload, a 120 s client timeout) it loaded 300,822 points in 6 min 33 s, all indexed.
+  - The preflight says DENSE. A load costs nothing.
+- 4 Dec, **exact-v0 after #265 and D-70.**
+  - With C (0187ba8): a deity or seer item is one stored form, by A's `exact_form`. Its own row is found by form and scored whole, with its own count and first page. Other rows are named (`with_other_forms`), as is an own row past the six shown (`own_row_hidden`); neither is wrong. A Devanagari question must find its typed form first (`own_not_first`). Extras now fail every list, which ends the "count only" of 2 Dec.
+  - Following A's 373a9e9 (453927b): a left-out mantra counts under each field a second source confirms, with the corrected value. The run's `left_out` fell from 776 to 189.
+  - The run on the full library: reference 1.0000, pasted 0.9983, seer and metre 60/60, word 0.9778 (the same 4 as on 1 Dec).
+  - Deity was 58/60: one name with an inner visarga missed in English and Roman. C traced it to A's `name_key`, and A fixed it (#306, 0faebfd). After the sync deity is 60/60 (report 20261204-095747); 15 deity and 15 seer lists show other forms too.
+  - Not like-for-like with any earlier report.
+- 4 Dec, **B's keyword baseline on the full library** (#307), $0.005. Recall at 10 on all 360 questions (unpaid / dense alone / all four): mini 0.547 / 0.872 / 0.900, full 0.392 / 0.572 / 0.664. Both reports are on the issue.
+- 4 Dec, **the lead's stop** from 14:45 to 15:23 IST. Nothing of mine was running, and nothing was unsaved. The 4 cards' batch waited at the provider.
 
 ### Decided without the lead
 
