@@ -300,6 +300,25 @@ def test_a_record_linked_by_its_text_counts_under_its_stored_row_id() -> None:
     assert runner.with_stored_records([plain], stored) == [plain]
 
 
+def test_a_failed_twin_lookup_still_reads_the_stored_records(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # C on #336: the twin lookup and the stored records are two lookups. When the first fails,
+    # the named work's own stored row IDs must still count.
+    def no_twins() -> dict[str, set[str]]:
+        raise RuntimeError("no twin column")
+
+    q = asked("s1", "open", work_ids=("W",), mantra_keys=("rig/9/9/9",))
+    monkeypatch.setattr(runner, "library_twin_works", no_twins)
+    monkeypatch.setattr(
+        runner, "library_records", lambda questions: [("W", "rig/9/9/9", "W|row/354|1")]
+    )
+    loaded = cli._with_twins([q], invented=False)[0]
+    assert isinstance(loaded, HumanQuestion)
+    assert loaded.expected_records() == {"W|rig/9/9/9|1", "W|row/354|1"}
+    assert loaded.twin_work_ids == ()
+
+
 def test_a_sheet_without_its_columns_is_refused(tmp_path: Path) -> None:
     path = tmp_path / "sheet.csv"
     path.write_text("qid,question\nh001,An invented question?\n", encoding="utf-8")

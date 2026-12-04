@@ -225,6 +225,26 @@ BOOK = {"p1": PASSAGE, "p2": OTHER_WORK, "p3": OTHER_MANTRA}
         ("उसमें दीपक जलता है।", OTHER_MANTRA, True),
         ("उसमें दीपक जलता है।", PASSAGE, False),
         ("उसमेंकल दीपक जलता है।", OTHER_WORK, False),  # a longer invented word is not "उसमें"
+        # D's baseline of 4 Dec (C4.2): English possessives, "it", and Roman Hindi spelled with w.
+        ("His invented gloss calls the lamp a guide.", OTHER_WORK, True),
+        ("His invented gloss calls the lamp a guide.", OTHER_MANTRA, False),  # the same work
+        ("For him the lamp is a guide.", OTHER_WORK, True),
+        ("In his reading the lamp is a guide.", OTHER_WORK, True),
+        ("In his reading the lamp is a guide.", PASSAGE, False),
+        ("It glosses the lamp as a guide.", OTHER_WORK, True),
+        ("It glosses the lamp as a guide.", OTHER_MANTRA, False),  # a work: the same work
+        ("It's the lamp that guides.", OTHER_WORK, True),
+        ("उसके अनुसार दीपक जलता है।", OTHER_WORK, True),
+        ("उसके अनुसार दीपक जलता है।", OTHER_MANTRA, False),
+        ("Wahi bhashya kehta hai ki deepak jalta hai.", OTHER_WORK, True),
+        ("Wahi bhashya kehta hai ki deepak jalta hai.", OTHER_MANTRA, False),  # the same work
+        ("Wahan deepak jalta hai.", OTHER_MANTRA, True),  # a place: the same mantra too
+        ("Wahin deepak jalta hai.", OTHER_WORK, True),
+        ("History tells of the lamp.", OTHER_WORK, False),  # "History" is not "his"
+        ("Its flame is a guide.", OTHER_WORK, False),  # "its" is not on the list
+        ("Items of the rite include a lamp.", OTHER_WORK, False),  # "Items" is not "it"
+        ("Inside his hut a lamp burns.", OTHER_WORK, False),  # only "in his" at the start
+        ("Wah deepak jalata hai.", OTHER_WORK, False),  # "wah" is not on the list
     ],
 )
 def test_a_sentence_pointing_back_to_another_source_is_caught(

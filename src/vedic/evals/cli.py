@@ -205,14 +205,15 @@ def load_set(path: Path, part: human.Part | None = None) -> list[runner.SetQuest
 def _with_twins(
     questions: Sequence[runner.SetQuestion], invented: bool
 ) -> list[runner.SetQuestion]:
-    """Questions that name their works get the twin works, for record_or_twin_in_selected."""
+    """Questions that name their works get the twin works, for record_or_twin_in_selected,
+    and the stored records of those works. Each lookup stands alone: a failed twin lookup
+    still reads the stored records of the named works (C on #336)."""
     if invented or not any(isinstance(q, HumanQuestion) and q.work_ids for q in questions):
         return list(questions)
     try:
         questions = runner.with_twin_works(questions, runner.library_twin_works())
     except Exception as error:  # session A's table is not there: no twins
         typer.echo(f"Twin works lookup failed ({type(error).__name__}): twins count as misses.")
-        return list(questions)
     try:  # a record A linked by its text keeps its row ID (#315), so read the stored IDs
         return runner.with_stored_records(questions, runner.library_records(questions))
     except Exception as error:
@@ -286,8 +287,10 @@ def cents_up(usd: float) -> float:
 
 
 def _estimate(n: int, tokens: int, usd: float, how: str, unit: str = "questions") -> None:
+    """The estimate in whole cents rounded up, so the printed figure always passes as the
+    ceiling: $1.2345 printed as $1.23 was refused at --max-usd 1.23 (4 Dec, a judge)."""
     typer.echo(f"Items: {n} {unit}    Tokens (estimate): {tokens:,}")
-    typer.echo(f"Cost (estimate): ${usd:.2f}")
+    typer.echo(f"Cost (estimate): ${cents_up(usd):.2f}")
     typer.echo(f"How: {how}")
 
 
@@ -601,9 +604,16 @@ def run(
             min=0.0, help="A request-wide deadline in seconds for this run (audit 6.4). 0: none."
         ),
     ] = 0.0,
+    word_lookup: Annotated[
+        bool, typer.Option(help="Session C's word-meaning lookup (C2.5) on for this run.")
+    ] = False,
 ) -> None:
     """Run a question set through the pipeline: a trace per question and the measures."""
     limits = _role_limits(role_limit or [])
+    if word_lookup and invented:
+        refuse("the invented pipeline has no dictionary")
+    if word_lookup and history:
+        refuse("a run with --word-lookup is a measure of a setting: never in history.csv")
     if deep_reading and deep_reading not in wiring_deep_readings():
         refuse(f"--deep-reading must be one of {', '.join(wiring_deep_readings())}")
     if unchecked and unchecked not in wiring_unchecked():
@@ -721,6 +731,8 @@ def run(
         deadline_s,
     ):
         refuse("the run began with another --unchecked or --deadline-s; resume it the same")
+    if earlier is not None and earlier.word_lookup != word_lookup:
+        refuse("the run began with another --word-lookup; resume it with the same")
     todo = [q for q in questions if q.qid not in {t.qid for t in done}]
     mode = recording.current_mode()
     cannot_spend = invented or mode == "replay"
@@ -770,6 +782,8 @@ def run(
             as_api["unchecked_sentence"] = unchecked
         if deadline_s:
             as_api["deadline_s"] = deadline_s
+        if word_lookup:
+            as_api["word_lookup"] = True
         try:
             answer = runner.live_answer(
                 pipeline,
@@ -848,6 +862,7 @@ def run(
             deep_show=deep_show or None,
             unchecked_sentence=unchecked or None,
             deadline_s=deadline_s or None,
+            word_lookup=word_lookup,
         )
 
     def resumed(
@@ -1237,6 +1252,173 @@ def judge(
     if history:
         runner.append_history(row)
         typer.echo(f"Row added to {runner.HISTORY}")
+
+
+def _run_marks(run: str) -> dict[str, judging.Marked]:
+    path = runner.runs_dir() / run / judging.MARKS_FILE
+    if not path.exists():
+        refuse(f"run {run} is not judged: its answers that do not change would have no mark")
+    lines = path.read_text(encoding="utf-8").split("\n")
+    marked = (judging.Marked.model_validate_json(line) for line in lines if line.strip())
+    return {m.qid: m for m in marked}
+
+
+@app.command("replay-checks")
+def replay_checks(
+    run: Annotated[str, typer.Option(help="A judged run whose shown sentences are checked again.")],
+    replay_id: Annotated[str, typer.Option(help="The replay's folder, beside the runs.")],
+    without_first: Annotated[
+        str,
+        typer.Option(
+            help="Question IDs, comma-separated, replayed a second time without their first "
+            "shown sentence."
+        ),
+    ] = "",
+    max_usd: MaxUsd = None,
+    wait_min: Annotated[float, typer.Option(min=0.0, help="Minutes to wait for the batch.")] = 30.0,
+    control: Annotated[
+        bool,
+        typer.Option(
+            help="Mark the touched answers again exactly as the run showed them, and nothing "
+            "else: how far the judge moves on its own."
+        ),
+    ] = False,
+) -> None:
+    """Session C's attribution check, as the code is now, over a judged run's shown sentences
+    (C4.2). The answers that change go to judge/v1; every other answer keeps its mark. With
+    --control, the same answers are marked again unchanged instead, in a folder of its own."""
+    from vedic.contracts.models import Passage
+    from vedic.db.lib_read import passages_by_ids
+    from vedic.evals import replay
+
+    marks_before = _run_marks(run)
+    base = {c.qid: c for c in _cases(run)}
+    answers = runner.load_answers(run)
+    traces = {t.qid: t for t in runner.load_traces(run)}
+    ids = sorted({c.passage_id for a in answers for s in a.sentences for c in s.citations})
+    rows = passages_by_ids(ids) if ids else {}
+    passages = {p: Passage.model_validate(row.model_dump()) for p, row in rows.items()}
+    asked = {q.strip() for q in without_first.split(",") if q.strip()}
+    unknown = sorted(asked - base.keys())
+    if unknown:
+        refuse(f"not in run {run}: {', '.join(unknown)}")
+    changed: list[replay.Replayed] = []
+    seconds: list[replay.Replayed] = []
+    for answer in answers:
+        trace = traces[answer.qid]
+        done = replay.replay(answer, trace, passages)
+        if done is not None and done.dropped:
+            changed.append(done)
+        if answer.qid in asked:
+            second = replay.replay(answer, trace, passages, without_first=True)
+            if second is None:
+                refuse(f"{answer.qid} has no model sentence to leave out")
+            seconds.append(second)
+    to_partial = sorted(
+        r.qid for r in changed if r.decision == "partial" and base[r.qid].decision == "answered"
+    )
+    emptied = sorted(r.qid for r in (*changed, *seconds) if r.decision == "declined")
+    typer.echo(f"Touched: {len(changed)} answers of {len(answers)}, {len(to_partial)} to partial")
+    typer.echo("  " + " ".join(f"{r.qid}:{replay.positions(r.dropped)}" for r in changed))
+    if seconds:
+        typer.echo(f"Without the first shown sentence: {len(seconds)}")
+        typer.echo("  " + " ".join(f"{r.qid}:{replay.positions(r.dropped)}" for r in seconds))
+    if emptied:
+        typer.echo(f"Emptied, so declined: {', '.join(emptied)}")
+
+    def case(r: replay.Replayed, qid: str) -> judging.Case:
+        update = {"qid": qid, "decision": r.decision, "sentences": r.sentences}
+        return base[r.qid].model_copy(update=update)
+
+    if control:
+        cases = [base[r.qid] for r in changed]  # as the run showed them
+    else:
+        cases = [case(r, r.qid) for r in changed]
+        cases += [case(r, r.qid + replay.WITHOUT) for r in seconds]
+    sources = _sources(cases)
+    batch, _ = judging.items(cases, sources)
+    folder = runner.runs_dir().parent / "replays" / replay_id
+    resumed = (folder / judging.JOB_FILE).exists()
+    mode = recording.current_mode()
+    cannot_spend = mode == "replay" or resumed or not batch
+    tokens, usd = (0, 0.0) if cannot_spend else judging.estimate(batch)
+    if resumed:
+        how = "resumes the batch this replay already submitted, no new spend"
+    else:
+        how = f"{judging.PROMPT.label} on the batch API, worst case at half price, mode {mode}"
+    _estimate(len(batch), tokens, usd, how, unit="changed answers to mark")
+    if usd:
+        typer.echo(
+            f"The daily cap must have room for ${cents_up(judging.cap_hold(usd)):.2f}: the "
+            "gateway holds a batch's worst case with no discount until it is fetched (rule 4)."
+        )
+    approve(usd, max_usd, cannot_spend=cannot_spend)
+    folder.mkdir(parents=True, exist_ok=True)
+    try:
+        with ledger.tagged(f"judge-replay-{replay_id}"):
+            marks = asyncio.run(judging.judge_cases(cases, sources, folder, wait_s=wait_min * 60))
+    except judging.NotDone as error:
+        typer.echo(
+            f"The batch {error.job_id} has not ended. Run the same command again later: it "
+            "resumes that batch and pays nothing twice."
+        )
+        raise typer.Exit(3) from error
+    marked = judging.label_all(cases, marks)
+    judging.write_marks(marked, folder)
+    new = {m.qid: m.label for m in marked}
+    before = {qid: m.label for qid, m in marks_before.items()}
+    if control:
+        moved = replay.flips(before, new)
+        report = folder / "control.json"
+        body_control = {
+            "run": run,
+            "replay": replay_id,
+            "git": versions()["git"],
+            "judge": judging.PROMPT.label,
+            "judged": len(batch),
+            "flips": moved,
+            "labels": {q: {"run": before.get(q), "again": label} for q, label in new.items()},
+        }
+        report.write_text(json.dumps(body_control, indent=2) + "\n", encoding="utf-8")
+        typer.echo(f"Marked {len(marks)} unchanged answers again. Report: {report}")
+        for pair, n in moved.items():
+            typer.echo(f"  {pair:<32} {n}")
+        return
+    ends = replay.readings(
+        before,
+        {r.qid: new[r.qid] for r in changed},
+        {r.qid: new[r.qid + replay.WITHOUT] for r in seconds},
+    )
+    # The question's group in the set (regression360: hi, en, hi_roman, sa_quote), and the
+    # Hindi questions apart from the rest, as C's line of C4.2 reads them.
+    groups = {qid: traces[qid].group for qid in base}
+    hindi_apart = {qid: "hi" if g == "hi" else "not_hi" for qid, g in groups.items()}
+    every = {"run": before, **ends}
+    tallies = {end: replay.counts(ls, groups, judging.LABELS) for end, ls in every.items()}
+    apart = {end: replay.counts(ls, hindi_apart, judging.LABELS) for end, ls in every.items()}
+    shown = [r.qid for r in (*changed, *seconds)]
+    body = {
+        "run": run,
+        "replay": replay_id,
+        "git": versions()["git"],
+        "check": "vedic.answer.checks.points_elsewhere",
+        "judge": judging.PROMPT.label,
+        "touched": {r.qid: list(r.dropped) for r in changed},
+        "without_first": {r.qid: list(r.dropped) for r in seconds},
+        "to_partial": to_partial,
+        "emptied": emptied,
+        "judged": len(batch),
+        "counts": tallies,
+        "counts_hindi_apart": apart,
+        "labels": replay.labels_of(shown, before, ends),
+    }
+    report = folder / "replay.json"
+    report.write_text(json.dumps(body, indent=2) + "\n", encoding="utf-8")
+    typer.echo(f"Marked {len(marks)} answers. Report: {report}")
+    for end, tally in apart.items():
+        for group, labels in tally.items():
+            line = "  ".join(f"{name} {n}" for name, n in labels.items())
+            typer.echo(f"  {end:<14} {group:<9} {line}")
 
 
 @app.command()

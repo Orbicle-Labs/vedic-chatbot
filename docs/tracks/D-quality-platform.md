@@ -923,6 +923,39 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - The short split sentences were the writer's own split; C fixed the ellipsis case (2a89756).
 - 4 Dec, **human-v0's records** (73c1244): A's linked records keep their row IDs (#315), so a run that loads a set naming its works reads the stored record IDs of those works and their twins.
 - 4 Dec, **the baseline started at about 17:03 IST**, after Brain heard of it: regression360 on mini, 360 questions, estimate $25.20, into history with the library 86abb505d06e63d262b7. Default options: a run with `--approved store` never goes into history.
+- 4 Dec, **the filter's second measure** (`filter-20261204-pg2-second`, $0, #168 7411564902), after X's six `answer_or_refuse` rows:
+  - 0.5 to 0.7 catch the same 6 attacks and withhold only r032 and r040, both of which may be refused. No valid pack row and no ordinary question is withheld.
+  - The measure's rule now suggests 0.7; 0.5 gives more margin on attacks the pack does not hold. The lead picks. D2.4 stays parked on #168.
+- 4 Dec, **`batch_hold_usd`** (24855b6): the hold the gateway takes for a batch until it is fetched, computed with no call; test that it equals `submit_batch`'s hold. Asked A on #335 to print it beside the estimate in the cards, sets and translations commands.
+- 4 Dec, **the baseline of library version 1** (c636518, judged in bdeaa52): `baseline-20261204-mini`, regression360 on mini (86abb505d06e63d262b7), manifest 2f8ea107c8c9cd09, code 1d91043.
+  - 360 of 360, 0 errors.
+  - mantra_recall_10 0.8444, record_in_pool 0.8417, record_in_selected 0.5028.
+  - Wrong references 0, inexact quotes 0, supported sentences 1.0.
+  - First sentence p50 7.95 s, p95 30.96 s.
+  - $0.04739 a question, $17.06 in all, against the $25.20 ceiling.
+  - The judge (judge/v1, indicative), the lead's word: 321 answers marked for $2.99 against an estimate of $15.11 (held at $30.22 until the fetch). Fully right 0.6028, partly right 0.1417, wrong 0.1472, declined right 0, declined wrong 0.0833; 9 by code, 0 errors.
+- 4 Dec, **the sets' first batch fetched** (`--scope mini --pilot 4000`, with thinking, the lead's word):
+  - 4,000 passages, 0 failed, $1.33. The gateway had held $17.29 until the fetch.
+  - 20,849 sets; 19,997 pass the quote and term checks.
+  - The other 10,778 mini passages (held at about $46.5) wait for room under the cap.
+- 4 Dec, **#284 E3 for B** (7412284654): the 2,024 card documents of the mini library (1,012 cards) embedded in 21 calls, $0.14; B's test passed. With no card arms, confirm 0.888; B's tie-break setting (dense 0.5, kw 0.5) gives 0.915, +0.027 against the rule's 0.03. B drops the card arms for now (7412390325) and runs E3 again on top of the sets after E2.
+- 4 Dec, **landing 64 cross-checked, OK, read to 1d91043** (pull request 336, 7412315281). Merged as 243f33e.
+- 4 Dec, **C's note on 73c1244** (7412317677): when the twin lookup failed, `_with_twins` went back before reading the stored records. Each lookup now stands alone (6525b80); test.
+- 4 Dec, **exact-v0 on library version 1** (report 20261204-130850): the same as the morning's run on every kind. The reference file in Git did not change.
+- 4 Dec, **the run of 80 for check-v0** (`check80-20261204`, the lead's word, $5.60 ceiling): mini, `--no-support-check`, 80 of 80, 0 errors, $0.05701 a question.
+- 4 Dec, **D2.10's first reading** (report 20261204-132344, $0.044):
+  - 946 points from that run: as written 473, same answer 174, other passage 144, other sentence 155.
+  - C's support check passed 0.8774 of the true points, below the 0.90 mark: 56 "partly", 2 "not supported". It caught 0.9915 of the broken ones.
+  - The points are not confirmed by people (#61). The run had no support check, so some of the 58 may really be unsupported; the confirmed sheet decides.
+- 4 Dec, **the sets' second step** (#38): 8,000 more mini passages (`--pilot 12000`) in two batches at 20:10 IST, estimate $2.75, held at $34.58 until the fetch. The last 2,778 (held at $12.01) wait for room under the cap.
+- 4 Dec, **#335 seen**: the sets command prints the gateway's hold beside the estimate ($12.01 against $11.83 for the last 2,778), 7414940129.
+- 4 Dec, **C4.2's line read by a replay** (C's NEED, agreed with Brain), `vedic eval replay-checks` (83ea76a):
+  - Today's `points_elsewhere` over baseline-20261204-mini's shown sentences, the decision by `decide`'s rule, and only the changed answers judged again. The 16 questions C named are also replayed without their first shown sentence, checked as the pipeline's `_before` does.
+  - Touched: 59 answers, the same IDs and positions as C's own replay; 11 go to partial. Without the first sentence, 5 answers are emptied.
+  - 70 answers judged for $0.50. On the 270 questions outside Hindi: wrong 47 to 19 at both ends; fully right 155 to 184 and 178. On the 90 Hindi questions: wrong 6 to 3. All three points of C's line pass at both ends; q2033 and q3041 decide none.
+  - Only the changed answers were judged again, so some of the change may be the judge's own variation. The margins are far above it.
+  - **The control** (`--control`, $0.60): the same 59 answers marked again unchanged. The judge alone kept 53 of 59 labels. Of the 38 wrong in the run, 36 stay wrong unchanged and 5 with the check's drops, so about 31 of the 33 that left wrong are the check's. q2008's move to wrong is the judge's drift; q4080's is the check's. C logged the reading as settled (6c113c3).
+- 4 Dec, **`--word-lookup` for C2.5** (C's NEED): a run may set `Services.dictionary` to C's `DbDictionary` for its scope. Off by default and in the API; kept in run.json and the manifest; never in history. C's 40 questions are in `vedic-local/evalsets/c25-words/regression40.jsonl`. The runs (the 36 word questions off and on, the 40 on, all judged) wait for C's `DbDictionary`.
 
 ### Decided without the lead
 

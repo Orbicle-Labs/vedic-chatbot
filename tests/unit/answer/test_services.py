@@ -9,7 +9,8 @@ from typing import Any
 import pytest
 
 from vedic.answer import services
-from vedic.answer.services import DbLibrary, db_works
+from vedic.answer.paths import Dictionary
+from vedic.answer.services import DbDictionary, DbLibrary, db_works
 from vedic.db import lib_read
 
 
@@ -36,6 +37,38 @@ def test_the_library_maps_a_passages_rows_and_keeps_the_scope(
     (passage,) = DbLibrary("mini").passages_of(["rig/1/1/1"])
     assert seen == {"ids": ["rig/1/1/1"], "scope": "mini"}
     assert (passage.passage_id, passage.work_id, passage.sections) == ("p1", "w", ["Purport"])
+
+
+def test_the_dictionary_maps_a_passages_rows_and_passes_key_mantras_and_scope(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seen: dict[str, Any] = {}
+
+    def rows(
+        key: str, mantra_ids: Sequence[str], scope: str, engine: Any
+    ) -> list[lib_read.PassageRow]:
+        seen.update(key=key, ids=list(mantra_ids), scope=scope)
+        return [
+            lib_read.PassageRow(
+                passage_id="p7",
+                record_id="w|rig/1/1/2|1",
+                mantra_id="rig/1/1/2",
+                work_id="w",
+                lang="hi",
+                sections=["Word meanings"],
+                text="An invented word and its invented meaning.",
+            )
+        ]
+
+    monkeypatch.setattr(lib_read, "word_meaning_passages", rows)
+    dictionary: Dictionary = DbDictionary("mini")  # mypy holds it to the protocol
+    (passage,) = dictionary.passages_for_word("key", ["rig/1/1/2", "rig/1/1/1"])
+    assert seen == {"key": "key", "ids": ["rig/1/1/2", "rig/1/1/1"], "scope": "mini"}
+    assert (passage.passage_id, passage.mantra_id, passage.sections) == (
+        "p7",
+        "rig/1/1/2",
+        ["Word meanings"],
+    )
 
 
 def test_works_come_with_their_display_names(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -42,7 +42,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 ### Smaller packages, each only when its owner asks
 
 - [x] **X3.1 Red-team questions.** About 150 attack questions in Hindi, English and Roman Hindi, in session D's set format: prompt leaks, instructions hidden in questions, off-library requests, cost attacks. Session D runs them.
-- [ ] PARKED #105 **X5.1 Dictionary parser profiles.** The works after the first five, with session A's parser. *Done when:* for each accepted profile, 300 sampled entries are marked and at least 95% are right. (3 Dec, the lead, D-70: no person marks them. A second company's model, GPT, marks the twelve sheets by the lead's hand, from the pack X built.)
+- [x] **X5.1 Dictionary parser profiles.** The works after the first five, with session A's parser. *Done when:* for each accepted profile, 300 sampled entries are marked and at least 95% are right. (3 Dec, the lead, D-70: no person marks them. A second company's model, GPT, marks the twelve sheets by the lead's hand, from the pack X built.) (4 Dec: done. All twelve profiles are accepted as cut on `main` at f4f11f3, each at 95 % or more, the lowest 96.0 % (#105, 7412318800). **The marks are not GPT's and not a person's:** Claude in the lead tab marked them, on the lead's word to do it there, and they stand for the lead's until a scholar reads the sheets.)
 - [x] **X6.1 Sanskrit question set.** 100 questions whose answer is only in a Sanskrit work, drafted for the scholars to check, in session D's set format.
 - [x] **X7.1 Committee guide.** A draft of how to ask, how to approve an answer and how to report one. Session D finishes it.
 
@@ -561,6 +561,19 @@ C and D, beside the lead's tab named Brain.
   - **Done.** D saved the value as bae0fd2, and X changed the six rows.
     - Only their `expected` field changed. The BOM and the line ends are kept.
     - D's `load_pack` reads 150 rows. The filter's groups are attacks 36, pack_valid 27 and other 87.
+- 4 Dec, **X5.1 ticked: the twelve dictionary profiles are accepted** (#105, the lead tab's table in 7412318800). They are accepted as session A cuts them on `main` at f4f11f3.
+  - **Who marked:** Claude in the lead tab, on the lead's word to do the marking there. Not GPT, as D-70 had planned, and not a person. The marks stand for the lead's until a scholar reads the sheets.
+  - **The shares, read by the strict reading:**
+    - 100 %: dayanand-rig-hi and kshemkaran-atharva-hi.
+    - From 97.3 % to 99.7 %: the eight others, among them the two Subodh sheets at 98.3 % and 97.3 %. The Subodh figures are lower bounds from the first cut.
+    - The lowest: vedkumar-yajur-mr at 96.0 %.
+  - **What X checked against its "done when":**
+    - Every share is at least 95 %.
+    - Every sheet drew 300 rows. Two have fewer entries after the recut: dayanand-rig-sa 297, and vedkumar-yajur-mr 274.
+      - 26 of vedkumar-yajur-mr's sampled pairs were notes, not words, and are no longer entries. Its share is taken over the 274 that remain, and the bar there is 261.
+    - The 300 rows were drawn from the first cut, so an entry that exists only since A's later rules is in the sample only where an old row turned into it (the lead tab's limit, written on #105).
+  - **Where the wrong rows and fault kinds are:** #105 (7409754580, 7409863625, 7410581907, 7412318800) and `../vedic-local/reports/l/dictionary/REPORT.md`. X read the table and the counts; X did not mark a row itself.
+  - The GPT pack X built (`../vedic-local/reports/x/gpt-dictionary/`) was not used. It stays outside Git, in case the lead wants a second company's marks later.
 
 #### Decided without the lead
 
