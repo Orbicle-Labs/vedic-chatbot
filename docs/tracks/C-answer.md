@@ -73,7 +73,7 @@ Added by `PHASE-START 3` from the tab `Brain`, after the lead's decision on the 
 Added by the tab `Brain` after PHASE-DONE 3, inside session C's own files, until the lead decides on more.
 
 - [x] **C4.1 Time to the first sentence on the normal path.** The target is 6 seconds; the live runs gave 8.8 s on the full library and 6.9 s on mini. Measure each stage on about ten single questions, write the numbers in one file in `docs/experiments`, and make the changes the numbers support, each with before and after. Every shown sentence still passes its checks.
-- [ ] **C4.2 Fixes from D's judged runs.** The misses that D labels as faults of the answer path, in ranked order, each fix with a test. *(The deep-check replay of c033bd4 is read (5 Dec 14:50): point 3 fails, so check_deep v1 stays. The next candidate comes from the judged run on pipeline version 1.)*
+- [ ] **C4.2 Fixes from D's judged runs.** The misses that D labels as faults of the answer path, in ranked order, each fix with a test. *(The deep-check replay of c033bd4 is read (5 Dec 14:50): point 3 fails, so check_deep v1 stays. Next: a second draw of check_deep v1, by its line of 5 Dec 15:19, on the deep answers of the run on pipeline version 1.)*
 - [x] **C4.3 The deep path's done line** (theme questions inside 40 seconds) on the theme questions D can run before the scholars' set arrives: a small run, asked of D.
 
 ## Paid runs
@@ -2363,5 +2363,34 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - **Not decided, for Brain and the lead:**
     - The kind may get another try only with a new line. The fresh data would be the deep answers of `full360-v1-20261205-mini`, not these 159, since C has now seen which sentences v2 dropped.
     - The two shapes it could take: a v3 whose paragraph covers only a sentence that makes such a claim, or a second v1 draw (R1's own effect).
-    - Each would be a replay of about $2 to $5 with its judge, and the money needs the lead's word.
-    - D's `--control` (judge noise on the unchanged answers) is not needed for this verdict.
+    - Each would be a replay of about $2 to $5 with its judge. (Corrected at 15:19 on Brain's word: a measure whose printed maximums stay under $20 goes through the phase budget's gate, not to the lead.)
+    - D's `--control` (the changed answers judged again exactly as the run showed them) is not needed for this verdict.
+- 5 Dec 15:19 IST, **C4.2's ranked order from the run on pipeline version 1** (`full360-v1-20261205-mini`, D's `vedic eval misses`, free; 97 answers not fully right, against 107 in `full360-20261205-mini`).
+  - **C's stages:** support check 22 (20), writer unfaithful but passed by the support check 14 (13), deep path 5 (8), code checks 3 (10), writer reported a gap 1, writer cut off 1.
+  - **B's stages:** selector 23 (21), with the mantra in the top 10 in all 23; search 13 (14); selector doubt 6 (8).
+  - **Code route:** 9, lists by code, which the judge does not mark.
+  - The deep path's own wrongs fell to 6 of 81 deep answers (q2031, q2041, q2061, q2066, q3052, q3068), against 10 and 12.
+  - The support check's 22 and the writer's 14 are the largest of C's stages and come after the deep check's measure below.
+- 5 Dec 15:19 IST, **C4.2, a second draw of the deep check (check_deep v1 twice): the line, written before any run** (Brain's ask with landing 73: one shape, its line first, on the deep answers of `full360-v1-20261205-mini`; the phase budget, since the parts together stay under $20). Reader: scratch `c42f/read_second_draw.py`, written before any run.
+  - **Why this shape first** (Brain's view, which C shares): in #370, R1, a second v1 draw on answers that had already passed v1 once, moved wrong from 22 to 15 and fully right from 106 to 111. It kept 96.1% of the shown sentences, with no new rule and no stricter reading. v2's stricter reading is what failed. A narrower v3 waits for this reading, and would then be a new measure with its own line.
+  - **What #370 cannot tell:** only the changed answers were judged again, while the others kept the run's mark. A changed answer therefore got a fresh judge draw that its unchanged twin did not get, so part of R1's gain could be the judge moving on its own. D's `--control` judges the changed answers again exactly as the run showed them. That pairs each changed answer with itself, both judged fresh.
+  - **The parts** (D's `replay-deep`, check_deep v1, judge/v1, the replay's code as in #370):
+    - **F:** a second v1 draw over the deep answers of `full360-v1-20261205-mini` (81, none without a sentence), then the changed answers judged. This is fresh data: nobody has seen its drops.
+    - **F-control:** `--control` on F.
+    - **R1-control:** `--control` on `c42-deep-r1-baseline-20261205` and `c42-deep-r1-full-20261205`: their 42 changed answers judged again as shown. These parts ask no check.
+  - **Controls of the fresh run:** 81 deep answers; fully right 55, partly right 20, wrong 6; 40 answered and 41 partial; 860 shown sentences. Its 6 wrongs alone are too few to show a gain, so the pairs are pooled.
+  - **The line.** Over the pairs: every answer that F, R1 baseline or R1 full changed, labelled once as changed and once as shown, both by fresh judge draws.
+    1. **The gain:** wrong as changed is at most wrong as shown minus 4, the same margin as c033bd4. On F's pairs alone, wrong as changed is not above wrong as shown, so the seen part does not carry the line alone.
+    2. **Fully right:** as changed, at least as shown minus 3.
+    3. **Shown sentences on F:** at least 95% of the run's 860. R1 kept 96.1% (1509 of 1570); a second draw drops about 4% by its nature, and the bar fails one that drops more than 1 in 20. The 97% of c033bd4 was R2 against R1, a stricter reading against the same draw, which is a different comparison.
+    4. **Wrong references and inexact quotes stay 0:** drops only.
+  - **Beside the line, not points:** the pairs by part; F's touched, to-partial and emptied answers; F's drops by support, attribution and unchecked; how each of the fresh run's 6 deep wrongs fares; flips between shown-again and the run's own mark (the judge's own movement); failed calls.
+  - **What a second draw would cost live,** on every deep answer:
+    - **Money:** one more check_deep call. #370's real cost was $6.81 for 316 calls, or about $0.022 a call. That is about 13% on a deep answer's median of $0.163 (the fresh run).
+    - **Seconds:** the check stage of the fresh run has a median of 6.3 s and a 90th percentile of 9.5 s. Run after the first check, it adds that time: the deep answer's median of 26.9 s and 90th percentile of 34.6 s would come to about 33 s and 44 s, over phase 3's line of 40 s (its 95th is 39.4 s today).
+    - **So the live form would be two check calls at once on the written sentences,** with a sentence dropping if either call drops it. That adds the slower call's excess, not a whole call. It differs from this replay only in what the second call sees: here it sees the first draw's survivors, live it would see every written sentence. If the line passes, that form gets its own test before it is proposed.
+  - **What follows:**
+    - **All four pass:** the parallel second draw goes to the lead as a proposal, with these numbers and its cost. Before it goes live, the Haiku fallback needs a rule for when one of the two calls fails. The switch is the lead's word.
+    - **Point 1 fails:** no second draw. R1's gain is read as judge movement, which the pairs measure. A narrower v3 is next, with its own line.
+    - **Point 2 or 3 fails:** no second draw.
+  - **Cost:** F: 81 check calls at about $0.022, about $1.80, plus its judge on about 22 changed answers at about $0.012, about $0.30. F-control: about $0.30. R1-control: 42 answers, about $0.50. **About $2.90 in all.** D's printed maximums come first; above $20 together, it is parked.
