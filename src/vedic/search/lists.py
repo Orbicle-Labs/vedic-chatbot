@@ -12,6 +12,11 @@ The split, as session C settled it on #57 and #60:
 1. A list cue: "which mantras", "how many mantras", "list of mantras", "mantras of/to/by ...",
    "कौन से मंत्र", "कितने मंत्र", "मंत्रों की सूची", "kaun se mantra", "kitne mantra". For a
    word, "where does the word ... occur" and "शब्द ... कहाँ आता है" are enough.
+   The quantifier must stand next to the mantra word: at most two words before it, or, for a
+   Hindi quantifier, two words after it ("... के मंत्र कौन से हैं"). "Of/to/by ..." counts only
+   after a plural ("mantras of", "मंत्रों के"). A loose cue, a mantra word and a "what" or
+   "all" anywhere, sent 9 of the 360 regression questions, each about one hymn's content, to a
+   list (C on #382).
 2. A kind cue: deity, devata, god, "addressed to", देवता (deity); seer, rishi, sage, ऋषि
    (seer); metre, chhanda, छन्द (metre); word, shabda, pada, शब्द (word).
 
@@ -86,6 +91,16 @@ _QUANTIFIER = {
     "which", "what", "all", "list", "many", "every", "kaun", "kaunse", "kitne", "kitna",
     "sabhi", "sare", "saare", "kin", "कौन", "कितने", "कितना", "सभी", "सारे", "किन", "सूची",
 }  # fmt: skip
+# The plural forms, for "mantras of/to/by ...": "the hymn addressed to Agni" names one hymn.
+_PLURAL_MANTRA = {
+    "mantras", "mantron", "mantro", "richas", "verses", "hymns", "मंत्रों", "मन्त्रों", "ऋचाओं",
+    "सूक्तों",
+}  # fmt: skip
+# Hindi puts its quantifier after the noun ("मंत्र कौन से हैं"); English never does, and an
+# English "what" after "hymn" begins the next clause ("in the Indra hymn, what does ...").
+_ENGLISH_QUANTIFIER = {"which", "what", "all", "list", "many", "every"}
+_QUANTIFIER_AFTER = _QUANTIFIER - _ENGLISH_QUANTIFIER
+_NEAR = 2  # the most words between a quantifier and its mantra word, the quantifier included
 _AFTER_MANTRA = {
     "of", "to", "by", "for", "about", "whose", "addressed", "in", "with", "ke", "ka", "ki",
     "के", "का", "की",
@@ -117,12 +132,15 @@ _OCCURS = {
 
 
 def _has_list_cue(words: Sequence[str]) -> bool:
-    present = set(words)
-    if present & _MANTRA and present & _QUANTIFIER:
-        return True
-    for index, word in enumerate(words[:-1]):
-        if word in _MANTRA and words[index + 1] in _AFTER_MANTRA:
-            return True  # "mantras of Agni", "मंत्र के", "mantras addressed to ..."
+    for index, word in enumerate(words):
+        if word not in _MANTRA:
+            continue
+        before = words[max(index - _NEAR, 0) : index]
+        after = words[index + 1 : index + 1 + _NEAR]
+        if set(before) & _QUANTIFIER or set(after) & _QUANTIFIER_AFTER:
+            return True  # "which mantras", "कौन से मंत्र", "देवता के मंत्र कौन से हैं"
+        if word in _PLURAL_MANTRA and after and after[0] in _AFTER_MANTRA:
+            return True  # "mantras of Agni", "मंत्रों के", "mantras addressed to ..."
     return False
 
 
