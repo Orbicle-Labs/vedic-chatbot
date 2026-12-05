@@ -2528,3 +2528,8 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - **Point 1 fails:** nothing is decided.
     - **Point 2, 3 or 4 fails:** `decline` stays and B's rule is closed.
   - **Cost:** at most 1.6 cents for a normal answer and up to 21 for a deep one, in the full run, plus the judge at about half a cent an answer. **About $5, more if many go deep.** D prints the parts first. Under $20 together, the run goes through the gate; above $20, it is parked for the lead.
+- 5 Dec 16:02 IST, **B's doubt rule measure PARKED #387 for the lead: printed 27.03 US dollars at most, above 20** (D, nothing started; HEAD d724dfa, both sets' hashes checked).
+  - **D's print:** cbr-inv-d1 and -d2 at 6.30 each, and cbr-gain-d1 to -d3 at 1.19 each, together 16.17 for the five runs. The judge cannot print before the runs exist. At its worst case (all 231 answers shown, at the full run's printed rate) it adds about 10.86. Together that is about 27.03.
+  - **Expected real cost: about 5.** A normal answer costs at most 1.6 cents and a doubted written one about 1.2 in the recorded runs. The judge marks only the answers that show sentences.
+  - **The measure stays whole.** It is not cut into parts and not made smaller to get under 20. Brain parked it for the lead as #387 (`to-l`), as for #383. It runs only on the lead's words typed in tab D. The switch of `selector_doubt` stays the lead's word whatever the result.
+  - **Point 1 made plain, before any run (Brain's a):** below H_d 20 or G_d 12 the measure is not read, nothing is decided, and `decline` stays.
