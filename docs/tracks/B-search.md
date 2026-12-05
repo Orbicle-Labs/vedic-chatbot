@@ -600,6 +600,11 @@ named A.
   - The pool's gain does not reach the selection. B asked D on #382 for the misses whose record is not in the pool, with group, route and the gold mantra's rank (7435990408), to find the next search problem.
 - **The Answer laptop's landing 72 synced** (3cf884a as 322d9a9). C's fix keeps the Qdrant client open for `dense_question` (938ed51). C read the answer path: no set text reaches an answer.
 - **#380 (A):** four English passages are stored as the source has them. No passage ID moves, and there is nothing to rebuild.
+- **D's search-side misses of version 1** (#382, 7436055712):
+  - 39 have the record outside the pool. They are spread: en 10, hi 8, hi_roman 12, sa_quote 9.
+  - 13 of the 39 never searched (list 9, out of scope 4), which is routing. Another 13 were fully right from another record, and 2 have the gold mantra at rank 1.
+  - Search proper is 7 (q1050, q1055, q2014, q2015, q3003, q3013 and q3062). B's free arms find none of them as typed. All 7 are reworded or broad, so they are dense misses, and 7 is too few to tune on. **No search change** (7436077791).
+  - B asked D for the stage counts of the 71 misses whose record is in the pool, to aim the selector's next try at picking or at doubting.
 
 #### Needs the lead
 
