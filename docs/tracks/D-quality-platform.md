@@ -1200,6 +1200,11 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - Likely real cost about $9.60: 158 checks at a median of $0.0263, plus the judge on the changed answers only.
   - Brain asks the lead once. Nothing has run.
 - 5 Dec, **the free look at q1005 and q1084 for B's E8b** (#367), on #363 (7428510910). q1005's gold mantra is absent from the pool in both runs. q1084's sits at ranks 19 to 27 in both, with its record at 21, and is never picked.
+- 5 Dec, **B's E8b data test** (#367), on #363 (7429347898): 1 passed in 55.58 s, under one cent. Today's arms: confirm pool12 0.926, recall10 0.92. A floor of one: tune 0.948, confirm the same as today. A floor of two: tune 0.953, confirm pool12 0.920, with one hi question lost. The numbers only; the reading is B's.
+- 5 Dec, **C's topics arm started at 07:04 IST** (#361): run `c361-topics-v1-20261205`, the 83 of `deep83.jsonl`, `--topics v1`, everything else default, `--max-usd 18.26`.
+  - Brain chose to run it at its printed estimate, a single run under $20. "18" was C's ceiling, passed on, not Brain's limit.
+  - The run and its judge together come above $20 (the judge prints about $4.40 by my count), so **the judge waits for the lead's typed yes**. Brain asks for it in one sentence with #370: "Run C's deep-check replay and the judge of C's topics arm, 38 dollars at most in all." If the judge prints above $5.12, Brain hears before it runs.
+  - Real costs of the same 83 questions on the two full runs: $12.98 and $12.73.
 - 4 Dec, **D4.3 begun: RUNBOOK section 9** (708df3f, after a HEADS-UP). Today's measuring commands and switches, the two-step switch of a prompt with the gate's pin, and the real costs read from the call log: the writer pair about $1.25 a run and $0.47 a judge; the gate recording $0.08; check-v0 $0.04 to $0.08 a run.
 - 4 Dec, **G2's "no wrong reference", so far** (Brain's ask, free): 11 runs of 4 December, 824 answers, 0 wrong references, 0 inexact quotes and 0 errors. 7 of the runs have da2e337, and one writes with v6. The gate replays all 24 cases with every citation from the pool. The full run on today's code adds regression360 whole; the red team's last runs were on 1 December.
 - 4 Dec, **D4.1's frame** (Brain's ask, free): `vedic-local/reports/d/results/d41-frame-20261204.md`, outside Git. It holds:
@@ -1238,6 +1243,7 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
 ### Needs the lead
 
 - 5 Dec: C's deep-check replay (C4.2, line c033bd4), PARKED #370: four parts, $32.88 at most in all, about $9.60 expected. It needs the lead's own yes typed in tab D. Then run the four, each with its own --max-usd, and close #370 with the real cost.
+- 5 Dec: the judge of C's topics arm (`c361-topics-v1-20261205`, #361) waits for the same yes. Brain's sentence covers both: "Run C's deep-check replay and the judge of C's topics arm, 38 dollars at most in all." That is $32.88 for the replay and up to $5.12 for the judge.
 - The Gemini key and its tier are with the lead as issue #12.
 - #19: blocking a merge on a red check needs a paid GitHub plan (branch protection). Default meanwhile: the written landing rule, merge only when green and with `--match-head-commit`.
 - #45: D1.5's 50 developer-marked answers need a live run, a budget of about $3 and an hour of each developer.
