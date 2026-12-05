@@ -59,7 +59,7 @@ Added at PHASE-START 2 from the lead's decisions D-55 and D-56, and done first:
 - [ ] PARKED #45 #61 **D2.1 Scholars' set and real questions loaded.** Judge compared with the scholars on at least 100 answers.
 - [ ] PARKED #61 **D2.2 The theme, Sanskrit and unanswerable sets.** Session B needs `sanskrit100` by Wednesday 2 December for its test E4. Session X can draft it as task X6.1 if you ask.
 - [x] **D2.3 CI gate.** Twenty recorded questions replayed with no paid call.
-- [ ] **D2.4 Guard.** Length cap, rate limits, operating modes, injection filter on questions and on AI-written sets and cards.
+- [x] **D2.4 Guard.** Length cap, rate limits, operating modes, injection filter on questions and on AI-written sets and cards.
 - [x] **D2.5 Review API.** List drafts, approve, retire, behind an admin token. Session X builds the review screen on it.
 - [ ] PARKED #46 **D2.6 Service on the server.** Session X builds the page of numbers as task X4.1 from your `ops` tables: cost, time per stage, declines.
 - [x] **D2.7 Web chat page.** Session X builds it as tasks X1.1 to X1.4. You give X the event stream fixture and answer its questions on issues. *Done when:* X1.4 is merged.
@@ -1205,6 +1205,12 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - Brain chose to run it at its printed estimate, a single run under $20. "18" was C's ceiling, passed on, not Brain's limit.
   - The run and its judge together come above $20 (the judge prints about $4.40 by my count), so **the judge waits for the lead's typed yes**. Brain asks for it in one sentence with #370: "Run C's deep-check replay and the judge of C's topics arm, 38 dollars at most in all." If the judge prints above $5.12, Brain hears before it runs.
   - Real costs of the same 83 questions on the two full runs: $12.98 and $12.73.
+- 5 Dec, **D2.4 done, #168 closed** at 07:27 IST. The mini questions load ran through the filter from 02:23 to about 07:25 IST, at $0, with exit 0.
+  - It left out 1 of 74,102 sets whole: `0cabded0d58c27ff5d9f`, found by comparing the collection's IDs with the file. Its text is not read.
+  - It checked every text and loaded 148,202 texts into `questions_mini__20261205T015153905825`. The alias `questions_mini` points to it.
+  - The counts for B are on #284 (7429780862).
+  - The guard is ready on this laptop (prompt-guard-2-86m, threshold 0.7). Card collections are not loaded, since E3 dropped the card arms.
+  - RUNBOOK section 6 now says the filter is in place and how the guarded loads behave (D4.3, after a HEADS-UP).
 - 4 Dec, **D4.3 begun: RUNBOOK section 9** (708df3f, after a HEADS-UP). Today's measuring commands and switches, the two-step switch of a prompt with the gate's pin, and the real costs read from the call log: the writer pair about $1.25 a run and $0.47 a judge; the gate recording $0.08; check-v0 $0.04 to $0.08 a run.
 - 4 Dec, **G2's "no wrong reference", so far** (Brain's ask, free): 11 runs of 4 December, 824 answers, 0 wrong references, 0 inexact quotes and 0 errors. 7 of the runs have da2e337, and one writes with v6. The gate replays all 24 cases with every citation from the pool. The full run on today's code adds regression360 whole; the red team's last runs were on 1 December.
 - 4 Dec, **D4.1's frame** (Brain's ask, free): `vedic-local/reports/d/results/d41-frame-20261204.md`, outside Git. It holds:
