@@ -1268,6 +1268,14 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
       - No history row: the judge column stays "indicative" by design (EVALUATION section 4, D-70). The results report `results/20261205-181642.md` names the agreement.
       - Found on the way and fixed: the results report dropped "indicative" from the verdict once a second model's agreement named the judge. Now only people's check removes it, with a test.
     - **C's reading of the 8** (1277480): 6 are wrong by the stored passages, 1 is arguable (q4082), and 1 has no fault of meaning (q1042). judge/v1 caught q2061 and called the other 5 fully right: fine misreadings that the support check passed too.
+  - **The replay #370**, four parts in C's order, 14:31 to 14:48 IST, each printed at `--max-usd 0` first and run at its estimate. Folders `replays/c42-deep-r{1,2}-{baseline,full}-20261205`. No failed call and no emptied answer in any part.
+    - R1 (check_deep v1, the control): baseline 20 touched, full 22 touched; $1.85 and $1.95.
+    - R2 (check_deep v2): baseline 61 touched, full 59 touched; $2.42 and $2.56.
+    - $8.78 real in all (checks $6.81, judges $1.97), against $32.88 printed. #370 is closed with the real cost (7435560030).
+    - C's verdict (7435586537, 24696e7): point 3 fails, so check_deep v1 stays. Over 159 answers, wrong falls from 15 to 9, but shown sentences fall to 84.6% against a bar of 97%. No `--control` is needed.
+  - **The lead's yes in all: $29.10 real of the $74** (run $17.47, judge $2.85, replay $8.78).
+  - Landing 74's cross-check (#389, 7442204388, last commit read f3d3665): C's 12 commits, OK. The track's numbers match my run files and the call log. 1dceddc's Roman pointer words touch only q3039 (wrong) in the three judged runs. Merged as f8edb8b at 23:01 IST.
+  - Landing 71's cross-check (#374, 7432472389, last commit read 96841b1): C's and X's seven commits agree with the code, with no blocker. One nit, taken by C: section 12's cost line names "the full runs of 5 December", but one is of 4 Dec. Merged as 0a3f53d at 10:46 IST.
 - 5 Dec 23:52 IST, **judge v2: the line, written before any run** (Brain's question after C's reading; D's decision: worth a line).
   - **Why:**
     - On pack 4, judge/v1 missed 5 of the 6 wrong answers that C confirmed by the passages.
@@ -1323,14 +1331,7 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
     - judge/v1 stays the history's judge, and no row goes to `docs/DECISIONS.md`.
     - The gate says plainly that judge/v1's wrong count is lenient: on pack 4 it missed 5 of the 6 wrong answers C confirmed.
     - v2 is stricter but unsteady between draws. A v3, or two v2 draws per answer, would be a new measure with its own line, and none is started.
-  - **The replay #370**, four parts in C's order, 14:31 to 14:48 IST, each printed at `--max-usd 0` first and run at its estimate. Folders `replays/c42-deep-r{1,2}-{baseline,full}-20261205`. No failed call and no emptied answer in any part.
-    - R1 (check_deep v1, the control): baseline 20 touched, full 22 touched; $1.85 and $1.95.
-    - R2 (check_deep v2): baseline 61 touched, full 59 touched; $2.42 and $2.56.
-    - $8.78 real in all (checks $6.81, judges $1.97), against $32.88 printed. #370 is closed with the real cost (7435560030).
-    - C's verdict (7435586537, 24696e7): point 3 fails, so check_deep v1 stays. Over 159 answers, wrong falls from 15 to 9, but shown sentences fall to 84.6% against a bar of 97%. No `--control` is needed.
-  - **The lead's yes in all: $29.10 real of the $74** (run $17.47, judge $2.85, replay $8.78).
-  - Landing 74's cross-check (#389, 7442204388, last commit read f3d3665): C's 12 commits, OK. The track's numbers match my run files and the call log. 1dceddc's Roman pointer words touch only q3039 (wrong) in the three judged runs. Merged as f8edb8b at 23:01 IST.
-  - Landing 71's cross-check (#374, 7432472389, last commit read 96841b1): C's and X's seven commits agree with the code, with no blocker. One nit, taken by C: section 12's cost line names "the full runs of 5 December", but one is of 4 Dec. Merged as 0a3f53d at 10:46 IST.
+- 6 Dec, **landing 75's cross-check** (#392, 7444965196, last commit read bc4163e): C's 9 commits, OK. D-77's quotation-mark step (62d0e73, 64a5893) matches C's line: the page, the `done` answer and a deadline's partial answer carry the same text, and an approved answer is left alone. Two notes to C, neither a blocker: the mantra read in `_Unquoting` is outside the deadline, and a stray straight quote after a Devanagari word can mis-pair (marks only). Merged as f6f3544 at 02:07 IST.
 - 5 Dec, **D2.4 done, #168 closed** at 07:27 IST. The mini questions load ran through the filter from 02:23 to about 07:25 IST, at $0, with exit 0.
   - It left out 1 of 74,102 sets whole: `0cabded0d58c27ff5d9f`, found by comparing the collection's IDs with the file. Its text is not read.
   - It checked every text and loaded 148,202 texts into `questions_mini__20261205T015153905825`. The alias `questions_mini` points to it.
