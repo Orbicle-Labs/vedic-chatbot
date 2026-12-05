@@ -1240,6 +1240,10 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
       - 13 of the 39 are fully right from another record.
       - Of the 97 misses, 26 are outside the pool. Only 7 are search proper, with neither the record nor the mantra in a full pool of 80. In 2 the mantra is at rank 1 by another work's passage. 4 are deep-path themes.
       - My reading for B: no group gathers them, so it points to the understand step's forms.
+      - B's second ask, the 71 misses with the gold record in the pool (7436108849):
+        - by stage: selector 23, support check 22, writer unfaithful 14, selector doubt 6, code checks 3, three others 1 each;
+        - the selector's 23: the record ranked 1 to 40 in 22 of them, and 10 also doubted;
+        - the doubt's 6 kept the record, 4 of them at rank 1 or 2, and still said they cannot answer.
     - `vedic eval misses` for C4.2's ranked order (C's ask, free): 97 not fully right (107 last night). The largest stages are the selector at 23, with the mantra in the top 10 in all 23, the support check at 22, the unfaithful writer at 14 and search at 13. Code checks fell from 10 to 3 and the deep path from 8 to 5.
   - **The gate's sheet of 40** for the second model (Brain's NEED, free): `sheet_40.csv` beside the run, the command's fixed draw by a hash of the question ID, answers that show sentences only (26 answered, 14 partial, no declines). `vedic eval agree` is mine when the marks come back, reported as the second model's agreement.
   - **The replay #370**, four parts in C's order, 14:31 to 14:48 IST, each printed at `--max-usd 0` first and run at its estimate. Folders `replays/c42-deep-r{1,2}-{baseline,full}-20261205`. No failed call and no emptied answer in any part.
