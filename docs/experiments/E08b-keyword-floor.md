@@ -4,7 +4,7 @@ Session, date, commit:   B, 5 December 2026. To be run by session D on the Answe
 Library and question set: mini library (`passages_mini`, vectors at 1,536, and the mini sets' question vectors), the 360 regression questions with E8's halves: 172 to tune, 188 to confirm; each question only as typed
 Setup compared:          today's arms with `dense_question` at 2.0 (version 1 as B2.8 will freeze it), without and with `fusion.with_floor`
 
-**Status: the line is written, and the run is pending.** Nothing is wired. `with_floor` is in `src/vedic/search/fusion.py` with unit tests, and no config names it.
+**Status: run on 5 December, and dropped.** Nothing is wired. `with_floor` stays in `src/vedic/search/fusion.py` with its unit tests, and no config names it.
 
 ## Why
 
@@ -53,4 +53,21 @@ If it is kept, a `fusion.floor` block goes into `config/pipeline.yaml` (shared, 
 
 ## Result
 
-Pending D's run. Numbers only, to `../vedic-local/reports/b/e08b_keyword_floor_mini.json`.
+Run by session D on the Answer laptop on 5 December (#363, 7429347898): 1 passed in 55.6 s, under one cent. Report: `../vedic-local/reports/b/e08b_keyword_floor_mini.json`. Weights: exact 2.0, keyword 0.25, Roman 1.0, dense 2.0, `dense_question` 2.0.
+
+| Setting | Tune `pool12` | **Confirm `pool12`** | Confirm `recall10` | Won | Lost |
+|---|---|---|---|---|---|
+| today, no floor | 0.953 | **0.926** | 0.920 | | |
+| `n` 1, any of the three arm sets (the same numbers) | 0.948 | 0.926 | 0.920 | 0 | 0 |
+| `n` 2, any of the three arm sets (the same numbers) | 0.953 | 0.920 | 0.920 | 0 | 1 (hi) |
+
+Confirm `pool12` by group: today and `n` 1 give en 0.923, hi 0.909, hi_roman 0.875 and sa_quote 1.0. `n` 2 drops hi to 0.886.
+
+Questions whose gold only a keyword arm had at rank 3 or better, outside today's top 12: **1 on the tuning half, 0 on the confirming half.**
+
+Cost and time:           under one cent, 56 s
+Decision:                **Dropped.** The choice on the tuning half is `kw_passage` with `n` 2 (it ties today at 0.953, and fewer arms win the tie). On the confirming half it loses 0.006 and one Hindi question, against a rise of 0.03.
+
+Why: what the weights allow almost never happens on these questions as typed. One of the 360 had its gold found only by a keyword arm and lost from the top 12. In G2 (#363, D's traces 7428510910), q1005's gold was absent from the pool of 80, and q1084's gold was in it at places 19 to 27 but not picked. So the selector's doubts that sit on the search side are not this mechanism. Their likely cause is the understand step's rewording, or dense recall itself.
+
+What would change it: a question set where keyword-only finds are common, such as typed Sanskrit terms the dense arm misses. `human-v0` (#61) is the place to look again.
