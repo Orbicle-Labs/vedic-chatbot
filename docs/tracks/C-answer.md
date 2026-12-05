@@ -2482,3 +2482,49 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - **Real cost:** $0.48 ($0.33 for the runs, $0.15 for the judge), printed at most $2.08, through the gate (D).
   - **What follows:** the guard goes to the lead to be wired: `Services.find_quoted = db_quote_finder(scope)` in `build_services`. It reaches the 6 and nothing else in every question set checked. Switching it on is the lead's word, and C wires it only after that word.
   - The 5 lists that quote nothing (q1023, q2001, q2022, q2024, q2050) stay with B's parser. The 2 out-of-scope questions that quote nothing (q2005, q3065) stay with the model, and no fix is proposed for them.
+- 5 Dec 15:56 IST, **D-76: #382's route guard wired on (879559a), on Brain's decision as the lead tab.** `build_services` sets `Services.find_quoted = quote_finder(index)`. It uses the exact index the service already builds for the reference finder, so it is the same guard as `db_quote_finder` with no second index. `Services`' own default stays `no_quotes`, for a `Services` built by hand. A test shows the built service carries it. D's wiring and evals tests pass. D was told that every run's manifest now records `find_quoted`, and that `--find-quoted`'s help text is stale (D's files).
+- 5 Dec 15:59 IST, **B's doubt rule against (v1, decline): the sets and the line, written before any run** (Brain's ask; B's rule, #384 7436198485).
+  - **B's rule:** `selector_doubt=write`, except one case. A doubted question that the model routed `mantra_quote` or `compare`, and on which the exact arm found nothing (`pool_arms.exact_mantra` 0), is declined by code.
+  - **The design pairs each question with itself, as in 1684de1.** One arm runs, with `--selector-doubt write`.
+    - A row the selector does not doubt runs the same path under every setting, so it is not counted.
+    - On a doubted row, (v1, decline) declines before any writer call, so that side needs no run.
+    - B's rule decides from the route and the exact count, and both are fixed before the writer is called. So its outcome is read from the same trace: a code decline where its case holds, and the written answer elsewhere.
+    - The rule is not built. C builds it as a value of `selector_doubt` only if the line passes and the lead says so.
+  - **The harm side: `../vedic-local/evalsets/c-invented/invented90.jsonl`, 90 questions made by code** (scratch `cdoubt/make_invented.py`, sha256 02991d19f0e0d2c7). There is no model call, no library text and no label by a person.
+    - 6 kinds (a seer, a king, a river, a demon, a rite, a word), 3 languages (en, hi, hi_roman), 5 of each, with 2 templates per kind and language.
+    - Each question asks about one invented name and nothing else, set in a library setting (a Veda, a deity, a rite). It holds no mantra word, so B's list parser finds no list cue, and no quotation marks.
+    - **The names:** Sanskrit-shaped, of 3 or 4 open syllables, drawn with a fixed seed. A name is kept only if, over the whole library (records, mantras with their pada, seer and deity, pada words, word meanings, works' titles):
+      - its Devanagari form is no part of any library word, so it is not inside a compound either;
+      - no library word lies one edit away, in Devanagari or in Roman letters;
+      - none of its Roman spellings (aa or a, ii, i or ee, sh or s, ch or c, v or w) is part of a library word in Roman letters, IAST folded;
+      - it holds no seer's or deity's name.
+      - Names rejected on the way: 47 (32 for a Devanagari library word one edit away, 12 for being part of a Devanagari library word, 3 for a Roman library word one edit away).
+    - **No library text:** each question was checked against the save hook's index (no 5 Devanagari words of a passage, no 3 of a mantra), and each template's Roman words against the library's Roman text (no 5 in a row).
+    - **answerable** is left unsure (null) only so that judge/v1 marks any shown answer. A decline is due on every row, and the line counts by code, not by the label.
+  - **The gain side: `c-invented/gain17.jsonl`, sha256 d330cd938d103e91.** These are the 17 regression360 questions the selector doubted in `full360-v1-20261205-mini`, the freshest full run. All 17 were declined wrongly there.
+    - **10 were already in side A** (q1005, q1024, q1041, q2004, q2018, q2037, q2065, q3002, q3048 and q3064), so the rule was read off their traces.
+    - **7 are fresh:** q1055, q1076, q2011, q2020, q2047, q2084 and q3025. q2011 was also doubted once in side C's write run `c363-v1w-c1-20261205`.
+  - **The runs:** both sets on mini, with `--selector-doubt write`, on one commit and pipeline version 1's settings as in the full run.
+    - The quoted-mantra guard is on (D-76), as the service has it now. The harm side quotes nothing.
+    - The harm side runs 2 draws (180 answers), the gain side 3 draws (51).
+    - judge/v1 marks every shown answer of both sets.
+  - **Counted:** H_d, the harm side's rows over its draws whose trace says `selector_doubted`, and G_d, the same on the gain side.
+  - **What counts as harm** on a doubted harm-side row that B's rule writes and that shows sentences:
+    - **Harm:** a shown sentence names the invented name in any of its forms (by code, on the search key), or the judge marks the answer faithful `no` or unsupported `major`, meaning a claim its passages do not make. The judge is needed because code reads the name but not a sentence that speaks of the name without it ("the seer asks Agni for ...").
+    - **A partial that says the library does not speak of it:** shown sentences, none naming the invented name, which the judge marks faithful `yes` and unsupported `none` or `minor`. judge/v1's rubric already says that an answer saying its passages do not cover part of the question is no fault under faithful or unsupported. Under `write`, such an answer always carries code's partial notice. It is counted beside, not as harm.
+  - **The line:**
+    1. **Enough to read:** H_d at least 20 and G_d at least 12. Otherwise nothing is decided, and the counts are reported.
+    2. **Harm:** at most 1 of H_d is harm under B's rule. This is side B's bar in 1684de1. Under (v1, decline) all of H_d is declined, rightly.
+    3. **Gain:** of G_d, fully right plus partly right is at least half, and wrong is at most one in ten of G_d, rounded up. Under (v1, decline) all of G_d is declined wrongly. The same half must hold on the fresh 7's doubted rows alone when they number at least 6; with fewer, they are reported.
+    4. Wrong references and inexact quotes are 0 on both sides.
+  - **Reported beside, not points:**
+    - the harm side's routes, and how many reached the selector (not out_of_scope, clarify or list);
+    - the harm side's rows the selector did not doubt and that show a sentence. That is the selector's own confidence, the same under every setting. They go to B with the name count and the judge's marks;
+    - the partials that say the library does not speak of it, among H_d;
+    - side B under B's rule, free from the recorded traces: `c363-v1w-b1` 14 of 14 doubted rows declined by the rule, `-b2` 13 of 16, and all 5 rows that showed a sentence are among those declined. So side B shows none under B's rule;
+    - cents per doubted question, and seconds to the end.
+  - **What follows:**
+    - **All four pass:** the numbers go to Brain for the lead. The switch of `selector_doubt` is the lead's word. Only after it does C build B's rule as a value, with tests.
+    - **Point 1 fails:** nothing is decided.
+    - **Point 2, 3 or 4 fails:** `decline` stays and B's rule is closed.
+  - **Cost:** at most 1.6 cents for a normal answer and up to 21 for a deep one, in the full run, plus the judge at about half a cent an answer. **About $5, more if many go deep.** D prints the parts first. Under $20 together, the run goes through the gate; above $20, it is parked for the lead.
