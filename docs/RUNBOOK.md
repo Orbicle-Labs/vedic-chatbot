@@ -454,7 +454,7 @@ Write each paid command alone on its line, with its ceiling once. In a phase, th
 ## 11. Parts other sessions add
 
 - **Session A:** done, in section 15. Brought to pipeline version 1 on 5 December (#373).
-- **Session B:** done, in section 14.
+- **Session B:** done, in section 14. Brought to pipeline version 1 on 5 December (#373).
 - **Session C:** done, in section 12. Brought up to date with the frozen answer path on 5 December.
 - **Session X:** done, in section 13. Brought up to date on 5 December: the font, the page's own address, the real API on 8010, the token check, and five more things a person may see.
 - **Session D:** sections 1 to 10. Brought up to date on 5 December: the injection filter in place (section 6), and in section 9 the run's new options, `replay-deep`, and the real costs of 5 Dec.
@@ -615,6 +615,8 @@ CI's `web` job runs the same build and the page's tests on every pull request.
 | The exact index of mantra texts | in memory, built when the service starts (about 6 s for 20,380 mantras) | `build_search` | No |
 | The vector archive: every passage at 3,072 dimensions, keyed by a hash of the text sent, its format and the model | `vectors/<model>/`, shards of 1,000 | the embed command's `passages` subcommand | **Yes**, once per text |
 | The vector index in Qdrant | collection `passages_<scope>`, an alias over the newest of two builds | `uv run vedic index load --collection passages --scope mini` (or `full`) | No |
+| The set questions' vectors (session A's sets, both languages) | in the same archive, keyed the same way | the embed command's `questions` subcommand | **Yes**, once per text |
+| The questions index in Qdrant, for the `dense_question` arm | collection `questions_<scope>`, an alias like the one above | `uv run vedic index load --collection questions --scope mini` | No, but slow: every text passes the injection filter on the CPU first (section 6) |
 
 **When to rebuild.** After session A rebuilds the library (`vedic lib build`) or changes passage text:
 1. **The keyword indexes:** `uv run vedic index keyword --scope <scope>`. A new build becomes current in one step. The old one stays until you delete it.
@@ -631,7 +633,15 @@ CI's `web` job runs the same build and the page's tests on every pull request.
      - if even that cannot be read, nothing is deleted;
      - the next load first drops any build newer than the live one (when there is one), so `--keep` never counts a build that was never live;
      - on a first-ever load that fails while its alias cannot be read either, one build is left behind. `--keep` counts it once, and a later load clears it.
-4. **Restart the service**, so the exact index and the indexes above are read again.
+4. **The questions index**, after session A remakes the sets:
+   - the embed command's `questions` subcommand, always with `--max-usd`, on the Answer laptop or the server (D-60). Only new texts are paid for;
+   - then `uv run vedic index load --collection questions --scope <scope>`. Every text goes through the injection filter first (section 6):
+     - the load refuses while the filter is not ready;
+     - a set with one unsafe text is left out whole, in both languages;
+     - if any text could not be checked, the load stops after the whole pass with the count, and loads nothing (#348).
+   - The alias, `--keep` and a load that can be run again work as in step 3.
+   - **It is slow on a CPU.** The mini load of 5 December scored 148,202 texts for about 5 hours, then wrote to Qdrant in about 4 minutes. 1 of 74,102 sets was left out (#284). A full-scope load takes longer in proportion.
+5. **Restart the service**, so the exact index and the indexes above are read again. The `dense_question` arm is wired only where `questions_<scope>` exists.
 
 The full library's indexes are built on the server, not on a laptop (D-28: a laptop has too little memory for 300,000 passages).
 - **Until the server exists (#46), a load of the full library on the Answer laptop waits for the lead's word** on D-28. Each step is for a person, and none is started yet:
@@ -644,11 +654,19 @@ The full library's indexes are built on the server, not on a laptop (D-28: a lap
 - The archive from step 2 serves the server too, so it is not paid again there.
 
 **Settings** (`config/pipeline.yaml`). Change them only with numbers in the pull request, and always save the experiment file in `docs/experiments`:
-- `arms.*`: each arm's switch, weight and `k`. Today: exact 2.0, keyword 0.25, Roman 1.0, dense 2.0 (E8).
+- `version`: **1, frozen on 5 December** (B2.8). A layer switched on for good raises it.
+- `arms.*`: each arm's switch, weight and `k`. Version 1:
+  - on: exact 2.0, keyword 0.25, Roman 1.0 and dense 2.0 (E8), and the sets' `dense_question` 2.0 (E2, #284);
+  - off: the card arms (E3), translations (E7) and the dictionary arm.
+- `fusion.top_mantras` (12): the mantras whose passages fill the pool. E8b's keyword floor (`fusion.with_floor`) was measured and dropped (#363). It is in the code, and no setting names it.
 - `fusion.without_dense`: the weights used for any question whose dense arm did not answer (#144).
 - `embedding.dim` (1,536) and `embedding.query_forms` (`typed`: the dense arm embeds the question as typed, #158).
 - `pool.max_passages` (80), `pool.twins_per_hit` (1), `pool.add_twins` (on) and `pool.add_group_mantras` (off).
-- `select.prompt_version` (1).
+- `select.prompt_version` (1). Select v3 was measured and stays unwired (#363).
+
+**The topic finder** (`vedic.search.themes.topic_finder(scope)`, B3.1):
+- it reads session A's topic tags of the cards once, on topic list `v1`, and ranks the mantras for a list of topic IDs;
+- session C wired it. The deep planner's topic shortlist stays off (#372), so today it changes no answer.
 
 **What the logs say, and what to do:**
 
@@ -658,6 +676,7 @@ The full library's indexes are built on the server, not on a laptop (D-28: a lap
 | `arm_failed` | One arm failed for one question. The others answered, and fusion used the weights for the arms that answered | Once is noise. Often for the same arm means look at that arm's store |
 | `dense_not_prepared` | The dense arm found no prepared vector, so the question waited for its embedding | It should be rare. Often means the caller's `prepare` text and the question differ (#156) |
 | `selector_fallback` | The selector's reply was bad, refused or cut off. The pool's first 8 passages went forward, and since 2 December the answer is partial at most | Once is noise. Often means look at the `select` role and its prompt |
+| `theme_tags_unavailable` | The topic finder found no card store when it was built, so it has no tags | Nothing while the topics are off. Once they are on, ask session A about the card store |
 
 **Checks after a rebuild** (they read the library and call no model):
 - `uv run vedic index preflight --scope <scope>`: does the dense arm cover the scope?
