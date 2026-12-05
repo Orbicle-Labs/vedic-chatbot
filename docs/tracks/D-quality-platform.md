@@ -1311,6 +1311,10 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
 
 ### Needs the lead
 
+- 5 Dec 16:00 IST: **C's measure of B's doubt rule** (line d724dfa, #384 thread). **PARKED #387** (to-l, opened by Brain), because it could come above $20.
+  - Five runs with `--selector-doubt write` on mini at d724dfa, with D-76's guard on, print $16.17: `cbr-inv-d1`/`d2` on invented90 at $6.30 each, and `cbr-gain-d1` to `d3` on gain17 at $1.19 each.
+  - Their judges cannot print before the runs exist. At worst (231 answers) they add about $10.86, at the full run's printed rate. That is about $27.03 at most; C expects about $5.
+  - It runs on the lead's own words typed in tab D: "Run C's measure of B's doubt rule, five runs and their judges, 27.03 dollars at most."
 - 5 Dec 15:30 IST: **C's second draw of check_deep v1** (C4.2, line 8e9e4de). It is PARKED because its four printed maximums together come above $20:
   - F, on `full360-v1-20261205-mini`: $8.45;
   - F's control: about $4.40, which cannot print before F's verdicts exist;
