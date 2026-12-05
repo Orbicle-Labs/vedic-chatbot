@@ -1244,6 +1244,11 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
         - by stage: selector 23, support check 22, writer unfaithful 14, selector doubt 6, code checks 3, three others 1 each;
         - the selector's 23: the record ranked 1 to 40 in 22 of them, and 10 also doubted;
         - the doubt's 6 kept the record, 4 of them at rank 1 or 2, and still said they cannot answer.
+      - **#384, B's decline rule by evidence** (to-c, to-d; free, from the ten c363 runs' traces, 7436175193).
+        - exact_mantra is 0 on every side-B cell that showed a sentence (22 cells, 13 rows). It is also 0 on 23 of A_d's 24 doubted side-A row-draws (fully 12, partly 7), none of which takes mantra_quote or compare.
+        - So "doubted and exact 0" alone would decline 18 good answers. The rule separates the sides only as a rule by route.
+        - On the v1 run, the 14 sa_quote questions with exact 0 are mostly routed specific, and none was doubted.
+        - The decision is C's.
     - `vedic eval misses` for C4.2's ranked order (C's ask, free): 97 not fully right (107 last night). The largest stages are the selector at 23, with the mantra in the top 10 in all 23, the support check at 22, the unfaithful writer at 14 and search at 13. Code checks fell from 10 to 3 and the deep path from 8 to 5.
   - **The gate's sheet of 40** for the second model (Brain's NEED, free): `sheet_40.csv` beside the run, the command's fixed draw by a hash of the question ID, answers that show sentences only (26 answered, 14 partial, no declines). `vedic eval agree` is mine when the marks come back, reported as the second model's agreement.
   - **The replay #370**, four parts in C's order, 14:31 to 14:48 IST, each printed at `--max-usd 0` first and run at its estimate. Folders `replays/c42-deep-r{1,2}-{baseline,full}-20261205`. No failed call and no emptied answer in any part.
