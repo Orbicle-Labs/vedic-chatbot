@@ -2324,3 +2324,13 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - Wrong references 0, inexact quotes 0.
   - **What follows:** the topics stay unwired; the list stays for search. Nothing goes to the lead for a switch.
     - A different use of the tags, such as a small boost for a searched mantra that a chosen topic also holds, instead of a list of its own, would be a new design. It would need its own line and run. It is noted for B and A, not planned.
+- 5 Dec 10:33 IST, **D4.3 (D's NEED): RUNBOOK section 12 brought up to date with the frozen answer path** (50567b4, shared, saved by name after a HEADS-UP; then X, then D).
+  - It covers selector_doubt (#363 closed), topics (#361, not wired), the deep check's prompt (v1 live, v2 only for #370), the deep answer at about 16 cents, #180 closed, the filter at 0.7, and four record fields.
+  - D's nit on #374 is fixed in 988de10: the 16 cents is the median of the full runs of 4 and 5 Dec.
+  - D's note: `replies.py`'s busy comment named an unreachable model service, which no code does (509a77b).
+- 5 Dec 12:01 IST, **pipeline version 1 (B2.8, dense_question on at 2.0) read against the answer path, on Brain's ask before the first full run on it.**
+  - Rule 7 holds: the arm's payload carries IDs only, and the pool comes from stored passages by ID.
+  - No extra embedding cost: one `SharedQueries` serves every dense arm.
+  - `pool_arms` and `selected_arms` will show the arm's share.
+  - Fixed in 938ed51: `services._search` closed the Qdrant client whenever dense_passage was not wired, and `dense_on` read only dense_passage. A scope with sets and no passage vectors would have run dense_question on a closed client. Two tests fail without the fix. No change today: both scopes have passage vectors.
+  - For later lines: the controls `baseline-20261204-mini` and `full360-20261205-mini` ran without dense_question. #370 replays recorded runs, so it is not touched.

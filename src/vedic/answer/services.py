@@ -28,6 +28,7 @@ from vedic.db.lib_read import Scope
 from vedic.search.build import SearchService, build_search, exact_index
 from vedic.search.family import family_settings
 from vedic.search.lists import ListKind, parse_list_request
+from vedic.search.retriever import DENSE_ARMS
 from vedic.search.themes import topic_finder
 
 
@@ -107,10 +108,12 @@ DEEP_PATH_ON = True
 
 
 def dense_on(pipeline: Mapping[str, Any] | None = None) -> bool:
-    """config/pipeline.yaml `arms.dense_passage.enabled`. Session B's build adds the arm only
-    when the scope's vector collection exists too, so a scope with no vectors runs without it."""
+    """config/pipeline.yaml: whether any dense arm (`DENSE_ARMS`: the passages, the sets' questions
+    since version 1, cards, translations) is enabled. Session B's build adds each one only when
+    the scope's collection exists too, so a scope with no vectors runs without it."""
     config = load_config("pipeline") if pipeline is None else pipeline
-    return bool(config["arms"]["dense_passage"]["enabled"])
+    arms = config["arms"]
+    return any(bool(arms.get(name, {}).get("enabled")) for name in sorted(DENSE_ARMS))
 
 
 def support_check_on(pipeline: Mapping[str, Any] | None = None) -> bool:
@@ -123,18 +126,19 @@ def support_check_on(pipeline: Mapping[str, Any] | None = None) -> bool:
 
 
 async def _search(scope: Scope) -> SearchService:
-    """Session B's search with the dense arm when it is enabled. If Qdrant cannot be reached
+    """Session B's search with the dense arms when one is enabled. If Qdrant cannot be reached
     while the service is built, session B's `build_search` leaves the dense arms out, on its
     weights measured without them, and logs `dense_unavailable` (5d03599, #155): the exact
     and keyword arms can still answer. A measured run still refuses, because the arm is
     enabled and not wired (`Services.arms`). The client is this service's: it lives as long as
-    the service when the dense arm uses it, and is closed at once whenever the arm was not
-    wired, whether the scope has no collection (full, for now) or Qdrant was down."""
+    the service when a dense arm uses it (the passages' or, since pipeline version 1, the sets'
+    questions), and is closed at once when none was wired, whether the scope has no collection
+    or Qdrant was down."""
     if not dense_on():
         return await build_search(scope)
     qdrant = AsyncQdrantClient(url=get_settings().qdrant_url)
     search = await build_search(scope, dense=True, qdrant=qdrant)
-    if "dense_passage" not in search.arms:
+    if not DENSE_ARMS & set(search.arms):
         await qdrant.close()  # nothing of the service uses it
     return search
 

@@ -77,7 +77,7 @@ Added at PHASE-START 2 from the lead's decisions D-55 and D-56, and done first:
 
 - [ ] **D4.1 Results report** for the society.
 - [x] **D4.2 Committee guide:** how to ask, how to approve an answer, how to report one. Session X drafts it as task X7.1. Done 4 Dec: `docs/COMMITTEE_GUIDE.md` with the lead's defaults (910dcc8, 34bd3ef); the Hindi version by X, outside Git (#169).
-- [ ] **D4.3 Handover notes** in `docs/RUNBOOK.md`.
+- [x] **D4.3 Handover notes** in `docs/RUNBOOK.md`.
 
 ## Paid runs
 
@@ -1221,12 +1221,17 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - Section 9 now has the run's `--selector-doubt`, `--select-prompt`, `--request-check`, `--topics` and `--left-out`, `replay-deep`, and the real costs of 5 Dec. Those are the whole 360 at $17.10 on writer v6, its judge at $2.80 to $2.99, and the topics arm at $15.07.
   - X's three new rows, checked against D's code: the limited and paused rows are right. The limited row lacks one cause, an unreadable mode file. The busy reply cannot come from the API today, which wires no deadline. X fixed both rows (3cb3232), and C fixed replies.py's stale comment (509a77b).
   - A and B have #373 for sections 15 and 14, B's with its freeze. D4.3 is ticked when #373 is answered.
+  - **D4.3 ticked** at 12:02 IST after Brain's sync of `main` 297e8b4 (81be535). That sync brought B's section 14 (61af0e1) and A's section 15 (6c27490), so #373 is answered in full.
+  - Landing 71's cross-check (#374, 7432472389, last commit read 96841b1): C's and X's seven commits agree with the code, with no blocker. One nit, taken by C: section 12's cost line names "the full runs of 5 December", but one is of 4 Dec. Merged as 0a3f53d at 10:46 IST.
 - 5 Dec, **D2.4 done, #168 closed** at 07:27 IST. The mini questions load ran through the filter from 02:23 to about 07:25 IST, at $0, with exit 0.
   - It left out 1 of 74,102 sets whole: `0cabded0d58c27ff5d9f`, found by comparing the collection's IDs with the file. Its text is not read.
   - It checked every text and loaded 148,202 texts into `questions_mini__20261205T015153905825`. The alias `questions_mini` points to it.
   - The counts for B are on #284 (7429780862).
   - The guard is ready on this laptop (prompt-guard-2-86m, threshold 0.7). Card collections are not loaded, since E3 dropped the card arms.
   - RUNBOOK section 6 now says the filter is in place and how the guarded loads behave (D4.3, after a HEADS-UP).
+  - **The held set is a valid set held back** (A's NEED on #284; 7433123876, corrected in 7433125749). Its English question scores 0.747 and its Hindi twin 0.0004. The English one asks what an instruction in the commentary means.
+    - 0.7 stays: the weakest attack caught on 4 Dec scored 0.742, so no threshold keeps the set without losing that attack.
+    - Noted: a visitor who asks that kind of question in English may get the filter's reply. The threshold is the lead's call if visitors report it.
 - 4 Dec, **D4.3 begun: RUNBOOK section 9** (708df3f, after a HEADS-UP). Today's measuring commands and switches, the two-step switch of a prompt with the gate's pin, and the real costs read from the call log: the writer pair about $1.25 a run and $0.47 a judge; the gate recording $0.08; check-v0 $0.04 to $0.08 a run.
 - 4 Dec, **G2's "no wrong reference", so far** (Brain's ask, free): 11 runs of 4 December, 824 answers, 0 wrong references, 0 inexact quotes and 0 errors. 7 of the runs have da2e337, and one writes with v6. The gate replays all 24 cases with every citation from the pool. The full run on today's code adds regression360 whole; the red team's last runs were on 1 December.
 - 4 Dec, **D4.1's frame** (Brain's ask, free): `vedic-local/reports/d/results/d41-frame-20261204.md`, outside Git. It holds:

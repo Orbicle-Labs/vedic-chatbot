@@ -464,7 +464,7 @@ Write each paid command alone on its line, with its ceiling once. In a phase, th
 **Ask one question from the terminal.**
 - `uv run vedic answer ask "<question>"` runs one question through the live pipeline, as the API does.
 - It prints the reply as the page shows it, then the decision, one line of numbers (route, language, calls, cost, and sentences shown of those written), and the cost of every call the question made, the selector's included.
-- It costs about 2 US cents, or about 16 cents for a theme question, which takes the deep path (the median of a deep answer in the two full runs of 5 December). Postgres and Qdrant must be running (section 2).
+- It costs about 2 US cents, or about 16 cents for a theme question, which takes the deep path (the median of a deep answer in the full runs of 4 and 5 December). Postgres and Qdrant must be running (section 2).
 - **Like the API, it writes the question's audit row** (section 7), with a request ID that begins `cli-` and the session `cli`, so these rows can be told apart from visitors' questions.
 - **It does not use the committee's approved answers.** A question that has one gets a fresh answer here.
 
