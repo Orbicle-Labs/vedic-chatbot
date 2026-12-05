@@ -588,6 +588,12 @@ C and D, beside the lead's tab named Brain.
     - Then, in `web`: `VEDIC_WEB_API=http://127.0.0.1:8010 npm run dev`.
     - The link is `http://127.0.0.1:5173/`, and the review screen is `http://127.0.0.1:5173/admin.html`.
     - To stop it, end the task and then Vite's own node process (its command line names `vite.js`): stopping the task alone left the page answering.
+- 5 Dec, **RUNBOOK section 13 brought up to date** (D's NEED for D4.3, after C's section 12; saved as 6709e11, X's line in section 11 too). It had nothing since 30 Nov. It now has:
+  - the font in `assets/`, with its licence in `fonts/`;
+  - the page against the real API on 8010, started only after `/readyz` says ready, and each question is paid;
+  - the Caddyfile in SERVER_SETUP 11, and the page's own address with `frame-ancestors 'none'`;
+  - the Hindi committee guide outside Git, and `vedic ops admin-tokens`;
+  - five rows under "When the page goes wrong", each checked against the code: boxes for Vedic signs, the filter's reply, the cap's limited reply (it lifts when the UTC day turns), the paused mode (the API's 503 before any question goes on), and the busy reply (the deadline cut the answer before any checked sentence).
 
 #### Decided without the lead
 
