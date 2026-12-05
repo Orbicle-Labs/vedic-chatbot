@@ -453,7 +453,7 @@ Write each paid command alone on its line, with its ceiling once. In a phase, th
 
 ## 11. Parts other sessions add
 
-- **Session A:** done, in section 15.
+- **Session A:** done, in section 15. Brought to pipeline version 1 on 5 December (#373).
 - **Session B:** done, in section 14.
 - **Session C:** done, in section 12. Brought up to date with the frozen answer path on 5 December.
 - **Session X:** done, in section 13. Brought up to date on 5 December: the font, the page's own address, the real API on 8010, the token check, and five more things a person may see.
@@ -682,8 +682,8 @@ The library comes from the society's Excel export in `../vedic-local/data`: `sam
 Rebuild only when a new export arrives or a rule in `config/tables.yaml` changes. Tell session B first: the indexes and the vectors hang on the passage IDs. A passage keeps its ID as long as its text does not change.
 
 1. Put the new export in `../vedic-local/data`, in the same two folders.
-2. Build: `uv run vedic lib build --scope full`. It loads the export, cuts the passages, builds the pada word index and prints the fingerprint. It prints counts only. It takes about 5 minutes on an empty database. A second build over the same export changes nothing.
-3. Read the fingerprint line, `full library: <N> passages, fingerprint <hash>`. On 30 November it was 378,653 passages, `400e47a70f496f0de2ab`. Two laptops with the same line hold the same passages. `uv run vedic lib fingerprint --scope full` prints it again without building.
+2. Build: `uv run vedic lib build --scope full`. It loads the export, cuts the passages, builds the pada word index and prints the fingerprint. It prints counts only. It takes about 5 minutes on an empty database. A second build over the same export changes nothing. The ingest's second-run data test compares the last two runs only when both ran on one commit; otherwise it skips and says so.
+3. Read the fingerprint line, `full library: <N> passages, fingerprint <hash>`. Library version 1 (4 December, `docs/VERSIONS.md`) prints 379,156 passages, `bff5ef10f579af5a9f9e`. Two laptops with the same line hold the same passages. `uv run vedic lib fingerprint --scope full` prints it again without building.
 4. Run the library's data tests: `uv run pytest -m data tests/integration/library tests/integration/db`.
 5. If the passages changed:
    - session B rebuilds the indexes and embeds the new passages (section 14);
@@ -721,7 +721,7 @@ Code answers these from the stored names, with no model (D-54). A metre lists it
 
 ### The dictionary of word meanings
 
-- **Build it:** `uv run vedic lib meanings` builds `kb.word_meanings` from the parser profiles. Rules only, no model.
+- **Build it:** `uv run vedic lib meanings` builds `kb.word_meanings` from the parser profiles. Rules only, no model. Version 1 (`docs/VERSIONS.md`) has 12 profiles and 846,845 entries.
 - **Check it:** `uv run vedic lib meanings-sample` writes one sheet of 300 entries per profile to `../vedic-local/reports/a/dictionary/`. The sheets quote the commentaries, so they never leave `vedic-local`. The second model marks each entry right or wrong, and its marks are reported as the second model's (D-70, #105). A profile is used only at 95 % right or better. A sheet that already holds a mark is kept as it is; the command says so and never writes over it.
 - **After a change of the rules:** `uv run vedic lib meanings-sample --recut` writes `<profile>-recut.csv` beside each old sheet: every old row in its old order, and beside it the word and meaning the current rules cut at the same place, with a state: `same`, `changed`, `gone` (no entry holds the word now) or `not found` (the record no longer holds the old pair). Only the rows that are not `same` need marking again (#105). The old sheet is never written.
 
@@ -729,17 +729,35 @@ Code answers these from the stored names, with no model (D-54). A metre lists it
 
 These run only on the Answer laptop (D-60). Each prints its estimate first and needs `--max-usd`. Each item is keyed by its input, prompt and model, so a second run pays for nothing already done. After a batch has ended, run the same command again to fetch it. With nothing left to send, it fetches at `--max-usd 0`.
 
-| Command | Makes | Seen on 30 November |
+| Command | Makes | The real runs |
 |---|---|---|
-| `uv run vedic gen topics --max-usd 2` | the topic list draft, `config/taxonomy/v1-draft.yaml`, and the scholars' sheet in `../vedic-local/reports/a/topics/` | $1.40, 392 topics |
-| `uv run vedic gen sets --scope mini --pilot 0 --max-usd <estimate>` | the question-and-answer sets | $0.69 for the 2,000-passage pilot |
-| `uv run vedic gen cards --topics v1-draft --pilot 200 --max-usd 5` | the study cards | $2.41 for 200 mantras |
+| `uv run vedic gen topics --max-usd 2` | the topic list draft, `config/taxonomy/v1-draft.yaml`, and the reviewer's sheet in `../vedic-local/reports/a/topics/` | 30 Nov: $1.40, 392 topics |
+| `uv run vedic gen sets --scope mini --pilot 0 --max-usd <estimate>` | the question-and-answer sets | 29 Nov: the 2,000-passage pilot, $0.69. 4 Dec: the mini library's 14,778 passages in four batches, $4.96: 77,347 sets, 74,104 of them through the quote and term checks (#38, #292) |
+| `uv run vedic gen cards --pilot 200 --max-usd 5` | the study cards, on the topic list that `--topics` names (`v1` unless told) | 30 Nov: the 200-mantra pilot on `v1-draft`, $2.41. 4 Dec: the rest of the mini library, 824 cards in three batches, $10.15 (#139, #292) |
 
 Sets, cards, topic tags and translations are written by AI for search only. They are never shown and never cited (rule 7).
 
-- **Cards:** a point whose quote is not word for word in its passage stays in the file, marked, and search never uses it.
+What each one feeds today, with pipeline version 1:
+- **Sets:** search's `dense_question` arm. E2 kept it at weight 2.0. Their questions are embedded and loaded into the `questions` collection through the injection filter (section 6, and section 14 for the load). The mini library only. The full library's sets (about $102.5 with thinking, about $60 without, at the pilot's rates) wait for the lead on #38.
+- **Cards:** no longer a search arm. E3 measured them twice, and with the sets on they add less than the keep line (#139, `docs/experiments/E03-cards.md`), so their arms stay off. Cards are still made, for the topic tags: `vedic.knowledge.for_search.mantras_for_topics` reads each mantra's newest card for its topics on `v1`. On the mini library all 1,012 mantras are tagged, and 330 of the 392 topics are used (#361). The deep planner's shortlist on those tags was measured on #372 and stays unwired. Cards for all 20,380 mantras (about $245 at the pilot's rate, above the $170 limit) wait for the lead on #139. No card run is planned before then.
+- **Cards, the check:** a point whose quote is not word for word in its passage stays in the file, marked, and search never uses it.
 - **Translations:** `vedic gen translations` exists, but test E7 dropped the translations from search (#150).
-- **The topic list:** the scholars edit the sheet, and their edited list becomes `v1`. The commit check may refuse a Hindi label that matches five words of the library by chance. Change one word of the label, never the check.
+
+### The topic list
+
+- **Version 1** is `config/taxonomy/v1.yaml` (A2.3, #109), on `main` since the Data laptop's landing 70. It has 392 topics: 19 main, 234 middle and 139 fine.
+  - It is the draft as the reviewer corrected it, plus 15 themes the subject lines bear out, t393 to t407.
+  - Topic IDs never change. 15 draft IDs were removed, 2 of them folded into another topic.
+- **The import** is `uv run vedic lib topics-import`. It is free and has no model call. It reads:
+  - the reviewed sheet, the lead's copy in `../vedic-local/reports/l/gpt/2-topics/`;
+  - A's three files beside the work folder's topics, in `../vedic-local/work/knowledge/topics/`: `v1-settled.csv`, `v1-added.csv` and `v1-reworded.csv`.
+  - It prints IDs and counts and runs its checks. It writes `v1.yaml` only with `--write`, and only when every check passes.
+- **Old cards on the new list:** `v1.yaml` names the list it is `based_on` (`v1-draft`) and the IDs it `removed`. So a card written on the draft is read through it: a kept ID as itself, a folded one as its target, a removed one not at all. No card was written again for the review.
+- **Four UNSURE topics** (t095, t204, t288 and t289) stay as the draft had them until the lead decides (#109). To settle one:
+  1. Add its row to `v1-settled.csv`: `take` yes for the reviewer's edit, no for the draft's.
+  2. Run the import with `--write`.
+  3. Save `v1.yaml` by name.
+- **The commit check** may refuse a Hindi label that matches five words of the library by chance. Put a reworded label in `v1-reworded.csv` and run the import with `--write` again. Never change the check.
 
 ### When something here looks wrong
 
@@ -748,4 +766,4 @@ Sets, cards, topic tags and translations are written by AI for search only. They
 | `vedic lib build` stops on a database check | The export holds a kind of row the loader does not know. Nothing was written, because the build rolls back. Tell session A, with the output. |
 | The two laptops print different fingerprints | They hold different exports or different table rules. Compare the export's files and `config/tables.yaml`, then build again on the side that is behind. |
 | `exact-v0 deity`, `seer`, `metre` or `word` is below its target | Run the lists' data test above, and tell session A with the item IDs. |
-| The commit hook refuses a file under `config/taxonomy` | A label matches the library by chance. Change one word of that label. |
+| The commit hook refuses a file under `config/taxonomy` | A label matches the library by chance. Reword it in `v1-reworded.csv`, then run `uv run vedic lib topics-import --write` again. |
