@@ -14,7 +14,9 @@ The split, as session C settled it on #57 and #60:
    word, "where does the word ... occur" and "शब्द ... कहाँ आता है" are enough: the "where"
    is needed, since "which spellings of the word ... appear" asks about one mantra (#382).
    The quantifier must stand next to the mantra word: at most two words before it, or, for a
-   Hindi quantifier, two words after it ("... के मंत्र कौन से हैं"). "Of/to/by ..." counts only
+   Hindi quantifier, two words after it ("... के मंत्र कौन से हैं"), except "किन" and "किस",
+   which stand before their noun. A Veda's name and an "of the" right before the mantra word
+   are not counted ("which Rig Veda mantras", "which of the mantras"). "Of/to/by ..." counts only
    after a plural ("mantras of", "मंत्रों के"). A loose cue, a mantra word and a "what" or
    "all" anywhere, sent 9 of the 360 regression questions, each about one hymn's content, to a
    list (C on #382).
@@ -90,18 +92,25 @@ _MANTRA = {
 }  # fmt: skip
 _QUANTIFIER = {
     "which", "what", "all", "list", "many", "every", "kaun", "kaunse", "kitne", "kitna",
-    "sabhi", "sare", "saare", "kin", "कौन", "कितने", "कितना", "सभी", "सारे", "किन", "सूची",
+    "sabhi", "sare", "saare", "kin", "kis", "कौन", "कितने", "कितना", "सभी", "सारे", "किन",
+    "किस", "सूची",
 }  # fmt: skip
 # The plural forms, for "mantras of/to/by ...": "the hymn addressed to Agni" names one hymn.
 _PLURAL_MANTRA = {
     "mantras", "mantron", "mantro", "richas", "verses", "hymns", "मंत्रों", "मन्त्रों", "ऋचाओं",
     "सूक्तों",
 }  # fmt: skip
-# Hindi puts its quantifier after the noun ("मंत्र कौन से हैं"); English never does, and an
+# Hindi may put its quantifier after the noun ("मंत्र कौन से हैं"); English never does, and an
 # English "what" after "hymn" begins the next clause ("in the Indra hymn, what does ...").
+# "किन" and "किस" stand before their noun ("किस मंत्र में"). After the mantra word they ask
+# about something in one mantra ("इस मंत्र में किन गुणों से ...").
 _ENGLISH_QUANTIFIER = {"which", "what", "all", "list", "many", "every"}
-_QUANTIFIER_AFTER = _QUANTIFIER - _ENGLISH_QUANTIFIER
+_BEFORE_ONLY = {"kin", "kis", "किन", "किस"}
+_QUANTIFIER_AFTER = _QUANTIFIER - _ENGLISH_QUANTIFIER - _BEFORE_ONLY
 _NEAR = 2  # the most words between a quantifier and its mantra word, the quantifier included
+# Not counted right before the mantra word: "which of the mantras", "how many of these hymns".
+# Only as a pair: "the" alone would let in "what is the mantra ...".
+_OF_THE = {("of", "the"), ("of", "these"), ("of", "those")}
 _AFTER_MANTRA = {
     "of", "to", "by", "for", "about", "whose", "addressed", "in", "with", "ke", "ka", "ki",
     "के", "का", "की",
@@ -134,10 +143,13 @@ _WHERE = {"where", "kahan", "kahaan", "kaha", "कहाँ", "कहां"}
 
 
 def _has_list_cue(words: Sequence[str]) -> bool:
+    """`words` are the tokens of the question with the Vedas' names taken out, so "which Rig
+    Veda mantras" reads as "which mantras"."""
     for index, word in enumerate(words):
         if word not in _MANTRA:
             continue
-        before = words[max(index - _NEAR, 0) : index]
+        start = index - 2 if tuple(words[max(index - 2, 0) : index]) in _OF_THE else index
+        before = words[max(start - _NEAR, 0) : start]
         after = words[index + 1 : index + 1 + _NEAR]
         if set(before) & _QUANTIFIER or set(after) & _QUANTIFIER_AFTER:
             return True  # "which mantras", "कौन से मंत्र", "देवता के मंत्र कौन से हैं"
@@ -206,7 +218,7 @@ def parse_list_request(
     if not kinds:
         return None
     asks_for_word = "word" in kinds and bool(set(words) & _OCCURS) and bool(set(words) & _WHERE)
-    if not _has_list_cue(words) and not asks_for_word:
+    if not _has_list_cue(tokens(without_vedas(text))) and not asks_for_word:
         return None
     vedas = vedas_named(text)
     if lookup is None:

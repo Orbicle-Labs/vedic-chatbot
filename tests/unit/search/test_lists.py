@@ -59,6 +59,11 @@ def parse(text: str) -> ListRequest | None:
         ("कल्प देवता के मंत्र कौन से हैं?", ("deity", "कल्प", "कल्प")),  # Hindi: the cue after
         ("Kalpa devta ke mantra kaun se hain", ("deity", "Kalpa", "कल्प")),
         ("शब्द रथम् कहाँ आता है?", ("word", "रथम्", "रथम्")),
+        ("Which of the mantras are addressed to Kalpa?", ("deity", "Kalpa", "कल्प")),  # A on #385
+        ("How many of the hymns are in the trinava metre?", ("metre", "trinava", "त्रिणव")),
+        ("Which Rig Veda mantras are addressed to Kalpa?", ("deity", "Kalpa", "कल्प")),
+        ("शब्द रथम् किस मंत्र में आता है?", ("word", "रथम्", "रथम्")),
+        ("shabd रथम् kis mantra mein aata hai", ("word", "रथम्", "रथम्")),
     ],
 )
 def test_a_list_question_is_noticed(question: str, expected: tuple[str, str, str]) -> None:
@@ -93,6 +98,8 @@ def test_anything_else_goes_the_normal_way(question: str) -> None:
         "कल्प देवता वाले इस मंत्र में साधक किन दो चीज़ों को माँगता है?",  # "किन" far from it
         "The mantra by the seer Sudhanva: which gift does it ask for?",  # "by" after a singular
         "Which two spellings of the word रथम् appear in the old copies?",  # no "where"
+        "इस मंत्र में कल्प देवता की किस गुण से स्तुति है?",  # "किस" after the mantra word
+        "What is the mantra of the seer Sudhanva about?",  # "the" alone is still counted
     ],
 )
 def test_a_question_about_one_hymn_is_not_a_list(question: str) -> None:
