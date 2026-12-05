@@ -616,6 +616,16 @@ named A.
   - B's reading (7436198485): the rule stands only as route and evidence together. A doubted question on route `mantra_quote` or `compare` with exact 0 is declined.
   - By D's traces it stops all 5 doubted side-B sentences, and declines 0 of side A's 24, 0 of side C and 0 of the 360. On the 360, the 2 real quote-route questions had exact above 0.
   - Not covered: cdb-034, on route `specific`. The decision and the line are C's.
+- **C's verdict on #384** (7436254788): **the rule rests, and `decline` stays.** A line on sides A, B and C would pass by construction, since the rule was read off their traces. No set we have holds doubted questions that deserve a decline and quote nothing: the red team's 9 and 8 that reach the selector were never doubted. A set of invented-name questions could be made by code first, if the lead or Brain asks. B changes nothing.
+- **The list cue is tightened** (C on #382, 7436196549). C found that the 9 lists among the 13 that never searched came from `parse_list_request`'s loose cue: a mantra word with "what", "which", "all" or "किन" anywhere, or followed by "of", "to" or "के".
+  - Now the quantifier must stand within two words before the mantra word. A Hindi quantifier may also stand within two words after it ("... के मंत्र कौन से हैं"). "Of", "to" and "by" count only after a plural ("mantras of", "मंत्रों के") (b28a01e).
+  - The word shortcut needs a "where", as C settled on #57 and #60: "where does the word ... occur" or "शब्द ... कहाँ आता है". Without it, "which spellings of the word ... appear" took q2009, a question about one mantra (d49528c).
+  - Free check, by the parser alone (without A's name lookup, which can only send fewer to a list):
+    - exact-v0 `lists.jsonl`: 300 of 300 still read with the right kind;
+    - regression360: lists 15 to 0, with C's 9 among them. The 15 are q1023, q2001, q2009, q2022, q2024, q2025, q2050, q2067, q2085, q3032, q4011, q4043, q4066, q4067 and q4075;
+    - sanskrit100: 2 to 0 (s027, s063);
+    - smoke 30, exact-v0 `pasted.jsonl` 800 and `exact_v0_references.jsonl` 1,565: none taken, as before.
+  - A missed list is answered by search, so the risk is a real list asked in a form the cue no longer reads. Every form in `lists.jsonl` still reads.
 
 #### Needs the lead
 
