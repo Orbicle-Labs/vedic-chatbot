@@ -434,6 +434,12 @@ def wired_settings(services: Any) -> dict[str, Any]:
     topic_list = getattr(getattr(services, "topics", None), "topic_list", None)
     if topic_list is not None:  # #361's shortlist, when a run sets it: every topic, every question
         out["topics"] = f"whole_list {topic_list}"
+    finder = getattr(services, "find_quoted", None)
+    if finder is not None:  # #382's route guard, when a run sets it; C's no_quotes is off
+        from vedic.answer.quoted import no_quotes
+
+        if finder is not no_quotes:
+            out["find_quoted"] = True
     return out
 
 

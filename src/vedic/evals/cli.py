@@ -649,9 +649,21 @@ def run(
             "topics, as the API has it.",
         ),
     ] = "",
+    find_quoted: Annotated[
+        bool,
+        typer.Option(
+            "--find-quoted",
+            help="Session C's route guard (#382): a question quoting one library mantra in "
+            "quotation marks finds no list and is not sent out of scope. On in the service "
+            "since D-76 (879559a), so today the flag only names it again; the runs of 5 Dec "
+            "(c382-fq-*) were made with it while it was off.",
+        ),
+    ] = False,
 ) -> None:
     """Run a question set through the pipeline: a trace per question and the measures."""
     limits = _role_limits(role_limit or [])
+    if find_quoted and invented:
+        refuse("the invented pipeline has no exact index to find a quoted mantra in")
     if topics and invented:
         refuse("the invented pipeline has no deep planner")
     if topics and history:
@@ -801,6 +813,8 @@ def run(
         refuse("the run began with another --request-check; resume it with the same")
     if earlier is not None and (earlier.topics or "") != topics:
         refuse("the run began with another --topics; resume it with the same")
+    if earlier is not None and earlier.find_quoted != find_quoted:
+        refuse("the run began with another --find-quoted; resume it with the same")
     todo = [q for q in questions if q.qid not in {t.qid for t in done}]
     mode = recording.current_mode()
     cannot_spend = invented or mode == "replay"
@@ -860,6 +874,8 @@ def run(
             as_api["request_check"] = True
         if topics:
             as_api["topics"] = topics
+        if find_quoted:
+            as_api["find_quoted"] = True
         try:
             answer = runner.live_answer(
                 pipeline,
@@ -942,6 +958,7 @@ def run(
             write_prompt=write_prompt or None,
             request_check=request_check,
             topics=topics or None,
+            find_quoted=find_quoted,
         )
 
     def resumed(

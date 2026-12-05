@@ -103,14 +103,18 @@ def names_unknown_mantra(sentence: Sentence, find: ReferenceFinder) -> bool:
 # over the shown sentences, these words touch 38 of the 53 wrong answers and 12 of the 217
 # fully right. Words no data showed ("her", "their", "wah") stay out. "its" joined on 4 Dec
 # (C4.2 gap 2): in the 8 judged runs of that day it opened a sentence that gave a view to the
-# wrong work in 2 wrong answers, and touched no right one.
+# wrong work in 2 wrong answers, and touched no right one. Roman "uske", "uska" and "uski", as
+# "उसके" already was, joined on 5 Dec: over the shown sentences of D's three judged full runs
+# (baseline-20261204, full360-20261205, full360-v1-20261205) they touch 1 wrong answer (q3039,
+# a view given to the commentator named before) and no right one.
 _POINTERS = re.compile(
     r"^\W*(?:"
     r"वे|वह|यह|ये|यही|वही|वहीं|उन्होंने|उनके|उनका|उनकी|उनमें|उन्हीं|इन्होंने|वहाँ|वहां|यहाँ|यहां|इसी|उसी|"
     r"इसमें|उसमें|उसके|उसका|उसकी|(?:इस|यह)\s+(?:भाष्य|टीका|अनुवाद)|"
     r"he|she|they|his|its|it|for\s+him|in\s+his|there|here|the\s+same|in\s+the\s+same|"
     r"according\s+to\s+(?:him|her|them)|this\s+(?:commentary|translation|work|bhashya)|"
-    r"ve|unke|unka|unki|unhone|vahan|vahaan|wahan|wahaan|vahi|wahi|vahin|wahin|yahan|isi|usi|"
+    r"ve|unke|unka|unki|unhone|uske|uska|uski|"
+    r"vahan|vahaan|wahan|wahaan|vahi|wahi|vahin|wahin|yahan|isi|usi|"
     r"(?:us|is)\s+(?:bhashya|tika|anuvad)"
     r")(?![\wऀ-ॿ])",
     re.IGNORECASE,
@@ -141,7 +145,7 @@ _AT_A_PERSON_OR_WORK = re.compile(
     r"(?:इस|इसी|यह|उस|उसी)\s+(?:भाष्य|टीका|अनुवाद)|"
     r"he|she|they|his|its|it|for\s+him|in\s+his|according\s+to\s+(?:him|her|them)|"
     r"this\s+(?:commentary|translation|work|bhashya)|"
-    r"ve|unke|unka|unki|unhone|(?:vahi|wahi)\s+bhashya|"
+    r"ve|unke|unka|unki|unhone|uske|uska|uski|(?:vahi|wahi)\s+bhashya|"
     r"(?:us|usi|is|isi)\s+(?:bhashya|tika|anuvad)"  # Roman "उस भाष्य" (4 Dec, q3042)
     r")(?![\wऀ-ॿ])",
     re.IGNORECASE,

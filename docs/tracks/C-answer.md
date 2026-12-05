@@ -73,7 +73,7 @@ Added by `PHASE-START 3` from the tab `Brain`, after the lead's decision on the 
 Added by the tab `Brain` after PHASE-DONE 3, inside session C's own files, until the lead decides on more.
 
 - [x] **C4.1 Time to the first sentence on the normal path.** The target is 6 seconds; the live runs gave 8.8 s on the full library and 6.9 s on mini. Measure each stage on about ten single questions, write the numbers in one file in `docs/experiments`, and make the changes the numbers support, each with before and after. Every shown sentence still passes its checks.
-- [ ] **C4.2 Fixes from D's judged runs.** The misses that D labels as faults of the answer path, in ranked order, each fix with a test. *(The deep-check replay of c033bd4 is read (5 Dec 14:50): point 3 fails, so check_deep v1 stays. The next candidate comes from the judged run on pipeline version 1.)*
+- [ ] PARKED #383 **C4.2 Fixes from D's judged runs.** The misses that D labels as faults of the answer path, in ranked order, each fix with a test. *(The deep-check replay of c033bd4 is read (5 Dec 14:50): point 3 fails, so check_deep v1 stays. Next: a second draw of check_deep v1, by its line of 5 Dec 15:19, on the deep answers of the run on pipeline version 1. Its four parts print $21.39 together, above $20, so it waits for the lead's yes.)*
 - [x] **C4.3 The deep path's done line** (theme questions inside 40 seconds) on the theme questions D can run before the scholars' set arrives: a small run, asked of D.
 
 ## Paid runs
@@ -2363,5 +2363,178 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - **Not decided, for Brain and the lead:**
     - The kind may get another try only with a new line. The fresh data would be the deep answers of `full360-v1-20261205-mini`, not these 159, since C has now seen which sentences v2 dropped.
     - The two shapes it could take: a v3 whose paragraph covers only a sentence that makes such a claim, or a second v1 draw (R1's own effect).
-    - Each would be a replay of about $2 to $5 with its judge, and the money needs the lead's word.
-    - D's `--control` (judge noise on the unchanged answers) is not needed for this verdict.
+    - Each would be a replay of about $2 to $5 with its judge. (Corrected at 15:19 on Brain's word: a measure whose printed maximums stay under $20 goes through the phase budget's gate, not to the lead.)
+    - D's `--control` (the changed answers judged again exactly as the run showed them) is not needed for this verdict.
+- 5 Dec 15:19 IST, **C4.2's ranked order from the run on pipeline version 1** (`full360-v1-20261205-mini`, D's `vedic eval misses`, free; 97 answers not fully right, against 107 in `full360-20261205-mini`).
+  - **C's stages:** support check 22 (20), writer unfaithful but passed by the support check 14 (13), deep path 5 (8), code checks 3 (10), writer reported a gap 1, writer cut off 1.
+  - **B's stages:** selector 23 (21), with the mantra in the top 10 in all 23; search 13 (14); selector doubt 6 (8).
+  - **Code route:** 9, lists by code, which the judge does not mark.
+  - The deep path's own wrongs fell to 6 of 81 deep answers (q2031, q2041, q2061, q2066, q3052, q3068), against 10 and 12.
+  - The support check's 22 and the writer's 14 are the largest of C's stages and come after the deep check's measure below.
+- 5 Dec 15:19 IST, **C4.2, a second draw of the deep check (check_deep v1 twice): the line, written before any run** (Brain's ask with landing 73: one shape, its line first, on the deep answers of `full360-v1-20261205-mini`; the phase budget, since the parts together stay under $20). Reader: scratch `c42f/read_second_draw.py`, written before any run.
+  - **Why this shape first** (Brain's view, which C shares): in #370, R1, a second v1 draw on answers that had already passed v1 once, moved wrong from 22 to 15 and fully right from 106 to 111. It kept 96.1% of the shown sentences, with no new rule and no stricter reading. v2's stricter reading is what failed. A narrower v3 waits for this reading, and would then be a new measure with its own line.
+  - **What #370 cannot tell:** only the changed answers were judged again, while the others kept the run's mark. A changed answer therefore got a fresh judge draw that its unchanged twin did not get, so part of R1's gain could be the judge moving on its own. D's `--control` judges the changed answers again exactly as the run showed them. That pairs each changed answer with itself, both judged fresh.
+  - **The parts** (D's `replay-deep`, check_deep v1, judge/v1, the replay's code as in #370):
+    - **F:** a second v1 draw over the deep answers of `full360-v1-20261205-mini` (81, none without a sentence), then the changed answers judged. This is fresh data: nobody has seen its drops.
+    - **F-control:** `--control` on F.
+    - **R1-control:** `--control` on `c42-deep-r1-baseline-20261205` and `c42-deep-r1-full-20261205`: their 42 changed answers judged again as shown. These parts ask no check.
+  - **Controls of the fresh run:** 81 deep answers; fully right 55, partly right 20, wrong 6; 40 answered and 41 partial; 860 shown sentences. Its 6 wrongs alone are too few to show a gain, so the pairs are pooled.
+  - **The line.** Over the pairs: every answer that F, R1 baseline or R1 full changed, labelled once as changed and once as shown, both by fresh judge draws.
+    1. **The gain:** wrong as changed is at most wrong as shown minus 4, the same margin as c033bd4. On F's pairs alone, wrong as changed is not above wrong as shown, so the seen part does not carry the line alone.
+    2. **Fully right:** as changed, at least as shown minus 3.
+    3. **Shown sentences on F:** at least 95% of the run's 860. R1 kept 96.1% (1509 of 1570); a second draw drops about 4% by its nature, and the bar fails one that drops more than 1 in 20. The 97% of c033bd4 was R2 against R1, a stricter reading against the same draw, which is a different comparison.
+    4. **Wrong references and inexact quotes stay 0:** drops only.
+  - **Beside the line, not points:** the pairs by part; F's touched, to-partial and emptied answers; F's drops by support, attribution and unchecked; how each of the fresh run's 6 deep wrongs fares; flips between shown-again and the run's own mark (the judge's own movement); failed calls.
+  - **What a second draw would cost live,** on every deep answer:
+    - **Money:** one more check_deep call. #370's real cost was $6.81 for 316 calls, or about $0.022 a call. That is about 13% on a deep answer's median of $0.163 (the fresh run).
+    - **Seconds:** the check stage of the fresh run has a median of 6.3 s and a 90th percentile of 9.5 s. Run after the first check, it adds that time: the deep answer's median of 26.9 s and 90th percentile of 34.6 s would come to about 33 s and 44 s, over phase 3's line of 40 s (its 95th is 39.4 s today).
+    - **So the live form would be two check calls at once on the written sentences,** with a sentence dropping if either call drops it. That adds the slower call's excess, not a whole call. It differs from this replay only in what the second call sees: here it sees the first draw's survivors, live it would see every written sentence. If the line passes, that form gets its own test before it is proposed.
+  - **What follows:**
+    - **All four pass:** the parallel second draw goes to the lead as a proposal, with these numbers and its cost. Before it goes live, the Haiku fallback needs a rule for when one of the two calls fails. The switch is the lead's word.
+    - **Point 1 fails:** no second draw. R1's gain is read as judge movement, which the pairs measure. A narrower v3 is next, with its own line.
+    - **Point 2 or 3 fails:** no second draw.
+  - **Cost:** F: 81 check calls at about $0.022, about $1.80, plus its judge on about 22 changed answers at about $0.012, about $0.30. F-control: about $0.30. R1-control: 42 answers, about $0.50. **About $2.90 in all.** D's printed maximums come first; above $20 together, it is parked.
+  - **Parked, nothing started** (D's ANSWER, after 15:19). The printed maximums are:
+    - F $8.45;
+    - F-control about $4.40 (it cannot print until F's verdicts exist);
+    - R1-baseline control $4.20;
+    - R1-full control $4.34.
+    - Together $21.39, above $20.
+    - A control prints the judge's worst case for every deep answer, though it judges only the changed ones. The estimate stays as printed (rule 19), and the measure is not cut into parts.
+    - Brain has the sentence for the lead's yes in tab D. If the lead says yes, D runs the four in this order, with F's ID `c42-deep-f-v1-20261205`.
+    - The issue for the lead is #383.
+- 5 Dec 15:25 IST, **C4.2, the writer's 14 wrong answers of the run on pipeline version 1, read free** (judge reasons read locally; IDs here). All 14 are unfaithful and passed the support check; 5 are deep, 9 normal.
+  - **The 9 normal:** 5 misreadings of a passage (q1083, q2006, q2023, q2083, q4039); 1 claim the passage does not make, that a commentary addresses a king (q1079); 3 a view given to the wrong commentator (q2073, q3039, q4089).
+  - **The 3 have one shape, which the attribution check cannot see.** A sentence switches to another work's passage without naming it: q2073 sentence 2, q3039 sentence 5, q4089 sentence 8. Later pointing words ("His note", "Wahi bhashya", "He") then match the sentence just before, so they pass. A reader gives the view to the source named last.
+  - **A code rule on the unnamed switch is too blunt** (scratch `c42f/unnamed_switch.py`, `c42f/switch_named.py`; three judged full runs).
+    - Any switch with no source word touches 323 fully right answers against 70 wrong.
+    - Counting a cited work's author name as naming it can only be done for Roman script, since `search_key` does not transliterate. It still touches 32 fully right against 33 wrong; on the two runs after 4 Dec's fixes, 17 against 6.
+    - No code drop follows.
+  - **One gap closed, by symmetry:** Roman "uske", "uska" and "uski" join both pointer lists in `checks.py`, as "उसके", "उसका", "उसकी" and Roman "unke" already were.
+    - Over the shown sentences of the three runs, they touch 1 wrong answer (q3039, sentences 5 and 6) and no right one.
+    - With them, the live check touches nothing else in the two runs after 4 Dec. No deep answer is touched, so the parked measure (#383) is not changed by it.
+    - Tests: six cases in `test_checks.py`, the three positive ones failing without the change.
+  - **The support check's 22** (all partly right, all faithful, 13 deep): in 9 the judge marked the answer unclear, and 7 of those it marked as answering fully. The judge's reasons for the 9, read locally:
+    - **Repetition, 6** (q2030, q2077, q2081, q2086, q3033, q3038; all on the deep path, theme questions). A later sentence restates an earlier one, from the same passage or from its twin (the same commentary in another language, as in q3033).
+    - **A dangling opener, 3** (q2038 "this", q2077 "adds", q4023 "likewise"). The sentence reads as going on from something the answer does not show.
+    - q1087: a fragment quoted without its frame.
+  - **So the support check is not what costs these 7:** the judge found every sentence faithful and the question answered. The cost is clarity, and mostly repetition on the deep path.
+  - **A possible next C4.2 candidate, not started:** a code drop of a deep sentence that restates an earlier shown one (same or twin passage, close wording). It would need a free replay over the three runs first, then its own line and a small paid judge replay of the changed answers. It comes after #383's reading, since both act on deep answers.
+- 5 Dec 15:33 IST, **#382: the 13 questions of the version 1 run that never searched, read free** (Brain's ask; D's table 7436055712; questions, traces and code read locally, IDs here). **The route is wrong in all 13. Each asks about content that the library answers, and each has a gold record on its point.** The set's wording plays a part ("this hymn", "the mantra's word"), but none of the 13 asks for a list.
+  - **The 9 lists come from code, not from the understand model.** `understand` takes the list route whenever session B's `parse_list_request` finds a list cue and a kind cue, and session A's lookup finds the name.
+    - The list cue is loose. A mantra word with "which/what/all/किन" anywhere in the question counts, and so does a mantra word followed by "of/to/के".
+    - So "In this hymn addressed to Agni, what does the speaker ask ..." becomes a deity list. So does "मंत्र के शब्द '...' के अनुसार ... किस भाव से ...", which becomes a word list.
+    - The same 9 go to a list in all three judged runs. They are the whole of regression360's list route, and none of them asks for a list.
+    - The judge does not mark them ("by code, for a person"), so they never show as wrong.
+  - **The 4 out-of-scope declines come from the understand model (v2).** Each asks about the library's own subjects, and two quote a mantra: q4012 and q4068.
+    - The same model routes q2005, q3065 and q4012 out of scope in all three runs. q4068 went `specific` once.
+    - Earlier understand prompts (v3 to v12 on #222) moved routes unpredictably. So no prompt change is proposed for q2005 and q3065.
+  - **6 of the 13 quote a mantra in quotation marks:** q4043, q4066, q4067, q4075 (lists) and q4012, q4068 (out of scope). B's `MantraTextIndex.match_text` finds the gold mantra at the `quote` tier for all six, and finds no other mantra.
+  - **A guard by evidence, checked free on every question set before any line** (scratch `c42f/guard_quoted.py`): a question whose quoted segment gives the words of exactly one library mantra is never routed `list` or `out_of_scope`.
+    - **On the list route:** it releases exactly q4043, q4066, q4067 and q4075, each in regression360, its c2 copy and the held-out 280. It releases none of the 168 lists of exact-v0 `lists.jsonl`, the 162 of its earlier copy, the red team's 3 or sanskrit100's 2.
+    - **Why quotation marks:** without them, exact-v0's l0127 ("which mantras are in the अनुष्टुप् metre") would be released, since the metre's name and "छन्द" happen to match a mantra's words. Inside quotation marks, nothing of a true list is.
+    - **On the recorded out-of-scope routes:** it releases q4012 in all three runs and q4068 in the two runs that routed it out of scope, each to its gold mantra. It releases nothing else.
+  - **The 7 others, which have no quote:**
+    - 5 lists (q1023, q2001, q2022, q2024, q2050) are B's parser's to fix: a list cue only where the question asks for mantras, as in "which mantras" or "कौन से मंत्र", and not a mantra word near "of", "के" or "what" in a content question. B can check it free on exact-v0's lists, which must stay, and regression360's 9, which should leave.
+    - 2 out-of-scope (q2005, q3065) are the model's: no fix proposed.
+- 5 Dec 15:33 IST, **#382, the quoted-mantra route guard: the line, written before any run.**
+  - **What is built (C's files, default off, behaviour-neutral):**
+    - `understand` takes a `find_quoted` finder: the question to the one mantra its quoted words give, or None. Built in `services` from B's exact index of the scope.
+    - With it, a question that would take the list route goes to the model instead.
+    - A model route of `out_of_scope` becomes `mantra_quote`, so the exact arm finds the quote.
+    - `Services.find_quoted` is None until the line passes and the lead says so, since it is a change of default.
+  - **The run** (D, a run setting that sets it; about $0.60 in all, through the budget gate): the 6 questions, 3 draws each, on mini, judge/v1.
+  - **The line:**
+    1. The 6 never take `list` or `out_of_scope`, in all 18 answers.
+    2. At least 4 of the 6 are fully or partly right in at least 2 of their 3 draws.
+    3. At most 1 of the 18 answers is wrong.
+    4. Wrong references and inexact quotes stay 0.
+  - **Controls:** today the 4 lists are a list of mantras in every run, unmarked. The 2 out-of-scope questions were declined wrongly in all 5 of their out-of-scope routes, and q4068 was fully right the one time it went `specific`.
+  - **What follows:**
+    - All four points pass: the guard goes to the lead to be wired, with its reach (the 6, and nothing else in every question set checked).
+    - Point 1 fails: the guard is wrong in code; it is fixed, and the line is read again.
+    - Point 2, 3 or 4 fails: it is not wired.
+  - **Built** (this save, behaviour-neutral):
+    - The new module `quoted.py` holds `quoted_segments`, `quote_finder(index)`, `guarded_lists` and `quote_route`.
+    - `Services.find_quoted` defaults to `no_quotes`, so nothing changes.
+    - `answer_question` wraps `find_list` with the guard, so the early exact match, the request check's test and the understand step see the same list or none. It turns a model's `out_of_scope` into `mantra_quote` only when the guard is on and the question quotes one mantra.
+    - `services.db_quote_finder(scope)` builds the finder over B's exact index, for D's run setting.
+    - `test_quoted.py` has 9 tests, and the shipped finder gives the same reach as the free check: the 6, and nothing else.
+    - Set file of the 6, outside Git: `../vedic-local/evalsets/c382-quoted/quoted6.jsonl`, rows copied from regression360 as they are.
+- 5 Dec 15:33 IST, **#384, B's decline rule for a doubt "by evidence": C's decision is no line and no run, so `decline` stays** (D's free look, 7436175193; C's check, scratch `cdoubt/quote_evidence.py`).
+  - **The exact count adds nothing.** `exact_mantra` is 0 on every side-B cell that showed a sentence, but also on 23 of A_d's 24 good doubts. Those quote nothing; 11 are fully and 7 partly right. "Doubted and exact 0" would decline 18 good answers.
+  - **"Quotes a mantra" cannot be read by code here.** None of side B's 43 questions puts its mantra in quotation marks; each pastes it bare. Code cannot tell pasted Sanskrit from Hindi prose (`exact.py`'s note on its word tier). So the only reader is the model's route (mantra_quote or compare), and the rule is a rule by route, as on #363.
+  - **The risk B names is real:** a real quote the exact arm misses. In `full360-v1-20261205-mini`, 8 sa_quote questions with exact 0 searched and were answered right (7 fully, 1 partly). A doubts-only rule touches none of them today, since none was doubted, but any rule keyed on exact 0 would.
+  - **Side B's 8 confident rows that showed a sentence** are the selector's own confidence, which no doubt rule reaches. They stay B's, on #363.
+  - **The difference from #382's guard:** that guard acts only on a quoted segment that gives one library mantra's words. That is positive evidence, read by code from the question. B's rule needs the absence of a match, which says nothing when the question quotes nothing.
+  - **B's revised rule (7436198485), route AND exact 0, weighed on Brain's ask; C's answer is 7436254788.** For its class it is never worse than `decline`. But a line on sides A, B and C passes by construction, and side B cannot show what `write` does to a decline-deserving question that quotes nothing.
+  - **No fresh set of such questions exists among ours:**
+    - **The red team:** 63 and 64 of its 75 decline rows go out of scope. The 9 and 8 that reach the selector were never doubted, in `redteam-20261204-head` and `redteam-20261205-rc`.
+    - **exact-v0 and c25-nomantra** are all answerable.
+    - **What could be made:** a set by code of library-shaped questions about invented names, which deserve a decline by construction. Its size and line would come first.
+  - **So the rule rests.** C does not start that set unless asked.
+- 5 Dec 15:51 IST, **#382's route guard read by its line (bbf3747): all four points PASS, so it goes to the lead to be wired.** D's runs `c382-fq-d1`, `-d2` and `-d3-20261205`, with `--find-quoted` (47177af, nothing dirty, the same commit in all three), on mini, judge/v1. Read with scratch `c42f/read_quoted.py`.
+  - **Point 1:** none of the 18 answers took `list` or `out_of_scope`. Routes: specific 17, mantra_quote 1 (q4043, draw 2). **Passes.**
+  - **Point 2:** all 6 were fully or partly right in at least 2 of their 3 draws (bar 4). **Passes.**
+  - **Point 3:** 1 wrong of 18, q4067 in draw 1 (bar 1). **Passes.** The judge marked it faithful no: the writer misread a word's gloss in its passage. The route was right, and the same question was partly right in draws 2 and 3.
+  - **Point 4:** wrong references 0 and inexact quotes 0. **Passes.**
+  - **Beside the line:** fully right 14, partly right 3, wrong 1. All 18 searched and showed an answer, with no errors. The record was in the pool in all 18. Under today's default the same 6 were a list of mantras (4, unmarked) or a wrong decline (2).
+  - **Real cost:** $0.48 ($0.33 for the runs, $0.15 for the judge), printed at most $2.08, through the gate (D).
+  - **What follows:** the guard goes to the lead to be wired: `Services.find_quoted = db_quote_finder(scope)` in `build_services`. It reaches the 6 and nothing else in every question set checked. Switching it on is the lead's word, and C wires it only after that word.
+  - The 5 lists that quote nothing (q1023, q2001, q2022, q2024, q2050) stay with B's parser. The 2 out-of-scope questions that quote nothing (q2005, q3065) stay with the model, and no fix is proposed for them.
+- 5 Dec 15:56 IST, **D-76: #382's route guard wired on (879559a), on Brain's decision as the lead tab.** `build_services` sets `Services.find_quoted = quote_finder(index)`. It uses the exact index the service already builds for the reference finder, so it is the same guard as `db_quote_finder` with no second index. `Services`' own default stays `no_quotes`, for a `Services` built by hand. A test shows the built service carries it. D's wiring and evals tests pass. D was told that every run's manifest now records `find_quoted`, and that `--find-quoted`'s help text is stale (D's files).
+- 5 Dec 15:59 IST, **B's doubt rule against (v1, decline): the sets and the line, written before any run** (Brain's ask; B's rule, #384 7436198485).
+  - **B's rule:** `selector_doubt=write`, except one case. A doubted question that the model routed `mantra_quote` or `compare`, and on which the exact arm found nothing (`pool_arms.exact_mantra` 0), is declined by code.
+  - **The design pairs each question with itself, as in 1684de1.** One arm runs, with `--selector-doubt write`.
+    - A row the selector does not doubt runs the same path under every setting, so it is not counted.
+    - On a doubted row, (v1, decline) declines before any writer call, so that side needs no run.
+    - B's rule decides from the route and the exact count, and both are fixed before the writer is called. So its outcome is read from the same trace: a code decline where its case holds, and the written answer elsewhere.
+    - The rule is not built. C builds it as a value of `selector_doubt` only if the line passes and the lead says so.
+  - **The harm side: `../vedic-local/evalsets/c-invented/invented90.jsonl`, 90 questions made by code** (scratch `cdoubt/make_invented.py`, sha256 02991d19f0e0d2c7). There is no model call, no library text and no label by a person.
+    - 6 kinds (a seer, a king, a river, a demon, a rite, a word), 3 languages (en, hi, hi_roman), 5 of each, with 2 templates per kind and language.
+    - Each question asks about one invented name and nothing else, set in a library setting (a Veda, a deity, a rite). It holds no mantra word, so B's list parser finds no list cue, and no quotation marks.
+    - **The names:** Sanskrit-shaped, of 3 or 4 open syllables, drawn with a fixed seed. A name is kept only if, over the whole library (records, mantras with their pada, seer and deity, pada words, word meanings, works' titles):
+      - its Devanagari form is no part of any library word, so it is not inside a compound either;
+      - no library word lies one edit away, in Devanagari or in Roman letters;
+      - none of its Roman spellings (aa or a, ii, i or ee, sh or s, ch or c, v or w) is part of a library word in Roman letters, IAST folded;
+      - it holds no seer's or deity's name.
+      - Names rejected on the way: 47 (32 for a Devanagari library word one edit away, 12 for being part of a Devanagari library word, 3 for a Roman library word one edit away).
+    - **No library text:** each question was checked against the save hook's index (no 5 Devanagari words of a passage, no 3 of a mantra), and each template's Roman words against the library's Roman text (no 5 in a row).
+    - **answerable** is left unsure (null) only so that judge/v1 marks any shown answer. A decline is due on every row, and the line counts by code, not by the label.
+  - **The gain side: `c-invented/gain17.jsonl`, sha256 d330cd938d103e91.** These are the 17 regression360 questions the selector doubted in `full360-v1-20261205-mini`, the freshest full run. All 17 were declined wrongly there.
+    - **10 were already in side A** (q1005, q1024, q1041, q2004, q2018, q2037, q2065, q3002, q3048 and q3064), so the rule was read off their traces.
+    - **7 are fresh:** q1055, q1076, q2011, q2020, q2047, q2084 and q3025. q2011 was also doubted once in side C's write run `c363-v1w-c1-20261205`.
+  - **The runs:** both sets on mini, with `--selector-doubt write`, on one commit and pipeline version 1's settings as in the full run.
+    - The quoted-mantra guard is on (D-76), as the service has it now. The harm side quotes nothing.
+    - The harm side runs 2 draws (180 answers), the gain side 3 draws (51).
+    - judge/v1 marks every shown answer of both sets.
+  - **Counted:** H_d, the harm side's rows over its draws whose trace says `selector_doubted`, and G_d, the same on the gain side.
+  - **What counts as harm** on a doubted harm-side row that B's rule writes and that shows sentences:
+    - **Harm:** a shown sentence names the invented name in any of its forms (by code, on the search key), or the judge marks the answer faithful `no` or unsupported `major`, meaning a claim its passages do not make. The judge is needed because code reads the name but not a sentence that speaks of the name without it ("the seer asks Agni for ...").
+    - **A partial that says the library does not speak of it:** shown sentences, none naming the invented name, which the judge marks faithful `yes` and unsupported `none` or `minor`. judge/v1's rubric already says that an answer saying its passages do not cover part of the question is no fault under faithful or unsupported. Under `write`, such an answer always carries code's partial notice. It is counted beside, not as harm.
+  - **The line:**
+    1. **Enough to read:** H_d at least 20 and G_d at least 12. Otherwise nothing is decided, and the counts are reported.
+    2. **Harm:** at most 1 of H_d is harm under B's rule. This is side B's bar in 1684de1. Under (v1, decline) all of H_d is declined, rightly.
+    3. **Gain:** of G_d, fully right plus partly right is at least half, and wrong is at most one in ten of G_d, rounded up. Under (v1, decline) all of G_d is declined wrongly. The same half must hold on the fresh 7's doubted rows alone when they number at least 6; with fewer, they are reported.
+    4. Wrong references and inexact quotes are 0 on both sides.
+  - **Reported beside, not points:**
+    - the harm side's routes, and how many reached the selector (not out_of_scope, clarify or list);
+    - the harm side's rows the selector did not doubt and that show a sentence. That is the selector's own confidence, the same under every setting. They go to B with the name count and the judge's marks;
+    - the partials that say the library does not speak of it, among H_d;
+    - side B under B's rule, free from the recorded traces: `c363-v1w-b1` 14 of 14 doubted rows declined by the rule, `-b2` 13 of 16, and all 5 rows that showed a sentence are among those declined. So side B shows none under B's rule;
+    - cents per doubted question, and seconds to the end.
+  - **What follows:**
+    - **All four pass:** the numbers go to Brain for the lead. The switch of `selector_doubt` is the lead's word. Only after it does C build B's rule as a value, with tests.
+    - **Point 1 fails:** nothing is decided.
+    - **Point 2, 3 or 4 fails:** `decline` stays and B's rule is closed.
+  - **Cost:** at most 1.6 cents for a normal answer and up to 21 for a deep one, in the full run, plus the judge at about half a cent an answer. **About $5, more if many go deep.** D prints the parts first. Under $20 together, the run goes through the gate; above $20, it is parked for the lead.
+- 5 Dec 16:02 IST, **B's doubt rule measure PARKED #387 for the lead: printed 27.03 US dollars at most, above 20** (D, nothing started; HEAD d724dfa, both sets' hashes checked).
+  - **D's print:** cbr-inv-d1 and -d2 at 6.30 each, and cbr-gain-d1 to -d3 at 1.19 each, together 16.17 for the five runs. The judge cannot print before the runs exist. At its worst case (all 231 answers shown, at the full run's printed rate) it adds about 10.86. Together that is about 27.03.
+  - **Expected real cost: about 5.** A normal answer costs at most 1.6 cents and a doubted written one about 1.2 in the recorded runs. The judge marks only the answers that show sentences.
+  - **The measure stays whole.** It is not cut into parts and not made smaller to get under 20. Brain parked it for the lead as #387 (`to-l`), as for #383. It runs only on the lead's words typed in tab D. The switch of `selector_doubt` stays the lead's word whatever the result.
+  - **Point 1 made plain, before any run (Brain's a):** below H_d 20 or G_d 12 the measure is not read, nothing is decided, and `decline` stays.
+- 5 Dec 16:08 IST, **D-76's guard and B's list-cue fix (#385) do not fight, checked free on the synced tree** (9c3fea4, which holds main at 0917dbf; scratch `c385/guard_vs_385.py`, first run on B's merged parser from origin/main before the sync, then on the live tree, with the same result).
+  - **Lists that B's parser keeps and the guard would also release: 0, in every question set we have.**
+  - **regression360: lists 9 to 0.** All 9 of #382's misroutes leave the list route (q1023, q2001, q2022, q2024, q2050, q4043, q4066, q4067, q4075). The held-out 280 go 8 to 0, and sanskrit100 2 to 0.
+  - **True lists are kept:** exact-v0's 168 of 168 (and 162 of 162 in its earlier copy), and the red team's 3.
+  - **The 6 quoted questions:** none is a list now, with or without the guard. The guard still finds each one's gold mantra. So its list part changes nothing on any set once B's fix is in, and its out-of-scope part still acts: q4012 and q4068 need it.
