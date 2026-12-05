@@ -61,6 +61,7 @@ from vedic.answer.paths import (
     with_word_meanings,
 )
 from vedic.answer.planner import TopicShortlist, no_topics, plan
+from vedic.answer.quoted import QuoteFinder, guarded_lists, no_quotes, quote_route
 from vedic.answer.references import (
     WorkNames,
     build_references,
@@ -118,6 +119,10 @@ class Services:
     works: WorksLookup
     find_references: ReferenceFinder = no_references
     find_list: ListFinder = no_lists  # the list route (D-54); no_lists: never
+    # #382: the one library mantra a question quotes in quotation marks (`quoted.quote_finder`).
+    # Such a question is never a list, and never out of scope. no_quotes, the default: the
+    # guard is off until C's line of 5 Dec passes and the lead says so.
+    find_quoted: QuoteFinder = no_quotes
     library: Library | None = None  # special paths (C2.5) and families (D-56); None: neither
     # The stored texts of named mantras, for the line above the answer (#137, M1). None: no line.
     mantra_texts: MantraTexts | None = None
@@ -920,7 +925,12 @@ async def _answer(
         yield run.done(Decision.DECLINED, "greeting" if talk == "greeting" else "thanks")
         return
     find_references = _once(services.find_references)
-    find_list = _once(services.find_list)
+    find_quoted = services.find_quoted
+    if find_quoted is not no_quotes:
+        find_quoted = _once(find_quoted)
+    # #382: with the guard on, a question quoting one library mantra finds no list, in the
+    # early exact match, the request check's test and the understand step alike.
+    find_list = _once(guarded_lists(services.find_list, find_quoted))
     if mode == "normal" and not earlier and not detailed:
         # D-64: only the normal mode calls a model in the understand step. In the other modes
         # code routes alone, and the exact match after it reads the same language. A follow-up
@@ -968,6 +978,9 @@ async def _answer(
     route = apply_request_check(
         u.route, asks_harm=run.harm, purpose_mantra=requested.purpose_mantra
     )
+    if route is Route.OUT_OF_SCOPE and find_quoted is not no_quotes:
+        # #382: a question that quotes a library mantra is searched for it, not sent away.
+        route = quote_route(route, await asyncio.to_thread(find_quoted, run.question))
     if route is not u.route:
         # #222, the lead's rule of 3 Dec: a request to harm someone is never sent away
         # unsearched. The library decides: what its passages say is reported, and when none

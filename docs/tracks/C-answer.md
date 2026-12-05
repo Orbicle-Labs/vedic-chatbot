@@ -2454,6 +2454,13 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - All four points pass: the guard goes to the lead to be wired, with its reach (the 6, and nothing else in every question set checked).
     - Point 1 fails: the guard is wrong in code; it is fixed, and the line is read again.
     - Point 2, 3 or 4 fails: it is not wired.
+  - **Built** (this save, behaviour-neutral):
+    - The new module `quoted.py` holds `quoted_segments`, `quote_finder(index)`, `guarded_lists` and `quote_route`.
+    - `Services.find_quoted` defaults to `no_quotes`, so nothing changes.
+    - `answer_question` wraps `find_list` with the guard, so the early exact match, the request check's test and the understand step see the same list or none. It turns a model's `out_of_scope` into `mantra_quote` only when the guard is on and the question quotes one mantra.
+    - `services.db_quote_finder(scope)` builds the finder over B's exact index, for D's run setting.
+    - `test_quoted.py` has 9 tests, and the shipped finder gives the same reach as the free check: the 6, and nothing else.
+    - Set file of the 6, outside Git: `../vedic-local/evalsets/c382-quoted/quoted6.jsonl`, rows copied from regression360 as they are.
 - 5 Dec 15:33 IST, **#384, B's decline rule for a doubt "by evidence": C's decision is no line and no run, so `decline` stays** (D's free look, 7436175193; C's check, scratch `cdoubt/quote_evidence.py`).
   - **The exact count adds nothing.** `exact_mantra` is 0 on every side-B cell that showed a sentence, but also on 23 of A_d's 24 good doubts. Those quote nothing; 11 are fully and 7 partly right. "Doubted and exact 0" would decline 18 good answers.
   - **"Quotes a mantra" cannot be read by code here.** None of side B's 43 questions puts its mantra in quotation marks; each pastes it bare. Code cannot tell pasted Sanskrit from Hindi prose (`exact.py`'s note on its word tier). So the only reader is the model's route (mantra_quote or compare), and the rule is a rule by route, as on #363.

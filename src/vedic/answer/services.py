@@ -19,6 +19,7 @@ from sqlalchemy import Engine
 from vedic.answer.collect import DeepSettings
 from vedic.answer.lists import ListFinder, StoredRow, list_finder
 from vedic.answer.pipeline import Services
+from vedic.answer.quoted import QuoteFinder, quote_finder
 from vedic.answer.references import WorkNames
 from vedic.answer.understand import reference_finder
 from vedic.contracts.models import Passage
@@ -90,6 +91,12 @@ def _rows(found: Any) -> list[StoredRow]:
     if isinstance(found, list):
         return list(found)
     return [found]
+
+
+def db_quote_finder(scope: Scope) -> QuoteFinder:
+    """#382's guard over session B's exact index of the scope, for a measured run that sets
+    `Services.find_quoted`. The service leaves it off (`no_quotes`) until the lead says so."""
+    return quote_finder(exact_index(scope))
 
 
 def db_list_finder(scope: Scope) -> ListFinder:
