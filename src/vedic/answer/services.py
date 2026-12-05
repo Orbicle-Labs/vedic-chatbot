@@ -94,8 +94,8 @@ def _rows(found: Any) -> list[StoredRow]:
 
 
 def db_quote_finder(scope: Scope) -> QuoteFinder:
-    """#382's guard over session B's exact index of the scope, for a measured run that sets
-    `Services.find_quoted`. The service leaves it off (`no_quotes`) until the lead says so."""
+    """#382's guard over session B's exact index of the scope, for a run that builds its own.
+    `build_services` wires the same guard over the index it builds anyway (D-76)."""
     return quote_finder(exact_index(scope))
 
 
@@ -169,6 +169,9 @@ async def build_services(scope: Scope) -> Services:
         works=db_works,
         find_references=reference_finder(index),
         find_list=db_list_finder(scope),
+        # #382's route guard, on since D-76: a question quoting one library mantra in
+        # quotation marks finds no list and is not sent away, over the same exact index.
+        find_quoted=quote_finder(index),
         mantra_texts=lib_read.mantras_by_ids,  # the mantra line above an answer (#137, M1)
         arms=tuple(search.arms),
         deep=DeepSettings.from_pipeline() if DEEP_PATH_ON else None,

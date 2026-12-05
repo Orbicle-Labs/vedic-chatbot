@@ -120,8 +120,8 @@ class Services:
     find_references: ReferenceFinder = no_references
     find_list: ListFinder = no_lists  # the list route (D-54); no_lists: never
     # #382: the one library mantra a question quotes in quotation marks (`quoted.quote_finder`).
-    # Such a question is never a list, and never out of scope. no_quotes, the default: the
-    # guard is off until C's line of 5 Dec passes and the lead says so.
+    # Such a question is never a list, and never out of scope. On in the service since D-76
+    # (`services.build_services`); no_quotes, the default here, is off.
     find_quoted: QuoteFinder = no_quotes
     library: Library | None = None  # special paths (C2.5) and families (D-56); None: neither
     # The stored texts of named mantras, for the line above the answer (#137, M1). None: no line.

@@ -16,8 +16,9 @@ quote tier). Then:
 Quotation marks matter. Without them, "which mantras are in the अनुष्टुप् metre" would count,
 since a metre's name and "छन्द" can be a mantra's words too (exact-v0's l0127).
 
-`Services.find_quoted` is `no_quotes` until C's line of 5 Dec passes and the lead says so: the
-guard is built, not wired.
+C's line of 5 Dec passed on D's three judged draws (C's log, 5ce60f2), and the guard is on
+since D-76: `build_services` wires it. `Services.find_quoted` keeps `no_quotes` as its default
+for a `Services` built by hand, such as a test's.
 """
 
 from __future__ import annotations

@@ -1,6 +1,6 @@
 """#382: a question that quotes one library mantra in quotation marks is never listed by code
-and never sent away as out of scope. The guard is built off (`Services.find_quoted` is
-`no_quotes`), so nothing changes until it is wired. Fakes and invented text only."""
+and never sent away as out of scope. `Services.find_quoted` defaults to `no_quotes`, off; the
+service wires it on since D-76 (test_services). Fakes and invented text only."""
 
 from __future__ import annotations
 
