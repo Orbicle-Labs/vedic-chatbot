@@ -1259,6 +1259,14 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
         - D-76 (Brain, decided without the lead): the guard is on in `build_services` since C's 879559a. In c8db70b `--find-quoted` only names it again: its help text says so, and a `--history` run may carry it now. Every run's manifest records `find_quoted`.
     - `vedic eval misses` for C4.2's ranked order (C's ask, free): 97 not fully right (107 last night). The largest stages are the selector at 23, with the mantra in the top 10 in all 23, the support check at 22, the unfaithful writer at 14 and search at 13. Code checks fell from 10 to 3 and the deep path from 8 to 5.
   - **The gate's sheet of 40** for the second model (Brain's NEED, free): `sheet_40.csv` beside the run, the command's fixed draw by a hash of the question ID, answers that show sentences only (26 answered, 14 partial, no declines). `vedic eval agree` is mine when the marks come back, reported as the second model's agreement.
+    - **judge/v1 agrees with the second model 0.68 on 40** (GPT pack 4, done 23:45 IST; `vedic eval agree`, free; `agreement.json` beside the run).
+      - The second model gives 27 fully right, 5 partly right and 8 wrong. judge/v1 gives 33, 5 and 2.
+      - Agreement by the second model's label: fully right 24 of 27, partly right 2 of 5, wrong 1 of 8.
+      - Of the second model's 8 wrong, judge/v1 called 6 fully right (q3000, q3012, q3014, q3017, q4035, q4082), q1042 partly right, and q2061 wrong.
+      - judge/v1 is the more lenient in 10 of the 13 disagreements. The other 3 are q1064, q1087 and q2038.
+      - The table is in the D4.1 frame's section 3c. C reads the 8.
+      - No history row: the judge column stays "indicative" by design (EVALUATION section 4, D-70). The results report `results/20261205-181642.md` names the agreement.
+      - Found on the way and fixed: the results report dropped "indicative" from the verdict once a second model's agreement named the judge. Now only people's check removes it, with a test.
   - **The replay #370**, four parts in C's order, 14:31 to 14:48 IST, each printed at `--max-usd 0` first and run at its estimate. Folders `replays/c42-deep-r{1,2}-{baseline,full}-20261205`. No failed call and no emptied answer in any part.
     - R1 (check_deep v1, the control): baseline 20 touched, full 22 touched; $1.85 and $1.95.
     - R2 (check_deep v2): baseline 61 touched, full 59 touched; $2.42 and $2.56.
