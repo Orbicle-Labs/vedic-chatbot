@@ -242,9 +242,9 @@ Every one of these takes `--max-usd`, even the free ones: without it a command w
 |---|---|---|---|
 | `uv run vedic eval run --set smoke --max-usd 2.2` | 30 questions through the live pipeline, with the measures | about 2.10 | 1.61 (4 Dec, writer v6, every check) |
 | `uv run vedic eval run --set regression360 --limit 80 --max-usd 5.6` | The 80 Hindi regression questions | about 5.60 | 4.27 to 4.49 |
-| `uv run vedic eval run --set regression360 --max-usd 25.2` | The whole 360: G2's full run, and the main run of the results report (D4.1). Above 20 US dollars, so it waits for the lead's word | about 25.20 | 17.06 (4 Dec baseline, before writer v6) |
+| `uv run vedic eval run --set regression360 --max-usd 25.2` | The whole 360: G2's full run, and the main run of the results report (D4.1). Above 20 US dollars, so it waits for the lead's word | about 25.20 | 17.06 (4 Dec baseline, before writer v6); 17.10 (5 Dec, writer v6) |
 | `uv run vedic eval run --set sanskrit100 --max-usd 7.1` | 100 Sanskrit questions (session X's set) | about 7 | 2.66 to 2.94 |
-| `uv run vedic eval judge --run <id> --max-usd <the estimate, rounded up>` | The judge marks a run's answers, on the batch API | 3.30 to 4.40, by run size | 0.59 to 0.82 |
+| `uv run vedic eval judge --run <id> --max-usd <the estimate, rounded up>` | The judge marks a run's answers, on the batch API | 3.30 to 4.40, by run size; 14.93 for the whole 360 | 0.59 to 0.82; 2.80 to 2.99 for the whole 360 (4 and 5 Dec) |
 | `uv run vedic eval compare --base <id> --new <id> --max-usd 0` | Two runs, question by question, with a sign test | free | |
 | `uv run vedic eval misses --run <id> --max-usd 0` | Each miss labelled by the stage that lost it | free | |
 | `uv run vedic eval exact --max-usd 0` | The exact-answer set through code only | free | |
@@ -256,6 +256,8 @@ Every one of these takes `--max-usd`, even the free ones: without it a command w
 | `uv run vedic eval check --max-usd 0.48` | Session C's support check on check-v0's 946 points (see below) | 0.48 | 0.04 to 0.08 |
 | `uv run vedic eval check --meaning --max-usd 0.03` | The same on the 42 invented points that change one detail of meaning | 0.03 | under 0.01 |
 | `uv run vedic eval replay-checks --run <id> --replay-id <name> --max-usd <estimate>` | Session C's attribution check as the code is now, over a judged run's shown sentences; only the changed answers are judged (see below) | cents to 0.60 | 0.01 to 0.60 |
+| `uv run vedic eval replay-deep --run <id> --replay-id <name> --prompt N --max-usd <estimate>` | Session C's deep check at prompt N, over a judged run's shown deep answers; only the changed answers are judged (see below) | 8.10 to 8.34 for a full run's deep answers | not run yet (#370) |
+| `uv run vedic eval run --set <file> --topics v1 --max-usd <estimate>` | A run whose deep planner gets every topic of the list (#361, see below) | 0.22 a question | 15.07 for 83 deep questions (5 Dec) |
 | `uv run vedic eval results --main <id> --redteam <id> --max-usd 0` | The results report for the society (D4.1) | free | |
 | `uv run vedic eval manifest --scope mini --max-usd 0` | What a run would record now (below), and every evaluation set, present or MISSING | free | |
 | `uv run vedic eval nightly --max-usd 2.5` | The night's runs and report, as in section 4 | about 2.10 | |
@@ -338,6 +340,11 @@ Write each paid command alone on its line, with its ceiling once. In a phase, th
 | `--deadline-s N` | A deadline for the whole request. Past it, the checked sentences already shown stand, as a partial answer, or the busy reply when none was shown | none |
 | `--word-lookup` | Session C's word-meaning lookup (C2.5): for a word question, the passages that hold the word's meaning go first in search's pool | off (C2.5 measured it on 4 Dec and left it off) |
 | `--write-prompt N` | Every normal answer is written with `prompts/write_normal/vN.md` (C4.2) | as session C's settings choose: v6 since 4 Dec |
+| `--selector-doubt decline` or `write` | What a doubted selection does, when the selector keeps passages but says they cannot answer: `decline` declines the question, `write` writes from those passages, partial at most (#363) | session C's default: `decline`, kept by the pair of 5 Dec (322a3df, section 12) |
+| `--select-prompt N` | The selector asks `prompts/select/vN.md` (session B, #174) | as session B's settings choose: v1 (v3 was measured on #363 and is not wired) |
+| `--request-check` | Session C's request check runs beside the understand step (#222) | off, as the API has it |
+| `--topics <version>` | Every topic of `config/taxonomy/<version>.yaml` goes to the deep planner for every question (#361). The estimate counts every question as deep. Refused with `--history`, with `--invented`, and for a list with no file | none, as the API has it: the arm of 5 Dec failed C's line (614f2a0, section 12) |
+| `--left-out <arm>` | An arm that `config/pipeline.yaml` enables, left out of this run on purpose, such as `dense_passage` on the full library before its vectors exist (D-28). Repeat for more | none |
 
 **The estimate counts a larger `--deep-read-tokens`.** It adds, for every question as if each took the deep path, the extra tokens above the configured limit. It counts them a third again for the gap round, at the deep writer's input price. A limit at or below the configured one adds nothing.
 
@@ -394,6 +401,12 @@ Write each paid command alone on its line, with its ceiling once. In a phase, th
   - `--only <ids>` judges only the named answers of those the check touches: what a small new rule adds when the rest was judged before.
   - `--control` marks the touched answers again unchanged, in a folder of its own. That shows how far the judge moves by itself: 53 of 59 labels held on 4 Dec.
   - Folders in `../vedic-local/reports/d/replays/`.
+- `vedic eval replay-deep --prompt N` checks each shown deep answer of a judged run again with `prompts/check_deep/vN.md` (C4.2, C's line c033bd4, #370). It makes one call per answer, with the live titles and no Haiku fallback.
+  - A sentence it finds partly supported or not supported, or gives no verdict, is dropped. An answer whose call fails keeps its mark.
+  - The decision is taken again by `decide`'s rule, and only the changed answers go to judge/v1.
+  - The verdicts are kept in the replay's folder, so a second start asks no check again. A start for another run or prompt is refused.
+  - `--control` marks the changed answers again exactly as the run showed them, in `<id>/control/`.
+  - The estimate is $0.05 a check plus the judge's worst case over all deep answers: $8.10 and $8.34 a part on the two full runs of 4 and 5 Dec. A real check costs $0.0255 at the median (301 calls, 3 to 5 Dec).
 
 **Measuring a change to the understand step before paying for answers (#213):**
 - `vedic eval routes` sends each question through session C's understand step only, with nothing after it. That is about a cent for 80 questions, against about $5 for an answer run.
@@ -444,6 +457,7 @@ Write each paid command alone on its line, with its ceiling once. In a phase, th
 - **Session B:** done, in section 14.
 - **Session C:** done, in section 12. Brought up to date with the frozen answer path on 5 December.
 - **Session X:** done, in section 13. Brought up to date on 5 December: the font, the page's own address, the real API on 8010, the token check, and five more things a person may see.
+- **Session D:** sections 1 to 10. Brought up to date on 5 December: the injection filter in place (section 6), and in section 9 the run's new options, `replay-deep`, and the real costs of 5 Dec.
 
 ## 12. The answer pipeline (session C)
 
