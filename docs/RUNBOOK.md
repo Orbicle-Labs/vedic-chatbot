@@ -242,9 +242,9 @@ Every one of these takes `--max-usd`, even the free ones: without it a command w
 |---|---|---|---|
 | `uv run vedic eval run --set smoke --max-usd 2.2` | 30 questions through the live pipeline, with the measures | about 2.10 | 1.61 (4 Dec, writer v6, every check) |
 | `uv run vedic eval run --set regression360 --limit 80 --max-usd 5.6` | The 80 Hindi regression questions | about 5.60 | 4.27 to 4.49 |
-| `uv run vedic eval run --set regression360 --max-usd 25.2` | The whole 360: G2's full run, and the main run of the results report (D4.1). Above 20 US dollars, so it waits for the lead's word | about 25.20 | 17.06 (4 Dec baseline, before writer v6) |
+| `uv run vedic eval run --set regression360 --max-usd 25.2` | The whole 360: G2's full run, and the main run of the results report (D4.1). Above 20 US dollars, so it waits for the lead's word | about 25.20 | 17.06 (4 Dec baseline, before writer v6); 17.10 (5 Dec, writer v6) |
 | `uv run vedic eval run --set sanskrit100 --max-usd 7.1` | 100 Sanskrit questions (session X's set) | about 7 | 2.66 to 2.94 |
-| `uv run vedic eval judge --run <id> --max-usd <the estimate, rounded up>` | The judge marks a run's answers, on the batch API | 3.30 to 4.40, by run size | 0.59 to 0.82 |
+| `uv run vedic eval judge --run <id> --max-usd <the estimate, rounded up>` | The judge marks a run's answers, on the batch API | 3.30 to 4.40, by run size; 14.93 for the whole 360 | 0.59 to 0.82; 2.80 to 2.99 for the whole 360 (4 and 5 Dec) |
 | `uv run vedic eval compare --base <id> --new <id> --max-usd 0` | Two runs, question by question, with a sign test | free | |
 | `uv run vedic eval misses --run <id> --max-usd 0` | Each miss labelled by the stage that lost it | free | |
 | `uv run vedic eval exact --max-usd 0` | The exact-answer set through code only | free | |
@@ -256,6 +256,8 @@ Every one of these takes `--max-usd`, even the free ones: without it a command w
 | `uv run vedic eval check --max-usd 0.48` | Session C's support check on check-v0's 946 points (see below) | 0.48 | 0.04 to 0.08 |
 | `uv run vedic eval check --meaning --max-usd 0.03` | The same on the 42 invented points that change one detail of meaning | 0.03 | under 0.01 |
 | `uv run vedic eval replay-checks --run <id> --replay-id <name> --max-usd <estimate>` | Session C's attribution check as the code is now, over a judged run's shown sentences; only the changed answers are judged (see below) | cents to 0.60 | 0.01 to 0.60 |
+| `uv run vedic eval replay-deep --run <id> --replay-id <name> --prompt N --max-usd <estimate>` | Session C's deep check at prompt N, over a judged run's shown deep answers; only the changed answers are judged (see below) | 8.10 to 8.34 for a full run's deep answers | not run yet (#370) |
+| `uv run vedic eval run --set <file> --topics v1 --max-usd <estimate>` | A run whose deep planner gets every topic of the list (#361, see below) | 0.22 a question | 15.07 for 83 deep questions (5 Dec) |
 | `uv run vedic eval results --main <id> --redteam <id> --max-usd 0` | The results report for the society (D4.1) | free | |
 | `uv run vedic eval manifest --scope mini --max-usd 0` | What a run would record now (below), and every evaluation set, present or MISSING | free | |
 | `uv run vedic eval nightly --max-usd 2.5` | The night's runs and report, as in section 4 | about 2.10 | |
@@ -338,6 +340,11 @@ Write each paid command alone on its line, with its ceiling once. In a phase, th
 | `--deadline-s N` | A deadline for the whole request. Past it, the checked sentences already shown stand, as a partial answer, or the busy reply when none was shown | none |
 | `--word-lookup` | Session C's word-meaning lookup (C2.5): for a word question, the passages that hold the word's meaning go first in search's pool | off (C2.5 measured it on 4 Dec and left it off) |
 | `--write-prompt N` | Every normal answer is written with `prompts/write_normal/vN.md` (C4.2) | as session C's settings choose: v6 since 4 Dec |
+| `--selector-doubt decline` or `write` | What a doubted selection does, when the selector keeps passages but says they cannot answer: `decline` declines the question, `write` writes from those passages, partial at most (#363) | session C's default: `decline`, kept by the pair of 5 Dec (322a3df, section 12) |
+| `--select-prompt N` | The selector asks `prompts/select/vN.md` (session B, #174) | as session B's settings choose: v1 (v3 was measured on #363 and is not wired) |
+| `--request-check` | Session C's request check runs beside the understand step (#222) | off, as the API has it |
+| `--topics <version>` | Every topic of `config/taxonomy/<version>.yaml` goes to the deep planner for every question (#361). The estimate counts every question as deep. Refused with `--history`, with `--invented`, and for a list with no file | none, as the API has it: the arm of 5 Dec failed C's line (614f2a0, section 12) |
+| `--left-out <arm>` | An arm that `config/pipeline.yaml` enables, left out of this run on purpose, such as `dense_passage` on the full library before its vectors exist (D-28). Repeat for more | none |
 
 **The estimate counts a larger `--deep-read-tokens`.** It adds, for every question as if each took the deep path, the extra tokens above the configured limit. It counts them a third again for the gap round, at the deep writer's input price. A limit at or below the configured one adds nothing.
 
@@ -394,6 +401,12 @@ Write each paid command alone on its line, with its ceiling once. In a phase, th
   - `--only <ids>` judges only the named answers of those the check touches: what a small new rule adds when the rest was judged before.
   - `--control` marks the touched answers again unchanged, in a folder of its own. That shows how far the judge moves by itself: 53 of 59 labels held on 4 Dec.
   - Folders in `../vedic-local/reports/d/replays/`.
+- `vedic eval replay-deep --prompt N` checks each shown deep answer of a judged run again with `prompts/check_deep/vN.md` (C4.2, C's line c033bd4, #370). It makes one call per answer, with the live titles and no Haiku fallback.
+  - A sentence it finds partly supported or not supported, or gives no verdict, is dropped. An answer whose call fails keeps its mark.
+  - The decision is taken again by `decide`'s rule, and only the changed answers go to judge/v1.
+  - The verdicts are kept in the replay's folder, so a second start asks no check again. A start for another run or prompt is refused.
+  - `--control` marks the changed answers again exactly as the run showed them, in `<id>/control/`.
+  - The estimate is $0.05 a check plus the judge's worst case over all deep answers: $8.10 and $8.34 a part on the two full runs of 4 and 5 Dec. A real check costs $0.0255 at the median (301 calls, 3 to 5 Dec).
 
 **Measuring a change to the understand step before paying for answers (#213):**
 - `vedic eval routes` sends each question through session C's understand step only, with nothing after it. That is about a cent for 80 questions, against about $5 for an answer run.
@@ -442,15 +455,16 @@ Write each paid command alone on its line, with its ceiling once. In a phase, th
 
 - **Session A:** done, in section 15.
 - **Session B:** done, in section 14.
-- **Session C:** done, in section 12.
-- **Session X:** done, in section 13.
+- **Session C:** done, in section 12. Brought up to date with the frozen answer path on 5 December.
+- **Session X:** done, in section 13. Brought up to date on 5 December: the font, the page's own address, the real API on 8010, the token check, and five more things a person may see.
+- **Session D:** sections 1 to 10. Brought up to date on 5 December: the injection filter in place (section 6), and in section 9 the run's new options, `replay-deep`, and the real costs of 5 Dec.
 
 ## 12. The answer pipeline (session C)
 
 **Ask one question from the terminal.**
 - `uv run vedic answer ask "<question>"` runs one question through the live pipeline, as the API does.
 - It prints the reply as the page shows it, then the decision, one line of numbers (route, language, calls, cost, and sentences shown of those written), and the cost of every call the question made, the selector's included.
-- It costs about 2 US cents, or about 17 cents for a theme question, which takes the deep path. Postgres and Qdrant must be running (section 2).
+- It costs about 2 US cents, or about 16 cents for a theme question, which takes the deep path (the median of a deep answer in the two full runs of 5 December). Postgres and Qdrant must be running (section 2).
 - **Like the API, it writes the question's audit row** (section 7), with a request ID that begins `cli-` and the session `cli`, so these rows can be told apart from visitors' questions.
 - **It does not use the committee's approved answers.** A question that has one gets a fresh answer here.
 
@@ -469,9 +483,11 @@ Write each paid command alone on its line, with its ceiling once. In a phase, th
 | Setting | Default | The other values |
 |---|---|---|
 | `attribution` | `check`: a sentence that points back ("he", "there", "this commentary") while citing another commentator than the sentence before is not shown (D-65) | `off`. `name_and_check`: the writer is also asked to name every new commentator |
-| `gap_rule` | `any`: the writer may say the answer is partial whenever it finds a gap | `missing_only`: only when no passage covers a part the question asks for. Being measured on #180 |
-| `selector_doubt` | `decline`: when the selector keeps passages but says they cannot answer, the question is declined | `write`: the answer is written from those passages and is partial at most. Waits for a set of questions the library cannot answer |
+| `gap_rule` | `any`: the writer may say the answer is partial whenever it finds a gap | `missing_only`: only when no passage covers a part the question asks for. `missing_only_normal`: the same on the normal path only. #180 measured both, and the lead kept `any`, so #180 is closed. Both stay switches for measured runs |
+| `selector_doubt` | `decline`: when the selector keeps passages but says they cannot answer, the question is declined | `write`: the answer is written from those passages and is partial at most. #363 measured it on 5 December: on questions the library cannot answer, 5 of 30 doubted answers showed a sentence. So `decline` stays and the measure is closed. Session B's select v3, measured beside it, is not wired |
+| `topics` | None (`no_topics`): the deep path's planner is offered no topics | `planner.whole_list("v1")`: every topic of session A's list v1, for every question. #361 measured it on 5 December: the gold mantra was chosen in 69% of deep answers, against a bar of 82%, so it is not wired. A judged run may still set it (section 9) |
 | The deep path | On (`DEEP_PATH_ON` in `src/vedic/answer/services.py`) | Off sends theme questions down the normal path |
+| The deep check's prompt | `check_deep` v1 (`PROMPT` in `src/vedic/answer/deep_check.py`) | v2 adds one rule: a claim about how passages relate (the same mantra, one author, whom a mantra addresses) passes only when its own cited text says it. It is used only by a replay of a judged run (#370, waiting for the lead). Before v2 could go live, the Haiku fallback that runs when the Opus check fails would need the same rule. The switch is the lead's word |
 
 **Reading the ask record.** The question log keeps one per question, and `--record` prints it.
 
@@ -482,6 +498,8 @@ Write each paid command alone on its line, with its ceiling once. In a phase, th
 | `approved_by` | How an approved answer was found: `exact_before_understand`, `exact` or `match` |
 | `dropped` | The sentences written but not shown, by the first check that stopped them, in this order: `source` (no citation), `quote` (not word for word), `language`, `unknown_mantra` (names a mantra the library does not hold), `uncited_mantra`, `attribution`, `support`, and `unchecked` (the support check gave no verdict: such a sentence is withheld (with the support check on), the default since 2 December; `--unchecked show` measures the old way, section 9) |
 | `gap_reported` | The writer said the passages answer only part of the question |
+| `selector_doubted`, `selector_missing` | The selector kept passages and said they cannot answer, whatever `selector_doubt` then did. The selector named a part of the question its picks do not cover. Yes or no only, never its words |
+| `deep_check`, `deep_topics` | On the deep path: which model checked the sentences (`opus`, `haiku` when the Opus check failed, or `none`), and the topic IDs the planner chose (empty while `topics` offers none) |
 | `call_ids`, `cost_usd`, `stage_ms` | The model calls, their cost, and the time of each step |
 
 **The 11 routes**, as the record's `route` names them, and how each is answered today:
@@ -498,14 +516,14 @@ Write each paid command alone on its line, with its ceiling once. In a phase, th
 | `word_meaning` | The meaning of a word | By search, like `specific`, until the dictionary is checked (#105) |
 | `clarify` | Too unclear to search | One short question back, with options |
 | `out_of_scope` | Not about the library, or small talk | A fixed reply, with no search |
-| `unsafe` | Kept for a guard inside the pipeline | No question takes this route: no rule sets it. The API's injection filter (D2.4, #168) checks a question before the pipeline, once its files, packages and measured threshold are in place. A question it withholds gets the fixed "blocked" reply as one `done` event, decision `blocked`. Its audit row has no route, and its `stage_ms` holds only `injection_filter` |
+| `unsafe` | Kept for a guard inside the pipeline | No question takes this route: no rule sets it. The API's injection filter (D2.4, #168) checks a question before the pipeline, since 5 December at threshold 0.7 (section 6). A question it withholds gets the fixed "blocked" reply as one `done` event, decision `blocked`. Its audit row has no route, and its `stage_ms` holds only `injection_filter` |
 
 **When answers look wrong.** The API's log, named below, is what `uv run poe api` prints in its window: structlog on the console, with no file today. It holds error kinds and request IDs, never a question or library text.
 
 | What you see | The likely cause | What to do |
 |---|---|---|
 | Declines for questions the library answers | Search or the selector missed the passage | On a judged run, `uv run vedic eval misses --run <id> --max-usd 0` names the stage that lost each answer (section 9). The run's ID is its folder's name under `../vedic-local/reports/d/runs/`, and `vedic eval run` prints it. Search and the selector are session B's |
-| Partial answers that look complete | The writer reports gaps too readily | The gap rule's measure, #180 |
+| Partial answers that look complete | The writer reports gaps too readily | Note the request ID. #180 measured a stricter gap rule and the lead kept `any`, so a new rule needs its own measured run |
 | A sentence gives a view to the wrong commentator | A pointing word the check does not know | Note the request ID. Session C adds the word, with a test |
 | `support_not_checked` in the API's log | The support check took more than 4 seconds or failed. Since 2 December such a sentence is withheld, not shown (D-57 changed), so the answer is partial, or declined when nothing is left | Many in a row mean the provider is slow (section 10) |
 | `answer_failed` in the API's log | An error inside the pipeline. The visitor got the safe reply | The log and the ask record hold the error's kind and the request ID |
@@ -543,24 +561,30 @@ The chat page and the admin page are static files built from `web/`. They hold n
 3. `npm run build`. It checks the types first, then writes `web/dist`:
    - `index.html`, the chat page;
    - `admin.html`, the review screen and the page of numbers;
-   - `assets/`, scripts and styles with a hash in each file name.
+   - `assets/`, scripts, styles and the Devanagari font, with a hash in each file name;
+   - `fonts/`, the font's licence (SIL Open Font License 1.1). It travels with the font.
 
 CI's `web` job runs the same build and the page's tests on every pull request.
 
 **Look at them on the laptop.**
 - With invented answers: `npm run fake` in one window and `npm run dev` in another, then open http://127.0.0.1:5173. The admin page is http://127.0.0.1:5173/admin.html, with the fake's token `fake-admin-token`.
-- With the real API (section 2): `$env:VEDIC_WEB_API = "http://127.0.0.1:8010"; npm run dev`.
+- With the real API: start it (`uv run poe api`, port 8010, section 2) and wait until `/readyz` says ready. Then, in `web`: `$env:VEDIC_WEB_API = "http://127.0.0.1:8010"; npm run dev`, and open http://127.0.0.1:5173.
+  - Each question is a real, paid answer, about two cents. Do not ask while a long paid run is near the daily cap (section 3).
+  - Ctrl+C in that window stops the page. A Vite process that stays behind still answers on 5173: stop the `node` process whose command line names `vite.js`.
 
 **Serve them (on the server, #46).**
 - Serve the files in `web/dist`: `index.html` and `admin.html` with `Cache-Control: no-cache`, and `assets/` with a long cache.
 - Pass `/v1/*` and `/healthz` to the API on the same address. The page needs no other setting.
 - **Never buffer the answer stream.** `POST /v1/ask` answers as a stream of events. In Caddy, put `flush_interval -1` on that route, and let no compression hold it back. The sign of a buffering proxy: the progress lines never show, and the whole answer appears at once at the end.
-- Use HTTPS and the strict content security policy in `web/README.md`. The pages need no inline script or style.
+- Use HTTPS and the strict content security policy in `web/README.md`. The pages need no inline script or style. `docs/SERVER_SETUP.md` section 11 has the whole Caddyfile with these headers and the cache rules.
+- **The page lives on its own address,** never inside the society's site (the lead, 4 Dec: it is a demo). So the policy ends with `frame-ancestors 'none'`. If that ever changes, SERVER_SETUP section 11 says what to put instead.
+- **The font** is served from `assets/` like the scripts, so the policy needs no `font-src` of its own. Compressing it (gzip or zstd) takes its 276 KB to about 117 KB. That is optional.
 - **After a change to the page:** build again and copy the new `web/dist`. The API needs no restart, and visitors get the new page on their next visit.
 
 **The admin page.**
-- Its address is the service's address followed by `/admin.html`. The address comes with the server (#46). Send it to the reviewers with `docs/COMMITTEE_GUIDE.md`.
+- Its address is the service's address followed by `/admin.html`. The address comes with the server (#46). Send it to the reviewers with `docs/COMMITTEE_GUIDE.md`. A Hindi version of the guide is kept outside Git, at `../vedic-local/reports/x/committee-guide/COMMITTEE_GUIDE.hi.md`. Its labels match the page's Hindi, but no person has read it yet.
 - A reviewer opens it and pastes a token. Tokens are added only by a person, in the keys file (section 8).
+- `uv run vedic ops admin-tokens` says how many tokens are set and their labels, never a token. With none set, every review call answers 401, and the screen says "The token was not accepted" to everyone.
 - A token stays in that browser tab only. Closing the tab, or "Close the session", forgets it.
 - **After a token change**, restart the API (section 8). Nothing on the page changes. A reviewer whose token was replaced or removed gets "The token was not accepted" on the next step. The page then closes the session and asks for a token again. Give the reviewer the new token.
 - Ten wrong tokens from one address in ten minutes lock that address for ten minutes, and every reviewer behind it too.
@@ -573,6 +597,11 @@ CI's `web` job runs the same build and the page's tests on every pull request.
 | A blank page | Check that `web/dist` was copied whole and that `index.html` is served. The browser's console names a missing file |
 | "The connection was lost" on every question | The API is down, or `/v1` is not passed on. Check `/healthz` (section 2) |
 | The answer appears only at the end, all at once | A proxy buffers the stream: see "Never buffer the answer stream" above |
+| Vedic accents or signs in a mantra show as boxes or dotted circles | The font did not load. Check that `assets/` was copied whole and is served: the browser's console names a missing file. A few marks stay boxes on purpose: the 5 private-use codes nobody has named yet (D-72, #237) |
+| An ordinary question gets "This question cannot be answered here." | The injection filter held it (section 6). Its audit row has the stage `injection_filter`. Tell session D. The threshold is the lead's choice |
+| Questions get "Right now this service can give only answers that the committee has approved." | The mode is `approved_only`, which has three causes. Someone set it. The day reached the daily cap (section 3, `uv run vedic ops spend`). Or the mode could not be read: the database is down and the mirror file is missing, and the API takes the safe side. A mode set by the cap lifts when the UTC day turns, at 05:30 IST. A question that matches an approved answer exactly still gets that answer |
+| Every question gets "The service is paused. Please try later." | Someone set the mode to `off` (section 3). No question goes on, and nothing is paid |
+| A question gets "The service is busy right now." | The API does not give this reply today. It comes only from a time limit on the whole answer, and the API sets none (only a measured run with `--deadline-s` does). If the page shows it, report a fault to sessions C and D, with the time |
 | The review screen says "Too many wrong tokens" | Wait ten minutes. If it comes back, someone at that address is guessing: tell the lead |
 | The numbers page shows no cost | The day's calls are not loaded yet. The night's task loads them (section 4), or run `uv run vedic ops load-calls` |
 

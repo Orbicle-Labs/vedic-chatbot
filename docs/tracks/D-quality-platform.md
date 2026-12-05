@@ -1210,7 +1210,17 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
     - Route: theme 80. All 80 carry `deep_topics`.
     - Decision: answered 37, partial 46.
     - The numbers for C are on #361 (7430097874).
-  - The judge prints $4.69 at `--max-usd 0`, inside Brain's $5.12. It waits for the lead's typed yes.
+  - The judge prints $4.69 at `--max-usd 0`, inside Brain's $5.12.
+  - **C read the arm by its line (614f2a0): point 1 fails.** The gold mantra was chosen in 55 of 80 deep answers, 68.8%, against at least 82%. The controls had 57 of 79 and 58 of 80. So the topics stay unwired for the planner, and **the judge is dropped** (Brain, 07:50 IST): it can change no verdict. D recounted C's numbers from the traces and the call log in the cross-check below.
+- 5 Dec, **landing 70's cross-check** (#371, 7430222180, last commit read 614f2a0): C's six commits. No blocker.
+  - `deep_topics` holds only shortlist IDs (`to_plan` filters them), so retention's KEPT holds.
+  - Two nits, both taken by C: the pair's judge was $0.48, not $0.49; v2's Haiku fallback lacks v2's paragraph, which matters only if v2 goes live.
+  - Merged as 86b404b at 07:55 IST.
+- 5 Dec, **D4.3: the RUNBOOK brought up to date with the frozen pipeline v1**, on Brain's NEED. My earlier "waits for the other sessions' parts" was out of date: section 11 had all four parts since 30 Nov to 4 Dec. What was left was bringing each section up to date with the freeze.
+  - C did section 12 (50567b4), X section 13 (6709e11), then D section 9 (63ae0b3), one at a time with HEADS-UPs.
+  - Section 9 now has the run's `--selector-doubt`, `--select-prompt`, `--request-check`, `--topics` and `--left-out`, `replay-deep`, and the real costs of 5 Dec. Those are the whole 360 at $17.10 on writer v6, its judge at $2.80 to $2.99, and the topics arm at $15.07.
+  - X's three new rows, checked against D's code: the limited and paused rows are right. The limited row lacks one cause, an unreadable mode file. The busy reply cannot come from the API today, which wires no deadline. X fixed both rows (3cb3232), and C fixed replies.py's stale comment (509a77b).
+  - A and B have #373 for sections 15 and 14, B's with its freeze. D4.3 is ticked when #373 is answered.
 - 5 Dec, **D2.4 done, #168 closed** at 07:27 IST. The mini questions load ran through the filter from 02:23 to about 07:25 IST, at $0, with exit 0.
   - It left out 1 of 74,102 sets whole: `0cabded0d58c27ff5d9f`, found by comparing the collection's IDs with the file. Its text is not read.
   - It checked every text and loaded 148,202 texts into `questions_mini__20261205T015153905825`. The alias `questions_mini` points to it.
@@ -1255,7 +1265,7 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
 ### Needs the lead
 
 - 5 Dec: C's deep-check replay (C4.2, line c033bd4), PARKED #370: four parts, $32.88 at most in all, about $9.60 expected. It needs the lead's own yes typed in tab D. Then run the four, each with its own --max-usd, and close #370 with the real cost.
-- 5 Dec: the judge of C's topics arm (`c361-topics-v1-20261205`, #361) waits for the same yes. Brain's sentence covers both: "Run C's deep-check replay and the judge of C's topics arm, 38 dollars at most in all." That is $32.88 for the replay and up to $5.12 for the judge. The judge prints $4.69. The run itself is done ($15.07).
+- 5 Dec: ~~the judge of C's topics arm waits for the same yes~~. **Dropped** at 07:50 IST by Brain: C read the arm by its line (614f2a0), point 1 fails, and the judge ($4.69 printed) can change no verdict. It runs only if the lead asks for its marks as data. The sentence for the lead is the replay's alone again: "Run C's deep-check replay, four parts, 32.88 dollars at most." If the lead types the longer sentence, run the replay only.
 - The Gemini key and its tier are with the lead as issue #12.
 - #19: blocking a merge on a red check needs a paid GitHub plan (branch protection). Default meanwhile: the written landing rule, merge only when green and with `--match-head-commit`.
 - #45: D1.5's 50 developer-marked answers need a live run, a budget of about $3 and an hour of each developer.
