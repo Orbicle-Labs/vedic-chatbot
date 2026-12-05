@@ -2473,3 +2473,12 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - **exact-v0 and c25-nomantra** are all answerable.
     - **What could be made:** a set by code of library-shaped questions about invented names, which deserve a decline by construction. Its size and line would come first.
   - **So the rule rests.** C does not start that set unless asked.
+- 5 Dec 15:51 IST, **#382's route guard read by its line (bbf3747): all four points PASS, so it goes to the lead to be wired.** D's runs `c382-fq-d1`, `-d2` and `-d3-20261205`, with `--find-quoted` (47177af, nothing dirty, the same commit in all three), on mini, judge/v1. Read with scratch `c42f/read_quoted.py`.
+  - **Point 1:** none of the 18 answers took `list` or `out_of_scope`. Routes: specific 17, mantra_quote 1 (q4043, draw 2). **Passes.**
+  - **Point 2:** all 6 were fully or partly right in at least 2 of their 3 draws (bar 4). **Passes.**
+  - **Point 3:** 1 wrong of 18, q4067 in draw 1 (bar 1). **Passes.** The judge marked it faithful no: the writer misread a word's gloss in its passage. The route was right, and the same question was partly right in draws 2 and 3.
+  - **Point 4:** wrong references 0 and inexact quotes 0. **Passes.**
+  - **Beside the line:** fully right 14, partly right 3, wrong 1. All 18 searched and showed an answer, with no errors. The record was in the pool in all 18. Under today's default the same 6 were a list of mantras (4, unmarked) or a wrong decline (2).
+  - **Real cost:** $0.48 ($0.33 for the runs, $0.15 for the judge), printed at most $2.08, through the gate (D).
+  - **What follows:** the guard goes to the lead to be wired: `Services.find_quoted = db_quote_finder(scope)` in `build_services`. It reaches the 6 and nothing else in every question set checked. Switching it on is the lead's word, and C wires it only after that word.
+  - The 5 lists that quote nothing (q1023, q2001, q2022, q2024, q2050) stay with B's parser. The 2 out-of-scope questions that quote nothing (q2005, q3065) stay with the model, and no fix is proposed for them.
