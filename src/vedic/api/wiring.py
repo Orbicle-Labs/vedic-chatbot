@@ -132,6 +132,7 @@ async def live_pipeline(
     write_prompt: int | None = None,
     request_check: bool = False,
     topics: str | None = None,
+    find_quoted: bool = False,
 ) -> LivePipeline:
     """For measuring runs only; the API always takes the defaults. `support_check=False`, such
     as the run that gives check-v0 its points: session C's pipeline then makes no support call
@@ -214,6 +215,10 @@ async def live_pipeline(
             raise ValueError(f"topic list {topics!r} cannot be read: {error}") from error
         setattr(shortlist, "topic_list", topics)  # noqa: B010 - for the run's manifest
         services = dataclasses.replace(services, topics=shortlist)
+    if find_quoted:  # a measured run of #382's route guard; the API keeps C's no_quotes
+        from vedic.answer.services import db_quote_finder
+
+        services = dataclasses.replace(services, find_quoted=db_quote_finder(scope))
     if deep_reading is not None or deep_read_tokens is not None or deep_show is not None:
         # A measured run of the deep path's reading (audit 6.3): rank, today's, or bounded,
         # and the token limit it reads within. Only the deep path's own settings change.

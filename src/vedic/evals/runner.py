@@ -269,6 +269,9 @@ class RunInfo(BaseModel):
     # Session A's topic list given whole to the deep planner (#361), such as "v1". None: no
     # topics, as the API has it.
     topics: str | None = None
+    # Session C's route guard (#382): a question quoting one library mantra in quotation marks
+    # finds no list and is not sent out of scope. False: off (`no_quotes`), as the API has it.
+    find_quoted: bool = False
 
 
 def new_run_id(set_name: str) -> str:
@@ -384,6 +387,7 @@ def live_answer(
     write_prompt: int | None = None,
     request_check: bool = False,
     topics: str | None = None,
+    find_quoted: bool = False,
 ) -> LiveAnswer:
     """Session C's pipeline on live services, built once, at the first question, by the same
     function that builds it for /v1/ask (`vedic.api.wiring.live_pipeline`). Session B's search
@@ -429,6 +433,8 @@ def live_answer(
         more["request_check"] = True
     if topics is not None:
         more["topics"] = topics
+    if find_quoted:
+        more["find_quoted"] = True
 
     async def build() -> tuple[Any, list[str] | None]:
         pipeline = await wiring.live_pipeline(

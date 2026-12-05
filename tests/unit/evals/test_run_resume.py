@@ -729,6 +729,28 @@ def test_a_run_may_measure_the_balanced_named_mantra_pool_and_never_enters_the_h
     code, out = invoke(*run_args(set_file, "--topics", "v999"))
     assert code == 2 and "no config/taxonomy/v999.yaml" in out
 
+    # And for #382's route guard: handed on only when asked, kept in run.json, never in
+    # history, not with the invented pipeline, and a resume keeps the run's own setting.
+    code, out = invoke(
+        "run", "--set", str(set_file), "--run-id", "fq", "--find-quoted", "--max-usd", "0"
+    )
+    assert code == 0, out
+    assert asked[-1]["find_quoted"] is True
+    assert runner.load_info("fq", tmp_path / "runs").find_quoted is True
+    assert runner.load_info("tp", tmp_path / "runs").find_quoted is False
+    assert "find_quoted" not in asked[-2]  # a run without it hands nothing on
+    code, out = invoke(
+        "run", "--set", str(set_file), "--run-id", "fq2", "--find-quoted", "--history",
+        "--max-usd", "0",
+    )  # fmt: skip
+    assert code == 2 and "never in history.csv" in out
+    code, out = invoke(*run_args(set_file, "--find-quoted", "--invented"))
+    assert code == 2 and "no exact index" in out
+    code, out = invoke(
+        "run", "--set", str(set_file), "--run-id", "fq", "--resume", "--max-usd", "0"
+    )
+    assert code == 2  # a whole run, and in any case not without its own setting
+
 
 # ---------------------------------------------------------------- reading two runs
 

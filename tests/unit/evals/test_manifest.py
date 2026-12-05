@@ -276,6 +276,17 @@ def test_the_wired_settings_are_read_from_the_services_themselves() -> None:
     assert listed["topics"] == "whole_list v1"
     assert differences(made(settings=settings), made(settings=listed)) == ["settings: topics"]
 
+    # #382's route guard: absent while C's no_quotes is wired, as the API has it; recorded
+    # when a run sets a finder, so the two runs' manifests differ in that one setting.
+    assert "find_quoted" not in settings
+
+    def finder(question: str) -> str | None:
+        return None
+
+    guarded = manifests.wired_settings(dataclasses.replace(services, find_quoted=finder))
+    assert guarded["find_quoted"] is True
+    assert differences(made(settings=settings), made(settings=guarded)) == ["settings: find_quoted"]
+
 
 def test_the_approved_store_says_what_it_holds_when_it_can() -> None:
     assert manifests.approved_identity(None) == {"store": "none"}

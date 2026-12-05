@@ -478,3 +478,43 @@ async def test_a_measuring_run_sets_c_s_request_check_only_when_it_asks(
     assert [e async for e in checked("q?", "r1", ())] == ["done"]
     assert [e async for e in usual("q?", "r2", ())] == ["done"]
     assert seen == [check_request, None]
+
+
+async def test_a_measuring_run_sets_c_s_route_guard_only_when_it_asks(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # #382: Services.find_quoted stays C's `no_quotes` for the API and every other run; a run
+    # that asks gets the guard over B's exact index of its own scope.
+    from vedic.answer import services as c_services
+    from vedic.answer.quoted import no_quotes
+
+    @dataclasses.dataclass(frozen=True)
+    class Services:
+        find_quoted: Any = no_quotes
+
+    seen: list[Any] = []
+    scopes: list[str] = []
+
+    def finder(question: str) -> str | None:
+        return None
+
+    def db_quote_finder(scope: str) -> Any:
+        scopes.append(scope)
+        return finder
+
+    async def build(scope: str) -> Services:
+        return Services()
+
+    async def answer(question: str, *, services: Any, **_: Any) -> AsyncIterator[str]:
+        seen.append(services.find_quoted)
+        yield "done"
+
+    monkeypatch.setattr(wiring, "build_services", build)
+    monkeypatch.setattr(wiring, "answer_question", answer)
+    monkeypatch.setattr(c_services, "db_quote_finder", db_quote_finder)
+    guarded = await wiring.live_pipeline("mini", find_quoted=True)
+    usual = await wiring.live_pipeline("mini")
+    assert [e async for e in guarded("q?", "r1", ())] == ["done"]
+    assert [e async for e in usual("q?", "r2", ())] == ["done"]
+    assert seen == [finder, no_quotes]
+    assert scopes == ["mini"]  # built once, for the run that asked, over its own scope
