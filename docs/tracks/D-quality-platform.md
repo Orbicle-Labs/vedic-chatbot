@@ -1223,9 +1223,19 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - A and B have #373 for sections 15 and 14, B's with its freeze. D4.3 is ticked when #373 is answered.
   - **D4.3 ticked** at 12:02 IST after Brain's sync of `main` 297e8b4 (81be535). That sync brought B's section 14 (61af0e1) and A's section 15 (6c27490), so #373 is answered in full.
 - 5 Dec, **landing 72's cross-check** (#378, 7433495641, last commit read df5ef9e): C's 938ed51 keeps the Qdrant client open for any dense arm, so `dense_question` never runs on a closed client. Both changed paths have a test, and nothing changes today. The new arm's payload holds IDs only (rule 7). Merged as 3cf884a at 12:10 IST.
-- 5 Dec, **D4.1's first full run on pipeline version 1 waits for the lead's typed sentence**: "Run the full 360 on version 1 with its judge, and C's deep-check replay, 74 dollars at most in all."
-  - The run prints $25.20 and the judge about $14.93; the replay is $32.88. That is $73.01 in all (#370, 7433446163).
-  - Order: the run (`full360-v1-20261205-mini`, `--history`), its judge, then the replay's four parts. Brain hears of each start and end.
+- 5 Dec, **D4.1's first full run on pipeline version 1, on the lead's own yes in tab D** ("yes, run both, 74 dollars at most"; the sentence asked was "Run the full 360 on version 1 with its judge, and C's deep-check replay, 74 dollars at most in all").
+  - The plan printed $25.20 for the run, about $14.93 for the judge and $32.88 for the replay: $73.01 in all (#370, 7433446163). The judge then printed $15.19, so $73.27 printed in all, under the 74.
+  - **The run**, `full360-v1-20261205-mini`, 13:02 to 14:23 IST: 360 of 360, errors 0, manifest 5191b08420386e6e, $17.47 real from the call log (printed $25.20).
+    - Arms: exact_mantra, kw_passage, kw_roman, dense_passage, dense_question.
+    - Against `full360-20261205-mini`: mantra recall@10 0.875 (0.836), record in pool 0.892 (0.847), record in selected 0.514 (0.511). 0 wrong references, 0 inexact quotes, every shown sentence supported. First sentence 7.69 s at the median. $0.0485 a question.
+    - Started without `--library`, so both its history rows were given the library column from the run's manifest (`86abb505d06e63d262b7`), as for 3b.
+  - **Its judge**, judge/v1 in a batch, indicative, 14:24 to 14:30 IST, $2.85 real (printed $15.19). 323 answers marked, 9 by code, 0 errors.
+    - Fully right 0.7306 (0.7028); 263 of 351 answerable, 74.9% (72.1%). Wrong 0.0472 (0.05). Declined wrongly 0.0778 (0.0944).
+    - The deep answer meets 40 s at the 95th: 39.4 s (41.2 s). Its median rose 24.4 to 26.9 s, in the writer's own call (11.5 to 13.6 s), not in search (+0.1 s), with the same reading size.
+    - 117 of 360 labels differ from 3b's, for a net of 10 more fully right: a few points between two single runs is within that churn.
+    - Free results report `results/20261205-090158.md`; the D4.1 frame's new section 3c holds it. D4.1 stays open for the freeze.
+  - **The gate's sheet of 40** for the second model (Brain's NEED, free): `sheet_40.csv` beside the run, the command's fixed draw by a hash of the question ID, answers that show sentences only (26 answered, 14 partial, no declines). `vedic eval agree` is mine when the marks come back, reported as the second model's agreement.
+  - Then the replay's four parts, in C's order. Brain hears of each start and end.
   - Landing 71's cross-check (#374, 7432472389, last commit read 96841b1): C's and X's seven commits agree with the code, with no blocker. One nit, taken by C: section 12's cost line names "the full runs of 5 December", but one is of 4 Dec. Merged as 0a3f53d at 10:46 IST.
 - 5 Dec, **D2.4 done, #168 closed** at 07:27 IST. The mini questions load ran through the filter from 02:23 to about 07:25 IST, at $0, with exit 0.
   - It left out 1 of 74,102 sets whole: `0cabded0d58c27ff5d9f`, found by comparing the collection's IDs with the file. Its text is not read.
