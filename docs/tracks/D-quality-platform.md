@@ -1205,6 +1205,12 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - Brain chose to run it at its printed estimate, a single run under $20. "18" was C's ceiling, passed on, not Brain's limit.
   - The run and its judge together come above $20 (the judge prints about $4.40 by my count), so **the judge waits for the lead's typed yes**. Brain asks for it in one sentence with #370: "Run C's deep-check replay and the judge of C's topics arm, 38 dollars at most in all." If the judge prints above $5.12, Brain hears before it runs.
   - Real costs of the same 83 questions on the two full runs: $12.98 and $12.73.
+  - **Ended at 07:46 IST:** 83 of 83, 0 errors, 0 wrong references, 0 inexact quotes. Real cost $15.07, from the traces and the call log alike. Manifest b1b7073acc36edab.
+    - mantra_recall_10 0.6265, record_in_pool 0.7349. First sentence: p50 29.96 s, p95 44.66 s.
+    - Route: theme 80. All 80 carry `deep_topics`.
+    - Decision: answered 37, partial 46.
+    - The numbers for C are on #361 (7430097874).
+  - The judge prints $4.69 at `--max-usd 0`, inside Brain's $5.12. It waits for the lead's typed yes.
 - 5 Dec, **D2.4 done, #168 closed** at 07:27 IST. The mini questions load ran through the filter from 02:23 to about 07:25 IST, at $0, with exit 0.
   - It left out 1 of 74,102 sets whole: `0cabded0d58c27ff5d9f`, found by comparing the collection's IDs with the file. Its text is not read.
   - It checked every text and loaded 148,202 texts into `questions_mini__20261205T015153905825`. The alias `questions_mini` points to it.
@@ -1249,7 +1255,7 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
 ### Needs the lead
 
 - 5 Dec: C's deep-check replay (C4.2, line c033bd4), PARKED #370: four parts, $32.88 at most in all, about $9.60 expected. It needs the lead's own yes typed in tab D. Then run the four, each with its own --max-usd, and close #370 with the real cost.
-- 5 Dec: the judge of C's topics arm (`c361-topics-v1-20261205`, #361) waits for the same yes. Brain's sentence covers both: "Run C's deep-check replay and the judge of C's topics arm, 38 dollars at most in all." That is $32.88 for the replay and up to $5.12 for the judge.
+- 5 Dec: the judge of C's topics arm (`c361-topics-v1-20261205`, #361) waits for the same yes. Brain's sentence covers both: "Run C's deep-check replay and the judge of C's topics arm, 38 dollars at most in all." That is $32.88 for the replay and up to $5.12 for the judge. The judge prints $4.69. The run itself is done ($15.07).
 - The Gemini key and its tier are with the lead as issue #12.
 - #19: blocking a merge on a red check needs a paid GitHub plan (branch protection). Default meanwhile: the written landing rule, merge only when green and with `--match-head-commit`.
 - #45: D1.5's 50 developer-marked answers need a live run, a budget of about $3 and an hour of each developer.
