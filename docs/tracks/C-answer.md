@@ -2414,4 +2414,9 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - Over the shown sentences of the three runs, they touch 1 wrong answer (q3039, sentences 5 and 6) and no right one.
     - With them, the live check touches nothing else in the two runs after 4 Dec. No deep answer is touched, so the parked measure (#383) is not changed by it.
     - Tests: six cases in `test_checks.py`, the three positive ones failing without the change.
-  - **The support check's 22** (all partly right, all faithful, 13 deep): in 9 the judge marked the answer unclear, and 7 of those it marked as answering fully. Dropped sentences may leave an answer that is hard to follow. This is read further after #383, since a second draw drops more.
+  - **The support check's 22** (all partly right, all faithful, 13 deep): in 9 the judge marked the answer unclear, and 7 of those it marked as answering fully. The judge's reasons for the 9, read locally:
+    - **Repetition, 6** (q2030, q2077, q2081, q2086, q3033, q3038; all on the deep path, theme questions). A later sentence restates an earlier one, from the same passage or from its twin (the same commentary in another language, as in q3033).
+    - **A dangling opener, 3** (q2038 "this", q2077 "adds", q4023 "likewise"). The sentence reads as going on from something the answer does not show.
+    - q1087: a fragment quoted without its frame.
+  - **So the support check is not what costs these 7:** the judge found every sentence faithful and the question answered. The cost is clarity, and mostly repetition on the deep path.
+  - **A possible next C4.2 candidate, not started:** a code drop of a deep sentence that restates an earlier shown one (same or twin passage, close wording). It would need a free replay over the three runs first, then its own line and a small paid judge replay of the changed answers. It comes after #383's reading, since both act on deep answers.
