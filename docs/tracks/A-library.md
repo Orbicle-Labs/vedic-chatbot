@@ -508,6 +508,12 @@ named B.
 - **Landing 70: #360 merged** (5 Dec, merge 3d208da, from the reviewed head 21f6ee4). `config/taxonomy/v1.yaml` is on `main`, with the import, `mantras_for_topics` on v1, and the list data test fix. Both cross-checks were OK; A's one nit on B's track is fixed in B's next save.
   - A sent PHASE-DONE to B: A1.7 waits on #38, A2.4 and A2.5 on #139, A3.1 on #46. None of them can move on this laptop.
   - #361: D synced 3d208da and ran B3.1's data test on the mini cards, reading v1. It passed. All 1,012 mantras are still tagged, so no card lost every topic in the review. 330 of v1's 392 topics are used, and the largest has 193 mantras.
+- **#373 (from D, D4.3), 6c27490:** RUNBOOK section 15 brought to pipeline version 1. It now has:
+  - library version 1's fingerprint;
+  - the dictionary's count;
+  - the real sets and cards runs with their costs, and what each feeds today: the sets feed `dense_question`, and the cards feed only the topic tags since E3;
+  - a part for the topic list v1, its import and the 4 UNSURE topics.
+  - Saved by name after a HEADS-UP to B, who took section 14 next. Answered on #373.
 - **Phase 4 (5 Dec): the local library rebuilt.** The full build ran again on this laptop:
   - fingerprint bff5ef10f579af5a9f9e and 379,156 passages, as version 1; a second run changed nothing;
   - `kb.word_meanings` 846,845 entries, every profile as the lead tab's table (#341).
