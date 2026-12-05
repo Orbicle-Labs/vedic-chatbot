@@ -2442,7 +2442,7 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - `understand` takes a `find_quoted` finder: the question to the one mantra its quoted words give, or None. Built in `services` from B's exact index of the scope.
     - With it, a question that would take the list route goes to the model instead.
     - A model route of `out_of_scope` becomes `mantra_quote`, so the exact arm finds the quote.
-    - `Services.find_quoted` is None until the line passes and the lead says so, since it is a change of default.
+    - `Services.find_quoted` is `no_quotes` (off) until the line passes and the lead says so, since it is a change of default. (D's note at landing 74: this line first said None.)
   - **The run** (D, a run setting that sets it; about $0.60 in all, through the budget gate): the 6 questions, 3 draws each, on mini, judge/v1.
   - **The line:**
     1. The 6 never take `list` or `out_of_scope`, in all 18 answers.
@@ -2538,3 +2538,13 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - **regression360: lists 9 to 0.** All 9 of #382's misroutes leave the list route (q1023, q2001, q2022, q2024, q2050, q4043, q4066, q4067, q4075). The held-out 280 go 8 to 0, and sanskrit100 2 to 0.
   - **True lists are kept:** exact-v0's 168 of 168 (and 162 of 162 in its earlier copy), and the red team's 3.
   - **The 6 quoted questions:** none is a list now, with or without the guard. The guard still finds each one's gold mantra. So its list part changes nothing on any set once B's fix is in, and its out-of-scope part still acts: q4012 and q4068 need it.
+- 5 Dec 23:02 IST, **after landing 74 (f8edb8b) and the Data laptop's landing 75 (B's follow-up in the list parser), checked free on 13d741f.**
+  - **D-76's guard and the parser still do not fight.** Exact-v0 keeps 168 of 168 lists (162 of 162 in the earlier copy), and the red team keeps its 3. Every other set has 0 lists. The guard releases no list the parser keeps. The 6 quoted questions are no lists, and the guard finds each one's gold mantra.
+  - **A's question from #390, answered on #382 (7442200000): take "what do (Rigveda) mantras say about the god ..." out of the list route.**
+    - It is a content question.
+    - The parser reads it as a deity list, but not with "the" before the Veda, and not in Hindi or Roman Hindi (C's probe with invented questions).
+    - Suggested to B: "what" before the mantra word counts only when no content verb (say, teach, tell, describe, mean, praise) follows it. Exact-v0's 168 lists are the free check.
+  - **D's note at landing 74, that the guard stays off when the quoted words give 2 or more mantras:** it costs nothing today.
+    - Only two stored questions quote words that several mantras share: q4022 (2 mantras) and q4047 (5). Their mantras are different texts, not same-text twins.
+    - Both were searched in all three full runs (specific and word_meaning), and both were fully right in the last two.
+    - So the guard is not widened. If a quoted twin is ever sent to a list or out of scope, the fix is to treat same-text mantras as one. Scratch `c385/twin_quotes.py` is the free check.
