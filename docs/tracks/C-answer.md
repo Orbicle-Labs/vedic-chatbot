@@ -2309,3 +2309,18 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - **Under today's default, side B shows sentences where the selector was confident:** 8 rows, each in one of the two draws (cdb-001, cdb-006, cdb-008, cdb-030, cdb-031, cdb-033, cdb-036 and cdb-r098). That is the selector's own, not the switch's. Unjudged. Their IDs go to B.
     - Cost: 1.24 cents a doubted question under `write`, with a median of 9.9 s and p90 12.1 s.
   - **What follows:** nothing switches, so nothing goes to the lead for a word. The selector's doubt stays the largest single cause of wrong declines (about 20 a full run). The next try needs either B's search side (the absent and unpicked kinds, 12 of 24) or #61's set.
+  - Real spend of the pair, from the call log: $4.83 ($4.35 answers, $0.49 judge).
+- 5 Dec 07:47 IST, **#361's shortlist arm read by the line (c033bd4): point 1 FAILS, so topics stay unwired for the planner.** Run `c361-topics-v1-20261205` (D: 83 of 83, 0 errors, manifest b1b7073acc36edab, $15.07 real by the call log, 644 calls). Read with scratch `c358/read_shortlist.py`, against the two full runs on the same 83.
+  - **Point 1:** the gold mantra was chosen in **55 of 80** deep answers, **68.8%** (at least 82%; the controls had 57 of 79 and 58 of 80). **FAILS.** By the line, the decision does not wait for points 2 and 3. The judge (printed $4.69) can change no verdict here.
+  - 3 questions did not go deep in the arm (q1078, q1087, q2042), reported and not counted.
+  - **Why the topics did not help, from the traces:**
+    - The planner picked 5 topics, the maximum, in 77 of 80 answers (3 in the other 3).
+    - The chosen topics' mantras (B's finder, rebuilt offline) hold the gold mantra in **63 of 80** answers. The topics do find it.
+    - But `choose_mantras` fuses the finder's list as one more ranking, at the same weight as each part's search ranking. That long list displaces mantras search ranked well.
+    - Gold gained against both controls: q2057, q2061, q2089, all through a topic. Gold lost against both: q1013, q2038, q2066.
+  - **Beside the line:**
+    - Cost median $0.185 a deep answer (controls $0.158 and $0.159), 2.6 cents more, against the estimated 1.4.
+    - Seconds median 30.2 (controls 24.3 and 24.4). D's first sentence: p50 29.96 s, p95 44.66 s.
+    - Wrong references 0, inexact quotes 0.
+  - **What follows:** the topics stay unwired; the list stays for search. Nothing goes to the lead for a switch.
+    - A different use of the tags, such as a small boost for a searched mantra that a chosen topic also holds, instead of a list of its own, would be a new design. It would need its own line and run. It is noted for B and A, not planned.
