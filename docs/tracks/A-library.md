@@ -532,6 +532,9 @@ named B.
     - "which of the mantras", "how many of the hymns" and a two-word Veda name before the mantra word now miss the cue;
     - Hindi "kis" (in either script) is not a quantifier, so "shabd X kis mantra mein aata hai" was caught only by the old shortcut.
   - Both miss in the safe direction: search answers them. B takes both as a follow-up in `lists.py`.
+- **Landing 75: #388 merged** (5 Dec, merge 45ad75e, at the reviewed head 0eb8a4c). It carried B's follow-up, and all five of A's forms now read as lists.
+  - At 923dfea, A found one fix (7436656777). The "of the" skip also fired before a singular mantra word, so three invented questions about one hymn read as lists.
+  - B fixed it in 0eb8a4c (plural only), and the three questions are now tests. A's re-check was OK (7436728605).
 
 ### Decided without the lead
 
