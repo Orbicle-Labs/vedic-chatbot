@@ -1267,6 +1267,43 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
       - The table is in the D4.1 frame's section 3c. C reads the 8.
       - No history row: the judge column stays "indicative" by design (EVALUATION section 4, D-70). The results report `results/20261205-181642.md` names the agreement.
       - Found on the way and fixed: the results report dropped "indicative" from the verdict once a second model's agreement named the judge. Now only people's check removes it, with a test.
+    - **C's reading of the 8** (1277480): 6 are wrong by the stored passages, 1 is arguable (q4082), and 1 has no fault of meaning (q1042). judge/v1 caught q2061 and called the other 5 fully right: fine misreadings that the support check passed too.
+- 5 Dec 23:52 IST, **judge v2: the line, written before any run** (Brain's question after C's reading; D's decision: worth a line).
+  - **Why:**
+    - On pack 4, judge/v1 missed 5 of the 6 wrong answers that C confirmed by the passages.
+    - On pack 1 (50 answers of `20261129-190838-regression360`), GPT called 12 more answers wrong than judge/v1 did, all for "faithful: no".
+    - So every line that counts "wrong" by judge/v1 (C4.2, #387's harm, the gate) sees only the coarse misreadings.
+  - **What changes:** only `prompts/judge/v2.md`.
+    - The same four marks, schema, model (Opus, effort medium) and batch. No dearer model.
+    - The faithful mark is read sentence by sentence, and the rubric names the fine misreadings:
+      - a qualifier moved to another word;
+      - a case or relation changed;
+      - a wish or prayer stated as a fact;
+      - one commentator's gloss given to another on the same mantra;
+      - a negation or a condition lost.
+    - Its examples are invented only. C reviews the prompt before any run.
+  - **The sheets:**
+    - A: pack 4's 40, from `full360-v1-20261205-mini`, read by C.
+    - B: pack 1's 50, from `20261129-190838-regression360`. B is the hold-out: v2 is not written against it.
+  - **The runs:**
+    - v2, two draws on A and two on B;
+    - v1, one fresh draw on A, as the control: is its miss stable?
+    - 220 judged answers, about $2 expected. The printed maximum comes first, through the gate.
+  - **The line.** Each point must hold on both v2 draws.
+    1. **Catches:** on A, v2 marks q2061 wrong, and at least 4 of the 5 that v1 missed (q4035, q3014, q3012, q3017, q3000).
+    2. **No false alarms on A:** of the 24 answers that judge/v1 and GPT both call fully right, v2 marks at most 1 wrong.
+    3. **The hold-out B:** of the 20 answers that judge/v1 (29 Nov) and GPT both call fully right, v2 marks at most 2 wrong. And v2 agrees with GPT on B at least as often as judge/v1 did (0.70).
+    4. **Real by the passages:** C reads, by the stored passages, every answer of B that v2 marks wrong and judge/v1 did not. At least 2 in 3 must be wrong in fact.
+  - **Beside the line, not points:**
+    - how v2 marks q4082 (arguable) and q1042 (no fault of meaning);
+    - the v1 control's catches among the 5. If a fresh v1 draw catches 3 or more, the gain is the judge's own movement, and point 1 is read against it;
+    - the changes to the answers, unsupported and clear marks;
+    - the cost of an answer.
+  - **What follows:**
+    - **All four pass:** a row for `docs/DECISIONS.md` goes to the lead: judge/v2 for new runs, and the key runs judged again by v2 as comparison rows, each printed first.
+    - **Any point fails:** judge/v1 stays and v2 is closed. The gate says plainly that its wrong count is lenient.
+    - Either way, judge/v1 stays the history's judge until that row exists. Its numbers and the history's are untouched, and no live answer goes to the second model.
+  - **Code first (D's files, free):** the judge's prompt version becomes a setting. A command judges a marked sheet's answers again, into its own folder beside the run, and never into the run's `marks.jsonl`.
   - **The replay #370**, four parts in C's order, 14:31 to 14:48 IST, each printed at `--max-usd 0` first and run at its estimate. Folders `replays/c42-deep-r{1,2}-{baseline,full}-20261205`. No failed call and no emptied answer in any part.
     - R1 (check_deep v1, the control): baseline 20 touched, full 22 touched; $1.85 and $1.95.
     - R2 (check_deep v2): baseline 61 touched, full 59 touched; $2.42 and $2.56.
