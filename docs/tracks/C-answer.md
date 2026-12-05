@@ -73,7 +73,7 @@ Added by `PHASE-START 3` from the tab `Brain`, after the lead's decision on the 
 Added by the tab `Brain` after PHASE-DONE 3, inside session C's own files, until the lead decides on more.
 
 - [x] **C4.1 Time to the first sentence on the normal path.** The target is 6 seconds; the live runs gave 8.8 s on the full library and 6.9 s on mini. Measure each stage on about ten single questions, write the numbers in one file in `docs/experiments`, and make the changes the numbers support, each with before and after. Every shown sentence still passes its checks.
-- [ ] **C4.2 Fixes from D's judged runs.** The misses that D labels as faults of the answer path, in ranked order, each fix with a test.
+- [ ] PARKED #370 **C4.2 Fixes from D's judged runs.** The misses that D labels as faults of the answer path, in ranked order, each fix with a test. *(The deep-check replay of c033bd4 waits for the lead's yes: its four parts print maximums of $32.88 together, about $9.60 expected. The selector pair (#363) and the shortlist arm (#361) go on without it.)*
 - [x] **C4.3 The deep path's done line** (theme questions inside 40 seconds) on the theme questions D can run before the scholars' set arrives: a small run, asked of D.
 
 ## Paid runs
