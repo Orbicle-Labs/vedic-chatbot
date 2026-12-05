@@ -2587,3 +2587,17 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     5. **Beside, for information, no bar:** Roman and other-script segments, kept, and how many are found; the same count with substring matching in place of whole words; and the same count without the mantra as a source.
     6. **The module raises on no recorded sentence.** A raise fails the line.
   - The switch stays off whatever the numbers. Brain decides it after reading them, and the lead hears first.
+- 6 Dec 00:03 IST, **the quotation-mark code read against the line of 23:55, free.** Code 62d0e73: `quote_marks.py`, and `Services.unquote_unfound`, default False, in `answer_question`'s event loop, with 16 tests using invented text. The replay is scratch `c42f/replay_quote_marks.py`. It runs the service's own `_Unquoting` on every shown sentence of the three runs, with the cited passages and mantras read from the local library. The runs hold no approved answer. **Every bar is met.**
+  - **Bars 1, 2 and 6.** In the 17, 20 and 24 touched sentences, no word changed and no citation or check changed. No answer's references changed when rebuilt. All 2,287, 2,251 and 2,260 shown citations are exact. Nothing raised.
+  - **Bar 3, no label worse:** met by bar 1. A judged replay would cover the 53 touched answers. It is paid, so it is not run.
+  - **Counts (baseline, full 360, version 1).**
+    - Devanagari segments in quotation marks: 245, 279 and 240.
+    - Pairs of marks removed: 18, 20 and 25, in 16, 16 and 21 answers. Each run has 3 deep answers among them.
+    - The recorded labels of those answers: 10 fully right, 3 partly right and 3 wrong; 14 and 2; 19 and 2.
+  - **q1042: no mark comes off, and that corrects the line.** The line said, from a tier read made before it, that one of its two words stood in a passage only inside a longer word. That read's key kept the passage's own apostrophes, and the passage sets the word in quotation marks itself. The module reads quotation marks as spaces, as the line's "punctuation" says. So the word stands whole in a cited passage. The other word, the one the pack named, is the mantra's own spelling.
+    - Without the mantra as a source, 21, 24 and 26 pairs would come off. In the version 1 run, q1042 s10 is the one sentence that only the mantra source keeps. The other two runs have 3 and 4 such sentences.
+  - **Beside.**
+    - Roman-script segments, all kept: 165, 138 and 158. Of these, 37, 45 and 43 are found, and 33, 41 and 35 of those in a cited passage. Taking Roman in would remove 93 to 128 pairs a run, 4 to 6 times the Devanagari count. Those segments were not read for what they are.
+    - Other scripts: 0 segments in all three runs.
+    - Substring matching in place of whole words would remove 14, 17 and 23 pairs.
+  - The switch stays off. The numbers go to Brain, who decides after the lead hears.
