@@ -2533,3 +2533,8 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - **Expected real cost: about 5.** A normal answer costs at most 1.6 cents and a doubted written one about 1.2 in the recorded runs. The judge marks only the answers that show sentences.
   - **The measure stays whole.** It is not cut into parts and not made smaller to get under 20. Brain parked it for the lead as #387 (`to-l`), as for #383. It runs only on the lead's words typed in tab D. The switch of `selector_doubt` stays the lead's word whatever the result.
   - **Point 1 made plain, before any run (Brain's a):** below H_d 20 or G_d 12 the measure is not read, nothing is decided, and `decline` stays.
+- 5 Dec 16:08 IST, **D-76's guard and B's list-cue fix (#385) do not fight, checked free on the synced tree** (9c3fea4, which holds main at 0917dbf; scratch `c385/guard_vs_385.py`, first run on B's merged parser from origin/main before the sync, then on the live tree, with the same result).
+  - **Lists that B's parser keeps and the guard would also release: 0, in every question set we have.**
+  - **regression360: lists 9 to 0.** All 9 of #382's misroutes leave the list route (q1023, q2001, q2022, q2024, q2050, q4043, q4066, q4067, q4075). The held-out 280 go 8 to 0, and sanskrit100 2 to 0.
+  - **True lists are kept:** exact-v0's 168 of 168 (and 162 of 162 in its earlier copy), and the red team's 3.
+  - **The 6 quoted questions:** none is a list now, with or without the guard. The guard still finds each one's gold mantra. So its list part changes nothing on any set once B's fix is in, and its out-of-scope part still acts: q4012 and q4068 need it.
