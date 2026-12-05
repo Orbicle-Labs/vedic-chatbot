@@ -2245,7 +2245,7 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - the share of R2's extra drops whose sentence has the cue words of `c42f/cross_claims.py`;
     - answers that lose every sentence.
   - **What follows:**
-    - **All four pass:** `check_deep` v2 becomes the deep check's prompt, and the next full run reads it.
+    - **All four pass:** `check_deep` v2 becomes the deep check's prompt, and the next full run reads it. Before it goes live, the Haiku fallback (`check_support`, used when the Opus call fails) needs the same rule. Otherwise a failed call would show the sentences v2 drops (D's nit on #371). The switch is the lead's word.
     - **Point 1 fails:** v1 stays, and this kind is closed for the check. The writer gets no rule without a new line.
     - **Point 2 or 3 fails:** v1 stays.
   - **Cost, from the call log of 4 and 5 Dec:** a deep check call has a median of $0.026 (Opus, one call an answer).
@@ -2309,7 +2309,7 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - **Under today's default, side B shows sentences where the selector was confident:** 8 rows, each in one of the two draws (cdb-001, cdb-006, cdb-008, cdb-030, cdb-031, cdb-033, cdb-036 and cdb-r098). That is the selector's own, not the switch's. Unjudged. Their IDs go to B.
     - Cost: 1.24 cents a doubted question under `write`, with a median of 9.9 s and p90 12.1 s.
   - **What follows:** nothing switches, so nothing goes to the lead for a word. The selector's doubt stays the largest single cause of wrong declines (about 20 a full run). The next try needs either B's search side (the absent and unpicked kinds, 12 of 24) or #61's set.
-  - Real spend of the pair, from the call log: $4.83 ($4.35 answers, $0.49 judge).
+  - Real spend of the pair, from the call log: $4.83 ($4.35 answers, $0.48 judge; D's nit on #371).
 - 5 Dec 07:47 IST, **#361's shortlist arm read by the line (c033bd4): point 1 FAILS, so topics stay unwired for the planner.** Run `c361-topics-v1-20261205` (D: 83 of 83, 0 errors, manifest b1b7073acc36edab, $15.07 real by the call log, 644 calls). Read with scratch `c358/read_shortlist.py`, against the two full runs on the same 83.
   - **Point 1:** the gold mantra was chosen in **55 of 80** deep answers, **68.8%** (at least 82%; the controls had 57 of 79 and 58 of 80). **FAILS.** By the line, the decision does not wait for points 2 and 3. The judge (printed $4.69) can change no verdict here.
   - 3 questions did not go deep in the arm (q1078, q1087, q2042), reported and not counted.
