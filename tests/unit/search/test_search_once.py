@@ -191,9 +191,16 @@ def test_a_question_is_embedded_once_for_every_dense_arm_the_build_wires(
     assert len(CountingEmbedder.calls[0]) == texts
 
 
-def test_the_card_and_question_arms_stay_off_by_default_and_are_never_searched() -> None:
+def test_the_card_arms_stay_off_by_default_and_are_never_searched() -> None:
     arms = load_config("pipeline")["arms"]
-    assert not arms["dense_question"]["enabled"] and not arms["dense_card"]["enabled"]
-    assert not arms["kw_card"]["enabled"]
+    assert not arms["dense_card"]["enabled"] and not arms["kw_card"]["enabled"]
     weights = RetrieverSettings.from_pipeline().weights
-    assert {"dense_question", "dense_card", "kw_card"}.isdisjoint(weights)
+    assert {"dense_card", "kw_card"}.isdisjoint(weights)
+
+
+def test_pipeline_version_1_has_the_sets_question_arm_on_at_the_weight_e2_kept() -> None:
+    # B2.8, 5 Dec: E2 kept dense_question at 2.0 (#284); D's mini load passed the filter
+    config = load_config("pipeline")
+    assert config["version"] == 1
+    assert config["arms"]["dense_question"]["enabled"]
+    assert RetrieverSettings.from_pipeline().weights["dense_question"] == 2.0

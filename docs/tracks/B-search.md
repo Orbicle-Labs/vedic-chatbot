@@ -48,11 +48,10 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 - [x] **B2.5 Hindi stemming test.**
 - [x] **B2.6 Translations test** on the mini library. *If E7 keeps it:* both dense arms should share one query embedding per question form, not two (A on #149).
 - [x] **B2.7 Experiments E1 to E9** from `BUILD_PLAN.md` section 5. *Done when:* each has a file in `docs/experiments` with its numbers and a keep or drop. *All nine have theirs: E2 on 4 Dec (kept, #284), E3 on 4 Dec (dropped for now, #284), E8 interim (B2.10), E9 closed on #231.*
-- [ ] PARKED #284 **B2.8 Freeze pipeline version 1.** After B2.7. *Waits for:*
-  - *the injection filter's threshold: decided, 0.7 (the lead on #359, 5 Dec). D puts it into `config/app.yaml` with the Answer laptop's next landing;*
-  - *then D's questions load of the mini library on the Answer laptop, after the full run of the 360, with its counts on #284;*
-  - *then `dense_question` on at 2.0 and `version: 1` in `config/pipeline.yaml`.*
-  - *E3 on top of the sets has run (4 Dec, #284): the cards stay off.*
+- [x] **B2.8 Freeze pipeline version 1.** After B2.7. *Frozen on 5 Dec, in `config/pipeline.yaml`:*
+  - *`version: 1`, and `dense_question` on at 2.0 (E2), after D's mini questions load through the filter at 0.7 (#284, 7429780862: 148,202 texts, 1 of 74,102 sets left out, 0 unchecked);*
+  - *the cards stay off (E3 on top of the sets), and so does E8b's keyword floor (dropped, #363). Select stays on prompt 1 (v3 not kept, #363);*
+  - *recorded in `docs/VERSIONS.md` and in RUNBOOK section 14 (#373).*
 - [ ] PARKED #61 **B2.10 Search numbers on `human-v0` (D-55, #55).** When session D's `human-v0` exists, report B's search numbers on it too, by question group and on the full library, next to `regression360`.
 
 ## Phase 3. Themes and speed (6 to 10 Dec)
@@ -567,14 +566,34 @@ named A.
   - `fusion.with_floor` keeps each named arm's best `n` mantras in the top 12. At most 2 are lifted, so places 1 to 10 never move. It has unit tests, and it is not wired.
   - `test_e08b_keyword_floor_data.py` runs where the vectors are, under one cent. It measures `pool12` and `recall10` on E8's halves, on today's arms plus `dense_question` at 2.0.
   - The setting is kept if, on the confirming half, `pool12` rises by 0.03 or more, `recall10` does not fall, and no group loses more than one question. D runs it after landing 72.
+- **Landing 72: #366, merged at the reviewed head a4db1b9** (merge commit bf174ba, notice #367). A cross-checked B's 4 commits (7424932590, OK).
+  - A's nit, to fix if `with_floor` is ever wired: the docstring says a lifted mantra "takes the place of" the dropped one, but it is appended after the rest of the top. With [.., X11, K12], K12 moves up to 11 and the lifted one is 12th. `pool12` and `recall10` are the same either way.
+- **The bus was unreachable for one watch** (5 Dec: `error connecting to api.github.com`). Then it worked again, and `main` had the Answer laptop's landings 69 to 71 (#368, #371 and #374).
+- **Synced `main` 0a3f53d** into `data` as bfcd888. It brought no migration and no package change.
+- **The selector pair on #363** (D's tables 7429184706, C's reading 7429221867):
+  - v3 fails B's point (a) with a gain of 2 against 14, and point (c): cdb-r098 shows a sentence where (v1, decline) declined. So select v3 stays unwired.
+  - (v1, write) fails C's point 4, so `selector_doubt` stays `decline`.
+  - Under today's default, the selector is confident on 8 side-B rows that show sentences (cdb-001, 006, 008, 030, 031, 033, 036 and r098). They quote mantras not in mini. Unjudged, and noted for the selector's next prompt.
+- **D's traces for q1005 and q1084** (7428510910):
+  - q1005's gold is absent from the pool of 80 in both runs;
+  - q1084's gold is at places 19 to 27, and it was not picked.
+- **E8b ran and is dropped** (7429347898, under one cent):
+  - confirm `pool12` is 0.926 today and with `n` 1, and 0.920 with `n` 2 (one Hindi question lost), against a rise of 0.03;
+  - only 1 of the 360 had its gold found only by a keyword arm and lost from the top 12.
+  - The result is in `docs/experiments/E08b-keyword-floor.md`.
+- **B2.8: pipeline version 1 is frozen** (`config/pipeline.yaml`: `version: 1`, and `dense_question` on at 2.0).
+  - D's load counts are on #284.
+  - B's test that pinned the arm off now pins version 1.
+  - The Pipeline row in `docs/VERSIONS.md` is filled in.
+  - RUNBOOK section 14 is brought to version 1 for #373: the questions index and its filtered load, the settings of v1, the topic finder, and `theme_tags_unavailable`. A did section 15 first (6c27490).
+- **One set was left out by the filter** in D's load: `0cabded0d58c27ff5d9f`, both texts. D did not read it. Sets are A's, so B passed it to A. The mini sets were made on the Answer laptop, so A asked D on #284 to read it there, by ID and flags only (7433095331). D: a valid set held back, not an attack (English 0.747, Hindi 0.0004); 0.7 stays (7433123876, 7433125749).
 
 #### Needs the lead
 
 - B's open tasks wait for:
   - the server (#46): B3.3 and B3.4. The lead accepts about 7.5 s to the first sentence, so nothing is built for speed before it (#359);
   - the set that D reworks from the society's book in place of `human-v0` (#61): B2.10.
-- B2.8 no longer waits for the lead. The threshold is 0.7 (#359). It waits for D's questions load (#284).
-- Done: the topic sheet's review (#109, used by A2.3), Docker Desktop on the Data laptop (#356), and #133 (D's E8 interim run).
+- Done: B2.8 (pipeline version 1, frozen 5 Dec), the topic sheet's review (#109, used by A2.3), Docker Desktop on the Data laptop (#356), and #133 (D's E8 interim run).
 
 #### Decided without the lead
 

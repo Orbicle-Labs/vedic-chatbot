@@ -2,7 +2,9 @@
 # against the baseline and kept or dropped. Change this file only with test numbers in the
 # pull request (see docs/EVALUATION.md).
 
-version: 0 # baseline. Raised each time a layer is switched on for good.
+version: 1 # frozen 5 Dec (B2.8): E8's weights, the sets' dense_question at 2.0 (E2), twins (E4),
+# the Roman copy (E5); cards, translations and E8b's keyword floor off. Raised each time a layer
+# is switched on for good.
 
 forms:
   original: true
@@ -30,7 +32,8 @@ arms:
   kw_passage: { enabled: true, weight: 0.25, k: 50 } # E8 interim (#133): 1.0 cost English 0.17
   dense_passage: { enabled: true, weight: 2.0, k: 50 } # E8 interim (#133)
   # Phase 2, each switched on only after it beats the baseline
-  dense_question: { enabled: false, weight: 1.0, k: 50 } # question-and-answer sets
+  dense_question: { enabled: true, weight: 2.0, k: 50 } # question-and-answer sets; E2 (#284):
+  # +0.032 on the confirming half. Wired only where `questions_<scope>` exists (mini: 5 Dec, #284)
   dense_card: { enabled: false, weight: 1.0, k: 30 } # study cards
   kw_card: { enabled: false, weight: 1.0, k: 30 }
   kw_roman: { enabled: true, weight: 1.0, k: 30 } # Roman-typed terms; kept by E5 (1.5 hurts English)

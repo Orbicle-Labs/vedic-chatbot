@@ -123,8 +123,15 @@ def test_the_settings_come_from_the_enabled_arms_of_the_pipeline() -> None:
         "kw_passage": 0.25,  # E8 interim (#133)
         "dense_passage": 2.0,  # E8 interim (#133)
         "kw_roman": 1.0,  # kept by experiment E5
+        "dense_question": 2.0,  # kept by E2 (#284), on in pipeline version 1 (B2.8)
     }
-    assert settings.k == {"exact_mantra": 10, "kw_passage": 50, "dense_passage": 50, "kw_roman": 30}
+    assert settings.k == {
+        "exact_mantra": 10,
+        "kw_passage": 50,
+        "dense_passage": 50,
+        "kw_roman": 30,
+        "dense_question": 50,
+    }
     assert (settings.rrf_k, settings.top_mantras, settings.max_passages) == (60, 12, 80)
 
 
