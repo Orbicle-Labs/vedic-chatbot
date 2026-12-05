@@ -632,6 +632,8 @@ named A.
   - An "of the", "of these" or "of those" right before the mantra word is not counted ("which of the mantras"). "The" alone still counts, so "what is the mantra ..." stays out.
   - "किस" and "kis" are quantifiers. "किन" and "किस" count only before the mantra word, where Hindi puts them ("शब्द ... किस मंत्र में आता है"). After it, they ask about something in one mantra.
   - Free check: exact-v0 lists 300 of 300 kept; regression360, sanskrit100, smoke, pasted and references: none taken. A's 7 forms read as lists.
+  - A's cross-check of #388 (7436656777) found that the "of the" skip also fired before a singular mantra word ("which part of the hymn ..."). Now it fires only before a plural, and A's 3 one-hymn questions are unit tests. The free check is unchanged.
+  - Left to C, as A noted: "what do Rigveda mantras say about ..." reads as a list, as "what do mantras say ..." already did on `main`.
 
 #### Needs the lead
 

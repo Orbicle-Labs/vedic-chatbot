@@ -15,9 +15,9 @@ The split, as session C settled it on #57 and #60:
    is needed, since "which spellings of the word ... appear" asks about one mantra (#382).
    The quantifier must stand next to the mantra word: at most two words before it, or, for a
    Hindi quantifier, two words after it ("... के मंत्र कौन से हैं"), except "किन" and "किस",
-   which stand before their noun. A Veda's name and an "of the" right before the mantra word
-   are not counted ("which Rig Veda mantras", "which of the mantras"). "Of/to/by ..." counts only
-   after a plural ("mantras of", "मंत्रों के"). A loose cue, a mantra word and a "what" or
+   which stand before their noun. A Veda's name, and an "of the" right before a plural mantra
+   word, are not counted ("which Rig Veda mantras", "which of the mantras"). "Of/to/by ..."
+   counts only after a plural ("mantras of", "मंत्रों के"). A loose cue, a mantra word and a "what" or
    "all" anywhere, sent 9 of the 360 regression questions, each about one hymn's content, to a
    list (C on #382).
 2. A kind cue: deity, devata, god, "addressed to", देवता (deity); seer, rishi, sage, ऋषि
@@ -108,8 +108,9 @@ _ENGLISH_QUANTIFIER = {"which", "what", "all", "list", "many", "every"}
 _BEFORE_ONLY = {"kin", "kis", "किन", "किस"}
 _QUANTIFIER_AFTER = _QUANTIFIER - _ENGLISH_QUANTIFIER - _BEFORE_ONLY
 _NEAR = 2  # the most words between a quantifier and its mantra word, the quantifier included
-# Not counted right before the mantra word: "which of the mantras", "how many of these hymns".
-# Only as a pair: "the" alone would let in "what is the mantra ...".
+# Not counted right before a plural mantra word: "which of the mantras", "how many of these
+# hymns". Only as a pair: "the" alone would let in "what is the mantra ...". Only before a
+# plural: "which part of the hymn ..." asks about one hymn (A on #388).
 _OF_THE = {("of", "the"), ("of", "these"), ("of", "those")}
 _AFTER_MANTRA = {
     "of", "to", "by", "for", "about", "whose", "addressed", "in", "with", "ke", "ka", "ki",
@@ -148,7 +149,8 @@ def _has_list_cue(words: Sequence[str]) -> bool:
     for index, word in enumerate(words):
         if word not in _MANTRA:
             continue
-        start = index - 2 if tuple(words[max(index - 2, 0) : index]) in _OF_THE else index
+        of_the = word in _PLURAL_MANTRA and tuple(words[max(index - 2, 0) : index]) in _OF_THE
+        start = index - 2 if of_the else index
         before = words[max(start - _NEAR, 0) : start]
         after = words[index + 1 : index + 1 + _NEAR]
         if set(before) & _QUANTIFIER or set(after) & _QUANTIFIER_AFTER:

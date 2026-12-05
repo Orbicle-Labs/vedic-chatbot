@@ -100,6 +100,9 @@ def test_anything_else_goes_the_normal_way(question: str) -> None:
         "Which two spellings of the word रथम् appear in the old copies?",  # no "where"
         "इस मंत्र में कल्प देवता की किस गुण से स्तुति है?",  # "किस" after the mantra word
         "What is the mantra of the seer Sudhanva about?",  # "the" alone is still counted
+        "Which part of the hymn addressed to the god Kalpa asks for rain?",  # A on #388
+        "Which line of the mantra by the seer Sudhanva names a chariot?",  # "of the" + singular
+        "What kind of the hymn to the deity Kalpa is this?",
     ],
 )
 def test_a_question_about_one_hymn_is_not_a_list(question: str) -> None:
