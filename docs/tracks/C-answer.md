@@ -2231,7 +2231,8 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - **Input:** every deep answer of `baseline-20261204-mini` (79) and `full360-20261205-mini` (80), with its shown sentences, cited pieces and titles as live.
     - **R1** is check_deep v1 again: the control, showing how far the check moves on its own. **R2** is check_deep v2 (`check_deep(..., prompt=PROMPT_PASSAGES)`).
     - Code drops partly and not_supported as live and takes the decision again. The answers that change go to judge/v1; every other answer keeps its mark, as in D's `replay-checks`.
-    - **What a replay cannot show:** the deep path's refill after a part loses its sentences. Such a part counts as missing, which is the cautious side for points 2 and 3.
+    - **What a replay cannot show:** the deep path's refill after a part loses its sentences. A run's answers keep a deep answer's sentences flat, with no part number, so the replay cannot see a part emptied either. The decision is taken on whole counts, by D's replay rule (C's rule, q2033): nothing kept is a decline; more than half dropped, or the writer's gap, is partial. The judge reads the kept sentences, so the labels carry the change. Corrected at 05:55 IST, before any run (D asked where the deep decision is taken); no bar changes.
+    - **As live:** a sentence with no verdict from the check drops (D-68's withhold). A failed check call leaves its answer unchanged in both R1 and R2 and is counted, with no Haiku fallback in the replay.
   - **Controls** (scratch `c42f/deep_controls.py`): deep answers 79 and 80; gold mantra chosen 57 and 58; fully right 52 and 54; wrong 10 and 12; shown sentences 766 and 804.
   - **The line, over both runs' 159 deep answers together:**
     1. **The gain:** wrong under R2 is at most wrong under R1 minus 4. That is twice the two runs' spread. 5 of the full run's 12 wrongs are this kind.
