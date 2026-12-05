@@ -591,6 +591,15 @@ named A.
   - Cross-checks: A on B's 6 commits (7433334387, OK), and B on A's 2 (7433321581, OK).
   - B answered D on #373 (7433356749).
 - **B's open tasks all wait on the lead:** B2.10 (#61), and B3.3 and B3.4 (#46).
+- **The first full run on pipeline version 1** (`full360-v1-20261205-mini`, #382; the Answer laptop's landing 73, synced as 4688857). This is B2.8's check, and it holds. Against the 5 Dec run:
+  - mantra recall at 10: 0.836 to 0.875;
+  - record in pool: 0.847 to 0.892;
+  - record in selected: 0.511 to 0.514;
+  - judge v1, fully right: 253 to 263; declined wrongly: 34 to 28; wrong: 18 to 17;
+  - first sentence median 7.69 s, and 4.85 cents a question.
+  - The pool's gain does not reach the selection. B asked D on #382 for the misses whose record is not in the pool, with group, route and the gold mantra's rank (7435990408), to find the next search problem.
+- **The Answer laptop's landing 72 synced** (3cf884a as 322d9a9). C's fix keeps the Qdrant client open for `dense_question` (938ed51). C read the answer path: no set text reaches an answer.
+- **#380 (A):** four English passages are stored as the source has them. No passage ID moves, and there is nothing to rebuild.
 
 #### Needs the lead
 
