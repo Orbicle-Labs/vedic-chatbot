@@ -634,6 +634,7 @@ named A.
   - Free check: exact-v0 lists 300 of 300 kept; regression360, sanskrit100, smoke, pasted and references: none taken. A's 7 forms read as lists.
   - A's cross-check of #388 (7436656777) found that the "of the" skip also fired before a singular mantra word ("which part of the hymn ..."). Now it fires only before a plural, and A's 3 one-hymn questions are unit tests. The free check is unchanged.
   - Left to C, as A noted: "what do Rigveda mantras say about ..." reads as a list, as "what do mantras say ..." already did on `main`.
+- **Landing 75** (#388, merge 45ad75e, from the reviewed head 0eb8a4c, notice #390). A's cross-checks: 7436656777 (one fix) and 7436728605 (OK).
 
 #### Needs the lead
 
