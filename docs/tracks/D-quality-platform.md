@@ -1162,6 +1162,21 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - **A second clock found by it:** `modes._spent_today` read `datetime.now(UTC)` while the cap reads `ledger.now_utc`. It now reads the gateway's clock, so the mode and the cap turn the day together.
   - Checked with a pytest plugin (scratch, outside Git) that puts the clock at 23:59:59 UTC while the tests are collected and at 00:00:01 the next day while they run: the holds, gateway, spend and guard tests pass, 122 of 122.
 - 5 Dec, **C's note on b30b46c:** on Gemini, only a dropped line is asked again: httpx's `NetworkError` (connect, read, write, close) and `RemoteProtocolError`. A proxy error, a scheme httpx cannot speak and a request it could not form are setup errors that fail the same way every time. Before this, all of httpx's `TransportError` was asked again. Test.
+- 5 Dec, **`vedic eval replay-deep`, the deep check replayed** (C's NEED, line c033bd4, C's rules of 05:55 and its correction):
+  - **What it does:** for every shown deep answer of a judged run, one `check_deep` call at `--prompt N`, with titles from `document_titles` of the cited passages, as live.
+  - **What drops, in reading order:**
+    - a sentence whose new verdict is `partly` or `not_supported`;
+    - a sentence the call gave no verdict (D-68 withholds it);
+    - a sentence that points elsewhere beside the last one kept (`points_elsewhere`, with `replay`'s rule for the first).
+  - **The decision** is taken again by `replay.decided` (moved out of `replay.replay`, the same rule), on whole counts, since a run keeps no part numbers.
+  - **A failed call** is counted and its answer kept as shown; there is no Haiku fallback, so the two versions stay comparable. A full daily cap stops the replay.
+  - **Only the answers that change go to judge/v1.**
+  - **The verdicts are kept in the replay's folder** (`verdicts.json`: IDs, numbers and verdict words), so a second start or `--control` asks no check again. They are refused for another prompt version.
+  - **The estimate:** $0.05 a check (about the 95th percentile of 301 `check_deep` calls on 3 to 5 Dec; median $0.0255), plus the judge at its worst, as if every deep answer changed.
+  - Tests: the module's rules, and the command with a fake check.
+- 5 Dec, **the selector pair begun** (C's NEED on #363, after landing 69). Ten runs on mini, one at a time, alternating the arms: `c363-{v1w|v3d}-{a1|a2|b1|b2|c1}-20261205`, where v1w is (v1, `--selector-doubt write`) and v3d is (`--select-prompt 3`, `--selector-doubt decline`). Each ceiling covers its own estimate: $1.96 for a side-A draw, $3.01 for side B and $2.80 for side C. Judge/v1 follows on the four side-A runs.
+  - All runs record the same answer code (`code` c36db4f8f6cde388). The git head moved between them by other tabs' commits and my evals files, which are not part of that hash.
+  - v1w-a1: 28, 0 errors, $0.0137 a question. v3d-a1: 28, 0 errors, $0.0099 a question.
 - 4 Dec, **D4.3 begun: RUNBOOK section 9** (708df3f, after a HEADS-UP). Today's measuring commands and switches, the two-step switch of a prompt with the gate's pin, and the real costs read from the call log: the writer pair about $1.25 a run and $0.47 a judge; the gate recording $0.08; check-v0 $0.04 to $0.08 a run.
 - 4 Dec, **G2's "no wrong reference", so far** (Brain's ask, free): 11 runs of 4 December, 824 answers, 0 wrong references, 0 inexact quotes and 0 errors. 7 of the runs have da2e337, and one writes with v6. The gate replays all 24 cases with every citation from the pool. The full run on today's code adds regression360 whole; the red team's last runs were on 1 December.
 - 4 Dec, **D4.1's frame** (Brain's ask, free): `vedic-local/reports/d/results/d41-frame-20261204.md`, outside Git. It holds:
