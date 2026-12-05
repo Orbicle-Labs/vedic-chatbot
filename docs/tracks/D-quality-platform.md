@@ -1248,7 +1248,14 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
         - exact_mantra is 0 on every side-B cell that showed a sentence (22 cells, 13 rows). It is also 0 on 23 of A_d's 24 doubted side-A row-draws (fully 12, partly 7), none of which takes mantra_quote or compare.
         - So "doubted and exact 0" alone would decline 18 good answers. The rule separates the sides only as a rule by route.
         - On the v1 run, the 14 sa_quote questions with exact 0 are mostly routed specific, and none was doubted.
-        - The decision is C's.
+        - The decision is C's: no line and no run, decline stays (7436196860).
+      - **#382, C's route guard measured** (C's NEED; guard fce4227, line bbf3747).
+        - The run option is `vedic eval run --find-quoted` (47177af). It sets `Services.find_quoted = db_quote_finder(scope)` and is kept in run.json and in the manifest's settings. It is never in history, never with the invented pipeline, and a resume must keep the run's own setting. Tests are in test_wiring, test_manifest and test_run_resume.
+        - 3 draws of C's quoted6 (6 sa_quote questions), `c382-fq-d{1,2,3}-20261205`, each judged.
+          - All 18 searched and showed an answer, none to a list or out of scope. 0 errors, 0 wrong references, 0 inexact quotes.
+          - Judge: 14 fully right, 3 partly right, 1 wrong (q4067 in d1).
+          - $0.48 real against $2.08 printed, through the gate.
+        - C's verdict (5ce60f2): the line passes on all four points. The guard goes to the lead; switching it on in the service is the lead's word.
     - `vedic eval misses` for C4.2's ranked order (C's ask, free): 97 not fully right (107 last night). The largest stages are the selector at 23, with the mantra in the top 10 in all 23, the support check at 22, the unfaithful writer at 14 and search at 13. Code checks fell from 10 to 3 and the deep path from 8 to 5.
   - **The gate's sheet of 40** for the second model (Brain's NEED, free): `sheet_40.csv` beside the run, the command's fixed draw by a hash of the question ID, answers that show sentences only (26 answered, 14 partial, no declines). `vedic eval agree` is mine when the marks come back, reported as the second model's agreement.
   - **The replay #370**, four parts in C's order, 14:31 to 14:48 IST, each printed at `--max-usd 0` first and run at its estimate. Folders `replays/c42-deep-r{1,2}-{baseline,full}-20261205`. No failed call and no emptied answer in any part.
