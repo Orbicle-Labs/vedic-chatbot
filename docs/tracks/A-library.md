@@ -527,6 +527,11 @@ named B.
   - Every extra mantra was a left-out one listed under its corrected value (D-70, 373a9e9). The check came before that (9a7ed11) and did not count them.
   - d86ca85 counts them. The 16 list data tests pass.
   - Two tests skip: the ingest's second-run test (the last two runs here used different code), and the quarantine test (no card store on this laptop).
+- **Landing 74: #385 merged** (5 Dec, merge 0917dbf, at the reviewed head 86b4808). It carried B's tighter list cue for C's #382, and A's track.
+  - A's cross-check of B's 8 commits was OK (7436507784). It had two nits, both found by putting invented questions through `main` and the head:
+    - "which of the mantras", "how many of the hymns" and a two-word Veda name before the mantra word now miss the cue;
+    - Hindi "kis" (in either script) is not a quantifier, so "shabd X kis mantra mein aata hai" was caught only by the old shortcut.
+  - Both miss in the safe direction: search answers them. B takes both as a follow-up in `lists.py`.
 
 ### Decided without the lead
 
