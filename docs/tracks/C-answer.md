@@ -2284,3 +2284,28 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - A combined live run would add only the refill step that a replay cannot run. So neither decision needs one.
   - **Built (this save, behaviour-neutral):** `planner.whole_list(version)` reads A's `load_topics` once and offers every topic to every question. `Services.topics` stays `no_topics`. Tests cover it.
   - **D's part:** a run setting that sets `Services.topics` to `whole_list("v1")`.
+- 5 Dec 06:51 IST, **the selector pair read by both lines: `decline` stays, the doubt measure is CLOSED, and select v3 stays unwired.** Runs `c363-{v1w|v3d}-{a1|a2|b1|b2|c1}-20261205`, one run code, judge/v1 on the four side-A runs. Read with scratch `cdoubt/read_pair.py`; it matches D's tables (#363, 7429184706).
+  - **(v1, write), the line of 1684de1:**
+    1. Enough to read: A_d 24, B_d 30. **Passes.**
+    2. Of A_d, fully right 12 plus partly right 7 is 19 of 24. **Passes.**
+    3. Wrong 0 (at most 3); wrong references and inexact quotes 0. **Passes.**
+    4. Side B: 5 of the 30 doubted rows show a sentence (at most 1), and cdb-r098 and cdb-r118 are among them. **FAILS,** and each red row would sink it alone.
+    - By the line, `decline` stays and the measure closes, with no new version.
+  - **(v3, decline), the line of 70a3bd2 with B's (a) of 14:**
+    - **(a)** Side A not declined: v3 30, (v1, decline) 28, a gain of 2 (at least 14). **FAILS.**
+    - **(b)** Wrong: v3 2, (v1, decline) 1 (at most +4). Passes.
+    - **(c)** Side B rows showing a sentence: v3 9, (v1, decline) 8 (at most +1), but cdb-r098 in draw 1 sinks it. **FAILS.**
+    - **(d)** Side C declined: v3 1, (v1, decline) 1 (at most +2). Passes.
+    - By the line, v3 stays unwired. v3 barely moves the doubt: it declined 26 of side A's 56 draws, against 28.
+  - **Beside the lines:**
+    - **A_d by where the gold mantra stood, with labels under `write`:**
+      - record picked 8 (7 fully right, 1 partly);
+      - mantra picked 4 (all fully right);
+      - in pool, not picked 6 (1 fully, 3 partly, 2 declined wrongly);
+      - absent 6 (3 partly, 3 declined wrongly).
+    - **The 5 declined wrongly under `write`:** the writer wrote no sentence, and no check dropped one (D).
+    - **`selector_missing`** is true on all 24 doubted side-A rows. So it does not tell a wrong doubt from a right one.
+    - **The route splits the sides, but the sets made that split.** A_d is specific 16 and word_meaning 8; B_d is mantra_quote 25 and compare 5. No unanswerable specific question was in the run, so a rule by route would be untested where it matters. **C proposes no rule from it.** The set that could test one is #61's.
+    - **Under today's default, side B shows sentences where the selector was confident:** 8 rows, each in one of the two draws (cdb-001, cdb-006, cdb-008, cdb-030, cdb-031, cdb-033, cdb-036 and cdb-r098). That is the selector's own, not the switch's. Unjudged. Their IDs go to B.
+    - Cost: 1.24 cents a doubted question under `write`, with a median of 9.9 s and p90 12.1 s.
+  - **What follows:** nothing switches, so nothing goes to the lead for a word. The selector's doubt stays the largest single cause of wrong declines (about 20 a full run). The next try needs either B's search side (the absent and unpicked kinds, 12 of 24) or #61's set.
