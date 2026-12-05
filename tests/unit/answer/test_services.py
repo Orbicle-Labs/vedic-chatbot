@@ -225,6 +225,15 @@ def test_the_dense_switch_is_read_from_the_pipeline_file() -> None:
     services.dense_on()  # config/pipeline.yaml as it is: the key exists
 
 
+def test_any_enabled_dense_arm_asks_for_qdrant_not_only_the_passages_arm() -> None:
+    """Pipeline version 1 (5 Dec) adds dense_question, the sets' vectors. With the passages'
+    arm off and a set arm on, the service must still ask session B's build for dense arms."""
+    arms = {"dense_passage": {"enabled": False}, "dense_question": {"enabled": True}}
+    assert services.dense_on({"arms": arms}) is True
+    arms = {"dense_passage": {"enabled": False}, "dense_card": {"enabled": False}}
+    assert services.dense_on({"arms": arms}) is False
+
+
 async def test_every_arm_the_pipeline_enables_is_wired_when_its_store_exists(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -320,3 +329,37 @@ async def test_the_client_is_closed_when_the_scope_has_no_vector_collection(
     built = await services.build_services("full")
     assert "dense_passage" not in built.arms
     assert closed == [True]
+
+
+async def test_the_client_stays_open_while_the_sets_arm_uses_it_without_passage_vectors(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A scope whose question sets are loaded (`questions_<scope>`) and whose passages have no
+    vectors: dense_question is wired on the service's client, so the client must not be closed.
+    Closed, every search of that arm would fail and the run would still name it as wired."""
+    from vedic.search import build as search_build
+    from vedic.search.sets_cards import QUESTIONS
+
+    closed: list[bool] = []
+
+    class SetsOnly:
+        def __init__(self, url: str) -> None:
+            self.url = url
+
+        async def collection_exists(self, alias: str) -> bool:
+            return alias == search_build.dense_alias("mini", QUESTIONS)
+
+        async def close(self) -> None:
+            closed.append(True)
+
+    monkeypatch.setattr(services, "AsyncQdrantClient", SetsOnly)
+    monkeypatch.setattr(services, "dense_on", lambda pipeline=None: True)
+    monkeypatch.setattr(search_build, "exact_index", lambda scope: object())
+    monkeypatch.setattr(services, "exact_index", lambda scope: object())
+    monkeypatch.setattr(services, "reference_finder", lambda index: lambda text: None)
+    monkeypatch.setattr(search_build, "load_indexes", lambda root: {"deva": object()})
+
+    built = await services.build_services("mini")
+    assert "dense_passage" not in built.arms
+    assert "dense_question" in built.arms  # enabled in config/pipeline.yaml version 1
+    assert closed == []
