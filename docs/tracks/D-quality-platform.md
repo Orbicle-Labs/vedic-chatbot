@@ -1250,12 +1250,13 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
         - On the v1 run, the 14 sa_quote questions with exact 0 are mostly routed specific, and none was doubted.
         - The decision is C's: no line and no run, decline stays (7436196860).
       - **#382, C's route guard measured** (C's NEED; guard fce4227, line bbf3747).
-        - The run option is `vedic eval run --find-quoted` (47177af). It sets `Services.find_quoted = db_quote_finder(scope)` and is kept in run.json and in the manifest's settings. It is never in history, never with the invented pipeline, and a resume must keep the run's own setting. Tests are in test_wiring, test_manifest and test_run_resume.
+        - The run option is `vedic eval run --find-quoted` (47177af). It sets `Services.find_quoted = db_quote_finder(scope)` and is kept in run.json and in the manifest's settings. It is never with the invented pipeline, and a resume must keep the run's own setting. Tests are in test_wiring, test_manifest and test_run_resume.
         - 3 draws of C's quoted6 (6 sa_quote questions), `c382-fq-d{1,2,3}-20261205`, each judged.
           - All 18 searched and showed an answer, none to a list or out of scope. 0 errors, 0 wrong references, 0 inexact quotes.
           - Judge: 14 fully right, 3 partly right, 1 wrong (q4067 in d1).
           - $0.48 real against $2.08 printed, through the gate.
         - C's verdict (5ce60f2): the line passes on all four points. The guard goes to the lead; switching it on in the service is the lead's word.
+        - D-76 (Brain, decided without the lead): the guard is on in `build_services` since C's 879559a. In c8db70b `--find-quoted` only names it again: its help text says so, and a `--history` run may carry it now. Every run's manifest records `find_quoted`.
     - `vedic eval misses` for C4.2's ranked order (C's ask, free): 97 not fully right (107 last night). The largest stages are the selector at 23, with the mantra in the top 10 in all 23, the support check at 22, the unfaithful writer at 14 and search at 13. Code checks fell from 10 to 3 and the deep path from 8 to 5.
   - **The gate's sheet of 40** for the second model (Brain's NEED, free): `sheet_40.csv` beside the run, the command's fixed draw by a hash of the question ID, answers that show sentences only (26 answered, 14 partial, no declines). `vedic eval agree` is mine when the marks come back, reported as the second model's agreement.
   - **The replay #370**, four parts in C's order, 14:31 to 14:48 IST, each printed at `--max-usd 0` first and run at its estimate. Folders `replays/c42-deep-r{1,2}-{baseline,full}-20261205`. No failed call and no emptied answer in any part.
@@ -1264,6 +1265,7 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
     - $8.78 real in all (checks $6.81, judges $1.97), against $32.88 printed. #370 is closed with the real cost (7435560030).
     - C's verdict (7435586537, 24696e7): point 3 fails, so check_deep v1 stays. Over 159 answers, wrong falls from 15 to 9, but shown sentences fall to 84.6% against a bar of 97%. No `--control` is needed.
   - **The lead's yes in all: $29.10 real of the $74** (run $17.47, judge $2.85, replay $8.78).
+  - Landing 74's cross-check (#389, 7442204388, last commit read f3d3665): C's 12 commits, OK. The track's numbers match my run files and the call log. 1dceddc's Roman pointer words touch only q3039 (wrong) in the three judged runs. Merged as f8edb8b at 23:01 IST.
   - Landing 71's cross-check (#374, 7432472389, last commit read 96841b1): C's and X's seven commits agree with the code, with no blocker. One nit, taken by C: section 12's cost line names "the full runs of 5 December", but one is of 4 Dec. Merged as 0a3f53d at 10:46 IST.
 - 5 Dec, **D2.4 done, #168 closed** at 07:27 IST. The mini questions load ran through the filter from 02:23 to about 07:25 IST, at $0, with exit 0.
   - It left out 1 of 74,102 sets whole: `0cabded0d58c27ff5d9f`, found by comparing the collection's IDs with the file. Its text is not read.
