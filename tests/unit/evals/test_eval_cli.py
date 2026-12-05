@@ -723,6 +723,68 @@ def test_a_marking_sheet_is_written_once_and_agreement_is_counted(
     assert kept["marked_by"] == "second_model" and kept["trusted"] is False
 
 
+def test_a_sheet_is_judged_again_beside_the_run_and_the_run_s_own_marks_stay(
+    set_file: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Judge v2's line (5 Dec): another prompt version marks a sheet's answers in its own folder,
+    # one per draw, and never touches the run's marks.jsonl or evals/history.csv.
+    cases = judged_run(tmp_path, monkeypatch, set_file)
+    assert invoke("judge", "--run", "r1", "--max-usd", "0")[0] == 0
+    folder = tmp_path / "runs" / "r1"
+    before = (folder / judging.MARKS_FILE).read_text(encoding="utf-8")
+    assert invoke("sheet", "--run", "r1", "--max-usd", "0", "--n", "2")[0] == 0
+    sheet = folder / "sheet_2.csv"
+    with sheet.open(encoding="utf-8-sig", newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    for row in rows:
+        row["label"] = "wrong"
+        row["marked_by"] = "gpt (invented model)"
+    with sheet.open("w", encoding="utf-8-sig", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=judging.SHEET_COLUMNS)
+        writer.writeheader()
+        writer.writerows(rows)
+    on_sheet = {row["qid"] for row in rows}
+
+    v2 = judging.prompt_ref(2)
+    for case in cases:  # the stricter version marks every answer unfaithful
+        register_reply(
+            tmp_path / "gateway" / "recordings",
+            role=judging.ROLE,
+            prompt=v2,
+            user=judging.user_message(case, INVENTED_SOURCES),
+            text=judging.Marks(
+                reason="Invented reason.",
+                faithful="no",
+                answers="fully",
+                unsupported="none",
+                clear="yes",
+            ).model_dump_json(),
+            schema=judging.Marks,
+            for_batch=True,
+        )
+    base = ("rejudge", "--run", "r1", "--sheet", str(sheet), "--max-usd", "0")
+    code, out = invoke(*base, "--draw", "D 1", "--prompt-version", "2")
+    assert code == 2 and "--draw" in out
+    code, out = invoke(*base, "--draw", "d1", "--prompt-version", "99")
+    assert code == 2 and "v99" in out
+
+    code, out = invoke(*base, "--draw", "d1", "--prompt-version", "2")
+    assert code == 0, out
+    assert "Items: 2 answers to mark" in out
+    assert "Agree with the sheet on 2 of 2" in out  # both wrong, as the sheet says
+    draw = folder / "rejudge" / "judge-v2-d1"
+    again = [
+        judging.Marked.model_validate_json(line)
+        for line in (draw / judging.MARKS_FILE).read_text(encoding="utf-8").splitlines()
+    ]
+    assert {m.qid for m in again} == on_sheet and {m.label for m in again} == {"wrong"}
+    assert json.loads((draw / "agreement.json").read_text("utf-8"))["marked_by"] == "second_model"
+    assert (folder / judging.MARKS_FILE).read_text(encoding="utf-8") == before
+
+    code, out = invoke(*base, "--draw", "d1", "--prompt-version", "2")  # resumed, no new batch
+    assert code == 0 and "resumes the batch this draw already submitted" in out
+
+
 def test_misses_reads_a_judged_run_and_writes_ids_only(set_file: Path, tmp_path: Path) -> None:
     code, out = invoke(
         "run", "--set", str(set_file), "--invented", "--max-usd", "0", "--run-id", "judged"

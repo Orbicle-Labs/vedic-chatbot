@@ -38,7 +38,9 @@ import asyncio
 import hashlib
 import json
 import math
+import re
 import sys
+from collections import Counter
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Annotated, Any, NoReturn
@@ -1802,6 +1804,108 @@ def agree(
     for pair, count in result.differences.items():
         typer.echo(f"  {pair}: {count}")
     for qid, pair in sorted(result.disagreements.items()):
+        typer.echo(f"  {qid}  {pair}")
+
+
+REJUDGE_DIR = "rejudge"
+_DRAW = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}$")
+
+
+@app.command()
+def rejudge(
+    run: Annotated[str, typer.Option(help="The judged run whose answers are marked again.")],
+    marked_sheet: Annotated[
+        Path,
+        typer.Option(
+            "--sheet",
+            help="A marked sheet of the run: only its answers are judged again, and the new "
+            "labels are compared with its marks.",
+        ),
+    ],
+    draw: Annotated[
+        str,
+        typer.Option(
+            help="This draw's name, such as d1. A new name is a fresh batch; the same name "
+            "resumes its batch and pays nothing twice."
+        ),
+    ],
+    prompt_version: Annotated[
+        int, typer.Option("--prompt-version", min=1, help="prompts/judge/v<N>.md.")
+    ] = judging.PROMPT.version,
+    max_usd: MaxUsd = None,
+    wait_min: Annotated[float, typer.Option(min=0.0, help="Minutes to wait for the batch.")] = 30.0,
+) -> None:
+    """Judge a sheet's answers again, as a measure of the judge (judge v2's line, 5 Dec): into
+    `rejudge/<judge>-<draw>/` beside the run, never into the run's own marks, never into
+    evals/history.csv. Prints the agreement with the sheet's marks and with the run's judge."""
+    if not _DRAW.match(draw):
+        refuse(f"--draw is lower-case letters, digits and hyphens, such as d1, not {draw!r}")
+    try:
+        prompt = judging.prompt_ref(prompt_version)
+    except Exception as error:  # the gateway's error names the missing file
+        refuse(str(error))
+    sheet = judging.read_sheet(marked_sheet)
+    try:
+        by = judging.marked_by(marked_sheet)
+    except ValueError as error:
+        refuse(str(error))
+    folder = runner.runs_dir() / run
+    if not (folder / judging.MARKS_FILE).is_file():
+        refuse(f"run {run} has no marks: judge it first")
+    every = {case.qid: case for case in _cases(run)}
+    absent = sorted(q for q in sheet if q not in every or not judging.needs_judge(every[q]))
+    if absent:
+        refuse(f"the sheet names answers the run's judge does not mark: {', '.join(absent[:10])}")
+    cases = [every[q] for q in sorted(sheet)]
+    sources = _sources(cases)
+    out = folder / REJUDGE_DIR / f"{prompt.name}-v{prompt.version}-{draw}"
+    batch, _ = judging.items(cases, sources, prompt)
+    resumed = (out / judging.JOB_FILE).exists()
+    mode = recording.current_mode()
+    cannot_spend = mode == "replay" or resumed or not batch
+    tokens, usd = (0, 0.0) if cannot_spend else judging.estimate(batch, prompt)
+    if resumed:
+        how = "resumes the batch this draw already submitted, no new spend"
+    else:
+        how = f"{prompt.label} on the batch API, worst case at half price, mode {mode}"
+    _estimate(len(batch), tokens, usd, how, unit="answers to mark")
+    if usd:
+        typer.echo(
+            f"The daily cap must have room for ${cents_up(judging.cap_hold(usd)):.2f}: the "
+            "gateway holds a batch's worst case with no discount until it is fetched (rule 4)."
+        )
+    approve(usd, max_usd, cannot_spend=cannot_spend)
+    out.mkdir(parents=True, exist_ok=True)  # only once the draw may start
+    try:
+        with ledger.tagged(f"rejudge-{run}-{prompt.name}-v{prompt.version}-{draw}"):
+            marks = asyncio.run(
+                judging.judge_cases(cases, sources, out, wait_s=wait_min * 60, prompt=prompt)
+            )
+    except judging.NotDone as error:
+        typer.echo(
+            f"The batch {error.job_id} has not ended. Run the same command again later: it "
+            "resumes that batch and pays nothing twice."
+        )
+        raise typer.Exit(3) from error
+    marked = judging.label_all(cases, marks)
+    judging.write_marks(marked, out)
+    labels = {m.qid: m.label for m in marked if m.label is not None}
+    names = judging.markers(marked_sheet)
+    result = judging.agreement(labels, sheet, marked_by=by, markers=names)
+    (out / "agreement.json").write_text(result.model_dump_json(indent=2) + "\n", encoding="utf-8")
+    own = {q: m.label for q, m in _run_marks(run).items() if q in sheet and m.label is not None}
+    with_run = judging.agreement(labels, own, marked_by="unnamed")
+    counts = Counter(labels.values())
+    typer.echo(f"Marked {len(marks)} of {len(cases)} answers again: {out}")
+    typer.echo("  " + ", ".join(f"{name} {counts[name]}" for name in judging.LABELS[:3]))
+    typer.echo(f"Agree with the sheet on {result.agree} of {result.n} (sheet -> {prompt.label}):")
+    for qid, pair in sorted(result.disagreements.items()):
+        typer.echo(f"  {qid}  {pair}")
+    typer.echo(
+        f"Agree with the run's own judge on {with_run.agree} of {with_run.n} "
+        f"(run's judge -> {prompt.label}):"
+    )
+    for qid, pair in sorted(with_run.disagreements.items()):
         typer.echo(f"  {qid}  {pair}")
 
 
