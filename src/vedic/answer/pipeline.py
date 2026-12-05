@@ -338,6 +338,9 @@ class AskRecord(BaseModel):
     deep_mantras: tuple[str, ...] = ()
     deep_parts: int | None = None
     deep_check: str | None = None
+    # The topic IDs the planner chose from the shortlist (#361): IDs of session A's list, never
+    # visitor text. Empty while `Services.topics` gives no shortlist.
+    deep_topics: tuple[str, ...] = ()
     # M2: each deep part shown -> ms from the request's start when it was first shown. Numbers
     # only, so retention keeps them; they show what part by part gains over the whole answer.
     part_ms: dict[int, int] = Field(default_factory=dict)
@@ -409,6 +412,7 @@ class _Run:
     deep_mantras: tuple[str, ...] = ()
     deep_parts: int | None = None
     deep_check: str | None = None
+    deep_topics: tuple[str, ...] = ()
     part_ms: dict[int, int] = field(default_factory=dict)  # M2: part -> ms when first shown
     calls: list[Reply] = field(default_factory=list)
     ended: list[CallEnded] = field(default_factory=list)  # paid calls that gave no answer
@@ -561,6 +565,7 @@ class _Run:
             deep_mantras=self.deep_mantras,
             deep_parts=self.deep_parts,
             deep_check=self.deep_check,
+            deep_topics=self.deep_topics,
             part_ms=dict(self.part_ms),
             **_list_fields(self.listing),
         )
@@ -1296,6 +1301,7 @@ async def _deep(
         run.end("plan", planned.ended)  # cut off or refused: the question is searched as one part
     subs = planned.plan.sub_questions
     run.deep_parts = len(subs)
+    run.deep_topics = tuple(planned.plan.topic_ids)
     yield run.stage("plan", "done", len(subs))
 
     yield run.stage("search", "start")

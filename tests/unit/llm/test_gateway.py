@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import Any
 
 import anthropic
@@ -347,7 +348,9 @@ async def test_record_mode_does_not_keep_a_reply_that_thought_out(
 async def test_the_daily_cap_stops_a_call_before_it_is_sent(
     gateway_env: GatewayEnv, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    today = ledger.now_utc().date().isoformat()
+    now = datetime(2026, 11, 30, 9, 0, tzinfo=UTC)  # one instant, even across 00:00 UTC
+    monkeypatch.setattr(ledger, "now_utc", lambda: now)
+    today = now.date().isoformat()
     spent = CallRecord(
         ts=f"{today}T00:00:00.000+00:00",
         day=today,

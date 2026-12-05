@@ -409,6 +409,48 @@ async def test_a_measuring_run_sets_c_s_writer_prompt_only_when_it_asks(
     assert seen == [("write_normal", 6), None]
 
 
+async def test_a_measuring_run_gives_the_planner_a_topic_list_only_when_it_asks(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # #361: Services.topics stays C's `no_topics` for the API and every other run; a run that
+    # names a list gets every topic of it, marked with the list for the run's manifest.
+    from vedic.answer import planner
+
+    @dataclasses.dataclass(frozen=True)
+    class Services:
+        topics: Any = planner.no_topics
+
+    seen: list[Any] = []
+
+    async def build(scope: str) -> Services:
+        return Services()
+
+    async def answer(question: str, *, services: Any, **_: Any) -> AsyncIterator[str]:
+        seen.append(services.topics)
+        yield "done"
+
+    def whole_list(version: str) -> Any:
+        if version != "v1":
+            raise FileNotFoundError(f"no topic list {version}.yaml")
+
+        def shortlist(understanding: Any) -> list[Any]:
+            return []
+
+        return shortlist
+
+    monkeypatch.setattr(wiring, "build_services", build)
+    monkeypatch.setattr(wiring, "answer_question", answer)
+    monkeypatch.setattr(planner, "whole_list", whole_list)
+    listed = await wiring.live_pipeline("mini", topics="v1")
+    usual = await wiring.live_pipeline("mini")
+    assert [e async for e in listed("q?", "r1", ())] == ["done"]
+    assert [e async for e in usual("q?", "r2", ())] == ["done"]
+    assert seen[0] is not planner.no_topics and seen[0].topic_list == "v1"
+    assert seen[1] is planner.no_topics
+    with pytest.raises(ValueError, match="topic list 'v9' cannot be read"):
+        await wiring.live_pipeline("mini", topics="v9")
+
+
 async def test_a_measuring_run_sets_c_s_request_check_only_when_it_asks(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

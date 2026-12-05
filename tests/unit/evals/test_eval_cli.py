@@ -609,6 +609,69 @@ def test_only_the_named_touched_answers_are_replayed_and_judged(
     assert body["counts"]["run"]["all"] == body["counts"]["with_first"]["all"]  # same marks
 
 
+def test_the_deep_replay_asks_each_check_once_and_keeps_the_marks_it_does_not_change(
+    set_file: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """C4.2, C's line c033bd4: the run's answers stand in for deep ones, and a fake check
+    supports every sentence, so nothing changes and every mark stays. The verdicts are kept,
+    so a second start asks no check, and they belong to one prompt version."""
+    from vedic.answer import services
+    from vedic.db import lib_read
+    from vedic.evals import deep_replay
+    from vedic.llm.prompts import load_prompt
+
+    judged_run(tmp_path, monkeypatch, set_file)
+    monkeypatch.setattr(lib_read, "passages_by_ids", lambda ids: {})
+    monkeypatch.setattr(services, "db_works", lambda ids: {})
+    monkeypatch.setattr(
+        deep_replay, "deep_answers", lambda answers, traces: [a for a in answers if a.sentences]
+    )
+    asked: list[tuple[str, int]] = []
+
+    async def supports_all(
+        answers: Sequence[Any], titles: Any, prompt: tuple[str, int]
+    ) -> list[deep_replay.Checked]:
+        asked.append(prompt)
+        return [
+            deep_replay.Checked(
+                qid=a.qid, verdicts={n: "supported" for n in range(1, len(a.sentences) + 1)}
+            )
+            for a in answers
+        ]
+
+    monkeypatch.setattr(deep_replay, "check_all", supports_all)
+    args = ("replay-deep", "--run", "r1", "--replay-id", "d2", "--max-usd", "0")
+    code, out = invoke(*args, "--prompt", "2")
+    assert code == 2 and "is not judged" in out
+    assert invoke("judge", "--run", "r1", "--max-usd", "0")[0] == 0
+    code, out = invoke(*args, "--prompt", "99")
+    assert code == 2 and "--prompt 99" in out
+    code, out = invoke(*args, "--prompt", "2", "--control")
+    assert code == 2 and "has none yet" in out
+
+    code, out = invoke(*args, "--prompt", "2")
+    assert code == 0, out
+    assert "Touched: 0 answers" in out and asked == [("check_deep", 2)]
+    folder = tmp_path / "replays" / "d2"
+    label = load_prompt(("check_deep", 2)).ref.label
+    body = json.loads((folder / "replay.json").read_text("utf-8"))
+    assert body["check"] == label and body["touched"] == {} and body["judged"] == 0
+    assert body["counts"]["run"] == body["counts"]["replayed"]
+    assert body["failed_calls"] == [] and body["verdicts"]["supported"] > 0
+    kept = json.loads((folder / "verdicts.json").read_text("utf-8"))
+    assert kept["prompt"] == label and "text" not in json.dumps(kept)  # numbers and words
+
+    code, out = invoke(*args, "--prompt", "2")  # again: the kept verdicts, no new check
+    assert code == 0, out
+    assert asked == [("check_deep", 2)]
+    code, out = invoke(*args, "--prompt", "1")  # another version cannot reuse them
+    assert code == 2 and "not this" in out
+    code, out = invoke(*args, "--prompt", "2", "--control")
+    assert code == 0, out
+    control = json.loads((folder / "control" / "control.json").read_text("utf-8"))
+    assert control["judged"] == 0 and control["flips"] == {}
+
+
 def test_an_invented_run_is_not_judged(set_file: Path) -> None:
     code, _ = invoke(
         "run", "--set", str(set_file), "--invented", "--max-usd", "0", "--run-id", "inv"

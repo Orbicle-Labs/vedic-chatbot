@@ -709,6 +709,26 @@ def test_a_run_may_measure_the_balanced_named_mantra_pool_and_never_enters_the_h
     code, out = invoke(*run_args(set_file, "--request-check", "--invented"))
     assert code == 2 and "has no request check" in out
 
+    # And for #361's topic list: handed on only when asked, kept in run.json, counted as deep
+    # questions in the estimate, never in history, and only a list that has its file.
+    code, out = invoke(
+        "run", "--set", str(set_file), "--run-id", "tp", "--topics", "v1", "--max-usd", "0"
+    )
+    assert code == 0, out
+    assert asked[-1]["topics"] == "v1"
+    assert runner.load_info("tp", tmp_path / "runs").topics == "v1"
+    assert runner.load_info("rc", tmp_path / "runs").topics is None
+    assert "topics" not in asked[-2]  # a run without it hands nothing on
+    code, out = invoke(
+        "run", "--set", str(set_file), "--run-id", "tp2", "--topics", "v1", "--history",
+        "--max-usd", "0",
+    )  # fmt: skip
+    assert code == 2 and "never in history.csv" in out
+    code, out = invoke(*run_args(set_file, "--topics", "v1", "--invented"))
+    assert code == 2 and "has no deep planner" in out
+    code, out = invoke(*run_args(set_file, "--topics", "v999"))
+    assert code == 2 and "no config/taxonomy/v999.yaml" in out
+
 
 # ---------------------------------------------------------------- reading two runs
 

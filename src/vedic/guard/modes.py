@@ -137,10 +137,11 @@ def _spent_today() -> float:
     """Everything the gateway's cap counts for today: the spend in the call log, the holds for
     calls in flight or of unknown charge, and the batches not yet fetched. Before 2 Dec only
     the call log counted here, so with a large batch held the mode stayed normal while the
-    gateway refused every paid call, and a visitor got an error instead of the limited reply."""
-    from vedic.llm import holds  # the gateway's count under the daily cap
+    gateway refused every paid call, and a visitor got an error instead of the limited reply.
+    The day is the gateway's own clock, so the mode and the cap turn the day together."""
+    from vedic.llm import holds, ledger  # the gateway's count under the daily cap, its clock
 
-    return holds.committed_on(datetime.now(UTC).date().isoformat())
+    return holds.committed_on(ledger.now_utc().date().isoformat())
 
 
 def _daily_cap() -> float:

@@ -51,6 +51,20 @@ def no_topics(understanding: Understanding) -> Sequence[Topic]:
     return ()
 
 
+def whole_list(version: str) -> TopicShortlist:
+    """Every topic of session A's list `version` (config/taxonomy), by its English label, for
+    every question alike (#361). Read once. Not wired: `Services.topics` stays `no_topics` until
+    a run measures it, by C's line of 5 Dec."""
+    from vedic.knowledge.cards_run import load_topics  # A's reader of the list
+
+    listed = tuple(Topic(topic_id=i, name=en) for i, en, _hi in load_topics(version))
+
+    def shortlist(understanding: Understanding) -> Sequence[Topic]:
+        return listed
+
+    return shortlist
+
+
 # The output models carry comments, not docstrings: Pydantic would send a docstring to the
 # model as the schema's description. prompts/plan_deep/schema.json holds the same shape.
 

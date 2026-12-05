@@ -16,7 +16,7 @@ from vedic.answer.collect import DeepSettings
 from vedic.answer.deep import PartSentence, Written
 from vedic.answer.deep_check import CheckOut, VerdictOut
 from vedic.answer.pipeline import Event, GapRule, Services, _headings, answer_question
-from vedic.answer.planner import PlanOut, SubQuestionOut
+from vedic.answer.planner import PlanOut, SubQuestionOut, Topic
 from vedic.answer.references import WorkNames, document_titles
 from vedic.answer.understand import UnderstandOut
 from vedic.answer.writer import documents_for
@@ -127,6 +127,8 @@ def record_calls(
     sentences: list[Sentence],
     writer_prompt: tuple[str, int] = deep_writer.PROMPT,
     route: str = "theme",
+    shortlist: Sequence[Topic] = (),
+    chosen: Sequence[str] = (),
 ) -> None:
     env = temp_gateway(tmp_path, monkeypatch.setenv)
     register_reply(
@@ -141,9 +143,10 @@ def record_calls(
         env.recordings,
         role=planner.ROLE,
         prompt=planner.PROMPT,
-        user=planner.user_message(QUESTION, []),
+        user=planner.user_message(QUESTION, list(shortlist)),
         text=PlanOut(
-            sub_questions=[SubQuestionOut(english=s, devanagari="") for s in SUBS], topics=[]
+            sub_questions=[SubQuestionOut(english=s, devanagari="") for s in SUBS],
+            topics=list(chosen),
         ).model_dump_json(),
         schema=PlanOut,
     )
@@ -221,9 +224,39 @@ async def test_a_theme_question_is_answered_part_by_part_after_its_check(
     assert record.route is Route.THEME
     assert record.deep_parts == 2 and record.deep_check == "opus"
     assert record.deep_mantras == ("rig/1/1/1", "rig/1/1/2")
+    assert record.deep_topics == ()  # no shortlist, no topic
     assert record.dropped == {"support": 1}
     assert (record.sentences_written, record.sentences_shown) == (3, 2)
     assert len(record.call_ids) == 4  # understand, plan, write, check
+
+
+async def test_the_record_keeps_the_topic_ids_the_planner_chose_from_the_shortlist(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#361: only IDs the shortlist offered, each once; the answer is the same as without."""
+    shortlist = [
+        Topic(topic_id="t.lamp", name="Invented lamps"),
+        Topic(topic_id="t.care", name="Invented care"),
+    ]
+    verdicts = [
+        VerdictOut(n=1, verdict="supported"),
+        VerdictOut(n=2, verdict="supported"),
+        VerdictOut(n=3, verdict="not_supported"),
+    ]
+    record_calls(
+        tmp_path,
+        monkeypatch,
+        SEGMENTS,
+        verdicts,
+        WRITTEN,
+        shortlist=shortlist,
+        chosen=["t.care", "t.made.up", "t.care"],
+    )
+    events = await run(dataclasses.replace(services(), topics=lambda u: shortlist))
+    record = events[-1].record
+    assert record is not None and record.deep_topics == ("t.care",)
+    assert record.deep_mantras == ("rig/1/1/1", "rig/1/1/2")  # no finder here: nothing added
+    assert events[-1].decision is Decision.ANSWERED
 
 
 async def test_when_nothing_survives_the_check_the_mantras_read_are_offered_as_related(

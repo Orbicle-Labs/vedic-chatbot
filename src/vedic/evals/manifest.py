@@ -431,6 +431,9 @@ def wired_settings(services: Any) -> dict[str, Any]:
 
         name, version = checking.PROMPT
         out["request_check"] = f"{name}/v{version} x{getattr(checking, 'CALLS', 1)}"
+    topic_list = getattr(getattr(services, "topics", None), "topic_list", None)
+    if topic_list is not None:  # #361's shortlist, when a run sets it: every topic, every question
+        out["topics"] = f"whole_list {topic_list}"
     return out
 
 
