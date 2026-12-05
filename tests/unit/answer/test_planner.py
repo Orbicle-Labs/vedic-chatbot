@@ -17,9 +17,11 @@ from vedic.answer.planner import (
     PlanOut,
     SubQuestionOut,
     Topic,
+    no_topics,
     plan,
     to_plan,
     user_message,
+    whole_list,
 )
 from vedic.contracts.models import QuestionForms, Route, Understanding
 from vedic.llm.errors import CallEnded, Refused, SpendCapReached, Truncated
@@ -104,6 +106,34 @@ def test_the_message_lists_the_topics_and_no_text_can_close_a_tag() -> None:
     assert message.count("</question>") == 1 and message.count("<topics>") == 1
     assert '<topic id="t.virtue">Virtues</topic>' in message
     assert user_message(QUESTION, []).startswith("<topics>\n\n</topics>")
+
+
+def test_the_whole_list_offers_every_topic_by_its_english_label_to_every_question(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """#361: the shortlist measured first is the whole of a list version, read once."""
+    from vedic.knowledge import cards_run
+
+    read: list[str] = []
+
+    def load(version: str) -> list[tuple[str, str, str]]:
+        read.append(version)
+        return [("t.virtue", "Virtues", "invented-hi-1"), ("t.light", "Light", "invented-hi-2")]
+
+    monkeypatch.setattr(cards_run, "load_topics", load)
+    shortlist = whole_list("v9")
+    other = THEME.model_copy(update={"standalone_question": "Another invented question?"})
+    assert list(shortlist(THEME)) == TOPICS == list(shortlist(other))
+    assert read == ["v9"]
+
+
+def test_list_v1_gives_one_topic_per_id_and_is_not_the_default() -> None:
+    from vedic.answer.pipeline import Services
+
+    topics = whole_list("v1")(THEME)
+    assert len(topics) > 300 and len({t.topic_id for t in topics}) == len(topics)
+    assert all(t.name.strip() for t in topics)
+    assert Services.__dataclass_fields__["topics"].default is no_topics
 
 
 async def test_one_call_gives_the_plan_and_its_reply_for_the_audit_row(

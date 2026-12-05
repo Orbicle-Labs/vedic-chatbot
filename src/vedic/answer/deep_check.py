@@ -29,6 +29,11 @@ log = structlog.get_logger("vedic.answer")
 
 ROLE = "check_deep"
 PROMPT = ("check_deep", 1)
+# v1 plus one paragraph: a sentence on how its passage stands to other passages (the same or
+# another mantra, one work for both, whom a mantra addresses) is supported only when its own
+# cited text says it, since a title names the work, never the mantra (C4.2, the deep path's
+# wrongs of 5 Dec). Not live: a replay of the judged runs measures it first, by C's line.
+PROMPT_PASSAGES = ("check_deep", 2)
 FALLBACK_TIME_S = 8.0  # each Haiku check, when Opus failed
 
 
@@ -96,13 +101,19 @@ async def _by_haiku(sentences: Sequence[Sentence], titles: Mapping[str, str]) ->
     )
 
 
-async def check_deep(sentences: Sequence[Sentence], titles: Mapping[str, str]) -> Checked:
-    """Opus's verdict on every sentence, in one call; Haiku's per sentence if that fails."""
+async def check_deep(
+    sentences: Sequence[Sentence],
+    titles: Mapping[str, str],
+    *,
+    prompt: tuple[str, int] = PROMPT,
+) -> Checked:
+    """Opus's verdict on every sentence, in one call; Haiku's per sentence if that fails. The
+    deep path asks `PROMPT`; a replay of a judged run may name another version."""
     if not sentences:
         return Checked(sentences=(), by="none")
     try:
         structured = await complete_structured(
-            ROLE, PROMPT, user_message(sentences, titles), CheckOut
+            ROLE, prompt, user_message(sentences, titles), CheckOut
         )
     except CallEnded as ended:  # cut off or refused: paid for, so counted
         log.warning("check_deep_fallback", error=type(ended).__name__)
