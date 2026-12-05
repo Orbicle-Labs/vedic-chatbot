@@ -77,7 +77,7 @@ Added at PHASE-START 2 from the lead's decisions D-55 and D-56, and done first:
 
 - [ ] **D4.1 Results report** for the society.
 - [x] **D4.2 Committee guide:** how to ask, how to approve an answer, how to report one. Session X drafts it as task X7.1. Done 4 Dec: `docs/COMMITTEE_GUIDE.md` with the lead's defaults (910dcc8, 34bd3ef); the Hindi version by X, outside Git (#169).
-- [ ] **D4.3 Handover notes** in `docs/RUNBOOK.md`.
+- [x] **D4.3 Handover notes** in `docs/RUNBOOK.md`.
 
 ## Paid runs
 
@@ -1221,6 +1221,7 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - Section 9 now has the run's `--selector-doubt`, `--select-prompt`, `--request-check`, `--topics` and `--left-out`, `replay-deep`, and the real costs of 5 Dec. Those are the whole 360 at $17.10 on writer v6, its judge at $2.80 to $2.99, and the topics arm at $15.07.
   - X's three new rows, checked against D's code: the limited and paused rows are right. The limited row lacks one cause, an unreadable mode file. The busy reply cannot come from the API today, which wires no deadline. X fixed both rows (3cb3232), and C fixed replies.py's stale comment (509a77b).
   - A and B have #373 for sections 15 and 14, B's with its freeze. D4.3 is ticked when #373 is answered.
+  - **D4.3 ticked** at 12:02 IST after Brain's sync of `main` 297e8b4 (81be535). That sync brought B's section 14 (61af0e1) and A's section 15 (6c27490), so #373 is answered in full.
   - Landing 71's cross-check (#374, 7432472389, last commit read 96841b1): C's and X's seven commits agree with the code, with no blocker. One nit, taken by C: section 12's cost line names "the full runs of 5 December", but one is of 4 Dec. Merged as 0a3f53d at 10:46 IST.
 - 5 Dec, **D2.4 done, #168 closed** at 07:27 IST. The mini questions load ran through the filter from 02:23 to about 07:25 IST, at $0, with exit 0.
   - It left out 1 of 74,102 sets whole: `0cabded0d58c27ff5d9f`, found by comparing the collection's IDs with the file. Its text is not read.
