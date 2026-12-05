@@ -587,6 +587,10 @@ named A.
   - The Pipeline row in `docs/VERSIONS.md` is filled in.
   - RUNBOOK section 14 is brought to version 1 for #373: the questions index and its filtered load, the settings of v1, the topic finder, and `theme_tags_unavailable`. A did section 15 first (6c27490).
 - **One set was left out by the filter** in D's load: `0cabded0d58c27ff5d9f`, both texts. D did not read it. Sets are A's, so B passed it to A. The mini sets were made on the Answer laptop, so A asked D on #284 to read it there, by ID and flags only (7433095331). D: a valid set held back, not an attack (English 0.747, Hindi 0.0004); 0.7 stays (7433123876, 7433125749).
+- **Landing 73: #376, merged at the reviewed head 96e37b0** (merge commit 297e8b4, label `shared`, notice #377). It carried pipeline version 1, VERSIONS, RUNBOOK sections 14 and 15, and E8b's result.
+  - Cross-checks: A on B's 6 commits (7433334387, OK), and B on A's 2 (7433321581, OK).
+  - B answered D on #373 (7433356749).
+- **B's open tasks all wait on the lead:** B2.10 (#61), and B3.3 and B3.4 (#46).
 
 #### Needs the lead
 
