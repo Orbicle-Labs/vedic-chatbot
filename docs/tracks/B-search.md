@@ -605,6 +605,13 @@ named A.
   - 13 of the 39 never searched (list 9, out of scope 4), which is routing. Another 13 were fully right from another record, and 2 have the gold mantra at rank 1.
   - Search proper is 7 (q1050, q1055, q2014, q2015, q3003, q3013 and q3062). B's free arms find none of them as typed. All 7 are reworded or broad, so they are dense misses, and 7 is too few to tune on. **No search change** (7436077791).
   - B asked D for the stage counts of the 71 misses whose record is in the pool, to aim the selector's next try at picking or at doubting.
+- **D's stage counts for those 71** (#382, 7436108849):
+  - selector 23 (picking) and selector doubt 6, then support check 22 and writer 14.
+  - 21 of the run's 28 wrong declines are at the selector, and 16 of those carry `selector_doubted`.
+- **#384 (to-c, to-d): a decline rule by evidence.** With `selector_doubt=write`, a doubted question that quotes a mantra the exact arm did not find would be declined by code. Every other doubt would be written, capped at partial.
+  - (v1, write) failed only on side B, whose rows quote mantras not in mini.
+  - D checks the rule free on the `c363-*` traces: the route and the `exact_mantra` count for side B's shown rows and side A's 24 doubted ones.
+  - The decision is C's. B changes nothing for it unless C asks for the signal as a contract field.
 
 #### Needs the lead
 
