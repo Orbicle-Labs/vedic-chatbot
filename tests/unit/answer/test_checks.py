@@ -267,6 +267,13 @@ BOOK = {"p1": PASSAGE, "p2": OTHER_WORK, "p3": OTHER_MANTRA}
         ("Wah deepak jalata hai.", OTHER_WORK, True),
         ("Kalpit bhashya mein woh deepak jalate hain.", OTHER_WORK, False),  # names its work
         ("Wohi kalpit deepak jalta hai.", OTHER_WORK, False),  # "Wohi" is not "woh"
+        # C4.2, 5 Dec (q3039 of the run on pipeline version 1): Roman "uske", as "उसके" is.
+        ("Uske anusar kalpit deepak jalta hai.", OTHER_WORK, True),
+        ("Uske anusar kalpit deepak jalta hai.", OTHER_MANTRA, False),  # the same work
+        ("Uske anusar kalpit deepak jalta hai.", PASSAGE, False),
+        ("Uska kalpit arth deepak hai.", OTHER_WORK, True),
+        ("Uski kalpit vyakhya mein deepak jalta hai.", OTHER_WORK, True),
+        ("Uskeliye kalpit deepak jalta hai.", OTHER_WORK, False),  # a longer invented word
     ],
 )
 def test_a_sentence_pointing_back_to_another_source_is_caught(

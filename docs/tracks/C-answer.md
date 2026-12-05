@@ -73,7 +73,7 @@ Added by `PHASE-START 3` from the tab `Brain`, after the lead's decision on the 
 Added by the tab `Brain` after PHASE-DONE 3, inside session C's own files, until the lead decides on more.
 
 - [x] **C4.1 Time to the first sentence on the normal path.** The target is 6 seconds; the live runs gave 8.8 s on the full library and 6.9 s on mini. Measure each stage on about ten single questions, write the numbers in one file in `docs/experiments`, and make the changes the numbers support, each with before and after. Every shown sentence still passes its checks.
-- [ ] PARKED (the lead's yes in tab D, with Brain) **C4.2 Fixes from D's judged runs.** The misses that D labels as faults of the answer path, in ranked order, each fix with a test. *(The deep-check replay of c033bd4 is read (5 Dec 14:50): point 3 fails, so check_deep v1 stays. Next: a second draw of check_deep v1, by its line of 5 Dec 15:19, on the deep answers of the run on pipeline version 1. Its four parts print $21.39 together, above $20, so it waits for the lead's yes.)*
+- [ ] PARKED #383 **C4.2 Fixes from D's judged runs.** The misses that D labels as faults of the answer path, in ranked order, each fix with a test. *(The deep-check replay of c033bd4 is read (5 Dec 14:50): point 3 fails, so check_deep v1 stays. Next: a second draw of check_deep v1, by its line of 5 Dec 15:19, on the deep answers of the run on pipeline version 1. Its four parts print $21.39 together, above $20, so it waits for the lead's yes.)*
 - [x] **C4.3 The deep path's done line** (theme questions inside 40 seconds) on the theme questions D can run before the scholars' set arrives: a small run, asked of D.
 
 ## Paid runs
@@ -2402,3 +2402,16 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - Together $21.39, above $20.
     - A control prints the judge's worst case for every deep answer, though it judges only the changed ones. The estimate stays as printed (rule 19), and the measure is not cut into parts.
     - Brain has the sentence for the lead's yes in tab D. If the lead says yes, D runs the four in this order, with F's ID `c42-deep-f-v1-20261205`.
+    - The issue for the lead is #383.
+- 5 Dec 15:25 IST, **C4.2, the writer's 14 wrong answers of the run on pipeline version 1, read free** (judge reasons read locally; IDs here). All 14 are unfaithful and passed the support check; 5 are deep, 9 normal.
+  - **The 9 normal:** 5 misreadings of a passage (q1083, q2006, q2023, q2083, q4039); 1 claim the passage does not make, that a commentary addresses a king (q1079); 3 a view given to the wrong commentator (q2073, q3039, q4089).
+  - **The 3 have one shape, which the attribution check cannot see.** A sentence switches to another work's passage without naming it: q2073 sentence 2, q3039 sentence 5, q4089 sentence 8. Later pointing words ("His note", "Wahi bhashya", "He") then match the sentence just before, so they pass. A reader gives the view to the source named last.
+  - **A code rule on the unnamed switch is too blunt** (scratch `c42f/unnamed_switch.py`, `c42f/switch_named.py`; three judged full runs).
+    - Any switch with no source word touches 323 fully right answers against 70 wrong.
+    - Counting a cited work's author name as naming it can only be done for Roman script, since `search_key` does not transliterate. It still touches 32 fully right against 33 wrong; on the two runs after 4 Dec's fixes, 17 against 6.
+    - No code drop follows.
+  - **One gap closed, by symmetry:** Roman "uske", "uska" and "uski" join both pointer lists in `checks.py`, as "उसके", "उसका", "उसकी" and Roman "unke" already were.
+    - Over the shown sentences of the three runs, they touch 1 wrong answer (q3039, sentences 5 and 6) and no right one.
+    - With them, the live check touches nothing else in the two runs after 4 Dec. No deep answer is touched, so the parked measure (#383) is not changed by it.
+    - Tests: six cases in `test_checks.py`, the three positive ones failing without the change.
+  - **The support check's 22** (all partly right, all faithful, 13 deep): in 9 the judge marked the answer unclear, and 7 of those it marked as answering fully. Dropped sentences may leave an answer that is hard to follow. This is read further after #383, since a second draw drops more.
