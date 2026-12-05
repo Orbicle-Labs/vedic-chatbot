@@ -1234,11 +1234,13 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
     - The deep answer meets 40 s at the 95th: 39.4 s (41.2 s). Its median rose 24.4 to 26.9 s, in the writer's own call (11.5 to 13.6 s), not in search (+0.1 s), with the same reading size.
     - 117 of 360 labels differ from 3b's, for a net of 10 more fully right: a few points between two single runs is within that churn.
     - Free results report `results/20261205-090158.md`; the D4.1 frame's new section 3c holds it. D4.1 stays open for the freeze.
+    - `vedic eval misses` for C4.2's ranked order (C's ask, free): 97 not fully right (107 last night). The largest stages are the selector at 23, with the mantra in the top 10 in all 23, the support check at 22, the unfaithful writer at 14 and search at 13. Code checks fell from 10 to 3 and the deep path from 8 to 5.
   - **The gate's sheet of 40** for the second model (Brain's NEED, free): `sheet_40.csv` beside the run, the command's fixed draw by a hash of the question ID, answers that show sentences only (26 answered, 14 partial, no declines). `vedic eval agree` is mine when the marks come back, reported as the second model's agreement.
   - **The replay #370**, four parts in C's order, 14:31 to 14:48 IST, each printed at `--max-usd 0` first and run at its estimate. Folders `replays/c42-deep-r{1,2}-{baseline,full}-20261205`. No failed call and no emptied answer in any part.
     - R1 (check_deep v1, the control): baseline 20 touched, full 22 touched; $1.85 and $1.95.
     - R2 (check_deep v2): baseline 61 touched, full 59 touched; $2.42 and $2.56.
-    - $8.78 real in all (checks $6.81, judges $1.97), against $32.88 printed. C has the four IDs and reads the verdict on #370, which is closed with the real cost (7435560030).
+    - $8.78 real in all (checks $6.81, judges $1.97), against $32.88 printed. #370 is closed with the real cost (7435560030).
+    - C's verdict (7435586537, 24696e7): point 3 fails, so check_deep v1 stays. Over 159 answers, wrong falls from 15 to 9, but shown sentences fall to 84.6% against a bar of 97%. No `--control` is needed.
   - **The lead's yes in all: $29.10 real of the $74** (run $17.47, judge $2.85, replay $8.78).
   - Landing 71's cross-check (#374, 7432472389, last commit read 96841b1): C's and X's seven commits agree with the code, with no blocker. One nit, taken by C: section 12's cost line names "the full runs of 5 December", but one is of 4 Dec. Merged as 0a3f53d at 10:46 IST.
 - 5 Dec, **D2.4 done, #168 closed** at 07:27 IST. The mini questions load ran through the filter from 02:23 to about 07:25 IST, at $0, with exit 0.
