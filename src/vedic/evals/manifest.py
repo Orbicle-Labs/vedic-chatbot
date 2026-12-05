@@ -440,6 +440,8 @@ def wired_settings(services: Any) -> dict[str, Any]:
 
         if finder is not no_quotes:
             out["find_quoted"] = True
+    if getattr(services, "unquote_unfound", False) is True:  # D-77, on in build_services (64a5893)
+        out["unquote_unfound"] = True
     return out
 
 
