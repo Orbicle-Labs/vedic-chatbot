@@ -593,7 +593,8 @@ C and D, beside the lead's tab named Brain.
   - the page against the real API on 8010, started only after `/readyz` says ready, and each question is paid;
   - the Caddyfile in SERVER_SETUP 11, and the page's own address with `frame-ancestors 'none'`;
   - the Hindi committee guide outside Git, and `vedic ops admin-tokens`;
-  - five rows under "When the page goes wrong", each checked against the code: boxes for Vedic signs, the filter's reply, the cap's limited reply (it lifts when the UTC day turns), the paused mode (the API's 503 before any question goes on), and the busy reply (the deadline cut the answer before any checked sentence).
+  - five rows under "When the page goes wrong", each checked against the code: boxes for Vedic signs, the filter's reply, the cap's limited reply (it lifts when the UTC day turns), the paused mode (the API's 503 before any question goes on), and the busy reply.
+  - D checked the last three rows against its code, and X fixed two in 3cb3232. The limited reply has a third cause: the mode cannot be read, so the API takes the safe side. An exact approved match still gets its answer. The busy reply is not given by the API today, because no deadline is wired, so seeing it is a fault for C and D.
 
 #### Decided without the lead
 
