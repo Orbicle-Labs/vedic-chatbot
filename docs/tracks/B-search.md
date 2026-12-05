@@ -626,6 +626,14 @@ named A.
     - sanskrit100: 2 to 0 (s027, s063);
     - smoke 30, exact-v0 `pasted.jsonl` 800 and `exact_v0_references.jsonl` 1,565: none taken, as before.
   - A missed list is answered by search, so the risk is a real list asked in a form the cue no longer reads. Every form in `lists.jsonl` still reads.
+- **Landing 74** (#385, merge 0917dbf, from the reviewed head 86b4808, notice #386). #384 is closed. The Answer laptop's lead tab passed the list cue on to C and D (7436514619). Its quoted-mantra route guard (D-76) comes with its landing 74.
+- **The list cue's follow-up**, from A's cross-check of #385 (7436507784) (4b0dc77):
+  - A Veda's name is taken out before the cue is read ("which Rig Veda mantras").
+  - An "of the", "of these" or "of those" right before the mantra word is not counted ("which of the mantras"). "The" alone still counts, so "what is the mantra ..." stays out.
+  - "किस" and "kis" are quantifiers. "किन" and "किस" count only before the mantra word, where Hindi puts them ("शब्द ... किस मंत्र में आता है"). After it, they ask about something in one mantra.
+  - Free check: exact-v0 lists 300 of 300 kept; regression360, sanskrit100, smoke, pasted and references: none taken. A's 7 forms read as lists.
+  - A's cross-check of #388 (7436656777) found that the "of the" skip also fired before a singular mantra word ("which part of the hymn ..."). Now it fires only before a plural, and A's 3 one-hymn questions are unit tests. The free check is unchanged.
+  - Left to C, as A noted: "what do Rigveda mantras say about ..." reads as a list, as "what do mantras say ..." already did on `main`.
 
 #### Needs the lead
 
