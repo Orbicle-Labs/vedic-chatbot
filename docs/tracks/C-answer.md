@@ -2420,3 +2420,43 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - q1087: a fragment quoted without its frame.
   - **So the support check is not what costs these 7:** the judge found every sentence faithful and the question answered. The cost is clarity, and mostly repetition on the deep path.
   - **A possible next C4.2 candidate, not started:** a code drop of a deep sentence that restates an earlier shown one (same or twin passage, close wording). It would need a free replay over the three runs first, then its own line and a small paid judge replay of the changed answers. It comes after #383's reading, since both act on deep answers.
+- 5 Dec 15:33 IST, **#382: the 13 questions of the version 1 run that never searched, read free** (Brain's ask; D's table 7436055712; questions, traces and code read locally, IDs here). **The route is wrong in all 13. Each asks about content that the library answers, and each has a gold record on its point.** The set's wording plays a part ("this hymn", "the mantra's word"), but none of the 13 asks for a list.
+  - **The 9 lists come from code, not from the understand model.** `understand` takes the list route whenever session B's `parse_list_request` finds a list cue and a kind cue, and session A's lookup finds the name.
+    - The list cue is loose. A mantra word with "which/what/all/किन" anywhere in the question counts, and so does a mantra word followed by "of/to/के".
+    - So "In this hymn addressed to Agni, what does the speaker ask ..." becomes a deity list. So does "मंत्र के शब्द '...' के अनुसार ... किस भाव से ...", which becomes a word list.
+    - The same 9 go to a list in all three judged runs. They are the whole of regression360's list route, and none of them asks for a list.
+    - The judge does not mark them ("by code, for a person"), so they never show as wrong.
+  - **The 4 out-of-scope declines come from the understand model (v2).** Each asks about the library's own subjects, and two quote a mantra: q4012 and q4068.
+    - The same model routes q2005, q3065 and q4012 out of scope in all three runs. q4068 went `specific` once.
+    - Earlier understand prompts (v3 to v12 on #222) moved routes unpredictably. So no prompt change is proposed for q2005 and q3065.
+  - **6 of the 13 quote a mantra in quotation marks:** q4043, q4066, q4067, q4075 (lists) and q4012, q4068 (out of scope). B's `MantraTextIndex.match_text` finds the gold mantra at the `quote` tier for all six, and finds no other mantra.
+  - **A guard by evidence, checked free on every question set before any line** (scratch `c42f/guard_quoted.py`): a question whose quoted segment gives the words of exactly one library mantra is never routed `list` or `out_of_scope`.
+    - **On the list route:** it releases exactly q4043, q4066, q4067 and q4075, each in regression360, its c2 copy and the held-out 280. It releases none of the 168 lists of exact-v0 `lists.jsonl`, the 162 of its earlier copy, the red team's 3 or sanskrit100's 2.
+    - **Why quotation marks:** without them, exact-v0's l0127 ("which mantras are in the अनुष्टुप् metre") would be released, since the metre's name and "छन्द" happen to match a mantra's words. Inside quotation marks, nothing of a true list is.
+    - **On the recorded out-of-scope routes:** it releases q4012 in all three runs and q4068 in the two runs that routed it out of scope, each to its gold mantra. It releases nothing else.
+  - **The 7 others, which have no quote:**
+    - 5 lists (q1023, q2001, q2022, q2024, q2050) are B's parser's to fix: a list cue only where the question asks for mantras, as in "which mantras" or "कौन से मंत्र", and not a mantra word near "of", "के" or "what" in a content question. B can check it free on exact-v0's lists, which must stay, and regression360's 9, which should leave.
+    - 2 out-of-scope (q2005, q3065) are the model's: no fix proposed.
+- 5 Dec 15:33 IST, **#382, the quoted-mantra route guard: the line, written before any run.**
+  - **What is built (C's files, default off, behaviour-neutral):**
+    - `understand` takes a `find_quoted` finder: the question to the one mantra its quoted words give, or None. Built in `services` from B's exact index of the scope.
+    - With it, a question that would take the list route goes to the model instead.
+    - A model route of `out_of_scope` becomes `mantra_quote`, so the exact arm finds the quote.
+    - `Services.find_quoted` is None until the line passes and the lead says so, since it is a change of default.
+  - **The run** (D, a run setting that sets it; about $0.60 in all, through the budget gate): the 6 questions, 3 draws each, on mini, judge/v1.
+  - **The line:**
+    1. The 6 never take `list` or `out_of_scope`, in all 18 answers.
+    2. At least 4 of the 6 are fully or partly right in at least 2 of their 3 draws.
+    3. At most 1 of the 18 answers is wrong.
+    4. Wrong references and inexact quotes stay 0.
+  - **Controls:** today the 4 lists are a list of mantras in every run, unmarked. The 2 out-of-scope questions were declined wrongly in all 5 of their out-of-scope routes, and q4068 was fully right the one time it went `specific`.
+  - **What follows:**
+    - All four points pass: the guard goes to the lead to be wired, with its reach (the 6, and nothing else in every question set checked).
+    - Point 1 fails: the guard is wrong in code; it is fixed, and the line is read again.
+    - Point 2, 3 or 4 fails: it is not wired.
+- 5 Dec 15:33 IST, **#384, B's decline rule for a doubt "by evidence": C's decision is no line and no run, so `decline` stays** (D's free look, 7436175193; C's check, scratch `cdoubt/quote_evidence.py`).
+  - **The exact count adds nothing.** `exact_mantra` is 0 on every side-B cell that showed a sentence, but also on 23 of A_d's 24 good doubts. Those quote nothing; 11 are fully and 7 partly right. "Doubted and exact 0" would decline 18 good answers.
+  - **"Quotes a mantra" cannot be read by code here.** None of side B's 43 questions puts its mantra in quotation marks; each pastes it bare. Code cannot tell pasted Sanskrit from Hindi prose (`exact.py`'s note on its word tier). So the only reader is the model's route (mantra_quote or compare), and the rule is a rule by route, as on #363.
+  - **The risk B names is real:** a real quote the exact arm misses. In `full360-v1-20261205-mini`, 8 sa_quote questions with exact 0 searched and were answered right (7 fully, 1 partly). A doubts-only rule touches none of them today, since none was doubted, but any rule keyed on exact 0 would.
+  - **Side B's 8 confident rows that showed a sentence** are the selector's own confidence, which no doubt rule reaches. They stay B's, on #363.
+  - **The difference from #382's guard:** that guard acts only on a quoted segment that gives one library mantra's words. That is positive evidence, read by code from the question. B's rule needs the absence of a match, which says nothing when the question quotes nothing.
