@@ -653,9 +653,10 @@ def run(
         bool,
         typer.Option(
             "--find-quoted",
-            help="Session C's route guard for this run (#382): a question quoting one library "
-            "mantra in quotation marks finds no list and is not sent out of scope. Off, as the "
-            "API has it.",
+            help="Session C's route guard (#382): a question quoting one library mantra in "
+            "quotation marks finds no list and is not sent out of scope. On in the service "
+            "since D-76 (879559a), so today the flag only names it again; the runs of 5 Dec "
+            "(c382-fq-*) were made with it while it was off.",
         ),
     ] = False,
 ) -> None:
@@ -663,8 +664,6 @@ def run(
     limits = _role_limits(role_limit or [])
     if find_quoted and invented:
         refuse("the invented pipeline has no exact index to find a quoted mantra in")
-    if find_quoted and history:
-        refuse("a run with --find-quoted is a measure of a setting: never in history.csv")
     if topics and invented:
         refuse("the invented pipeline has no deep planner")
     if topics and history:

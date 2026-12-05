@@ -215,7 +215,7 @@ async def live_pipeline(
             raise ValueError(f"topic list {topics!r} cannot be read: {error}") from error
         setattr(shortlist, "topic_list", topics)  # noqa: B010 - for the run's manifest
         services = dataclasses.replace(services, topics=shortlist)
-    if find_quoted:  # a measured run of #382's route guard; the API keeps C's no_quotes
+    if find_quoted:  # #382's route guard, named by a run; on in build_services since D-76
         from vedic.answer.services import db_quote_finder
 
         services = dataclasses.replace(services, find_quoted=db_quote_finder(scope))

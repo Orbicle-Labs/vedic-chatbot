@@ -269,8 +269,10 @@ class RunInfo(BaseModel):
     # Session A's topic list given whole to the deep planner (#361), such as "v1". None: no
     # topics, as the API has it.
     topics: str | None = None
-    # Session C's route guard (#382): a question quoting one library mantra in quotation marks
-    # finds no list and is not sent out of scope. False: off (`no_quotes`), as the API has it.
+    # Whether the run named session C's route guard (#382) with --find-quoted: a question
+    # quoting one library mantra in quotation marks finds no list and is not sent out of scope.
+    # The guard is on in the service since D-76 (879559a), so from then on a run has it either
+    # way; the manifest's settings say what each run had.
     find_quoted: bool = False
 
 

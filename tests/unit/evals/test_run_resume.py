@@ -729,8 +729,9 @@ def test_a_run_may_measure_the_balanced_named_mantra_pool_and_never_enters_the_h
     code, out = invoke(*run_args(set_file, "--topics", "v999"))
     assert code == 2 and "no config/taxonomy/v999.yaml" in out
 
-    # And for #382's route guard: handed on only when asked, kept in run.json, never in
-    # history, not with the invented pipeline, and a resume keeps the run's own setting.
+    # And for #382's route guard: handed on only when asked, kept in run.json, not with the
+    # invented pipeline, and a resume keeps the run's own setting. Since D-76 the service has it
+    # on, so a run that names it is a run of the kept config and may go into the history.
     code, out = invoke(
         "run", "--set", str(set_file), "--run-id", "fq", "--find-quoted", "--max-usd", "0"
     )
@@ -743,7 +744,8 @@ def test_a_run_may_measure_the_balanced_named_mantra_pool_and_never_enters_the_h
         "run", "--set", str(set_file), "--run-id", "fq2", "--find-quoted", "--history",
         "--max-usd", "0",
     )  # fmt: skip
-    assert code == 2 and "never in history.csv" in out
+    assert code == 0, out
+    assert "fq2," in (tmp_path / "history.csv").read_text(encoding="utf-8")
     code, out = invoke(*run_args(set_file, "--find-quoted", "--invented"))
     assert code == 2 and "no exact index" in out
     code, out = invoke(

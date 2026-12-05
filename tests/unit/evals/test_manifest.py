@@ -276,8 +276,9 @@ def test_the_wired_settings_are_read_from_the_services_themselves() -> None:
     assert listed["topics"] == "whole_list v1"
     assert differences(made(settings=settings), made(settings=listed)) == ["settings: topics"]
 
-    # #382's route guard: absent while C's no_quotes is wired, as the API has it; recorded
-    # when a run sets a finder, so the two runs' manifests differ in that one setting.
+    # #382's route guard: absent while C's no_quotes is wired (the Services default; the
+    # service's build_services sets a finder since D-76); recorded when a finder is set, so a
+    # run before D-76 and one after differ in that one setting.
     assert "find_quoted" not in settings
 
     def finder(question: str) -> str | None:

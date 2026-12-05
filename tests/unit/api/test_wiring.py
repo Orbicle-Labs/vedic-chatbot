@@ -483,8 +483,8 @@ async def test_a_measuring_run_sets_c_s_request_check_only_when_it_asks(
 async def test_a_measuring_run_sets_c_s_route_guard_only_when_it_asks(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # #382: Services.find_quoted stays C's `no_quotes` for the API and every other run; a run
-    # that asks gets the guard over B's exact index of its own scope.
+    # #382: a run that names the guard gets it over B's exact index of its own scope; a run that
+    # does not keeps whatever build_services set (on since D-76, `no_quotes` in this fake).
     from vedic.answer import services as c_services
     from vedic.answer.quoted import no_quotes
 
