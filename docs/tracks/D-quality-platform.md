@@ -1222,6 +1222,10 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - X's three new rows, checked against D's code: the limited and paused rows are right. The limited row lacks one cause, an unreadable mode file. The busy reply cannot come from the API today, which wires no deadline. X fixed both rows (3cb3232), and C fixed replies.py's stale comment (509a77b).
   - A and B have #373 for sections 15 and 14, B's with its freeze. D4.3 is ticked when #373 is answered.
   - **D4.3 ticked** at 12:02 IST after Brain's sync of `main` 297e8b4 (81be535). That sync brought B's section 14 (61af0e1) and A's section 15 (6c27490), so #373 is answered in full.
+- 5 Dec, **landing 72's cross-check** (#378, 7433495641, last commit read df5ef9e): C's 938ed51 keeps the Qdrant client open for any dense arm, so `dense_question` never runs on a closed client. Both changed paths have a test, and nothing changes today. The new arm's payload holds IDs only (rule 7). Merged as 3cf884a at 12:10 IST.
+- 5 Dec, **D4.1's first full run on pipeline version 1 waits for the lead's typed sentence**: "Run the full 360 on version 1 with its judge, and C's deep-check replay, 74 dollars at most in all."
+  - The run prints $25.20 and the judge about $14.93; the replay is $32.88. That is $73.01 in all (#370, 7433446163).
+  - Order: the run (`full360-v1-20261205-mini`, `--history`), its judge, then the replay's four parts. Brain hears of each start and end.
   - Landing 71's cross-check (#374, 7432472389, last commit read 96841b1): C's and X's seven commits agree with the code, with no blocker. One nit, taken by C: section 12's cost line names "the full runs of 5 December", but one is of 4 Dec. Merged as 0a3f53d at 10:46 IST.
 - 5 Dec, **D2.4 done, #168 closed** at 07:27 IST. The mini questions load ran through the filter from 02:23 to about 07:25 IST, at $0, with exit 0.
   - It left out 1 of 74,102 sets whole: `0cabded0d58c27ff5d9f`, found by comparing the collection's IDs with the file. Its text is not read.
