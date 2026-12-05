@@ -612,6 +612,10 @@ named A.
   - (v1, write) failed only on side B, whose rows quote mantras not in mini.
   - D checks the rule free on the `c363-*` traces: the route and the `exact_mantra` count for side B's shown rows and side A's 24 doubted ones.
   - The decision is C's. B changes nothing for it unless C asks for the signal as a contract field.
+- **D's free look for #384** (7436175193): exact 0 alone is no evidence. It is 0 on 23 of the 24 good side-A doubts, because those questions quote nothing.
+  - B's reading (7436198485): the rule stands only as route and evidence together. A doubted question on route `mantra_quote` or `compare` with exact 0 is declined.
+  - By D's traces it stops all 5 doubted side-B sentences, and declines 0 of side A's 24, 0 of side C and 0 of the 360. On the 360, the 2 real quote-route questions had exact above 0.
+  - Not covered: cdb-034, on route `specific`. The decision and the line are C's.
 
 #### Needs the lead
 
