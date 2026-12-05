@@ -129,8 +129,8 @@ class Services:
     mantra_texts: MantraTexts | None = None
     # Rule 6 read strictly (C's line of 5 Dec 23:55 IST, 94540af): the quotation marks around a
     # Devanagari segment of a written sentence that no cited passage, cited mantra or the
-    # question holds word for word are taken off (`quote_marks`). No word changes. Off until
-    # the lead decides.
+    # question holds word for word are taken off (`quote_marks`). No word changes. On in the
+    # service since D-77 (`services.build_services`); False, the default here, is off.
     unquote_unfound: bool = False
     # D-67's redaction of e-mail addresses and phone numbers at the start of the answer path.
     # Off: the lead reversed D-67 on 4 Dec (D-71); a visitor's contact details are kept as typed.

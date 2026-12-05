@@ -172,7 +172,11 @@ async def build_services(scope: Scope) -> Services:
         # #382's route guard, on since D-76: a question quoting one library mantra in
         # quotation marks finds no list and is not sent away, over the same exact index.
         find_quoted=quote_finder(index),
-        mantra_texts=lib_read.mantras_by_ids,  # the mantra line above an answer (#137, M1)
+        # The mantra line above an answer (#137, M1), and a source for the step below.
+        mantra_texts=lib_read.mantras_by_ids,
+        # D-77: rule 6 covers the writer's own quotation marks. The marks come off a Devanagari
+        # segment found word for word in no cited passage, cited mantra or the question.
+        unquote_unfound=True,
         arms=tuple(search.arms),
         deep=DeepSettings.from_pipeline() if DEEP_PATH_ON else None,
         library=DbLibrary(scope),

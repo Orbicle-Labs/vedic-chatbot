@@ -14,7 +14,8 @@ reading as the written default, and C's line of 23:55 (track, 94540af) says what
   and no sentence is dropped. Applying it twice changes nothing more.
 
 Roman-script and other-script segments are left as written (the line says why). The service
-switch is `pipeline.Services.unquote_unfound`, off until the lead decides."""
+switch is `pipeline.Services.unquote_unfound`: on in the service since D-77, off by default
+for a hand-built `Services`."""
 
 from __future__ import annotations
 

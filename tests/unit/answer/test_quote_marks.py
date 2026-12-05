@@ -1,7 +1,7 @@
 """Rule 6 read strictly (C's line of 5 Dec 23:55 IST, 94540af): quotation marks around Devanagari
 in a written sentence's own words stay only when a cited passage, a cited mantra or the question
 holds the words word for word. Otherwise the marks come off, and nothing else changes. The
-service's switch is off until the lead decides. Invented text only."""
+service has it on since D-77; `Services`' own default is off. Invented text only."""
 
 from __future__ import annotations
 
