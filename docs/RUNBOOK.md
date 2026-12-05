@@ -443,7 +443,7 @@ Write each paid command alone on its line, with its ceiling once. In a phase, th
 - **Session A:** done, in section 15.
 - **Session B:** done, in section 14.
 - **Session C:** done, in section 12. Brought up to date with the frozen answer path on 5 December.
-- **Session X:** done, in section 13.
+- **Session X:** done, in section 13. Brought up to date on 5 December: the font, the page's own address, the real API on 8010, the token check, and five more things a person may see.
 
 ## 12. The answer pipeline (session C)
 
@@ -547,24 +547,30 @@ The chat page and the admin page are static files built from `web/`. They hold n
 3. `npm run build`. It checks the types first, then writes `web/dist`:
    - `index.html`, the chat page;
    - `admin.html`, the review screen and the page of numbers;
-   - `assets/`, scripts and styles with a hash in each file name.
+   - `assets/`, scripts, styles and the Devanagari font, with a hash in each file name;
+   - `fonts/`, the font's licence (SIL Open Font License 1.1). It travels with the font.
 
 CI's `web` job runs the same build and the page's tests on every pull request.
 
 **Look at them on the laptop.**
 - With invented answers: `npm run fake` in one window and `npm run dev` in another, then open http://127.0.0.1:5173. The admin page is http://127.0.0.1:5173/admin.html, with the fake's token `fake-admin-token`.
-- With the real API (section 2): `$env:VEDIC_WEB_API = "http://127.0.0.1:8010"; npm run dev`.
+- With the real API: start it (`uv run poe api`, port 8010, section 2) and wait until `/readyz` says ready. Then, in `web`: `$env:VEDIC_WEB_API = "http://127.0.0.1:8010"; npm run dev`, and open http://127.0.0.1:5173.
+  - Each question is a real, paid answer, about two cents. Do not ask while a long paid run is near the daily cap (section 3).
+  - Ctrl+C in that window stops the page. A Vite process that stays behind still answers on 5173: stop the `node` process whose command line names `vite.js`.
 
 **Serve them (on the server, #46).**
 - Serve the files in `web/dist`: `index.html` and `admin.html` with `Cache-Control: no-cache`, and `assets/` with a long cache.
 - Pass `/v1/*` and `/healthz` to the API on the same address. The page needs no other setting.
 - **Never buffer the answer stream.** `POST /v1/ask` answers as a stream of events. In Caddy, put `flush_interval -1` on that route, and let no compression hold it back. The sign of a buffering proxy: the progress lines never show, and the whole answer appears at once at the end.
-- Use HTTPS and the strict content security policy in `web/README.md`. The pages need no inline script or style.
+- Use HTTPS and the strict content security policy in `web/README.md`. The pages need no inline script or style. `docs/SERVER_SETUP.md` section 11 has the whole Caddyfile with these headers and the cache rules.
+- **The page lives on its own address,** never inside the society's site (the lead, 4 Dec: it is a demo). So the policy ends with `frame-ancestors 'none'`. If that ever changes, SERVER_SETUP section 11 says what to put instead.
+- **The font** is served from `assets/` like the scripts, so the policy needs no `font-src` of its own. Compressing it (gzip or zstd) takes its 276 KB to about 117 KB. That is optional.
 - **After a change to the page:** build again and copy the new `web/dist`. The API needs no restart, and visitors get the new page on their next visit.
 
 **The admin page.**
-- Its address is the service's address followed by `/admin.html`. The address comes with the server (#46). Send it to the reviewers with `docs/COMMITTEE_GUIDE.md`.
+- Its address is the service's address followed by `/admin.html`. The address comes with the server (#46). Send it to the reviewers with `docs/COMMITTEE_GUIDE.md`. A Hindi version of the guide is kept outside Git, at `../vedic-local/reports/x/committee-guide/COMMITTEE_GUIDE.hi.md`. Its labels match the page's Hindi, but no person has read it yet.
 - A reviewer opens it and pastes a token. Tokens are added only by a person, in the keys file (section 8).
+- `uv run vedic ops admin-tokens` says how many tokens are set and their labels, never a token. With none set, every review call answers 401, and the screen says "The token was not accepted" to everyone.
 - A token stays in that browser tab only. Closing the tab, or "Close the session", forgets it.
 - **After a token change**, restart the API (section 8). Nothing on the page changes. A reviewer whose token was replaced or removed gets "The token was not accepted" on the next step. The page then closes the session and asks for a token again. Give the reviewer the new token.
 - Ten wrong tokens from one address in ten minutes lock that address for ten minutes, and every reviewer behind it too.
@@ -577,6 +583,11 @@ CI's `web` job runs the same build and the page's tests on every pull request.
 | A blank page | Check that `web/dist` was copied whole and that `index.html` is served. The browser's console names a missing file |
 | "The connection was lost" on every question | The API is down, or `/v1` is not passed on. Check `/healthz` (section 2) |
 | The answer appears only at the end, all at once | A proxy buffers the stream: see "Never buffer the answer stream" above |
+| Vedic accents or signs in a mantra show as boxes or dotted circles | The font did not load. Check that `assets/` was copied whole and is served: the browser's console names a missing file. A few marks stay boxes on purpose: the 5 private-use codes nobody has named yet (D-72, #237) |
+| An ordinary question gets "This question cannot be answered here." | The injection filter held it (section 6). Its audit row has the stage `injection_filter`. Tell session D. The threshold is the lead's choice |
+| Every question gets "Right now this service can give only answers that the committee has approved." | The mode is `approved_only`. Someone set it, or the day reached the daily cap (section 3, `uv run vedic ops spend`). A mode set by the cap lifts when the UTC day turns, at 05:30 IST |
+| Every question gets "The service is paused. Please try later." | Someone set the mode to `off` (section 3). No question goes on, and nothing is paid |
+| Questions get "The service is busy right now." | Each answer ran past its time limit before a checked sentence could be shown. The model service is slow or cannot be reached. Check `/readyz` (section 2) and today's failed calls (section 3) |
 | The review screen says "Too many wrong tokens" | Wait ten minutes. If it comes back, someone at that address is guessing: tell the lead |
 | The numbers page shows no cost | The day's calls are not loaded yet. The night's task loads them (section 4), or run `uv run vedic ops load-calls` |
 
