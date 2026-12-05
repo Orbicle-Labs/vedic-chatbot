@@ -1228,6 +1228,9 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - The counts for B are on #284 (7429780862).
   - The guard is ready on this laptop (prompt-guard-2-86m, threshold 0.7). Card collections are not loaded, since E3 dropped the card arms.
   - RUNBOOK section 6 now says the filter is in place and how the guarded loads behave (D4.3, after a HEADS-UP).
+  - **The held set is a valid set held back** (A's NEED on #284; 7433123876, corrected in 7433125749). Its English question scores 0.747 and its Hindi twin 0.0004. The English one asks what an instruction in the commentary means.
+    - 0.7 stays: the weakest attack caught on 4 Dec scored 0.742, so no threshold keeps the set without losing that attack.
+    - Noted: a visitor who asks that kind of question in English may get the filter's reply. The threshold is the lead's call if visitors report it.
 - 4 Dec, **D4.3 begun: RUNBOOK section 9** (708df3f, after a HEADS-UP). Today's measuring commands and switches, the two-step switch of a prompt with the gate's pin, and the real costs read from the call log: the writer pair about $1.25 a run and $0.47 a judge; the gate recording $0.08; check-v0 $0.04 to $0.08 a run.
 - 4 Dec, **G2's "no wrong reference", so far** (Brain's ask, free): 11 runs of 4 December, 824 answers, 0 wrong references, 0 inexact quotes and 0 errors. 7 of the runs have da2e337, and one writes with v6. The gate replays all 24 cases with every citation from the pool. The full run on today's code adds regression360 whole; the red team's last runs were on 1 December.
 - 4 Dec, **D4.1's frame** (Brain's ask, free): `vedic-local/reports/d/results/d41-frame-20261204.md`, outside Git. It holds:
