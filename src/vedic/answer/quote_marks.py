@@ -28,9 +28,12 @@ from vedic.core.text import search_key
 
 # Each kind of mark, as (opening, closing) patterns around one line of text. A straight single
 # quote next to a Latin letter is an apostrophe (the god's, the gods'), and a curly closing
-# one followed by a Latin letter is one too, so neither opens or closes a segment.
+# one followed by a Latin letter is one too, so neither opens or closes a segment. A straight
+# single quote right after a Devanagari sign opens nothing, and one right before a sign closes
+# nothing: such a stray mark would pair with the next real one (D's note on #392). It
+# touched none of the 120 straight pairs in the three recorded runs.
 _PAIRS = (
-    re.compile(r"(?<![A-Za-z])'([^'\n]+)'(?![A-Za-z])"),
+    re.compile(r"(?<![A-Za-zऀ-ॿ])'([^'\n]+)'(?![A-Za-zऀ-ॿ])"),
     re.compile(r'"([^"\n]+)"'),
     re.compile(r"‘([^’\n]+)’(?![A-Za-z])"),
     re.compile(r"“([^”\n]+)”"),

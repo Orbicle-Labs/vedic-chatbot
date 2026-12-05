@@ -5,6 +5,8 @@ service has it on since D-77; `Services`' own default is off. Invented text only
 
 from __future__ import annotations
 
+import threading
+import time
 from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -89,6 +91,15 @@ def test_roman_and_mixed_segments_are_left_as_written() -> None:
 def test_an_apostrophe_opens_and_closes_nothing() -> None:
     text = f"The god's lamp is called '{NOWHERE}', the gods' own."
     assert unquote(text, [PASSAGE]).text == f"The god's lamp is called {NOWHERE}, the gods' own."
+
+
+def test_a_stray_straight_quote_beside_devanagari_pairs_with_nothing() -> None:
+    """D's note on #392: a stray mark right after a Devanagari word would pair with the next
+    real opening mark and take it off, leaving the real closing mark alone."""
+    for text in (f"दीपक' and '{NOWHERE}' here.", f"'दीपक and '{NOWHERE}' here."):
+        assert unquote(text, [PASSAGE]).text == text.replace(f"'{NOWHERE}'", NOWHERE)
+    text = f"दीपक' {NOWHERE} 'दीपक' here."  # D's case: the found quote keeps both its marks
+    assert unquote(text, [PASSAGE]) == Unquoted(text=text, removed=0)
 
 
 def test_marks_of_one_kind_inside_another_are_read_as_spaces() -> None:
@@ -303,3 +314,26 @@ async def test_an_approved_answer_is_shown_as_people_approved_it() -> None:
     unquoting = pipeline._Unquoting(run, Reader())
     event = Event(kind="sentence", sentence=Sentence(text=WRITTEN[0]))
     assert await unquoting.event(event) is event
+
+
+async def test_a_mantra_read_past_the_deadline_counts_as_failed() -> None:
+    """D's note on #392: the step runs after the deadline's guard, so a read that hangs gets
+    only what is left of the request's time, and then counts as failed."""
+    release = threading.Event()
+
+    def hung(ids: Sequence[str]) -> dict[str, Row]:
+        release.wait(5)
+        return {i: ROWS[i] for i in ids if i in ROWS}
+
+    run = pipeline._Run(request_id="t", question=QUESTION)
+    run.by_id = {"p1": POOL[0]}
+    run.began -= 10  # ten seconds into a request with a one-second deadline
+    unquoting = pipeline._Unquoting(run, hung, deadline_s=1.0)
+    cite = Citation(passage_id="p1", cited_text="It burns at dawn.", start_block=1, end_block=2)
+    started = time.perf_counter()
+    try:
+        shown = await unquoting.sentence(Sentence(text=WRITTEN[2], citations=[cite]))
+    finally:
+        release.set()
+    assert time.perf_counter() - started < 1
+    assert shown.text == "Its mantra says कखगो घङचो at dawn."

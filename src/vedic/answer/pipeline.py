@@ -799,10 +799,14 @@ class _Unquoting:
     written answer: as the page gets it and in the `done` answer, so the page and the audit row
     agree. An approved answer is shown as people approved it. The cited mantras' text is read
     only for a sentence whose quotation marks its cited passages and the question leave
-    unaccounted for. A failed read only leaves the mantras out, so their marks come off."""
+    unaccounted for. A failed read only leaves the mantras out, so their marks come off.
+
+    It runs after `_within`, so the read gets only what is left of the request's deadline
+    (6.4, D's note on #392): a read that has not ended by then counts as failed."""
 
     run: _Run
     mantra_texts: MantraTexts | None
+    deadline_s: float | None = None
     mantras: dict[str, tuple[str, ...]] = field(default_factory=dict)
 
     async def event(self, event: Event) -> Event:
@@ -829,8 +833,13 @@ class _Unquoting:
     async def mantra_forms(self, mantra_ids: Sequence[str]) -> list[str]:
         wanted = [m for m in dict.fromkeys(mantra_ids) if m not in self.mantras]
         if wanted and self.mantra_texts is not None:
+            read = asyncio.to_thread(self.mantra_texts, wanted)
             try:
-                rows = await asyncio.to_thread(self.mantra_texts, wanted)
+                if self.deadline_s is None:
+                    rows = await read
+                else:
+                    left = self.run.began + self.deadline_s - time.perf_counter()
+                    rows = await asyncio.wait_for(read, max(left, STEP_S))
             except Exception as error:  # it only takes marks off; it never fails the answer
                 log.warning("quote_marks_mantras_failed", error=type(error).__name__)
                 rows = {}
@@ -912,7 +921,11 @@ async def answer_question(
         may_pay=may_pay,
         detailed=detailed,
     )
-    unquoting = _Unquoting(run, services.mantra_texts) if services.unquote_unfound else None
+    unquoting = (
+        _Unquoting(run, services.mantra_texts, services.deadline_s)
+        if services.unquote_unfound
+        else None
+    )
     try:
         events = _answer(run, services, earlier, mode, may_pay, detailed)
         if services.deadline_s is not None:
