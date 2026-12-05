@@ -442,7 +442,7 @@ Write each paid command alone on its line, with its ceiling once. In a phase, th
 
 - **Session A:** done, in section 15.
 - **Session B:** done, in section 14.
-- **Session C:** done, in section 12.
+- **Session C:** done, in section 12. Brought up to date with the frozen answer path on 5 December.
 - **Session X:** done, in section 13.
 
 ## 12. The answer pipeline (session C)
@@ -450,7 +450,7 @@ Write each paid command alone on its line, with its ceiling once. In a phase, th
 **Ask one question from the terminal.**
 - `uv run vedic answer ask "<question>"` runs one question through the live pipeline, as the API does.
 - It prints the reply as the page shows it, then the decision, one line of numbers (route, language, calls, cost, and sentences shown of those written), and the cost of every call the question made, the selector's included.
-- It costs about 2 US cents, or about 17 cents for a theme question, which takes the deep path. Postgres and Qdrant must be running (section 2).
+- It costs about 2 US cents, or about 16 cents for a theme question, which takes the deep path (the median of a deep answer in the two full runs of 5 December). Postgres and Qdrant must be running (section 2).
 - **Like the API, it writes the question's audit row** (section 7), with a request ID that begins `cli-` and the session `cli`, so these rows can be told apart from visitors' questions.
 - **It does not use the committee's approved answers.** A question that has one gets a fresh answer here.
 
@@ -469,9 +469,11 @@ Write each paid command alone on its line, with its ceiling once. In a phase, th
 | Setting | Default | The other values |
 |---|---|---|
 | `attribution` | `check`: a sentence that points back ("he", "there", "this commentary") while citing another commentator than the sentence before is not shown (D-65) | `off`. `name_and_check`: the writer is also asked to name every new commentator |
-| `gap_rule` | `any`: the writer may say the answer is partial whenever it finds a gap | `missing_only`: only when no passage covers a part the question asks for. Being measured on #180 |
-| `selector_doubt` | `decline`: when the selector keeps passages but says they cannot answer, the question is declined | `write`: the answer is written from those passages and is partial at most. Waits for a set of questions the library cannot answer |
+| `gap_rule` | `any`: the writer may say the answer is partial whenever it finds a gap | `missing_only`: only when no passage covers a part the question asks for. `missing_only_normal`: the same on the normal path only. #180 measured both, and the lead kept `any`, so #180 is closed. Both stay switches for measured runs |
+| `selector_doubt` | `decline`: when the selector keeps passages but says they cannot answer, the question is declined | `write`: the answer is written from those passages and is partial at most. #363 measured it on 5 December: on questions the library cannot answer, 5 of 30 doubted answers showed a sentence. So `decline` stays and the measure is closed. Session B's select v3, measured beside it, is not wired |
+| `topics` | None (`no_topics`): the deep path's planner is offered no topics | `planner.whole_list("v1")`: every topic of session A's list v1, for every question. #361 measured it on 5 December: the gold mantra was chosen in 69% of deep answers, against a bar of 82%, so it is not wired. A judged run may still set it (section 9) |
 | The deep path | On (`DEEP_PATH_ON` in `src/vedic/answer/services.py`) | Off sends theme questions down the normal path |
+| The deep check's prompt | `check_deep` v1 (`PROMPT` in `src/vedic/answer/deep_check.py`) | v2 adds one rule: a claim about how passages relate (the same mantra, one author, whom a mantra addresses) passes only when its own cited text says it. It is used only by a replay of a judged run (#370, waiting for the lead). Before v2 could go live, the Haiku fallback that runs when the Opus check fails would need the same rule. The switch is the lead's word |
 
 **Reading the ask record.** The question log keeps one per question, and `--record` prints it.
 
@@ -482,6 +484,8 @@ Write each paid command alone on its line, with its ceiling once. In a phase, th
 | `approved_by` | How an approved answer was found: `exact_before_understand`, `exact` or `match` |
 | `dropped` | The sentences written but not shown, by the first check that stopped them, in this order: `source` (no citation), `quote` (not word for word), `language`, `unknown_mantra` (names a mantra the library does not hold), `uncited_mantra`, `attribution`, `support`, and `unchecked` (the support check gave no verdict: such a sentence is withheld (with the support check on), the default since 2 December; `--unchecked show` measures the old way, section 9) |
 | `gap_reported` | The writer said the passages answer only part of the question |
+| `selector_doubted`, `selector_missing` | The selector kept passages and said they cannot answer, whatever `selector_doubt` then did. The selector named a part of the question its picks do not cover. Yes or no only, never its words |
+| `deep_check`, `deep_topics` | On the deep path: which model checked the sentences (`opus`, `haiku` when the Opus check failed, or `none`), and the topic IDs the planner chose (empty while `topics` offers none) |
 | `call_ids`, `cost_usd`, `stage_ms` | The model calls, their cost, and the time of each step |
 
 **The 11 routes**, as the record's `route` names them, and how each is answered today:
@@ -498,14 +502,14 @@ Write each paid command alone on its line, with its ceiling once. In a phase, th
 | `word_meaning` | The meaning of a word | By search, like `specific`, until the dictionary is checked (#105) |
 | `clarify` | Too unclear to search | One short question back, with options |
 | `out_of_scope` | Not about the library, or small talk | A fixed reply, with no search |
-| `unsafe` | Kept for a guard inside the pipeline | No question takes this route: no rule sets it. The API's injection filter (D2.4, #168) checks a question before the pipeline, once its files, packages and measured threshold are in place. A question it withholds gets the fixed "blocked" reply as one `done` event, decision `blocked`. Its audit row has no route, and its `stage_ms` holds only `injection_filter` |
+| `unsafe` | Kept for a guard inside the pipeline | No question takes this route: no rule sets it. The API's injection filter (D2.4, #168) checks a question before the pipeline, since 5 December at threshold 0.7 (section 6). A question it withholds gets the fixed "blocked" reply as one `done` event, decision `blocked`. Its audit row has no route, and its `stage_ms` holds only `injection_filter` |
 
 **When answers look wrong.** The API's log, named below, is what `uv run poe api` prints in its window: structlog on the console, with no file today. It holds error kinds and request IDs, never a question or library text.
 
 | What you see | The likely cause | What to do |
 |---|---|---|
 | Declines for questions the library answers | Search or the selector missed the passage | On a judged run, `uv run vedic eval misses --run <id> --max-usd 0` names the stage that lost each answer (section 9). The run's ID is its folder's name under `../vedic-local/reports/d/runs/`, and `vedic eval run` prints it. Search and the selector are session B's |
-| Partial answers that look complete | The writer reports gaps too readily | The gap rule's measure, #180 |
+| Partial answers that look complete | The writer reports gaps too readily | Note the request ID. #180 measured a stricter gap rule and the lead kept `any`, so a new rule needs its own measured run |
 | A sentence gives a view to the wrong commentator | A pointing word the check does not know | Note the request ID. Session C adds the word, with a test |
 | `support_not_checked` in the API's log | The support check took more than 4 seconds or failed. Since 2 December such a sentence is withheld, not shown (D-57 changed), so the answer is partial, or declined when nothing is left | Many in a row mean the provider is slow (section 10) |
 | `answer_failed` in the API's log | An error inside the pipeline. The visitor got the safe reply | The log and the ask record hold the error's kind and the request ID |
