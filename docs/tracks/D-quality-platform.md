@@ -1234,6 +1234,12 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
     - The deep answer meets 40 s at the 95th: 39.4 s (41.2 s). Its median rose 24.4 to 26.9 s, in the writer's own call (11.5 to 13.6 s), not in search (+0.1 s), with the same reading size.
     - 117 of 360 labels differ from 3b's, for a net of 10 more fully right: a few points between two single runs is within that churn.
     - Free results report `results/20261205-090158.md`; the D4.1 frame's new section 3c holds it. D4.1 stays open for the freeze.
+    - **The search side of the misses, for B on #382** (D2.13, free, 7436055712; `pool_misses.json` beside the run).
+      - 39 of 360 have the gold record outside the pool, spread across the groups: en 10, hi 8, hi_roman 12, sa_quote 9.
+      - 13 of the 39 never searched: the understand step routed them to a list (9) or out of scope (4).
+      - 13 of the 39 are fully right from another record.
+      - Of the 97 misses, 26 are outside the pool. Only 7 are search proper, with neither the record nor the mantra in a full pool of 80. In 2 the mantra is at rank 1 by another work's passage. 4 are deep-path themes.
+      - My reading for B: no group gathers them, so it points to the understand step's forms.
     - `vedic eval misses` for C4.2's ranked order (C's ask, free): 97 not fully right (107 last night). The largest stages are the selector at 23, with the mantra in the top 10 in all 23, the support check at 22, the unfaithful writer at 14 and search at 13. Code checks fell from 10 to 3 and the deep path from 8 to 5.
   - **The gate's sheet of 40** for the second model (Brain's NEED, free): `sheet_40.csv` beside the run, the command's fixed draw by a hash of the question ID, answers that show sentences only (26 answered, 14 partial, no declines). `vedic eval agree` is mine when the marks come back, reported as the second model's agreement.
   - **The replay #370**, four parts in C's order, 14:31 to 14:48 IST, each printed at `--max-usd 0` first and run at its estimate. Folders `replays/c42-deep-r{1,2}-{baseline,full}-20261205`. No failed call and no emptied answer in any part.
