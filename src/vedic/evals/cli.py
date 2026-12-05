@@ -641,9 +641,23 @@ def run(
             "the API has it.",
         ),
     ] = False,
+    topics: Annotated[
+        str,
+        typer.Option(
+            help="Session A's topic list (config/taxonomy/<version>.yaml), every topic given to "
+            "the deep planner for every question of this run (#361), such as v1. Empty: no "
+            "topics, as the API has it.",
+        ),
+    ] = "",
 ) -> None:
     """Run a question set through the pipeline: a trace per question and the measures."""
     limits = _role_limits(role_limit or [])
+    if topics and invented:
+        refuse("the invented pipeline has no deep planner")
+    if topics and history:
+        refuse("a run with --topics is a measure of a setting: never in history.csv")
+    if topics and not (CONFIG_DIR / "taxonomy" / f"{topics}.yaml").is_file():
+        refuse(f"--topics {topics}: there is no config/taxonomy/{topics}.yaml")
     if request_check and invented:
         refuse("the invented pipeline has no request check")
     if request_check and history:
@@ -785,6 +799,8 @@ def run(
         refuse("the run began with another --write-prompt; resume it with the same one")
     if earlier is not None and earlier.request_check != request_check:
         refuse("the run began with another --request-check; resume it with the same")
+    if earlier is not None and (earlier.topics or "") != topics:
+        refuse("the run began with another --topics; resume it with the same")
     todo = [q for q in questions if q.qid not in {t.qid for t in done}]
     mode = recording.current_mode()
     cannot_spend = invented or mode == "replay"
@@ -792,7 +808,7 @@ def run(
     # larger read limit for the deep path by its extra input (session D's read of 3d60cea). A
     # measure of the deep path counts each question as deep: $1.40 for M2's 20 theme questions
     # was less than half of what they cost (4 Dec).
-    measures_deep = bool(deep_reading or deep_read_tokens or deep_show)
+    measures_deep = bool(deep_reading or deep_read_tokens or deep_show or topics)
     per_question = (
         (USD_PER_DEEP_QUESTION if measures_deep else USD_PER_QUESTION)
         + llm_config.extra_output_usd(limits)
@@ -842,6 +858,8 @@ def run(
             as_api["write_prompt"] = write_prompt
         if request_check:
             as_api["request_check"] = True
+        if topics:
+            as_api["topics"] = topics
         try:
             answer = runner.live_answer(
                 pipeline,
@@ -923,6 +941,7 @@ def run(
             word_lookup=word_lookup,
             write_prompt=write_prompt or None,
             request_check=request_check,
+            topics=topics or None,
         )
 
     def resumed(
@@ -1505,6 +1524,206 @@ def replay_checks(
         for group, labels in tally.items():
             line = "  ".join(f"{name} {n}" for name, n in labels.items())
             typer.echo(f"  {end:<14} {group:<9} {line}")
+
+
+@app.command("replay-deep")
+def replay_deep(
+    run: Annotated[str, typer.Option(help="A judged run whose deep answers are checked again.")],
+    replay_id: Annotated[str, typer.Option(help="The replay's folder, beside the runs.")],
+    prompt: Annotated[
+        int,
+        typer.Option(
+            "--prompt",
+            min=1,
+            help="The check_deep prompt version: 1 is the live one (the control of the "
+            "check), 2 the passages rule.",
+        ),
+    ],
+    max_usd: MaxUsd = None,
+    wait_min: Annotated[float, typer.Option(min=0.0, help="Minutes to wait for the batch.")] = 30.0,
+    control: Annotated[
+        bool,
+        typer.Option(
+            help="Mark the answers this replay changed again exactly as the run showed them, "
+            "in its folder `control`: how far the judge moves on its own. No check is asked."
+        ),
+    ] = False,
+) -> None:
+    """Session C's deep check, replayed over a judged run's deep answers (C4.2, C's line
+    c033bd4): one `check_deep` call per shown deep answer at the named prompt version, the
+    sentences it does not support dropped, the decision taken again, and only the answers that
+    change sent to judge/v1. Every other answer keeps its mark. The verdicts are kept in the
+    replay's folder, so a second start, or --control, asks no check again."""
+    from collections import Counter
+
+    from vedic.answer.references import document_titles
+    from vedic.answer.services import db_works
+    from vedic.contracts.models import Passage
+    from vedic.db.lib_read import passages_by_ids
+    from vedic.evals import deep_replay, replay
+    from vedic.llm.prompts import load_prompt
+
+    version = ("check_deep", prompt)
+    try:
+        label = load_prompt(version).ref.label
+    except Exception as error:  # a version with no file: refused before anything is asked
+        refuse(f"--prompt {prompt}: {error}")
+    marks_before = _run_marks(run)
+    base = {c.qid: c for c in _cases(run)}
+    traces = {t.qid: t for t in runner.load_traces(run)}
+    deep = deep_replay.deep_answers(runner.load_answers(run), traces)
+    if not deep:
+        refuse(f"run {run} has no deep answer to check again")
+    by_qid = {a.qid: a for a in deep}
+    ids = sorted({c.passage_id for a in deep for s in a.sentences for c in s.citations})
+    rows = passages_by_ids(ids) if ids else {}
+    passages = {p: Passage.model_validate(row.model_dump()) for p, row in rows.items()}
+    works = db_works(sorted({p.work_id for p in passages.values()}))
+    titles = document_titles(list(passages.values()), works)
+
+    folder = runner.runs_dir().parent / "replays" / replay_id
+    verdicts_file = folder / "verdicts.json"
+    kept_verdicts = verdicts_file.exists()
+    checked: list[deep_replay.Checked] = []
+    if kept_verdicts:
+        held = json.loads(verdicts_file.read_text(encoding="utf-8"))
+        if held.get("run") != run or held.get("prompt") != label:
+            refuse(f"{verdicts_file} holds {held.get('run')} at {held.get('prompt')}, not this")
+        checked = [deep_replay.Checked.model_validate(c) for c in held["checked"]]
+    elif control:
+        refuse(f"--control reads the verdicts of replay {replay_id}, and it has none yet")
+    judge_folder = folder / "control" if control else folder
+    resumed = (judge_folder / judging.JOB_FILE).exists()
+    mode = recording.current_mode()
+
+    # Before anything is asked: the checks not kept yet, and the judge at its worst, as if
+    # every deep answer changed.
+    to_check = 0 if kept_verdicts else len(deep)
+    worst_cases = [base[a.qid] for a in deep]
+    worst_batch, _ = judging.items(worst_cases, _sources(worst_cases))
+    judge_tokens, judge_usd = (0, 0.0) if resumed else judging.estimate(worst_batch)
+    usd = to_check * deep_replay.USD_PER_CHECK + judge_usd
+    tokens = to_check * deep_replay.TOKENS_PER_CHECK + judge_tokens
+    cannot_spend = mode == "replay" or usd == 0
+    if cannot_spend:
+        usd, tokens = 0.0, 0
+    how = (
+        f"{to_check} {label} calls (none if kept) at about ${deep_replay.USD_PER_CHECK} each, "
+        f"then {judging.PROMPT.label} on the batch API for the changed answers, at most all "
+        f"{len(deep)}; mode {mode}"
+    )
+    _estimate(len(deep), tokens, usd, how, unit="deep answers")
+    if judge_usd and not cannot_spend:
+        typer.echo(
+            f"The daily cap must have room for ${cents_up(judging.cap_hold(judge_usd)):.2f} "
+            "for the judge's batch: the gateway holds a batch's worst case until it is fetched."
+        )
+    approve(usd, max_usd, cannot_spend=cannot_spend)
+    folder.mkdir(parents=True, exist_ok=True)
+
+    if not kept_verdicts:
+        with ledger.tagged(f"replay-deep-{replay_id}"):
+            checked = asyncio.run(deep_replay.check_all(deep, titles, version))
+        body_verdicts = {
+            "run": run,
+            "prompt": label,
+            "checked": [c.model_dump() for c in checked],
+        }
+        verdicts_file.write_text(json.dumps(body_verdicts, indent=2) + "\n", encoding="utf-8")
+    failed = sorted(c.qid for c in checked if c.failed is not None)
+    replays = [deep_replay.replay(by_qid[c.qid], traces[c.qid], c, passages) for c in checked]
+    changed = [r for r in replays if r is not None and r.dropped]
+    why: Counter[str] = Counter()
+    for r in changed:
+        why.update(r.why)
+    to_partial = sorted(
+        r.qid for r in changed if r.decision == "partial" and base[r.qid].decision == "answered"
+    )
+    emptied = sorted(r.qid for r in changed if r.decision == "declined")
+    typer.echo(
+        f"Checked {len(checked) - len(failed)} of {len(deep)} deep answers at {label}; "
+        f"failed calls {len(failed)}, kept as the run showed them."
+    )
+    typer.echo(
+        f"Touched: {len(changed)} answers, {len(to_partial)} to partial, {len(emptied)} "
+        f"emptied; dropped by support {why['support']}, unchecked {why['unchecked']}, "
+        f"attribution {why['attribution']}"
+    )
+    typer.echo("  " + " ".join(f"{r.qid}:{replay.positions(r.dropped)}" for r in changed))
+
+    if control:
+        cases = [base[r.qid] for r in changed]  # as the run showed them
+    else:
+        cases = [
+            base[r.qid].model_copy(update={"decision": r.decision, "sentences": r.sentences})
+            for r in changed
+        ]
+    judge_folder.mkdir(parents=True, exist_ok=True)
+    if cases:
+        sources = _sources(cases)
+        try:
+            with ledger.tagged(f"judge-replay-{replay_id}{'-control' if control else ''}"):
+                marks = asyncio.run(
+                    judging.judge_cases(cases, sources, judge_folder, wait_s=wait_min * 60)
+                )
+        except judging.NotDone as error:
+            typer.echo(
+                f"The batch {error.job_id} has not ended. Run the same command again later: it "
+                "resumes that batch and pays nothing twice."
+            )
+            raise typer.Exit(3) from error
+        marked = judging.label_all(cases, marks)
+        judging.write_marks(marked, judge_folder)
+        new = {m.qid: m.label for m in marked}
+    else:
+        new = {}
+    before = {qid: m.label for qid, m in marks_before.items()}
+    groups = {qid: traces[qid].group for qid in base}
+    deep_qids = {a.qid for a in deep}
+    on_deep = {q: label for q, label in before.items() if q in deep_qids}
+    if control:
+        body: dict[str, Any] = {
+            "run": run,
+            "replay": replay_id,
+            "git": versions()["git"],
+            "judge": judging.PROMPT.label,
+            "judged": len(cases),
+            "flips": replay.flips(before, new),
+            "labels": {q: {"run": before.get(q), "again": label} for q, label in new.items()},
+        }
+        report = judge_folder / "control.json"
+    else:
+        after = {**before, **new}
+        body = {
+            "run": run,
+            "replay": replay_id,
+            "git": versions()["git"],
+            "check": label,
+            "judge": judging.PROMPT.label,
+            "deep_answers": len(deep),
+            "failed_calls": failed,
+            "verdicts": deep_replay.verdict_counts(checked, by_qid),
+            "dropped_by": dict(why),
+            "touched": {r.qid: list(r.dropped) for r in changed},
+            "to_partial": to_partial,
+            "emptied": emptied,
+            "judged": len(cases),
+            "flips": replay.flips(before, new),
+            "counts": {
+                "run": replay.counts(before, groups, judging.LABELS),
+                "replayed": replay.counts(after, groups, judging.LABELS),
+            },
+            "counts_deep": {
+                "run": replay.counts(on_deep, groups, judging.LABELS),
+                "replayed": replay.counts({q: after[q] for q in on_deep}, groups, judging.LABELS),
+            },
+            "labels": {q: {"run": before.get(q), "replayed": label} for q, label in new.items()},
+        }
+        report = folder / "replay.json"
+    report.write_text(json.dumps(body, indent=2) + "\n", encoding="utf-8")
+    typer.echo(f"Marked {len(new)} answers. Report: {report}")
+    for pair, n in body["flips"].items():
+        typer.echo(f"  {pair:<32} {n}")
 
 
 @app.command()

@@ -98,5 +98,11 @@ def classify(error: Exception) -> Failure | None:
             return Failure("overloaded", detail)
         return Failure("error", detail)
     if type(error).__module__.split(".")[0] in {"httpx", "httpx2"}:
-        return Failure("error", type(error).__name__)
+        # A dropped line (connect, read, write, close, or the server ending it) had no reply at
+        # all, so it is asked again, as for Claude. A setup error is not: a proxy, a scheme
+        # httpx cannot speak, or a request it could not form fails the same way every time
+        # (C's note on b30b46c).
+        names = {cls.__name__ for cls in type(error).__mro__}
+        dropped = bool(names & {"NetworkError", "RemoteProtocolError"})
+        return Failure("error", type(error).__name__, dropped=dropped)
     return None

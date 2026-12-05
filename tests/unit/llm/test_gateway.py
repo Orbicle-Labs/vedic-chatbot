@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import Any
 
 import anthropic
@@ -206,6 +207,22 @@ async def test_a_timeout_is_retried_and_every_attempt_is_logged(
     ]
 
 
+async def test_a_dropped_connection_is_asked_again_and_every_attempt_is_logged(
+    gateway_env: GatewayEnv, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # q3016 and q3017 of the full run of 5 Dec: `select` failed on its first attempt with no
+    # reply at all, and the question was lost.
+    dropped = anthropic.APIConnectionError(request=httpx2.Request("POST", "https://x.invalid"))
+    sends = _go_live(monkeypatch, dropped, _ok())
+    reply = await complete("understand", PROMPT, USER)
+    assert reply.attempts == 2
+    assert len(sends) == 2
+    assert [(line.attempt, line.status, line.error) for line in _lines(gateway_env)] == [
+        (1, "error", "APIConnectionError"),
+        (2, "ok", None),
+    ]
+
+
 async def test_a_call_cut_by_the_callers_time_limit_is_logged_with_an_unknown_cost(
     gateway_env: GatewayEnv, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -331,7 +348,9 @@ async def test_record_mode_does_not_keep_a_reply_that_thought_out(
 async def test_the_daily_cap_stops_a_call_before_it_is_sent(
     gateway_env: GatewayEnv, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    today = ledger.now_utc().date().isoformat()
+    now = datetime(2026, 11, 30, 9, 0, tzinfo=UTC)  # one instant, even across 00:00 UTC
+    monkeypatch.setattr(ledger, "now_utc", lambda: now)
+    today = now.date().isoformat()
     spent = CallRecord(
         ts=f"{today}T00:00:00.000+00:00",
         day=today,

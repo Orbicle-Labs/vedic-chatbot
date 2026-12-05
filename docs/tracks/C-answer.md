@@ -73,7 +73,7 @@ Added by `PHASE-START 3` from the tab `Brain`, after the lead's decision on the 
 Added by the tab `Brain` after PHASE-DONE 3, inside session C's own files, until the lead decides on more.
 
 - [x] **C4.1 Time to the first sentence on the normal path.** The target is 6 seconds; the live runs gave 8.8 s on the full library and 6.9 s on mini. Measure each stage on about ten single questions, write the numbers in one file in `docs/experiments`, and make the changes the numbers support, each with before and after. Every shown sentence still passes its checks.
-- [ ] **C4.2 Fixes from D's judged runs.** The misses that D labels as faults of the answer path, in ranked order, each fix with a test.
+- [ ] PARKED #370 **C4.2 Fixes from D's judged runs.** The misses that D labels as faults of the answer path, in ranked order, each fix with a test. *(The deep-check replay of c033bd4 waits for the lead's yes: its four parts print maximums of $32.88 together, about $9.60 expected. The selector pair (#363) and the shortlist arm (#361) go on without it.)*
 - [x] **C4.3 The deep path's done line** (theme questions inside 40 seconds) on the theme questions D can run before the scholars' set arrives: a small run, asked of D.
 
 ## Paid runs
@@ -2174,3 +2174,153 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - **What follows:** `writer.PROMPT` stays at v6, and v7.md stays in the folder, unwired, as the recorded run's prompt.
     - Brain may hand the lead arm A's 26 rows with sentences alone. That would show whether v6 itself tells a wish as a fact in at least 3 answers.
     - If so, kind 2 may get another try, in a form other than v7's rule, with its own line first. If not, kind 2 is closed.
+- 5 Dec 02:42 IST, **the selector's doubt: where the gold mantra stood, read free for B on #363** (comment 7424374811; scratch `cdoubt/gold_rank.py`). Every doubt decline of side A in the two full runs, 38 in all (18 and 20):
+  - **The gold record picked: 13. The gold mantra picked, by another work's record: 9.** So in 22 of 38 the selector picked the right mantra and still said its picks cannot answer: B's "too strict" cause. The gold mantra was first in the pool in 12 of the 22.
+  - **In the pool, not picked: 10.** These are q1049, q2002, q2004, q2014 twice, q2017 twice (rank 1 both times), q2035, q2079 and q1084.
+  - **Absent from the pool: 6.** These are q1005 and q2018 in both runs, q1012 and q3064. `write` cannot help these.
+  - The traces keep neither `missing` nor the pick labels.
+  - **Added to the paired run's report, beside the line, before any run:** side A's doubted rows are split by these four kinds, with each kind's labels under `write`. The four points do not change.
+  - B may draft select v3 (a question answered in its main point is answerable). C reviews it.
+  - **`selector_missing` added to the record** (D's proposal on #363, B's column): yes or no only, never the words, behaviour-neutral, with a test. B's other column, the kinds of pick, needs a `picks` field on the `Selection` contract. That is B's change, one at a time; C recorded it as B's choice (comment 7424449704).
+- 5 Dec 02:46 IST, **C4.2's ranked order from the full run** (D's `vedic eval misses`, free; 107 answers not fully right):
+  - **By stage:**
+    - selector 21, plus the selector's doubt 8 (B's side, and C's measure of 1684de1);
+    - support check 20;
+    - search 14;
+    - writer 13;
+    - code checks 10;
+    - deep path 8;
+    - "code route" 9: lists by code, which the judge does not mark, as in the baseline;
+    - errors 2, judge 2.
+  - **By label: 12 of the run's 18 wrong answers are on the deep path** (12 of 80 deep answers; the baseline had 10 of 79). The normal path has 6 wrong in 271.
+  - **What the 12 deep wrongs are** (the judge's reasons, read locally; IDs only here). Most are one bad sentence among 6 to 19 good ones:
+    - **5, a claim about the passages themselves:** that two are on the same or another mantra, that one work wrote both, or that a deity is addressed where the passage names none. q1066, q2031, q2033, q2077, q2086.
+    - **3, a view given to the wrong commentator through a pronoun** ("He" after another name, or a translator credited with the original's view): q2051, q2062, q3086.
+    - **4, misreadings or drift:** q1013, q2030, q2038, q3053.
+  - **A code rule on such claims would be too blunt** (scratch `c42f/cross_claims.py`). Its cue words appear in 27 of 80 deep answers in the full run and 30 of 79 in the baseline: 33 fully right, 14 partly right and 10 wrong in all. So, as with gap 3, there is no code drop.
+  - **The next C4.2 candidate is the deep path's cross-passage claims,** in the deep writer's prompt (`write_deep`) or the deep check's (`check_deep`). The deep check passed these sentences. Each would get a line and a measured run first. A paired deep run on the 83 theme questions costs about $13.40 an arm at $0.1618 a deep answer, so it goes to Brain before any NEED.
+- 5 Dec 02:53 IST, **the selector's doubt: select v3 joins the run as a second arm, and its line is written before any run** (B's v3, ab72cb5 on `data`; B's line, #363 comment 7424463587; Brain's ANSWER; C's review and line, comment 7424633164).
+  - **C's review of v3: it may run as written.** It changes two lines of v1: the `answers` label adds "or what it mainly asks", and `can_answer` is true when one `answers` pick says what is mainly asked, with the smaller part named in `missing`.
+    - **It drops v1's "answers or supports, together".** A pool of `supports` picks alone is false under v3, which may decline questions v1 answers today. Side C (below) is for that.
+    - **A true reply that names a missing part is not capped at partial.** Only the writer's gap report makes it partial, while `doubt=write` caps every doubted answer. This is reported beside the line from `selector_missing` (a5fc8f2, D 167be4e). A code cap would get its own line.
+  - **Two arms on one commit, on mini:** (v1, write), as in the line above, and (v3, decline), with `--select-prompt 3` once v3 is on `main` and both landings are synced. (v1, decline) needs no arm: the (v1, write) traces give it for each draw (above).
+  - **Side C, made by code before any run:** 40 regression360 questions. Both full runs answered them on the normal path with the selector confident, and judged them fully or partly right both times. 181 qualify outside side A; 40 were drawn with seed 20261205. Scratch `cdoubt/make_side_c.py`; file `side-c.jsonl`, sha256 f5b9bd0004b14564…. One draw per arm, counted by code, no judge.
+    - **(v1, write)'s four points above count sides A and B only.** On side C, (v1, write)'s doubts are reported beside the line.
+  - **v3's line** (B's numbers, with (a) read against the same run as Brain said; B may change a number before the run starts):
+    - **(a)** On side A over two draws, the questions v3 does not decline, minus those (v1, decline) does not decline, is at least **14**. v1 alone answers about 9 of the 28 a draw, so against zero B's 10 would pass on noise. **B set 14 before any run** (#363, 7424662053), against C's proposed 20: only about 11 a draw are cause 2 (22 of 38), and 14 asks for about two thirds of them.
+    - **(b)** On side A, v3's wrong answers minus (v1, decline)'s, over the two draws, is at most 4.
+    - **(c)** On side B, v3 shows a sentence on at most 1 more row than (v1, decline), over the two draws. A sentence on cdb-r098, cdb-r108 or cdb-r118 where (v1, decline) declined sinks v3.
+    - **(d)** On side C, v3 declines at most 2 more of the 40 than (v1, decline).
+  - **What follows:**
+    - **All four pass:** B's 360 run follows. It is above $20, so it needs the lead's word.
+    - **(v1, write) passes its own four as well:** both go to the lead. C's view is v3 first; `write` would then be measured again on v3's doubts.
+    - **Any of the four fails:** v3 stays unwired.
+  - **Cost:** about $3.40 an arm (182 questions at about 1.7 cents, plus about $0.30 of judge on side A), about $6.80 in all, ceiling about $4.50 an arm. This replaces the line's earlier figure of $2.70 with a $4 ceiling.
+  - **A's point on #365** (a pool of `supports` picks alone): side C is its guard, as B agreed. The pick labels are kept nowhere: the runs were live, the call log has no reply text, and record mode would replay the second draw (C's comment 7427686300).
+- 5 Dec 05:47 IST, **C4.2, the deep path's claims about the passages: the line, written before any run** (Brain's ANSWER: one rule, one arm of about $14). Drafted at 05:30, during landing 69's hold on saves.
+  - **Where: the deep check's prompt (`check_deep` v2), not the deep writer's.**
+    - A passage's title names only its work, never its mantra (`document_titles`), so that no model has a reference to copy. So neither the deep writer nor the deep check can know whether two pieces are on the same mantra. Every such sentence is unchecked today. check_deep v1 says nothing about it, and it passed all 5.
+    - The check is a filter: it can only drop sentences. So its cost is bounded in shown sentences and in fully right answers, and it cannot add a claim the way writer v7 did (#45: wrong 0 to 6).
+  - **The rule (v2 is v1 plus one paragraph; a test pins exactly that).** A sentence that says how its cited passage stands to other passages is supported only when its own cited text says it. That covers:
+    - two pieces on the same mantra, or on different ones;
+    - one commentator or work wrote both;
+    - a passage says the same as an earlier one;
+    - whom a mantra addresses, or who speaks in it.
+    - Such a sentence is otherwise partly or not_supported, so it drops.
+  - **The design: a replay, not a new deep arm.** Each answer is paired with itself, so the writer's draw drops out (wrong 10 and 12 in the two runs).
+    - **Input:** every deep answer of `baseline-20261204-mini` (79) and `full360-20261205-mini` (80), with its shown sentences, cited pieces and titles as live.
+    - **R1** is check_deep v1 again: the control, showing how far the check moves on its own. **R2** is check_deep v2 (`check_deep(..., prompt=PROMPT_PASSAGES)`).
+    - Code drops partly and not_supported as live and takes the decision again. The answers that change go to judge/v1; every other answer keeps its mark, as in D's `replay-checks`.
+    - **What a replay cannot show:** the deep path's refill after a part loses its sentences. A run's answers keep a deep answer's sentences flat, with no part number, so the replay cannot see a part emptied either. The decision is taken on whole counts, by D's replay rule (C's rule, q2033): nothing kept is a decline; more than half dropped, or the writer's gap, is partial. The judge reads the kept sentences, so the labels carry the change. Corrected at 05:55 IST, before any run (D asked where the deep decision is taken); no bar changes.
+    - **As live:** a sentence with no verdict from the check drops (D-68's withhold). A failed check call leaves its answer unchanged in both R1 and R2 and is counted, with no Haiku fallback in the replay.
+  - **Controls** (scratch `c42f/deep_controls.py`): deep answers 79 and 80; gold mantra chosen 57 and 58; fully right 52 and 54; wrong 10 and 12; shown sentences 766 and 804.
+  - **The line, over both runs' 159 deep answers together:**
+    1. **The gain:** wrong under R2 is at most wrong under R1 minus 4. That is twice the two runs' spread. 5 of the full run's 12 wrongs are this kind.
+    2. **Fully right:** R2 at least R1 minus 3.
+    3. **Shown sentences:** R2 at least 97 in 100 of R1's.
+    4. Wrong references and inexact quotes stay 0. Drops cannot add any.
+  - **Beside the line, not points:**
+    - the 12 deep wrongs of the full run (q1066 q2031 q2033 q2077 q2086; q2051 q2062 q3086; q1013 q2030 q2038 q3053), with their labels under R1 and R2;
+    - how many answers R1 alone changed;
+    - the share of R2's extra drops whose sentence has the cue words of `c42f/cross_claims.py`;
+    - answers that lose every sentence.
+  - **What follows:**
+    - **All four pass:** `check_deep` v2 becomes the deep check's prompt, and the next full run reads it. Before it goes live, the Haiku fallback (`check_support`, used when the Opus call fails) needs the same rule. Otherwise a failed call would show the sentences v2 drops (D's nit on #371). The switch is the lead's word.
+    - **Point 1 fails:** v1 stays, and this kind is closed for the check. The writer gets no rule without a new line.
+    - **Point 2 or 3 fails:** v1 stays.
+  - **Cost, from the call log of 4 and 5 Dec:** a deep check call has a median of $0.026 (Opus, one call an answer).
+    - 159 answers by 2 replays is about $8.30, plus judge/v1 on the changed answers (at most 318 at about $0.004), about $1.30. **About $9.60, ceiling $12.**
+    - A live deep arm on the 83 would cost about $13.40 and carry the writer's noise.
+  - **Built (this save, behaviour-neutral):** `deep_check.PROMPT_PASSAGES` = v2, and `check_deep(..., prompt=)`. The deep path still asks v1. Tests cover both.
+  - **D's part:** a deep mode of `replay-checks` that calls the deep check with a chosen prompt.
+    - **Fallback** if D cannot build it: a live arm on the 83 with a run setting, judged. Its points: wrong at most 6, fully right at least 52 in 80, and shown sentences at least 97 in 100 of the lower control's, each per 80 deep answers.
+- 5 Dec 05:47 IST, **#361, the planner's topic shortlist from list v1: the line, written before any run** (Brain's ANSWER: its own arm against the same controls).
+  - **The shape: the whole of v1,** 392 topics with English labels, about 7,000 tokens. That adds about 1.4 cents a deep question at Sonnet's $2 a million input tokens.
+    - A list narrowed by shared words (01:21 above) matched no topic for 7 of 79 questions, and cannot show that it holds the right topic.
+    - The whole list measures the topics themselves. Narrowing is a cost step for later, if the whole list passes.
+  - **The arm:**
+    - the 83 questions that went deep in either full run, on mini, one draw, judge/v1;
+    - `Services.topics` is `whole_list("v1")`, and everything else is default;
+    - check_deep stays v1, so the two lines stay apart.
+  - **Controls:** the two full runs' deep answers.
+    - Gold mantra chosen: 57 of 79 and 58 of 80 (72%). Only 50 questions chose it in both draws, so a question often moves between draws.
+    - Fully right 52 and 54 (65.8% and 67.5%); wrong 10 and 12.
+  - **The line.** It counts the arm's deep answers. A question that does not go deep in the arm is reported, not counted.
+    1. **The gain:** the gold mantra is chosen in at least 82% of deep answers. The controls had 72% and 72.5%, and the draw-to-draw spread is about 5 points.
+    2. **Wrong:** at most 12 per 80 deep answers, the higher control.
+    3. **Fully right:** at least 63% of deep answers, the lower control less about 3 answers in 80.
+  - **Beside the line, not points:**
+    - topics picked per question (0 to 5);
+    - the mantras the finder added, and how many reached the writer;
+    - cost and seconds per deep answer (controls: medians $0.158 and $0.159; 24.3 and 24.4 s);
+    - plan calls that failed.
+  - **What follows:**
+    - **All three pass:** the shortlist goes in by default, and the next full run reads it.
+    - **Point 1 fails:** topics stay unwired for the planner. The list stays for search.
+    - **Point 2 or 3 fails:** the shortlist stays unwired.
+  - **Cost:** 83 answers at about $0.176 is about $14.60, plus about $0.35 of judge. **About $15, ceiling $18.** That is under $20.
+  - **A combined live run adds little.**
+    - The arm's judged answers can go through R2's replay too: 83 deep-check calls, about $2.20 plus the judge. That reads both changes together.
+    - A combined live run would add only the refill step that a replay cannot run. So neither decision needs one.
+  - **Built (this save, behaviour-neutral):** `planner.whole_list(version)` reads A's `load_topics` once and offers every topic to every question. `Services.topics` stays `no_topics`. Tests cover it.
+  - **D's part:** a run setting that sets `Services.topics` to `whole_list("v1")`.
+- 5 Dec 06:51 IST, **the selector pair read by both lines: `decline` stays, the doubt measure is CLOSED, and select v3 stays unwired.** Runs `c363-{v1w|v3d}-{a1|a2|b1|b2|c1}-20261205`, one run code, judge/v1 on the four side-A runs. Read with scratch `cdoubt/read_pair.py`; it matches D's tables (#363, 7429184706).
+  - **(v1, write), the line of 1684de1:**
+    1. Enough to read: A_d 24, B_d 30. **Passes.**
+    2. Of A_d, fully right 12 plus partly right 7 is 19 of 24. **Passes.**
+    3. Wrong 0 (at most 3); wrong references and inexact quotes 0. **Passes.**
+    4. Side B: 5 of the 30 doubted rows show a sentence (at most 1), and cdb-r098 and cdb-r118 are among them. **FAILS,** and each red row would sink it alone.
+    - By the line, `decline` stays and the measure closes, with no new version.
+  - **(v3, decline), the line of 70a3bd2 with B's (a) of 14:**
+    - **(a)** Side A not declined: v3 30, (v1, decline) 28, a gain of 2 (at least 14). **FAILS.**
+    - **(b)** Wrong: v3 2, (v1, decline) 1 (at most +4). Passes.
+    - **(c)** Side B rows showing a sentence: v3 9, (v1, decline) 8 (at most +1), but cdb-r098 in draw 1 sinks it. **FAILS.**
+    - **(d)** Side C declined: v3 1, (v1, decline) 1 (at most +2). Passes.
+    - By the line, v3 stays unwired. v3 barely moves the doubt: it declined 26 of side A's 56 draws, against 28.
+  - **Beside the lines:**
+    - **A_d by where the gold mantra stood, with labels under `write`:**
+      - record picked 8 (7 fully right, 1 partly);
+      - mantra picked 4 (all fully right);
+      - in pool, not picked 6 (1 fully, 3 partly, 2 declined wrongly);
+      - absent 6 (3 partly, 3 declined wrongly).
+    - **The 5 declined wrongly under `write`:** the writer wrote no sentence, and no check dropped one (D).
+    - **`selector_missing`** is true on all 24 doubted side-A rows. So it does not tell a wrong doubt from a right one.
+    - **The route splits the sides, but the sets made that split.** A_d is specific 16 and word_meaning 8; B_d is mantra_quote 25 and compare 5. No unanswerable specific question was in the run, so a rule by route would be untested where it matters. **C proposes no rule from it.** The set that could test one is #61's.
+    - **Under today's default, side B shows sentences where the selector was confident:** 8 rows, each in one of the two draws (cdb-001, cdb-006, cdb-008, cdb-030, cdb-031, cdb-033, cdb-036 and cdb-r098). That is the selector's own, not the switch's. Unjudged. Their IDs go to B.
+    - Cost: 1.24 cents a doubted question under `write`, with a median of 9.9 s and p90 12.1 s.
+  - **What follows:** nothing switches, so nothing goes to the lead for a word. The selector's doubt stays the largest single cause of wrong declines (about 20 a full run). The next try needs either B's search side (the absent and unpicked kinds, 12 of 24) or #61's set.
+  - Real spend of the pair, from the call log: $4.83 ($4.35 answers, $0.48 judge; D's nit on #371).
+- 5 Dec 07:47 IST, **#361's shortlist arm read by the line (c033bd4): point 1 FAILS, so topics stay unwired for the planner.** Run `c361-topics-v1-20261205` (D: 83 of 83, 0 errors, manifest b1b7073acc36edab, $15.07 real by the call log, 644 calls). Read with scratch `c358/read_shortlist.py`, against the two full runs on the same 83.
+  - **Point 1:** the gold mantra was chosen in **55 of 80** deep answers, **68.8%** (at least 82%; the controls had 57 of 79 and 58 of 80). **FAILS.** By the line, the decision does not wait for points 2 and 3. The judge (printed $4.69) can change no verdict here.
+  - 3 questions did not go deep in the arm (q1078, q1087, q2042), reported and not counted.
+  - **Why the topics did not help, from the traces:**
+    - The planner picked 5 topics, the maximum, in 77 of 80 answers (3 in the other 3).
+    - The chosen topics' mantras (B's finder, rebuilt offline) hold the gold mantra in **63 of 80** answers. The topics do find it.
+    - But `choose_mantras` fuses the finder's list as one more ranking, at the same weight as each part's search ranking. That long list displaces mantras search ranked well.
+    - Gold gained against both controls: q2057, q2061, q2089, all through a topic. Gold lost against both: q1013, q2038, q2066.
+  - **Beside the line:**
+    - Cost median $0.185 a deep answer (controls $0.158 and $0.159), 2.6 cents more, against the estimated 1.4.
+    - Seconds median 30.2 (controls 24.3 and 24.4). D's first sentence: p50 29.96 s, p95 44.66 s.
+    - Wrong references 0, inexact quotes 0.
+  - **What follows:** the topics stay unwired; the list stays for search. Nothing goes to the lead for a switch.
+    - A different use of the tags, such as a small boost for a searched mantra that a chosen topic also holds, instead of a list of its own, would be a new design. It would need its own line and run. It is noted for B and A, not planned.

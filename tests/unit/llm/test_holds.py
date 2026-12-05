@@ -30,7 +30,16 @@ from vedic.llm.testing import GatewayEnv
 
 PROMPT = ("test", 1)
 USER = "An invented question about a lamp and a river."
-TODAY = ledger.now_utc().date().isoformat()
+# Every clock of the gateway is `ledger.now_utc`. Each test reads it at one fixed instant, so
+# a run across 00:00 UTC cannot split a test over two days (13 failed so in landing 69's
+# check, when TODAY was read from the real clock at import).
+NOW = datetime(2026, 11, 30, 9, 0, tzinfo=UTC)
+TODAY = NOW.date().isoformat()
+
+
+@pytest.fixture(autouse=True)
+def fixed_clock(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(ledger, "now_utc", lambda: NOW)
 
 
 def record(call_id: str, cost: float, day: str = TODAY, **more: Any) -> CallRecord:
@@ -201,9 +210,11 @@ def test_the_holds_files_of_days_gone_by_are_removed(
 
 RACER = """
 import sys
-from vedic.llm import holds
+from datetime import datetime
+from vedic.llm import holds, ledger
 
-who, tries = sys.argv[1], int(sys.argv[2])
+who, tries, now = sys.argv[1], int(sys.argv[2]), datetime.fromisoformat(sys.argv[3])
+ledger.now_utc = lambda: now  # the test's fixed instant, not the real clock
 taken = 0
 for n in range(tries):
     if isinstance(holds.take(f"{who}-{n}:1", 0.25, cap=1.0), holds.Hold):
@@ -225,7 +236,7 @@ def test_four_processes_racing_for_the_last_room_never_pass_the_cap(
 
     racers = [
         subprocess.Popen(
-            [sys.executable, str(script), f"w{i}", "10"],
+            [sys.executable, str(script), f"w{i}", "10", NOW.isoformat()],
             stdout=subprocess.PIPE,
             env={**os.environ, **env},
         )

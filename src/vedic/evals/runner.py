@@ -120,6 +120,13 @@ class Trace(BaseModel):
     # Session C's record (#222): the question asks for a way to harm someone, by the
     # understand step or by the request check when a run sets it. False in older traces.
     asks_harm: bool = False
+    # Session C's record: the selector kept passages and said they cannot answer, whatever
+    # `selector_doubt` then did (the selector-doubt measure, C's log of 5 Dec). False in
+    # older traces, and for a selector that failed.
+    selector_doubted: bool = False
+    # Session C's record (#363): the selector named a part its picks do not cover. A yes or
+    # no, never the words. False in older traces, and for a selector that failed.
+    selector_missing: bool = False
     language: str | None = None
     candidate_ids: tuple[str, ...] = ()
     selected_ids: tuple[str, ...] = ()
@@ -140,6 +147,9 @@ class Trace(BaseModel):
     # the deep path's reading), and the mantras the deep path read. Empty in older traces.
     read_ids: tuple[str, ...] = ()
     deep_mantras: tuple[str, ...] = ()
+    # Session C's record (#361): the topic IDs of session A's list the deep planner chose.
+    # Empty in older traces, and while a run gives the planner no topics.
+    deep_topics: tuple[str, ...] = ()
     # The deep path's parts: planned (session C's record) and shown with a sentence. An empty
     # part is 0 < parts_shown < deep_parts: such an answer is partial with gap_reported, whether
     # or not the writer named the gap (37bc0b9), so these tell C4.2's misses an empty part from
@@ -256,6 +266,9 @@ class RunInfo(BaseModel):
     # Session C's request check beside understand (#222) in this run. False: off, as the API
     # has it until the lead's word.
     request_check: bool = False
+    # Session A's topic list given whole to the deep planner (#361), such as "v1". None: no
+    # topics, as the API has it.
+    topics: str | None = None
 
 
 def new_run_id(set_name: str) -> str:
@@ -370,6 +383,7 @@ def live_answer(
     word_lookup: bool = False,
     write_prompt: int | None = None,
     request_check: bool = False,
+    topics: str | None = None,
 ) -> LiveAnswer:
     """Session C's pipeline on live services, built once, at the first question, by the same
     function that builds it for /v1/ask (`vedic.api.wiring.live_pipeline`). Session B's search
@@ -413,6 +427,8 @@ def live_answer(
         more["write_prompt"] = write_prompt
     if request_check:
         more["request_check"] = True
+    if topics is not None:
+        more["topics"] = topics
 
     async def build() -> tuple[Any, list[str] | None]:
         pipeline = await wiring.live_pipeline(
@@ -507,6 +523,8 @@ async def run_question(question: SetQuestion, answer: AnswerFn, run_id: str) -> 
         decision=data.get("decision") or ended,
         route=data.get("route"),
         asks_harm=bool(data.get("asks_harm", False)),
+        selector_doubted=bool(data.get("selector_doubted", False)),
+        selector_missing=bool(data.get("selector_missing", False)),
         language=data.get("language"),
         candidate_ids=tuple(data.get("candidate_ids", ())),
         selected_ids=tuple(data.get("selected_ids", ())),
@@ -523,6 +541,7 @@ async def run_question(question: SetQuestion, answer: AnswerFn, run_id: str) -> 
         selected_arms=data.get("selected_arms", {}),
         read_ids=tuple(data.get("read_ids", ())),
         deep_mantras=tuple(data.get("deep_mantras", ())),
+        deep_topics=tuple(data.get("deep_topics", ())),
         deep_parts=data.get("deep_parts"),
         parts_shown=len(parts),
         calls_ended=data.get("calls_ended", {}),

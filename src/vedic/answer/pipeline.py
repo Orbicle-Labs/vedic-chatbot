@@ -295,6 +295,14 @@ class AskRecord(BaseModel):
     # Why an answer is partial (C4.2): the writer said a part is not in its passages, or it
     # was cut off. Partial without it means more than half the sentences were dropped.
     gap_reported: bool = False
+    # The selector kept passages and said they cannot answer the question, whatever
+    # `Services.selector_doubt` then did with it: declined, or written as partial at most. A
+    # selector that failed is not a doubt (`calls_ended` names it). For the paired measure of
+    # the doubt setting (C's log, 5 Dec 02:14 IST).
+    selector_doubted: bool = False
+    # The selector named a part of the question its picks do not cover (`Selection.missing`).
+    # Yes or no only: the record never holds the text (B on #363).
+    selector_missing: bool = False
     dropped: dict[str, int] = Field(default_factory=dict)  # the check that dropped it -> sentences
     support: dict[str, int] = Field(default_factory=dict)  # support verdict -> sentences
     references: tuple[str, ...] = ()  # "mantra_id|work_id"
@@ -330,6 +338,9 @@ class AskRecord(BaseModel):
     deep_mantras: tuple[str, ...] = ()
     deep_parts: int | None = None
     deep_check: str | None = None
+    # The topic IDs the planner chose from the shortlist (#361): IDs of session A's list, never
+    # visitor text. Empty while `Services.topics` gives no shortlist.
+    deep_topics: tuple[str, ...] = ()
     # M2: each deep part shown -> ms from the request's start when it was first shown. Numbers
     # only, so retention keeps them; they show what part by part gains over the whole answer.
     part_ms: dict[int, int] = Field(default_factory=dict)
@@ -401,6 +412,7 @@ class _Run:
     deep_mantras: tuple[str, ...] = ()
     deep_parts: int | None = None
     deep_check: str | None = None
+    deep_topics: tuple[str, ...] = ()
     part_ms: dict[int, int] = field(default_factory=dict)  # M2: part -> ms when first shown
     calls: list[Reply] = field(default_factory=list)
     ended: list[CallEnded] = field(default_factory=list)  # paid calls that gave no answer
@@ -413,6 +425,8 @@ class _Run:
     selected_arms: dict[str, int] = field(default_factory=dict)
     written: list[Sentence] = field(default_factory=list)
     gap_reported: bool = False
+    selector_doubted: bool = False
+    selector_missing: bool = False
     dropped: Counter[str] = field(default_factory=Counter)
     _started: dict[str, float] = field(default_factory=dict)
     # Audit 6.1: the request's start, its first sentence, what each stage read, the prefetch.
@@ -527,6 +541,8 @@ class _Run:
             sentences_written=len(self.written),
             sentences_shown=len(shown),
             gap_reported=self.gap_reported,
+            selector_doubted=self.selector_doubted,
+            selector_missing=self.selector_missing,
             dropped=dict(self.dropped),
             support=support_counts(self.written),
             references=tuple(f"{ref.mantra_id}|{ref.work_id}" for ref in references),
@@ -549,6 +565,7 @@ class _Run:
             deep_mantras=self.deep_mantras,
             deep_parts=self.deep_parts,
             deep_check=self.deep_check,
+            deep_topics=self.deep_topics,
             part_ms=dict(self.part_ms),
             **_list_fields(self.listing),
         )
@@ -1096,6 +1113,8 @@ async def _answer(
             run.end("select", failed.ended)
         else:
             run.calls_ended[f"select.{failed.failure}"] += 1
+    run.selector_doubted = failed is None and bool(selected) and not selection.can_answer
+    run.selector_missing = failed is None and bool((selection.missing or "").strip())
     doubted = not selection.can_answer and services.selector_doubt == "write"
     declined = failed is not None and services.selector_failure == "decline"
     if declined or not selected or not (selection.can_answer or doubted):
@@ -1282,6 +1301,7 @@ async def _deep(
         run.end("plan", planned.ended)  # cut off or refused: the question is searched as one part
     subs = planned.plan.sub_questions
     run.deep_parts = len(subs)
+    run.deep_topics = tuple(planned.plan.topic_ids)
     yield run.stage("plan", "done", len(subs))
 
     yield run.stage("search", "start")

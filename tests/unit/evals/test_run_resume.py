@@ -450,6 +450,20 @@ def test_the_cap_and_the_rate_limits_are_no_part_of_what_a_run_ran_on(tmp_path: 
     assert manifests.config_hashes(config)["pipeline.yaml"] != before["pipeline.yaml"]
 
 
+def test_the_injection_filter_is_no_part_of_what_a_run_ran_on(tmp_path: Path) -> None:
+    # No eval run wires the filter, so its threshold changes no run's answer (#168, 5 Dec).
+    config = tmp_path / "config"
+    config.mkdir()
+    app = "scope: mini\ninjection_filter:\n  threshold: {t}\nprivacy:\n  redact_contacts: {r}\n"
+    (config / "app.yaml").write_text(app.format(t="null", r="false"), encoding="utf-8")
+    before = manifests.config_hashes(config)
+    (config / "app.yaml").write_text(app.format(t=0.7, r="false"), encoding="utf-8")
+    assert manifests.config_hashes(config) == before
+    # Privacy is read by the run's wiring, so it still counts.
+    (config / "app.yaml").write_text(app.format(t=0.7, r="true"), encoding="utf-8")
+    assert manifests.config_hashes(config) != before
+
+
 def test_a_limited_run_grows_into_its_full_run_and_pays_for_no_question_twice(
     set_file: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -694,6 +708,26 @@ def test_a_run_may_measure_the_balanced_named_mantra_pool_and_never_enters_the_h
     assert code == 2 and "never in history.csv" in out
     code, out = invoke(*run_args(set_file, "--request-check", "--invented"))
     assert code == 2 and "has no request check" in out
+
+    # And for #361's topic list: handed on only when asked, kept in run.json, counted as deep
+    # questions in the estimate, never in history, and only a list that has its file.
+    code, out = invoke(
+        "run", "--set", str(set_file), "--run-id", "tp", "--topics", "v1", "--max-usd", "0"
+    )
+    assert code == 0, out
+    assert asked[-1]["topics"] == "v1"
+    assert runner.load_info("tp", tmp_path / "runs").topics == "v1"
+    assert runner.load_info("rc", tmp_path / "runs").topics is None
+    assert "topics" not in asked[-2]  # a run without it hands nothing on
+    code, out = invoke(
+        "run", "--set", str(set_file), "--run-id", "tp2", "--topics", "v1", "--history",
+        "--max-usd", "0",
+    )  # fmt: skip
+    assert code == 2 and "never in history.csv" in out
+    code, out = invoke(*run_args(set_file, "--topics", "v1", "--invented"))
+    assert code == 2 and "has no deep planner" in out
+    code, out = invoke(*run_args(set_file, "--topics", "v999"))
+    assert code == 2 and "no config/taxonomy/v999.yaml" in out
 
 
 # ---------------------------------------------------------------- reading two runs

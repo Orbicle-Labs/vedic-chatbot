@@ -79,6 +79,40 @@ async def test_one_call_sets_every_sentence_and_a_missing_verdict_stays_not_chec
     assert checked.by == "opus" and len(checked.replies) == 1
 
 
+async def test_the_check_asks_the_prompt_it_is_given_and_the_deep_path_s_stays_v1(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """C4.2: a replay with v2 asks v2's recording; with no prompt named the check asks v1."""
+    env = temp_gateway(tmp_path, monkeypatch.setenv)
+    one = SENTENCES[:1]
+    for prompt, out in (
+        (deep_check.PROMPT, CheckOut(verdicts=[VerdictOut(n=1, verdict="supported")])),
+        (deep_check.PROMPT_PASSAGES, CheckOut(verdicts=[VerdictOut(n=1, verdict="partly")])),
+    ):
+        register_reply(
+            env.recordings,
+            role=deep_check.ROLE,
+            prompt=prompt,
+            user=user_message(one, TITLES),
+            text=out.model_dump_json(),
+            schema=CheckOut,
+        )
+    assert deep_check.PROMPT == ("check_deep", 1)
+    assert (await check_deep(one, TITLES)).sentences[0].checks.support is Support.SUPPORTED
+    v2 = await check_deep(one, TITLES, prompt=deep_check.PROMPT_PASSAGES)
+    assert v2.sentences[0].checks.support is Support.PARTLY
+
+
+def test_v2_is_v1_with_one_paragraph_on_claims_about_the_passages() -> None:
+    def paragraphs(version: int) -> list[str]:
+        text = (ROOT / "prompts" / "check_deep" / f"v{version}.md").read_text(encoding="utf-8")
+        return [p.strip() for p in text.split("\n\n") if p.strip()]
+
+    v1, v2 = paragraphs(1), paragraphs(2)
+    assert v2[:2] + v2[3:] == v1
+    assert "same mantra" in v2[2] and "never the mantra" in v2[2]
+
+
 async def test_a_cut_off_opus_call_falls_back_to_haiku_and_is_counted(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

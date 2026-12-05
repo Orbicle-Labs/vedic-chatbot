@@ -221,6 +221,20 @@ def test_an_error_that_is_not_from_the_sdk_is_left_alone() -> None:
     assert claude.classify(ValueError("bug")) is None
 
 
+def test_a_dropped_claude_connection_is_an_error_that_is_asked_again() -> None:
+    dropped = claude.classify(anthropic.APIConnectionError(request=_REQUEST))
+    assert dropped is not None
+    assert (dropped.status, dropped.detail, dropped.retryable) == (
+        "error",
+        "APIConnectionError",
+        True,
+    )
+    timeout = claude.classify(anthropic.APITimeoutError(request=_REQUEST))  # its subclass
+    assert timeout is not None and (timeout.status, timeout.dropped) == ("timeout", False)
+    bad = claude.classify(_status_error(anthropic.BadRequestError, 400))
+    assert bad is not None and not bad.retryable
+
+
 class _FakeMessages:
     def __init__(self, message: anthropic.types.Message) -> None:
         self.message = message
@@ -326,6 +340,26 @@ def test_gemini_errors_are_sorted(error: Exception, status: str) -> None:
     failure = gemini.classify(error)
     assert failure is not None
     assert failure.status == status
+
+
+def test_only_a_dropped_gemini_connection_is_asked_again() -> None:
+    dropped = gemini.classify(httpx.ConnectError("invented"))
+    assert dropped is not None and dropped.retryable and dropped.status == "error"
+    other = gemini.classify(httpx.InvalidURL("invented"))  # an httpx error, but no transport
+    assert other is not None and not other.retryable
+    for line_dropped in (httpx.ReadError("invented"), httpx.RemoteProtocolError("invented")):
+        sorted_ = gemini.classify(line_dropped)
+        assert sorted_ is not None and sorted_.retryable, type(line_dropped).__name__
+    # Transport errors of the setup fail the same way every time (C's note on b30b46c).
+    for setup in (
+        httpx.ProxyError("invented"),
+        httpx.UnsupportedProtocol("invented"),
+        httpx.LocalProtocolError("invented"),
+    ):
+        sorted_ = gemini.classify(setup)
+        assert sorted_ is not None and not sorted_.retryable, type(setup).__name__
+    server = gemini.classify(_google_error(genai_errors.ServerError, 500, "INTERNAL"))
+    assert server is not None and not server.retryable
 
 
 def test_a_google_error_detail_holds_the_code_and_status_but_no_message() -> None:

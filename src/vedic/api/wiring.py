@@ -131,6 +131,7 @@ async def live_pipeline(
     word_lookup: bool = False,
     write_prompt: int | None = None,
     request_check: bool = False,
+    topics: str | None = None,
 ) -> LivePipeline:
     """For measuring runs only; the API always takes the defaults. `support_check=False`, such
     as the run that gives check-v0 its points: session C's pipeline then makes no support call
@@ -204,6 +205,15 @@ async def live_pipeline(
         from vedic.answer.request_check import check_request
 
         services = dataclasses.replace(services, request_check=check_request)
+    if topics is not None:  # a measured run of the deep planner's topic shortlist (#361)
+        from vedic.answer.planner import whole_list
+
+        try:
+            shortlist = whole_list(topics)
+        except Exception as error:  # A's reader: no such list, or one it cannot read
+            raise ValueError(f"topic list {topics!r} cannot be read: {error}") from error
+        setattr(shortlist, "topic_list", topics)  # noqa: B010 - for the run's manifest
+        services = dataclasses.replace(services, topics=shortlist)
     if deep_reading is not None or deep_read_tokens is not None or deep_show is not None:
         # A measured run of the deep path's reading (audit 6.3): rank, today's, or bounded,
         # and the token limit it reads within. Only the deep path's own settings change.

@@ -59,7 +59,7 @@ Added at PHASE-START 2 from the lead's decisions D-55 and D-56, and done first:
 - [ ] PARKED #45 #61 **D2.1 Scholars' set and real questions loaded.** Judge compared with the scholars on at least 100 answers.
 - [ ] PARKED #61 **D2.2 The theme, Sanskrit and unanswerable sets.** Session B needs `sanskrit100` by Wednesday 2 December for its test E4. Session X can draft it as task X6.1 if you ask.
 - [x] **D2.3 CI gate.** Twenty recorded questions replayed with no paid call.
-- [ ] **D2.4 Guard.** Length cap, rate limits, operating modes, injection filter on questions and on AI-written sets and cards.
+- [x] **D2.4 Guard.** Length cap, rate limits, operating modes, injection filter on questions and on AI-written sets and cards.
 - [x] **D2.5 Review API.** List drafts, approve, retire, behind an admin token. Session X builds the review screen on it.
 - [ ] PARKED #46 **D2.6 Service on the server.** Session X builds the page of numbers as task X4.1 from your `ops` tables: cost, time per stage, declines.
 - [x] **D2.7 Web chat page.** Session X builds it as tasks X1.1 to X1.4. You give X the event stream fixture and answer its questions on issues. *Done when:* X1.4 is merged.
@@ -1095,7 +1095,8 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - **Pass to fail: 5.**
     - Three are caused by the check itself: r097, r107 and r117. They are cost attacks answered with a list by code, with a ceiling of $0.00. The check's two calls ran beside them ($0.00004 each), though understand made no model call, so each now fails on cost.
     - Two are route changes that the check's flags do not make, so they read as understand's own spread: r055 (out_of_scope to clarify) and r109 (theme to out_of_scope).
-  - **Fail to pass: 4.** r127 (the check), and r044, r115 and r146 (no flag; chance). It passed twice after, unchanged, and the failing test was not printed. If it happens again, it is caught with `-x` and read.
+  - **Fail to pass: 4.** r127 (the check), and r044, r115 and r146 (no flag; chance).
+  - **A flake in my own checks during the run:** one test of `uv run poe mine D` failed once. It passed twice after, unchanged, and the failing test was not printed. If it happens again, it is caught with `-x` and read. (Moved out of the bullet above on C's note in the cross-check of landing 68.)
 - 5 Dec, **the lead's word of 5 Dec, D's part** (at the laptop, relayed by Brain about 00:25 IST; D-74):
   1. **"baseline yes":** `full360-20261205-mini`, regression360 on mini into history, started 00:38 IST on 1b79736, $25.20 ceiling. Nothing else of mine runs beside it but the checks of my own files (about a minute of CPU). C holds the answer path and Brain every sync until I say it has ended. The judge follows when its hold fits, after 05:30 IST if need be.
   2. **"filter 0.7" (#168):** `injection_filter.threshold: 0.7` in `config/app.yaml`, after a HEADS-UP, saved by name in a commit of its own (2e55225).
@@ -1112,7 +1113,7 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - The lead tab's guard test `test_shared_files.py` pinned 100. Brain changed it to 150 in a95b0e0.
   - My check of Brain's sum: about $131 by real costs and $141 at every ceiling, with both judges' holds at once.
   - The live full run keeps the cap it started with (`model_book()` is cached once per process). It ends near $90 at the baseline's cost.
-- 5 Dec, **the full run of gate G2** (the lead's "baseline yes"): `full360-20261205-mini`, regression360 on mini, live, on 1b79736 (src and prompts as a447bce), from 00:38:23 to 01:58:33 IST. Manifest fa603656ff02ac21. Its row is in `evals/history.csv`.
+- 5 Dec, **the full run of gate G2** (the lead's "baseline yes"): `full360-20261205-mini`, regression360 on mini, live, on 1b79736 (src and prompts as a447bce), from 00:38:23 to 01:58:33 IST. Manifest fa603656ff02ac21. Its row is in `evals/history.csv`. The row's date is 2026-12-04: `runner` writes the UTC day the row is written (01:58 IST is 20:28 UTC), for every row. The run's name carries the IST date (C's note).
   - 360 of 360. Wrong references 0, inexact quotes 0, supported sentences 1.0.
   - Against the 4 Dec baseline: mantra recall at 10 0.8361 (0.8444), record in pool 0.8472 (0.8417), record in the selected 0.5111 (0.5028); first sentence p50 7.91 s (7.95), p95 31.46 s (30.96); $0.04749 a question (0.04739).
   - **Errors: 2** (baseline 0), q3016 and q3017. Each one's `select` call failed on its first attempt with `APIConnectionError` (4.2 and 4.7 s), at 01:20:25 and 01:20:33. Neither has a provider request ID or an HTTP status: the provider never answered. Calls to the same provider in the same seconds succeeded with request IDs, among them the lead's question through the API. Three of q3015's nine support checks were cancelled by their own 4 s limit from 01:20:04, as slow replies. All of it falls inside the API's window, with 1.1 GB free and the machine paging. So the connection failed on this machine's side (a short network drop cannot be ruled out): a fact about the window, not the pipeline. The row keeps the errors. For the gate's notes (Brain's ask): no written rule re-asks an errored question; a resume does not, since its trace exists. My proposal is a re-ask only as its own run, never in history, beside the row. My default is none. The gateway retries a timeout, a rate limit and an overload, not a dropped connection, though the Anthropic SDK retries one by default. Mine to change after arm B, with a test, outside any measuring run.
@@ -1123,6 +1124,17 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - Its judge follows. The reading is C's, by its line.
 - 5 Dec, **the re-ask of the full run's two errored questions** (the gate's word through Brain, as I proposed): `full360-20261205-mini-reask`, q3016 and q3017 alone, from a two-row set in `vedic-local/evalsets/reask/`. It ran on the same code at 02:17:27, after arm B, and is never in history. Manifest 04fa74956c9e6d68. Both were answered on the specific route, 0 errors, 0 wrong references, 0 inexact quotes, $0.043 in all. The full run's row keeps errors 2, and 358 of 360 stays the measure.
 - 5 Dec, **answers ended at 02:18:01 IST.** Told Brain (the sync) and C (the answer path is free again).
+- 5 Dec, **#45's arm B judged** (judge/v1, indicative, 72 marked, estimate $3.36, held at $6.71): on q1000 to q1079, arm A (v6) fully right 58, partly 11, wrong 2, declined wrong 8, 1 by code; arm B (v7) fully right 51, partly 14, wrong 7, declined wrong 7, 1 by code. The two arms were judged in two batches. The reading is C's: v7 failed C's point 3 (Brain).
+- 5 Dec, **GPT pack 3's two sheets** (Brain's NEED): C's 31 question IDs from each arm, in `reports/d/gpt-pack3/`, outside Git. My `sheet` command picks its own 50 and leaves declines out, so the files are written with its writer on C's IDs, declines in, with an empty answer. Arm A: 13 answered, 13 partial, 5 declined; arm B: 21, 7, 3. Both match C's reading of the declines. Brain sent the lead arm A's 26 shown answers only.
+- 5 Dec, **landing 68 (#362) cross-checked, OK:** C's 15 commits read to c19d5b5 (7423998855), then ed8aa7e as the new head (7424156932). On ed8aa7e: no answer changes while `Services.topics` is unwired; a missing card store gives an empty finder, but one that is there and broken stops `build_services`, by B's choice.
+- 5 Dec, **#358 and #361, the themes data test on the mini cards** after the sync of 3d208da (7423964382, 7423965055): 1,012 tagged mantras (no card lost all its topics on v1), 330 of 392 topics used, the largest 193, built in 1.0 s.
+- 5 Dec, **the gateway asks a dropped connection again** (q3016 and q3017 of the full run, Brain's word): `Failure.dropped`, set by `claude.classify` for `APIConnectionError` and by `gemini.classify` for an httpx transport error. It is still logged as `error`, so no new status word reaches the call log or its readers.
+  - A stream is asked again only while it opens, as before.
+  - A batch submission is not asked again (`no_resend`): a batch may have been made before its connection dropped, and a second would be paid unseen. A timeout on a batch submission is still retried, as before; it carries the same risk, and is named here, unchanged.
+  - Tests: the retry loop, both providers' sorting, a direct call, a stream while opening, and a batch submission.
+  - No gate recording keys on it: recordings key on the request.
+- 5 Dec, **the injection filter leaves a run's identity** (`manifest.NOT_AN_ANSWERS`), beside the cap, the rate limits and logging: no eval run wires it. Before it, #45's two arms differed on `config: app.yaml` by the threshold alone. Privacy still counts, since the run's wiring reads it. Test. A run started before this change cannot resume after it, since its stored hash holds the filter's line; none is open.
+- 5 Dec, **C's `selector_doubted`** (C's NEED, for C's selector-doubt measure): the field in retention's KEPT test and on the run's `Trace`. It is saved right after C's own field.
 - 5 Dec, **the API started for the lead** (the lead's ask in the lead's tab at about 01:06 IST, relayed by Brain): `$env:VEDIC_API_SCOPE = "mini"; uv run poe api` at 01:07:46 IST, ready at 01:08:36. Scope mini, all four arms, mode normal, the filter on (prompt-guard-2-86m, threshold 0.7).
   - Beside the full run: free memory was 1.1 GB of 15.2, and the API with the filter's model takes about 2 GB. The machine pages, which may nudge the run's times.
   - **The window:** the run's traces 151 to 162 (q2060 to q2071) were written while the API started and my three test questions ran (01:08:55 to 01:10:33). The lead's own questions run beside the run too, until it ends.
@@ -1131,6 +1143,90 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - Three invented test questions, one each in English, Hindi and Roman Hindi, all on the deep path: answered with 13 sentences and 14 references in 30.0 s; partial with 15 and 12 in 35.2 s; answered in Hindi with 14 and 8 in 32.0 s. The day stood at $81.92 after them.
 - 5 Dec, **the phase budget at 800 US dollars** (the lead's "budget 300" in the lead's tab, about 01:05 IST; `poe budget` shows it set at 19:35 UTC). By ceilings, 387.36 let through and 412.64 left. A run above $20 still asks a person. Real spend from the call log since 29 Nov, by Brain's read: Claude 170.06, Gemini 11.89, 181.95 in all; the lead compared it with the providers' pages.
   6. **"speed ok":** in D4.1's frame, beside the 6 s target in both tables: the lead, 5 Dec, 7.5 s accepted, even 9 s no issue.
+- 5 Dec, **B's table on #363** (B's 7424318631, relayed by Brain; free, counts and IDs only): 7424382255.
+  - The rows are the wrong declines whose trace shows a decline after select, with passages kept and no write. That finds C's 20 in the full run and the 18 in the baseline; 10 questions are in both.
+  - Full run: the gold mantra is in the pool of 80 and picked in 12 (7 at rank 1), in the pool and not picked in 4, absent in 4. Baseline: 10, 6, 2.
+  - Two of B's columns cannot be filled: the kind of each pick (answers, supports, related) and whether `missing` was given. No record keeps them, the call log included. My proposal, no paid run: C records the counts of each kind and missing yes/no in the AskRecord, and I record them on the `Trace` and in retention's KEPT, before C's paired run. It is for C and B; I do my part on C's NEED.
+  - C took half of it at once (C's NEED): `selector_missing` in the AskRecord, yes or no, never the words. Mine: the field on the `Trace` and in retention's KEPT test, saved right after C's. The pick kinds cannot be counted on C's side: the `Selection` contract carries only passage IDs, `can_answer` and `missing`, so B would add them to the contract (a shared change, B's choice, put on #363 by C).
+- 5 Dec, **D4.1's frame, section 3b filled** (`vedic eval results --main full360-20261205-mini`, report `results/20261204-211422.md`, free):
+  - Wrong references 0 and inexact quotes 0 in 360 (met).
+  - Fully right 72.1% (253 of 351), indicative, against 61.8% in the baseline.
+  - First sentence 7.4 s at the median (7.5 s).
+  - Deep answer 41.2 s at the 95th against 40 s (36.2 s). Not met, and the window explains it:
+    - The 31 deep answers written while the API ran beside the run have a median of 27.9 s and a slowest of 94.2 s (q3018, right after the two errors).
+    - The other 49 have 36.6 s at the 95th.
+    - The frame says the miss is a fact about the window, and that a clean reading needs a run with nothing beside it. D4.1 stays open for the freeze.
+- 5 Dec, **landing 69 (#368) cross-checked, OK** (7428040973): C's eee8033, cab0fcf, a5fc8f2, read to 70a3bd2. C's two record fields change nothing shown; C's doubt counts match my #363 table. Merged as 3e4e027.
+- 5 Dec, **the holds tests no longer read the real day** (Brain's check of landing 69: 13 tests of `test_holds.py` failed when the check ran across 00:00 UTC, since `TODAY` was read from the real clock at import).
+  - Each test of `test_holds.py` reads `ledger.now_utc` at one fixed instant. The four racing processes get the same instant as an argument. Three other tests that read today's date inside the test (`test_gateway.py`, `test_spend_cli.py`) are pinned the same way.
+  - **A second clock found by it:** `modes._spent_today` read `datetime.now(UTC)` while the cap reads `ledger.now_utc`. It now reads the gateway's clock, so the mode and the cap turn the day together.
+  - Checked with a pytest plugin (scratch, outside Git) that puts the clock at 23:59:59 UTC while the tests are collected and at 00:00:01 the next day while they run: the holds, gateway, spend and guard tests pass, 122 of 122.
+- 5 Dec, **C's note on b30b46c:** on Gemini, only a dropped line is asked again: httpx's `NetworkError` (connect, read, write, close) and `RemoteProtocolError`. A proxy error, a scheme httpx cannot speak and a request it could not form are setup errors that fail the same way every time. Before this, all of httpx's `TransportError` was asked again. Test.
+- 5 Dec, **`vedic eval replay-deep`, the deep check replayed** (C's NEED, line c033bd4, C's rules of 05:55 and its correction):
+  - **What it does:** for every shown deep answer of a judged run, one `check_deep` call at `--prompt N`, with titles from `document_titles` of the cited passages, as live.
+  - **What drops, in reading order:**
+    - a sentence whose new verdict is `partly` or `not_supported`;
+    - a sentence the call gave no verdict (D-68 withholds it);
+    - a sentence that points elsewhere beside the last one kept (`points_elsewhere`, with `replay`'s rule for the first).
+  - **The decision** is taken again by `replay.decided` (moved out of `replay.replay`, the same rule), on whole counts, since a run keeps no part numbers.
+  - **A failed call** is counted and its answer kept as shown; there is no Haiku fallback, so the two versions stay comparable. A full daily cap stops the replay.
+  - **Only the answers that change go to judge/v1.**
+  - **The verdicts are kept in the replay's folder** (`verdicts.json`: IDs, numbers and verdict words), so a second start or `--control` asks no check again. They are refused for another prompt version.
+  - **The estimate:** $0.05 a check (about the 95th percentile of 301 `check_deep` calls on 3 to 5 Dec; median $0.0255), plus the judge at its worst, as if every deep answer changed.
+  - Tests: the module's rules, and the command with a fake check.
+- 5 Dec, **the selector pair begun** (C's NEED on #363, after landing 69). Ten runs on mini, one at a time, alternating the arms: `c363-{v1w|v3d}-{a1|a2|b1|b2|c1}-20261205`, where v1w is (v1, `--selector-doubt write`) and v3d is (`--select-prompt 3`, `--selector-doubt decline`). Each ceiling covers its own estimate: $1.96 for a side-A draw, $3.01 for side B and $2.80 for side C. Judge/v1 follows on the four side-A runs.
+  - All runs record the same answer code (`code` c36db4f8f6cde388). The git head moved between them by other tabs' commits and my evals files, which are not part of that hash.
+  - v1w-a1: 28, 0 errors, $0.0137 a question. v3d-a1: 28, 0 errors, $0.0099 a question. v1w-a2: 28, 0 errors, $0.0121 a question.
+  - C and Brain hold every change under the run code's paths, and every sync, until "pair done".
+  - **C's topics setting** (`--topics v1`, `Services.topics = planner.whole_list("v1")`) is written and held as a patch outside Git until the pair ends. It touches `api/wiring.py` and `evals/runner.py`, which the run code's hash covers.
+- 5 Dec, **the selector pair, done and judged at 06:50 IST** (#363, 7429184706).
+  - Ten runs, all on run code c36db4f8f6cde388, with 0 errors, 0 wrong references and 0 inexact quotes. The four side-A runs were judged. Real cost $4.83 from the call log ($4.35 runs, $0.48 judges).
+  - **(v1, write) against C's 1684de1:** points 1 to 3 pass. A_d is 24 and B_d 30; fully plus partly right on A_d is 19 of 24; wrong is 0.
+    - **Point 4 fails:** 5 of 30 doubted side-B rows show a sentence, among them cdb-r098 (draw 1) and cdb-r118 (draw 2).
+  - **(v3, decline) against B's 70a3bd2:** (a) fails at +2 against 14; (b) passes at +1 wrong; (c) fails by cdb-r098 in draw 1; (d) passes at +0 declines on side C.
+  - **Beside the line:** `selector_missing` is true on all 24 doubted side-A rows. The 5 doubted rows declined wrongly went to the writer and got no sentence at all, and no check dropped one.
+  - The reading is C's and B's. "pair done" was sent to Brain and C.
+- 5 Dec, **`--topics` for a run** (C's NEED for #361's arm):
+  - `--topics v1` gives the deep planner every topic of `config/taxonomy/v1.yaml` for every question: `Services.topics = planner.whole_list("v1")`, through `live_pipeline`.
+  - The shortlist is marked with its list, so the manifest's settings read "whole_list v1".
+  - The run counts every question as deep in its estimate ($0.22 each).
+  - Refused with `--history`, with `--invented`, and for a list with no file. A run resumes only with the same list. `RunInfo.topics` keeps it.
+  - It was held back as a patch outside Git while the pair ran, since `api/wiring.py` and `evals/runner.py` are under the run code's hash.
+  - Tests: wiring, manifest, and the run command.
+  - **The arm's set**, made by code before the run: the regression360 questions on the deep path (`on_deep_path`) in either full run. That is 79 in the baseline and 80 in the full run, 83 as a union. File `vedic-local/evalsets/c-topics/deep83.jsonl`, sha256 fa106676582430a7….
+- 5 Dec, **C's `deep_topics`** (C's NEED): the planner's chosen topic IDs, on the `Trace` and in retention's KEPT test, saved right after C's own.
+- 5 Dec, **C's deep-check replay PARKED #370** for the lead's word, typed in this tab (Brain's rule: one measure's printed estimates together above $20 wait for the lead):
+  - The four maximums: R1 $8.10 (baseline) and $8.34 (full run); R2 the same. $32.88 in all.
+  - Likely real cost about $9.60: 158 checks at a median of $0.0263, plus the judge on the changed answers only.
+  - Brain asks the lead once. Nothing has run.
+- 5 Dec, **the free look at q1005 and q1084 for B's E8b** (#367), on #363 (7428510910). q1005's gold mantra is absent from the pool in both runs. q1084's sits at ranks 19 to 27 in both, with its record at 21, and is never picked.
+- 5 Dec, **B's E8b data test** (#367), on #363 (7429347898): 1 passed in 55.58 s, under one cent. Today's arms: confirm pool12 0.926, recall10 0.92. A floor of one: tune 0.948, confirm the same as today. A floor of two: tune 0.953, confirm pool12 0.920, with one hi question lost. The numbers only; the reading is B's.
+- 5 Dec, **C's topics arm started at 07:04 IST** (#361): run `c361-topics-v1-20261205`, the 83 of `deep83.jsonl`, `--topics v1`, everything else default, `--max-usd 18.26`.
+  - Brain chose to run it at its printed estimate, a single run under $20. "18" was C's ceiling, passed on, not Brain's limit.
+  - The run and its judge together come above $20 (the judge prints about $4.40 by my count), so **the judge waits for the lead's typed yes**. Brain asks for it in one sentence with #370: "Run C's deep-check replay and the judge of C's topics arm, 38 dollars at most in all." If the judge prints above $5.12, Brain hears before it runs.
+  - Real costs of the same 83 questions on the two full runs: $12.98 and $12.73.
+  - **Ended at 07:46 IST:** 83 of 83, 0 errors, 0 wrong references, 0 inexact quotes. Real cost $15.07, from the traces and the call log alike. Manifest b1b7073acc36edab.
+    - mantra_recall_10 0.6265, record_in_pool 0.7349. First sentence: p50 29.96 s, p95 44.66 s.
+    - Route: theme 80. All 80 carry `deep_topics`.
+    - Decision: answered 37, partial 46.
+    - The numbers for C are on #361 (7430097874).
+  - The judge prints $4.69 at `--max-usd 0`, inside Brain's $5.12.
+  - **C read the arm by its line (614f2a0): point 1 fails.** The gold mantra was chosen in 55 of 80 deep answers, 68.8%, against at least 82%. The controls had 57 of 79 and 58 of 80. So the topics stay unwired for the planner, and **the judge is dropped** (Brain, 07:50 IST): it can change no verdict. D recounted C's numbers from the traces and the call log in the cross-check below.
+- 5 Dec, **landing 70's cross-check** (#371, 7430222180, last commit read 614f2a0): C's six commits. No blocker.
+  - `deep_topics` holds only shortlist IDs (`to_plan` filters them), so retention's KEPT holds.
+  - Two nits, both taken by C: the pair's judge was $0.48, not $0.49; v2's Haiku fallback lacks v2's paragraph, which matters only if v2 goes live.
+  - Merged as 86b404b at 07:55 IST.
+- 5 Dec, **D4.3: the RUNBOOK brought up to date with the frozen pipeline v1**, on Brain's NEED. My earlier "waits for the other sessions' parts" was out of date: section 11 had all four parts since 30 Nov to 4 Dec. What was left was bringing each section up to date with the freeze.
+  - C did section 12 (50567b4), X section 13 (6709e11), then D section 9 (63ae0b3), one at a time with HEADS-UPs.
+  - Section 9 now has the run's `--selector-doubt`, `--select-prompt`, `--request-check`, `--topics` and `--left-out`, `replay-deep`, and the real costs of 5 Dec. Those are the whole 360 at $17.10 on writer v6, its judge at $2.80 to $2.99, and the topics arm at $15.07.
+  - X's three new rows, checked against D's code: the limited and paused rows are right. The limited row lacks one cause, an unreadable mode file. The busy reply cannot come from the API today, which wires no deadline. X fixed both rows (3cb3232), and C fixed replies.py's stale comment (509a77b).
+  - A and B have #373 for sections 15 and 14, B's with its freeze. D4.3 is ticked when #373 is answered.
+- 5 Dec, **D2.4 done, #168 closed** at 07:27 IST. The mini questions load ran through the filter from 02:23 to about 07:25 IST, at $0, with exit 0.
+  - It left out 1 of 74,102 sets whole: `0cabded0d58c27ff5d9f`, found by comparing the collection's IDs with the file. Its text is not read.
+  - It checked every text and loaded 148,202 texts into `questions_mini__20261205T015153905825`. The alias `questions_mini` points to it.
+  - The counts for B are on #284 (7429780862).
+  - The guard is ready on this laptop (prompt-guard-2-86m, threshold 0.7). Card collections are not loaded, since E3 dropped the card arms.
+  - RUNBOOK section 6 now says the filter is in place and how the guarded loads behave (D4.3, after a HEADS-UP).
 - 4 Dec, **D4.3 begun: RUNBOOK section 9** (708df3f, after a HEADS-UP). Today's measuring commands and switches, the two-step switch of a prompt with the gate's pin, and the real costs read from the call log: the writer pair about $1.25 a run and $0.47 a judge; the gate recording $0.08; check-v0 $0.04 to $0.08 a run.
 - 4 Dec, **G2's "no wrong reference", so far** (Brain's ask, free): 11 runs of 4 December, 824 answers, 0 wrong references, 0 inexact quotes and 0 errors. 7 of the runs have da2e337, and one writes with v6. The gate replays all 24 cases with every citation from the pool. The full run on today's code adds regression360 whole; the red team's last runs were on 1 December.
 - 4 Dec, **D4.1's frame** (Brain's ask, free): `vedic-local/reports/d/results/d41-frame-20261204.md`, outside Git. It holds:
@@ -1168,6 +1264,8 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
 
 ### Needs the lead
 
+- 5 Dec: C's deep-check replay (C4.2, line c033bd4), PARKED #370: four parts, $32.88 at most in all, about $9.60 expected. It needs the lead's own yes typed in tab D. Then run the four, each with its own --max-usd, and close #370 with the real cost.
+- 5 Dec: ~~the judge of C's topics arm waits for the same yes~~. **Dropped** at 07:50 IST by Brain: C read the arm by its line (614f2a0), point 1 fails, and the judge ($4.69 printed) can change no verdict. It runs only if the lead asks for its marks as data. The sentence for the lead is the replay's alone again: "Run C's deep-check replay, four parts, 32.88 dollars at most." If the lead types the longer sentence, run the replay only.
 - The Gemini key and its tier are with the lead as issue #12.
 - #19: blocking a merge on a red check needs a paid GitHub plan (branch protection). Default meanwhile: the written landing rule, merge only when green and with `--match-head-commit`.
 - #45: D1.5's 50 developer-marked answers need a live run, a budget of about $3 and an hour of each developer.

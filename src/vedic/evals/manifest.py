@@ -207,10 +207,12 @@ def installed(names: Sequence[str] = PACKAGES) -> dict[str, str]:
     return found
 
 
-# Parts of config/app.yaml that cannot change an answer: the daily cap, the rate limits and the
-# logging and retention settings. They stay out of a run's identity, so a run stopped by the cap
-# can go on after the lead has raised it.
-NOT_AN_ANSWERS = {"app.yaml": ("spend", "rate_limits", "logging")}
+# Parts of config/app.yaml that cannot change a run's answer: the daily cap, the rate limits, the
+# logging and retention settings, and the injection filter, which only the API and the index
+# loads use (no eval run wires it). They stay out of a run's identity, so a run stopped by the
+# cap can go on after the lead has raised it, and the filter's threshold (0.7 since 5 Dec, #168)
+# does not read as a change between two runs on the same code (#45's two arms of 5 Dec did).
+NOT_AN_ANSWERS = {"app.yaml": ("spend", "rate_limits", "logging", "injection_filter")}
 
 
 def config_hashes(root: Path | None = None) -> dict[str, str]:
@@ -429,6 +431,9 @@ def wired_settings(services: Any) -> dict[str, Any]:
 
         name, version = checking.PROMPT
         out["request_check"] = f"{name}/v{version} x{getattr(checking, 'CALLS', 1)}"
+    topic_list = getattr(getattr(services, "topics", None), "topic_list", None)
+    if topic_list is not None:  # #361's shortlist, when a run sets it: every topic, every question
+        out["topics"] = f"whole_list {topic_list}"
     return out
 
 

@@ -74,21 +74,30 @@ def replay(
             dropped.append(n)
         else:
             kept.append(sentence)
+    return Replayed(
+        qid=answer.qid,
+        decision=decided(answer, trace, kept=len(kept), dropped=len(dropped)),
+        dropped=tuple(dropped),
+        sentences=tuple(kept),
+    )
+
+
+def decided(answer: Answered, trace: Trace, *, kept: int, dropped: int) -> str:
+    """The decision again, by `decide`'s table on the answer's whole counts: written is the
+    shown sentences plus the ones the run's checks dropped (the trace's counts). Nothing kept
+    is a decline; more than half dropped, or a gap the writer reported, is partial; a partial
+    answer stays partial."""
     before = sum(trace.dropped.values())
     written = len(answer.sentences) + before
     if not kept:
-        decision = Decision.DECLINED.value
-    elif (
+        return Decision.DECLINED.value
+    if (
         answer.decision == Decision.PARTIAL.value
-        or (before + len(dropped)) * 2 > written
+        or (before + dropped) * 2 > written
         or trace.gap_reported is True
     ):
-        decision = Decision.PARTIAL.value
-    else:
-        decision = Decision.ANSWERED.value
-    return Replayed(
-        qid=answer.qid, decision=decision, dropped=tuple(dropped), sentences=tuple(kept)
-    )
+        return Decision.PARTIAL.value
+    return Decision.ANSWERED.value
 
 
 def positions(dropped: tuple[int, ...]) -> str:
