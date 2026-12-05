@@ -514,6 +514,11 @@ named B.
   - the real sets and cards runs with their costs, and what each feeds today: the sets feed `dense_question`, and the cards feed only the topic tags since E3;
   - a part for the topic list v1, its import and the 4 UNSURE topics.
   - Saved by name after a HEADS-UP to B, who took section 14 next. Answered on #373.
+- **#284, the set the filter held back** (`0cabded0d58c27ff5d9f`): the mini sets are on the Answer laptop, so A gave D a way to read it there, by ID and flags (7433095331). D read it: a valid set held back. Its English question scored 0.747 against 0.7, and 0.7 stays.
+- **#380 (from L), four English passages that look broken, closed (7435077478).** All four are in the source as it came (D-70: nothing to do).
+  - Each stored section equals its raw Excel cell, apart from runs of spaces. The dollar sign, the parentheses and both joins are in the cells.
+  - Over all 111 files (931,272 cells), cleaning drops something between two letters only 61 times: 10 soft hyphens (U+00AD) and 51 U+0002 hyphenation marks in one Yajurveda English file. Both sit inside words, so rejoining them is right.
+  - No cleaning change, and no passage ID moves.
 - **Phase 4 (5 Dec): the local library rebuilt.** The full build ran again on this laptop:
   - fingerprint bff5ef10f579af5a9f9e and 379,156 passages, as version 1; a second run changed nothing;
   - `kb.word_meanings` 846,845 entries, every profile as the lead tab's table (#341).
