@@ -1222,6 +1222,26 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - X's three new rows, checked against D's code: the limited and paused rows are right. The limited row lacks one cause, an unreadable mode file. The busy reply cannot come from the API today, which wires no deadline. X fixed both rows (3cb3232), and C fixed replies.py's stale comment (509a77b).
   - A and B have #373 for sections 15 and 14, B's with its freeze. D4.3 is ticked when #373 is answered.
   - **D4.3 ticked** at 12:02 IST after Brain's sync of `main` 297e8b4 (81be535). That sync brought B's section 14 (61af0e1) and A's section 15 (6c27490), so #373 is answered in full.
+- 5 Dec, **landing 72's cross-check** (#378, 7433495641, last commit read df5ef9e): C's 938ed51 keeps the Qdrant client open for any dense arm, so `dense_question` never runs on a closed client. Both changed paths have a test, and nothing changes today. The new arm's payload holds IDs only (rule 7). Merged as 3cf884a at 12:10 IST.
+- 5 Dec, **D4.1's first full run on pipeline version 1, on the lead's own yes in tab D** ("yes, run both, 74 dollars at most"; the sentence asked was "Run the full 360 on version 1 with its judge, and C's deep-check replay, 74 dollars at most in all").
+  - The plan printed $25.20 for the run, about $14.93 for the judge and $32.88 for the replay: $73.01 in all (#370, 7433446163). The judge then printed $15.19, so $73.27 printed in all, under the 74.
+  - **The run**, `full360-v1-20261205-mini`, 13:02 to 14:23 IST: 360 of 360, errors 0, manifest 5191b08420386e6e, $17.47 real from the call log (printed $25.20).
+    - Arms: exact_mantra, kw_passage, kw_roman, dense_passage, dense_question.
+    - Against `full360-20261205-mini`: mantra recall@10 0.875 (0.836), record in pool 0.892 (0.847), record in selected 0.514 (0.511). 0 wrong references, 0 inexact quotes, every shown sentence supported. First sentence 7.69 s at the median. $0.0485 a question.
+    - Started without `--library`, so both its history rows were given the library column from the run's manifest (`86abb505d06e63d262b7`), as for 3b.
+  - **Its judge**, judge/v1 in a batch, indicative, 14:24 to 14:30 IST, $2.85 real (printed $15.19). 323 answers marked, 9 by code, 0 errors.
+    - Fully right 0.7306 (0.7028); 263 of 351 answerable, 74.9% (72.1%). Wrong 0.0472 (0.05). Declined wrongly 0.0778 (0.0944).
+    - The deep answer meets 40 s at the 95th: 39.4 s (41.2 s). Its median rose 24.4 to 26.9 s, in the writer's own call (11.5 to 13.6 s), not in search (+0.1 s), with the same reading size.
+    - 117 of 360 labels differ from 3b's, for a net of 10 more fully right: a few points between two single runs is within that churn.
+    - Free results report `results/20261205-090158.md`; the D4.1 frame's new section 3c holds it. D4.1 stays open for the freeze.
+    - `vedic eval misses` for C4.2's ranked order (C's ask, free): 97 not fully right (107 last night). The largest stages are the selector at 23, with the mantra in the top 10 in all 23, the support check at 22, the unfaithful writer at 14 and search at 13. Code checks fell from 10 to 3 and the deep path from 8 to 5.
+  - **The gate's sheet of 40** for the second model (Brain's NEED, free): `sheet_40.csv` beside the run, the command's fixed draw by a hash of the question ID, answers that show sentences only (26 answered, 14 partial, no declines). `vedic eval agree` is mine when the marks come back, reported as the second model's agreement.
+  - **The replay #370**, four parts in C's order, 14:31 to 14:48 IST, each printed at `--max-usd 0` first and run at its estimate. Folders `replays/c42-deep-r{1,2}-{baseline,full}-20261205`. No failed call and no emptied answer in any part.
+    - R1 (check_deep v1, the control): baseline 20 touched, full 22 touched; $1.85 and $1.95.
+    - R2 (check_deep v2): baseline 61 touched, full 59 touched; $2.42 and $2.56.
+    - $8.78 real in all (checks $6.81, judges $1.97), against $32.88 printed. #370 is closed with the real cost (7435560030).
+    - C's verdict (7435586537, 24696e7): point 3 fails, so check_deep v1 stays. Over 159 answers, wrong falls from 15 to 9, but shown sentences fall to 84.6% against a bar of 97%. No `--control` is needed.
+  - **The lead's yes in all: $29.10 real of the $74** (run $17.47, judge $2.85, replay $8.78).
   - Landing 71's cross-check (#374, 7432472389, last commit read 96841b1): C's and X's seven commits agree with the code, with no blocker. One nit, taken by C: section 12's cost line names "the full runs of 5 December", but one is of 4 Dec. Merged as 0a3f53d at 10:46 IST.
 - 5 Dec, **D2.4 done, #168 closed** at 07:27 IST. The mini questions load ran through the filter from 02:23 to about 07:25 IST, at $0, with exit 0.
   - It left out 1 of 74,102 sets whole: `0cabded0d58c27ff5d9f`, found by comparing the collection's IDs with the file. Its text is not read.
@@ -1269,7 +1289,7 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
 
 ### Needs the lead
 
-- 5 Dec: C's deep-check replay (C4.2, line c033bd4), PARKED #370: four parts, $32.88 at most in all, about $9.60 expected. It needs the lead's own yes typed in tab D. Then run the four, each with its own --max-usd, and close #370 with the real cost.
+- 5 Dec: ~~C's deep-check replay (C4.2, line c033bd4), PARKED #370~~. **Done** on the lead's own yes in tab D: the four parts ran from 14:31 to 14:48 IST for $8.78 real, and #370 was closed with the real cost (7435560030).
 - 5 Dec: ~~the judge of C's topics arm waits for the same yes~~. **Dropped** at 07:50 IST by Brain: C read the arm by its line (614f2a0), point 1 fails, and the judge ($4.69 printed) can change no verdict. It runs only if the lead asks for its marks as data. The sentence for the lead is the replay's alone again: "Run C's deep-check replay, four parts, 32.88 dollars at most." If the lead types the longer sentence, run the replay only.
 - The Gemini key and its tier are with the lead as issue #12.
 - #19: blocking a merge on a red check needs a paid GitHub plan (branch protection). Default meanwhile: the written landing rule, merge only when green and with `--match-head-commit`.
