@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -9,6 +10,8 @@ from vedic.cli import app as cli
 from vedic.llm import ledger
 from vedic.llm.config import model_book
 from vedic.llm.ledger import CallRecord
+
+NOW = datetime(2026, 11, 30, 9, 0, tzinfo=UTC)
 
 
 def _record(day: str, provider: str, cost: float) -> CallRecord:
@@ -127,7 +130,8 @@ def test_spend_shows_what_the_cap_holds_beyond_the_spend(
     jobs.mkdir()
     monkeypatch.setenv("VEDIC_LLM_LEDGER", str(path))
     monkeypatch.setenv("VEDIC_LLM_JOBS", str(jobs))
-    today = ledger.now_utc().date().isoformat()
+    monkeypatch.setattr(ledger, "now_utc", lambda: NOW)  # one instant, even across 00:00 UTC
+    today = NOW.date().isoformat()
     ledger.append(_record(today, "anthropic", 1.5), path)
     quiet = CliRunner().invoke(cli, ["ops", "spend"])
     assert quiet.exit_code == 0 and "Held for" not in quiet.output  # nothing held: as before
@@ -155,7 +159,8 @@ def test_only_a_person_who_types_yes_gives_a_hold_back(
     from vedic.ops import cli as ops_cli
 
     monkeypatch.setenv("VEDIC_LLM_LEDGER", str(tmp_path / "llm_calls.jsonl"))
-    today = ledger.now_utc().date().isoformat()
+    monkeypatch.setattr(ledger, "now_utc", lambda: NOW)  # one instant, even across 00:00 UTC
+    today = NOW.date().isoformat()
     assert "No open hold." in CliRunner().invoke(cli, ["ops", "holds"]).output
     kept = holds.take("timed-out:1", 0.25, cap=100.0, role="write_deep")
     assert isinstance(kept, holds.Hold)

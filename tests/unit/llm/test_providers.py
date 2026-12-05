@@ -347,6 +347,17 @@ def test_only_a_dropped_gemini_connection_is_asked_again() -> None:
     assert dropped is not None and dropped.retryable and dropped.status == "error"
     other = gemini.classify(httpx.InvalidURL("invented"))  # an httpx error, but no transport
     assert other is not None and not other.retryable
+    for line_dropped in (httpx.ReadError("invented"), httpx.RemoteProtocolError("invented")):
+        sorted_ = gemini.classify(line_dropped)
+        assert sorted_ is not None and sorted_.retryable, type(line_dropped).__name__
+    # Transport errors of the setup fail the same way every time (C's note on b30b46c).
+    for setup in (
+        httpx.ProxyError("invented"),
+        httpx.UnsupportedProtocol("invented"),
+        httpx.LocalProtocolError("invented"),
+    ):
+        sorted_ = gemini.classify(setup)
+        assert sorted_ is not None and not sorted_.retryable, type(setup).__name__
     server = gemini.classify(_google_error(genai_errors.ServerError, 500, "INTERNAL"))
     assert server is not None and not server.retryable
 
