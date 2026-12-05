@@ -54,6 +54,7 @@ KEPT = {
     "stage_ms",
     "error",
     "deep_mantras",
+    "deep_topics",  # #361: topic IDs of session A's list, never the visitor's words
     "deep_parts",
     "deep_check",
     "list_kind",

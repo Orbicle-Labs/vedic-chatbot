@@ -266,6 +266,15 @@ def test_the_wired_settings_are_read_from_the_services_themselves() -> None:
     json.dumps(settings)  # every value is plain: it goes into run.json
     other = manifests.wired_settings(dataclasses.replace(services, support_check=True))
     assert differences(made(settings=settings), made(settings=other)) == ["settings: support_check"]
+    assert "topics" not in settings  # no topics, as the API has it
+
+    def shortlist(understanding: Any) -> list[Any]:
+        return []
+
+    shortlist.topic_list = "v1"  # type: ignore[attr-defined]  # as the wiring marks it (#361)
+    listed = manifests.wired_settings(dataclasses.replace(services, topics=shortlist))
+    assert listed["topics"] == "whole_list v1"
+    assert differences(made(settings=settings), made(settings=listed)) == ["settings: topics"]
 
 
 def test_the_approved_store_says_what_it_holds_when_it_can() -> None:

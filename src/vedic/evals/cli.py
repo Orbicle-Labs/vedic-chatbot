@@ -641,9 +641,23 @@ def run(
             "the API has it.",
         ),
     ] = False,
+    topics: Annotated[
+        str,
+        typer.Option(
+            help="Session A's topic list (config/taxonomy/<version>.yaml), every topic given to "
+            "the deep planner for every question of this run (#361), such as v1. Empty: no "
+            "topics, as the API has it.",
+        ),
+    ] = "",
 ) -> None:
     """Run a question set through the pipeline: a trace per question and the measures."""
     limits = _role_limits(role_limit or [])
+    if topics and invented:
+        refuse("the invented pipeline has no deep planner")
+    if topics and history:
+        refuse("a run with --topics is a measure of a setting: never in history.csv")
+    if topics and not (CONFIG_DIR / "taxonomy" / f"{topics}.yaml").is_file():
+        refuse(f"--topics {topics}: there is no config/taxonomy/{topics}.yaml")
     if request_check and invented:
         refuse("the invented pipeline has no request check")
     if request_check and history:
@@ -785,6 +799,8 @@ def run(
         refuse("the run began with another --write-prompt; resume it with the same one")
     if earlier is not None and earlier.request_check != request_check:
         refuse("the run began with another --request-check; resume it with the same")
+    if earlier is not None and (earlier.topics or "") != topics:
+        refuse("the run began with another --topics; resume it with the same")
     todo = [q for q in questions if q.qid not in {t.qid for t in done}]
     mode = recording.current_mode()
     cannot_spend = invented or mode == "replay"
@@ -792,7 +808,7 @@ def run(
     # larger read limit for the deep path by its extra input (session D's read of 3d60cea). A
     # measure of the deep path counts each question as deep: $1.40 for M2's 20 theme questions
     # was less than half of what they cost (4 Dec).
-    measures_deep = bool(deep_reading or deep_read_tokens or deep_show)
+    measures_deep = bool(deep_reading or deep_read_tokens or deep_show or topics)
     per_question = (
         (USD_PER_DEEP_QUESTION if measures_deep else USD_PER_QUESTION)
         + llm_config.extra_output_usd(limits)
@@ -842,6 +858,8 @@ def run(
             as_api["write_prompt"] = write_prompt
         if request_check:
             as_api["request_check"] = True
+        if topics:
+            as_api["topics"] = topics
         try:
             answer = runner.live_answer(
                 pipeline,
@@ -923,6 +941,7 @@ def run(
             word_lookup=word_lookup,
             write_prompt=write_prompt or None,
             request_check=request_check,
+            topics=topics or None,
         )
 
     def resumed(
