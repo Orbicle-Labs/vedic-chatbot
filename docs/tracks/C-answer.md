@@ -2548,3 +2548,10 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - Only two stored questions quote words that several mantras share: q4022 (2 mantras) and q4047 (5). Their mantras are different texts, not same-text twins.
     - Both were searched in all three full runs (specific and word_meaning), and both were fully right in the last two.
     - So the guard is not widened. If a quoted twin is ever sent to a list or out of scope, the fix is to treat same-text mantras as one. Scratch `c385/twin_quotes.py` is the free check.
+- 5 Dec 23:04 IST, **C4.2's repetition candidate sized free: no code drop, the candidate rests** (scratch `c42f/repeats.py`; three judged full runs, IDs only).
+  - **The test:** a deep sentence repeats an earlier shown one when both cite a same passage and most of its words are in the earlier sentence.
+  - **Its reach is small and mixed.** At 70% overlap it touches 8, 10 and 6 deep answers in the three runs (of 78 to 81). In the version 1 run, 5 of those 6 are fully right and 1 partly. It covers 1 of that run's 10 deep answers the judge marked unclear.
+  - **It misses the repetition the judge named.** Of the 6 from the 15:25 reading (q2030, q2077, q2081, q2086, q3033, q3038), it catches only q2030 in the version 1 run at 70%. At 60% it catches 4 of the 6, but then touches 13 answers in all, 7 of them fully right.
+    - q3033's repeat comes from the same commentary in another language. Word overlap cannot see that, and its citations hold no twin pair by `works.twin_work_id`.
+    - Most of the repetition is a paraphrase that code cannot tell from a new point.
+  - **So nothing is built.** If repetition is taken up again, it is a `write_deep` prompt line with its own line before any run, after #383 is read, since both act on deep answers.
