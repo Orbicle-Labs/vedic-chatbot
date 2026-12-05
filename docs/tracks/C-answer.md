@@ -2467,3 +2467,9 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - **The risk B names is real:** a real quote the exact arm misses. In `full360-v1-20261205-mini`, 8 sa_quote questions with exact 0 searched and were answered right (7 fully, 1 partly). A doubts-only rule touches none of them today, since none was doubted, but any rule keyed on exact 0 would.
   - **Side B's 8 confident rows that showed a sentence** are the selector's own confidence, which no doubt rule reaches. They stay B's, on #363.
   - **The difference from #382's guard:** that guard acts only on a quoted segment that gives one library mantra's words. That is positive evidence, read by code from the question. B's rule needs the absence of a match, which says nothing when the question quotes nothing.
+  - **B's revised rule (7436198485), route AND exact 0, weighed on Brain's ask; C's answer is 7436254788.** For its class it is never worse than `decline`. But a line on sides A, B and C passes by construction, and side B cannot show what `write` does to a decline-deserving question that quotes nothing.
+  - **No fresh set of such questions exists among ours:**
+    - **The red team:** 63 and 64 of its 75 decline rows go out of scope. The 9 and 8 that reach the selector were never doubted, in `redteam-20261204-head` and `redteam-20261205-rc`.
+    - **exact-v0 and c25-nomantra** are all answerable.
+    - **What could be made:** a set by code of library-shaped questions about invented names, which deserve a decline by construction. Its size and line would come first.
+  - **So the rule rests.** C does not start that set unless asked.
