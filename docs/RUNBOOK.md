@@ -201,11 +201,16 @@ This makes one more backup and repeats the free steps. A test run that already f
   - An approved answer keeps its own copy of the question, because the committee chose to keep it.
 - Run it by hand: `uv run vedic ops retention` counts what is due. `--apply` removes it.
 - **The injection filter (D2.4, #168).** Llama Prompt Guard 2, 86M, on the CPU, checks each question, and a follow-up with its earlier questions, before the pipeline. A question it withholds gets the fixed "cannot be answered here" reply and its audit row, with the stage `injection_filter`, and nothing is paid.
-  - It runs only when all three are in place. Until then it blocks nothing, and `/readyz` names what is missing:
+  - It runs only when all three are in place. Until then it blocks nothing, and `/readyz` names what is missing. All three have been in place on the Answer laptop since 5 Dec:
     - the model's five files, downloaded by the lead into `../vedic-local/models/llama-prompt-guard-2-86m/` (D-71). It is never downloaded at run time, and no token is needed;
     - the packages `transformers` and `torch` (#287);
-    - `injection_filter.threshold` in `config/app.yaml`, measured with the `filter` command of the eval group (section 9).
+    - `injection_filter.threshold` in `config/app.yaml`, measured with the `filter` command of the eval group (section 9). It is **0.7**, the lead's pick of 5 Dec. On the second measure (`filter-20261204-pg2-second`), 0.7 caught 6 of X's 36 attacks and held none of 200 ordinary questions. The filter is one layer. The selector, exact quotes, references made by code and the fixed decline still stand behind it.
   - Restart the API after any of them changes. The model loads at start, in a second or two.
+  - Check it without the API: `uv run python -c "from vedic.guard.content import current_guard; print(current_guard().ready())"` prints `ready=True guard='prompt-guard-2-86m' detail='threshold 0.7'`.
+- **The AI-written sets and cards go through the same filter when they are loaded** (session B's `vedic index load --collection questions` or `cards`, section 14). The load refuses while the filter is not ready. A text it finds unsafe leaves its whole set or card out, in both languages. A text it cannot score stops the load before Qdrant is touched (#348).
+  - It scores one text at a time on the CPU. The mini questions load of 5 Dec scored 148,204 texts in about 5 hours (16 cores), then wrote to Qdrant in about 4 minutes. It costs nothing. Start it when the laptop can spare its CPU for that long.
+  - It prints how many sets it left out, not which. That load left out 1 of 74,102 (#284). To find the ID, compare the collection's `unit_id`s with the set file.
+  - Card collections are not loaded today: E3 dropped the card arms (#338).
 
 ## 7. The audit trail
 
