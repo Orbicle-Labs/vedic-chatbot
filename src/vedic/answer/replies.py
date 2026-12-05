@@ -18,7 +18,7 @@ FixedKind = Literal[
     "greeting",
     "thanks",
     "limited",  # approved_only mode: only approved answers can be given now
-    "busy",  # off mode, or the model service is unreachable
+    "busy",  # off mode, or the request's deadline cut the answer before any sentence was shown
     "passages_only",  # passages_only mode: the matching passages, with no written answer
 ]
 
