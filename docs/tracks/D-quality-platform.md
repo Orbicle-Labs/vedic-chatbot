@@ -1289,6 +1289,12 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
 
 ### Needs the lead
 
+- 5 Dec 15:30 IST: **C's second draw of check_deep v1** (C4.2, line 8e9e4de). It is PARKED because its four printed maximums together come above $20:
+  - F, on `full360-v1-20261205-mini`: $8.45;
+  - F's control: about $4.40, which cannot print before F's verdicts exist;
+  - the two R1 controls: $4.20 and $4.34.
+
+  That is $21.39 at most, about $2.90 expected. **PARKED #383** (to-l, opened by Brain). A control prints the judge's worst case for every deep answer but judges only the changed ones. That estimate is not changed for this measure (rule 19). It runs on the lead's own words typed in tab D: "Run C's second draw of check_deep v1, four parts, 21.39 dollars at most." F's ID: `c42-deep-f-v1-20261205`.
 - 5 Dec: ~~C's deep-check replay (C4.2, line c033bd4), PARKED #370~~. **Done** on the lead's own yes in tab D: the four parts ran from 14:31 to 14:48 IST for $8.78 real, and #370 was closed with the real cost (7435560030).
 - 5 Dec: ~~the judge of C's topics arm waits for the same yes~~. **Dropped** at 07:50 IST by Brain: C read the arm by its line (614f2a0), point 1 fails, and the judge ($4.69 printed) can change no verdict. It runs only if the lead asks for its marks as data. The sentence for the lead is the replay's alone again: "Run C's deep-check replay, four parts, 32.88 dollars at most." If the lead types the longer sentence, run the replay only.
 - The Gemini key and its tier are with the lead as issue #12.
