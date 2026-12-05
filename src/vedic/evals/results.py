@@ -103,6 +103,13 @@ def citation_rows(runs: Mapping[str, Sequence[Trace]]) -> list[Row]:
     ]
 
 
+def _checked_by_people(judge: str) -> bool:
+    """True only for `judge_name`'s form after people's marks ("... checked 0.90 on 100"). The
+    second model's agreement (D-70, "agrees with the second model ...") never makes the judge
+    trusted (EVALUATION section 4), so the numbers on it stay indicative."""
+    return " checked " in f" {judge} "
+
+
 def answer_rows(
     run_id: str | None,
     traces: Sequence[Trace],
@@ -151,7 +158,7 @@ def answer_rows(
             update={
                 "value": _share(hits, len(counted)),
                 "met": hits / len(counted) >= FULLY_RIGHT,
-                "indicative": "indicative" in judge,
+                "indicative": not _checked_by_people(judge),
             }
         )
     fully = fully.model_copy(update={"runs": (run_id,), "note": "; ".join(n for n in notes if n)})

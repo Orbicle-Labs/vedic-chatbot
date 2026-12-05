@@ -94,6 +94,18 @@ def test_the_schema_file_beside_the_prompt_is_what_the_gateway_sends() -> None:
     assert "description" not in on_disk  # nothing of ours goes to the model with the schema
 
 
+def test_a_second_judge_version_keys_its_items_apart_and_v1_stays_the_run_s_judge() -> None:
+    # Judge v2's line (5 Dec): v2 marks a sheet again beside the run; the run's judge is v1.
+    assert judging.PROMPT.version == 1
+    v2 = judging.prompt_ref(2)
+    model = "an-invented-model"
+    assert judging.item_key("an invented answer", model) != judging.item_key(
+        "an invented answer", model, v2
+    )
+    with pytest.raises(GatewayError, match="not found"):
+        judging.prompt_ref(99)
+
+
 def test_the_judge_runs_only_as_a_batch() -> None:
     with pytest.raises(GatewayError, match="batch only"):
         claude_call(judging.ROLE, judging.PROMPT, "an invented answer", Marks)

@@ -14,6 +14,17 @@ A step-by-step guide for the lead, who sets the server up alone and holds its on
 | Address | One public IPv4 address |
 | Login | An SSH key (step 2), not a password |
 
+**Why this size is enough** (measured by session D on 5 Dec, full library, pipeline version 1):
+- **Memory.** The API process holds about 2.5 GB: the keyword indexes 0.9 GB, the exact index 0.2 GB and the injection filter 1.5 GB. Qdrant and Postgres held about 1 GB and 0.6 GB on the laptop, about 5 GB in all. The rest of the 16 GB is the system's file cache, which keeps the on-disk vectors (about 1.9 GB) fast to read.
+- **Disk.** Used: about 25 GB.
+  - The copied files of step 9: 6.6 GB.
+  - The database: 1.5 GB.
+  - Qdrant: 2.4 GB, and 4.8 GB while a reload keeps the old build beside the new one.
+  - The keyword indexes: 0.2 GB a build.
+  - The Python environment with its download cache: 2.2 GB.
+  - Docker's images and the system: the rest.
+- 8 vCPU, 32 GB and 200 GB also work, but cost more and change nothing for the demo. Take more disk only when the nightly backups of step 12 begin.
+
 **A domain name.** At your domain's provider, add an `A` record that points a name, such as `chat.example.org`, to the server's address. HTTPS needs it (step 11).
 
 ## 2. Make your SSH key, on your laptop
@@ -131,13 +142,30 @@ To make a long random password or token on the server: `openssl rand -base64 32`
 
 ## 9. Bring the library and its vectors
 
-The library's files and the paid vectors are on the Answer laptop, in `../vedic-local`. Copy them once, from the laptop, in PowerShell from the folder that holds `vedic-local`. It is several GB and takes a while:
+The library's files and the paid vectors are on the Answer laptop, in `../vedic-local`. Copy them once, from the laptop, in PowerShell from the folder that holds `vedic-local`. It is about 6.6 GB and takes a while. Type the three lines in this order. The first makes the `work` folder, so that the vectors land in `vedic-local/work/vectors`, where the code reads them:
 
 ```powershell
-scp -r vedic-local/data vedic-local/work/vectors vedic-local/models vedic@<server address>:/srv/vedic/vedic-local/
+ssh vedic@<server address> mkdir -p /srv/vedic/vedic-local/work
+scp -r vedic-local/data vedic-local/models vedic@<server address>:/srv/vedic/vedic-local/
+scp -r vedic-local/work/vectors vedic@<server address>:/srv/vedic/vedic-local/work/
 ```
 
-`vedic-local/models` holds the injection filter's model, which you downloaded by hand (D-71): about 1.1 GB. Ask session D which other folders to copy before you start: the list depends on what is built by then. **Never copy `vedic-secrets`.** You typed it fresh in step 8.
+These three folders are all the server needs:
+
+| Copy | Size | What reads it |
+|---|---|---|
+| `vedic-local/data` | 0.1 GB | `vedic lib build --scope full`: the Excel files of the library |
+| `vedic-local/models` | 1.1 GB | The API: the injection filter's model, which you downloaded by hand (D-71) |
+| `vedic-local/work/vectors` | 5.4 GB | `vedic index load`: the paid vectors of all 301,269 searched passages. It also holds the mini library's set vectors, which the full library does not use. They share the folder's files, so copy it whole |
+
+**Do not copy the rest.** Step 10 makes it on the server, or the server does not need it:
+- `work/indexes`: `vedic index keyword` builds the keyword indexes, including the Roman one, from the database.
+- The exact index and the word meanings: the API builds the exact index from the database each time it starts, in about 9 seconds. The word meanings are in the database after `vedic lib build`.
+- `work/knowledge`: session A's sets, cards, topics and translations. The full library has no sets yet (#38), and the answer path reads no card, topic or translation.
+- `work/ops`: the laptop's call log and switches. The server starts its own, so the laptop's spending never counts against the server's daily cap.
+- `evalsets`, `reports`, `backups` and the other folders of `work`: tests and reports, for the laptops only.
+
+**Never copy `vedic-secrets`.** You typed it fresh in step 8.
 
 ## 10. Start the services and build the library
 
@@ -155,6 +183,13 @@ uv run vedic index preflight --scope full
 ```
 
 The last line must end with the state `dense`. If it says anything else, stop and ask session D. None of these lines pays: the vectors were paid for once, on the laptop.
+
+These eight lines hold for pipeline version 1 and D-76. On the Answer laptop on 5 Dec, the last line said `dense` for the full library: 301,269 passages, all three keyword indexes matching, and every vector in place.
+- `vedic lib build` also builds the word index.
+- `vedic index keyword` builds the Devanagari, English and Roman indexes.
+- The API builds the exact index, and #382's quoted-mantra guard over it, when it starts.
+
+One arm is missing on the full library: `dense_question` searches the sets' questions, and the full library has no sets yet (#38, with the lead). The API starts without that arm and logs the arms it has. So the server's answers come from four of pipeline version 1's five arms. The measured numbers come from the mini library, which has all five. No line here needs to change for it.
 
 ## 11. The API as a service, and HTTPS
 
@@ -266,5 +301,4 @@ cd /srv/vedic/vedic-chatbot && git pull --ff-only && uv sync && uv run poe migra
 
 ## Still open
 
-- Which folders of `vedic-local` step 9 copies: session D says when the full library's vectors exist (D-28).
 - A restore of a backup over live data has never been rehearsed. Do it once on the server, with session D, at the full deployment, before the public comes (D-71).

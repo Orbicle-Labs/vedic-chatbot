@@ -263,6 +263,28 @@ async def test_the_service_wires_the_quoted_mantra_guard_over_its_own_exact_inde
     assert len(given) == 1
 
 
+async def test_the_service_takes_the_marks_off_quotes_found_nowhere(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """D-77: the built service has the quotation-mark step on, with the mantra reader it reads
+    a cited mantra by. `Services`' own default stays off."""
+    from dataclasses import fields
+
+    from vedic.answer.pipeline import Services
+
+    async def build(scope: str, *, dense: bool = False, qdrant: Any = None) -> _Search:
+        return _Search()
+
+    monkeypatch.setattr(services, "build_search", build)
+    monkeypatch.setattr(services, "exact_index", lambda scope: object())
+    monkeypatch.setattr(services, "reference_finder", lambda index: lambda text: None)
+    monkeypatch.setattr(services, "dense_on", lambda pipeline=None: False)
+    built = await services.build_services("mini")
+    assert built.unquote_unfound is True
+    assert built.mantra_texts is lib_read.mantras_by_ids
+    assert {f.name: f.default for f in fields(Services)}["unquote_unfound"] is False
+
+
 def test_the_dense_switch_is_read_from_the_pipeline_file() -> None:
     assert services.dense_on({"arms": {"dense_passage": {"enabled": True}}}) is True
     assert services.dense_on({"arms": {"dense_passage": {"enabled": False}}}) is False

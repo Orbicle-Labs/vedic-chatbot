@@ -188,13 +188,22 @@ def _model_id() -> str:
     return book.claude_model(book.role(ROLE)).id
 
 
-def item_key(user: str, model_id: str) -> str:
+def prompt_ref(version: int) -> PromptRef:
+    """The judge's prompt of a version, refused when `prompts/judge/v<version>.md` is not there.
+    The run's own judge stays `PROMPT` (version 1) until a row in docs/DECISIONS.md moves it;
+    another version only judges a sheet again, beside the run (`vedic eval rejudge`)."""
+    ref = PromptRef(name=ROLE, version=version)
+    load_prompt(ref)  # raises when the file is missing
+    return ref
+
+
+def item_key(user: str, model_id: str, prompt: PromptRef = PROMPT) -> str:
     """Rule 10: a hash of the input, the prompt version and the model."""
-    return content_hash(user, PROMPT.label, model_id)
+    return content_hash(user, prompt.label, model_id)
 
 
 def items(
-    cases: Sequence[Case], sources: Mapping[str, Source]
+    cases: Sequence[Case], sources: Mapping[str, Source], prompt: PromptRef = PROMPT
 ) -> tuple[list[BatchItem], dict[str, list[str]]]:
     """The batch items, and for each item key the questions it marks. Two questions whose
     message is the same are marked once."""
@@ -205,20 +214,20 @@ def items(
         if not needs_judge(case):
             continue
         user = user_message(case, sources)
-        key = item_key(user, model_id)
+        key = item_key(user, model_id, prompt)
         messages[key] = user
         qids.setdefault(key, []).append(case.qid)
     return [BatchItem(key=k, user=u) for k, u in messages.items()], qids
 
 
-def estimate(batch: Sequence[BatchItem]) -> tuple[int, float]:
+def estimate(batch: Sequence[BatchItem], prompt: PromptRef = PROMPT) -> tuple[int, float]:
     """Worst-case tokens and dollars for the batch at the batch price: one token per character
     of the prompt and message, and every reply at its max_tokens."""
     book = model_book()
     role = book.role(ROLE)
     model = book.claude_model(role)
     max_tokens = role.max_tokens or 0
-    prompt_chars = len(load_prompt(PROMPT).text)
+    prompt_chars = len(load_prompt(prompt).text)
     tokens = 0
     usd = 0.0
     for item in batch:
@@ -261,17 +270,18 @@ async def judge_cases(
     wait_s: float = 1800.0,
     poll_s: float = 30.0,
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+    prompt: PromptRef = PROMPT,
 ) -> dict[str, Marks]:
     """Marks by question ID for every case that needs the judge. Submits one batch, or
-    resumes the one this run folder already holds, and waits up to `wait_s` for it."""
+    resumes the one this folder already holds, and waits up to `wait_s` for it."""
     path = folder / JOB_FILE
     if path.exists():
         job = JudgeJob.model_validate_json(path.read_text(encoding="utf-8"))
     else:
-        batch, qids = items(cases, sources)
+        batch, qids = items(cases, sources, prompt)
         if not batch:
             return {}
-        submitted = await submit_batch(ROLE, PROMPT, batch, schema=Marks)
+        submitted = await submit_batch(ROLE, prompt, batch, schema=Marks)
         job = JudgeJob(job_id=submitted.job_id, qids=qids)
         path.write_text(job.model_dump_json(indent=2) + "\n", encoding="utf-8")
     waited = 0.0

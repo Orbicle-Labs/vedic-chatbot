@@ -288,6 +288,15 @@ def test_the_wired_settings_are_read_from_the_services_themselves() -> None:
     assert guarded["find_quoted"] is True
     assert differences(made(settings=settings), made(settings=guarded)) == ["settings: find_quoted"]
 
+    # D-77: the writer's own quotation marks taken off an unfound segment. Absent under the
+    # Services default (off); recorded when a service has it on, as build_services does.
+    assert "unquote_unfound" not in settings
+    unquoted = manifests.wired_settings(dataclasses.replace(services, unquote_unfound=True))
+    assert unquoted["unquote_unfound"] is True
+    assert differences(made(settings=settings), made(settings=unquoted)) == [
+        "settings: unquote_unfound"
+    ]
+
 
 def test_the_approved_store_says_what_it_holds_when_it_can() -> None:
     assert manifests.approved_identity(None) == {"store": "none"}
