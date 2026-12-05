@@ -73,7 +73,7 @@ Added by `PHASE-START 3` from the tab `Brain`, after the lead's decision on the 
 Added by the tab `Brain` after PHASE-DONE 3, inside session C's own files, until the lead decides on more.
 
 - [x] **C4.1 Time to the first sentence on the normal path.** The target is 6 seconds; the live runs gave 8.8 s on the full library and 6.9 s on mini. Measure each stage on about ten single questions, write the numbers in one file in `docs/experiments`, and make the changes the numbers support, each with before and after. Every shown sentence still passes its checks.
-- [ ] **C4.2 Fixes from D's judged runs.** The misses that D labels as faults of the answer path, in ranked order, each fix with a test. *(The deep-check replay of c033bd4 is read (5 Dec 14:50): point 3 fails, so check_deep v1 stays. Next: a second draw of check_deep v1, by its line of 5 Dec 15:19, on the deep answers of the run on pipeline version 1.)*
+- [ ] PARKED (the lead's yes in tab D, with Brain) **C4.2 Fixes from D's judged runs.** The misses that D labels as faults of the answer path, in ranked order, each fix with a test. *(The deep-check replay of c033bd4 is read (5 Dec 14:50): point 3 fails, so check_deep v1 stays. Next: a second draw of check_deep v1, by its line of 5 Dec 15:19, on the deep answers of the run on pipeline version 1. Its four parts print $21.39 together, above $20, so it waits for the lead's yes.)*
 - [x] **C4.3 The deep path's done line** (theme questions inside 40 seconds) on the theme questions D can run before the scholars' set arrives: a small run, asked of D.
 
 ## Paid runs
@@ -2394,3 +2394,11 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - **Point 1 fails:** no second draw. R1's gain is read as judge movement, which the pairs measure. A narrower v3 is next, with its own line.
     - **Point 2 or 3 fails:** no second draw.
   - **Cost:** F: 81 check calls at about $0.022, about $1.80, plus its judge on about 22 changed answers at about $0.012, about $0.30. F-control: about $0.30. R1-control: 42 answers, about $0.50. **About $2.90 in all.** D's printed maximums come first; above $20 together, it is parked.
+  - **Parked, nothing started** (D's ANSWER, after 15:19). The printed maximums are:
+    - F $8.45;
+    - F-control about $4.40 (it cannot print until F's verdicts exist);
+    - R1-baseline control $4.20;
+    - R1-full control $4.34.
+    - Together $21.39, above $20.
+    - A control prints the judge's worst case for every deep answer, though it judges only the changed ones. The estimate stays as printed (rule 19), and the measure is not cut into parts.
+    - Brain has the sentence for the lead's yes in tab D. If the lead says yes, D runs the four in this order, with F's ID `c42-deep-f-v1-20261205`.
