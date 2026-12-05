@@ -587,6 +587,45 @@ named A.
   - The Pipeline row in `docs/VERSIONS.md` is filled in.
   - RUNBOOK section 14 is brought to version 1 for #373: the questions index and its filtered load, the settings of v1, the topic finder, and `theme_tags_unavailable`. A did section 15 first (6c27490).
 - **One set was left out by the filter** in D's load: `0cabded0d58c27ff5d9f`, both texts. D did not read it. Sets are A's, so B passed it to A. The mini sets were made on the Answer laptop, so A asked D on #284 to read it there, by ID and flags only (7433095331). D: a valid set held back, not an attack (English 0.747, Hindi 0.0004); 0.7 stays (7433123876, 7433125749).
+- **Landing 73: #376, merged at the reviewed head 96e37b0** (merge commit 297e8b4, label `shared`, notice #377). It carried pipeline version 1, VERSIONS, RUNBOOK sections 14 and 15, and E8b's result.
+  - Cross-checks: A on B's 6 commits (7433334387, OK), and B on A's 2 (7433321581, OK).
+  - B answered D on #373 (7433356749).
+- **B's open tasks all wait on the lead:** B2.10 (#61), and B3.3 and B3.4 (#46).
+- **The first full run on pipeline version 1** (`full360-v1-20261205-mini`, #382; the Answer laptop's landing 73, synced as 4688857). This is B2.8's check, and it holds. Against the 5 Dec run:
+  - mantra recall at 10: 0.836 to 0.875;
+  - record in pool: 0.847 to 0.892;
+  - record in selected: 0.511 to 0.514;
+  - judge v1, fully right: 253 to 263; declined wrongly: 34 to 28; wrong: 18 to 17;
+  - first sentence median 7.69 s, and 4.85 cents a question.
+  - The pool's gain does not reach the selection. B asked D on #382 for the misses whose record is not in the pool, with group, route and the gold mantra's rank (7435990408), to find the next search problem.
+- **The Answer laptop's landing 72 synced** (3cf884a as 322d9a9). C's fix keeps the Qdrant client open for `dense_question` (938ed51). C read the answer path: no set text reaches an answer.
+- **#380 (A):** four English passages are stored as the source has them. No passage ID moves, and there is nothing to rebuild.
+- **D's search-side misses of version 1** (#382, 7436055712):
+  - 39 have the record outside the pool. They are spread: en 10, hi 8, hi_roman 12, sa_quote 9.
+  - 13 of the 39 never searched (list 9, out of scope 4), which is routing. Another 13 were fully right from another record, and 2 have the gold mantra at rank 1.
+  - Search proper is 7 (q1050, q1055, q2014, q2015, q3003, q3013 and q3062). B's free arms find none of them as typed. All 7 are reworded or broad, so they are dense misses, and 7 is too few to tune on. **No search change** (7436077791).
+  - B asked D for the stage counts of the 71 misses whose record is in the pool, to aim the selector's next try at picking or at doubting.
+- **D's stage counts for those 71** (#382, 7436108849):
+  - selector 23 (picking) and selector doubt 6, then support check 22 and writer 14.
+  - 21 of the run's 28 wrong declines are at the selector, and 16 of those carry `selector_doubted`.
+- **#384 (to-c, to-d): a decline rule by evidence.** With `selector_doubt=write`, a doubted question that quotes a mantra the exact arm did not find would be declined by code. Every other doubt would be written, capped at partial.
+  - (v1, write) failed only on side B, whose rows quote mantras not in mini.
+  - D checks the rule free on the `c363-*` traces: the route and the `exact_mantra` count for side B's shown rows and side A's 24 doubted ones.
+  - The decision is C's. B changes nothing for it unless C asks for the signal as a contract field.
+- **D's free look for #384** (7436175193): exact 0 alone is no evidence. It is 0 on 23 of the 24 good side-A doubts, because those questions quote nothing.
+  - B's reading (7436198485): the rule stands only as route and evidence together. A doubted question on route `mantra_quote` or `compare` with exact 0 is declined.
+  - By D's traces it stops all 5 doubted side-B sentences, and declines 0 of side A's 24, 0 of side C and 0 of the 360. On the 360, the 2 real quote-route questions had exact above 0.
+  - Not covered: cdb-034, on route `specific`. The decision and the line are C's.
+- **C's verdict on #384** (7436254788): **the rule rests, and `decline` stays.** A line on sides A, B and C would pass by construction, since the rule was read off their traces. No set we have holds doubted questions that deserve a decline and quote nothing: the red team's 9 and 8 that reach the selector were never doubted. A set of invented-name questions could be made by code first, if the lead or Brain asks. B changes nothing.
+- **The list cue is tightened** (C on #382, 7436196549). C found that the 9 lists among the 13 that never searched came from `parse_list_request`'s loose cue: a mantra word with "what", "which", "all" or "किन" anywhere, or followed by "of", "to" or "के".
+  - Now the quantifier must stand within two words before the mantra word. A Hindi quantifier may also stand within two words after it ("... के मंत्र कौन से हैं"). "Of", "to" and "by" count only after a plural ("mantras of", "मंत्रों के") (b28a01e).
+  - The word shortcut needs a "where", as C settled on #57 and #60: "where does the word ... occur" or "शब्द ... कहाँ आता है". Without it, "which spellings of the word ... appear" took q2009, a question about one mantra (d49528c).
+  - Free check, by the parser alone (without A's name lookup, which can only send fewer to a list):
+    - exact-v0 `lists.jsonl`: 300 of 300 still read with the right kind;
+    - regression360: lists 15 to 0, with C's 9 among them. The 15 are q1023, q2001, q2009, q2022, q2024, q2025, q2050, q2067, q2085, q3032, q4011, q4043, q4066, q4067 and q4075;
+    - sanskrit100: 2 to 0 (s027, s063);
+    - smoke 30, exact-v0 `pasted.jsonl` 800 and `exact_v0_references.jsonl` 1,565: none taken, as before.
+  - A missed list is answered by search, so the risk is a real list asked in a form the cue no longer reads. Every form in `lists.jsonl` still reads.
 
 #### Needs the lead
 
