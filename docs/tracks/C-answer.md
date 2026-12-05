@@ -2334,3 +2334,15 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - `pool_arms` and `selected_arms` will show the arm's share.
   - Fixed in 938ed51: `services._search` closed the Qdrant client whenever dense_passage was not wired, and `dense_on` read only dense_passage. A scope with sets and no passage vectors would have run dense_question on a closed client. Two tests fail without the fix. No change today: both scopes have passage vectors.
   - For later lines: the controls `baseline-20261204-mini` and `full360-20261205-mini` ran without dense_question. #370 replays recorded runs, so it is not touched.
+- 5 Dec 14:07 IST, **#45 kind 2: GPT pack 3 read (Brain's ask). Kind 2 is closed by the 02:27 line; v6 stays.**
+  - Pack: 26 answers of `full360-20261205-mini` under writer v6 (13 answered, 13 partial), marked by the second model for one fault, a wish told as a fact. Marks: 2 yes, 24 no, none unsure. Files only in `vedic-local` (`reports/l/gpt/3-wish-as-fact`).
+  - **C agrees with both yes marks**, read against the rows:
+    - q1030, sentence 6 against passage [3]: the translation's "let ... be" wish is told as a role the translation gives. Sentence 5 of the same answer keeps the passage's command form.
+    - q1079, sentence 2 against passage [2]: commands addressed to the god are told as what he does. Sentences 5 and 6 of the same answer keep their passages' wish and report forms.
+  - One no mark spot-checked (q1014): C agrees; its passages state the outcome in plain statements.
+  - **By the line of 02:27** (at least 3 answers would give kind 2 another try, else it is closed): 2 of 26, so **kind 2 is closed**. No new writer rule; v7.md stays unwired.
+  - **For C4.2:**
+    - judge/v1 marked both answers fully right in the full run, so this kind does not reach C4.2's wrong counts.
+    - Both answers took the normal path (no deep mantras), so the #370 replay does not touch them. The check's v2 rule is about attribution, a different kind.
+    - Neither sentence carries a quote, and references are built by code, so rules 5 and 6 are not touched.
+    - A mood rule for the support check is not proposed: 2 sentences in 26 answers is too few for a 360 run to measure.
