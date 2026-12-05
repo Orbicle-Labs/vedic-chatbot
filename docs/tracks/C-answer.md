@@ -73,7 +73,7 @@ Added by `PHASE-START 3` from the tab `Brain`, after the lead's decision on the 
 Added by the tab `Brain` after PHASE-DONE 3, inside session C's own files, until the lead decides on more.
 
 - [x] **C4.1 Time to the first sentence on the normal path.** The target is 6 seconds; the live runs gave 8.8 s on the full library and 6.9 s on mini. Measure each stage on about ten single questions, write the numbers in one file in `docs/experiments`, and make the changes the numbers support, each with before and after. Every shown sentence still passes its checks.
-- [ ] PARKED #370 **C4.2 Fixes from D's judged runs.** The misses that D labels as faults of the answer path, in ranked order, each fix with a test. *(The deep-check replay of c033bd4 waits for the lead's yes: its four parts print maximums of $32.88 together, about $9.60 expected. The selector pair (#363) and the shortlist arm (#361) go on without it.)*
+- [ ] **C4.2 Fixes from D's judged runs.** The misses that D labels as faults of the answer path, in ranked order, each fix with a test. *(The deep-check replay of c033bd4 is read (5 Dec 14:50): point 3 fails, so check_deep v1 stays. The next candidate comes from the judged run on pipeline version 1.)*
 - [x] **C4.3 The deep path's done line** (theme questions inside 40 seconds) on the theme questions D can run before the scholars' set arrives: a small run, asked of D.
 
 ## Paid runs
@@ -2334,3 +2334,34 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - `pool_arms` and `selected_arms` will show the arm's share.
   - Fixed in 938ed51: `services._search` closed the Qdrant client whenever dense_passage was not wired, and `dense_on` read only dense_passage. A scope with sets and no passage vectors would have run dense_question on a closed client. Two tests fail without the fix. No change today: both scopes have passage vectors.
   - For later lines: the controls `baseline-20261204-mini` and `full360-20261205-mini` ran without dense_question. #370 replays recorded runs, so it is not touched.
+- 5 Dec 14:07 IST, **#45 kind 2: GPT pack 3 read (Brain's ask). Kind 2 is closed by the 02:27 line; v6 stays.**
+  - Pack: 26 answers of `full360-20261205-mini` under writer v6 (13 answered, 13 partial), marked by the second model for one fault, a wish told as a fact. Marks: 2 yes, 24 no, none unsure. Files only in `vedic-local` (`reports/l/gpt/3-wish-as-fact`).
+  - **C agrees with both yes marks**, read against the rows:
+    - q1030, sentence 6 against passage [3]: the translation's "let ... be" wish is told as a role the translation gives. Sentence 5 of the same answer keeps the passage's command form.
+    - q1079, sentence 2 against passage [2]: commands addressed to the god are told as what he does. Sentences 5 and 6 of the same answer keep their passages' wish and report forms.
+  - One no mark spot-checked (q1014): C agrees; its passages state the outcome in plain statements.
+  - **By the line of 02:27** (at least 3 answers would give kind 2 another try, else it is closed): 2 of 26, so **kind 2 is closed**. No new writer rule; v7.md stays unwired.
+  - **For C4.2:**
+    - judge/v1 marked both answers fully right in the full run, so this kind does not reach C4.2's wrong counts.
+    - Both answers took the normal path (no deep mantras), so the #370 replay does not touch them. The check's v2 rule is about attribution, a different kind.
+    - Neither sentence carries a quote, and references are built by code, so rules 5 and 6 are not touched.
+    - A mood rule for the support check is not proposed: 2 sentences in 26 answers is too few for a 360 run to measure.
+- 5 Dec 14:50 IST, **C4.2's deep-check replay read by the line of c033bd4: point 3 FAILS, so check_deep v1 stays** (#370, the lead's yes in tab D; D's runs, 14:48). Read free with scratch `c42f/read_replay.py`; its per-part counts match D's.
+  - Replays: R1 `c42-deep-r1-baseline-20261205` and `c42-deep-r1-full-20261205` (v1); R2 `c42-deep-r2-baseline-20261205` and `c42-deep-r2-full-20261205` (v2). 159 deep answers; 158 checked (one baseline answer had no shown sentence and keeps its mark in both). Failed calls 0. Real cost $8.78 (D).
+  - **The line:**
+    1. Wrong: R1 15, R2 9; the bar is at most 11. **Passes.**
+    2. Fully right: R1 111, R2 116; the bar is at least 108. **Passes.**
+    3. Shown sentences: R1 1509, R2 1277, 84.6%; the bar is 97%. **FAILS.**
+    4. Wrong references and inexact quotes: drops only, and no answer emptied, so none can be added. Holds.
+  - **What follows, as written:** point 3 fails, so v1 stays. `deep_check.PROMPT` stays v1, and `prompts/check_deep/v2.md` stays in the folder, used only as `PROMPT_PASSAGES` by the recorded replay. Point 1 passed, so the kind is not closed.
+  - **Beside the line:**
+    - The full run's 12 deep wrongs, run, R1, R2. The five claims about passages: q1066 wrong, wrong, partly; q2031 wrong, wrong, fully; q2033 wrong, wrong, fully; q2077 wrong all three; q2086 wrong, fully, fully. The three pronoun cases: q2051 and q2062 wrong all three; q3086 wrong, wrong, partly. The four misreadings: q1013 and q2030 wrong all three; q2038 wrong, wrong, partly; q3053 wrong, partly, wrong.
+    - R1 alone changed 42 answers: 61 sentences dropped (17 + 15 and 27 + 2 by support and attribution), wrong 22 to 15, fully right 106 to 111. A second draw of the same check moves a lot on its own.
+    - R2's extra drops over R1: 244, of which 49 (20%) carry the cue words. Most of v2's drops are `partly` on support (120 and 140, against R1's 17 and 27). Attribution drops are 19 and 14, against 15 and 2. **The paragraph made the check stricter across the board, not only on claims about passages.** That is why point 3 fails.
+    - No answer lost every sentence. To partial: R1 2, R2 12.
+    - R1 to R2 label changes: wrong to fully 5, wrong to partly 3, partly to fully 8, fully to partly 7, fully to wrong 1, partly to wrong 1.
+  - **Not decided, for Brain and the lead:**
+    - The kind may get another try only with a new line. The fresh data would be the deep answers of `full360-v1-20261205-mini`, not these 159, since C has now seen which sentences v2 dropped.
+    - The two shapes it could take: a v3 whose paragraph covers only a sentence that makes such a claim, or a second v1 draw (R1's own effect).
+    - Each would be a replay of about $2 to $5 with its judge, and the money needs the lead's word.
+    - D's `--control` (judge noise on the unchanged answers) is not needed for this verdict.
