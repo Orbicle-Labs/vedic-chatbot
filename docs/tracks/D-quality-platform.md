@@ -1304,6 +1304,25 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
     - **Any point fails:** judge/v1 stays and v2 is closed. The gate says plainly that its wrong count is lenient.
     - Either way, judge/v1 stays the history's judge until that row exists. Its numbers and the history's are untouched, and no live answer goes to the second model.
   - **Code first (D's files, free):** the judge's prompt version becomes a setting. A command judges a marked sheet's answers again, into its own folder beside the run, and never into the run's `marks.jsonl`.
+- 6 Dec 00:13 IST, **judge v2 read by its line: it FAILS, so judge/v1 stays and v2 is closed.**
+  - **How it ran:**
+    - Code f4676b4 (`vedic eval rejudge`). Prompt 051e4bb, after C's REVIEW added the likeness bullet and narrowed two rules.
+    - Five batches through the gate, 00:06 to 00:12 IST: $10.95 printed, **$2.36 real** in the call log, all on the UTC day of 5 Dec.
+    - Folders `rejudge/judge-v2-d{1,2}` beside both runs, and `rejudge/judge-v1-c1` beside the v1 run.
+    - Read with scratch `read_judge_v2.py`.
+  - **Point 1 fails on d2.** d1 caught all 5 and q2061. d2 caught 3 of the 5 (q3014, q3017, q3000) and q2061.
+  - **Point 2 fails on d1.** Among the 24 both-fully answers, d1 marked q1075 and q1026 wrong (bar 1). d2 marked only q1026.
+  - **Point 3 passes on both draws.** Among the hold-out's 20 both-fully answers, d1 marked 1 wrong (q1046) and d2 marked 2 (q1046, q1048). Agreement with GPT on B was 40 of 50 in both draws, against judge/v1's 35.
+  - **Point 4** is not needed for the verdict. The answers on B that v2 marked wrong and judge/v1 did not are q1021, q1024, q1026, q1027, q1042, q1046, q1048, q1051, q1060 and q1075, over the two draws.
+  - **Beside the line:**
+    - **v1's fresh control on A caught none of the 5,** and called q2061 fully right this time. 38 of its 40 labels match the run's own marks. So judge/v1's leniency is stable, not chance, and v2's catches are not the judge's own movement.
+    - **v2 moves between its own draws:** 34 of 40 labels the same on A, 45 of 50 on B. Its catches among the 5 went from 5 to 3.
+    - v2 agrees with GPT more than judge/v1 does on both sheets: on A, 33 and 30 of 40 against 27.
+    - On A, d1 marked q4082 and q1042 wrong. d2 marked both fully right.
+  - **So:**
+    - judge/v1 stays the history's judge, and no row goes to `docs/DECISIONS.md`.
+    - The gate says plainly that judge/v1's wrong count is lenient: on pack 4 it missed 5 of the 6 wrong answers C confirmed.
+    - v2 is stricter but unsteady between draws. A v3, or two v2 draws per answer, would be a new measure with its own line, and none is started.
   - **The replay #370**, four parts in C's order, 14:31 to 14:48 IST, each printed at `--max-usd 0` first and run at its estimate. Folders `replays/c42-deep-r{1,2}-{baseline,full}-20261205`. No failed call and no emptied answer in any part.
     - R1 (check_deep v1, the control): baseline 20 touched, full 22 touched; $1.85 and $1.95.
     - R2 (check_deep v2): baseline 61 touched, full 59 touched; $2.42 and $2.56.
