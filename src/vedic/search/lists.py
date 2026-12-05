@@ -11,7 +11,8 @@ The split, as session C settled it on #57 and #60:
 
 1. A list cue: "which mantras", "how many mantras", "list of mantras", "mantras of/to/by ...",
    "कौन से मंत्र", "कितने मंत्र", "मंत्रों की सूची", "kaun se mantra", "kitne mantra". For a
-   word, "where does the word ... occur" and "शब्द ... कहाँ आता है" are enough.
+   word, "where does the word ... occur" and "शब्द ... कहाँ आता है" are enough: the "where"
+   is needed, since "which spellings of the word ... appear" asks about one mantra (#382).
    The quantifier must stand next to the mantra word: at most two words before it, or, for a
    Hindi quantifier, two words after it ("... के मंत्र कौन से हैं"). "Of/to/by ..." counts only
    after a plural ("mantras of", "मंत्रों के"). A loose cue, a mantra word and a "what" or
@@ -129,6 +130,7 @@ _OCCURS = {
     "occur", "occurs", "occurring", "appear", "appears", "found", "used", "comes", "aata",
     "aate", "milta", "आता", "आते", "आया", "आए", "मिलता", "मिलते", "प्रयोग",
 }  # fmt: skip
+_WHERE = {"where", "kahan", "kahaan", "kaha", "कहाँ", "कहां"}
 
 
 def _has_list_cue(words: Sequence[str]) -> bool:
@@ -203,7 +205,7 @@ def parse_list_request(
     kinds = _kinds_in_order(words)
     if not kinds:
         return None
-    asks_for_word = "word" in kinds and bool(set(words) & _OCCURS)
+    asks_for_word = "word" in kinds and bool(set(words) & _OCCURS) and bool(set(words) & _WHERE)
     if not _has_list_cue(words) and not asks_for_word:
         return None
     vedas = vedas_named(text)

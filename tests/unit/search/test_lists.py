@@ -58,6 +58,7 @@ def parse(text: str) -> ListRequest | None:
         ("Mantras addressed to Kalpa", ("deity", "Kalpa", "कल्प")),
         ("कल्प देवता के मंत्र कौन से हैं?", ("deity", "कल्प", "कल्प")),  # Hindi: the cue after
         ("Kalpa devta ke mantra kaun se hain", ("deity", "Kalpa", "कल्प")),
+        ("शब्द रथम् कहाँ आता है?", ("word", "रथम्", "रथम्")),
     ],
 )
 def test_a_list_question_is_noticed(question: str, expected: tuple[str, str, str]) -> None:
@@ -91,11 +92,13 @@ def test_anything_else_goes_the_normal_way(question: str) -> None:
         "In the Kalpa deity hymn, what does the word रथम् stand for?",  # English "what" after
         "कल्प देवता वाले इस मंत्र में साधक किन दो चीज़ों को माँगता है?",  # "किन" far from it
         "The mantra by the seer Sudhanva: which gift does it ask for?",  # "by" after a singular
+        "Which two spellings of the word रथम् appear in the old copies?",  # no "where"
     ],
 )
 def test_a_question_about_one_hymn_is_not_a_list(question: str) -> None:
     """Each has a kind and a stored name. A loose cue, a mantra word and a "what", "all" or
-    "किन" anywhere, sent such questions to a list (C on #382)."""
+    "किन" anywhere, or "the word ... appear" with no "where", sent such questions to a list
+    (C on #382)."""
     assert parse(question) is None
 
 
