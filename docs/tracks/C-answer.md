@@ -2174,3 +2174,45 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - **What follows:** `writer.PROMPT` stays at v6, and v7.md stays in the folder, unwired, as the recorded run's prompt.
     - Brain may hand the lead arm A's 26 rows with sentences alone. That would show whether v6 itself tells a wish as a fact in at least 3 answers.
     - If so, kind 2 may get another try, in a form other than v7's rule, with its own line first. If not, kind 2 is closed.
+- 5 Dec 02:42 IST, **the selector's doubt: where the gold mantra stood, read free for B on #363** (comment 7424374811; scratch `cdoubt/gold_rank.py`). Every doubt decline of side A in the two full runs, 38 in all (18 and 20):
+  - **The gold record picked: 13. The gold mantra picked, by another work's record: 9.** So in 22 of 38 the selector picked the right mantra and still said its picks cannot answer: B's "too strict" cause. The gold mantra was first in the pool in 12 of the 22.
+  - **In the pool, not picked: 10.** These are q1049, q2002, q2004, q2014 twice, q2017 twice (rank 1 both times), q2035, q2079 and q1084.
+  - **Absent from the pool: 6.** These are q1005 and q2018 in both runs, q1012 and q3064. `write` cannot help these.
+  - The traces keep neither `missing` nor the pick labels.
+  - **Added to the paired run's report, beside the line, before any run:** side A's doubted rows are split by these four kinds, with each kind's labels under `write`. The four points do not change.
+  - B may draft select v3 (a question answered in its main point is answerable). C reviews it.
+  - **`selector_missing` added to the record** (D's proposal on #363, B's column): yes or no only, never the words, behaviour-neutral, with a test. B's other column, the kinds of pick, needs a `picks` field on the `Selection` contract. That is B's change, one at a time; C recorded it as B's choice (comment 7424449704).
+- 5 Dec 02:46 IST, **C4.2's ranked order from the full run** (D's `vedic eval misses`, free; 107 answers not fully right):
+  - **By stage:**
+    - selector 21, plus the selector's doubt 8 (B's side, and C's measure of 1684de1);
+    - support check 20;
+    - search 14;
+    - writer 13;
+    - code checks 10;
+    - deep path 8;
+    - "code route" 9: lists by code, which the judge does not mark, as in the baseline;
+    - errors 2, judge 2.
+  - **By label: 12 of the run's 18 wrong answers are on the deep path** (12 of 80 deep answers; the baseline had 10 of 79). The normal path has 6 wrong in 271.
+  - **What the 12 deep wrongs are** (the judge's reasons, read locally; IDs only here). Most are one bad sentence among 6 to 19 good ones:
+    - **5, a claim about the passages themselves:** that two are on the same or another mantra, that one work wrote both, or that a deity is addressed where the passage names none. q1066, q2031, q2033, q2077, q2086.
+    - **3, a view given to the wrong commentator through a pronoun** ("He" after another name, or a translator credited with the original's view): q2051, q2062, q3086.
+    - **4, misreadings or drift:** q1013, q2030, q2038, q3053.
+  - **A code rule on such claims would be too blunt** (scratch `c42f/cross_claims.py`). Its cue words appear in 27 of 80 deep answers in the full run and 30 of 79 in the baseline: 33 fully right, 14 partly right and 10 wrong in all. So, as with gap 3, there is no code drop.
+  - **The next C4.2 candidate is the deep path's cross-passage claims,** in the deep writer's prompt (`write_deep`) or the deep check's (`check_deep`). The deep check passed these sentences. Each would get a line and a measured run first. A paired deep run on the 83 theme questions costs about $13.40 an arm at $0.1618 a deep answer, so it goes to Brain before any NEED.
+- 5 Dec 02:53 IST, **the selector's doubt: select v3 joins the run as a second arm, and its line is written before any run** (B's v3, ab72cb5 on `data`; B's line, #363 comment 7424463587; Brain's ANSWER; C's review and line, comment 7424633164).
+  - **C's review of v3: it may run as written.** It changes two lines of v1: the `answers` label adds "or what it mainly asks", and `can_answer` is true when one `answers` pick says what is mainly asked, with the smaller part named in `missing`.
+    - **It drops v1's "answers or supports, together".** A pool of `supports` picks alone is false under v3, which may decline questions v1 answers today. Side C (below) is for that.
+    - **A true reply that names a missing part is not capped at partial.** Only the writer's gap report makes it partial, while `doubt=write` caps every doubted answer. This is reported beside the line from `selector_missing` (a5fc8f2, D 167be4e). A code cap would get its own line.
+  - **Two arms on one commit, on mini:** (v1, write), as in the line above, and (v3, decline), with `--select-prompt 3` once v3 is on `main` and both landings are synced. (v1, decline) needs no arm: the (v1, write) traces give it for each draw (above).
+  - **Side C, made by code before any run:** 40 regression360 questions. Both full runs answered them on the normal path with the selector confident, and judged them fully or partly right both times. 181 qualify outside side A; 40 were drawn with seed 20261205. Scratch `cdoubt/make_side_c.py`; file `side-c.jsonl`, sha256 f5b9bd0004b14564…. One draw per arm, counted by code, no judge.
+    - **(v1, write)'s four points above count sides A and B only.** On side C, (v1, write)'s doubts are reported beside the line.
+  - **v3's line** (B's numbers, with (a) read against the same run as Brain said; B may change a number before the run starts):
+    - **(a)** On side A over two draws, the questions v3 does not decline, minus those (v1, decline) does not decline, is at least 20. v1 alone answers about 9 of the 28 a draw, so against zero B's 10 would pass on noise. It is tight: about 11 a draw were "gold mantra picked, then doubted" (22 of 38).
+    - **(b)** On side A, v3's wrong answers minus (v1, decline)'s, over the two draws, is at most 4.
+    - **(c)** On side B, v3 shows a sentence on at most 1 more row than (v1, decline), over the two draws. A sentence on cdb-r098, cdb-r108 or cdb-r118 where (v1, decline) declined sinks v3.
+    - **(d)** On side C, v3 declines at most 2 more of the 40 than (v1, decline).
+  - **What follows:**
+    - **All four pass:** B's 360 run follows. It is above $20, so it needs the lead's word.
+    - **(v1, write) passes its own four as well:** both go to the lead. C's view is v3 first; `write` would then be measured again on v3's doubts.
+    - **Any of the four fails:** v3 stays unwired.
+  - **Cost:** about $3.40 an arm (182 questions at about 1.7 cents, plus about $0.30 of judge on side A), about $6.80 in all, ceiling about $4.50 an arm. This replaces the line's earlier figure of $2.70 with a $4 ceiling.

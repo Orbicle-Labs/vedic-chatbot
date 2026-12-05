@@ -35,7 +35,7 @@ from vedic.llm.errors import GatewayError
 from vedic.llm.ledger import JOBS_ENV, jobs_dir
 from vedic.llm.prompts import PromptRef
 from vedic.llm.recording import Mode
-from vedic.llm.retry import with_retries
+from vedic.llm.retry import no_resend, with_retries
 
 __all__ = [
     "JOBS_ENV",
@@ -205,7 +205,7 @@ async def submit_batch(
     try:
         done = await with_retries(
             lambda: client.messages.batches.create(requests=requests),  # type: ignore[arg-type]
-            classify=claude.classify,
+            classify=no_resend(claude.classify),  # a second batch would be paid unseen
             before_attempt=guard.before_attempt,
             log_failure=guard.log_failure,
         )

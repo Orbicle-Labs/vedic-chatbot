@@ -98,5 +98,8 @@ def classify(error: Exception) -> Failure | None:
             return Failure("overloaded", detail)
         return Failure("error", detail)
     if type(error).__module__.split(".")[0] in {"httpx", "httpx2"}:
-        return Failure("error", type(error).__name__)
+        # A transport error (connect, read, write, the server closing the line) had no reply
+        # at all, so it is asked again, as for Claude; any other httpx error is not.
+        dropped = any(cls.__name__ == "TransportError" for cls in type(error).__mro__)
+        return Failure("error", type(error).__name__, dropped=dropped)
     return None

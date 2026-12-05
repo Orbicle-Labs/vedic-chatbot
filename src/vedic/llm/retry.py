@@ -1,7 +1,14 @@
 """Retries with back-off, for every provider.
 
-Only a timeout, a rate limit or an overload is retried. A refusal, a bad request or any other
-error is not. The caller checks the daily cap before every attempt and logs every attempt.
+Only a timeout, a rate limit, an overload or a dropped connection is retried. A refusal, a bad
+request or any other error is not. The caller checks the daily cap before every attempt and logs
+every attempt.
+
+A dropped connection (no reply at all, no status, no provider request ID) is logged as an error,
+as before, and asked again (`Failure.dropped`). The full run of 5 Dec lost q3016 and q3017 to two
+such drops on this side of the line, while calls beside them went through; the Anthropic SDK
+retries one by default too. A batch submission does not ask again (`no_resend`): a batch that
+lost its connection may still have been made, and a second would be paid unseen.
 """
 
 from __future__ import annotations
@@ -10,7 +17,7 @@ import asyncio
 import random
 import time
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal
 
 from vedic.llm.errors import ProviderError
@@ -44,10 +51,24 @@ class Failure:
     status: FailureStatus
     detail: str
     retry_after_s: float | None = None
+    dropped: bool = False  # the connection failed with no reply: logged as an error, asked again
 
     @property
     def retryable(self) -> bool:
-        return self.status in RETRYABLE
+        return self.status in RETRYABLE or self.dropped
+
+
+def no_resend(
+    classify: Callable[[Exception], Failure | None],
+) -> Callable[[Exception], Failure | None]:
+    """The same sorting, but a dropped connection is not asked again: for a batch submission,
+    which may have been made before the connection dropped."""
+
+    def sort(error: Exception) -> Failure | None:
+        failure = classify(error)
+        return replace(failure, dropped=False) if failure is not None else None
+
+    return sort
 
 
 @dataclass(frozen=True)
