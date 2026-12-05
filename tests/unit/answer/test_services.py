@@ -304,7 +304,8 @@ async def test_with_qdrant_down_the_service_starts_without_the_dense_arm(
 async def test_the_client_is_closed_when_the_scope_has_no_vector_collection(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # As the full library today: dense enabled, Qdrant up, no collection for the scope.
+    # A scope with no vectors (the full library until 4 Dec): dense enabled, Qdrant up, no
+    # collection for the scope.
     from vedic.search import build as search_build
 
     closed: list[bool] = []
