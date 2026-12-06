@@ -34,6 +34,7 @@ export function withSummary(events: readonly RecordedEvent[], options: SummaryOp
     return [...events];
   }
   const requestId = String(events[done]?.data.request_id ?? '');
+  // The server's stage done counts the summary's sentences (request 47ebdc60…, 6 Dec).
   const stage = (status: 'start' | 'done', elapsed: number | null): RecordedEvent => ({
     event: 'stage',
     data: {
@@ -42,7 +43,7 @@ export function withSummary(events: readonly RecordedEvent[], options: SummaryOp
       status,
       message_key: 'stage.summary',
       elapsed_ms: elapsed,
-      count: null,
+      count: status === 'done' && texts.length > 0 ? texts.length : null,
     },
   });
   const all = Array.from({ length: statements }, (_, i) => i + 1);

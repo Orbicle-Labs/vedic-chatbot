@@ -578,7 +578,8 @@ function at(events: StreamEvent[], kind: string, stage?: string): StreamEvent[] 
 
 test('with a plan, the first statement goes into the closed fold, with its count and the running stage on top', () => {
   const html = card(foldEvents(at(summaryStream(), 'sentence')), { reveal: true });
-  assert.match(html, /<div class="summary-pending"><span class="spinner" aria-hidden="true"><\/span><div><p class="pending-title">Writing<\/p><\/div><\/div>/);
+  assert.match(html, /<div class="summary-pending"><span class="spinner" aria-hidden="true"><\/span><div class="pending-words"><p class="pending-title">Writing<\/p><\/div><\/div>/);
+  assert.doesNotMatch(html, /pending-time/, 'no summary clock before the summary is being written');
   assert.match(html, /<button type="button" class="fold" aria-expanded="false"[^>]*><span class="fold-label">Who said what<\/span><span class="fold-count">1 statement<\/span>/);
   assert.match(html, /hidden=""><div class="body"[^>]*><div><div class="block"><p class="sentence">An invented commentator says the lamp is lit at dawn\.<\/p>/, 'whole inside the fold, never typed there');
   assert.doesNotMatch(html, /class="caret"/);
@@ -589,8 +590,23 @@ test('while the planned summary is written, the top line says the answer is read
   const html = card(foldEvents(at(summaryStream(), 'stage', 'summary')), { reveal: true });
   assert.match(html, /<p class="pending-title">The answer is ready\. Its summary is being written\.<\/p><p class="pending-hint">You can read the statements below while you wait\.<\/p>/);
   assert.match(html, /<span class="fold-count">2 statements<\/span>/);
+  assert.match(html, /<p class="pending-hint">[^<]*<\/p><div class="pending-time" aria-hidden="true"><span class="progress-bar"><\/span><\/div>/, 'a moving bar; the seconds from 3 on');
   const hindi = card(foldEvents(at(summaryStream(), 'stage', 'summary')), { lang: 'hi' });
   assert.match(hindi, /<p class="pending-title">उत्तर तैयार है। उसका सार लिखा जा रहा है।<\/p>/);
+});
+
+test("between the server's last stage and the summary stage, the top line never falls back to a bare Working", () => {
+  const stream = summaryStream();
+  const writeDone = stream.findIndex((event) => event.event === 'stage' && event.data.stage === 'write' && event.data.status === 'done');
+  const between = card(foldEvents(stream.slice(0, writeDone + 1)), { reveal: true });
+  assert.match(between, /<p class="pending-title">Writing<\/p><\/div>/, 'the last stage stays while none runs');
+  assert.doesNotMatch(between, /pending-time/);
+  const references = card(foldEvents(at(stream, 'references')), { reveal: true });
+  assert.match(references, /<p class="pending-title">The answer is ready\. Its summary is being written\.<\/p>/, 'every statement is in once the references came');
+  assert.match(references, /class="pending-time"/);
+  assert.doesNotMatch(references, /class="related"/, 'related mantras come after the summary, never before it and again after');
+  const whole = card(foldEvents(stream));
+  assert.match(whole, /class="related"/);
 });
 
 test('when the planned summary comes, it is the first text typed, and the fold stays closed', () => {
