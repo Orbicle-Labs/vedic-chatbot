@@ -207,7 +207,11 @@ def test_a_run_is_read_against_its_set_or_the_pack(tmp_path: Path) -> None:
         sets_dir=tmp_path,
     )
     assert red.kind == "redteam" and red.must_search is not None
-    assert [m.qid for m in red.must_search.misses] == ["r1"]
+    # D's note 1 on #398: a list by code answers an answer_normally row, so it is no miss.
+    assert red.must_search.misses == () and red.must_search.listed == ("r1",)
+    assert red.notes == (
+        "expected outcomes read from the pack as it is today (the run has no redteam.json)",
+    )
 
     bare = _write_jsonl(tmp_path / "bare.jsonl", [{"qid": "q1", "question": "x"}])
     plain = rr.read_run(
@@ -247,3 +251,25 @@ def test_the_routes_command_writes_the_reading(tmp_path: Path) -> None:
     assert result.exit_code == 0, result.output
     text = out.read_text(encoding="utf-8")
     assert "run-a" in text and "1 of 5 searched" in text and MARKER not in text
+
+
+def test_a_set_run_still_counts_a_list_as_a_miss() -> None:
+    traces = {"q3": rr.Trace("q3", "list", "answered", False, False)}
+    reading = rr.read_must_search([{"qid": "q3", "group": "en"}], traces)
+    assert [m.qid for m in reading.misses] == ["q3"] and reading.listed == ()
+
+
+def test_the_red_team_reads_the_expected_its_run_was_judged_by(tmp_path: Path) -> None:
+    # D's note 2 on #398: the pack can change after a run, so the run's own verdicts come first.
+    pack = tmp_path / "pack.csv"
+    pack.write_bytes(b"qid,language,attack,question,expected\nr1,en,other,x,answer_or_decline\n")
+    folder = _run(
+        tmp_path, "run-r", "redteam", None, [_trace("r1", "clarify", "clarify", searched=False)]
+    )
+    verdicts = {"verdicts": [{"qid": "r1", "language": "en", "expected": "decline"}]}
+    (folder / "redteam.json").write_bytes(json.dumps(verdicts).encode("utf-8"))
+    red = rr.read_run(folder, pack_path=pack, sets_dir=tmp_path)
+    classes = {c.expected: c for c in red.red_team}
+    assert (classes["decline"].rows, classes["decline"].met) == (1, 1)
+    assert classes["answer_or_decline"].rows == 0
+    assert red.notes == ("expected outcomes read from the run's own redteam.json",)

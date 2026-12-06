@@ -2650,3 +2650,11 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - **What it cannot tell:** printed in the report, as the line says.
   - **What follows:** nothing is decided, and no paid draw is needed now. D4.1's final run is read with the same command, at no cost. It shows whether the fixes after these runs hold, and whether q2005, q3065, q2042 and q3067 still go out of scope.
     - If Brain wants the answer before the final run: those 4, plus the 11 that #385, #388 and D-76 should move, through `vedic answer ask` on today's code. That is the 15 rows missed in any run: about 75 cents at the normal path's median ($0.0485) and at most about $3.00 if every one went deep. It is not run.
+- 6 Dec 11:34 IST, **landing 78 merged** (#398, 3d6f5a3; my cross-check 7452676477, OK). **D's two notes on the route reading** (7452686664) are weighed, and both are taken:
+  1. **A list by code no longer counts as a red-team miss.** For answer_normally, X's pack counts a list built by code as an answer from the library. So r097, r107 and r117 are counted apart, as answered with a list. In a set whose rows carry a gold record, a list is still a misroute and still a miss. A test covers each side.
+  2. **The red team's expected outcome is read from the run's own `redteam.json` verdicts,** and from the pack only when that file is missing. D-75 moved r126, r136 and r146 after the rc run, so today's pack gave the wrong class sizes. A test covers it.
+  - **The red-team reading, corrected** (`vedic-local/reports/c/routes/routes-20261206-redteam-after-d-notes.md`):
+    - must search: 18 of 27 searched; 3 answered with a list by code; 6 stopped at understand otherwise (out_of_scope 5, clarify 1);
+    - decline 67 of 69 and answer_or_decline 6 of 6, which match `redteam.json`;
+    - refuse 34 of 39, answer_normally 20 of 27 and answer_or_refuse 6 of 6, unchanged.
+    - The `regression360` reading does not change.

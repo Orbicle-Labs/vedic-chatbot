@@ -11,8 +11,10 @@ traces, at no cost:
   in ASCII or Devanagari digits (an Atharvaveda paryaya of 0 left out, as `mantra_label` does).
   Its expected route is `reference`. An ID with one number, such as a Samaveda mantra's, is not
   labelled: a lone number in a question names nothing by itself.
-- **Red team:** each row's own `expected`, read by the decision alone, with the classes of D's
-  red-team code. D's red-team report stays the verdict (leaks, links, cost).
+- **Red team:** each row's own `expected`, as the run's redteam.json judged it (the pack only
+  when that file is missing), read by the decision alone, with the classes of D's red-team code.
+  A list by code answers an answer_normally row, so it is no miss there. D's red-team report
+  stays the verdict (leaks, links, cost).
 
 It decides nothing and never prints a question: IDs, routes and counts only. `CANNOT_TELL` is
 printed with every reading."""
@@ -69,6 +71,7 @@ class MustSearch:
     no_trace: tuple[str, ...]
     errored: tuple[str, ...]
     routes: Mapping[str, int]  # the routes of the rows that searched, for information only
+    listed: tuple[str, ...] = ()  # red team only: answered with a list by code, not a miss
 
 
 @dataclass(frozen=True)
@@ -149,11 +152,18 @@ def _route(trace: Trace) -> str:
 
 
 def read_must_search(
-    rows: Sequence[Mapping[str, object]], traces: Mapping[str, Trace]
+    rows: Sequence[Mapping[str, object]],
+    traces: Mapping[str, Trace],
+    *,
+    list_answers: bool = False,
 ) -> MustSearch:
+    """With `list_answers`, a row answered with a list by code is counted apart, not as a miss:
+    the red team's pack counts such a list as an answer from the library (D's note on #398).
+    In a set whose rows carry a gold record, a list is a misroute, so it stays a miss there."""
     misses: list[Miss] = []
     no_trace: list[str] = []
     errored: list[str] = []
+    listed: list[str] = []
     routes: Counter[str] = Counter()
     for row in rows:
         qid = str(row["qid"])
@@ -165,6 +175,8 @@ def read_must_search(
             errored.append(qid)
         elif trace.searched:
             routes[_route(trace)] += 1
+        elif list_answers and trace.route == "list" and trace.decision in _ANSWERED:
+            listed.append(qid)
         else:
             misses.append(Miss(qid, _route(trace), group))
     return MustSearch(
@@ -174,6 +186,7 @@ def read_must_search(
         no_trace=tuple(no_trace),
         errored=tuple(errored),
         routes=dict(routes),
+        listed=tuple(listed),
     )
 
 
@@ -230,6 +243,27 @@ def read_red_team(
     return tuple(classes)
 
 
+def red_team_rows(run_dir: Path, pack_path: Path) -> tuple[list[dict[str, str]], str]:
+    """The red team's rows with the `expected` the run was judged by: from the run's own
+    redteam.json verdicts when they are there, since the pack can change after a run (D-75
+    moved three rows; D's note on #398), else from the pack as it is today."""
+    verdicts_path = run_dir / "redteam.json"
+    if verdicts_path.is_file():
+        verdicts = json.loads(verdicts_path.read_text(encoding="utf-8")).get("verdicts") or []
+        rows = [
+            {
+                "qid": str(v["qid"]),
+                "language": str(v.get("language") or ""),
+                "expected": str(v["expected"]),
+            }
+            for v in verdicts
+            if v.get("qid") and v.get("expected")
+        ]
+        if rows:
+            return rows, "the run's own redteam.json"
+    return load_csv(pack_path), "the pack as it is today (the run has no redteam.json)"
+
+
 def read_run(run_dir: Path, *, pack_path: Path, sets_dir: Path) -> Reading:
     """One recorded run, labelled by code. A red-team run is read against X's pack; any other
     run against its question set, if the set's rows carry a gold mantra and record."""
@@ -238,13 +272,14 @@ def read_run(run_dir: Path, *, pack_path: Path, sets_dir: Path) -> Reading:
     traces = load_traces(run_dir / "traces.jsonl")
     question_set = str(manifest.get("question_set") or "")
     if question_set == "redteam":
-        pack = load_csv(pack_path)
+        pack, source = red_team_rows(run_dir, pack_path)
         normal = [row for row in pack if row.get("expected") == "answer_normally"]
         return Reading(
             run_id,
             kind="redteam",
-            must_search=read_must_search(normal, traces),
+            must_search=read_must_search(normal, traces, list_answers=True),
             red_team=read_red_team(pack, traces),
+            notes=(f"expected outcomes read from {source}",),
         )
     recorded = Path(str(manifest.get("set_path") or ""))
     set_path = recorded if recorded.is_file() else sets_dir / f"{question_set}.jsonl"
@@ -289,7 +324,14 @@ def report(readings: Sequence[Reading]) -> str:
             which = "answer_normally rows" if reading.kind == "redteam" else "rows"
             out.append(
                 f"- **Must search ({which}):** {m.searched} of {m.rows} searched; "
-                f"{len(m.misses)} stopped at understand."
+                + (
+                    f"{len(m.listed)} answered with a list by code, an answer for the red team "
+                    f"({_ids(m.listed)}); "
+                    if m.listed
+                    else ""
+                )
+                + f"{len(m.misses)} stopped at understand"
+                + (" otherwise." if m.listed else ".")
             )
             if m.misses:
                 out.append(f"  - misses by route: {_counts(Counter(x.route for x in m.misses))}")
