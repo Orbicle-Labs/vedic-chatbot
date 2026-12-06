@@ -220,7 +220,7 @@ sudo systemctl enable --now vedic-api
 ```
 
 2. Check it on the server: `curl -s http://127.0.0.1:8010/readyz`. It must say `"ready": true`.
-3. The web page. Build it on a laptop (RUNBOOK section 13: `npm ci` and `npm run build` in `web`). Then copy it: `scp -r web/dist vedic@<server address>:/srv/vedic/web-dist`
+3. The web page. Build it on a laptop (RUNBOOK section 13: `npm ci` and `npm run build` in `web`). Then copy it: `scp -r web/dist vedic@<server address>:/srv/vedic/web-dist`. Then, on the server, let Caddy read it: `chmod -R a+rX /srv/vedic/web-dist`. A copy made with `scp` from Windows PowerShell gives the folder owner-only rights, and Caddy, which runs as its own user `caddy`, then answers 403 for every page file (seen on 6 Dec).
 4. Caddy, which gets the HTTPS certificate by itself:
 
 ```bash
@@ -306,11 +306,28 @@ cd /srv/vedic/vedic-chatbot && git pull --ff-only && uv sync && uv run poe migra
 scp -r web/dist vedic@<server address>:/srv/vedic/web-dist-new
 ```
 
-Then on the server. Move the old page aside, move the new one in, then remove the old one, so the page is gone for only a moment between the two moves. Caddy reads the files from the folder, so it needs no restart:
+Then on the server, in four steps. Caddy reads the files from the folder, so it needs no restart.
+
+1. Before the new page is served, let Caddy read it, then check that it can. A copy made with `scp` from Windows PowerShell gives the folder owner-only rights, and Caddy then answers 403 for every page file (6 Dec: two minutes of 403 after a swap). The check must print nothing:
 
 ```bash
-cd /srv/vedic && mv web-dist web-dist-old && mv web-dist-new web-dist && rm -rf web-dist-old
+chmod -R a+rX /srv/vedic/web-dist-new
+sudo -u caddy find /srv/vedic/web-dist-new ! -readable
 ```
+
+2. Move the old page aside and the new one in. The page is gone only for the moment between the two moves:
+
+```bash
+cd /srv/vedic && mv web-dist web-dist-old && mv web-dist-new web-dist
+```
+
+3. Check that the page opens. This asks the server's own Caddy, so it needs no way out and back in. It must print `200`:
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' --resolve <server address>:443:127.0.0.1 https://<server address>/
+```
+
+4. Only then remove the old page: `rm -rf /srv/vedic/web-dist-old`. If step 3 did not print `200`, put the old page back instead: `cd /srv/vedic && mv web-dist web-dist-new && mv web-dist-old web-dist`.
 
   If a copy stopped halfway, run `rm -rf /srv/vedic/web-dist-new` on the server before you copy again.
 
