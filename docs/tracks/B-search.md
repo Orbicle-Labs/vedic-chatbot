@@ -685,6 +685,8 @@ named A.
 - **Landing 77** (#410, merge 5ff7b74, from the reviewed head 486ed47, notice #411), at A's NEED, for C and D: A3.1's theme drafts on D's store, and B's 7f94ac6. B's cross-check of A's 4 commits: 7458298986. A's of B's 4: 7458307681. `poe check`: 3,070 passed.
   - A's notes, logged with no change: a colon lead-in, or a "?" with no space after it, still takes the list cue away. Both are safe misses.
 - #266 closed: the full library's stopgap is not needed now that the server holds it.
+- **Synced the Answer laptop's landings 82 and 83** (648f9ae as d1a31c9): D-78's page and summary, the `summarize` role, and `--per-group`, `--at-once` and `--summary` in `vedic eval run`. Nothing in A's or B's folders.
+- **Landing 78** (#416, merge 741d3c5, from the reviewed head 72cb8aa, notice #417), at A's NEED, a hand-off for D: D-78's summary off in the theme drafts (C's ask on #402, #415). B's cross-check of A's 2 commits: 7458998860. A's of B's 1: 7459006659. `poe check`: 3,132 passed.
 
 #### Needs the lead
 
