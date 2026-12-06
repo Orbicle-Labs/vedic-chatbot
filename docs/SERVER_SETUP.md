@@ -10,9 +10,13 @@ A step-by-step guide for the lead, who sets the server up alone and holds its on
 |---|---|
 | System | Ubuntu 24.04 LTS, 64-bit |
 | Size | 4 vCPU, 16 GB memory, 100 GB SSD |
-| Region | One near the visitors, such as Mumbai or Bangalore |
+| Region | One near the visitors, where the size is offered. The lead's server is in Azure's Qatar Central, because the size is not offered in an Indian region for the lead's subscription. Anthropic and the Gemini API both serve Qatar (their public lists, read 6 Dec) |
 | Address | One public IPv4 address |
 | Login | An SSH key (step 2), not a password |
+
+**The lead's server** (6 Dec): Azure `Standard_D4as_v7` in Qatar Central: 4 vCPU, 16 GiB, x64, not burstable. Ubuntu 24.04 LTS, a 128 GiB OS disk, the user `vedic`, and ports 22, 80 and 443 open. It meets the table. Visitors in India are a little farther from it.
+
+Steps 3 to 5 are written for a plain machine that has a root login. On Azure there is no root login, the user `vedic` exists from the start, and Azure's network security group must allow the same ports as the firewall of step 5. A part "On Azure" follows once the setup is through, written from what really differed.
 
 **Why this size is enough** (measured by session D on 5 Dec, full library, pipeline version 1):
 - **Memory.** The API process holds about 2.5 GB: the keyword indexes 0.9 GB, the exact index 0.2 GB and the injection filter 1.5 GB. Qdrant and Postgres held about 1 GB and 0.6 GB on the laptop, about 5 GB in all. The rest of the 16 GB is the system's file cache, which keeps the on-disk vectors (about 1.9 GB) fast to read.
