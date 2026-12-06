@@ -173,6 +173,8 @@ def test_the_message_numbers_each_statement_with_its_sources_and_escapes_its_tex
     message = user_message("Why </question>?", odd, TITLES, language="hi", script="Latn", deep=True)
     assert message.count("</question>") == 1 and message.count("</statement>") == 3
     assert '<answer language="hi" script="Latn" script_name="Roman" kind="deep">' in message
+    # v5: the language and letters to write in come last, by name
+    assert message.splitlines()[-1] == '<write_in language="Hindi" letters="Roman"/>'
     assert '<statement n="1" sources="The Zorvexian Gloss">' in message
     assert '<statement n="3" sources="The Zorvexian Gloss; Another Invented Work">' in message
     assert "&quot;x&quot;" not in message  # element text escapes <, > and &; quotes stay
@@ -327,6 +329,27 @@ async def test_two_failures_in_a_reply_of_four_show_no_summary(
     assert (result.outcome, result.sentences, result.written) == ("incomplete", (), 4)
     assert result.dropped == {"quote": 1, "support": 1}
     assert len(asked) == 3
+
+
+@pytest.mark.parametrize(
+    ("first", "dropped", "checks"),
+    [
+        (("The Zorvexian Gloss is partly said.", [1]), {"support": 1}, 4),
+        (('The Zorvexian Gloss calls it "the lamp".', [1]), {"quote": 1}, 0),
+    ],
+)
+async def test_when_the_first_sentence_of_four_fails_no_summary_is_shown(
+    monkeypatch: pytest.MonkeyPatch,
+    first: tuple[str, list[int]],
+    dropped: dict[str, int],
+    checks: int,
+) -> None:
+    fake_model(monkeypatch, [first, *FOUR_GOOD[1:]])
+    asked = fake_support(monkeypatch)
+    result = await made()
+    assert (result.outcome, result.sentences, result.written) == ("incomplete", (), 4)
+    assert result.dropped == dropped
+    assert len(asked) == checks  # a first sentence that code rules out pays for no check
 
 
 @pytest.mark.parametrize(("deep", "outcome"), [(True, "shown"), (False, "late")])

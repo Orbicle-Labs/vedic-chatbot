@@ -19,7 +19,9 @@ longer form). A reply of LEAVE_ONE_FROM or more sentences may lose exactly one: 
 left out and the rest is shown, in order, each sentence standing alone (the prompt asks it).
 Two failures, or any failure in a shorter reply, means no summary: a summary that lost more
 can answer half the question while it stands on top as the answer, and the statements below
-it are whole. When code alone already decides there is none, no support check is paid for. A
+it are whole. The one left out is never the first sentence: from v4 on the first sentence is
+the answer, so when it fails there is no summary (Brain, for landing 85). When code alone
+already decides there is none, no support check is paid for. A
 summary that is late, fails, is incomplete or has no sentence is not shown, and the answer goes
 out as it would without one. Nothing here raises:
 the summary never fails an answer. Reference marks on the summary, when the page draws them,
@@ -54,8 +56,16 @@ ROLE = "summarize"
 # Three or four sentences, five or six for a deep answer, each standing alone. v4 after v3's
 # trial (2 of 6 Hindi replies came in Roman letters; some sentences leaned on the one before;
 # normal answers went statement by statement): the script by name, every owner named in full,
-# and the summary answers the question first (Brain's line, the lead's wish).
-PROMPT = ("summarize", 4)
+# and the summary answers the question first (Brain's line, the lead's wish). v5: v4 still sent
+# 2 of 7 Hindi replies in Roman letters, so the language and letters to write in come last, on
+# a write_in tag by code after the statements, by name; the works' titles may be in Roman letters.
+# v6: v5's trial on the 7 Hindi answers had no Roman letters, but the support check failed
+# sentences that joined several owners under the question's own words; a joined sentence now
+# says only what each statement says, or which owner gives which part. v7 with the rule that
+# a lost first sentence means no summary (Brain, for landing 85): v6's first sentences rested
+# on all the statements and failed the support check in 3 of 10, so the first sentence claims
+# less and rests only on the statements that plainly say its point.
+PROMPT = ("summarize", 7)
 # The call and its checks together, never past the request's own deadline. Brain's default was
 # 6 s; 9 s after C's trial, since a Hindi summary costs several tokens a word; 14 s for a deep
 # answer's longer summary (Brain, for v3).
@@ -69,7 +79,8 @@ MAX_SENTENCES = 6
 LEAVE_ONE_FROM = 4
 STATEMENT = "statement-"  # the support check's stand-in passage ID for a statement
 
-# incomplete: the model wrote sentences and more did not pass than LEAVE_ONE_FROM allows.
+# incomplete: the model wrote sentences and more did not pass than LEAVE_ONE_FROM allows, or
+# the first one did not pass.
 Outcome = Literal["shown", "late", "failed", "empty", "incomplete"]
 
 # Double quotation marks of any kind, and the low and angle single ones, are quotation marks
@@ -166,6 +177,25 @@ SCRIPT_NAMES = {
 }
 
 
+# Language codes by name, for the write_in tag; an unknown code is sent as it is.
+LANGUAGE_NAMES = {
+    "en": "English",
+    "hi": "Hindi",
+    "sa": "Sanskrit",
+    "mr": "Marathi",
+    "ne": "Nepali",
+    "gu": "Gujarati",
+    "bn": "Bengali",
+    "pa": "Punjabi",
+    "or": "Odia",
+    "ta": "Tamil",
+    "te": "Telugu",
+    "kn": "Kannada",
+    "ml": "Malayalam",
+    "ur": "Urdu",
+}
+
+
 def _attribute(value: str) -> str:
     return escape(value, {'"': "&quot;"})
 
@@ -193,6 +223,11 @@ def user_message(
             f'<statement n="{number}" sources="{cited}">{escape(statement.text)}</statement>'
         )
     lines.append("</answer>")
+    # Last, so the model reads it just before it writes (v5): the language and letters by name.
+    lines.append(
+        f'<write_in language="{_attribute(LANGUAGE_NAMES.get(language, language))}" '
+        f'letters="{_attribute(SCRIPT_NAMES.get(script, script))}"/>'
+    )
     return "\n".join(lines)
 
 
@@ -214,8 +249,9 @@ def _as_cited(
 
 def _kept_by_code(
     out: SummaryOut, count: int, script: str, dropped: Counter[str]
-) -> list[SummarySentence]:
-    kept: list[SummarySentence] = []
+) -> list[tuple[int, SummarySentence]]:
+    """The sentences that pass code's checks, each with its place in the reply from 0."""
+    kept: list[tuple[int, SummarySentence]] = []
     for index, written in enumerate(out.sentences):
         text = written.text.strip()
         if index >= MAX_SENTENCES:
@@ -229,7 +265,7 @@ def _kept_by_code(
         elif detect_script(text) != script:
             dropped["script"] += 1
         else:
-            kept.append(SummarySentence(text=text, rests_on=rests_on))
+            kept.append((index, SummarySentence(text=text, rests_on=rests_on)))
     return kept
 
 
@@ -237,6 +273,13 @@ def left_out_allowed(written: int) -> int:
     """How many of a reply's sentences may fail with the rest still shown: one from
     LEAVE_ONE_FROM sentences up, none below (Brain, for v3)."""
     return 1 if written >= LEAVE_ONE_FROM else 0
+
+
+def _may_show(written: int, passed: Sequence[tuple[int, SummarySentence]]) -> bool:
+    """No more left out than allowed, and never the first sentence: it is the answer (v4 on),
+    and without it only the side points would stand on top (Brain, for landing 85)."""
+    first_passed = bool(passed) and passed[0][0] == 0
+    return first_passed and written - len(passed) <= left_out_allowed(written)
 
 
 @dataclass
@@ -286,15 +329,14 @@ async def _write(
     calls.replies.append(structured.reply)
     calls.written = len(structured.value.sentences)
     kept = _kept_by_code(structured.value, len(statements), script, dropped)
-    may_lose = left_out_allowed(calls.written)
-    if calls.written - len(kept) > may_lose:  # decided by code: no check is paid for
+    if not _may_show(calls.written, kept):  # decided by code: no check is paid for
         return []
     verdicts = await asyncio.gather(
-        *(_checked(s, statements, titles, settings.support_prompt, calls) for s in kept)
+        *(_checked(s, statements, titles, settings.support_prompt, calls) for _, s in kept)
     )
     dropped["support"] += sum(1 for ok in verdicts if not ok)
-    passed = [s for s, ok in zip(kept, verdicts, strict=True) if ok]
-    return passed if calls.written - len(passed) <= may_lose else []
+    passed = [pair for pair, ok in zip(kept, verdicts, strict=True) if ok]
+    return [s for _, s in passed] if _may_show(calls.written, passed) else []
 
 
 async def summarize(
