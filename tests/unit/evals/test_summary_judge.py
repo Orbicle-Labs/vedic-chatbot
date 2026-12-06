@@ -3,6 +3,8 @@ only; no model is called and no library is read."""
 
 from __future__ import annotations
 
+import json
+import unicodedata
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -152,3 +154,32 @@ def test_a_run_made_without_the_summary_has_nothing_to_judge(
     monkeypatch.setattr(runner, "load_info", lambda run: SimpleNamespace(summary=False))
     result = CliRunner().invoke(cli.app, ["judge-summary", "--run", "r1", "--max-usd", "0"])
     assert result.exit_code == 2 and "without --summary" in result.output
+
+
+def _drop_titles(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {k: _drop_titles(v) for k, v in value.items() if k != "title"}
+    if isinstance(value, list):
+        return [_drop_titles(v) for v in value]
+    return value
+
+
+def test_the_schema_file_beside_the_prompt_is_what_the_gateway_sends() -> None:
+    from vedic.core.config import REPO_ROOT
+    from vedic.llm.claude import build_request
+
+    request = build_request(
+        model_id="invented", max_tokens=1, effort=None, system="", user="", schema=sj.SummaryMarks
+    )
+    sent = _drop_titles(request["output_config"]["format"]["schema"])
+    saved = REPO_ROOT / "prompts" / sj.PROMPT.name / "schema.json"
+    assert sent == json.loads(saved.read_text(encoding="utf-8"))
+    assert sent["additionalProperties"] is False
+
+
+def test_the_judge_prompt_loads_in_nfc_and_holds_no_message() -> None:
+    from vedic.llm.prompts import load_prompt
+
+    text = load_prompt(sj.PROMPT).text
+    assert unicodedata.is_normalized("NFC", text)
+    assert "<statement" not in text and "<sentence" not in text  # they come in the message
