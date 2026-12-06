@@ -53,7 +53,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 
 ## Phase 3. Deep path support and freeze (6 to 10 Dec)
 
-- [ ] PARKED #46 #402 **A3.1 Theme drafts.** With session C, run the deep path on the top 50 themes on the server and store the results as drafts for the committee. Agree the command and the day with C through an issue.
+- [ ] PARKED #402 **A3.1 Theme drafts.** With session C, run the deep path on the top 50 themes on the server and store the results as drafts for the committee. Agree the command and the day with C through an issue.
 - [x] **A3.2 Data fixes** from the society's answers: names, the two author pairs, Yajurveda 25/47 and 25/48, the anthology rows. Also the items L saw in the society's file (#236), listed in the phase log. Since D-70 (#283 point 1) the society's rule stands in for its answers: what a source confirms is corrected, what cannot be corrected is not used. Under it: D-72's font glyphs, and the Atharvaveda block's details from Pt. Jaydev Sharma's bhashya.
 - [x] **A3.3 Display names and the approved work list** applied. Falls away: the society answers no data question (D-70, #79 closed), so the display names and the work list stay as built.
 - [x] **A3.4 Freeze the library as version 1.** Dump, snapshot, and a line in `docs/VERSIONS.md`. After A3.2.
@@ -543,6 +543,24 @@ named B.
   - **Rule 10:** each question's key hashes the question, its language, the scope, `pipeline.yaml`, `models.yaml`, `app.yaml` and the answer path's prompts. For now the keys are kept in a file beside `add_draft` (#402 option b); D may choose to keep them in `qa` instead (option a).
   - **Open on #402:** C on the route switch and the day; D on the key, where the run happens, and the draft's shape. The lead, through L, chooses which 50 themes: `themes50` was the scholars' set, and D-70 leaves it without a person.
   - `poe check`: 3,049 passed, and the repo guard passed.
+- **A3.1 after C's and D's answers on #402** (landing 76 carried cc30bf5; merge b5c741a).
+  - **C's rules:** `detailed` stays on and `build_services` stays as it is. A draft is stored only when the deep path ran (`deep_parts` set: C's second reading, 7458013443, drops the route check, since only `theme`, and `specific` with `detailed`, reach it), nothing was cut (no deadline stage and empty `calls_ended`), the decision is `answered` or `partial`, and the reply's language tag (language, plus script when unusual) equals the question's. Each other outcome is named by ID and route.
+  - **The pilot:** `--first 3`. As each question is answered it prints its outcome, route and decision, then `deep_parts`, `deep_check`, sentences written and shown, `calls_ended`, `ms_to_end` and the cost, with no text.
+  - **D's points:**
+    - the request ID is `gen-themes-<key>`, made from the key, so the call-log tag, the audit row and the draft share one ID;
+    - a question asked once on a basis is never asked again, whatever came of it;
+    - the draft takes the reply's language from the shown answer;
+    - only `app.yaml`'s `scope` and `privacy` go into the key, so raising the cap pays no second run.
+  - **Until D's store by request ID is saved,** the asked keys stay in a local file, `asked.jsonl`, which keeps every asked question and not only the stored ones. When D's `asked_before`, `draft_for` and `add_draft(source_request_id=...)` are on `main`, A swaps the store and counts `unservable` by ID.
+- **The server is up** (#406 from L, 18:50 IST; #46 closed). A3.1 moves from #46 to #402. Under D-60 the paid run happens on the Answer laptop, and the drafts are copied to the server for free with D's export and import.
+  - It still waits for D's store by request ID, the lead's choice of the 50 themes and their languages, and the lead's word on the run.
+  - A sends no question to the server. A closed #406 as read.
+- **A3.1 on D's store (landing 81, D's 1ac1c29, synced as 58afa12).** The local file of keys is gone.
+  - **Whether a question was asked before:** its request ID `gen-themes-<key>` has an audit row (`asked_before`: a decline or a cut was paid for too) or a draft in any status (`draft_for`).
+  - **How a draft is stored:** `add_draft` gets the standalone question as `question` and the typed one as `typed` (D-62, C's point 2 on #402). It also gets the reply's language from the shown answer and the request ID as `source_request_id`.
+  - **What D refuses:** `ReviewError("unservable")` is counted by ID as `unservable`. Any other refusal stops the run.
+  - **The search arms (C's point 1):** the command prints the arms the services wired, and the enabled arms not wired. It refuses before any paid call when `dense_passage` is missing. The sets' arm may be missing, as on the full library and the server (#38).
+  - 21 tests; `poe check` 3,070 passed, and the repo guard passed.
 
 ### Decided without the lead
 
