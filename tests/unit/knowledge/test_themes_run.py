@@ -10,12 +10,15 @@ import json
 import unicodedata
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 import typer
 from typer.testing import CliRunner
 
+from vedic.answer import services as answer_services
+from vedic.answer.pipeline import Services
+from vedic.answer.summary import SummarySettings
 from vedic.knowledge import cli, themes_run
 from vedic.knowledge.themes_run import (
     USD_PER_DEEP_ANSWER,
@@ -419,3 +422,31 @@ def test_the_run_needs_the_passages_dense_arm(capsys: pytest.CaptureFixture[str]
     assert (
         "Refused: the passages' dense arm (dense_passage) is not wired." in capsys.readouterr().out
     )
+
+
+def test_the_drafts_are_written_with_the_summary_off(monkeypatch: pytest.MonkeyPatch) -> None:
+    """C on #402: landing 83 turned D-78's summary on in build_services. An approved answer
+    shows none, so the drafts are written with it off, and with every other setting as built."""
+    built = Services(
+        retriever=cast(Any, object()),
+        selector=cast(Any, object()),
+        works=lambda ids: {},
+        arms=("dense_passage", "kw_passage"),
+        summary=SummarySettings(),
+    )
+
+    async def build(scope: str) -> Services:
+        return built
+
+    seen: list[Services] = []
+
+    async def answer(question: ThemeQuestion, key: str, services: Services) -> Answered:
+        seen.append(services)
+        return dataclasses.replace(answered(), reply_language=question.language)
+
+    monkeypatch.setattr(answer_services, "build_services", build)
+    monkeypatch.setattr(cli, "_answer_theme", answer)
+    results = asyncio.run(cli._draft_themes([(QUESTIONS[0], "k0")], "full", FakeStore(), None))
+    assert [r.outcome for r in results] == ["stored"]
+    assert [s.summary for s in seen] == [None]
+    assert seen == [dataclasses.replace(built, summary=None)]
