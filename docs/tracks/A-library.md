@@ -53,7 +53,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 
 ## Phase 3. Deep path support and freeze (6 to 10 Dec)
 
-- [ ] PARKED #46 #402 **A3.1 Theme drafts.** With session C, run the deep path on the top 50 themes on the server and store the results as drafts for the committee. Agree the command and the day with C through an issue.
+- [ ] PARKED #402 **A3.1 Theme drafts.** With session C, run the deep path on the top 50 themes on the server and store the results as drafts for the committee. Agree the command and the day with C through an issue.
 - [x] **A3.2 Data fixes** from the society's answers: names, the two author pairs, Yajurveda 25/47 and 25/48, the anthology rows. Also the items L saw in the society's file (#236), listed in the phase log. Since D-70 (#283 point 1) the society's rule stands in for its answers: what a source confirms is corrected, what cannot be corrected is not used. Under it: D-72's font glyphs, and the Atharvaveda block's details from Pt. Jaydev Sharma's bhashya.
 - [x] **A3.3 Display names and the approved work list** applied. Falls away: the society answers no data question (D-70, #79 closed), so the display names and the work list stay as built.
 - [x] **A3.4 Freeze the library as version 1.** Dump, snapshot, and a line in `docs/VERSIONS.md`. After A3.2.
@@ -552,6 +552,9 @@ named B.
     - the draft takes the reply's language from the shown answer;
     - only `app.yaml`'s `scope` and `privacy` go into the key, so raising the cap pays no second run.
   - **Until D's store by request ID is saved,** the asked keys stay in a local file, `asked.jsonl`, which keeps every asked question and not only the stored ones. When D's `asked_before`, `draft_for` and `add_draft(source_request_id=...)` are on `main`, A swaps the store and counts `unservable` by ID.
+- **The server is up** (#406 from L, 18:50 IST; #46 closed). A3.1 moves from #46 to #402. Under D-60 the paid run happens on the Answer laptop, and the drafts are copied to the server for free with D's export and import.
+  - It still waits for D's store by request ID, the lead's choice of the 50 themes and their languages, and the lead's word on the run.
+  - A sends no question to the server. A closed #406 as read.
 
 ### Decided without the lead
 
