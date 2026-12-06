@@ -2663,3 +2663,15 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   2. **`build_services(scope)` as it stands, no changes.** It sets no deadline and no approved store. "Finished" means `error` None, `deadline_stage` None and `calls_ended` empty. The language comes from the record, not from the file.
   3. **The day is agreed:** the first day after the server is up with the full library (#401), after a pilot of 3. The command prints fields only per question, and C reads the three before the other 47.
   - **Brain's word (received by 18:31 IST, decided without the lead: free, no bar moved):** the 50's times are a second reading of the deep path's 40 s target, on the full library and the server, beside the recorded 39.4 s at the 95th percentile on mini. It does not replace that measure. **C writes its line here when the day is set, before the pilot, and says in it whether the pilot's three count.** The run waits for the server, the lead's choice of the 50 and the lead's word on the money.
+- 6 Dec 18:51 IST, **after the sync of `main` b5c741a (fb066c4), two free readings for the Data laptop; nothing run or spent:**
+  - **#382, B's e8d75b9** ("what do/does/did ... mantras" gives no list cue), checked by the parser alone (`parse_list_request` with no lookup) on this laptop's sets, before and after: **nothing moves** (comment 7458006705).
+    - The red team keeps 5 deity list cues: r097, r107 and r117, the rc run's 3 lists, and r105 and r115, which went theme there because the lookup found no name.
+    - c25-nomantra has 0 of 36, the invented-name set 0 of 90, and 11 more sets 0 of 647.
+    - C agrees with B's rule. One form to watch, no change asked: "what mantras say about ..." with no auxiliary still reads as a list; there are 0 such questions in the 24 local files, and no real visitor questions yet (human-v0's sheet is empty). `to-c` is off #404.
+  - **#402, A's command, read against C's three points:** cc30bf5 (7458013443), then e549659 (7458096651).
+    - All three now hold: the deep path having run (`deep_parts` set; only `_deep` sets it) is the store test; a cut or a language difference is not stored; and each pilot line prints fields and its `gen-themes` request ID.
+    - Two small points for A's next follow-up: refuse before any paid call when `services.arms` lacks the passages' dense arm (B's build leaves it out silently when Qdrant is down; this laptop has `passages_full` and the full keyword indexes); and pass `record.standalone_question` as the draft's `question`, as D-62 and D's reported-answer path have it.
+  - **Landing 81's cross-check of D's 1ac1c29** (7458087325): OK, with two notes that do not block:
+    - `asked_before` keeps a cut or declined question from being retried on the same basis;
+    - the drafts file's library line checks the tables, not the search arms.
+  - Merged 18:51 IST as 412d295. The server is up (#46 closed).
