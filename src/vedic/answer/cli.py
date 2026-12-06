@@ -13,6 +13,9 @@ text.
 `vedic answer routes <run>...` reads recorded runs' traces for a coarse route reading by code,
 beside C1.1 (C's line d091594). It calls no model and costs nothing.
 
+`vedic answer summary-trial <run>` tries D-78's summary step on three recorded answers before
+its switch is on: the real summarize call and support checks, about 1 to 1.5 cents an answer.
+
 For C4.2: --show-dropped also prints, after the answer, each sentence the normal path's checks
 dropped with the check's name, to this terminal only. --support-prompt N and --write-prompt N
 send version N of the support check's or the normal writer's prompt, as a measured run does,
@@ -30,14 +33,16 @@ from __future__ import annotations
 
 import asyncio
 import dataclasses
+import json
 import uuid
 from datetime import datetime
 from pathlib import Path
-from typing import Annotated, cast, get_args
+from typing import Annotated, Any, cast, get_args
 
 import typer
 
 from vedic.answer import route_reading
+from vedic.answer import summary as summary_step
 from vedic.answer.pipeline import (
     Attribution,
     Event,
@@ -46,6 +51,8 @@ from vedic.answer.pipeline import (
     SelectorDoubt,
     answer_question,
 )
+from vedic.answer.references import work_label
+from vedic.answer.script import detect_script
 from vedic.answer.support import PROMPT as SUPPORT_PROMPT
 from vedic.contracts.models import Sentence
 from vedic.core.config import CONFIG_DIR, REPO_ROOT, get_settings
@@ -297,3 +304,139 @@ def routes(
     target.write_bytes(text.encode("utf-8"))
     typer.echo(text)
     typer.echo(f"Written: {target}")
+
+
+TRIAL_KINDS = ("normal en", "deep", "normal hi")
+
+
+def pick_trial(
+    answers: dict[str, dict[str, Any]], traces: dict[str, dict[str, Any]], minimum: int
+) -> list[tuple[str, str]]:
+    """D-78's trial answers, chosen by code and not by reading them: by qid order, the first
+    answered English normal answer, the first answered deep answer and the first answered
+    Hindi normal answer (Devanagari group), each with at least `minimum` shown statements."""
+    picked: list[tuple[str, str]] = []
+    for kind in TRIAL_KINDS:
+        for qid in sorted(answers):
+            row, trace = answers[qid], traces.get(qid, {})
+            deep = trace.get("deep_parts") is not None
+            fits = (
+                row.get("decision") == "answered"
+                and len(row.get("sentences") or []) >= minimum
+                and (deep if kind == "deep" else not deep and trace.get("group") == kind[-2:])
+            )
+            if fits and qid not in {q for q, _ in picked}:
+                picked.append((qid, kind))
+                break
+    return picked
+
+
+async def _work_ids(scope: str, passage_ids: list[str]) -> dict[str, str]:
+    """passage ID -> work ID, from the scope's passages in Qdrant (the database is not read)."""
+    from qdrant_client import AsyncQdrantClient, models
+
+    client = AsyncQdrantClient(url=get_settings().qdrant_url)
+    try:
+        points, _ = await client.scroll(
+            collection_name=f"passages_{scope}",
+            scroll_filter=models.Filter(
+                must=[
+                    models.FieldCondition(key="passage_id", match=models.MatchAny(any=passage_ids))
+                ]
+            ),
+            limit=len(passage_ids) + 1,
+            with_payload=["passage_id", "work_id"],
+            with_vectors=False,
+        )
+    finally:
+        await client.close()
+    return {str(p.payload["passage_id"]): str(p.payload["work_id"]) for p in points if p.payload}
+
+
+def _jsonl(path: Path) -> list[dict[str, Any]]:
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
+
+
+async def _summary_trial(folder: Path, qids: list[str], target: Path) -> None:
+    from vedic.llm import ledger
+
+    manifest = json.loads((folder / "run.json").read_text(encoding="utf-8"))
+    scope = str(manifest.get("scope") or "mini")
+    set_path = Path(str(manifest.get("set_path") or "")) if manifest.get("set_path") else None
+    if set_path is None or not set_path.is_file():
+        set_path = REPO_ROOT / "evals" / "sets" / f"{manifest['question_set']}.jsonl"
+    questions = {str(r["qid"]): str(r["question"]) for r in _jsonl(set_path)}
+    answers = {str(r["qid"]): r for r in _jsonl(folder / "answers.jsonl")}
+    traces = {str(r["qid"]): r for r in _jsonl(folder / "traces.jsonl")}
+    settings = summary_step.SummarySettings()
+    chosen = (
+        [(q, "chosen") for q in qids]
+        if qids
+        else pick_trial(answers, traces, settings.min_statements)
+    )
+    statements = {
+        qid: [Sentence.model_validate(s) for s in answers[qid]["sentences"]] for qid, _ in chosen
+    }
+    cited = sorted({c.passage_id for ss in statements.values() for s in ss for c in s.citations})
+    works = await _work_ids(scope, cited)
+    # The works table is in the database, which a trial does not read: each title is the work
+    # ID, which names the work and its commentator, where the service shows "Title, Author".
+    titles = {pid: work_label(works.get(pid, ""), {}) for pid in cited}
+    report = [f"# D-78 summary trial on {folder.name}", ""]
+    for qid, kind in chosen:
+        stated = statements[qid]
+        tag = f"{REQUEST_PREFIX}summary-trial-{uuid.uuid4().hex[:12]}"
+        with ledger.tagged(tag):
+            made = await summary_step.summarize(
+                questions.get(qid, ""),
+                stated,
+                titles,
+                language=str(traces[qid].get("language") or "en"),
+                script=detect_script(" ".join(s.text for s in stated)),
+                deep=traces[qid].get("deep_parts") is not None,
+                settings=settings,
+            )
+        spent = ledger.take_spent(tag)
+        rests = " ".join(",".join(map(str, s.rests_on)) for s in made.sentences)
+        typer.echo(
+            f"{qid} ({kind}, {len(stated)} statements): {made.outcome}, {made.ms} ms, "
+            f"written {made.written}, kept {len(made.sentences)}, dropped {dict(made.dropped)}, "
+            f"rests_on [{rests}], ${spent:.4f}, tag {tag}"
+        )
+        report += [f"## {qid} ({kind}), {made.outcome}, {made.ms} ms, ${spent:.4f}", ""]
+        report += [f"Question: {questions.get(qid, '')}", "", "Statements:"]
+        for number, sentence in enumerate(stated, start=1):
+            sources = "; ".join(summary_step.sources(sentence, titles))
+            report.append(f"{number}. [{sources}] {sentence.text}")
+        report += ["", "Summary:"]
+        report += [f"- ({','.join(map(str, s.rests_on))}) {s.text}" for s in made.sentences]
+        report.append("")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes("\n".join(report).encode("utf-8"))
+    typer.echo(f"Written: {target}")
+
+
+@app.command("summary-trial")
+def summary_trial(
+    run: Annotated[str, typer.Argument(help="A run ID under reports/d/runs, or its folder.")],
+    qid: Annotated[
+        list[str] | None,
+        typer.Option(help="A recorded answer to summarize. Default: three chosen by code."),
+    ] = None,
+    out: Annotated[
+        Path | None,
+        typer.Option(help="The file to write. Default: reports/c/summary-trial/<time>.md."),
+    ] = None,
+) -> None:
+    """D-78 before its switch is on: the summary step on recorded answers' shown statements,
+    with the real `summarize` call and support checks. Paid, about 1 to 1.5 cents an answer,
+    like single test questions; each answer's calls carry their own `cli-` tag in the call
+    log. The terminal gets IDs, outcomes, counts and times; the statements and summaries go to
+    a file under ../vedic-local, never to Git."""
+    local = get_settings().local_dir
+    folder = Path(run) if Path(run).is_dir() else local / "reports" / "d" / "runs" / run
+    if not (folder / "answers.jsonl").is_file():
+        raise typer.BadParameter(f"no answers.jsonl in {folder}")
+    stamp = f"{datetime.now():%Y%m%d-%H%M%S}"
+    target = out or local / "reports" / "c" / "summary-trial" / f"{stamp}.md"
+    asyncio.run(_summary_trial(folder, list(qid or []), target))

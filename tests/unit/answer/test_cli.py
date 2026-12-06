@@ -203,3 +203,78 @@ def test_each_event_is_shown_as_the_page_draws_it() -> None:
         "References:",
         "  [1] Rigveda 1.1.1 · An Invented Work",
     ]
+
+
+def _row(qid: str, count: int, decision: str = "answered") -> dict[str, Any]:
+    sentence = {"text": f"Invented statement of {qid}.", "citations": []}
+    return {"qid": qid, "decision": decision, "sentences": [sentence] * count}
+
+
+def test_the_summary_trial_picks_one_normal_english_one_deep_and_one_hindi_answer() -> None:
+    answers = {
+        "q1": _row("q1", 2),
+        "q2": _row("q2", 4),
+        "q3": _row("q3", 5),
+        "q4": _row("q4", 3, decision="declined"),
+        "q5": _row("q5", 3),
+        "q6": _row("q6", 6),
+    }
+    traces: dict[str, dict[str, Any]] = {
+        "q1": {"group": "en"},
+        "q2": {"group": "en"},
+        "q3": {"group": "en", "deep_parts": 3},
+        "q4": {"group": "hi"},
+        "q5": {"group": "hi"},
+        "q6": {"group": "hi", "deep_parts": 2},
+    }
+
+    assert cli.pick_trial(answers, traces, 3) == [
+        ("q2", "normal en"),
+        ("q3", "deep"),
+        ("q5", "normal hi"),
+    ]
+
+
+def test_the_summary_trial_prints_ids_and_counts_and_writes_the_text_outside_the_terminal(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from vedic.answer import summary
+
+    folder = tmp_path / "run-x"
+    folder.mkdir()
+    set_path = tmp_path / "set.jsonl"
+    set_path.write_text('{"qid": "q2", "question": "An invented question?"}\n', encoding="utf-8")
+    (folder / "run.json").write_text(
+        f'{{"scope": "mini", "set_path": "{set_path.as_posix()}"}}', encoding="utf-8"
+    )
+    (folder / "answers.jsonl").write_text(
+        '{"qid": "q2", "decision": "answered", "sentences": ['
+        + ", ".join(f'{{"text": "Invented statement {n}.", "citations": []}}' for n in range(3))
+        + "]}\n",
+        encoding="utf-8",
+    )
+    (folder / "traces.jsonl").write_text('{"qid": "q2", "group": "en"}\n', encoding="utf-8")
+
+    async def no_works(scope: str, passage_ids: list[str]) -> dict[str, str]:
+        return {}
+
+    async def fake_summarize(*args: Any, **kwargs: Any) -> summary.Summary:
+        made = summary.SummarySentence(text="An invented summary line.", rests_on=(1, 2))
+        return summary.Summary(outcome="shown", sentences=(made,), written=1, ms=900)
+
+    monkeypatch.setattr(cli, "_work_ids", no_works)
+    monkeypatch.setattr(summary, "summarize", fake_summarize)
+    target = tmp_path / "out.md"
+
+    result = runner.invoke(
+        vedic_app, ["answer", "summary-trial", str(folder), "--qid", "q2", "--out", str(target)]
+    )
+
+    assert result.exit_code == 0, result.output
+    assert "q2 (chosen, 3 statements): shown, 900 ms" in result.output
+    assert "rests_on [1,2]" in result.output
+    assert "Invented statement" not in result.output
+    assert "An invented summary line." not in result.output
+    written = target.read_text(encoding="utf-8")
+    assert "- (1,2) An invented summary line." in written
+    assert "3. [] Invented statement 2." in written
