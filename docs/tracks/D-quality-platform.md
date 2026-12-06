@@ -1399,6 +1399,14 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
     - Traces keep the summary's outcome, counts and ms. `summary.json` gets `summary_on_top`, and the manifest names the settings.
     - The red team's leak check now reads the summary as model text.
     - The judge prompt for summaries is drafted in `vedic-local/reports/d/drafts/judge_summary/`. C saves it as owner (prompts are C's by owners.py). `vedic eval judge-summary` follows after that save.
+  - **`vedic eval judge-summary --run <id>`** (acb3c7b; C's prompt and schema 0454074, my schema test 918ee45): Opus marks each shown summary sentence for faithful, owners kept and views apart, and the whole for coverage and language. A verdict whose sentence numbers are not 1 to N is unjudged.
+  - **The server's 403** after the page swap: scp from Windows gives owner-only rights, and Caddy runs as `caddy`. The guide now runs `chmod -R a+rX` after the copy and checks as `caddy` before the swap (50fd2ac). The lead's chmod mended the live page.
+  - **`vedic ops summaries`** (1c71fb6): free and read-only, from `ops.ask_log`. For each question with a summary due it prints the outcome, ms, sentences written and shown, drops, the answer's ms and cost, whether the row's summary equals the one sent, and whether every `rests_on` names a statement shown. It prints counts and IDs only, so the lead's output from the server may be passed on.
+  - **Live on the server, about 20:03 IST** (Brain): the lead saw a summary on a deep answer of 24 statements. Brain's normal question 47ebdc6061fb49fcbfbb94e81fb8d0c6 had `summary_planned` on its first stage, a summary stage at 3,718 ms with 2 sentences, and `done` at 14.5 s.
+  - **Prompt v3, the lead's word "too short"** (through Brain): the role `summarize` now has 1500 output tokens (5cef8f9, the file alone; Brain asked 1200, and C's count gives 1500). On v2's kept replies C measured 2.9 to 3.9 tokens a word in Hindi and 30 to 45 words a sentence. So 6 deep Hindi sentences come to about 1,100 tokens, and a cut reply shows no summary.
+  - **The `--summary` ceiling, recounted for v3:** $0.03 a question, up from $0.02. It covers 1,500 out ($0.015), at most about 5,000 in ($0.010), the prompt's cache write ($0.003), and 6 support checks ($0.002).
+    - The call log's 13 trial calls of v1 and v2: $0.0056 at the median, $0.0093 at most, the largest reading 2,043 new tokens.
+    - Brain's (d) figures above were for v2.
 - 5 Dec, **D2.4 done, #168 closed** at 07:27 IST. The mini questions load ran through the filter from 02:23 to about 07:25 IST, at $0, with exit 0.
   - It left out 1 of 74,102 sets whole: `0cabded0d58c27ff5d9f`, found by comparing the collection's IDs with the file. Its text is not read.
   - It checked every text and loaded 148,202 texts into `questions_mini__20261205T015153905825`. The alias `questions_mini` points to it.

@@ -215,7 +215,7 @@ def test_a_summary_run_records_the_summary_and_says_so(
     code, out = invoke("run", "--set", str(set_file), "--run-id", "r1", "--max-usd", "1",
                        "--summary")  # fmt: skip
     assert code == 0, out
-    assert asked == [True] and "the summary on top (D-78), at most $0.02" in out
+    assert asked == [True] and "the summary on top (D-78), at most $0.03" in out
     folder = tmp_path / "runs" / "r1"
     info = json.loads((folder / "run.json").read_text(encoding="utf-8"))
     body = json.loads((folder / "summary.json").read_text(encoding="utf-8"))["summary"]

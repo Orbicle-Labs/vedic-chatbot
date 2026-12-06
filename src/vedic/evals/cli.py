@@ -79,10 +79,13 @@ USD_PER_QUESTION = 0.07
 # deep path is a measure of that path, so each of its questions is counted at this.
 USD_PER_DEEP_QUESTION = 0.22
 TOKENS_PER_QUESTION = 40_000
-# D-78's summary on top, at most, added to each question of a run with --summary: Sonnet's
-# 600 output tokens ($0.006) on the prompt and a deep answer's statements (about 4,000 tokens,
-# $0.008), and Haiku's support check on each of up to 6 sentences (about $0.0015 in all).
-USD_PER_SUMMARY = 0.02
+# D-78's summary on top, at most, added to each question of a run with --summary (prompt v3,
+# 6 Dec): Sonnet's 1,500 output tokens ($0.015); its input, at most about 5,000 tokens for a
+# deep answer of 24 statements ($0.010; the largest of 13 trial calls read 2,043 new tokens
+# for 8 Hindi statements), plus the prompt's cache write ($0.003); and Haiku's support check on
+# each of up to 6 sentences ($0.002 in all; 19,970 checks cost at most $0.001 each). The
+# trial calls of v1 and v2 cost $0.0056 at the median and $0.0093 at most, with 600 out.
+USD_PER_SUMMARY = 0.03
 # B3.4 (#409) asks for ten visitors at once. More than this is not a visitor load the demo
 # expects, and each one in flight is reserved against the ceiling.
 MAX_AT_ONCE = 20
