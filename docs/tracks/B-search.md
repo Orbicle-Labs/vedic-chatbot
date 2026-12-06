@@ -58,8 +58,8 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 
 - [x] **B3.1 Theme retrieval.** From topics to mantras, ranked by tag strength, number of works that agree, and search rank. *Built (5 Dec): `vedic.search.themes.topic_finder(scope)` reads every tag once from A's `mantras_for_topics` (e065155) and answers C's `TopicMantras` hook. The search rank joins in C's `choose_mantras`. The tags are on A's current topic list: `v1-draft` today, then `v1` when #109's import lands, with no change in B. C wires it in `build_services`.*
 - [x] **B3.2 Second search round.** `retrieve_more` takes the gaps the checker found. *Covered by C's design (#127):* `src/vedic/answer/deep.py` (`gap_parts`, `next_mantras`) takes the next mantras of the part's own search; the gap round ran once in about 100 live deep answers. If `themes50` shows gaps more often, C asks for `retrieve_more(understanding, exclude_mantras, k)` on a new issue.
-- [ ] PARKED #46 **B3.3 Speed.** Parallel arms, reused connections, a cache for question vectors, quantization and index settings. *Done when:* search plus selection has a measured median and 95th percentile on the server.
-- [ ] PARKED #46 **B3.4 Load test.** Ten users at once, 100 questions.
+- [ ] PARKED #409 **B3.3 Speed.** Parallel arms, reused connections, a cache for question vectors, quantization and index settings. *Done when:* search plus selection has a measured median and 95th percentile on the server.
+- [ ] PARKED #409 **B3.4 Load test.** Ten users at once, 100 questions.
 
 ## Paid runs
 
@@ -658,11 +658,19 @@ named A.
   - The red team keeps its 5 deity lists: r097, r107 and r117 are lists by code in the rc run. r105 and r115 got no row from the name lookup.
   - c25-nomantra, invented90 and 11 more sets (647 questions): 0.
   - C agrees with the rule. One form to watch, with no change asked: "what mantras say about ..." with no auxiliary. It is in 0 of the 24 files there.
+- **The server is up** (#406, 18:50 IST; #46 closed): Azure Qatar Central, the full library (301,269 passages), four arms, with no sets arm because the full library has no sets (#38). A single test question needs no approval. Any measure needs a plan on an issue for D and the lead, and the lead's word.
+- **B3.3 and B3.4: the plan is #409** (to-d, to-l). They move from PARKED #46 to PARKED #409.
+  - B3.3's code list is built already: the arms run at once, the dense arms share one question vector (the last 256 kept), Qdrant has INT8 in RAM with rescoring, and one client stays open. What is missing is the measure.
+  - On a stage's `done` event, `elapsed_ms` is that stage's own time on the server. So search plus selection can be read from outside, with no login.
+  - Step 0, free, for D: the median and 95th percentile of `stage_ms` for search, select and their sum, from `full360-v1-20261205-mini`'s records.
+  - Step 1 (B3.3): 60 regression360 IDs, 15 a group, one at a time, at most 4 a minute. Under 5 US dollars from the server's keys. Either the lead runs D's `vedic eval` on the server, or a client posts from the Answer laptop.
+  - Step 2 (B3.4): 100 questions at ten at once, under 10 US dollars. The rate limits (6 a minute and 100 a day per address, 4 a minute per session) refuse it from one address, so the lead chooses how.
+  - Paid test runs live in `vedic eval`, D's group, so B wrote no second client. B sends no question to the server.
 
 #### Needs the lead
 
 - B's open tasks wait for:
-  - the server (#46): B3.3 and B3.4. The lead accepts about 7.5 s to the first sentence, so nothing is built for speed before it (#359);
+  - the lead's word on #409 for B3.3's and B3.4's runs on the server, which is up since 6 Dec (#46 closed). The lead accepts about 7.5 s to the first sentence (#359), so speed work follows the server's numbers;
   - the set that D reworks from the society's book in place of `human-v0` (#61): B2.10.
 - Done: B2.8 (pipeline version 1, frozen 5 Dec), the topic sheet's review (#109, used by A2.3), Docker Desktop on the Data laptop (#356), and #133 (D's E8 interim run).
 
