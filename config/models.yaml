@@ -72,6 +72,11 @@ roles:
   check_deep: { model: opus, effort: medium, max_tokens: 3000 }
   # approved_match has no thinking, as support_check: the same short verdict, the same risk
   approved_match: { model: haiku, effort: low, no_thinking: true, max_tokens: 100 }
+  # summarize (D-78): a few short sentences above an answer, from its checked, shown statements
+  # only. Sonnet, as the lead allowed "the good Claude model"; no thinking, as write_normal, so
+  # its words come in time. Sonnet writes about 114 tokens a second here (median, write_normal
+  # since 4 Dec), so 600 tokens is the most that can end near the step's 6 seconds.
+  summarize: { model: sonnet, effort: low, no_thinking: true, max_tokens: 600 }
   # sets and cards as C2 measured them (legacy/c2/D/gen.py): effort low, max_tokens 8000
   sets: { model: haiku, effort: low, max_tokens: 8000, batch: true }
   cards: { model: sonnet, effort: low, max_tokens: 8000, batch: true }
