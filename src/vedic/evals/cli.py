@@ -53,6 +53,7 @@ from vedic.core.config import CONFIG_DIR
 from vedic.evals import check, exact, human, runner
 from vedic.evals import judge as judging
 from vedic.evals import manifest as manifests
+from vedic.evals import summary_judge as summary_judging
 from vedic.evals.human import HumanQuestion
 from vedic.evals.regression import MAPPED_FILE, SMOKE_FILE, load_questions
 from vedic.evals.score import Ranked
@@ -1443,6 +1444,88 @@ def judge(
     if history:
         runner.append_history(row)
         typer.echo(f"Row added to {runner.HISTORY}")
+
+
+def _summary_cases(run: str) -> list[summary_judging.SummaryCase]:
+    """The answers of a --summary run whose summary was shown, with their questions."""
+    info = runner.load_info(run)
+    if not info.summary:
+        refuse(f"run {run} was made without --summary: it has no summary to judge")
+    questions = {q.qid: q for q in load_set(Path(info.set_path))}
+    traces = {t.qid: t for t in runner.load_traces(run)}
+    return [
+        summary_judging.SummaryCase(
+            qid=a.qid,
+            question=questions[a.qid].question,
+            language=traces[a.qid].language or "en",
+            deep=traces[a.qid].deep_parts is not None,
+            statements=a.sentences,
+            summary=a.summary,
+        )
+        for a in runner.load_answers(run)
+        if a.summary and a.qid in traces
+    ]
+
+
+@app.command("judge-summary")
+def judge_summary(
+    run: Annotated[str, typer.Option(help="A run made with --summary.")],
+    max_usd: MaxUsd = None,
+    wait_min: Annotated[float, typer.Option(min=0.0, help="Minutes to wait for the batch.")] = 30.0,
+) -> None:
+    """D-78's measure (f): Opus marks each summary a --summary run showed, against the
+    statements it rests on, through the batch API at half price. Never in history.csv."""
+    folder = runner.runs_dir() / run
+    cases = _summary_cases(run)
+    ids = sorted({c.passage_id for case in cases for s in case.statements for c in s.citations})
+    titles = summary_judging.library_titles(ids) if ids else {}
+    batch, _ = summary_judging.items(cases, titles)
+    resumed = (folder / summary_judging.JOB_FILE).exists()
+    mode = recording.current_mode()
+    cannot_spend = mode == "replay" or resumed or not batch
+    tokens, usd = (0, 0.0) if cannot_spend else summary_judging.estimate(batch)
+    if resumed:
+        how = "resumes the batch this run already submitted, no new spend"
+    else:
+        how = (
+            f"{summary_judging.PROMPT.label} on the batch API, worst case at half price, "
+            f"mode {mode}"
+        )
+    _estimate(len(batch), tokens, usd, how, unit="summaries to mark")
+    if usd:
+        typer.echo(
+            f"The daily cap must have room for ${cents_up(judging.cap_hold(usd)):.2f}: the "
+            "gateway holds a batch's worst case with no discount until it is fetched (rule 4)."
+        )
+    approve(usd, max_usd, cannot_spend=cannot_spend)
+    try:
+        # The batch's calls carry the run's name, so the call log says what they marked.
+        with ledger.tagged(f"judge-summary-{run}"):
+            marks = asyncio.run(
+                summary_judging.judge_summaries(cases, titles, folder, wait_s=wait_min * 60)
+            )
+    except summary_judging.NotDone as error:
+        typer.echo(
+            f"The batch {error.job_id} has not ended. Run the same command again later: it "
+            "resumes that batch and pays nothing twice."
+        )
+        raise typer.Exit(3) from error
+    marked = summary_judging.label_all(cases, marks)
+    summary_judging.write_marks(marked, folder)
+    shares = summary_judging.shares(marked)
+    summary_path = folder / "summary.json"
+    if summary_path.exists():
+        body = json.loads(summary_path.read_text(encoding="utf-8"))
+        body["summary_judge"] = shares
+        text = json.dumps(body, indent=2, ensure_ascii=False) + "\n"
+        summary_path.write_text(text, encoding="utf-8")
+    marks_path = folder / summary_judging.MARKS_FILE
+    typer.echo(f"Marked {len(marks)} summaries of run {run}; in {marks_path}")
+    for name in summary_judging.LABELS:
+        typer.echo(f"  {name:<10} {shares[name]}")
+    typer.echo(f"  right share of those judged: {shares['right_share']}")
+    typer.echo(f"  coverage {shares['coverage']}")
+    typer.echo(f"  sentence marks failed {shares['sentences_failed']}")
 
 
 def _run_marks(run: str) -> dict[str, judging.Marked]:

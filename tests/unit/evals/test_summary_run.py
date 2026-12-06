@@ -112,12 +112,12 @@ def test_the_summary_numbers_count_only_the_answers_it_was_due_for() -> None:
         trace("shown", 2, 3000, support=1),
         trace("shown", 3, 4000),
         trace("late", 0, 9000),
-        trace("empty", 0, 2000, quote=1, support=1),
+        trace("incomplete", 0, 2000, quote=1, support=1),  # all or nothing (0a259c9)
         trace(None),  # a decline: none was due
     ]
     numbers = runner.summary_numbers(traces)
     assert numbers["due"] == 4
-    assert numbers["outcomes"] == {"empty": 1, "late": 1, "shown": 2}
+    assert numbers["outcomes"] == {"incomplete": 1, "late": 1, "shown": 2}
     assert (numbers["sentences_shown"], numbers["sentences_written"]) == (5, 8)
     assert numbers["dropped"] == {"quote": 1, "support": 2}
     assert numbers["ms_median"] == 3500.0
