@@ -154,6 +154,18 @@ def client_event(event: Any, request_id: str) -> ClientEvent:
     return ClientEvent(event=kind, data=data)
 
 
+SUMMARY_PLANNED = "summary_planned"
+
+
+def summary_planned(event: ClientEvent) -> ClientEvent:
+    """D-78: the question's first `stage` event, marked so the page knows a summary MAY come on
+    top: it then keeps the statements in their closed fold and types the summary first. Set
+    only when the service's summary switch is on and the question may pay in normal mode, and
+    never false: a `done` with no `summary` before it tells the page none came (an approved
+    answer, a list, a fixed text, too few statements, or a late, failed or empty summary)."""
+    return ClientEvent(event=event.event, data={**event.data, SUMMARY_PLANNED: True})
+
+
 def blocked(request_id: str, language: str, script: str, fixed_text: str) -> ClientEvent:
     """The `done` of a question the API refused before the pipeline, such as one the injection
     filter withheld (#168): decision blocked and the fixed text, in the shape of every `done`."""

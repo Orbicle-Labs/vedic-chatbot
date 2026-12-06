@@ -5,15 +5,19 @@ turns it off. Invented text only; no model and no database."""
 from __future__ import annotations
 
 import dataclasses
-from collections.abc import AsyncIterator, Sequence
+import json
+from collections.abc import AsyncIterator, Callable, Iterator, Sequence
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from fastapi.testclient import TestClient
 
-from vedic.api import wiring
+from vedic.api import demo, wiring
+from vedic.api.app import app
 from vedic.api.shown import ShownAnswer
-from vedic.api.stream import ClientEvent, client_event
+from vedic.api.stream import SUMMARY_PLANNED, ClientEvent, client_event
+from vedic.guard.limits import Limits, RateLimiter
 from vedic.ops import approved
 
 
@@ -143,3 +147,82 @@ async def test_the_wiring_turns_off_nothing_on_services_with_no_summary_field(
     monkeypatch.setattr(wiring, "answer_question", answer)
     pipeline = await wiring.live_pipeline("mini", summary=False)
     assert [e async for e in pipeline("q?", "r1", ())] == ["done"]
+
+
+# ---------------------------------------------------------------- summary_planned on the stream
+
+
+@pytest.fixture
+def ask(tmp_path: Any, monkeypatch: pytest.MonkeyPatch) -> Iterator[Callable[..., list[Any]]]:
+    """POST /v1/ask on the invented pipeline, with the summary switch and the mode as a test
+    sets them; the app's state is put back afterwards."""
+    monkeypatch.setenv("VEDIC_ASK_LOG", str(tmp_path / "ask_log.jsonl"))
+    names = ("pipeline", "audit", "limits", "mode", "summary_on")
+    saved = {name: getattr(app.state, name) for name in names}
+    app.state.pipeline = demo.invented_pipeline
+    app.state.audit = lambda request_id, session_id, earlier, record, shown=None: None
+    app.state.limits = RateLimiter(Limits(1000, 1000, 1000))
+
+    def asked(summary_on: bool, mode: Callable[[], str] = lambda: "normal") -> list[Any]:
+        app.state.summary_on, app.state.mode = summary_on, mode
+        response = TestClient(app).post("/v1/ask", json={"question": demo.QUESTION})
+        assert response.status_code == 200
+        found = []
+        for block in response.text.strip().split("\n\n"):
+            lines = block.splitlines()
+            kind = next(line[7:] for line in lines if line.startswith("event: "))
+            data = next(line[6:] for line in lines if line.startswith("data: "))
+            found.append((kind, json.loads(data)))
+        return found
+
+    yield asked
+    for name, value in saved.items():
+        setattr(app.state, name, value)
+
+
+def planned_on(events: list[Any]) -> list[int]:
+    return [i for i, (_, data) in enumerate(events) if SUMMARY_PLANNED in data]
+
+
+def test_the_first_stage_says_a_summary_may_come_when_the_switch_is_on(
+    ask: Callable[..., list[Any]],
+) -> None:
+    events = ask(summary_on=True)
+    first = next(i for i, (kind, _) in enumerate(events) if kind == "stage")
+    assert planned_on(events) == [first]  # once, on the first stage, on no other event
+    assert events[first][1][SUMMARY_PLANNED] is True
+
+
+def test_no_event_says_so_when_the_switch_is_off(ask: Callable[..., list[Any]]) -> None:
+    assert planned_on(ask(summary_on=False)) == []
+
+
+def test_no_event_says_so_when_the_question_cannot_get_a_summary(
+    ask: Callable[..., list[Any]],
+) -> None:
+    from vedic.guard.modes import ModeReader
+
+    capped = ModeReader(stored=lambda: "normal", spent=lambda: 50.0, cap=lambda: 40.0)
+    assert planned_on(ask(summary_on=True, mode=capped)) == []  # past the cap
+    assert planned_on(ask(summary_on=True, mode=lambda: "passages_only")) == []
+
+
+@pytest.mark.parametrize(("built", "on"), [(SummaryOn(), True), (NoSummaryField(), False)])
+def test_the_api_reads_the_summary_switch_from_the_services_it_wired(
+    monkeypatch: pytest.MonkeyPatch, built: object, on: bool
+) -> None:
+    async def live(scope: str, on_services: Any = None, **_: Any) -> Any:
+        on_services(built)
+        return demo.invented_pipeline
+
+    names = ("pipeline", "wired", "summary_on")
+    saved = {name: getattr(app.state, name) for name in names}
+    monkeypatch.setattr(wiring, "live_pipeline", live)
+    monkeypatch.setenv(wiring.SCOPE_ENV, "mini")
+    app.state.pipeline, app.state.summary_on = None, not on
+    try:
+        with TestClient(app):
+            assert app.state.summary_on is on
+    finally:
+        for name, value in saved.items():
+            setattr(app.state, name, value)
