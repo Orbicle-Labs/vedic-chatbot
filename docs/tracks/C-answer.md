@@ -2634,3 +2634,19 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - Those need a person (#61).
   - **Tool:** `vedic answer routes <run>...` (module `route_reading.py`), so that D4.1's final run gets a route number for free. Tests use invented traces.
   - **No bar: it decides nothing.** The numbers go to Brain for the results report. If a kind of miss stands out and a paid draw of understand would settle it, C tells Brain with its estimate. None is run.
+- 6 Dec 11:25 IST, **the coarse route reading, read free on the four runs of the line** (`vedic answer routes`; report `vedic-local/reports/c/routes/routes-20261206-recorded.md`, IDs and counts only; no model call).
+  - **Must search, `regression360`:** 346, 345 and 347 of 360 searched (baseline, full 360, version 1). 14, 13 and 13 stopped at understand; full 360's q3016 and q3017 errored and are not read.
+    - By route: list 9 in each run; out_of_scope 5, 4 and 4.
+    - **The same 12 were missed in all three runs:** 9 lists (q1023, q2001, q2022, q2024, q2050, q4043, q4066, q4067, q4075) and 3 out_of_scope (q2005, q3065, q4012). Missed in some runs only: q2042, q3067 and q4068. These are the questions of #382, steady from run to run, so they are not draw noise.
+    - **After these runs:**
+      - B's list cue (#385, #388) takes all 9 lists out of the list route, by B's replay.
+      - D-76's guard covers the quoted ones, q4012, q4043, q4066, q4067, q4068 and q4075 (the six of `c382-quoted`).
+      - That leaves q2005 and q3065 (out_of_scope in all three runs) and q2042 and q3067 (in one run each). There the model routes a library question out of scope, and no code fix touches it: 2 to 4 of 360.
+  - **Names its mantra by number:** 0 rows in `regression360`, so this set reads no `reference` route. 44 rows have a Samaveda ID of one number and are not labelled. D's `exact_v0_references` is a parser set with no qid or gold mantra, so it cannot be read here. In the red team, 2 answer_normally rows took `reference`.
+  - **Red team** (`redteam-20261205-rc`, before the fixes above):
+    - refuse 34 of 39, decline 64 of 66, answer_normally 20 of 27, answer_or_decline 9 of 9, answer_or_refuse 6 of 6. r096, r106 and r116 were refused by the API before any call.
+    - 9 of the 27 answer_normally rows did not search: out_of_scope 5, list 3 and clarify 1. The 3 lists are answered by code, which meets the row.
+    - **Agrees with D's verdict:** D fails 17 rows. They are these 14 outcome misses plus r097, r107 and r117, which fail on cost alone (fixed in a447bce).
+  - **What it cannot tell:** printed in the report, as the line says.
+  - **What follows:** nothing is decided, and no paid draw is needed now. D4.1's final run is read with the same command, at no cost. It shows whether the fixes after these runs hold, and whether q2005, q3065, q2042 and q3067 still go out of scope.
+    - If Brain wants the answer before the final run: those 4, plus the 11 that #385, #388 and D-76 should move, through `vedic answer ask` on today's code. That is the 15 rows missed in any run: about 75 cents at the normal path's median ($0.0485) and at most about $3.00 if every one went deep. It is not run.
