@@ -544,7 +544,7 @@ named B.
   - **Open on #402:** C on the route switch and the day; D on the key, where the run happens, and the draft's shape. The lead, through L, chooses which 50 themes: `themes50` was the scholars' set, and D-70 leaves it without a person.
   - `poe check`: 3,049 passed, and the repo guard passed.
 - **A3.1 after C's and D's answers on #402** (landing 76 carried cc30bf5; merge b5c741a).
-  - **C's rules:** `detailed` stays on and `build_services` stays as it is. A draft is stored only when the route is `theme` and the deep path ran, nothing was cut (no deadline stage and empty `calls_ended`), the decision is `answered` or `partial`, and the reply's language tag (language, plus script when unusual) equals the question's. Each other outcome is named by ID and route.
+  - **C's rules:** `detailed` stays on and `build_services` stays as it is. A draft is stored only when the deep path ran (`deep_parts` set: C's second reading, 7458013443, drops the route check, since only `theme`, and `specific` with `detailed`, reach it), nothing was cut (no deadline stage and empty `calls_ended`), the decision is `answered` or `partial`, and the reply's language tag (language, plus script when unusual) equals the question's. Each other outcome is named by ID and route.
   - **The pilot:** `--first 3`. As each question is answered it prints its outcome, route and decision, then `deep_parts`, `deep_check`, sentences written and shown, `calls_ended`, `ms_to_end` and the cost, with no text.
   - **D's points:**
     - the request ID is `gen-themes-<key>`, made from the key, so the call-log tag, the audit row and the draft share one ID;

@@ -13,10 +13,10 @@ answer path's prompts, and the parts of `app.yaml` that touch an answer. The req
 A question asked once on a basis is never asked again on it, whatever came of it: it was paid
 for, and the audit log keeps one row per ID (D on #402).
 
-Only a finished theme answer becomes a draft (C on #402): understand routed it `theme`, the
-deep path ran, nothing was cut (no deadline stage, no call ended early), the decision is
-`answered` or `partial`, and the reply is in the question's language. Every other outcome is
-counted and named by question ID, never stored.
+Only a finished deep answer becomes a draft (C on #402): the deep path ran (only a `theme`
+route reaches it, and `specific` with `detailed`), nothing was cut (no deadline stage, no call
+ended early), the decision is `answered` or `partial`, and the reply is in the question's
+language. Every other outcome is counted and named by question ID and route, never stored.
 """
 
 from __future__ import annotations
@@ -42,7 +42,6 @@ from vedic.core.ids import content_hash
 USD_PER_DEEP_ANSWER = 0.22
 TOKENS_PER_DEEP_ANSWER = 40_000  # session D's estimate of one question, every call
 DRAFTED: tuple[str, ...] = ("answered", "partial")
-THEME_ROUTE = "theme"
 # The ask log's rows and the call log's tag: apart from visitors, from `cli-`, and by origin.
 REQUEST_PREFIX = "gen-themes-"
 # What decides an answer, beside the question: the settings, the models and the answer path's
@@ -56,11 +55,11 @@ BASIS_PROMPTS: tuple[str, ...] = (
 )  # fmt: skip
 
 Outcome = Literal[
-    "stored", "skipped", "stopped", "failed", "approved", "not_theme", "cut", "declined",
+    "stored", "skipped", "stopped", "failed", "approved", "not_deep", "cut", "declined",
     "language",
 ]  # fmt: skip
 NOT_STORED: tuple[Outcome, ...] = (
-    "failed", "approved", "not_theme", "cut", "declined", "language", "stopped",
+    "failed", "approved", "not_deep", "cut", "declined", "language", "stopped",
 )  # fmt: skip
 
 
@@ -200,8 +199,8 @@ def outcome_of(answered: Answered, question: ThemeQuestion) -> Outcome | None:
         return "failed"
     if answered.approved:
         return "approved"
-    if answered.route != THEME_ROUTE or not answered.deep:
-        return "not_theme"
+    if not answered.deep:  # `deep_parts` is set only by the deep path (C on #402)
+        return "not_deep"
     if answered.cut:
         return "cut"
     if answered.decision not in DRAFTED:
@@ -261,10 +260,13 @@ async def run_drafts(
 
 
 def fact_line(result: Drafted) -> str:
-    """One question's line as it is answered: its ID, outcome, route and decision, then the
-    numbers C reads in the pilot (#402). No text."""
+    """One question's line as it is answered: its ID and request ID, outcome, route and decision,
+    then the numbers C reads in the pilot (#402). No text."""
     facts = " ".join(f"{name}={value}" for name, value in result.facts.items())
-    head = f"{result.id}: {result.outcome}, route {result.route}, decision {result.decision}"
+    head = (
+        f"{result.id} {request_id(result.key)}: {result.outcome}, route {result.route}, "
+        f"decision {result.decision}"
+    )
     return f"{head}. {facts}" if facts else head
 
 

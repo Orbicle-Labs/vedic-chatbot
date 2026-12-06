@@ -205,7 +205,7 @@ def test_a_second_run_asks_nothing_again_stored_or_not(tmp_path: Path) -> None:
 # ------------------------------------------------------------------ which answers become drafts
 
 
-def test_only_a_finished_theme_answer_in_the_questions_language_becomes_a_draft() -> None:
+def test_only_a_finished_deep_answer_in_the_questions_language_becomes_a_draft() -> None:
     questions = [
         ThemeQuestion(id=f"t{n}", question=f"Invented theme {n}?", language="en") for n in range(9)
     ]
@@ -213,7 +213,7 @@ def test_only_a_finished_theme_answer_in_the_questions_language_becomes_a_draft(
         "t0": answered("answered"),
         "t1": answered("partial", facts={"deep_parts": 3, "written": 9, "shown": 8}),
         "t2": answered("declined"),
-        "t3": answered("answered", route="specific"),  # deep by `detailed`, not a theme (C)
+        "t3": answered("answered", route="specific"),  # deep by `detailed`: stored (C)
         "t4": answered("answered", route="list", deep=False),
         "t5": answered("approved", approved=True),
         "t6": answered(None, failed=True, route=None),
@@ -227,22 +227,22 @@ def test_only_a_finished_theme_answer_in_the_questions_language_becomes_a_draft(
         ("t0", "stored"),
         ("t1", "stored"),
         ("t2", "declined"),
-        ("t3", "not_theme"),
-        ("t4", "not_theme"),
+        ("t3", "stored"),
+        ("t4", "not_deep"),
         ("t5", "approved"),
         ("t6", "failed"),
         ("t7", "cut"),
         ("t8", "language"),
     ]
-    assert [question_id for question_id, _ in store.added] == ["t0", "t1"]
-    assert store.marked == ["t2", "t3", "t4", "t5", "t6", "t7", "t8"]
+    assert [question_id for question_id, _ in store.added] == ["t0", "t1", "t3"]
+    assert store.marked == ["t2", "t4", "t5", "t6", "t7", "t8"]
     assert results[1].draft_id == "draft-t1"
     assert summary(results) == [
-        "Theme drafts: approved 1, cut 1, declined 1, failed 1, language 1, not_theme 2, "
-        "stored 2 of 9.",
+        "Theme drafts: approved 1, cut 1, declined 1, failed 1, language 1, not_deep 1, "
+        "stored 3 of 9.",
         "Not stored, failed: t6",
         "Not stored, approved: t5 (theme)",
-        "Not stored, not_theme: t3 (specific), t4 (list)",
+        "Not stored, not_deep: t4 (list)",
         "Not stored, cut: t7 (theme)",
         "Not stored, declined: t2 (theme)",
         "Not stored, language: t8 (theme)",
@@ -262,8 +262,8 @@ def test_each_question_prints_its_numbers_and_no_text() -> None:
         )
     )
     assert lines == [
-        "t01: stored, route theme, decision partial. deep_parts=3 deep_check=opus written=9 "
-        "shown=8 usd=0.1612"
+        "t01 gen-themes-k0: stored, route theme, decision partial. deep_parts=3 deep_check=opus "
+        "written=9 shown=8 usd=0.1612"
     ]
     assert QUESTIONS[0].question not in lines[0]
 
