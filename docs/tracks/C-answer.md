@@ -75,6 +75,7 @@ Added by the tab `Brain` after PHASE-DONE 3, inside session C's own files, until
 - [x] **C4.1 Time to the first sentence on the normal path.** The target is 6 seconds; the live runs gave 8.8 s on the full library and 6.9 s on mini. Measure each stage on about ten single questions, write the numbers in one file in `docs/experiments`, and make the changes the numbers support, each with before and after. Every shown sentence still passes its checks.
 - [ ] PARKED #383 **C4.2 Fixes from D's judged runs.** The misses that D labels as faults of the answer path, in ranked order, each fix with a test. *(The deep-check replay of c033bd4 is read (5 Dec 14:50): point 3 fails, so check_deep v1 stays. Next: a second draw of check_deep v1, by its line of 5 Dec 15:19, on the deep answers of the run on pipeline version 1. Its four parts print $21.39 together, above $20, so it waits for the lead's yes.)*
 - [x] **C4.3 The deep path's done line** (theme questions inside 40 seconds) on the theme questions D can run before the scholars' set arrives: a small run, asked of D.
+- [ ] **C4.4 One more write when code's checks dropped every sentence** (Brain, 6 Dec about 21:26 IST, after the server's q2006 went from answered to declined). Behind a switch that is off. The plan, the set, the estimate and the line are in the phase log of 6 Dec 21:30. No code before Brain's word, after the showing. D runs the paired run when this laptop's database is back.
 
 ## Paid runs
 
@@ -2709,3 +2710,65 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
       - In q2006, one sentence uses another commentator's wording for one phrase of its owner's point, close in sense, and the support check passed it.
   - **Order of `rests_on`:** it counts the statements in the order of the sentence events, which is the order of `done.answer.sentences` and of the references. On the deep path that is the plan order, except when a missing part is written again after the others. For the page (X): map `rests_on` by each statement's place in arrival, not by its place in the fold.
   - **The switch stays off.** The full path cannot run here while the Postgres login is broken. Brain puts the choice to the lead: mend the database first, or turn it on with this trial as the evidence.
+- 6 Dec 20:45 IST, **D-78 from v2 to v7: on, fuller, and held by its first sentence.** All trials ran `vedic answer summary-trial` on `full360-v1-20261205-mini`. The reports are in `../vedic-local/reports/c/summary-trial/`; here are IDs and counts only. `--time-limit 30` times each summary in full; the counts are read against the step's own limits.
+  - **All or nothing (0a259c9, Brain's rule after v2's q2000):** a summary was shown only when every written sentence passed. When code alone ruled it out, no check was paid for. The new outcome `incomplete` counts the rest.
+  - **The switch on (6c19ee1, on Brain's word):** `summary=SummarySettings()` in `build_services`. D-78 is the lead's decision. It reached visitors when the lead updated the server. The lead saw v2 live and said the summary was too short.
+  - **judge_summary v1 and its schema (0454074):** D's draft, saved by C. The commit message says "#402 thread" in error. The note on #402 for A (7458841983) is that the theme drafts turn the summary off, which A did in 72cb8aa.
+  - **v3 (2cc35d1, the lead's word through Brain):** three or four sentences, five or six on the deep path, each under 30 words and standing alone. Limits 9 s, and 14 s on the deep path. From 4 written sentences, one that fails is left out (Brain). D raised the role to 1,500 tokens (5cef8f9). Trial: 8 of 10 shown. Normal answers took 4.9 to 5.6 s and deep ones 6.8 to 7.7 s; output was 284 to 640 tokens. 2 Hindi replies came in Roman letters.
+  - **v4 (0b997c0):** the answer tag names the script in words, every sentence names its owner in full, and the summary answers the question first. Trial on 9: 7 shown. Normal 4.8 to 8.2 s, deep 6.5 to 9.1 s. 2 Hindi replies still came in Roman letters (q1015, q1044).
+  - **v5, v6, v7 and the first-sentence rule (9605923, landing 85, b44952a).** Same answers: 7 Hindi (q1000, q1002, q1003, q1013, q1015, q1025, q1044) and 3 English (q2000, q2006, q2008).
+
+    | Prompt and rule | Shown | Roman letters | Why the others were not shown |
+    |---|---|---|---|
+    | v5: a `write_in` tag by code after the answer, naming language and letters | 4 of 7 Hindi | 0 | Joined sentences failed the support check |
+    | v6: a joined sentence says only what each statement says, and takes no word from the question | 10 of 10 (5 with one left out) | 0 | — |
+    | v6 with the rule: the sentence left out may not be the first | 5 of 10 | 0 | 3 lost only their first sentence, which rested on all the statements |
+    | v7 with the rule: the first sentence claims less and rests only on the statements that plainly say it | 8 of 10 | 0 | q1015 lost 3 sentences; q2008 lost its first |
+
+    - v7's times were 4.8 to 7.8 s, all under 9 s and 14 s, with 269 to 693 tokens out.
+    - The v5 to v7 trials cost $0.3015, summed from their reports. The commit says about 0.26, which is wrong.
+    - Brain's bar, set before v7's trial: 8 of 10 or more keeps the rule. Fewer would have dropped the rule and kept the best prompt.
+    - To watch: v7 goes back towards one statement a sentence. The lead's next reading decides whether the later sentences need grouping again.
+  - **`vedic answer ask` shows the summary (9367698):** under "Summary" with the statements each sentence rests on. The numbers line gives the outcome and sentences shown of written.
+- 6 Dec 21:30 IST, **C4.4 planned: one more write when code's checks dropped every sentence** (Brain's task). No code before Brain's word, after the showing.
+  - **Why.** The server answered q2006 three times tonight: answered (8fe357e5), partial (47ebdc60), then declined (7cafe106). The last one wrote 8 sentences and showed none. Which check stopped them is in that request's audit row, `dropped`.
+    - In D's traces (scratch c385/flips.py), 34 of 360 questions moved between shown and declined across two full runs.
+    - 26 of those were declined before writing: the selector's doubt, which #363 measured and the lead kept as `decline`. The other 8 were declined after writing, with every sentence dropped.
+  - **When it fires.** All four must hold:
+    - the answer is on the normal path;
+    - the writer wrote 3 or more sentences;
+    - none was shown;
+    - every drop was by a code check: `source`, `quote`, `language`, `unknown_mantra`, `uncited_mantra` or `attribution`.
+    - It does not fire when `support` or `unchecked` is among the drops. Those say the passages may not hold the claim, and writing again would only fish for a pass.
+    - Counted free from the recorded traces (scratch c385/rewrite_trigger.py), it would fire on 0, 1 and 3 of about 280 normal answers in baseline-20261204-mini, full360-20261205-mini and full360-v1-20261205-mini. That is at most 1.1%.
+    - In all the runs read, it would have fired 11 times: q1008, q1014, q2079, q2088, q3002, q3015, q4058, and cdb-013, cdb-028, cdb-033, cdb-039.
+    - **4 of the 11 are c-doubt side B questions, which the mini library cannot answer.** There the code checks were right to drop every sentence. That is the guard's risk, and the line below holds it.
+  - **The design** (code only on Brain's word):
+    - `Services` gets a switch, off by default. It acts on the normal path only: never on the deep path, an approved answer, a list, an answer the writer's cut ended, or past the cap.
+    - It makes one more `write` from the same passages with the same prompt, once only. Its sentences go through the same checks. Nothing of the first write reached the page, so the visitor sees only the extra time.
+    - It runs only when the request's deadline leaves at least the write's p90: 9.9 s on full360-v1, where the median is 6.5 s.
+    - If the second write also shows nothing, the reply is the fixed decline, as now (rule 8 unchanged).
+    - The record and the trace get `rewritten` and the first write's drops. So a run with the switch on also shows what the switch off would have given. D adds the trace field.
+    - The stage reuses `write`, so X's page and D's mapping see no new stage key. This is to be agreed with X and D before any code.
+    - Tests, on fakes:
+      - it fires on 3 sentences all dropped by code;
+      - it does not fire on 2 written, when support or unchecked is among the drops, or with the switch off;
+      - it fires once only;
+      - a second empty write declines.
+  - **The set.** `../vedic-local/evalsets/c-rewrite/` will hold 15 questions, made by a scratch script from the sets when Brain says go:
+    - 8 answerable questions of regression360 where it fired or the server flipped: q1008, q1014, q2006, q2079, q2088, q3002, q3015, q4058;
+    - 7 questions of c-doubt side B: the 4 where it fired (cdb-013, cdb-028, cdb-033, cdb-039) and #363's three red rows (cdb-r098, cdb-r108, cdb-r118).
+  - **The run** (D, on mini, when this laptop's database is back):
+    - One arm, with the switch on: 4 draws of the 15, so 60 answers.
+    - The judge marks only the 32 answerable ones; side B is counted by code, as in #363.
+    - One arm is enough, because each trace's first write is what the switch off gives.
+    - **Estimate.** Per answer, at D's worst case: about $0.07, plus about $0.03 for one more write, so 60 × $0.10 = $6.00. The judge, at its worst case of about $0.041 an answer, costs 32 × $0.041 = $1.31. The ceiling is about $7.40.
+    - **Real cost expected:** a normal answer costs $0.0157 at the median on full360-v1, so about $1.50 in all.
+  - **The line,** written before any run:
+    1. It fires on at least 8 of the 60 answers. With fewer, D runs 4 draws more and there is no verdict yet.
+    2. On the answerable questions, at least half of the answers where it fired end answered or partial.
+    3. Of those, the judge marks at most 1 wrong, and none has a wrong reference or an inexact quote.
+    4. On side B, no answer where it fired shows any sentence. One such answer sinks it by itself.
+    5. Where it fired, `ms_to_end` stays under 25 s, and none passes the request's deadline.
+    6. The extra write costs at most $0.03 each.
+  - **Verdict.** If every point passes, Brain takes the counts to the lead, and the switch goes on in `build_services` as its own commit on the lead's word. If any point fails, the switch stays off and the reason goes in this log.

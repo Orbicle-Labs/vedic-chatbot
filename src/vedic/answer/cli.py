@@ -46,6 +46,7 @@ import typer
 from vedic.answer import route_reading
 from vedic.answer import summary as summary_step
 from vedic.answer.pipeline import (
+    AskRecord,
     Attribution,
     Event,
     GapRule,
@@ -84,6 +85,14 @@ def switches(attribution: str, gap_rule: str, selector_doubt: str) -> dict[str, 
     return changes
 
 
+def _summary_numbers(record: AskRecord) -> str:
+    """D-78 on the numbers line: the summary's outcome, then its sentences shown of written."""
+    if record.summary_outcome is None:
+        return ""
+    shown = f" {len(record.summary)} of {record.summary_written}" if record.summary_written else ""
+    return f", summary {record.summary_outcome}{shown}"
+
+
 def lines(event: Event) -> list[str]:
     """What the terminal shows for one event, as the page would draw it."""
     if event.kind == "stage" and event.stage is not None and event.stage.status == "done":
@@ -106,6 +115,12 @@ def lines(event: Event) -> list[str]:
         for passage in event.passages:
             out += ["", passage.reference.display, passage.text]
         return out
+    if event.kind == "summary" and event.summary:  # D-78: the page draws it above the answer
+        return [
+            "",
+            "Summary (on top of the answer on the page):",
+            *(f"  {s.text} (statements {', '.join(map(str, s.rests_on))})" for s in event.summary),
+        ]
     if event.kind == "references":
         out = ["", "References:"] if event.references else []
         out += [f"  [{n}] {ref.display}" for n, ref in enumerate(event.references, start=1)]
@@ -124,6 +139,7 @@ def lines(event: Event) -> list[str]:
                 f"{len(record.call_ids)} calls, ${record.cost_usd:.4f}, "
                 f"shown {record.sentences_shown} of {record.sentences_written} written"
                 + (f", approved by {record.approved_by}" if record.approved_by else "")
+                + _summary_numbers(record)
                 + (f", error {record.error}" if record.error else "")
             )
         return out

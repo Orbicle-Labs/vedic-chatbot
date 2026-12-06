@@ -82,7 +82,10 @@ def test_the_judge_reads_the_summary_step_s_message_and_then_the_summary() -> No
     sent = summary_step.user_message(
         CASE.question, CASE.statements, TITLES, language="en", script="Latn", deep=False
     )
-    assert message.startswith(sent)  # exactly what the summary step saw
+    *seen, write_in = sent.split("\n")
+    assert write_in.startswith(sj.WRITE_IN)  # the step's last line tells the writer only
+    assert message.startswith("\n".join(seen) + "\n<summary>")  # what the step saw, but that
+    assert sj.WRITE_IN not in message  # the judge reads the language from the answer tag
     assert '<sentence n="1" rests_on="1,3">' in message
     assert '<sentence n="2" rests_on="2">One of them keeps it &lt;lit&gt; all day.' in message
     assert message.endswith("</summary>")

@@ -48,6 +48,8 @@ ROLE = "judge"
 PROMPT = PromptRef(name="judge_summary", version=1)
 JOB_FILE = "summary_judge_job.json"
 MARKS_FILE = "summary_marks.jsonl"
+# The summary step's last line, by code, telling the writer its language and letters (v5).
+WRITE_IN = "<write_in "
 LABELS = ("right", "wrong", "unjudged")
 
 
@@ -108,18 +110,19 @@ def script_of(case: SummaryCase) -> str:
 
 def user_message(case: SummaryCase, titles: Mapping[str, str]) -> str:
     """The summary step's own message, then the summary: each sentence with its number and
-    the statements it rests on. All text is escaped, so no sentence can open or close a tag."""
-    lines = [
-        summary_step.user_message(
-            case.question,
-            case.statements,
-            titles,
-            language=case.language,
-            script=script_of(case),
-            deep=case.deep,
-        ),
-        "<summary>",
-    ]
+    the statements it rests on. All text is escaped, so no sentence can open or close a tag.
+    The step's `write_in` line (C's v5) is left out: it tells the writer its language, while the
+    judge reads the language from the answer tag and gives its reason in English."""
+    asked = summary_step.user_message(
+        case.question,
+        case.statements,
+        titles,
+        language=case.language,
+        script=script_of(case),
+        deep=case.deep,
+    )
+    lines = [line for line in asked.split("\n") if not line.startswith(WRITE_IN)]
+    lines.append("<summary>")
     for number, sentence in enumerate(case.summary, start=1):
         rests = ",".join(str(n) for n in sentence.rests_on)
         lines.append(
