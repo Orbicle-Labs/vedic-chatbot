@@ -616,6 +616,14 @@ C and D, beside the lead's tab named Brain.
   - **Seen moving** on the dev page with the fake, driven by Edge's debugging port (Node's own WebSocket, no package): words come at about 33 a second; the live line goes Writing, Summing up the answer; the summary comes in word by word over a closed fold; the buttons and the related mantras come after the last word; the hidden status line fills once, at the end; a click opens the fold; no console error. Under `prefers-reduced-motion` each text shows whole at once.
   - Fixed after watching it: a tenth of a second of empty card between the progress lines and the first word (the lines now stay until a word shows), and a thin moving bar under the progress lines, so the wait does not look frozen between two stages.
   - **The server's shape** (Brain, from C's 0dd326b and D's f0179f4, the summary switched off for now): `summary` is `{request_id, sentences: [{text, rests_on}]}` with no language; `done` right after it carries the language. The page takes the summary's language from `done`, and a `language` field if one ever comes. The fake now sends the same shape.
+- 6 Dec 19:27 IST, landing 82 merged (edb84f1, pull request 412) with b5ad8c3 and 4575196. X's cross-check of L's three commits: OK (7458572354). The lead copies the 19:17 `web/dist` to the server; X builds nothing until Brain says it is copied.
+- 6 Dec 19:31 IST, **no jump when a summary comes** (Brain's NEED). Agreed with D: `"summary_planned": true` on the request's first `stage` event when the server's summary switch is on (D's b59d96e).
+  - With the field, the statements collect in the closed fold, with a count that grows. A line on top shows the running stage. Once the summary stage starts, the line says "The answer is ready. Its summary is being written." and that the statements can be read below. The summary is the first text typed.
+  - If `done` comes with no summary, the fold goes and the statements are typed as before. Statements the visitor already opened in the fold are not typed again.
+  - Without the field, nothing changes.
+  - **Tests:** with Node, and in the rendered view. **Seen on the dev page** with the fake's `summary`, `summary_late`, and `summary_late` with the fold opened early. No console error.
+  - No recorded server stream carries the field yet. D's b59d96e tests it on the invented pipeline, and the fake's streams copy its shape.
+  - Brain decided: no reference marks on the summary tonight. The fold shows the statements in plan order while `rests_on` counts them in the order they came, and marks wait until the two agree.
 
 #### Decided without the lead
 
