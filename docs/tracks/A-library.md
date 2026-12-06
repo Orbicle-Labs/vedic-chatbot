@@ -565,6 +565,12 @@ named B.
   - It also carried B's list cue, now read one sentence at a time (A's nit on #403).
   - A's cross-check was OK (7458307681); B's of A was OK too (7458298986).
   - A3.1 stays PARKED #402. It waits for the lead's 50 themes and their languages, and for the lead's word on D's run on the Answer laptop: first the pilot of 3, read by C.
+- **D-78's summary off in the theme drafts** (C's ask on #402 after landing 83, #415).
+  - Landing 83 (648f9ae) turned the summary on in `build_services`. An approved answer shows no summary, so each draft would pay about a cent for one and wait up to 9 s for it inside `ms_to_end`.
+  - The command now takes the service's settings with one change, `summary=None`, as the eval runner does. The summary prompt stays out of the key's basis.
+  - One new test: the drafts' services have the summary off and every other setting as built. The file now collects 23 tests. `poe mine A`: 576 passed.
+  - D starts no pilot until this is on `main`. A asks B to land it at once.
+  - #413 and #415 were read; neither needs anything else from A.
 
 ### Decided without the lead
 
