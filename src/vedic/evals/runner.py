@@ -396,6 +396,7 @@ def live_answer(
     request_check: bool = False,
     topics: str | None = None,
     find_quoted: bool = False,
+    summary: bool = False,
 ) -> LiveAnswer:
     """Session C's pipeline on live services, built once, at the first question, by the same
     function that builds it for /v1/ask (`vedic.api.wiring.live_pipeline`). Session B's search
@@ -405,7 +406,11 @@ def live_answer(
 
     `approved` is the approved-answer store, as the API hands it in; None, the default of a
     measured run, serves no approved answer. `mode` and `may_pay` are the operating mode every
-    question is asked in, which the API reads from ops.flags and the daily cap."""
+    question is asked in, which the API reads from ops.flags and the daily cap.
+
+    `summary`: D-78's summary on top. Off by default, as D-78 has it for test runs, so a
+    measured run answers as it did before the service turned the summary on; on only for a
+    run that measures it."""
     if pipeline.resolve() != PIPELINE_SETTINGS.resolve():
         raise NotReady(
             f"session B's search reads config/pipeline.yaml only, not {pipeline}; test another "
@@ -457,6 +462,7 @@ def live_answer(
             understand_prompt=understand_prompt,
             on_services=lambda services: wired.update(services=services),
             approved=approved,
+            summary=summary,
             **more,
         )
         return pipeline, arms_of(wired.get("services"))

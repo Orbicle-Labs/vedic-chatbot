@@ -5,7 +5,7 @@ config/app.yaml keeps a question's text for `logging.keep_question_text_days`. A
 and IDs: route, language, decision, cost, times, versions, passages, references and calls.
 
     ops.ask_log      the question, the earlier turns, the answer as shown, and in the record the
-                     question, its rewritten forms and its standalone form
+                     question, its rewritten forms, its standalone form and the summary (D-78)
     ops.feedback     the report's note
     the question log file (vedic.ops.asklog)   the same fields, line by line
 
@@ -35,7 +35,14 @@ from vedic.ops.audit import JSONB, ask_log, feedback
 # The fields of session C's AskRecord that hold what the visitor typed, as they read after
 # removal. The record keeps its shape, so it still loads. tests/unit/ops/test_retention.py
 # names every field of AskRecord as removed or kept, so a new field must be placed.
-RECORD_TEXT: dict[str, Any] = {"question": "", "forms": [], "standalone_question": None}
+# The summary on top (D-78) was written for this question, from its answer, so it goes with it;
+# its outcome, counts and time stay.
+RECORD_TEXT: dict[str, Any] = {
+    "question": "",
+    "forms": [],
+    "standalone_question": None,
+    "summary": [],
+}
 
 
 def keep_days(config: Mapping[str, Any] | None = None) -> int:

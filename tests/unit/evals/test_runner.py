@@ -276,9 +276,11 @@ async def test_the_live_pipeline_is_built_once_for_a_whole_run(
         understand_prompt: int | None = None,
         on_services: Any = None,
         approved: Any = None,
+        summary: bool = True,
     ) -> Any:
         built.append(scope)
         stores.append(approved)
+        summaries.append(summary)
         fake = fake_answer(plan)
 
         async def pipeline(
@@ -296,6 +298,7 @@ async def test_the_live_pipeline_is_built_once_for_a_whole_run(
         return pipeline
 
     stores: list[Any] = []
+    summaries: list[bool] = []
     asked: list[tuple[str, bool]] = []
     monkeypatch.setattr(wiring, "live_pipeline", fake_pipeline)
     answer = runner.live_answer(runner.PIPELINE_SETTINGS, "full")
@@ -305,6 +308,7 @@ async def test_the_live_pipeline_is_built_once_for_a_whole_run(
     assert built == ["full"]
     # A measured run serves no approved answer and asks in normal mode, as before.
     assert stores == [None] and asked == [("normal", True)] * 2
+    assert summaries == [False]  # D-78: a measured run asks with no summary on top
 
 
 async def test_a_run_asks_as_the_api_does_when_told_the_store_and_the_mode(

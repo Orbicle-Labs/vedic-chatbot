@@ -461,6 +461,10 @@ def _detail(
         # the named mantras' line the visitor saw above the answer (M1), so the committee
         # approves what is later served (X)
         "mantras": list(answer.get("mantras") or []),
+        # the summary the visitor saw on top (D-78), each sentence with the statements it
+        # rests on, from 1. Shown to the committee only: an approved answer is served with
+        # none (D-78), so approving keeps the statements and never the summary.
+        "summary": list(answer.get("summary") or []),
         "reports": reports,
         "history": history,
     }
@@ -637,7 +641,9 @@ def approved_values(asked: Mapping[str, Any], *, embed_question: Embed | None) -
         "question_key": None if asked.get("earlier") else _exact_key(typed),
         "language": asked["language"] or shown.get("language") or "",
         "decision": original_decision(asked.get("decision"), shown),
-        "answer": shown,
+        # D-78: an approved answer is served with no summary, so its row keeps none; the ask-log
+        # row keeps the summary the visitor saw
+        "answer": {key: value for key, value in shown.items() if key != "summary"},
     }
     _, why = servable({"approved_answer_id": asked["request_id"], **values})
     if why is not None:
