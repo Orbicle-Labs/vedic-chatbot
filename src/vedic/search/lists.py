@@ -17,7 +17,9 @@ The split, as session C settled it on #57 and #60:
    Hindi quantifier, two words after it ("... के मंत्र कौन से हैं"), except "किन" and "किस",
    which stand before their noun. A Veda's name, and an "of the" right before a plural mantra
    word, are not counted ("which Rig Veda mantras", "which of the mantras"). "Of/to/by ..."
-   counts only after a plural ("mantras of", "मंत्रों के"). A loose cue, a mantra word and a "what" or
+   counts only after a plural ("mantras of", "मंत्रों के"). After "what do", "what does" or
+   "what did", a mantra word gives no cue: "what do mantras say about ..." asks what they say,
+   not for mantras (C on #382). A loose cue, a mantra word and a "what" or
    "all" anywhere, sent 9 of the 360 regression questions, each about one hymn's content, to a
    list (C on #382).
 2. A kind cue: deity, devata, god, "addressed to", देवता (deity); seer, rishi, sage, ऋषि
@@ -39,6 +41,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections.abc import Sequence
+from itertools import pairwise
 from typing import Literal, Protocol
 
 from vedic.contracts.models import Frozen
@@ -112,6 +115,9 @@ _NEAR = 2  # the most words between a quantifier and its mantra word, the quanti
 # hymns". Only as a pair: "the" alone would let in "what is the mantra ...". Only before a
 # plural: "which part of the hymn ..." asks about one hymn (A on #388).
 _OF_THE = {("of", "the"), ("of", "these"), ("of", "those")}
+# "What do (the) mantras say about ...": "what" is what they say, so the question asks for
+# content, not for mantras (C on #382, 7442200000). "Which mantras do ..." still asks for them.
+_ASKS_WHAT_THEY_DO = {(wh, aux) for wh in ("what", "which") for aux in ("do", "does", "did")}
 _AFTER_MANTRA = {
     "of", "to", "by", "for", "about", "whose", "addressed", "in", "with", "ke", "ka", "ki",
     "के", "का", "की",
@@ -143,11 +149,15 @@ _OCCURS = {
 _WHERE = {"where", "kahan", "kahaan", "kaha", "कहाँ", "कहां"}
 
 
+def _asks_what_they_do(words: Sequence[str]) -> bool:
+    return any(pair in _ASKS_WHAT_THEY_DO for pair in pairwise(words))
+
+
 def _has_list_cue(words: Sequence[str]) -> bool:
     """`words` are the tokens of the question with the Vedas' names taken out, so "which Rig
     Veda mantras" reads as "which mantras"."""
     for index, word in enumerate(words):
-        if word not in _MANTRA:
+        if word not in _MANTRA or _asks_what_they_do(words[:index]):
             continue
         of_the = word in _PLURAL_MANTRA and tuple(words[max(index - 2, 0) : index]) in _OF_THE
         start = index - 2 if of_the else index

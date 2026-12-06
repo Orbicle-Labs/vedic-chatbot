@@ -634,6 +634,22 @@ named A.
   - Free check: exact-v0 lists 300 of 300 kept; regression360, sanskrit100, smoke, pasted and references: none taken. A's 7 forms read as lists.
   - A's cross-check of #388 (7436656777) found that the "of the" skip also fired before a singular mantra word ("which part of the hymn ..."). Now it fires only before a plural, and A's 3 one-hymn questions are unit tests. The free check is unchanged.
   - Left to C, as A noted: "what do Rigveda mantras say about ..." reads as a list, as "what do mantras say ..." already did on `main`.
+- **Landing 75** (#388, merge 45ad75e, from the reviewed head 0eb8a4c, notice #390). A's cross-checks: 7436656777 (one fix) and 7436728605 (OK).
+
+### 6 December
+
+- **Synced** the Answer laptop's landings 74 to 80 (46513e4 as 46ee496): 30 files, none of B's, no migration and no package. `poe check`: 3,029 passed.
+  - D-76, the quoted-mantra guard, is on. C checked it free against B's list cue: no fight (#391).
+  - The server (#46) is being set up on Azure and is not up yet, so B3.3 and B3.4 stay parked (#401).
+  - #384's rule is to be read on C's invented-name set, which waits for the lead's yes on money (#387).
+- **"What do ... mantras say about ..." leaves the list route** (C on #382, 7442200000).
+  - The question asks what the mantras say, so a list of references would not answer it. "The", the Veda's name or the language changed its route.
+  - C proposed a list of content verbs after the mantra word. B took a closed cue instead: after "what do", "what does" or "what did" (or the same with "which"), a mantra word gives no cue. That covers "what do the mantras of the seer ... say", which the plural path also read as a list. "Which mantras do ..." still reads.
+  - Free check:
+    - exact-v0 lists: 300 of 300 kept;
+    - regression360 (both forms), sanskrit100, smoke, pasted and references: none taken;
+    - C's 9 probes: the 2 "what do ... mantras say" forms leave, and the rest read as before.
+  - The red team, c25-nomantra and the invented-name set are on the Answer laptop, so C or D checks those.
 
 #### Needs the lead
 

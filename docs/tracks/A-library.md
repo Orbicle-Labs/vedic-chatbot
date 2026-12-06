@@ -53,7 +53,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 
 ## Phase 3. Deep path support and freeze (6 to 10 Dec)
 
-- [ ] PARKED #46 **A3.1 Theme drafts.** With session C, run the deep path on the top 50 themes on the server and store the results as drafts for the committee. Agree the command and the day with C through an issue.
+- [ ] PARKED #46 #402 **A3.1 Theme drafts.** With session C, run the deep path on the top 50 themes on the server and store the results as drafts for the committee. Agree the command and the day with C through an issue.
 - [x] **A3.2 Data fixes** from the society's answers: names, the two author pairs, Yajurveda 25/47 and 25/48, the anthology rows. Also the items L saw in the society's file (#236), listed in the phase log. Since D-70 (#283 point 1) the society's rule stands in for its answers: what a source confirms is corrected, what cannot be corrected is not used. Under it: D-72's font glyphs, and the Atharvaveda block's details from Pt. Jaydev Sharma's bhashya.
 - [x] **A3.3 Display names and the approved work list** applied. Falls away: the society answers no data question (D-70, #79 closed), so the display names and the work list stay as built.
 - [x] **A3.4 Freeze the library as version 1.** Dump, snapshot, and a line in `docs/VERSIONS.md`. After A3.2.
@@ -532,6 +532,17 @@ named B.
     - "which of the mantras", "how many of the hymns" and a two-word Veda name before the mantra word now miss the cue;
     - Hindi "kis" (in either script) is not a quantifier, so "shabd X kis mantra mein aata hai" was caught only by the old shortcut.
   - Both miss in the safe direction: search answers them. B takes both as a follow-up in `lists.py`.
+- **Landing 75: #388 merged** (5 Dec, merge 45ad75e, at the reviewed head 0eb8a4c). It carried B's follow-up, and all five of A's forms now read as lists.
+  - At 923dfea, A found one fix (7436656777). The "of the" skip also fired before a singular mantra word, so three invented questions about one hymn read as lists.
+  - B fixed it in 0eb8a4c (plural only), and the three questions are now tests. A's re-check was OK (7436728605).
+- **A3.1, theme drafts (6 Dec): the command is built against fakes; the run waits.** The server is being set up (#401), and nothing else of A's can move. So A took the step that needs no server: agreeing the command with C and D (#402, labels `to-c`, `to-d` and `to-l`).
+  - **The command** sits under `vedic gen themes` and takes `--questions`, `--scope` and `--max-usd`. The code is in `src/vedic/knowledge/themes_run.py` and its tests in `tests/unit/knowledge/test_themes_run.py`.
+    - Each question runs through C's answer path as C's `ask` command runs it, with `detailed` on. It gets the page's shape and the audit row (rule 11). Its calls are tagged `gen-themes-<request>`.
+    - Only a finished deep answer (`answered` or `partial`) goes to D's `add_draft`. A decline, an answer that is not deep, an approved answer served again, an error, and a question stopped by `--max-usd` are named by ID.
+    - The estimate is D's ceiling of $0.22 per deep answer (C measured $0.1618 on average), and the run stops before the question that could pass `--max-usd`.
+  - **Rule 10:** each question's key hashes the question, its language, the scope, `pipeline.yaml`, `models.yaml`, `app.yaml` and the answer path's prompts. For now the keys are kept in a file beside `add_draft` (#402 option b); D may choose to keep them in `qa` instead (option a).
+  - **Open on #402:** C on the route switch and the day; D on the key, where the run happens, and the draft's shape. The lead, through L, chooses which 50 themes: `themes50` was the scholars' set, and D-70 leaves it without a person.
+  - `poe check`: 3,049 passed, and the repo guard passed.
 
 ### Decided without the lead
 

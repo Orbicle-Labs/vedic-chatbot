@@ -1,4 +1,4 @@
-"""vedic gen: session A's paid runs. Sets, cards and topics.
+"""vedic gen: session A's paid runs. Sets, cards, topics, translations and theme drafts.
 
 Every command follows CLAUDE.md rule 4. It prints its item count, its token estimate and its
 cost estimate, then:
@@ -17,16 +17,18 @@ Only the pilots fit a phase budget; a bulk run waits for the lead.
 
 Every call a command makes, and the cost logged when a batch is fetched, carries the
 command's tag in the call log: `gen-sets` (or `gen-sets-<experiment>`), `gen-cards-<topics>`,
-`gen-translations` and `gen-topics`. So `vedic ops spend` names their origin (#271).
+`gen-translations`, `gen-topics`, and `gen-themes-<request>` for each theme question, whose
+ask-log row has the same ID. So `vedic ops spend` names their origin (#271).
 """
 
 from __future__ import annotations
 
 import asyncio
 import sys
+import uuid
 from collections import Counter
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 import typer
 from sqlalchemy import select
@@ -36,7 +38,7 @@ from vedic.core.database import get_engine
 from vedic.core.ids import content_hash
 from vedic.db import lib_tables
 from vedic.knowledge import cards as card_rules
-from vedic.knowledge import cards_run, sets_run, topics, topics_run
+from vedic.knowledge import cards_run, sets_run, themes_run, topics, topics_run
 from vedic.knowledge import translations as tr
 from vedic.knowledge.sets import (
     PROMPT,
@@ -62,6 +64,7 @@ from vedic.llm.config import Role, model_book
 from vedic.llm.prompts import load_prompt
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
+THEMES_SESSION = "gen-themes"  # the ask log's session for the theme drafts' rows
 
 MaxUsd = Annotated[
     float | None,
@@ -82,9 +85,11 @@ def can_type() -> bool:
     return sys.stdin.isatty()
 
 
-def may_spend(estimate_usd: float, max_usd: float | None) -> bool:
+def may_spend(
+    estimate_usd: float, max_usd: float | None, *, price: str = "the batch price"
+) -> bool:
     """Rule 4. True when the run may go on. False for `--max-usd 0`. Exits on a refusal."""
-    typer.echo(f"Cost estimate: ${estimate_usd:.4f} at the batch price")
+    typer.echo(f"Cost estimate: ${estimate_usd:.4f} at {price}")
     if max_usd is None:
         if not can_type():
             typer.echo("Refused: no --max-usd was given, and nobody here can type a yes.")
@@ -604,3 +609,98 @@ def translations(
             sets_run.save_job_keys({j["job_id"]: j["keys"] for j in jobs}, root)
             typer.echo(f"Sent batch {job.job_id} with {len(items):,} passages. Run again to fetch.")
     sets_run.save_job_keys({j["job_id"]: j["keys"] for j in jobs}, root)
+
+
+Scope = Literal["mini", "full"]
+
+
+async def _answer_theme(question: themes_run.ThemeQuestion, services: Any) -> themes_run.Answered:
+    """One theme question through session C's answer path, as `vedic answer ask` runs it: the
+    page's shape, the audit row (rule 11) and the cost of its calls under its own tag."""
+    from vedic.answer.pipeline import answer_question
+    from vedic.api.shown import ShownAnswer
+    from vedic.api.stream import client_event
+    from vedic.ops import audit
+
+    request_id = f"{themes_run.REQUEST_PREFIX}{uuid.uuid4().hex[:12]}"
+    drawn = ShownAnswer()
+    last = None
+    with ledger.tagged(request_id):
+        async for event in answer_question(
+            question.question, request_id=request_id, services=services, detailed=True
+        ):
+            drawn.add(client_event(event, request_id))
+            last = event
+    record = last.record if last is not None else None
+    if record is not None:
+        audit.record_question(request_id, THEMES_SESSION, (), record, drawn.body())
+    return themes_run.Answered(
+        body=drawn.body(),
+        decision=None if record is None or record.decision is None else str(record.decision),
+        deep=record is not None and record.deep_parts is not None,
+        approved=record is not None and record.approved_by is not None,
+        failed=last is None or last.kind == "error",
+        usd=ledger.take_spent(request_id),
+    )
+
+
+async def _draft_themes(
+    todo: list[tuple[themes_run.ThemeQuestion, str]],
+    scope: Scope,
+    store: themes_run.DraftStore,
+    max_usd: float | None,
+) -> list[themes_run.Drafted]:
+    from vedic.answer.services import build_services  # the database and Qdrant: only here
+
+    services = await build_services(scope)
+
+    async def answer(question: themes_run.ThemeQuestion) -> themes_run.Answered:
+        return await _answer_theme(question, services)
+
+    return await themes_run.run_drafts(todo, answer=answer, store=store, max_usd=max_usd)
+
+
+@app.command("themes")
+def themes(
+    questions: Annotated[
+        Path,
+        typer.Option(
+            "--questions",
+            help="The theme questions: a JSONL file of id, question and language, outside Git.",
+        ),
+    ],
+    max_usd: MaxUsd = None,
+    scope: Annotated[Scope, typer.Option(help="mini or full")] = "full",
+) -> None:
+    """The deep path's answer to each theme question, kept as a draft for the committee (task
+    A3.1, #402). A question already drafted on the same basis is skipped (rule 10); only a
+    finished deep answer, answered or partial, is stored."""
+    from vedic.ops.approved import add_draft  # session D's drafts table: only here
+
+    try:
+        asked = themes_run.read_questions(questions)
+    except (OSError, ValueError) as error:
+        typer.echo(f"Refused: {error}")
+        raise typer.Exit(2) from error
+    store = themes_run.KeptDrafts(themes_run.kept_path(), add_draft)
+    todo, skipped = themes_run.pending(asked, themes_run.answer_basis(scope), store)
+    typer.echo(
+        f"Theme questions: {len(asked)}, {len(skipped)} drafted already, {len(todo)} to answer."
+    )
+    if not todo:
+        typer.echo("Nothing to answer. No model is called.")
+        return
+    typer.echo(
+        f"Items: {len(todo)} deep answers. Tokens: about "
+        f"{len(todo) * themes_run.TOKENS_PER_DEEP_ANSWER:,} in all."
+    )
+    usd = themes_run.estimate_usd(len(todo))
+    if not may_spend(
+        usd, max_usd, price=f"a ceiling of ${themes_run.USD_PER_DEEP_ANSWER} a deep answer"
+    ):
+        return
+    results = skipped + asyncio.run(_draft_themes(todo, scope, store, max_usd))
+    for line in themes_run.summary(results):
+        typer.echo(line)
+    if any(result.outcome == "failed" for result in results):
+        raise typer.Exit(1)
