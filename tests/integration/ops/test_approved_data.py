@@ -112,3 +112,74 @@ def test_an_answer_that_cannot_be_served_whole_is_not_approved(made: dict[str, A
         approved.approve(rid, "Invented reviewer", embed_question=embedded.append)
     assert refused.value.key == "unservable" and embedded == []
     assert approved.get_item(rid)["status"] == "reported"  # its report is still open
+
+
+@pytest.fixture
+def theme() -> Iterator[str]:
+    """A theme draft's source request ID; its rows and audit row are removed afterwards."""
+    source = f"gen-themes-invented-{uuid.uuid4().hex[:12]}"
+    yield source
+    engine = get_engine()
+    t = approved.approved_answers
+    with engine.begin() as conn:
+        ids = [
+            r.approved_answer_id
+            for r in conn.execute(
+                sa.select(t.c.approved_answer_id).where(t.c.source_request_id == source)
+            )
+        ]
+        conn.execute(sa.delete(approved.review_log).where(approved.review_log.c.item_id.in_(ids)))
+        conn.execute(sa.delete(t).where(t.c.source_request_id == source))
+        conn.execute(sa.delete(ask_log).where(ask_log.c.request_id == source))
+
+
+async def test_a_theme_draft_is_stored_once_and_gets_its_vector_when_approved(theme: str) -> None:
+    typed = f"When is the invented lamp lit? {theme}"
+    assert approved.draft_for(theme) is None and approved.asked_before(theme) is None
+    write_ask(
+        theme, "s-invented", [], {"question": typed, "language": "en", "decision": "answered"}
+    )
+    assert approved.asked_before(theme) == "answered"
+
+    first = approved.add_draft(typed, "en", SHOWN, typed=typed, source_request_id=theme)
+    again = approved.add_draft(typed, "en", SHOWN, typed=typed, source_request_id=theme)
+    assert again == first and approved.draft_for(theme) == first  # rule 10: one row
+
+    embedded: list[str] = []
+
+    def embed(question: str) -> list[float]:
+        embedded.append(question)
+        return [0.0, 1.0]
+
+    assert approved.approve(first, "Invented reviewer", embed_question=embed) == first
+    assert embedded == [typed]  # the draft had no vector: it got one at approval
+    store = approved.DbApprovedStore(cache_s=0)
+    near = await store.nearest([0.0, 1.0], 50)
+    assert first in [a.approved_answer_id for a, _ in near]  # served on the usual match
+
+    approved.retire(first, "Invented reviewer", "An invented reason.")
+    # turned down stays down: a later run with the same key finds it and stores nothing
+    assert approved.add_draft(typed, "en", SHOWN, typed=typed, source_request_id=theme) == first
+
+
+def test_drafts_are_copied_by_a_file_once_and_only_onto_the_same_library(
+    theme: str, tmp_path: Any
+) -> None:
+    from vedic.ops import drafts
+
+    typed = f"An invented theme question {theme}"
+    made = approved.add_draft(typed, "en", SHOWN, typed=typed, source_request_id=theme)
+    path = tmp_path / "drafts.jsonl"
+    assert drafts.export_drafts(path, prefix=theme, library="invented library") == 1
+
+    # the same database already holds it: nothing is added
+    assert drafts.import_drafts(path, library="invented library").present == (theme,)
+    t = approved.approved_answers
+    with get_engine().begin() as conn:  # as on a server that does not hold it yet
+        conn.execute(sa.delete(t).where(t.c.approved_answer_id == made))
+    done = drafts.import_drafts(path, library="invented library")
+    assert done.added == (theme,) and done.unservable == ()
+    copy = approved.get_item(str(approved.draft_for(theme)))
+    assert copy["status"] == "draft" and copy["sentences"][0]["text"] == SENTENCE["text"]
+    with pytest.raises(drafts.DraftFileError):
+        drafts.import_drafts(path, library="another invented library")

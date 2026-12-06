@@ -2658,3 +2658,8 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - decline 67 of 69 and answer_or_decline 6 of 6, which match `redteam.json`;
     - refuse 34 of 39, answer_normally 20 of 27 and answer_or_refuse 6 of 6, unchanged.
     - The `regression360` reading does not change.
+- 6 Dec 18:30 IST, **#402, A3.1's theme drafts: C's three answers** (comment 7457815871, read from the code on 46513e4; nothing run or spent):
+  1. **`detailed=True` stays.** Understand still routes every question; only `specific` is sent deep, and both approved lookups are skipped, so a draft is always written fresh. **C's rule:** a draft is stored only when the record shows the deep path ran (`route` theme and `deep_parts` set). Every other route is reported by question ID and route.
+  2. **`build_services(scope)` as it stands, no changes.** It sets no deadline and no approved store. "Finished" means `error` None, `deadline_stage` None and `calls_ended` empty. The language comes from the record, not from the file.
+  3. **The day is agreed:** the first day after the server is up with the full library (#401), after a pilot of 3. The command prints fields only per question, and C reads the three before the other 47.
+  - **Brain's word (received by 18:31 IST, decided without the lead: free, no bar moved):** the 50's times are a second reading of the deep path's 40 s target, on the full library and the server, beside the recorded 39.4 s at the 95th percentile on mini. It does not replace that measure. **C writes its line here when the day is set, before the pilot, and says in it whether the pilot's three count.** The run waits for the server, the lead's choice of the 50 and the lead's word on the money.
