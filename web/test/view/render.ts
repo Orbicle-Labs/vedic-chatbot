@@ -12,6 +12,7 @@ import type { ItemDetail, Numbers } from '../../src/admin/types.ts';
 import { App, QuestionLine } from '../../src/App.tsx';
 import type { Turn } from '../../src/App.tsx';
 import { AnswerCard } from '../../src/components/AnswerCard.tsx';
+import { RevealContext } from '../../src/components/reveal.tsx';
 import { LangContext } from '../../src/i18n.tsx';
 import type { Lang } from '../../src/strings.ts';
 import type { AnswerView } from '../../src/stream/answer.ts';
@@ -20,6 +21,7 @@ export interface CardOptions {
   plain?: boolean; // without the detailed-answer and report actions
   detailedTurn?: boolean;
   lang?: Lang;
+  reveal?: boolean; // words one after another, as App turns it on: the first draw shows none yet
 }
 
 /** The card as App draws it: with the detailed-answer and report actions, unless `plain`. */
@@ -31,7 +33,8 @@ export function renderCard(view: AnswerView, options: CardOptions = {}): string 
         onReport: async () => null,
       };
   const card = createElement(AnswerCard, { view, onAsk: () => {}, onRetry: () => {}, ...actions });
-  return renderToStaticMarkup(createElement(LangContext.Provider, { value: options.lang ?? 'en' }, card));
+  const revealed = createElement(RevealContext.Provider, { value: options.reveal ?? false }, card);
+  return renderToStaticMarkup(createElement(LangContext.Provider, { value: options.lang ?? 'en' }, revealed));
 }
 
 /** The visitor's question line of one turn, as App draws it above the answer. */

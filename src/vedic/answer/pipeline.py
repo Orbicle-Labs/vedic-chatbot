@@ -74,6 +74,8 @@ from vedic.answer.replies import FixedKind, fixed_reply
 from vedic.answer.request_check import Checked, RequestCheck
 from vedic.answer.request_check import apply as apply_request_check
 from vedic.answer.script import detect_script, roman_hindi
+from vedic.answer.summary import Summary, SummarySentence, SummarySettings, summarize
+from vedic.answer.summary import due as summary_due
 from vedic.answer.support import PROMPT as SUPPORT_PROMPT
 from vedic.answer.support import Supported, check_support, support_counts
 from vedic.answer.understand import PROMPT as UNDERSTAND_PROMPT
@@ -216,6 +218,11 @@ class Services:
     # terminal): called on the normal path with each written sentence a check drops, and the
     # check's name. None, the default and the service's: nothing is kept. Never a log.
     on_drop: Callable[[Sentence, str], None] | None = None
+    # D-78, the lead's word of 6 Dec: a short summary on top of a written answer, from its shown
+    # statements only (`summary`). None, the default here, in every test and in every measured
+    # run: no summary, and the answer is as before. The service turns it on in build_services.
+    # "summary off" sets it back to None.
+    summary: SummarySettings | None = None
 
 
 def _list_fields(listing: Listing | None) -> dict[str, object]:
@@ -362,6 +369,16 @@ class AskRecord(BaseModel):
     list_count: int | None = None
     list_rows: dict[str, int] = Field(default_factory=dict)  # stored name -> mantras
     list_sha: str | None = None
+    # D-78, the summary on top: the sentences shown and the statements each rests on, from 1.
+    # `summary_outcome` is shown, late, failed or empty, and None when no summary was due (off,
+    # a decline, a list, an approved answer, a cut answer, fewer statements than the minimum).
+    # `summary_dropped` counts the written sentences code left out: length, positions, quote,
+    # script, support. Its calls are in `call_ids`, `cost_usd` and `paid_calls` with the others.
+    summary: tuple[SummarySentence, ...] = ()
+    summary_outcome: str | None = None
+    summary_written: int = 0
+    summary_dropped: dict[str, int] = Field(default_factory=dict)
+    summary_ms: int | None = None
 
 
 class Event(BaseModel):
@@ -378,10 +395,14 @@ class Event(BaseModel):
         "list",
         "passages",
         "references",
+        "summary",
         "done",
         "error",
     ]
     stage: StageEvent | None = None
+    # on `summary` (D-78): the summary on top, once, after the last sentence and before `done`,
+    # only when one passed. `rests_on` counts the statements from 1 in the order they were sent.
+    summary: tuple[SummarySentence, ...] = ()
     # on `mantra`: the named mantras' line above the answer, once, before anything else is
     # shown (#137, M1): each mantra's reference and its text as stored
     mantras: tuple[MantraLine, ...] = ()
@@ -868,6 +889,74 @@ async def _support(
     return await check_support(sentence, titles, prompt=prompt, passages=texts)
 
 
+def _summary_wanted(run: _Run, done: Event, settings: SummarySettings | None) -> bool:
+    """D-78: a summary only for a written answer, answered or partial, shown in full: not an
+    approved answer, a list, a fixed reply, a cut answer, past the daily cap, or another mode."""
+    answer = done.answer
+    return (
+        answer is not None
+        and done.decision in (Decision.ANSWERED, Decision.PARTIAL)
+        and run.mode == "normal"
+        and run.may_pay
+        and run.approved_by is None
+        and run.listing is None
+        and run.deadline_stage is None
+        and summary_due(answer.sentences, settings)
+    )
+
+
+async def _summarized(run: _Run, services: Services, done: Event) -> AsyncIterator[Event]:
+    """D-78: the answer's `done`, with the summary before it when one passes. The statements
+    are the `done` answer's sentences, in the order the page got them. The summary step never
+    raises, and anything around it that fails leaves the answer as it was."""
+    settings = services.summary
+    if settings is None or done.answer is None or not _summary_wanted(run, done, settings):
+        yield done
+        return
+    answer = done.answer
+    yield run.stage("summary", "start")
+    made = Summary(outcome="failed")
+    try:
+        titles = document_titles(list(run.by_id.values()), run.works)
+        u = run.understanding
+        left = (
+            None
+            if services.deadline_s is None
+            else run.began + services.deadline_s - time.perf_counter()
+        )
+        made = await summarize(
+            u.standalone_question if u is not None else run.question,
+            answer.sentences,
+            titles,
+            language=run.language,
+            script=run.script,
+            deep=run.deep_parts is not None,
+            settings=settings,
+            time_left_s=left,
+        )
+    except Exception as error:  # summarize never raises; this guards the code around it
+        log.warning("summary_failed", error=type(error).__name__)
+    yield run.stage("summary", "done", len(made.sentences))
+    run.calls.extend(made.replies)
+    run.end("summary", *made.ended)
+    if made.sentences:
+        yield Event(kind="summary", summary=made.sentences)
+    record = done.record
+    with contextlib.suppress(Exception):  # the record as before rather than no answer
+        record = run.record(done.decision, answer.sentences, answer.references)
+    if record is not None:
+        record = record.model_copy(
+            update={
+                "summary": made.sentences,
+                "summary_outcome": made.outcome,
+                "summary_written": made.written,
+                "summary_dropped": dict(made.dropped),
+                "summary_ms": made.ms,
+            }
+        )
+    yield done.model_copy(update={"record": record})
+
+
 async def answer_question(
     question: str,
     *,
@@ -935,6 +1024,10 @@ async def answer_question(
                 event = await unquoting.event(event)
             if event.kind == "sentence" and event.sentence is not None:
                 run.sentence_shown(event.sentence)
+            if event.kind == "done" and services.summary is not None:
+                async for summed in _summarized(run, services, event):  # D-78
+                    yield summed
+                continue
             yield event
     except Exception as error:  # the API returns the safe reply and logs the error
         if isinstance(error, CallEnded):  # a refused call was paid for: count it

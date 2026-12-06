@@ -1,0 +1,36 @@
+{
+  "$defs": {
+    "SummaryOutSentence": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "rests_on": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "text",
+        "rests_on"
+      ]
+    }
+  },
+  "type": "object",
+  "properties": {
+    "sentences": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/SummaryOutSentence"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "sentences"
+  ]
+}

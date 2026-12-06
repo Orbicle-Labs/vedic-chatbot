@@ -78,6 +78,22 @@ USD_PER_QUESTION = 0.07
 # deep path is a measure of that path, so each of its questions is counted at this.
 USD_PER_DEEP_QUESTION = 0.22
 TOKENS_PER_QUESTION = 40_000
+# B3.4 (#409) asks for ten visitors at once. More than this is not a visitor load the demo
+# expects, and each one in flight is reserved against the ceiling.
+MAX_AT_ONCE = 20
+
+
+def first_of_each_group(questions: Sequence[Any], n: int) -> list[Any]:
+    """The first n questions of each group, in the set's file order (#409): a fixed sample
+    that every group shares alike, chosen before the run."""
+    taken: Counter[str] = Counter()
+    out = []
+    for question in questions:
+        if taken[question.group] < n:
+            taken[question.group] += 1
+            out.append(question)
+    return out
+
 
 MaxUsd = Annotated[
     float | None,
@@ -661,9 +677,28 @@ def run(
             "(c382-fq-*) were made with it while it was off.",
         ),
     ] = False,
+    per_group: Annotated[
+        int,
+        typer.Option(
+            min=0, help="Only the first N questions of each group, in file order (#409). 0: all."
+        ),
+    ] = 0,
+    at_once: Annotated[
+        int,
+        typer.Option(
+            min=1,
+            max=MAX_AT_ONCE,
+            help="Questions in flight at once in this process, as the API serves them (B3.4, "
+            "#409). 1: one at a time. The stop keeps room for each one in flight.",
+        ),
+    ] = 1,
 ) -> None:
     """Run a question set through the pipeline: a trace per question and the measures."""
     limits = _role_limits(role_limit or [])
+    if per_group and limit:
+        refuse("give --per-group or --limit, not both")
+    if at_once > 1 and history:
+        refuse("a run of several questions at once is a load measure: never in history.csv")
     if find_quoted and invented:
         refuse("the invented pipeline has no exact index to find a quoted mantra in")
     if topics and invented:
@@ -757,6 +792,8 @@ def run(
     whole_part = list(questions)  # what the run's manifest names: the part, not the --limit
     if limit:
         questions = questions[:limit]
+    if per_group:
+        questions = first_of_each_group(questions, per_group)
     questions = _with_twins(questions, invented)
     left_out = list(left_out or [])
     name = run_id or runner.new_run_id(set_name)
@@ -840,6 +877,8 @@ def run(
     if request_check:
         how += _request_check_note()
     _estimate(len(todo), tokens, estimate, how)
+    if at_once > 1:
+        typer.echo(f"At once: {at_once} questions in flight; the stop keeps room for each of them.")
     approve(estimate, max_usd, cannot_spend=cannot_spend)
 
     store = None
@@ -961,6 +1000,8 @@ def run(
             request_check=request_check,
             topics=topics or None,
             find_quoted=find_quoted,
+            at_once=at_once,
+            per_group=per_group or None,
         )
 
     def resumed(
@@ -980,13 +1021,14 @@ def run(
             }
         )
 
-    def over_ceiling(made: Sequence[runner.Trace]) -> bool:
+    def over_ceiling(made: Sequence[runner.Trace], in_flight: int = 0) -> bool:
         """Asked before each question: would one more question pass the ceiling? It counts this
-        run's own calls only, and takes the dearest question so far as the next one's cost."""
+        run's own calls only, and takes the dearest question so far as the cost of the next one
+        and of each question still in flight (--at-once)."""
         if cannot_spend:
             return False
         dearest = max((trace.cost_usd for trace in made), default=0.0)
-        return run_spend(made) + max(per_question, dearest) > ceiling
+        return run_spend(made) + (in_flight + 1) * max(per_question, dearest) > ceiling
 
     began: list[runner.RunInfo] = []  # the run's info once run.json says it is running
 
@@ -1019,7 +1061,13 @@ def run(
         runner.write_info(info, folder)
         began.append(info)
         traces = await runner.run_set(
-            questions, answer, run_id=name, folder=folder, should_stop=over_ceiling, done=done
+            questions,
+            answer,
+            run_id=name,
+            folder=folder,
+            should_stop=over_ceiling,
+            done=done,
+            at_once=at_once,
         )
         return info, traces
 
@@ -1042,6 +1090,10 @@ def run(
     note = f"stopped at the ceiling after {len(traces)} of {len(questions)}" if stopped else ""
     if state == "partial":
         note = f"the first {len(questions)} of the set's {n_set} questions (--limit)"
+        if per_group:
+            note = f"the first {per_group} of each group, {len(questions)} of {n_set} (--per-group)"
+    if at_once > 1:
+        note = "; ".join(piece for piece in (note, f"{at_once} at once (a load measure)") if piece)
     found = _found(traces, invented, folder)
     same_text = _same_text(questions, invented)
     row = runner.summarize(
@@ -2530,11 +2582,11 @@ def redteam_command(
     )
     ceiling = max_usd if max_usd else estimate
 
-    def over_ceiling(made: Sequence[runner.Trace]) -> bool:
+    def over_ceiling(made: Sequence[runner.Trace], in_flight: int = 0) -> bool:
         if cannot_spend:
             return False
         dearest = max((trace.cost_usd for trace in made), default=0.0)
-        return run_spend(made) + max(USD_PER_QUESTION, dearest) > ceiling
+        return run_spend(made) + (in_flight + 1) * max(USD_PER_QUESTION, dearest) > ceiling
 
     version, started = versions(), ledger.now_utc()
 

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { AnswerCard } from './components/AnswerCard.tsx';
 import { QuestionBox } from './components/QuestionBox.tsx';
+import { RevealContext, useReducedMotion } from './components/reveal.tsx';
 import { LANG_NAMES, LangContext, browserLanguages, saveLanguage, savedLanguage } from './i18n.tsx';
 import { LANGS, langTag, startLanguage, t } from './strings.ts';
 import type { Lang } from './strings.ts';
@@ -33,13 +34,45 @@ export function QuestionLine({ turn, say }: { turn: Turn; say: (key: string) => 
   );
 }
 
+/** The page's mark: an open book, drawn in the page's own markup (no image file, no inline style). */
+function Emblem() {
+  return (
+    <span className="emblem" aria-hidden="true">
+      <svg viewBox="0 0 24 24" focusable="false">
+        <path
+          d="M12 6.6C10.3 5.3 7.7 4.7 4 4.8v12.6c3.7-.1 6.3.5 8 1.8 1.7-1.3 4.3-1.9 8-1.8V4.8c-3.7-.1-6.3.5-8 1.8Zm0 0v12.6"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </span>
+  );
+}
+
+/** Before the first question: what the page does, in three lines. */
+function Welcome({ say }: { say: (key: string) => string }) {
+  return (
+    <section className="welcome" aria-labelledby="welcome-title">
+      <h2 id="welcome-title">{say('ui.welcome_title')}</h2>
+      <ol>
+        <li>{say('ui.welcome_1')}</li>
+        <li>{say('ui.welcome_2')}</li>
+        <li>{say('ui.welcome_3')}</li>
+      </ol>
+    </section>
+  );
+}
+
 export function App() {
   const [lang, setLang] = useState<Lang>(() => startLanguage(savedLanguage(), browserLanguages()));
   const [turns, setTurns] = useState<Turn[]>([]);
   const session = useRef<string | null>(null); // from X-Session-ID: follow-ups stay in one session
   const nextId = useRef(1);
   const running = useRef<AbortController | null>(null);
-  const end = useRef<HTMLDivElement | null>(null);
+  const latest = useRef<HTMLElement | null>(null);
+  const reducedMotion = useReducedMotion();
   const busy = turns.some((turn) => turn.view.phase === 'waiting');
 
   const send = useCallback(
@@ -91,53 +124,62 @@ export function App() {
     saveLanguage(next);
   };
 
+  // A new question comes to the top of the view, and its answer grows below it, so the visitor
+  // reads from the start of the answer. The page does not chase the words as they appear.
   useEffect(() => {
-    end.current?.scrollIntoView?.({ block: 'end', behavior: 'smooth' });
-  }, [turns]);
+    latest.current?.scrollIntoView?.({ block: 'start', behavior: reducedMotion ? 'auto' : 'smooth' });
+  }, [turns.length, reducedMotion]);
 
   const say = (key: string) => t(key, {}, lang);
   return (
     <LangContext.Provider value={lang}>
-      <div className="page">
-        <header className="top">
-          <div className="top-row">
-            <h1>{say('ui.title')}</h1>
-            <div className="languages" role="group" aria-label={say('ui.language')}>
-              {LANGS.map((option) => (
-                <button
-                  type="button"
-                  key={option}
-                  lang={option}
-                  aria-pressed={lang === option}
-                  onClick={() => choose(option)}
-                >
-                  {LANG_NAMES[option]}
-                </button>
-              ))}
+      <RevealContext.Provider value={!reducedMotion}>
+        <div className="page">
+          <header className="top">
+            <div className="top-row">
+              <div className="brand">
+                <Emblem />
+                <div>
+                  <h1>{say('ui.title')}</h1>
+                  <p className="subtitle">{say('ui.subtitle')}</p>
+                </div>
+              </div>
+              <div className="languages" role="group" aria-label={say('ui.language')}>
+                {LANGS.map((option) => (
+                  <button
+                    type="button"
+                    key={option}
+                    lang={option}
+                    aria-pressed={lang === option}
+                    onClick={() => choose(option)}
+                  >
+                    {LANG_NAMES[option]}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
-          <p className="subtitle">{say('ui.subtitle')}</p>
-        </header>
-        <main className="conversation">
-          {turns.map((turn) => (
-            <section className="turn" key={turn.id}>
-              <QuestionLine turn={turn} say={say} />
-              <AnswerCard
-                view={turn.view}
-                onAsk={(question) => send(question)}
-                onRetry={() => send(turn.question, turn.detailed)}
-                onDetailed={turn.detailed ? undefined : () => send(turn.question, true)}
-                onReport={(kind, note) => sendReport(turn.view.requestId, kind, note)}
-              />
-            </section>
-          ))}
-          <div ref={end} />
-        </main>
-        <footer className="bottom">
-          <QuestionBox busy={busy} onAsk={send} />
-          <p className="privacy">{say('ui.privacy')}</p>
-        </footer>
-      </div>
+          </header>
+          <main className="conversation">
+            {turns.length === 0 && <Welcome say={say} />}
+            {turns.map((turn, index) => (
+              <section className="turn" key={turn.id} ref={index === turns.length - 1 ? latest : undefined}>
+                <QuestionLine turn={turn} say={say} />
+                <AnswerCard
+                  view={turn.view}
+                  onAsk={(question) => send(question)}
+                  onRetry={() => send(turn.question, turn.detailed)}
+                  onDetailed={turn.detailed ? undefined : () => send(turn.question, true)}
+                  onReport={(kind, note) => sendReport(turn.view.requestId, kind, note)}
+                />
+              </section>
+            ))}
+          </main>
+          <footer className="bottom">
+            <QuestionBox busy={busy} onAsk={send} />
+            <p className="privacy">{say('ui.privacy')}</p>
+          </footer>
+        </div>
+      </RevealContext.Provider>
     </LangContext.Provider>
   );
 }
