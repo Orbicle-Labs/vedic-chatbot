@@ -111,6 +111,18 @@ The numbers page reads its cost per day from the database, not from the call log
 | `passages_only` | The library's passages for the question, or a list by code. No written answer, never an approved answer, no Claude call | The writing model is down or too slow |
 | `off` | A fixed message, HTTP 503 | The service must stop answering at once |
 
+**The summary on top (D-78).** Since 6 December a written answer of 3 or more statements, in `normal` mode and under the cap, gets a short summary above its statements. Approved answers, lists, fixed replies and cut answers get none.
+- The summary rests only on the statements shown. Each of its sentences passes the support check against the statements it names.
+- From 4 written sentences up, one that fails is left out and the rest is shown. Otherwise a failure means no summary.
+- It has its own time limit: 9 s, or 14 s for a detailed answer. It never fails an answer: when it is late or fails, the answer goes out without it.
+- `uv run vedic ops summaries` checks the last 24 hours from the audit rows. `--hours N` gives another span, and `--request <id>` (repeatable) checks the named questions. It is free and reads only.
+  - One line per question: the outcome (`shown`, `late`, `failed`, `empty` or `incomplete`), its time, the sentences written and shown, the checks that dropped one, and the answer's time and cost.
+  - `agrees` says whether the stored summary equals the one sent to the page. It reads `gone` once retention has removed the text.
+  - `positions` says whether every sentence names a statement that was shown.
+  - It prints counts and IDs only, never text, so its output may be passed on.
+  - It ends with exit code 1 when a row disagrees or names a statement not shown. Tell sessions C and D.
+- Many `late` lines are a matter of speed, not of truth: the answers went out whole. To turn the summary off, see section 12.
+
 ## 4. Every night
 
 **Not for the prototype (D-71, 4 December).** The lead put the night and the backups off to the full deployment (#179). So the scheduled task is not registered, and its spend is not approved. The code stays, and this section says what it does when it is turned on. Until then:
@@ -408,6 +420,19 @@ Write each paid command alone on its line, with its ceiling once. In a phase, th
   - `--control` marks the changed answers again exactly as the run showed them, in `<id>/control/`.
   - The estimate is $0.05 a check plus the judge's worst case over all deep answers: $8.10 and $8.34 a part on the two full runs of 4 and 5 Dec. A real check costs $0.0255 at the median (301 calls, 3 to 5 Dec).
 
+**Measuring the summary on top (D-78, measure f):** every run asks with the summary off, unless it names `--summary`.
+- `vedic eval run --summary` and `vedic eval redteam --summary` ask with it on, as the service has it.
+  - They are refused while the service has the summary off, with `--invented`, and with `--history`: a summary run never goes into `history.csv`.
+  - A resumed run must keep the same setting.
+  - Each question counts at most $0.03 more: 1,500 tokens out, its input, and up to 6 support checks. Session C's trial of prompt v4 cost $0.072 for 9 answers, about $0.008 each (6 Dec).
+  - The traces keep each summary's outcome, counts and time. `summary.json` gets `summary_on_top`, and the red team's leak check reads the summary as model text.
+- `vedic eval judge-summary --run <id>` has the judge mark each summary a `--summary` run showed, against only the statements each sentence names. It uses `prompts/judge_summary/v1.md` and the role `judge`.
+  - Each sentence is marked faithful, owners kept and views apart. The whole gets coverage (all, most, misses the main point) and right language.
+  - A verdict whose sentence numbers are not 1 to N counts as unjudged.
+  - The estimate is counted from the run's own summaries, and a stopped judge resumes its job.
+  - The marks go to `summary_marks.jsonl`, and the shares to `summary.json` as `summary_judge`.
+- The order after a change to the summary: a sample run (`--per-group 10`), its judge, then the red team with `--summary`.
+
 **Measuring a change to the understand step before paying for answers (#213):**
 - `vedic eval routes` sends each question through session C's understand step only, with nothing after it. That is about a cent for 80 questions, against about $5 for an answer run.
   - `--set redteam` reads X's attack pack.
@@ -448,6 +473,7 @@ Write each paid command alone on its line, with its ceiling once. In a phase, th
 | `/readyz` answers 503 | A question cannot be served: its body's `problems` say why (section 2) | Act on the problem named: start the database, restart the API with its scope, or set the mode back from `off` |
 | A key stops working | Every paid call fails | A person checks the key and its account; never paste a key into a message or an issue |
 | The gate fails in CI after a prompt change | The pull request is red | Session D records the gate again (section 9) |
+| Summaries come late, fail or show none | The answer goes out whole, without a summary; nothing is shown that did not pass | `uv run vedic ops summaries` (section 3) counts the outcomes. Exit code 1 (a summary that differs from the one sent, or names a statement not shown) goes to sessions C and D. To turn the summary off, see section 12 |
 
 `docs/ARCHITECTURE.md` section 13 has the full list.
 
