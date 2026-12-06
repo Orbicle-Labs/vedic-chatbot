@@ -33,7 +33,7 @@ import yaml
 from pydantic import Field
 
 from vedic.contracts.models import Frozen
-from vedic.core.config import REPO_ROOT, get_settings
+from vedic.core.config import REPO_ROOT
 from vedic.core.ids import content_hash
 
 # At most this a deep answer, as session D counts a question on the deep path
@@ -56,10 +56,10 @@ BASIS_PROMPTS: tuple[str, ...] = (
 
 Outcome = Literal[
     "stored", "skipped", "stopped", "failed", "approved", "not_deep", "cut", "declined",
-    "language",
+    "language", "unservable",
 ]  # fmt: skip
 NOT_STORED: tuple[Outcome, ...] = (
-    "failed", "approved", "not_deep", "cut", "declined", "language", "stopped",
+    "failed", "approved", "not_deep", "cut", "declined", "language", "unservable", "stopped",
 )  # fmt: skip
 
 
@@ -82,6 +82,7 @@ class Answered:
     failed: bool = False  # no record, or the stream ended with an error
     cut: bool = False  # a deadline stage, or a call that ended early (`calls_ended`)
     reply_language: str | None = None  # the reply's tag: language, and its script if unusual
+    standalone: str | None = None  # understand's standalone form of the question (D-62)
     usd: float = 0.0  # what its calls cost, from the call log
     facts: Mapping[str, Any] = field(default_factory=dict)
 
@@ -96,31 +97,42 @@ class Drafted(Frozen):
     facts: dict[str, Any] = Field(default_factory=dict)
 
 
+class NotServable(Exception):
+    """The store refused a draft the committee could not approve (D's `unservable`)."""
+
+    def __init__(self, why: str) -> None:
+        super().__init__(why)
+        self.why = why  # a code such as sentence_uncited: no text
+
+
 class DraftStore(Protocol):
-    """Where the run keeps what it asked and the drafts it stored. Session D's (#402, option
-    a: by the request ID) or a fake of it."""
+    """Where the run finds what it asked before and stores its drafts: session D's store by
+    request ID (`AuditedDrafts`), or a fake of it."""
 
     def has(self, key: str) -> bool:
         """Whether the question with this key was asked before, whatever came of it."""
         ...
 
-    def add(self, question: ThemeQuestion, body: Mapping[str, Any], key: str) -> str:
-        """Store a draft and return its ID."""
-        ...
-
-    def mark(self, result: Drafted) -> None:
-        """Note an asked question that was not stored."""
+    def add(self, question: ThemeQuestion, answered: Answered, key: str) -> str:
+        """Store a draft and return its ID, or raise `NotServable`."""
         ...
 
 
 Answer = Callable[[ThemeQuestion, str], Awaitable[Answered]]
+Lookup = Callable[[str], str | None]
 
 
 class AddDraft(Protocol):
     """Session D's `vedic.ops.approved.add_draft`, or a fake of it."""
 
     def __call__(
-        self, question: str, language: str, answer: Mapping[str, Any], *, typed: str | None = ...
+        self,
+        question: str,
+        language: str,
+        answer: Mapping[str, Any],
+        *,
+        typed: str | None = ...,
+        source_request_id: str | None = ...,
     ) -> str: ...
 
 
@@ -218,11 +230,12 @@ async def run_drafts(
     max_usd: float | None = None,
     report: Callable[[Drafted], None] | None = None,
 ) -> list[Drafted]:
-    """Ask each question in turn and store each finished theme answer.
+    """Ask each question in turn and store each finished deep answer.
 
     With `max_usd`, the run stops before the question whose ceiling could take the spend
     above it; the rest are `stopped` and stay unasked. `report` gets each result as it comes.
-    A store that fails stops the run (batch jobs fail loudly); what was stored stays."""
+    A draft the store refuses as one the committee could not approve is `unservable`. Any other
+    failure of the store stops the run (batch jobs fail loudly); what was stored stays."""
     done: list[Drafted] = []
     spent = 0.0
     for question, key in todo:
@@ -231,28 +244,23 @@ async def run_drafts(
         else:
             answered = await answer(question, key)
             spent += answered.usd
-            why = outcome_of(answered, question)
-            facts = dict(answered.facts)
-            if why is None:
-                result = Drafted(
-                    id=question.id,
-                    key=key,
-                    outcome="stored",
-                    decision=answered.decision,
-                    route=answered.route,
-                    draft_id=store.add(question, answered.body, key),
-                    facts=facts,
-                )
-            else:
-                result = Drafted(
-                    id=question.id,
-                    key=key,
-                    outcome=why,
-                    decision=answered.decision,
-                    route=answered.route,
-                    facts=facts,
-                )
-                store.mark(result)
+            outcome = outcome_of(answered, question)
+            draft_id: str | None = None
+            if outcome is None:
+                try:
+                    draft_id = store.add(question, answered, key)
+                    outcome = "stored"
+                except NotServable:
+                    outcome = "unservable"
+            result = Drafted(
+                id=question.id,
+                key=key,
+                outcome=outcome,
+                decision=answered.decision,
+                route=answered.route,
+                draft_id=draft_id,
+                facts=dict(answered.facts),
+            )
         done.append(result)
         if report is not None:
             report(result)
@@ -286,41 +294,38 @@ def summary(results: Sequence[Drafted]) -> list[str]:
     return lines
 
 
-def kept_path() -> Path:
-    return get_settings().work_dir / "knowledge" / "themes" / "asked.jsonl"
+class AuditedDrafts:
+    """Session D's store by request ID (#402, option a; D's 1ac1c29, landing 81).
 
+    A key was asked before when its request ID `gen-themes-<key>` has an audit row in
+    `ops.ask_log` (`asked_before`: a decline or a cut was paid for too) or a row in
+    `qa.approved_answers` (`draft_for`, in any status: a draft the committee turned down stays
+    down). A draft carries the request ID as its `source_request_id`, the standalone question
+    as `question` and the typed one as `typed` (D-62, C on #402), and the reply's language
+    from the shown answer (D on #402)."""
 
-class KeptDrafts:
-    """Until session D's store by request ID is on `main` (#402, option a): every asked key in
-    a file on the machine that runs, with its outcome and its draft's ID, beside D's
-    `add_draft`. A line is written as soon as the question is answered, so a cut run keeps
-    what it paid for, and a question is never asked twice under one request ID."""
-
-    def __init__(self, path: Path, add_draft: AddDraft) -> None:
-        self.path = path
+    def __init__(self, *, asked_before: Lookup, draft_for: Lookup, add_draft: AddDraft) -> None:
+        self.asked_before = asked_before
+        self.draft_for = draft_for
         self.add_draft = add_draft
-        self.keys: set[str] = set()
-        if path.is_file():
-            for line in path.read_text(encoding="utf-8").splitlines():
-                if line.strip():
-                    self.keys.add(json.loads(line)["key"])
 
     def has(self, key: str) -> bool:
-        return key in self.keys
+        asked = request_id(key)
+        return self.asked_before(asked) is not None or self.draft_for(asked) is not None
 
-    def add(self, question: ThemeQuestion, body: Mapping[str, Any], key: str) -> str:
-        language = str(body.get("language") or question.language)  # the reply's (D on #402)
-        draft_id = self.add_draft(question.question, language, body, typed=question.question)
-        self._keep(key, question.id, "stored", draft_id)
-        return draft_id
+    def add(self, question: ThemeQuestion, answered: Answered, key: str) -> str:
+        from vedic.ops.approved import ReviewError  # session D's refusal
 
-    def mark(self, result: Drafted) -> None:
-        if result.outcome != "stopped":  # a stopped question was never asked
-            self._keep(result.key, result.id, result.outcome, None)
-
-    def _keep(self, key: str, question_id: str, outcome: str, draft_id: str | None) -> None:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        line = {"key": key, "id": question_id, "outcome": outcome, "draft_id": draft_id}
-        with self.path.open("a", encoding="utf-8") as kept:
-            kept.write(json.dumps(line) + "\n")
-        self.keys.add(key)
+        language = str(answered.body.get("language") or question.language)
+        try:
+            return self.add_draft(
+                answered.standalone or question.question,
+                language,
+                answered.body,
+                typed=question.question,
+                source_request_id=request_id(key),
+            )
+        except ReviewError as error:
+            if error.key != "unservable":
+                raise
+            raise NotServable(error.why) from error

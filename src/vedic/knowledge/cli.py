@@ -654,6 +654,7 @@ async def _answer_theme(
         failed=last is None or last.kind == "error" or record.error is not None,
         cut=record.deadline_stage is not None or bool(record.calls_ended),
         reply_language=f"{language}-{script}" if language and script else language,
+        standalone=record.standalone_question,
         usd=usd,
         facts={
             "deep_parts": record.deep_parts,
@@ -667,6 +668,32 @@ async def _answer_theme(
     )
 
 
+def theme_store() -> themes_run.DraftStore:
+    """Session D's store by request ID (#402): the audit log and the drafts table."""
+    from vedic.ops.approved import add_draft, asked_before, draft_for  # the database: only here
+
+    return themes_run.AuditedDrafts(
+        asked_before=asked_before, draft_for=draft_for, add_draft=add_draft
+    )
+
+
+def check_theme_arms(arms: tuple[str, ...]) -> None:
+    """Show the search arms the services wired, and refuse before any paid call when the
+    passages' dense arm is missing: drafts written on keywords alone would show nowhere (C on
+    #402). Another arm left out, such as the sets' questions on the full library (#38), is
+    named and allowed, as on the server."""
+    from vedic.evals.runner import arms_missing, enabled_arms
+    from vedic.search.retriever import DENSE
+
+    typer.echo(f"Search arms wired: {', '.join(arms) or 'none'}")
+    missing = arms_missing(enabled_arms(), arms)
+    if missing:
+        typer.echo(f"Enabled in config/pipeline.yaml and not wired: {', '.join(missing)}")
+    if DENSE not in arms:
+        typer.echo(f"Refused: the passages' dense arm ({DENSE}) is not wired. Nothing was asked.")
+        raise typer.Exit(2)
+
+
 async def _draft_themes(
     todo: list[tuple[themes_run.ThemeQuestion, str]],
     scope: Scope,
@@ -676,6 +703,7 @@ async def _draft_themes(
     from vedic.answer.services import build_services  # the database and Qdrant: only here
 
     services = await build_services(scope)  # the frozen default, no changes (C on #402)
+    check_theme_arms(tuple(services.arms))
 
     async def answer(question: themes_run.ThemeQuestion, key: str) -> themes_run.Answered:
         return await _answer_theme(question, key, services)
@@ -707,14 +735,12 @@ def themes(
     A3.1, #402). A question asked before on the same basis is skipped (rule 10). Only a
     finished theme answer, answered or partial, in the question's language, is stored; each
     question prints its outcome and its numbers as it is answered."""
-    from vedic.ops.approved import add_draft  # session D's drafts table: only here
-
     try:
         asked = themes_run.read_questions(questions)
     except (OSError, ValueError) as error:
         typer.echo(f"Refused: {error}")
         raise typer.Exit(2) from error
-    store = themes_run.KeptDrafts(themes_run.kept_path(), add_draft)
+    store = theme_store()
     todo, skipped = themes_run.pending(asked, themes_run.answer_basis(scope), store)
     typer.echo(f"Theme questions: {len(asked)}, {len(skipped)} asked before, {len(todo)} to ask.")
     if first:

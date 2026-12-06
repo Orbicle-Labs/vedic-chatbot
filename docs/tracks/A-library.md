@@ -555,6 +555,12 @@ named B.
 - **The server is up** (#406 from L, 18:50 IST; #46 closed). A3.1 moves from #46 to #402. Under D-60 the paid run happens on the Answer laptop, and the drafts are copied to the server for free with D's export and import.
   - It still waits for D's store by request ID, the lead's choice of the 50 themes and their languages, and the lead's word on the run.
   - A sends no question to the server. A closed #406 as read.
+- **A3.1 on D's store (landing 81, D's 1ac1c29, synced as 58afa12).** The local file of keys is gone.
+  - **Whether a question was asked before:** its request ID `gen-themes-<key>` has an audit row (`asked_before`: a decline or a cut was paid for too) or a draft in any status (`draft_for`).
+  - **How a draft is stored:** `add_draft` gets the standalone question as `question` and the typed one as `typed` (D-62, C's point 2 on #402). It also gets the reply's language from the shown answer and the request ID as `source_request_id`.
+  - **What D refuses:** `ReviewError("unservable")` is counted by ID as `unservable`. Any other refusal stops the run.
+  - **The search arms (C's point 1):** the command prints the arms the services wired, and the enabled arms not wired. It refuses before any paid call when `dense_passage` is missing. The sets' arm may be missing, as on the full library and the server (#38).
+  - 21 tests; `poe check` 3,070 passed, and the repo guard passed.
 
 ### Decided without the lead
 

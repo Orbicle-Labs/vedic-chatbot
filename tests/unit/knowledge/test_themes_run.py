@@ -10,18 +10,17 @@ import json
 import unicodedata
 from collections.abc import Mapping
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any
 
 import pytest
+import typer
 from typer.testing import CliRunner
 
 from vedic.knowledge import cli, themes_run
 from vedic.knowledge.themes_run import (
     USD_PER_DEEP_ANSWER,
     Answered,
-    Drafted,
-    KeptDrafts,
+    AuditedDrafts,
     ThemeQuestion,
     answer_basis,
     draft_key,
@@ -32,6 +31,7 @@ from vedic.knowledge.themes_run import (
     run_drafts,
     summary,
 )
+from vedic.ops.approved import ReviewError
 
 ROWS = [
     {"id": "t01", "question": "What do the hymns say about the river crossing?", "language": "en"},
@@ -62,22 +62,65 @@ class FakeStore:
     def __init__(self, kept: set[str] | None = None, fail: bool = False) -> None:
         self.kept = set(kept or ())
         self.added: list[tuple[str, str]] = []
-        self.marked: list[str] = []
         self.fail = fail
 
     def has(self, key: str) -> bool:
         return key in self.kept
 
-    def add(self, question: ThemeQuestion, body: Mapping[str, Any], key: str) -> str:
+    def add(self, question: ThemeQuestion, answered: Answered, key: str) -> str:
         if self.fail:
             raise RuntimeError("the database is away")
         self.kept.add(key)
         self.added.append((question.id, key))
         return f"draft-{question.id}"
 
-    def mark(self, result: Drafted) -> None:
-        self.kept.add(result.key)
-        self.marked.append(result.id)
+
+class FakeTables:
+    """D's three functions over invented rows: the audit log by request ID, and the drafts."""
+
+    def __init__(self, refuse: str | None = None) -> None:
+        self.ask_log: dict[str, str] = {}
+        self.drafts: dict[str, dict[str, Any]] = {}
+        self.refuse = refuse
+
+    def asked_before(self, request: str) -> str | None:
+        return self.ask_log.get(request)
+
+    def draft_for(self, request: str) -> str | None:
+        found = self.drafts.get(request)
+        return None if found is None else str(found["id"])
+
+    def add_draft(
+        self,
+        question: str,
+        language: str,
+        answer: Mapping[str, Any],
+        *,
+        typed: str | None = None,
+        source_request_id: str | None = None,
+    ) -> str:
+        if self.refuse is not None:
+            raise ReviewError(self.refuse, "sentence_uncited")  # type: ignore[arg-type]
+        assert source_request_id is not None
+        row = {"id": f"d{len(self.drafts) + 1}", "question": question, "typed": typed}
+        self.drafts[source_request_id] = {**row, "language": language}
+        return str(row["id"])
+
+    def store(self) -> AuditedDrafts:
+        return AuditedDrafts(
+            asked_before=self.asked_before, draft_for=self.draft_for, add_draft=self.add_draft
+        )
+
+    def answer(self, answers: dict[str, Answered]) -> themes_run.Answer:
+        """As `_answer_theme`: every question asked writes its audit row under its request ID."""
+        inner = by_id(answers)
+
+        async def answer(question: ThemeQuestion, key: str) -> Answered:
+            given = await inner(question, key)
+            self.ask_log[request_id(key)] = given.decision or "unknown"
+            return given
+
+        return answer
 
 
 def by_id(answers: dict[str, Answered], keys: list[str] | None = None) -> themes_run.Answer:
@@ -172,34 +215,56 @@ def test_a_question_asked_on_the_same_basis_is_skipped() -> None:
     assert [(s.id, s.outcome) for s in skipped] == [("t02", "skipped")]
 
 
-def test_a_second_run_asks_nothing_again_stored_or_not(tmp_path: Path) -> None:
-    calls: list[tuple[str, str]] = []
-
-    def add_draft(
-        question: str, language: str, answer: Mapping[str, Any], *, typed: str | None = None
-    ) -> str:
-        calls.append((question, language))
-        return f"d{len(calls)}"
-
-    path = tmp_path / "themes" / "asked.jsonl"
-    store = KeptDrafts(path, add_draft)
+def test_a_second_run_asks_nothing_again_stored_or_not() -> None:
+    """D's store by request ID (#402): a declined question has its audit row, a stored one its
+    draft, so neither is asked or paid for again."""
+    tables = FakeTables()
+    store = tables.store()
     todo, _ = pending(QUESTIONS, "b", store)
-    answers = {"t01": answered(), "t02": answered("declined"), "t03": answered("partial")}
-    keys: list[str] = []
-    asyncio.run(run_drafts(todo, answer=by_id(answers, keys), store=store))
-    assert keys == [key for _, key in todo]  # the request ID is made from the key
-    # The draft takes the reply's language from the shown answer when it has one (D on #402).
-    assert [language for _, language in calls] == ["en", "hi-Latn"]
-    kept = [json.loads(line) for line in path.read_text("utf-8").splitlines()]
-    assert [(k["id"], k["outcome"], k["draft_id"]) for k in kept] == [
+    answers = {
+        "t01": answered(standalone="The river crossing in the hymns?"),
+        "t02": answered("declined"),
+        "t03": dataclasses.replace(answered("partial"), body={"language": "hi", "sentences": []}),
+    }
+    results = asyncio.run(run_drafts(todo, answer=tables.answer(answers), store=store))
+    assert [(r.id, r.outcome, r.draft_id) for r in results] == [
         ("t01", "stored", "d1"),
         ("t02", "declined", None),
         ("t03", "stored", "d2"),
     ]
+    first, third = (tables.drafts[request_id(key)] for _, key in (todo[0], todo[2]))
+    # The draft keeps the standalone form as its question and the typed one as typed (D-62).
+    assert first["question"] == "The river crossing in the hymns?"
+    assert first["typed"] == QUESTIONS[0].question
+    assert third["question"] == QUESTIONS[2].question  # no standalone form: the typed one
+    # The draft takes the reply's language from the shown answer when it has one (D on #402).
+    assert (first["language"], third["language"]) == ("en", "hi")
 
-    again, skipped = pending(QUESTIONS, "b", KeptDrafts(path, add_draft))
+    again, skipped = pending(QUESTIONS, "b", tables.store())
     assert again == []
     assert len(skipped) == 3
+
+
+def test_a_draft_the_committee_could_not_approve_is_named_not_stored() -> None:
+    tables = FakeTables(refuse="unservable")
+    todo = [(QUESTIONS[0], "k0")]
+    results = asyncio.run(
+        run_drafts(todo, answer=tables.answer({"t01": answered()}), store=tables.store())
+    )
+    assert [(r.id, r.outcome, r.draft_id) for r in results] == [("t01", "unservable", None)]
+    assert summary(results)[1] == "Not stored, unservable: t01 (theme)"
+
+
+def test_any_other_refusal_of_the_store_stops_the_run() -> None:
+    tables = FakeTables(refuse="wrong_status")
+    with pytest.raises(ReviewError):
+        asyncio.run(
+            run_drafts(
+                [(QUESTIONS[0], "k0")],
+                answer=tables.answer({"t01": answered()}),
+                store=tables.store(),
+            )
+        )
 
 
 # ------------------------------------------------------------------ which answers become drafts
@@ -235,7 +300,6 @@ def test_only_a_finished_deep_answer_in_the_questions_language_becomes_a_draft()
         ("t8", "language"),
     ]
     assert [question_id for question_id, _ in store.added] == ["t0", "t1", "t3"]
-    assert store.marked == ["t2", "t4", "t5", "t6", "t7", "t8"]
     assert results[1].draft_id == "draft-t1"
     assert summary(results) == [
         "Theme drafts: approved 1, cut 1, declined 1, failed 1, language 1, not_deep 1, "
@@ -276,7 +340,6 @@ def test_the_run_stops_before_a_question_that_could_pass_max_usd() -> None:
     results = asyncio.run(run_drafts(todo, answer=by_id(answers), store=store, max_usd=0.55))
     assert [r.outcome for r in results] == ["stored", "stored", "stopped"]
     assert 0.40 + USD_PER_DEEP_ANSWER > 0.55
-    assert store.marked == []  # a stopped question was never asked
 
 
 def test_a_store_that_fails_stops_the_run_loudly() -> None:
@@ -296,7 +359,7 @@ def test_a_store_that_fails_stops_the_run_loudly() -> None:
 
 @pytest.fixture
 def command(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
-    monkeypatch.setattr(themes_run, "get_settings", lambda: SimpleNamespace(work_dir=tmp_path))
+    monkeypatch.setattr(cli, "theme_store", FakeStore)
     monkeypatch.setattr(themes_run, "answer_basis", lambda scope, root=None: f"basis-{scope}")
 
     async def no_answers(*args: Any, **kwargs: Any) -> Any:
@@ -342,3 +405,17 @@ def test_a_missing_question_file_is_refused(command: Path) -> None:
     result = run_command("--questions", str(command.with_name("none.jsonl")), "--max-usd", "0")
     assert result.exit_code == 2
     assert result.output.startswith("Refused:")
+
+
+def test_the_run_needs_the_passages_dense_arm(capsys: pytest.CaptureFixture[str]) -> None:
+    """C on #402: drafts written on keywords alone would show nowhere, so the run refuses
+    before any paid call. The sets' arm may be missing, as on the full library (#38)."""
+    cli.check_theme_arms(("dense_passage", "kw_passage", "kw_mantra", "exact_mantra"))
+    shown = capsys.readouterr().out
+    assert "Search arms wired: dense_passage, kw_passage, kw_mantra, exact_mantra" in shown
+    assert "not wired: dense_question" in shown
+    with pytest.raises(typer.Exit):
+        cli.check_theme_arms(("kw_passage", "kw_mantra", "exact_mantra"))
+    assert (
+        "Refused: the passages' dense arm (dense_passage) is not wired." in capsys.readouterr().out
+    )
