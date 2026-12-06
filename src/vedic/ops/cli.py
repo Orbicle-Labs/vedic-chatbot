@@ -363,6 +363,43 @@ def audit(
     typer.echo("The audit trail is whole.")
 
 
+@app.command("summaries")
+def summaries_command(
+    hours: float = typer.Option(24.0, min=0.1, help="The questions of the last N hours."),
+    request: list[str] = typer.Option(  # noqa: B008 - typer reads a list option so
+        [], "--request", help="Only these request IDs. Repeat."
+    ),
+) -> None:
+    """D-78: what the summary on top did on this service, from ops.ask_log: per question its
+    outcome, time, sentences and drops, and whether the row's summary agrees with the one the
+    page was sent. Counts and IDs only, so the output may be passed on. Costs nothing."""
+    from vedic.ops import summaries
+
+    since = ledger.now_utc() - timedelta(hours=hours)
+    rows = summaries.read(since, request)
+    where = f"requests {', '.join(request)}" if request else f"since {since:%Y-%m-%d %H:%M} UTC"
+    typer.echo(f"Summaries due in ops.ask_log, {where}: {len(rows)}")
+    for row in rows:
+        dropped = ",".join(f"{k}={v}" for k, v in sorted(row.dropped.items())) or "-"
+        positions = "ok" if row.positions else "BAD"
+        typer.echo(
+            f"  {row.request_id}  {row.outcome:<10} {row.ms} ms  written {row.written} "
+            f"shown {row.shown}  dropped {dropped}  answer {row.total_ms} ms "
+            f"${row.cost_usd:.4f}  agrees {row.agrees}  positions {positions}"
+        )
+    total = summaries.totals(rows)
+    typer.echo(
+        f"Outcomes {total['outcomes']}; dropped {total['dropped']}; "
+        f"time median {total['ms_median']} ms, most {total['ms_max']} ms"
+    )
+    if total["disagree"] or total["bad_positions"]:
+        typer.echo(
+            f"Problem: {total['disagree']} rows whose summary differs from the one sent, "
+            f"{total['bad_positions']} with a position past the statements shown"
+        )
+        raise typer.Exit(1)
+
+
 drafts_app = typer.Typer(
     no_args_is_help=True,
     help="Theme drafts: a free copy from the Answer laptop to the server (#402, D-60).",
