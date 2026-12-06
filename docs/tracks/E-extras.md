@@ -633,6 +633,8 @@ C and D, beside the lead's tab named Brain.
 - 6 Dec 19:47 IST, **the page for the showing is built.** Landing 83 merged at 19:45 (648f9ae, pull request 414). X's cross-check of L's 59dd6bf and D's b59d96e: OK (7458802380).
   - The 19:17 build was never copied. `web/dist` was built again from the landed state: `web/` on `answer` is the same as on `main` 648f9ae. `npm test` 138, `npm run test:view` 70 and the type check pass.
   - The lead copies this build, and Brain checks every served file against it by hash. The page's script is `main-Dr6Cp50Q.js`. X builds nothing more until Brain says the page is copied.
+- 6 Dec 19:56 IST, **the live page read without a question** (Brain: copied at 19:54, 9 of 9 files the same). Headless Edge at 1280 and 390 px and the admin login: every file 200, the light ground, the Devanagari font loaded, no sideways scroll, no refusal by the security policy. The one console line was a 404 for `/favicon.ico`, which the browser asks for when a page names no icon.
+  - X8.1: a tab icon, `public/favicon.svg` (the page's book on the accent), named by both pages. A test holds its colours to the accent tokens. Drawn at 16, 24 and 32 px. It reaches the server with the next copy of the page; the scripts and stylesheets keep their names.
 
 #### Decided without the lead
 

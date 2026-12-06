@@ -105,3 +105,13 @@ test('both pages take the theme', () => {
     assert.equal(ground, COLOURS.get('--bg'), 'the browser bar takes the page ground');
   }
 });
+
+test('both pages name the tab icon, drawn in the accent tokens', () => {
+  for (const html of [read('../index.html'), read('../admin.html')]) {
+    assert.match(html, /<link rel="icon" href="\/favicon\.svg" type="image\/svg\+xml" \/>/);
+  }
+  const icon = read('../public/favicon.svg');
+  const colours = [...icon.matchAll(/#[0-9a-fA-F]{3,8}\b/g)].map((match) => match[0].toLowerCase());
+  assert.deepEqual(new Set(colours), new Set([COLOURS.get('--accent'), COLOURS.get('--on-accent')]));
+  assert.doesNotMatch(icon, /<script|\son\w+=|href=/i, 'the icon holds a drawing only');
+});
