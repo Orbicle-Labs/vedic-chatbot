@@ -300,6 +300,20 @@ scp -r vedic@<server address>:/srv/vedic/vedic-local/backups vedic-server-backup
 cd /srv/vedic/vedic-chatbot && git pull --ff-only && uv sync && uv run poe migrate && sudo systemctl restart vedic-api
 ```
 
+- **An update of the page**, after a landing that changed `web`. Build it on a laptop as in step 11.3, then copy it beside the old page and swap the two. Copy it under a new name: `scp -r` onto a folder that is already there puts the new page inside it as `web-dist/dist`, and the old page is still served. First, on the laptop:
+
+```bash
+scp -r web/dist vedic@<server address>:/srv/vedic/web-dist-new
+```
+
+Then on the server. Caddy reads the files from the folder, so it needs no restart:
+
+```bash
+rm -rf /srv/vedic/web-dist && mv /srv/vedic/web-dist-new /srv/vedic/web-dist
+```
+
+  If a copy stopped halfway, run `rm -rf /srv/vedic/web-dist-new` on the server before you copy again.
+
 - **A token change** (#161): edit the keys file as in step 8, then `sudo systemctl restart vedic-api`. The API reads the tokens when it starts.
 - **The API's log:** `journalctl -u vedic-api -n 100`. It holds error kinds and request IDs, never a key or a visitor's address.
 
