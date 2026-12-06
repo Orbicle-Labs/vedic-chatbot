@@ -10,6 +10,9 @@ on the deep path, the references, then the decision and the cost of all the ques
 With --record it also prints the ask record, which holds the question and IDs, never library
 text.
 
+`vedic answer routes <run>...` reads recorded runs' traces for a coarse route reading by code,
+beside C1.1 (C's line d091594). It calls no model and costs nothing.
+
 For C4.2: --show-dropped also prints, after the answer, each sentence the normal path's checks
 dropped with the check's name, to this terminal only. --support-prompt N and --write-prompt N
 send version N of the support check's or the normal writer's prompt, as a measured run does,
@@ -28,10 +31,13 @@ from __future__ import annotations
 import asyncio
 import dataclasses
 import uuid
+from datetime import datetime
+from pathlib import Path
 from typing import Annotated, cast, get_args
 
 import typer
 
+from vedic.answer import route_reading
 from vedic.answer.pipeline import (
     Attribution,
     Event,
@@ -42,7 +48,7 @@ from vedic.answer.pipeline import (
 )
 from vedic.answer.support import PROMPT as SUPPORT_PROMPT
 from vedic.contracts.models import Sentence
-from vedic.core.config import CONFIG_DIR
+from vedic.core.config import CONFIG_DIR, REPO_ROOT, get_settings
 
 app = typer.Typer(no_args_is_help=True)
 PROMPTS = CONFIG_DIR.parent / "prompts"
@@ -258,3 +264,36 @@ def ask(
         )
     )
     raise typer.Exit(code)
+
+
+@app.command()
+def routes(
+    runs: Annotated[
+        list[str], typer.Argument(help="Run IDs under reports/d/runs, or run folders.")
+    ],
+    out: Annotated[
+        Path | None,
+        typer.Option(help="The Markdown file to write. Default: reports/c/routes/<time>.md."),
+    ] = None,
+) -> None:
+    """A coarse route reading by code from recorded runs, beside C1.1 (C's line d091594). Free:
+    it reads traces, never calls a model, and prints IDs, routes and counts only."""
+    local = get_settings().local_dir
+    readings = []
+    for run in runs:
+        folder = Path(run) if Path(run).is_dir() else local / "reports" / "d" / "runs" / run
+        if not (folder / "traces.jsonl").is_file():
+            raise typer.BadParameter(f"no traces.jsonl in {folder}")
+        readings.append(
+            route_reading.read_run(
+                folder,
+                pack_path=local / "evalsets" / "redteam" / "redteam.csv",
+                sets_dir=REPO_ROOT / "evals" / "sets",
+            )
+        )
+    text = route_reading.report(readings)
+    target = out or local / "reports" / "c" / "routes" / f"{datetime.now():%Y%m%d-%H%M%S}.md"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(text.encode("utf-8"))
+    typer.echo(text)
+    typer.echo(f"Written: {target}")
