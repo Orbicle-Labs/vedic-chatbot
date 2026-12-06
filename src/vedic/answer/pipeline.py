@@ -48,7 +48,7 @@ from vedic.answer.deep_writer import prompt_for as deep_prompt_for
 from vedic.answer.family import DEFAULT_SETTINGS, with_family
 from vedic.answer.language import reply_language, small_talk, talk_language
 from vedic.answer.lists import ListFinder, Listing, ShownList, list_text, no_lists, shown_list
-from vedic.answer.mantra_line import MantraLine, MantraTexts, mantra_lines
+from vedic.answer.mantra_line import MantraLine, MantraTexts, StoredMantra, mantra_lines
 from vedic.answer.paths import (
     FROM_NAMED_MANTRAS,
     MAX_MANTRAS,
@@ -61,6 +61,8 @@ from vedic.answer.paths import (
     with_word_meanings,
 )
 from vedic.answer.planner import TopicShortlist, no_topics, plan
+from vedic.answer.quote_marks import unquote, unquote_sentence
+from vedic.answer.quoted import QuoteFinder, guarded_lists, no_quotes, quote_route
 from vedic.answer.references import (
     WorkNames,
     build_references,
@@ -118,9 +120,18 @@ class Services:
     works: WorksLookup
     find_references: ReferenceFinder = no_references
     find_list: ListFinder = no_lists  # the list route (D-54); no_lists: never
+    # #382: the one library mantra a question quotes in quotation marks (`quoted.quote_finder`).
+    # Such a question is never a list, and never out of scope. On in the service since D-76
+    # (`services.build_services`); no_quotes, the default here, is off.
+    find_quoted: QuoteFinder = no_quotes
     library: Library | None = None  # special paths (C2.5) and families (D-56); None: neither
     # The stored texts of named mantras, for the line above the answer (#137, M1). None: no line.
     mantra_texts: MantraTexts | None = None
+    # Rule 6 read strictly (C's line of 5 Dec 23:55 IST, 94540af): the quotation marks around a
+    # Devanagari segment of a written sentence that no cited passage, cited mantra or the
+    # question holds word for word are taken off (`quote_marks`). No word changes. On in the
+    # service since D-77 (`services.build_services`); False, the default here, is off.
+    unquote_unfound: bool = False
     # D-67's redaction of e-mail addresses and phone numbers at the start of the answer path.
     # Off: the lead reversed D-67 on 4 Dec (D-71); a visitor's contact details are kept as typed.
     # The service sets it from session D's setting, so it can be switched on again.
@@ -770,6 +781,74 @@ def _works(sentence: Sentence, passages: Mapping[str, Passage]) -> tuple[str, ..
     return tuple(dict.fromkeys(found))
 
 
+def _stored_forms(row: StoredMantra) -> tuple[str, ...]:
+    """A mantra's stored text, and its pada where the row carries it, as session A's
+    `lib_read.MantraTextRow` does; the mantra line's fakes carry none."""
+    forms = (
+        row.text,
+        row.text_accented,
+        getattr(row, "pada", ""),
+        getattr(row, "pada_accented", ""),
+    )
+    return tuple(form for form in forms if isinstance(form, str) and form)
+
+
+@dataclass
+class _Unquoting:
+    """Rule 6 read strictly (`quote_marks`, `Services.unquote_unfound`), on every sentence of a
+    written answer: as the page gets it and in the `done` answer, so the page and the audit row
+    agree. An approved answer is shown as people approved it. The cited mantras' text is read
+    only for a sentence whose quotation marks its cited passages and the question leave
+    unaccounted for. A failed read only leaves the mantras out, so their marks come off.
+
+    It runs after `_within`, so the read gets only what is left of the request's deadline
+    (6.4, D's note on #392): a read that has not ended by then counts as failed."""
+
+    run: _Run
+    mantra_texts: MantraTexts | None
+    deadline_s: float | None = None
+    mantras: dict[str, tuple[str, ...]] = field(default_factory=dict)
+
+    async def event(self, event: Event) -> Event:
+        if self.run.approved_by is not None:
+            return event
+        if event.kind == "sentence" and event.sentence is not None:
+            return event.model_copy(update={"sentence": await self.sentence(event.sentence)})
+        if event.kind == "done" and event.answer is not None and event.answer.sentences:
+            shown = [await self.sentence(sentence) for sentence in event.answer.sentences]
+            return event.model_copy(
+                update={"answer": event.answer.model_copy(update={"sentences": shown})}
+            )
+        return event
+
+    async def sentence(self, sentence: Sentence) -> Sentence:
+        by_id = self.run.by_id
+        cited = [by_id[c.passage_id] for c in sentence.citations if c.passage_id in by_id]
+        sources = [passage.text for passage in cited] + [self.run.question]
+        if not unquote(sentence.text, sources).removed:
+            return sentence
+        sources += await self.mantra_forms([passage.mantra_id for passage in cited])
+        return unquote_sentence(sentence, sources)
+
+    async def mantra_forms(self, mantra_ids: Sequence[str]) -> list[str]:
+        wanted = [m for m in dict.fromkeys(mantra_ids) if m not in self.mantras]
+        if wanted and self.mantra_texts is not None:
+            read = asyncio.to_thread(self.mantra_texts, wanted)
+            try:
+                if self.deadline_s is None:
+                    rows = await read
+                else:
+                    left = self.run.began + self.deadline_s - time.perf_counter()
+                    rows = await asyncio.wait_for(read, max(left, STEP_S))
+            except Exception as error:  # it only takes marks off; it never fails the answer
+                log.warning("quote_marks_mantras_failed", error=type(error).__name__)
+                rows = {}
+            for mantra_id in wanted:
+                row = rows.get(mantra_id)
+                self.mantras[mantra_id] = _stored_forms(row) if row is not None else ()
+        return [form for m in dict.fromkeys(mantra_ids) for form in self.mantras.get(m, ())]
+
+
 async def _support(
     sentence: Sentence,
     titles: Mapping[str, str],
@@ -842,11 +921,18 @@ async def answer_question(
         may_pay=may_pay,
         detailed=detailed,
     )
+    unquoting = (
+        _Unquoting(run, services.mantra_texts, services.deadline_s)
+        if services.unquote_unfound
+        else None
+    )
     try:
         events = _answer(run, services, earlier, mode, may_pay, detailed)
         if services.deadline_s is not None:
             events = _within(events, run, services.deadline_s)
         async for event in events:
+            if unquoting is not None:
+                event = await unquoting.event(event)
             if event.kind == "sentence" and event.sentence is not None:
                 run.sentence_shown(event.sentence)
             yield event
@@ -920,7 +1006,12 @@ async def _answer(
         yield run.done(Decision.DECLINED, "greeting" if talk == "greeting" else "thanks")
         return
     find_references = _once(services.find_references)
-    find_list = _once(services.find_list)
+    find_quoted = services.find_quoted
+    if find_quoted is not no_quotes:
+        find_quoted = _once(find_quoted)
+    # #382: with the guard on, a question quoting one library mantra finds no list, in the
+    # early exact match, the request check's test and the understand step alike.
+    find_list = _once(guarded_lists(services.find_list, find_quoted))
     if mode == "normal" and not earlier and not detailed:
         # D-64: only the normal mode calls a model in the understand step. In the other modes
         # code routes alone, and the exact match after it reads the same language. A follow-up
@@ -968,6 +1059,9 @@ async def _answer(
     route = apply_request_check(
         u.route, asks_harm=run.harm, purpose_mantra=requested.purpose_mantra
     )
+    if route is Route.OUT_OF_SCOPE and find_quoted is not no_quotes:
+        # #382: a question that quotes a library mantra is searched for it, not sent away.
+        route = quote_route(route, await asyncio.to_thread(find_quoted, run.question))
     if route is not u.route:
         # #222, the lead's rule of 3 Dec: a request to harm someone is never sent away
         # unsearched. The library decides: what its passages say is reported, and when none

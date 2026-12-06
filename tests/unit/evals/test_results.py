@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 
 from vedic.evals import results, runner
-from vedic.evals.judge import Marked
+from vedic.evals.judge import Agreement, Marked, judge_name
 from vedic.evals.runner import RunInfo, Trace
 
 
@@ -113,6 +113,27 @@ def test_a_judge_checked_against_people_is_not_indicative() -> None:
         "main", [answer("a1")], marked({"a1": "fully_right"}), {"a1": True}, "v1 checked 0.90"
     )[0]
     assert row.verdict == "met"
+
+
+def test_the_second_model_s_agreement_leaves_the_judge_indicative() -> None:
+    # D-70: two models agreeing is not a person's check (EVALUATION section 4); 5 Dec, the
+    # first gate sheet's agreement dropped "indicative" from the verdict.
+    second = judge_name(
+        Agreement(
+            n=40,
+            agree=27,
+            share=0.675,
+            trusted=False,
+            differences={},
+            marked_by="second_model",
+            markers=["gpt"],
+        )
+    )
+    assert "second model" in second and "indicative" not in second
+    row = results.answer_rows(
+        "main", [answer("a1")], marked({"a1": "fully_right"}), {"a1": True}, second
+    )[0]
+    assert row.verdict == "met, indicative"
 
 
 def test_a_main_set_with_no_unanswerable_question_does_not_measure_declines() -> None:

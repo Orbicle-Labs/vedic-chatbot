@@ -219,6 +219,72 @@ async def test_the_theme_finder_is_built_once_for_the_scope_and_is_the_topic_hoo
     assert built.topics is no_topics
 
 
+async def test_the_service_wires_the_quoted_mantra_guard_over_its_own_exact_index(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """D-76 (#382): the service's guard is on, over the exact index it builds once for the
+    reference finder. A quoted segment of one mantra's words gives that mantra."""
+    from dataclasses import dataclass
+
+    from vedic.answer.quoted import no_quotes
+
+    @dataclass(frozen=True)
+    class Match:
+        mantra_id: str
+        tier: str
+
+    class Index:
+        def match_text(self, text: str) -> list[Match]:
+            return [Match("rig/1/1/1", "quote")] if text == "कल्पित दीपक" else []
+
+    built_for: list[str] = []
+    given: list[Any] = []
+
+    def index_of(scope: str) -> Index:
+        built_for.append(scope)
+        return Index()
+
+    def references(index: Any) -> Any:
+        given.append(index)
+        return lambda text: None
+
+    async def build(scope: str, *, dense: bool = False, qdrant: Any = None) -> _Search:
+        return _Search()
+
+    monkeypatch.setattr(services, "build_search", build)
+    monkeypatch.setattr(services, "exact_index", index_of)
+    monkeypatch.setattr(services, "reference_finder", references)
+    monkeypatch.setattr(services, "dense_on", lambda pipeline=None: False)
+    built = await services.build_services("mini")
+    assert built.find_quoted is not no_quotes
+    assert built.find_quoted("इस 'कल्पित दीपक' का भाव क्या है?") == "rig/1/1/1"
+    assert built.find_quoted("A question that quotes nothing?") is None
+    assert built_for == ["mini"]  # one index for the scope, shared with the references
+    assert len(given) == 1
+
+
+async def test_the_service_takes_the_marks_off_quotes_found_nowhere(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """D-77: the built service has the quotation-mark step on, with the mantra reader it reads
+    a cited mantra by. `Services`' own default stays off."""
+    from dataclasses import fields
+
+    from vedic.answer.pipeline import Services
+
+    async def build(scope: str, *, dense: bool = False, qdrant: Any = None) -> _Search:
+        return _Search()
+
+    monkeypatch.setattr(services, "build_search", build)
+    monkeypatch.setattr(services, "exact_index", lambda scope: object())
+    monkeypatch.setattr(services, "reference_finder", lambda index: lambda text: None)
+    monkeypatch.setattr(services, "dense_on", lambda pipeline=None: False)
+    built = await services.build_services("mini")
+    assert built.unquote_unfound is True
+    assert built.mantra_texts is lib_read.mantras_by_ids
+    assert {f.name: f.default for f in fields(Services)}["unquote_unfound"] is False
+
+
 def test_the_dense_switch_is_read_from_the_pipeline_file() -> None:
     assert services.dense_on({"arms": {"dense_passage": {"enabled": True}}}) is True
     assert services.dense_on({"arms": {"dense_passage": {"enabled": False}}}) is False

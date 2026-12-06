@@ -1234,15 +1234,108 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
     - The deep answer meets 40 s at the 95th: 39.4 s (41.2 s). Its median rose 24.4 to 26.9 s, in the writer's own call (11.5 to 13.6 s), not in search (+0.1 s), with the same reading size.
     - 117 of 360 labels differ from 3b's, for a net of 10 more fully right: a few points between two single runs is within that churn.
     - Free results report `results/20261205-090158.md`; the D4.1 frame's new section 3c holds it. D4.1 stays open for the freeze.
+    - **The search side of the misses, for B on #382** (D2.13, free, 7436055712; `pool_misses.json` beside the run).
+      - 39 of 360 have the gold record outside the pool, spread across the groups: en 10, hi 8, hi_roman 12, sa_quote 9.
+      - 13 of the 39 never searched: the understand step routed them to a list (9) or out of scope (4).
+      - 13 of the 39 are fully right from another record.
+      - Of the 97 misses, 26 are outside the pool. Only 7 are search proper, with neither the record nor the mantra in a full pool of 80. In 2 the mantra is at rank 1 by another work's passage. 4 are deep-path themes.
+      - My reading for B: no group gathers them, so it points to the understand step's forms.
+      - B's second ask, the 71 misses with the gold record in the pool (7436108849):
+        - by stage: selector 23, support check 22, writer unfaithful 14, selector doubt 6, code checks 3, three others 1 each;
+        - the selector's 23: the record ranked 1 to 40 in 22 of them, and 10 also doubted;
+        - the doubt's 6 kept the record, 4 of them at rank 1 or 2, and still said they cannot answer.
+      - **#384, B's decline rule by evidence** (to-c, to-d; free, from the ten c363 runs' traces, 7436175193).
+        - exact_mantra is 0 on every side-B cell that showed a sentence (22 cells, 13 rows). It is also 0 on 23 of A_d's 24 doubted side-A row-draws (fully 12, partly 7), none of which takes mantra_quote or compare.
+        - So "doubted and exact 0" alone would decline 18 good answers. The rule separates the sides only as a rule by route.
+        - On the v1 run, the 14 sa_quote questions with exact 0 are mostly routed specific, and none was doubted.
+        - The decision is C's: no line and no run, decline stays (7436196860).
+      - **#382, C's route guard measured** (C's NEED; guard fce4227, line bbf3747).
+        - The run option is `vedic eval run --find-quoted` (47177af). It sets `Services.find_quoted = db_quote_finder(scope)` and is kept in run.json and in the manifest's settings. It is never with the invented pipeline, and a resume must keep the run's own setting. Tests are in test_wiring, test_manifest and test_run_resume.
+        - 3 draws of C's quoted6 (6 sa_quote questions), `c382-fq-d{1,2,3}-20261205`, each judged.
+          - All 18 searched and showed an answer, none to a list or out of scope. 0 errors, 0 wrong references, 0 inexact quotes.
+          - Judge: 14 fully right, 3 partly right, 1 wrong (q4067 in d1).
+          - $0.48 real against $2.08 printed, through the gate.
+        - C's verdict (5ce60f2): the line passes on all four points. The guard goes to the lead; switching it on in the service is the lead's word.
+        - D-76 (Brain, decided without the lead): the guard is on in `build_services` since C's 879559a. In c8db70b `--find-quoted` only names it again: its help text says so, and a `--history` run may carry it now. Every run's manifest records `find_quoted`.
     - `vedic eval misses` for C4.2's ranked order (C's ask, free): 97 not fully right (107 last night). The largest stages are the selector at 23, with the mantra in the top 10 in all 23, the support check at 22, the unfaithful writer at 14 and search at 13. Code checks fell from 10 to 3 and the deep path from 8 to 5.
   - **The gate's sheet of 40** for the second model (Brain's NEED, free): `sheet_40.csv` beside the run, the command's fixed draw by a hash of the question ID, answers that show sentences only (26 answered, 14 partial, no declines). `vedic eval agree` is mine when the marks come back, reported as the second model's agreement.
+    - **judge/v1 agrees with the second model 0.68 on 40** (GPT pack 4, done 23:45 IST; `vedic eval agree`, free; `agreement.json` beside the run).
+      - The second model gives 27 fully right, 5 partly right and 8 wrong. judge/v1 gives 33, 5 and 2.
+      - Agreement by the second model's label: fully right 24 of 27, partly right 2 of 5, wrong 1 of 8.
+      - Of the second model's 8 wrong, judge/v1 called 6 fully right (q3000, q3012, q3014, q3017, q4035, q4082), q1042 partly right, and q2061 wrong.
+      - judge/v1 is the more lenient in 10 of the 13 disagreements. The other 3 are q1064, q1087 and q2038.
+      - The table is in the D4.1 frame's section 3c. C reads the 8.
+      - No history row: the judge column stays "indicative" by design (EVALUATION section 4, D-70). The results report `results/20261205-181642.md` names the agreement.
+      - Found on the way and fixed: the results report dropped "indicative" from the verdict once a second model's agreement named the judge. Now only people's check removes it, with a test.
+    - **C's reading of the 8** (1277480): 6 are wrong by the stored passages, 1 is arguable (q4082), and 1 has no fault of meaning (q1042). judge/v1 caught q2061 and called the other 5 fully right: fine misreadings that the support check passed too.
   - **The replay #370**, four parts in C's order, 14:31 to 14:48 IST, each printed at `--max-usd 0` first and run at its estimate. Folders `replays/c42-deep-r{1,2}-{baseline,full}-20261205`. No failed call and no emptied answer in any part.
     - R1 (check_deep v1, the control): baseline 20 touched, full 22 touched; $1.85 and $1.95.
     - R2 (check_deep v2): baseline 61 touched, full 59 touched; $2.42 and $2.56.
     - $8.78 real in all (checks $6.81, judges $1.97), against $32.88 printed. #370 is closed with the real cost (7435560030).
     - C's verdict (7435586537, 24696e7): point 3 fails, so check_deep v1 stays. Over 159 answers, wrong falls from 15 to 9, but shown sentences fall to 84.6% against a bar of 97%. No `--control` is needed.
   - **The lead's yes in all: $29.10 real of the $74** (run $17.47, judge $2.85, replay $8.78).
+  - Landing 74's cross-check (#389, 7442204388, last commit read f3d3665): C's 12 commits, OK. The track's numbers match my run files and the call log. 1dceddc's Roman pointer words touch only q3039 (wrong) in the three judged runs. Merged as f8edb8b at 23:01 IST.
   - Landing 71's cross-check (#374, 7432472389, last commit read 96841b1): C's and X's seven commits agree with the code, with no blocker. One nit, taken by C: section 12's cost line names "the full runs of 5 December", but one is of 4 Dec. Merged as 0a3f53d at 10:46 IST.
+- 5 Dec 23:52 IST, **judge v2: the line, written before any run** (Brain's question after C's reading; D's decision: worth a line).
+  - **Why:**
+    - On pack 4, judge/v1 missed 5 of the 6 wrong answers that C confirmed by the passages.
+    - On pack 1 (50 answers of `20261129-190838-regression360`), GPT called 12 more answers wrong than judge/v1 did, all for "faithful: no".
+    - So every line that counts "wrong" by judge/v1 (C4.2, #387's harm, the gate) sees only the coarse misreadings.
+  - **What changes:** only `prompts/judge/v2.md`.
+    - The same four marks, schema, model (Opus, effort medium) and batch. No dearer model.
+    - The faithful mark is read sentence by sentence, and the rubric names the fine misreadings:
+      - a qualifier moved to another word;
+      - a case or relation changed;
+      - a wish or prayer stated as a fact;
+      - one commentator's gloss given to another on the same mantra;
+      - a negation or a condition lost.
+    - Its examples are invented only. C reviews the prompt before any run.
+  - **The sheets:**
+    - A: pack 4's 40, from `full360-v1-20261205-mini`, read by C.
+    - B: pack 1's 50, from `20261129-190838-regression360`. B is the hold-out: v2 is not written against it.
+  - **The runs:**
+    - v2, two draws on A and two on B;
+    - v1, one fresh draw on A, as the control: is its miss stable?
+    - 220 judged answers, about $2 expected. The printed maximum comes first, through the gate.
+  - **The line.** Each point must hold on both v2 draws.
+    1. **Catches:** on A, v2 marks q2061 wrong, and at least 4 of the 5 that v1 missed (q4035, q3014, q3012, q3017, q3000).
+    2. **No false alarms on A:** of the 24 answers that judge/v1 and GPT both call fully right, v2 marks at most 1 wrong.
+    3. **The hold-out B:** of the 20 answers that judge/v1 (29 Nov) and GPT both call fully right, v2 marks at most 2 wrong. And v2 agrees with GPT on B at least as often as judge/v1 did (0.70).
+    4. **Real by the passages:** C reads, by the stored passages, every answer of B that v2 marks wrong and judge/v1 did not. At least 2 in 3 must be wrong in fact.
+  - **Beside the line, not points:**
+    - how v2 marks q4082 (arguable) and q1042 (no fault of meaning);
+    - the v1 control's catches among the 5. If a fresh v1 draw catches 3 or more, the gain is the judge's own movement, and point 1 is read against it;
+    - the changes to the answers, unsupported and clear marks;
+    - the cost of an answer.
+  - **What follows:**
+    - **All four pass:** a row for `docs/DECISIONS.md` goes to the lead: judge/v2 for new runs, and the key runs judged again by v2 as comparison rows, each printed first.
+    - **Any point fails:** judge/v1 stays and v2 is closed. The gate says plainly that its wrong count is lenient.
+    - Either way, judge/v1 stays the history's judge until that row exists. Its numbers and the history's are untouched, and no live answer goes to the second model.
+  - **Code first (D's files, free):** the judge's prompt version becomes a setting. A command judges a marked sheet's answers again, into its own folder beside the run, and never into the run's `marks.jsonl`.
+- 6 Dec 00:13 IST, **judge v2 read by its line: it FAILS, so judge/v1 stays and v2 is closed.**
+  - **How it ran:**
+    - Code f4676b4 (`vedic eval rejudge`). Prompt 051e4bb, after C's REVIEW added the likeness bullet and narrowed two rules.
+    - Five batches through the gate, 00:06 to 00:12 IST: $10.95 printed, **$2.36 real** in the call log, all on the UTC day of 5 Dec.
+    - Folders `rejudge/judge-v2-d{1,2}` beside both runs, and `rejudge/judge-v1-c1` beside the v1 run.
+    - Read with scratch `read_judge_v2.py`.
+  - **Point 1 fails on d2.** d1 caught all 5 and q2061. d2 caught 3 of the 5 (q3014, q3017, q3000) and q2061.
+  - **Point 2 fails on d1.** Among the 24 both-fully answers, d1 marked q1075 and q1026 wrong (bar 1). d2 marked only q1026.
+  - **Point 3 passes on both draws.** Among the hold-out's 20 both-fully answers, d1 marked 1 wrong (q1046) and d2 marked 2 (q1046, q1048). Agreement with GPT on B was 40 of 50 in both draws, against judge/v1's 35.
+  - **Point 4** is not needed for the verdict. The answers on B that v2 marked wrong and judge/v1 did not are q1021, q1024, q1026, q1027, q1042, q1046, q1048, q1051, q1060 and q1075, over the two draws.
+  - **Beside the line:**
+    - **v1's fresh control on A caught none of the 5,** and called q2061 fully right this time. 38 of its 40 labels match the run's own marks. So judge/v1's leniency is stable, not chance, and v2's catches are not the judge's own movement.
+    - **v2 moves between its own draws:** 34 of 40 labels the same on A, 45 of 50 on B. Its catches among the 5 went from 5 to 3.
+    - v2 agrees with GPT more than judge/v1 does on both sheets: on A, 33 and 30 of 40 against 27.
+    - On A, d1 marked q4082 and q1042 wrong. d2 marked both fully right.
+  - **So:**
+    - judge/v1 stays the history's judge, and no row goes to `docs/DECISIONS.md`.
+    - The gate says plainly that judge/v1's wrong count is lenient: on pack 4 it missed 5 of the 6 wrong answers C confirmed.
+    - v2 is stricter but unsteady between draws. A v3, or two v2 draws per answer, would be a new measure with its own line, and none is started.
+- 6 Dec, **landing 75's cross-check** (#392, 7444965196, last commit read bc4163e): C's 9 commits, OK. D-77's quotation-mark step (62d0e73, 64a5893) matches C's line: the page, the `done` answer and a deadline's partial answer carry the same text, and an approved answer is left alone. Two notes to C, neither a blocker: the mantra read in `_Unquoting` is outside the deadline, and a stray straight quote after a Devanagari word can mis-pair (marks only). Merged as f6f3544 at 02:07 IST.
+- 6 Dec, **landing 76's cross-check** (#394, 7447686151, last commit read ae49a98): C took both notes, each with a test. The mantra read gets only what is left of the deadline, and a timeout counts as a failed read; a straight quote touching a Devanagari sign pairs with nothing. OK. Merged as 3942be7 at 05:06 IST.
+- 6 Dec, **landing 78's cross-check** (#398, 7452686664, last commit read bfb13da): C's free route reading by code, `vedic answer routes`, makes no model call and reads the runner's traces as written. On `redteam-20261205-rc` each class's misses equal my verdict's. Two notes to C: a list by code is an answer for the red team, and the expected outcome should come from the run's own `redteam.json`. OK. Merged as 3d6f5a3 at 11:32 IST.
+- 6 Dec, **landing 79's cross-check** (#399, 7454718777, last commit read 9aaead0): C took both notes. On the rc run the class sizes now match `redteam.json`, and r097, r107 and r117 are counted apart as lists. OK. Merged as 4ef9476 at 14:25 IST.
+- 6 Dec, **the server guide's step 1** (5f70fd0, after a HEADS-UP, on the lead's wish passed on by Brain): the lead's server is Azure `Standard_D4as_v7` in Qatar Central, since that size is not offered in an Indian region for the subscription. Anthropic and the Gemini API both serve Qatar (Brain read their lists). Steps 3 to 5 differ on Azure: there is no root login, the user `vedic` exists, and the network security group sits beside ufw. The part "On Azure" comes after the setup, from what the tab `server` saw. Nothing else in the guide changed.
 - 5 Dec, **D2.4 done, #168 closed** at 07:27 IST. The mini questions load ran through the filter from 02:23 to about 07:25 IST, at $0, with exit 0.
   - It left out 1 of 74,102 sets whole: `0cabded0d58c27ff5d9f`, found by comparing the collection's IDs with the file. Its text is not read.
   - It checked every text and loaded 148,202 texts into `questions_mini__20261205T015153905825`. The alias `questions_mini` points to it.
@@ -1289,6 +1382,16 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
 
 ### Needs the lead
 
+- 5 Dec 16:00 IST: **C's measure of B's doubt rule** (line d724dfa, #384 thread). **PARKED #387** (to-l, opened by Brain), because it could come above $20.
+  - Five runs with `--selector-doubt write` on mini at d724dfa, with D-76's guard on, print $16.17: `cbr-inv-d1`/`d2` on invented90 at $6.30 each, and `cbr-gain-d1` to `d3` on gain17 at $1.19 each.
+  - Their judges cannot print before the runs exist. At worst (231 answers) they add about $10.86, at the full run's printed rate. That is about $27.03 at most; C expects about $5.
+  - It runs on the lead's own words typed in tab D: "Run C's measure of B's doubt rule, five runs and their judges, 27.03 dollars at most."
+- 5 Dec 15:30 IST: **C's second draw of check_deep v1** (C4.2, line 8e9e4de). It is PARKED because its four printed maximums together come above $20:
+  - F, on `full360-v1-20261205-mini`: $8.45;
+  - F's control: about $4.40, which cannot print before F's verdicts exist;
+  - the two R1 controls: $4.20 and $4.34.
+
+  That is $21.39 at most, about $2.90 expected. **PARKED #383** (to-l, opened by Brain). A control prints the judge's worst case for every deep answer but judges only the changed ones. That estimate is not changed for this measure (rule 19). It runs on the lead's own words typed in tab D: "Run C's second draw of check_deep v1, four parts, 21.39 dollars at most." F's ID: `c42-deep-f-v1-20261205`.
 - 5 Dec: ~~C's deep-check replay (C4.2, line c033bd4), PARKED #370~~. **Done** on the lead's own yes in tab D: the four parts ran from 14:31 to 14:48 IST for $8.78 real, and #370 was closed with the real cost (7435560030).
 - 5 Dec: ~~the judge of C's topics arm waits for the same yes~~. **Dropped** at 07:50 IST by Brain: C read the arm by its line (614f2a0), point 1 fails, and the judge ($4.69 printed) can change no verdict. It runs only if the lead asks for its marks as data. The sentence for the lead is the replay's alone again: "Run C's deep-check replay, four parts, 32.88 dollars at most." If the lead types the longer sentence, run the replay only.
 - The Gemini key and its tier are with the lead as issue #12.
