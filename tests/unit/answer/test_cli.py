@@ -11,9 +11,10 @@ import typer
 from typer.testing import CliRunner
 
 from vedic.answer import cli
-from vedic.answer.pipeline import Event, Services
+from vedic.answer.pipeline import AskRecord, Event, Services
 from vedic.answer.references import WorkNames
 from vedic.answer.replies import fixed_reply
+from vedic.answer.summary import SummarySentence
 from vedic.cli import app as vedic_app
 from vedic.contracts.models import (
     Candidate,
@@ -203,6 +204,32 @@ def test_each_event_is_shown_as_the_page_draws_it() -> None:
         "References:",
         "  [1] Rigveda 1.1.1 · An Invented Work",
     ]
+
+
+def test_the_summary_is_shown_with_its_statements_and_counted_on_the_numbers_line() -> None:
+    summary = (
+        SummarySentence(text="An Invented Work says the lamp burns.", rests_on=(1, 3)),
+        SummarySentence(text="Another Invented Work calls it care.", rests_on=(2,)),
+    )
+    assert cli.lines(Event(kind="summary", summary=summary)) == [
+        "",
+        "Summary (on top of the answer on the page):",
+        "  An Invented Work says the lamp burns. (statements 1, 3)",
+        "  Another Invented Work calls it care. (statements 2)",
+    ]
+    assert cli.lines(Event(kind="summary")) == []
+    shown = AskRecord(
+        request_id="r",
+        question="Why the invented lamp?",
+        summary=summary,
+        summary_outcome="shown",
+        summary_written=3,
+    )
+    late = AskRecord(request_id="r", question="Why the invented lamp?", summary_outcome="late")
+    assert cli.lines(Event(kind="done", record=shown))[-1].endswith(", summary shown 2 of 3")
+    assert cli.lines(Event(kind="done", record=late))[-1].endswith(", summary late")
+    none_due = AskRecord(request_id="r", question="Why the invented lamp?")
+    assert "summary" not in cli.lines(Event(kind="done", record=none_due))[-1]
 
 
 def _row(qid: str, count: int, decision: str = "answered") -> dict[str, Any]:
