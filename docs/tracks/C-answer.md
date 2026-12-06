@@ -2675,3 +2675,15 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - `asked_before` keeps a cut or declined question from being retried on the same basis;
     - the drafts file's library line checks the tables, not the search arms.
   - Merged 18:51 IST as 412d295. The server is up (#46 closed).
+- 6 Dec 19:14 IST, **D-78, a summary on top of each written answer** (the lead's word in Brain's tab at about 18:55 IST; Brain's limits; plan agreed by Brain; shape agreed with D). **Built with the switch off; nothing paid.**
+  - **The step** (`src/vedic/answer/summary.py`, prompt `summarize` v1 with `schema.json`, role `summarize`: D's 532c37e, Sonnet, effort low, no thinking, 600 tokens).
+    - It reads only the shown statements, numbered from 1 in the order the page got them, each with the titles of the works it cites, and the standalone question.
+    - The model gives sentences, each with the statements it `rests_on`. Code keeps at most 6 and drops a sentence that names no valid statement, holds any quotation mark, or is in another script. The support check then reads each kept sentence against the statements it names, under their works, side by side.
+    - **Only `supported` is kept** (Brain: the summary stands on top, so it is held tighter than the statements).
+    - Late (6 s for the call and its checks, and never past the request's deadline), failed or empty means no summary; it never raises.
+  - **In the pipeline:** at the `done` of an answered or partial answer with at least 3 shown statements, in the normal mode, under the cap, not approved, not a list, not cut. Stage `summary` start and done come first, then the `summary` event, then `done`, whose record has `summary`, `summary_outcome`, `summary_written`, `summary_dropped` and `summary_ms`. The statements stay as written and checked.
+  - **The switch:** `Services.summary`, None by default in code, tests and evals. "summary off" sets it back to None.
+  - **The prompt asks for two or three short sentences, four for a deep answer,** shorter than Brain's two to four, on D's speeds from this laptop's call log: 114 output tokens a second at the median, 72 at the 10th percentile.
+  - **Cost:** about 1 cent more for a normal answer and about 1.5 cents for a deep one.
+  - **Tests:** 22 in `tests/unit/answer/test_summary.py`, on invented text and fakes. D's retention lists take the five fields in a save of D's own, right after this one.
+  - **Not yet on:** the turn-on in `build_services` is a commit of its own. It comes after D's `client_event` mapping is saved, and after 2 or 3 live questions here (one normal, one deep, one in Hindi) once the local Postgres login is mended.

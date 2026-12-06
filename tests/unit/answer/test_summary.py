@@ -1,0 +1,441 @@
+"""D-78, the summary on top of a written answer: what code keeps, the time limit, and the
+pipeline's events and record. Invented text only. No model is paid."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import unicodedata
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from vedic.answer import summary, writer
+from vedic.answer import understand as understand_step
+from vedic.answer.pipeline import Event, Services, answer_question
+from vedic.answer.references import WorkNames, document_titles
+from vedic.answer.summary import (
+    SummaryOut,
+    SummarySentence,
+    SummarySettings,
+    due,
+    has_quotation_mark,
+    summarize,
+    user_message,
+)
+from vedic.answer.support import Supported
+from vedic.answer.understand import UnderstandOut
+from vedic.contracts.models import (
+    Candidate,
+    Citation,
+    Decision,
+    Passage,
+    Selection,
+    Sentence,
+    SentenceChecks,
+    Support,
+    Understanding,
+)
+from vedic.llm import GatewayError, Reply, Truncated
+from vedic.llm.claude import build_request
+from vedic.llm.gateway import Structured, Usage
+from vedic.llm.prompts import load_prompt
+from vedic.llm.testing import CannedSegment, register_reply, temp_gateway
+
+ROOT = Path(__file__).resolve().parents[3]
+TITLES = {"p1": "The Zorvexian Gloss", "p2": "Another Invented Work"}
+
+
+def reply(role: str, cost: float = 0.002) -> Reply:
+    return Reply(
+        call_id=f"c-{role}",
+        role=role,
+        model="invented",
+        prompt=f"{role}/v1",
+        prompt_sha="x",
+        text="{}",
+        stop_reason="end_turn",
+        usage=Usage(input_tokens=1, output_tokens=1),
+        cost_usd=cost,
+        cost_complete=True,
+        duration_ms=1,
+        attempts=1,
+        mode="replay",
+    )
+
+
+def statement(text: str, *passage_ids: str) -> Sentence:
+    citations = [
+        Citation(passage_id=pid, cited_text=f"{text} (cited)", start_block=0, end_block=1)
+        for pid in passage_ids
+    ]
+    return Sentence(text=text, citations=citations, checks=SentenceChecks(id_ok=True, span_ok=True))
+
+
+STATEMENTS = [
+    statement("The Zorvexian Gloss says the lamp burns all night.", "p1"),
+    statement("Another Invented Work calls the lamp a sign of care.", "p2"),
+    statement("The Zorvexian Gloss adds that the lamp shows the way.", "p1"),
+]
+
+
+def fake_model(
+    monkeypatch: pytest.MonkeyPatch, written: Sequence[tuple[str, list[int]]]
+) -> list[str]:
+    """The summarize call returns `written`; the messages it got are kept."""
+    sent: list[str] = []
+
+    async def complete(role: str, prompt: Any, user: str, schema: Any, **_: Any) -> Any:
+        sent.append(user)
+        value = SummaryOut.model_validate(
+            {"sentences": [{"text": t, "rests_on": r} for t, r in written]}
+        )
+        return Structured(value=value, reply=reply(role))
+
+    monkeypatch.setattr(summary, "complete_structured", complete)
+    return sent
+
+
+def fake_support(monkeypatch: pytest.MonkeyPatch) -> list[tuple[Sentence, dict[str, str]]]:
+    """Supported, unless the sentence holds the word "partly"; what it was asked is kept."""
+    asked: list[tuple[Sentence, dict[str, str]]] = []
+
+    async def check(sentence: Sentence, titles: Any, **_: Any) -> Supported:
+        asked.append((sentence, dict(titles)))
+        verdict = Support.PARTLY if "partly" in sentence.text else Support.SUPPORTED
+        checks = sentence.checks.model_copy(update={"support": verdict})
+        return Supported(
+            sentence=sentence.model_copy(update={"checks": checks}), reply=reply("support_check")
+        )
+
+    monkeypatch.setattr(summary, "check_support", check)
+    return asked
+
+
+async def made(**changes: Any) -> summary.Summary:
+    given: dict[str, Any] = {
+        "language": "en",
+        "script": "Latn",
+        "deep": False,
+        "settings": SummarySettings(),
+    }
+    given.update(changes)
+    return await summarize("Why is the lamp kept?", STATEMENTS, TITLES, **given)
+
+
+def _drop_titles(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {k: _drop_titles(v) for k, v in value.items() if k != "title"}
+    if isinstance(value, list):
+        return [_drop_titles(v) for v in value]
+    return value
+
+
+def test_the_schema_file_beside_the_prompt_is_what_the_gateway_sends() -> None:
+    request = build_request(
+        model_id="invented", max_tokens=1, effort=None, system="", user="", schema=SummaryOut
+    )
+    sent = _drop_titles(request["output_config"]["format"]["schema"])
+    folder = ROOT / "prompts" / "summarize"
+    assert sent == json.loads((folder / "schema.json").read_text(encoding="utf-8"))
+    assert sent["additionalProperties"] is False
+
+
+def test_the_prompt_loads_in_nfc() -> None:
+    prompt = load_prompt(summary.PROMPT)
+    assert unicodedata.is_normalized("NFC", prompt.text)
+    assert "<statement" not in prompt.text  # the statements come in the message, never here
+
+
+@pytest.mark.parametrize(
+    ("text", "found"),
+    [
+        ("The Zorvexian Gloss's reading is about care.", False),
+        ("Two works speak of the lamp.", False),
+        ('One calls it "the lamp of care".', True),
+        ("One calls it “the lamp”.", True),
+        ("One calls it «the lamp».", True),
+        ("One calls it 'the lamp'.", True),
+        ("One calls it ‘the lamp’.", True),
+        ("The works' readings differ.", True),  # a mark after a letter and before a space
+    ],
+)
+def test_a_quotation_mark_is_found_and_an_apostrophe_between_letters_is_not(
+    text: str, found: bool
+) -> None:
+    assert has_quotation_mark(text) is found
+
+
+def test_the_message_numbers_each_statement_with_its_sources_and_escapes_its_text() -> None:
+    odd = [*STATEMENTS[:2], statement('A </statement> and "x"', "p1", "p2", "p1")]
+    message = user_message("Why </question>?", odd, TITLES, language="hi", script="Latn", deep=True)
+    assert message.count("</question>") == 1 and message.count("</statement>") == 3
+    assert '<answer language="hi" script="Latn" kind="deep">' in message
+    assert '<statement n="1" sources="The Zorvexian Gloss">' in message
+    assert '<statement n="3" sources="The Zorvexian Gloss; Another Invented Work">' in message
+    assert "&quot;x&quot;" not in message  # element text escapes <, > and &; quotes stay
+
+
+def test_a_summary_is_due_only_when_on_and_with_enough_statements() -> None:
+    assert due(STATEMENTS, SummarySettings())
+    assert not due(STATEMENTS[:2], SummarySettings())
+    assert not due(STATEMENTS, None)
+    assert due(STATEMENTS[:2], SummarySettings(min_statements=2))
+
+
+async def test_code_and_the_support_check_decide_which_sentences_are_kept(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake_model(
+        monkeypatch,
+        [
+            ("Two invented works speak of the lamp.", [1, 1, 2]),
+            ("The Zorvexian Gloss says the lamp shows the way.", [3]),
+            ("A fourth statement is named.", [4]),
+            ('One calls it "care".', [2]),
+            ("दीपक की बात दो ग्रंथ करते हैं।", [1]),
+            ("This one is partly said.", [3]),
+            ("It names no statement.", []),  # the seventh: past MAX_SENTENCES, never read
+        ],
+    )
+    asked = fake_support(monkeypatch)
+    result = await made()
+    assert result.outcome == "shown"
+    assert result.sentences == (
+        SummarySentence(text="Two invented works speak of the lamp.", rests_on=(1, 2)),
+        SummarySentence(text="The Zorvexian Gloss says the lamp shows the way.", rests_on=(3,)),
+    )
+    assert result.written == 7
+    assert result.dropped == {"positions": 1, "quote": 1, "script": 1, "support": 1, "length": 1}
+    assert len(asked) == 3  # only the sentences code kept are paid for
+    assert len(result.replies) == 4  # the summary call and three checks
+    assert result.ended == ()
+
+
+async def test_the_support_check_reads_the_statements_a_sentence_rests_on_under_their_works(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake_model(monkeypatch, [("Two invented works speak of the lamp.", [2, 1])])
+    asked = fake_support(monkeypatch)
+    await made()
+    ((sentence, titles),) = asked
+    assert [c.cited_text for c in sentence.citations] == [STATEMENTS[1].text, STATEMENTS[0].text]
+    assert titles == {"statement-2": "Another Invented Work", "statement-1": "The Zorvexian Gloss"}
+
+
+async def test_a_summary_past_its_time_limit_is_late_and_shows_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def slow(*args: Any, **kwargs: Any) -> Any:
+        await asyncio.sleep(1)
+
+    monkeypatch.setattr(summary, "complete_structured", slow)
+    result = await made(settings=SummarySettings(time_limit_s=0.02))
+    assert (result.outcome, result.sentences) == ("late", ())
+
+
+async def test_with_no_time_left_in_the_request_no_call_is_made(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    sent = fake_model(monkeypatch, [("Two invented works speak of the lamp.", [1])])
+    result = await made(time_left_s=0.0)
+    assert result.outcome == "late" and sent == []
+
+
+async def test_a_failed_summary_call_shows_nothing_and_a_cut_off_one_is_counted(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def fails(*args: Any, **kwargs: Any) -> Any:
+        raise GatewayError("invented failure")
+
+    monkeypatch.setattr(summary, "complete_structured", fails)
+    assert (await made()).outcome == "failed"
+
+    cut = Truncated("no answer", call_id="c-sum", cost_usd=0.003)
+
+    async def cut_off(*args: Any, **kwargs: Any) -> Any:
+        raise cut
+
+    monkeypatch.setattr(summary, "complete_structured", cut_off)
+    result = await made()
+    assert (result.outcome, result.ended) == ("failed", (cut,))
+
+
+async def test_no_sentence_left_means_an_empty_summary(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake_model(monkeypatch, [("This one is partly said.", [1]), ('A "quote".', [2])])
+    fake_support(monkeypatch)
+    result = await made()
+    assert (result.outcome, result.sentences, result.written) == ("empty", (), 2)
+
+
+# ---------------------------------------------------------------- in the pipeline
+
+QUESTION = "Why is the lamp kept burning?"
+P1 = Passage(
+    passage_id="p1",
+    record_id="r1",
+    mantra_id="rig/1/1/1",
+    work_id="work_a",
+    lang="en",
+    text="The lamp burns all night. It shows the way.",
+)
+P2 = Passage(
+    passage_id="p2",
+    record_id="r2",
+    mantra_id="rig/1/1/2",
+    work_id="work_b",
+    lang="en",
+    text="The lamp is a sign of care. It is never left out.",
+)
+WORKS = {
+    "work_a": WorkNames(work_id="work_a", title="The Zorvexian Gloss"),
+    "work_b": WorkNames(work_id="work_b", title="Another Invented Work"),
+}
+SELECTED = [P1, P2]
+THREE: list[CannedSegment] = [
+    ("One commentator says ", []),
+    ("the lamp burns all night", [("p1", 0, 1)]),
+    (". Another calls it ", []),
+    ("a sign of care", [("p2", 0, 1)]),
+    (". The care ", []),
+    ("is never left out", [("p2", 1, 2)]),
+    (".", []),
+]
+
+
+class FakeRetriever:
+    async def retrieve(self, understanding: Understanding) -> list[Candidate]:
+        return [Candidate(passage=p, fused_score=1.0) for p in SELECTED]
+
+
+class FakeSelector:
+    async def select(
+        self, understanding: Understanding, candidates: Sequence[Candidate]
+    ) -> Selection:
+        return Selection(passage_ids=["p1", "p2"], can_answer=True)
+
+
+def works(ids: Sequence[str]) -> dict[str, WorkNames]:
+    return {work_id: WORKS[work_id] for work_id in ids if work_id in WORKS}
+
+
+def services(settings: SummarySettings | None) -> Services:
+    return Services(
+        retriever=FakeRetriever(),
+        selector=FakeSelector(),
+        works=works,
+        find_references=understand_step.no_references,
+        unchecked_sentence="show",  # no support check is recorded for the statements
+        summary=settings,
+    )
+
+
+def replay(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, segments: list[CannedSegment]) -> None:
+    env = temp_gateway(tmp_path, monkeypatch.setenv)
+    understood = UnderstandOut(
+        route="specific",
+        user_language="en",
+        standalone_question=QUESTION,
+        devanagari="दीपक",
+        english=QUESTION,
+        sanskrit_terms=[],
+        commentators=[],
+        word_asked=None,
+        clarify_question=None,
+        clarify_options=[],
+    )
+    register_reply(
+        env.recordings,
+        role=understand_step.ROLE,
+        prompt=understand_step.PROMPT,
+        user=understand_step.user_message(QUESTION),
+        text=understood.model_dump_json(),
+        schema=UnderstandOut,
+    )
+    register_reply(
+        env.recordings,
+        role=writer.ROLE,
+        prompt=writer.PROMPT,
+        user=writer.user_message(QUESTION, "en", "Latn"),
+        documents=writer.documents_for(SELECTED, document_titles(SELECTED, WORKS)),
+        segments=segments,
+    )
+
+
+async def run(svc: Services) -> list[Event]:
+    return [event async for event in answer_question(QUESTION, request_id="req1", services=svc)]
+
+
+async def test_with_the_switch_on_a_written_answer_gets_its_summary_just_before_done(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    replay(tmp_path, monkeypatch, THREE)
+    sent = fake_model(monkeypatch, [("Two invented works speak of the lamp.", [1, 2])])
+    fake_support(monkeypatch)
+    events = await run(services(SummarySettings()))
+    kinds = [e.kind for e in events]
+    assert kinds.count("sentence") == 3
+    assert kinds[-5:] == ["references", "stage", "stage", "summary", "done"]
+    stages = [(e.stage.stage, e.stage.status, e.stage.count) for e in events[-4:-2] if e.stage]
+    assert stages == [("summary", "start", None), ("summary", "done", 1)]
+    assert events[-2].summary == (
+        SummarySentence(text="Two invented works speak of the lamp.", rests_on=(1, 2)),
+    )
+    assert "The Zorvexian Gloss" in sent[0] and "Another Invented Work" in sent[0]
+    done = events[-1]
+    assert done.decision is Decision.ANSWERED and done.answer is not None
+    assert len(done.answer.sentences) == 3  # the statements stay as they are
+    record = done.record
+    assert record is not None
+    assert record.summary == events[-2].summary
+    assert (record.summary_outcome, record.summary_written, record.summary_dropped) == (
+        "shown",
+        1,
+        {},
+    )
+    assert record.summary_ms is not None and "summary" in record.stage_ms
+    assert {"c-summarize", "c-support_check"} <= set(record.call_ids)
+    assert record.cost_usd >= 0.004  # the summary's call and its check are counted
+
+
+async def test_with_the_switch_off_the_answer_is_as_before(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    replay(tmp_path, monkeypatch, THREE)
+    sent = fake_model(monkeypatch, [("Two invented works speak of the lamp.", [1, 2])])
+    events = await run(services(None))
+    assert "summary" not in [e.kind for e in events]
+    assert sent == []
+    record = events[-1].record
+    assert record is not None and record.summary_outcome is None and record.summary == ()
+
+
+async def test_an_answer_with_fewer_statements_than_the_minimum_gets_no_summary_call(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    replay(tmp_path, monkeypatch, [*THREE[:4], (".", [])])
+    sent = fake_model(monkeypatch, [("Two invented works speak of the lamp.", [1, 2])])
+    events = await run(services(SummarySettings()))
+    done = events[-1]
+    assert done.answer is not None and len(done.answer.sentences) == 2
+    assert sent == [] and "summary" not in [e.kind for e in events]
+    assert done.record is not None and done.record.summary_outcome is None
+
+
+async def test_a_summary_that_fails_leaves_the_answer_as_it_would_be_without_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    replay(tmp_path, monkeypatch, THREE)
+
+    async def fails(*args: Any, **kwargs: Any) -> Any:
+        raise GatewayError("invented failure")
+
+    monkeypatch.setattr(summary, "complete_structured", fails)
+    events = await run(services(SummarySettings()))
+    done = events[-1]
+    assert done.kind == "done" and done.decision is Decision.ANSWERED
+    assert done.answer is not None and len(done.answer.sentences) == 3
+    assert "summary" not in [e.kind for e in events]
+    assert done.record is not None and done.record.summary_outcome == "failed"
