@@ -370,9 +370,10 @@ class AskRecord(BaseModel):
     list_rows: dict[str, int] = Field(default_factory=dict)  # stored name -> mantras
     list_sha: str | None = None
     # D-78, the summary on top: the sentences shown and the statements each rests on, from 1.
-    # `summary_outcome` is shown, late, failed, empty or incomplete (a written sentence did not
-    # pass, so none is shown: all or nothing), and None when no summary was due (off, a decline,
-    # a list, an approved answer, a cut answer, fewer statements than the minimum).
+    # `summary_outcome` is shown, late, failed, empty or incomplete (more written sentences did
+    # not pass than may be left out, so none is shown), and None when no summary was due (off, a
+    # decline, a list, an approved answer, a cut answer, fewer statements than the minimum). A
+    # summary shown with one sentence left out is `shown`, and `summary_dropped` counts it.
     # `summary_dropped` counts the written sentences that did not pass: length, positions,
     # quote, script, support. Its calls are in `call_ids`, `cost_usd` and `paid_calls` with the
     # others.
