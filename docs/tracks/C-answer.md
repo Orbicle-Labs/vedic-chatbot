@@ -2754,6 +2754,7 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
       - What a visitor waits where it fires: the first pass (about 10 s at the median), plus at most 12 s, plus the summary (at most 9 s).
     - If the second write also shows nothing, the reply is the fixed decline, as now (rule 8 unchanged).
     - The record gets `rewritten` and the first write's drops. So a run with the switch on also shows what the switch off would have given.
+      - It also gets the second write's own ms and whether the 12 s limit cut it (D's point, passed on by Brain at landing 87's MERGED). Point 5 of the line reads them.
     - D's side comes after C's code lands (D's note 1): an option on `vedic eval run` that turns the switch on, as `--summary` does; the trace fields; the manifest's setting; a refusal with `--history`.
     - The stage reuses `write`, so X's page and D's mapping see no new stage key. This is to be agreed with X and D before any code.
     - Tests, on fakes:
