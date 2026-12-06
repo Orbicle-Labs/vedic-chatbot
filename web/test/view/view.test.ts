@@ -523,6 +523,8 @@ test('while the summary is written, the statements stay open and a live line say
 test('with the reveal on, the first draw shows no word yet, and nothing below the answer', () => {
   const html = card(foldEvents(recordedStream('answer')), { reveal: true });
   assert.doesNotMatch(html, /class="sentence"/, 'the words come in one after another after the first draw');
+  assert.match(html, /class="progress"/, 'the progress lines stay until the first word, so the card is never empty');
+  assert.match(html, /<span class="progress-bar" aria-hidden="true"><\/span>/);
   assert.match(html, /<div class="answer" aria-busy="true">/);
   assert.ok(!html.includes(DETAILED) && !html.includes(REPORT), 'the buttons wait for the last word');
   assert.doesNotMatch(html, /Related mantras/);

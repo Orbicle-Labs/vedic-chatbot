@@ -1,7 +1,7 @@
-// A hand-made summary (X8.2, D-78), in the shape Brain proposed and session D confirms: a stage
-// `summary` with start and done, then one `summary` event, after the last `sentence` and before
-// `done`. The fake API adds it to a recorded stream, so the page shows a summary before the
-// server sends one. Invented text only.
+// A hand-made summary (X8.2, D-78), in the shape of C's 0dd326b and D's f0179f4: a stage `summary`
+// with start and done, then one `summary` event `{request_id, sentences: [{text, rests_on}]}`,
+// just before `done`, which carries the language. The fake API adds it to a recorded stream, so
+// the page shows a summary before the server's is recorded. Invented text only.
 
 import type { RecordedEvent } from './replay.ts';
 
@@ -35,7 +35,6 @@ export function withSummary(events: readonly RecordedEvent[], texts: readonly st
     event: 'summary',
     data: {
       request_id: requestId,
-      language: 'en',
       sentences: texts.map((text, i) => ({ text, rests_on: i === 0 ? all : all.slice(-1) })),
     },
   };

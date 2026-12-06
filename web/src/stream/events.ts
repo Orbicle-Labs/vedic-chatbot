@@ -67,7 +67,8 @@ export interface MantraData {
 // The summary that stands on top of an answer (X8.2, D-78): a few sentences that sum up the
 // answer's checked statements. It comes after the last `sentence` and before `done`. `rests_on`
 // holds the 1-based positions of the statements each summary sentence rests on, numbered in the
-// order their `sentence` events came. The shape is Brain's proposal; session D confirms it.
+// order their `sentence` events came. A stage `summary` (start, done) comes before it, and `done`
+// right after it carries the reply's language. As C's 0dd326b and D's f0179f4 send it.
 export interface SummarySentence {
   text: string;
   rests_on: number[];
@@ -75,8 +76,8 @@ export interface SummarySentence {
 
 export interface SummaryData {
   request_id: string;
-  language: string | null;
   sentences: SummarySentence[];
+  language?: string | null; // not sent today: the reply's language comes with `done`
 }
 
 export interface PartData {

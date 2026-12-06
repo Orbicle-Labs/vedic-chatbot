@@ -98,7 +98,8 @@ export function AnswerCard({ view, onAsk, onRetry, onDetailed, onReport }: Props
   const lineOnTop = view.list !== null || view.passages.length > 0 || view.sentences.length === 0;
   // The reply's own language, once the stream has said it; the page's labels keep the page's.
   const replyLang = langTag(replyTag(view));
-  const working = stillWorking(view);
+  // The progress lines stay until the first word shows, so the card is never empty between them.
+  const working = stillWorking(view) || (summary === null && total > 0 && revealed === 0);
   const stage = currentStage(view);
   const live = view.phase === 'waiting' && !working && !revealing;
   const finished = view.phase === 'done' && !revealing;
@@ -223,6 +224,7 @@ function Progress({ stages }: { stages: StageLine[] }) {
           {t('ui.seconds', { count: seconds })}
         </p>
       )}
+      <span className="progress-bar" aria-hidden="true" />
     </div>
   );
 }
