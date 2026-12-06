@@ -412,10 +412,14 @@ async def _summary_trial(
         raise typer.BadParameter(f"not in {folder.name}: {', '.join(unknown)}")
     settings = summary_step.SummarySettings()
     if time_limit_s is not None:
-        settings = dataclasses.replace(settings, time_limit_s=time_limit_s)
-    typer.echo(
-        f"Prompt {settings.prompt[0]} v{settings.prompt[1]}, limit {settings.time_limit_s:g} s"
+        settings = dataclasses.replace(
+            settings, time_limit_s=time_limit_s, deep_time_limit_s=time_limit_s
+        )
+    limits = (
+        f"Prompt {settings.prompt[0]} v{settings.prompt[1]}, limit {settings.time_limit_s:g} s,"
+        f" deep {settings.deep_time_limit_s:g} s"
     )
+    typer.echo(limits)
     chosen = (
         [(q, "chosen") for q in qids]
         if qids
@@ -432,7 +436,7 @@ async def _summary_trial(
     report = [
         f"# D-78 summary trial on {folder.name}",
         "",
-        f"Prompt {settings.prompt[0]} v{settings.prompt[1]}, limit {settings.time_limit_s:g} s",
+        limits,
         "",
     ]
     heads: list[tuple[str, int]] = []  # each answer's tag and the index of its heading
@@ -451,10 +455,11 @@ async def _summary_trial(
             )
         spent = ledger.take_spent(tag)
         rests = " ".join(",".join(map(str, s.rests_on)) for s in made.sentences)
+        words = ",".join(str(len(s.text.split())) for s in made.sentences)
         typer.echo(
             f"{qid} ({kind}, {len(stated)} statements): {made.outcome}, {made.ms} ms, "
             f"written {made.written}, kept {len(made.sentences)}, dropped {dict(made.dropped)}, "
-            f"rests_on [{rests}], ${spent:.4f}, tag {tag}"
+            f"rests_on [{rests}], words [{words}], ${spent:.4f}, tag {tag}"
         )
         heads.append((tag, len(report)))
         report += [f"## {qid} ({kind}), {made.outcome}, {made.ms} ms, ${spent:.4f}", "", ""]
@@ -502,8 +507,8 @@ def summary_trial(
         typer.Option(
             min=1.0,
             max=30.0,
-            help="Seconds for the call and its checks, for this "
-            "trial only, to time a long summary in full. Default: the step's own limit.",
+            help="Seconds for the call and its checks, normal and deep alike, for this "
+            "trial only, to time a long summary in full. Default: the step's own limits.",
         ),
     ] = None,
 ) -> None:

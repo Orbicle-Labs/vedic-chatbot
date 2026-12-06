@@ -215,6 +215,13 @@ export function summaryStarted(view: AnswerView): boolean {
   return view.stages.some((line) => line.stage === 'summary');
 }
 
+/** True once every statement is in, so the answer itself is ready while its summary is awaited:
+ *  the references came (the server sends them after the last statement and before the summary
+ *  stage, request 47ebdc60…, 6 Dec), or the summary is being written. */
+export function answerReady(view: AnswerView): boolean {
+  return view.references.length > 0 || summaryStarted(view);
+}
+
 /** The stage that runs now, for the live line under an answer that is still growing. */
 export function currentStage(view: AnswerView): StageLine | null {
   return view.stages.findLast((line) => line.status === 'start') ?? null;

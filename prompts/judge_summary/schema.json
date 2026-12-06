@@ -1,0 +1,57 @@
+{
+  "$defs": {
+    "SentenceMarks": {
+      "type": "object",
+      "properties": {
+        "n": {
+          "type": "integer"
+        },
+        "faithful": {
+          "type": "boolean"
+        },
+        "owners_kept": {
+          "type": "boolean"
+        },
+        "views_apart": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "n",
+        "faithful",
+        "owners_kept",
+        "views_apart"
+      ]
+    }
+  },
+  "type": "object",
+  "properties": {
+    "sentences": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/SentenceMarks"
+      }
+    },
+    "coverage": {
+      "enum": [
+        "all",
+        "most",
+        "misses_main"
+      ]
+    },
+    "language_right": {
+      "type": "boolean"
+    },
+    "reason": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "sentences",
+    "coverage",
+    "language_right",
+    "reason"
+  ]
+}

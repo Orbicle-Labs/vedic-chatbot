@@ -487,6 +487,24 @@ button {
   margin-top: 0.25rem;
 }
 
+.pending-words {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* the summary's own wait: a moving bar and, from 3 s on, the seconds */
+.pending-time {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.6rem;
+  min-height: 1.2rem;
+}
+
+.pending-time .progress-bar {
+  flex: 1 1 auto;
+}
+
 .pending-title {
   margin: 0;
   color: var(--text);

@@ -14,11 +14,14 @@ when:
   The summary stands on top of the answer, so it is held tighter than the statements, which
   also show a sentence that was not checked.
 
-**All or nothing** (Brain, 6 Dec, after C's trial): the summary is shown only when every
-sentence the model wrote passes. A summary that lost a sentence can answer half the question
-while it stands on top as the answer; the statements below it are whole. When code drops a
-sentence, no support check is paid for. A summary that is late, fails, is incomplete or has no
-sentence is not shown, and the answer goes out as it would without one. Nothing here raises:
+**At most one left out** (Brain, 6 Dec: all or nothing after C's trial, then this for v3's
+longer form). A reply of LEAVE_ONE_FROM or more sentences may lose exactly one: that one is
+left out and the rest is shown, in order, each sentence standing alone (the prompt asks it).
+Two failures, or any failure in a shorter reply, means no summary: a summary that lost more
+can answer half the question while it stands on top as the answer, and the statements below
+it are whole. When code alone already decides there is none, no support check is paid for. A
+summary that is late, fails, is incomplete or has no sentence is not shown, and the answer goes
+out as it would without one. Nothing here raises:
 the summary never fails an answer. Reference marks on the summary, when the page draws them,
 come from the statements each sentence rests on (rule 5); the model writes none.
 """
@@ -47,18 +50,26 @@ log = structlog.get_logger("vedic.answer")
 
 ROLE = "summarize"
 # v2 after the trial of 6 Dec: v1's two or three sentences ran past 6 s in 2 of 3 answers.
-PROMPT = ("summarize", 2)
-# The call and its checks together. Brain's default was 6 s; 9 s after that trial, since a
-# Hindi summary costs several tokens a word. Never past the request's own deadline.
+# v3 on the lead's word of 6 Dec, about 20:03 IST, after v2 live: "the summary is too short".
+# Three or four sentences, five or six for a deep answer, each standing alone. v4 after v3's
+# trial (2 of 6 Hindi replies came in Roman letters; some sentences leaned on the one before;
+# normal answers went statement by statement): the script by name, every owner named in full,
+# and the summary answers the question first (Brain's line, the lead's wish).
+PROMPT = ("summarize", 4)
+# The call and its checks together, never past the request's own deadline. Brain's default was
+# 6 s; 9 s after C's trial, since a Hindi summary costs several tokens a word; 14 s for a deep
+# answer's longer summary (Brain, for v3).
 TIME_LIMIT_S = 9.0
+DEEP_TIME_LIMIT_S = 14.0
 MIN_STATEMENTS = 3  # fewer statements need no summary
-# The prompt asks for at most two sentences, three for a deep answer. A reply with more than
-# this many is far off the prompt: its sentences past the cap are counted as dropped, `length`,
-# so it is incomplete and shown as none.
+# The prompt asks for three or four sentences, five or six for a deep answer. A sentence past
+# this cap is counted as dropped, `length`, like any sentence that does not pass.
 MAX_SENTENCES = 6
+# A reply of this many sentences or more may lose one and still be shown (Brain, for v3).
+LEAVE_ONE_FROM = 4
 STATEMENT = "statement-"  # the support check's stand-in passage ID for a statement
 
-# incomplete: the model wrote sentences and at least one did not pass (all or nothing).
+# incomplete: the model wrote sentences and more did not pass than LEAVE_ONE_FROM allows.
 Outcome = Literal["shown", "late", "failed", "empty", "incomplete"]
 
 # Double quotation marks of any kind, and the low and angle single ones, are quotation marks
@@ -73,6 +84,7 @@ class SummarySettings:
     """`Services.summary`: None is off, which is the default in code, tests and evals."""
 
     time_limit_s: float = TIME_LIMIT_S
+    deep_time_limit_s: float = DEEP_TIME_LIMIT_S
     min_statements: int = MIN_STATEMENTS
     prompt: tuple[str, int] = PROMPT
     support_prompt: tuple[str, int] = SUPPORT_PROMPT
@@ -137,6 +149,23 @@ def sources(statement: Sentence, titles: Mapping[str, str]) -> tuple[str, ...]:
     return tuple(dict.fromkeys(title for title in named if title))
 
 
+# The script codes of vedic.answer.script by name, for the answer tag: a reply in Hindi once came
+# in Roman letters under the code alone (v3's trial).
+SCRIPT_NAMES = {
+    "Deva": "Devanagari",
+    "Latn": "Roman",
+    "Beng": "Bengali",
+    "Guru": "Gurmukhi",
+    "Gujr": "Gujarati",
+    "Orya": "Odia",
+    "Taml": "Tamil",
+    "Telu": "Telugu",
+    "Knda": "Kannada",
+    "Mlym": "Malayalam",
+    "Arab": "Arabic",
+}
+
+
 def _attribute(value: str) -> str:
     return escape(value, {'"': "&quot;"})
 
@@ -155,6 +184,7 @@ def user_message(
     lines = [
         f"<question>{escape(question)}</question>",
         f'<answer language="{_attribute(language)}" script="{_attribute(script)}" '
+        f'script_name="{_attribute(SCRIPT_NAMES.get(script, script))}" '
         f'kind="{"deep" if deep else "normal"}">',
     ]
     for number, statement in enumerate(statements, start=1):
@@ -201,6 +231,12 @@ def _kept_by_code(
         else:
             kept.append(SummarySentence(text=text, rests_on=rests_on))
     return kept
+
+
+def left_out_allowed(written: int) -> int:
+    """How many of a reply's sentences may fail with the rest still shown: one from
+    LEAVE_ONE_FROM sentences up, none below (Brain, for v3)."""
+    return 1 if written >= LEAVE_ONE_FROM else 0
 
 
 @dataclass
@@ -250,13 +286,15 @@ async def _write(
     calls.replies.append(structured.reply)
     calls.written = len(structured.value.sentences)
     kept = _kept_by_code(structured.value, len(statements), script, dropped)
-    if len(kept) < calls.written:  # all or nothing: no check is paid for a lost summary
+    may_lose = left_out_allowed(calls.written)
+    if calls.written - len(kept) > may_lose:  # decided by code: no check is paid for
         return []
     verdicts = await asyncio.gather(
         *(_checked(s, statements, titles, settings.support_prompt, calls) for s in kept)
     )
     dropped["support"] += sum(1 for ok in verdicts if not ok)
-    return kept if all(verdicts) else []
+    passed = [s for s, ok in zip(kept, verdicts, strict=True) if ok]
+    return passed if calls.written - len(passed) <= may_lose else []
 
 
 async def summarize(
@@ -273,9 +311,8 @@ async def summarize(
     """The summary of an answer's shown statements, or the reason there is none. Never raises.
     `time_left_s` is what the request's own deadline leaves; the shorter limit counts."""
     began = time.perf_counter()
-    limit = (
-        settings.time_limit_s if time_left_s is None else min(settings.time_limit_s, time_left_s)
-    )
+    own = settings.deep_time_limit_s if deep else settings.time_limit_s
+    limit = own if time_left_s is None else min(own, time_left_s)
     calls = _Calls()
     dropped: Counter[str] = Counter()
     message = user_message(

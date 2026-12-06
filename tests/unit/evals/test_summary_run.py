@@ -112,12 +112,12 @@ def test_the_summary_numbers_count_only_the_answers_it_was_due_for() -> None:
         trace("shown", 2, 3000, support=1),
         trace("shown", 3, 4000),
         trace("late", 0, 9000),
-        trace("empty", 0, 2000, quote=1, support=1),
+        trace("incomplete", 0, 2000, quote=1, support=1),  # all or nothing (0a259c9)
         trace(None),  # a decline: none was due
     ]
     numbers = runner.summary_numbers(traces)
     assert numbers["due"] == 4
-    assert numbers["outcomes"] == {"empty": 1, "late": 1, "shown": 2}
+    assert numbers["outcomes"] == {"incomplete": 1, "late": 1, "shown": 2}
     assert (numbers["sentences_shown"], numbers["sentences_written"]) == (5, 8)
     assert numbers["dropped"] == {"quote": 1, "support": 2}
     assert numbers["ms_median"] == 3500.0
@@ -215,7 +215,7 @@ def test_a_summary_run_records_the_summary_and_says_so(
     code, out = invoke("run", "--set", str(set_file), "--run-id", "r1", "--max-usd", "1",
                        "--summary")  # fmt: skip
     assert code == 0, out
-    assert asked == [True] and "the summary on top (D-78), at most $0.02" in out
+    assert asked == [True] and "the summary on top (D-78), at most $0.03" in out
     folder = tmp_path / "runs" / "r1"
     info = json.loads((folder / "run.json").read_text(encoding="utf-8"))
     body = json.loads((folder / "summary.json").read_text(encoding="utf-8"))["summary"]

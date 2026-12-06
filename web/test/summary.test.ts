@@ -7,6 +7,7 @@ import { SUMMARY_TEXTS, summaryStreams, withSummary } from '../fake/summary.ts';
 import type { RecordedEvent } from '../fake/replay.ts';
 import {
   EMPTY_VIEW,
+  answerReady,
   currentStage,
   foldEvent,
   foldEvents,
@@ -165,4 +166,122 @@ test('without a plan nothing waits: the statements show as they arrive', () => {
 test('a plan never holds a list or passages', () => {
   const planned = foldEvents(upTo(WITH_SUMMARY, 'sentence'));
   assert.equal(waitsForSummary({ ...planned, list: { kind: 'deity', total: 1, rows: [], complete: true } }), false);
+});
+
+// ---- the server's own stream (X8.2) ----
+// A real answer with a summary: request 47ebdc6061fb49fcbfbb94e81fb8d0c6, recorded by Brain from
+// the server on 6 Dec at 20:04 IST. The recording holds library text and stays outside Git; what
+// stands here is its order and its keys only. Its statements are one entry, however many came.
+
+const SERVER_ORDER = [
+  'approved_exact:start',
+  'approved_exact:done',
+  'understand:start',
+  'understand:done',
+  'approved:start',
+  'approved:done',
+  'search:start',
+  'search:done',
+  'select:start',
+  'select:done',
+  'write:start',
+  'sentence…',
+  'write:done',
+  'references',
+  'summary:start',
+  'summary:done',
+  'summary',
+  'done',
+];
+
+const SERVER_KEYS: Record<string, string> = {
+  'first stage': 'count,elapsed_ms,message_key,request_id,stage,status,summary_planned',
+  stage: 'count,elapsed_ms,message_key,request_id,stage,status',
+  sentence: 'sentence,works',
+  references: 'reference_numbers,references,related',
+  summary: 'request_id,sentences',
+  'summary sentence': 'rests_on,text',
+  done: 'approved_answer_id,decision,fixed_text,language,request_id',
+};
+
+function order(stream: readonly RecordedEvent[]): string[] {
+  const out: string[] = [];
+  for (const event of stream) {
+    const entry = event.event === 'stage' ? `${String(event.data.stage)}:${String(event.data.status)}` : event.event === 'sentence' ? 'sentence…' : event.event;
+    if (entry !== 'sentence…' || out.at(-1) !== 'sentence…') out.push(entry);
+  }
+  return out;
+}
+
+function keysOf(stream: readonly RecordedEvent[]): Record<string, string> {
+  const keys = (data: object | undefined) => Object.keys(data ?? {}).sort().join(',');
+  const find = (kind: string) => stream.find((event) => event.event === kind)?.data;
+  const stages = stream.filter((event) => event.event === 'stage');
+  const summary = find('summary') as { sentences?: object[] } | undefined;
+  return {
+    'first stage': keys(stages[0]?.data),
+    stage: keys(stages[1]?.data),
+    sentence: keys(find('sentence')),
+    references: keys(find('references')),
+    summary: keys(summary),
+    'summary sentence': keys(summary?.sentences?.[0]),
+    done: keys(find('done')),
+  };
+}
+
+/** The fake's answer in the server's order: the two silent approved-answer lookups added, so the
+ *  plan rides on `approved_exact`, a stage the page draws no line for. */
+function serverShaped(): RecordedEvent[] {
+  const lookup = (stage: string, status: 'start' | 'done'): RecordedEvent => ({
+    event: 'stage',
+    data: { request_id: 'req-invented-0001', stage, status, message_key: `stage.${stage}`, elapsed_ms: status === 'done' ? 3 : null, count: null },
+  });
+  const understood = ANSWER.findIndex((event) => event.event === 'stage' && event.data.stage === 'understand' && event.data.status === 'done');
+  return withSummary([
+    lookup('approved_exact', 'start'),
+    lookup('approved_exact', 'done'),
+    ...ANSWER.slice(0, understood + 1),
+    lookup('approved', 'start'),
+    lookup('approved', 'done'),
+    ...ANSWER.slice(understood + 1),
+  ]);
+}
+
+test("the fake's summary answer has the server's order and keys", () => {
+  const fake = new Map(summaryStreams(STREAMS)).get('summary') ?? [];
+  const silent = (entry: string) => entry.startsWith('approved_exact:') || entry.startsWith('approved:');
+  assert.deepEqual(order(fake), SERVER_ORDER.filter((entry) => !silent(entry)), 'the fake has no approved-answer lookups');
+  assert.deepEqual(keysOf(fake), SERVER_KEYS);
+  const summaryDone = fake.find((event) => event.event === 'stage' && event.data.stage === 'summary' && event.data.status === 'done');
+  assert.equal(summaryDone?.data.count, SUMMARY_TEXTS.length, "the server's stage done counts the summary's sentences");
+});
+
+test("in the server's order the page holds the statements from the first one until the summary", () => {
+  const stream = serverShaped();
+  assert.deepEqual(order(stream), SERVER_ORDER);
+  assert.deepEqual(keysOf(stream), SERVER_KEYS);
+  const page = events(stream);
+  const firstSentence = stream.findIndex((event) => event.event === 'sentence');
+  const references = stream.findIndex((event) => event.event === 'references');
+  const summaryStart = stream.findIndex((event) => event.event === 'stage' && event.data.stage === 'summary' && event.data.status === 'start');
+  const summary = stream.findIndex((event) => event.event === 'summary');
+  assert.ok(firstSentence > 0 && references > firstSentence && summaryStart > references && summary > summaryStart);
+  for (let i = 0; i < page.length; i += 1) {
+    const view = foldEvents(page.slice(0, i + 1));
+    const where = `after event ${i + 1} (${order(stream.slice(0, i + 1)).at(-1) ?? ''})`;
+    assert.equal(view.summaryPlanned, true, `the plan rides on the silent first stage, ${where}`);
+    assert.equal(waitsForSummary(view), i >= firstSentence && i < summary, where);
+    assert.equal(summaryStarted(view), i >= summaryStart, where);
+    assert.equal(answerReady(view), i >= references, `every statement is in once the references came, ${where}`);
+    assert.equal(shownSummary(view) !== null, i >= summary, where);
+  }
+  const ended = foldEvents(page);
+  assert.equal(ended.phase, 'done');
+  const shown = shownSummary(ended);
+  assert.ok(shown !== null);
+  for (const sentence of shown.sentences) {
+    for (const n of sentence.rests_on) {
+      assert.ok(ended.sentences[n - 1] !== undefined, `rests_on ${n} is a statement as it arrived`);
+    }
+  }
 });

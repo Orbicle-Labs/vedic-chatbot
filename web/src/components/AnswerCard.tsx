@@ -11,6 +11,7 @@ import type { ReactNode } from 'react';
 import { useStageText, useT } from '../i18n.tsx';
 import { langTag } from '../strings.ts';
 import {
+  answerReady,
   canAskDetailed,
   canReport,
   commentatorBlocks,
@@ -20,7 +21,6 @@ import {
   replyTag,
   shownSummary,
   stillWorking,
-  summaryStarted,
   waitsForSummary,
 } from '../stream/answer.ts';
 import type { AnswerView, ShownSentence, StageLine } from '../stream/answer.ts';
@@ -175,7 +175,7 @@ export function AnswerCard({ view, onAsk, onRetry, onDetailed, onReport }: Props
           </ol>
         </section>
       )}
-      {view.related.length > 0 && !revealing && <Related references={view.related} onAsk={onAsk} />}
+      {view.related.length > 0 && !revealing && !waiting && <Related references={view.related} onAsk={onAsk} />}
       {!revealing && <Actions view={view} onDetailed={onDetailed} onReport={onReport} />}
       <Announcement view={view} summary={summary} finished={finished} lang={replyLang} />
     </div>
@@ -282,20 +282,36 @@ function Summary({
   );
 }
 
-/** While the summary the server planned is awaited: what runs now, and once the summary is being
- *  written, that the answer itself is ready and can be read in the fold below. */
+/** While the summary the server planned is awaited: what runs now, and once every statement is in,
+ *  that the answer itself is ready and can be read in the fold below. */
 function SummaryPending({ view }: { view: AnswerView }) {
   const t = useT();
   const stageText = useStageText();
-  const stage = currentStage(view);
-  const ready = summaryStarted(view);
+  // Between two stages none runs: the last one stays, rather than a bare "Working".
+  const stage = currentStage(view) ?? view.stages.at(-1) ?? null;
+  const ready = answerReady(view);
   return (
     <div className="summary-pending">
       <Spinner />
-      <div>
+      <div className="pending-words">
         <p className="pending-title">{ready ? t('ui.summary_pending') : stage !== null ? stageText(stage) : t('stage.unknown')}</p>
         {ready && <p className="pending-hint">{t('ui.summary_pending_hint')}</p>}
+        {ready && <PendingTime />}
       </div>
+    </div>
+  );
+}
+
+/** How long the summary has been awaited since every statement came in: a moving bar, and the
+ *  seconds from 3 on. A deep answer's summary can take some 14 s, and under reduced motion the bar
+ *  and the spinner stand still, so the count is what shows that the page has not stopped. */
+function PendingTime() {
+  const t = useT();
+  const seconds = useSeconds(true);
+  return (
+    <div className="pending-time" aria-hidden="true">
+      <span className="progress-bar" />
+      {seconds >= 3 && <span className="elapsed">{t('ui.seconds', { count: seconds })}</span>}
     </div>
   );
 }
