@@ -41,11 +41,14 @@ from vedic.llm import CallEnded, Reply, complete_structured
 log = structlog.get_logger("vedic.answer")
 
 ROLE = "summarize"
-PROMPT = ("summarize", 1)
-TIME_LIMIT_S = 6.0  # the call and its checks together (Brain's default for D-78)
+# v2 after the trial of 6 Dec: v1's two or three sentences ran past 6 s in 2 of 3 answers.
+PROMPT = ("summarize", 2)
+# The call and its checks together. Brain's default was 6 s; 9 s after that trial, since a
+# Hindi summary costs several tokens a word. Never past the request's own deadline.
+TIME_LIMIT_S = 9.0
 MIN_STATEMENTS = 3  # fewer statements need no summary
-# The prompt asks for two or three short sentences, four for a deep answer. Code keeps at most
-# this many, in order, and counts the rest as dropped: a longer reply is no failure.
+# The prompt asks for at most two sentences, three for a deep answer. Code keeps at most this
+# many, in order, and counts the rest as dropped: a longer reply is no failure.
 MAX_SENTENCES = 6
 STATEMENT = "statement-"  # the support check's stand-in passage ID for a statement
 
