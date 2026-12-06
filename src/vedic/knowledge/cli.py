@@ -25,7 +25,6 @@ from __future__ import annotations
 
 import asyncio
 import sys
-import uuid
 from collections import Counter
 from pathlib import Path
 from typing import Annotated, Any, Literal
@@ -614,15 +613,23 @@ def translations(
 Scope = Literal["mini", "full"]
 
 
-async def _answer_theme(question: themes_run.ThemeQuestion, services: Any) -> themes_run.Answered:
-    """One theme question through session C's answer path, as `vedic answer ask` runs it: the
-    page's shape, the audit row (rule 11) and the cost of its calls under its own tag."""
+def _value(item: Any) -> str | None:
+    """An enum's value, or the string itself, or None."""
+    return None if item is None else str(getattr(item, "value", item))
+
+
+async def _answer_theme(
+    question: themes_run.ThemeQuestion, key: str, services: Any
+) -> themes_run.Answered:
+    """One theme question through session C's answer path, as `vedic answer ask` runs it, with
+    the page's detailed-answer button (C on #402): the page's shape, the audit row (rule 11)
+    under `gen-themes-<key>`, and the cost of its calls under the same tag."""
     from vedic.answer.pipeline import answer_question
     from vedic.api.shown import ShownAnswer
     from vedic.api.stream import client_event
     from vedic.ops import audit
 
-    request_id = f"{themes_run.REQUEST_PREFIX}{uuid.uuid4().hex[:12]}"
+    request_id = themes_run.request_id(key)
     drawn = ShownAnswer()
     last = None
     with ledger.tagged(request_id):
@@ -631,16 +638,32 @@ async def _answer_theme(question: themes_run.ThemeQuestion, services: Any) -> th
         ):
             drawn.add(client_event(event, request_id))
             last = event
+    body = drawn.body()
     record = last.record if last is not None else None
-    if record is not None:
-        audit.record_question(request_id, THEMES_SESSION, (), record, drawn.body())
+    usd = ledger.take_spent(request_id)
+    if record is None:
+        return themes_run.Answered(body=body, decision=None, failed=True, usd=usd)
+    audit.record_question(request_id, THEMES_SESSION, (), record, body)
+    language, script = drawn.done.get("language"), drawn.done.get("script")
     return themes_run.Answered(
-        body=drawn.body(),
-        decision=None if record is None or record.decision is None else str(record.decision),
-        deep=record is not None and record.deep_parts is not None,
-        approved=record is not None and record.approved_by is not None,
-        failed=last is None or last.kind == "error",
-        usd=ledger.take_spent(request_id),
+        body=body,
+        decision=_value(record.decision),
+        route=_value(record.route),
+        deep=record.deep_parts is not None,
+        approved=record.approved_by is not None,
+        failed=last is None or last.kind == "error" or record.error is not None,
+        cut=record.deadline_stage is not None or bool(record.calls_ended),
+        reply_language=f"{language}-{script}" if language and script else language,
+        usd=usd,
+        facts={
+            "deep_parts": record.deep_parts,
+            "deep_check": record.deep_check,
+            "written": record.sentences_written,
+            "shown": record.sentences_shown,
+            "calls_ended": dict(record.calls_ended),
+            "ms_to_end": record.ms_to_end,
+            "usd": round(usd, 4),
+        },
     )
 
 
@@ -652,12 +675,17 @@ async def _draft_themes(
 ) -> list[themes_run.Drafted]:
     from vedic.answer.services import build_services  # the database and Qdrant: only here
 
-    services = await build_services(scope)
+    services = await build_services(scope)  # the frozen default, no changes (C on #402)
 
-    async def answer(question: themes_run.ThemeQuestion) -> themes_run.Answered:
-        return await _answer_theme(question, services)
+    async def answer(question: themes_run.ThemeQuestion, key: str) -> themes_run.Answered:
+        return await _answer_theme(question, key, services)
 
-    return await themes_run.run_drafts(todo, answer=answer, store=store, max_usd=max_usd)
+    def report(result: themes_run.Drafted) -> None:
+        typer.echo(themes_run.fact_line(result))
+
+    return await themes_run.run_drafts(
+        todo, answer=answer, store=store, max_usd=max_usd, report=report
+    )
 
 
 @app.command("themes")
@@ -671,10 +699,14 @@ def themes(
     ],
     max_usd: MaxUsd = None,
     scope: Annotated[Scope, typer.Option(help="mini or full")] = "full",
+    first: Annotated[
+        int, typer.Option(min=0, help="Ask only the first N not yet asked: the pilot. 0 is all.")
+    ] = 0,
 ) -> None:
     """The deep path's answer to each theme question, kept as a draft for the committee (task
-    A3.1, #402). A question already drafted on the same basis is skipped (rule 10); only a
-    finished deep answer, answered or partial, is stored."""
+    A3.1, #402). A question asked before on the same basis is skipped (rule 10). Only a
+    finished theme answer, answered or partial, in the question's language, is stored; each
+    question prints its outcome and its numbers as it is answered."""
     from vedic.ops.approved import add_draft  # session D's drafts table: only here
 
     try:
@@ -684,11 +716,12 @@ def themes(
         raise typer.Exit(2) from error
     store = themes_run.KeptDrafts(themes_run.kept_path(), add_draft)
     todo, skipped = themes_run.pending(asked, themes_run.answer_basis(scope), store)
-    typer.echo(
-        f"Theme questions: {len(asked)}, {len(skipped)} drafted already, {len(todo)} to answer."
-    )
+    typer.echo(f"Theme questions: {len(asked)}, {len(skipped)} asked before, {len(todo)} to ask.")
+    if first:
+        todo = todo[:first]
+        typer.echo(f"The pilot: the first {len(todo)}.")
     if not todo:
-        typer.echo("Nothing to answer. No model is called.")
+        typer.echo("Nothing to ask. No model is called.")
         return
     typer.echo(
         f"Items: {len(todo)} deep answers. Tokens: about "

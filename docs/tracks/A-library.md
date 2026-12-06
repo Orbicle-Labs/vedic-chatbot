@@ -543,6 +543,15 @@ named B.
   - **Rule 10:** each question's key hashes the question, its language, the scope, `pipeline.yaml`, `models.yaml`, `app.yaml` and the answer path's prompts. For now the keys are kept in a file beside `add_draft` (#402 option b); D may choose to keep them in `qa` instead (option a).
   - **Open on #402:** C on the route switch and the day; D on the key, where the run happens, and the draft's shape. The lead, through L, chooses which 50 themes: `themes50` was the scholars' set, and D-70 leaves it without a person.
   - `poe check`: 3,049 passed, and the repo guard passed.
+- **A3.1 after C's and D's answers on #402** (landing 76 carried cc30bf5; merge b5c741a).
+  - **C's rules:** `detailed` stays on and `build_services` stays as it is. A draft is stored only when the route is `theme` and the deep path ran, nothing was cut (no deadline stage and empty `calls_ended`), the decision is `answered` or `partial`, and the reply's language tag (language, plus script when unusual) equals the question's. Each other outcome is named by ID and route.
+  - **The pilot:** `--first 3`. As each question is answered it prints its outcome, route and decision, then `deep_parts`, `deep_check`, sentences written and shown, `calls_ended`, `ms_to_end` and the cost, with no text.
+  - **D's points:**
+    - the request ID is `gen-themes-<key>`, made from the key, so the call-log tag, the audit row and the draft share one ID;
+    - a question asked once on a basis is never asked again, whatever came of it;
+    - the draft takes the reply's language from the shown answer;
+    - only `app.yaml`'s `scope` and `privacy` go into the key, so raising the cap pays no second run.
+  - **Until D's store by request ID is saved,** the asked keys stay in a local file, `asked.jsonl`, which keeps every asked question and not only the stored ones. When D's `asked_before`, `draft_for` and `add_draft(source_request_id=...)` are on `main`, A swaps the store and counts `unservable` by ID.
 
 ### Decided without the lead
 
