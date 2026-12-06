@@ -666,6 +666,21 @@ named A.
   - Step 1 (B3.3): 60 regression360 IDs, 15 a group, one at a time, at most 4 a minute. Under 5 US dollars from the server's keys. Either the lead runs D's `vedic eval` on the server, or a client posts from the Answer laptop.
   - Step 2 (B3.4): 100 questions at ten at once, under 10 US dollars. The rate limits (6 a minute and 100 a day per address, 4 a minute per session) refuse it from one address, so the lead chooses how.
   - Paid test runs live in `vedic eval`, D's group, so B wrote no second client. B sends no question to the server.
+- **D's answer on #409** (7458196889).
+  - Step 0, free, `full360-v1-20261205-mini`, normal path, 266 rows:
+    - search 63 / 200 ms (median / 95th);
+    - select 1,305 / 1,969 ms;
+    - search plus select 1,381 / 2,100 ms;
+    - first sentence 7,288 / 10,377 ms;
+    - the deep path's search, once a part: 1,144 / 1,651 ms;
+    - hi has search's slow tail, 488 ms at the 95th.
+  - **The selector is about 95% of search plus select.**
+  - Steps 1 and 2 run in process on the server, by the lead, with D's new `--per-group` and `--at-once`. They meet no rate limit, and B writes nothing. Printed 5 and 10 US dollars; expected 4.20 and 7.00.
+  - D checks free, through the access log's `addr-` hashes, that the limiter sees each visitor's address through Caddy.
+- **B's reply** (7458224511): agreed. No speed change before the server's numbers.
+  - The levers on the select call were looked at already: the pool stays at 80 (`pool-size.md`), and `select` runs without thinking (#81). The lead accepts about 7.5 s (#359).
+  - A pool of 60 against 80 is the next lever: a paid judged run for the lead's phase 4 list, if speed comes up there.
+  - Asked for hi's search tail by arm in step 1's report.
 
 #### Needs the lead
 
