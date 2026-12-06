@@ -8,6 +8,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 const CSS = readFileSync(new URL('../src/app.css', import.meta.url), 'utf-8');
+const THEME = readFileSync(new URL('../src/theme.css', import.meta.url), 'utf-8');
 const FONT = new URL('../src/fonts/NotoSansDevanagari-wght.ttf', import.meta.url);
 const LICENCE = new URL('../public/fonts/NotoSansDevanagari-OFL.txt', import.meta.url);
 
@@ -47,7 +48,13 @@ test('the page serves its Devanagari font for Devanagari and the Vedic signs onl
   assert.match(CSS, /@font-face \{\s*font-family: 'Vedic Devanagari';\s*src: url\('\.\/fonts\/NotoSansDevanagari-wght\.ttf'\) format\('truetype'\);/);
   assert.match(CSS, /unicode-range: U\+0900-097F, U\+1CD0-1CFF, U\+A8E0-A8FF, U\+200C-200D, U\+25CC;/);
   assert.match(CSS, /font-display: swap;/);
-  assert.match(CSS, /:root \{[^}]*font-family: 'Vedic Devanagari', system-ui,/);
+  // Every font stack of the theme (X8.1) puts the served font first, and the page takes one.
+  const stacks = [...THEME.matchAll(/(--font-[\w-]+):\s*([^;]+);/g)];
+  assert.ok(stacks.length >= 2);
+  for (const [, name, stack] of stacks) {
+    assert.match(stack ?? '', /^'Vedic Devanagari', /, name);
+  }
+  assert.match(CSS, /:root \{[^}]*font-family: var\(--font-ui\);/);
 });
 
 test('the font file is a TrueType font under 400 KB, with its licence beside the page', () => {

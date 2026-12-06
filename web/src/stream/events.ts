@@ -64,6 +64,21 @@ export interface MantraData {
   mantras: MantraLine[];
 }
 
+// The summary that stands on top of an answer (X8.2, D-78): a few sentences that sum up the
+// answer's checked statements. It comes after the last `sentence` and before `done`. `rests_on`
+// holds the 1-based positions of the statements each summary sentence rests on, numbered in the
+// order their `sentence` events came. The shape is Brain's proposal; session D confirms it.
+export interface SummarySentence {
+  text: string;
+  rests_on: number[];
+}
+
+export interface SummaryData {
+  request_id: string;
+  language: string | null;
+  sentences: SummarySentence[];
+}
+
 export interface PartData {
   number: number;
   question: string; // the part's sub-question, a heading above its sentences
@@ -127,6 +142,7 @@ export type StreamEvent =
   | { event: 'references'; data: ReferencesData }
   | { event: 'passages'; data: PassagesData }
   | { event: 'list'; data: ListData }
+  | { event: 'summary'; data: SummaryData }
   | { event: 'done'; data: DoneData }
   | { event: 'error'; data: ErrorData };
 
@@ -141,6 +157,7 @@ export const EVENT_KINDS: readonly EventKind[] = [
   'references',
   'passages',
   'list',
+  'summary',
   'done',
   'error',
 ];

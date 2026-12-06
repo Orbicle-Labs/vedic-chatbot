@@ -1,16 +1,4 @@
-/* The admin page: review screen and numbers. Builds on app.css's tokens. */
-
-:root {
-  --chart-bar: #257de0; /* validated on #ffffff (dataviz validator, single series) */
-  --chart-bar-active: #1b64be;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --chart-bar: #338ced; /* validated on #211f1c */
-    --chart-bar-active: #6aabf1;
-  }
-}
+/* The admin page: review screen and numbers. Builds on the tokens of theme.css, through app.css. */
 
 .admin {
   max-width: 60rem;

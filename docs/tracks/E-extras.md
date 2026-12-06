@@ -46,6 +46,14 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 - [x] **X6.1 Sanskrit question set.** 100 questions whose answer is only in a Sanskrit work, drafted for the scholars to check, in session D's set format.
 - [x] **X7.1 Committee guide.** A draft of how to ask, how to approve an answer and how to report one. Session D finishes it.
 
+### The chat page for the society's showing (6 December, D-78)
+
+The lead's words of 6 Dec, through Brain. The IDs are X8, because X7.1 is the committee guide.
+
+- [ ] **X8.1 A light theme and a finished look.** Light everywhere: no switch to dark. Colours as tokens in one place, contrast at least AA, a calm look for a library of scripture, clear focus states, good at 360 px. The chat page first, then the review screen and the numbers take the same tokens. *Done when:* the page is drawn in headless Edge at phone and desktop width and the picture is read, a test holds every token pair used for text to AA, and `npm test`, `npm run test:view` and `npm run build` pass.
+- [ ] **X8.2 Summary first, "who said what" folded.** When a `summary` event came, it stands on top as the answer, with a fixed line made by code under it, and the statements sit in a fold that is closed at first, with its label and count. With no summary the answer looks as before. *Done when:* the page's side is tested against a hand-made stream in D's agreed shape, and against a recorded one once C and D send it.
+- [ ] **X8.3 Words appear one after another.** The page reveals the checked text (`sentence` and `summary` only) word by word, shows the stages as live progress while the visitor waits, keeps still under `prefers-reduced-motion`, and announces a finished answer once to a screen reader. *Done when:* the reveal is tested with Node and in the rendered view, and seen moving in the dev page.
+
 ## Starting the web page
 
 ```text
@@ -595,6 +603,14 @@ C and D, beside the lead's tab named Brain.
   - the Hindi committee guide outside Git, and `vedic ops admin-tokens`;
   - five rows under "When the page goes wrong", each checked against the code: boxes for Vedic signs, the filter's reply, the cap's limited reply (it lifts when the UTC day turns), the paused mode (the API's 503 before any question goes on), and the busy reply.
   - D checked the last three rows against its code, and X fixed two in 3cb3232. The limited reply has a third cause: the mode cannot be read, so the API takes the safe side. An exact approved match still gets its answer. The busy reply is not given by the API today, because no deadline is wired, so seeing it is a fault for C and D.
+
+### 6 December, the chat page for the society (D-78)
+
+- 6 Dec 19:03 IST, **a new tab `frontend` is session X**, on Brain's PHASE-START, for the lead's showing of the page tonight. Tasks X8.1 to X8.3.
+- **The plan:**
+  - X8.1: the page was already light, and turned dark only on a device set to dark mode. That switch goes. New tokens in `src/theme.css`, shared by the chat page and the admin page, with a test that holds each text pair to AA (4.5:1, 3:1 for large text and edges of controls). Serif headings and the summary, the system's own fonts, no outside font. An empty start screen that says in three lines what the page does. A composer with the button inside, a tidy references panel, a focus ring on everything.
+  - X8.3: a reveal hook in the answer card. One cursor walks the words of the visible checked text in reading order: the statements, or the summary once it came. Each tick shows a few more words, faster when much is waiting, so a whole deep answer is shown in a few seconds. Off under reduced motion and in the rendered tests. The card stops being a live region; one hidden status line says once that the answer is ready and reads it. The progress list gets a spinner on the stage that runs and a seconds counter, so a deep answer's wait never looks stuck.
+  - X8.2: the fold in the card, a hand-made summary stream in the fake (the word `summary`), and the strings in both languages. It goes live before the server's side, because the page skips unknown kinds.
 
 #### Decided without the lead
 

@@ -45,6 +45,18 @@ const EN: Texts = {
   'ui.report_sending': 'Sending',
   'ui.cancel': 'Cancel',
   'ui.report_thanks': 'Thank you. This answer is marked for review.',
+  'ui.sending': 'Sending your question',
+  'ui.seconds': '{count} s',
+  'ui.summary': 'Summary',
+  'ui.summary_note': 'This sums up the checked statements below. Each statement carries its reference.',
+  'ui.who_said_what': 'Who said what',
+  'ui.statements': '{count} statements',
+  'ui.statements.one': '{count} statement',
+  'ui.answer_ready': 'The answer is ready.',
+  'ui.welcome_title': 'How it works',
+  'ui.welcome_1': 'Ask in English or Hindi, in Devanagari or in Roman letters. The answer comes in the language you ask in.',
+  'ui.welcome_2': 'Every statement in an answer carries its reference to the commentary it comes from.',
+  'ui.welcome_3': 'When the library holds no answer, the page says so instead of guessing.',
 
   // stage lines: the start text, and the text with the count once the stage is done
   'stage.understand': 'Understanding the question',
@@ -65,6 +77,7 @@ const EN: Texts = {
   'stage.check.done': 'Checked {count} points',
   'stage.check.done.one': 'Checked {count} point',
   'stage.gap': 'Looking once more',
+  'stage.summary': 'Summing up the answer',
   'stage.unknown': 'Working',
 
   // replies the API sends as a key, not as a fixed text
@@ -110,6 +123,18 @@ const HI: Texts = {
   'ui.report_sending': 'भेजी जा रही है',
   'ui.cancel': 'रद्द करें',
   'ui.report_thanks': 'धन्यवाद। यह उत्तर समीक्षा के लिए चिह्नित कर दिया गया है।',
+  'ui.sending': 'प्रश्न भेजा जा रहा है',
+  'ui.seconds': '{count} सेकंड',
+  'ui.summary': 'सार',
+  'ui.summary_note': 'यह नीचे दिए गए जाँचे हुए कथनों का सार है। हर कथन के साथ उसका संदर्भ है।',
+  'ui.who_said_what': 'किसने क्या कहा',
+  'ui.statements': '{count} कथन',
+  'ui.statements.one': '{count} कथन',
+  'ui.answer_ready': 'उत्तर तैयार है।',
+  'ui.welcome_title': 'यह कैसे काम करता है',
+  'ui.welcome_1': 'अंग्रेज़ी या हिन्दी में पूछें, देवनागरी या रोमन लिपि में। उत्तर उसी भाषा में आता है जिसमें आप पूछते हैं।',
+  'ui.welcome_2': 'उत्तर के हर कथन के साथ उस भाष्य का संदर्भ होता है जिससे वह लिया गया है।',
+  'ui.welcome_3': 'जब पुस्तकालय में उत्तर नहीं होता, तो पृष्ठ अनुमान लगाने के बजाय यही बताता है।',
 
   'stage.understand': 'प्रश्न को समझा जा रहा है',
   'stage.search': 'पुस्तकालय में खोज हो रही है',
@@ -129,6 +154,7 @@ const HI: Texts = {
   'stage.check.done': '{count} बिन्दुओं की जाँच हुई',
   'stage.check.done.one': '{count} बिन्दु की जाँच हुई',
   'stage.gap': 'एक बार और देखा जा रहा है',
+  'stage.summary': 'उत्तर का सार लिखा जा रहा है',
   'stage.unknown': 'काम चल रहा है',
 
   'error.generic': 'कुछ गड़बड़ हो गई। कृपया फिर से प्रयास करें।',

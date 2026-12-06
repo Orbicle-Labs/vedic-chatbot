@@ -13,6 +13,7 @@ import type { AnswerView } from '../../src/stream/answer.ts';
 import { canAskDetailed, foldEvents } from '../../src/stream/answer.ts';
 import { toStreamEvent } from '../../src/stream/events.ts';
 import type { StreamEvent } from '../../src/stream/events.ts';
+import { withSummary } from '../../fake/summary.ts';
 import { STREAMS, recordedStream } from '../recorded.ts';
 import type * as Render from './render.ts';
 
@@ -460,4 +461,106 @@ test('a tag in a mantra line or its reference shows as text and never runs', () 
   );
   assert.doesNotMatch(html, /<script/);
   assert.equal(count(html, '&lt;script&gt;alert(&quot;invented&quot;)&lt;/script&gt;'), 2);
+});
+
+// ---- X8.2: the summary on top, "who said what" folded ----
+
+function summaryStream(name = 'answer'): StreamEvent[] {
+  return withSummary(STREAMS.get(name) ?? []).map((event) => {
+    const parsed = toStreamEvent(event.event, JSON.stringify(event.data));
+    assert.ok(parsed !== null);
+    return parsed;
+  });
+}
+
+test('with a summary, it stands on top and the statements sit in a closed fold', () => {
+  const html = card(foldEvents(summaryStream()));
+  assert.match(html, /<section class="summary" aria-label="Summary"><p class="summary-text" lang="en"><span>In short, both invented teachers/);
+  assert.match(html, /<p class="summary-note">This sums up the checked statements below\. Each statement carries its reference\.<\/p>/);
+  assert.match(html, /<button type="button" class="fold" aria-expanded="false" aria-controls="([^"]+)"><span class="fold-label">Who said what<\/span><span class="fold-count">2 statements<\/span>/);
+  const controls = /aria-controls="([^"]+)"/.exec(html)?.[1] ?? '';
+  assert.ok(html.includes(`<div class="fold-body" id="${controls}" hidden="">`), 'the fold opens the statements');
+  assert.ok(html.indexOf('class="summary"') < html.indexOf('class="statements"'));
+  assert.ok(html.indexOf('class="statements"') < html.indexOf('class="sentence"'), 'the statements are inside the fold');
+  assert.equal(count(html, 'class="sentence"'), 2, 'every statement is still there, with its marker');
+  assert.match(html, /river wakes\.<button[^>]*class="marker"[^>]*>\[2\]<\/button>/);
+  assert.match(html, /<h2>References<\/h2>/, 'the references do not move');
+  assert.ok(html.includes(DETAILED) && html.includes(REPORT));
+});
+
+test('the summary and its fold speak the page language, the summary its own', () => {
+  const html = card(foldEvents(summaryStream()), { lang: 'hi' });
+  assert.match(html, /<section class="summary" aria-label="सार"><p class="summary-text" lang="en">/);
+  assert.match(html, /<span class="fold-label">किसने क्या कहा<\/span><span class="fold-count">2 कथन<\/span>/);
+  assert.match(html, /<p class="summary-note">यह नीचे दिए गए जाँचे हुए कथनों का सार है।/);
+});
+
+test('a deep answer with a summary folds its parts with their headings', () => {
+  const html = card(foldEvents(summaryStream('deep')));
+  assert.ok(html.indexOf('class="summary"') < html.indexOf('class="part"'));
+  assert.ok(html.indexOf('class="statements"') < html.indexOf('class="part"'));
+  assert.equal(count(html, 'class="part"'), 2);
+});
+
+test('with no summary, the answer looks as before: statements open, no fold, no note', () => {
+  for (const name of STREAMS.keys()) {
+    const html = shown(name);
+    assert.doesNotMatch(html, /class="summary|class="statements"|class="fold"/, name);
+  }
+});
+
+test('while the summary is written, the statements stay open and a live line says so', () => {
+  const events = summaryStream();
+  const started = events.findIndex((event) => event.event === 'stage' && event.data.stage === 'summary');
+  const html = card(foldEvents(events.slice(0, started + 1)));
+  assert.doesNotMatch(html, /class="statements"/);
+  assert.equal(count(html, 'class="sentence"'), 2);
+  assert.match(html, /<p class="live" aria-hidden="true"><span class="spinner"><\/span>Summing up the answer<\/p>/);
+});
+
+// ---- X8.3: words one after another, and live progress ----
+
+test('with the reveal on, the first draw shows no word yet, and nothing below the answer', () => {
+  const html = card(foldEvents(recordedStream('answer')), { reveal: true });
+  assert.doesNotMatch(html, /class="sentence"/, 'the words come in one after another after the first draw');
+  assert.match(html, /<div class="answer" aria-busy="true">/);
+  assert.ok(!html.includes(DETAILED) && !html.includes(REPORT), 'the buttons wait for the last word');
+  assert.doesNotMatch(html, /Related mantras/);
+  assert.match(html, /<p class="visually-hidden" role="status"><\/p>/, 'nothing is announced yet');
+});
+
+test('with the reveal on, a summary waits for its words while the fold holds the statements whole', () => {
+  const html = card(foldEvents(summaryStream()), { reveal: true });
+  assert.match(html, /<p class="summary-text" lang="en"><span class="caret" aria-hidden="true"><\/span><\/p>/);
+  assert.doesNotMatch(html, /summary-note/, 'the note comes under the whole summary');
+  assert.equal(count(html, 'class="sentence"'), 2, 'the statements are not walked again');
+});
+
+test('a finished answer is announced once: that it is ready, and its summary or fixed reply', () => {
+  const plain = card(foldEvents(recordedStream('answer')));
+  assert.match(plain, /<div class="answer" aria-busy="false">/);
+  assert.match(plain, /<p class="visually-hidden" role="status">The answer is ready\.<\/p>/);
+  assert.doesNotMatch(plain, /aria-live/, 'the card is no live region, so words are not read one by one');
+  const summed = card(foldEvents(summaryStream()));
+  assert.match(summed, /role="status">The answer is ready\.<span lang="en"> In short, both invented teachers/);
+  const declined = card(foldEvents(recordedStream('not_found')));
+  assert.match(declined, /role="status">The answer is ready\.<span[^>]*> This invented reply stands in for the fixed not-found text\./);
+  const hindi = card(foldEvents(recordedStream('answer')), { lang: 'hi' });
+  assert.match(hindi, /role="status">उत्तर तैयार है।<\/p>/);
+  assert.match(card(foldEvents(recordedStream('answer').slice(0, 8))), /role="status"><\/p>/, 'not while it works');
+});
+
+test('while the visitor waits, each stage shows as done or running, from the first moment', () => {
+  const html = shown('answer', 5);
+  assert.match(html, /<li class="finished"><span class="tick" aria-hidden="true"><\/span>Understanding the question<\/li>/);
+  assert.match(html, /<li class="current"><span class="spinner" aria-hidden="true"><\/span>/);
+  const first = card(foldEvents([]));
+  assert.match(first, /<li class="current"><span class="spinner" aria-hidden="true"><\/span>Sending your question<\/li>/);
+});
+
+test('the page starts with what it does, in three lines, in its own language', () => {
+  const html = render.renderApp();
+  assert.match(html, /<section class="welcome" aria-labelledby="welcome-title"><h2 id="welcome-title">How it works<\/h2><ol><li>/);
+  assert.equal(count(html, '<li>'), 3);
+  assert.match(html, /<span class="emblem" aria-hidden="true"><svg/);
 });
