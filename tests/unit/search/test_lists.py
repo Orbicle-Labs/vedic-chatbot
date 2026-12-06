@@ -65,6 +65,8 @@ def parse(text: str) -> ListRequest | None:
         ("शब्द रथम् किस मंत्र में आता है?", ("word", "रथम्", "रथम्")),
         ("shabd रथम् kis mantra mein aata hai", ("word", "रथम्", "रथम्")),
         ("Which mantras does the seer Sudhanva have?", ("seer", "Sudhanva", "सुधन्वा")),
+        # A on #403: a lead-in sentence's "what did" does not reach the next sentence
+        ("What did the seer Sudhanva see? Which mantras are his?", ("seer", "Sudhanva", "सुधन्वा")),
     ],
 )
 def test_a_list_question_is_noticed(question: str, expected: tuple[str, str, str]) -> None:

@@ -650,6 +650,10 @@ named A.
     - regression360 (both forms), sanskrit100, smoke, pasted and references: none taken;
     - C's 9 probes: the 2 "what do ... mantras say" forms leave, and the rest read as before.
   - The red team, c25-nomantra and the invented-name set are on the Answer laptop, so C or D checks those.
+- **Landing 76** (#403, merge b5c741a, from the reviewed head cc30bf5, notice #404). It held the sync, e8d75b9 and A3.1's command against fakes (cc30bf5). B cross-checked A's commits (7457925508): rule 4, the gateway, the rule-10 key, the audit row, invented test text. A's cross-check of B is 7457941985.
+- **The list cue is read one sentence at a time** (A's nit on #403). Before, the "what do" pair was looked for anywhere before the mantra word, so a lead-in took the cue away: "What did the seer ... see? Which mantras are his?".
+  - Sentences end at . ? ! । or ॥ before a space or the end, so "1.2.3" stays whole.
+  - Free check unchanged: exact-v0 lists 300 of 300, and every other set 0.
 
 #### Needs the lead
 
