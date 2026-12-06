@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from collections import Counter, defaultdict
 from datetime import timedelta
+from pathlib import Path
 
 import typer
 
@@ -360,3 +361,78 @@ def audit(
     if problems:
         raise typer.Exit(1)
     typer.echo("The audit trail is whole.")
+
+
+drafts_app = typer.Typer(
+    no_args_is_help=True,
+    help="Theme drafts: a free copy from the Answer laptop to the server (#402, D-60).",
+)
+app.add_typer(drafts_app, name="drafts")
+
+SCOPES = ("full", "mini")
+
+
+def _library_line(scope: str) -> str:
+    """This database's own fingerprint line of the scope's library (session A's, read only)."""
+    from vedic.core.database import get_engine
+    from vedic.library.build import fingerprint
+
+    if scope not in SCOPES:
+        raise typer.BadParameter(f"--scope is one of {', '.join(SCOPES)}")
+    return fingerprint(get_engine(), "mini" if scope == "mini" else "full")
+
+
+def _outside_git(path: Path) -> Path:
+    """The drafts file holds library text, so it never lies inside the repository (rule 1)."""
+    from vedic.core.config import REPO_ROOT
+
+    resolved = path.resolve()
+    if resolved.is_relative_to(REPO_ROOT.resolve()):
+        raise typer.BadParameter("the file holds library text: put it under ../vedic-local")
+    return resolved
+
+
+@drafts_app.command("export")
+def drafts_export(
+    out: str = typer.Option(..., "--out", help="The file to write, under ../vedic-local."),
+    scope: str = typer.Option("full", help="The library the drafts cite: full or mini."),
+    prefix: str = typer.Option(
+        "gen-themes-", help="Export the drafts whose source request starts so."
+    ),
+) -> None:
+    """Write the drafts still waiting for the committee into one file, with this laptop's
+    library line, for `vedic ops drafts import` on the server. Costs nothing."""
+    from vedic.ops import drafts
+
+    path = _outside_git(Path(out))
+    line = _library_line(scope)
+    n = drafts.export_drafts(path, prefix=prefix, library=line)
+    typer.echo(f"{n} drafts whose source request starts with {prefix!r} written to {path}")
+    typer.echo(f"They cite: {line}")
+
+
+@drafts_app.command("import")
+def drafts_import(
+    path: str = typer.Argument(..., help="A file made by `vedic ops drafts export`."),
+    scope: str = typer.Option("full", help="The library the drafts cite: full or mini."),
+) -> None:
+    """Add the file's drafts for the committee. The whole file is refused when it cites another
+    library than this one. A draft already here is kept as it is, and one that could not be
+    approved is named and left out. Costs nothing: approval gives each its vector."""
+    from vedic.ops import drafts
+
+    file = _outside_git(Path(path))
+    line = _library_line(scope)
+    try:
+        done = drafts.import_drafts(file, library=line)
+    except drafts.DraftFileError as error:
+        typer.echo(f"Refused, nothing written: {error}", err=True)
+        raise typer.Exit(1) from error
+    typer.echo(f"Library here: {line}")
+    typer.echo(f"Added {len(done.added)}, already here {len(done.present)}.")
+    if done.present:
+        typer.echo(f"  Already here: {_first(list(done.present))}")
+    if done.unservable:
+        typer.echo(f"  Left out, the committee could not approve them: {len(done.unservable)}")
+        for source, why in done.unservable:
+            typer.echo(f"    {source}: {why}")

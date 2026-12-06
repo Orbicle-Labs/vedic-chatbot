@@ -5,7 +5,9 @@ reported answers in ops.ask_log and ops.feedback. Only session D's code writes t
                            `nearest(vector, k)` by cosine over the approved answers
     list_items, get_item   the review screen's lists and items, in X's shapes (#101)
     approve, retire        the committee's two decisions, each written to qa.review_log
-    add_draft              an answer waiting for a decision, such as a theme draft
+    add_draft              an answer waiting for a decision, such as a theme draft, stored once
+                           for its source request (#402, rule 10)
+    draft_for, asked_before  whether a request already has a row here, or an audit row
     numbers                the page of numbers (X4.1): questions, cost, stages, decisions
 
 An approved answer keeps its question twice (session C, D-62): `question` is the standalone
@@ -572,7 +574,8 @@ def approve(
 ) -> str:
     """Approve a draft, or store a reported answer as a new approved answer. Returns the
     approved answer's ID. `embed_question` gives the standalone question's vector for the
-    usual match; without one the answer is served on the exact match only."""
+    usual match, also for a draft stored without one; without it the answer is served on the
+    exact match only."""
     db = engine or get_engine()
     with db.begin() as conn:
         row = conn.execute(
@@ -586,6 +589,16 @@ def approve(
             _, why = servable(dict(row._mapping))
             if why is not None:  # it could not be served whole: approving it would change nothing
                 raise ReviewError("unservable", why)
+            if row.vector is None and embed_question is not None:
+                # A draft stored without a vector, such as a theme draft (#402), gets one now, as
+                # a reported answer does, so it is served on the usual match, not only the exact.
+                vector = embed_question(row.question)
+                if vector is not None:
+                    conn.execute(
+                        sa.update(approved_answers)
+                        .where(approved_answers.c.approved_answer_id == item_id)
+                        .values(vector=list(vector))
+                    )
             _set_status(conn, item_id, "approved")
             _log(conn, item_id, "approved", reviewer, note, item_id)
             return item_id
@@ -704,27 +717,107 @@ def add_draft(
     *,
     typed: str | None = None,
     vector: Sequence[float] | None = None,
+    source_request_id: str | None = None,
     engine: sa.Engine | None = None,
 ) -> str:
-    """An answer waiting for the committee, such as a theme draft, in the shown shape. It
-    must carry the whole shape (every sentence cited, reference_numbers, parts and a
-    decision, answered or partial), or approve() refuses it as unservable (audit 2.1)."""
-    new_id = uuid.uuid4().hex
+    """An answer waiting for the committee, such as a theme draft, in the shown shape
+    (`ShownAnswer.body()`). Returns the draft's ID.
+
+    It must carry the whole shape (every sentence cited, reference_numbers, parts and a
+    decision, answered or partial), or it is refused here with `ReviewError("unservable")`,
+    before any write: approve() would refuse it too (audit 2.1).
+
+    `source_request_id` is the request the answer came from, whose audit row it shares, such as
+    a theme draft's `gen-themes-<key>` (#402, rule 10). A second call with the same ID stores
+    nothing and returns the first row's ID, whatever the committee decided on it."""
+    values = draft_values(
+        question,
+        language,
+        answer,
+        question_key=_exact_key(typed) if typed else None,
+        vector=vector,
+        source_request_id=source_request_id,
+    )
+    answer_id, _ = store_draft(values, engine=engine)
+    return answer_id
+
+
+def draft_values(
+    question: str,
+    language: str,
+    answer: Mapping[str, Any],
+    *,
+    question_key: str | None,
+    vector: Sequence[float] | None = None,
+    source_request_id: str | None = None,
+) -> dict[str, Any]:
+    """A draft's row, or `ReviewError("unservable", why)` for an answer the committee could not
+    approve: one not shown as answered or partial (an answer served as approved is no new
+    draft), or one that cannot be served whole."""
+    decision = answer.get("decision")
+    if decision not in SHOWN_DECISIONS:
+        raise ReviewError("unservable", "decision_not_answered_or_partial")
+    values: dict[str, Any] = {
+        "status": "draft",
+        "source": "draft",
+        "source_request_id": source_request_id,
+        "question": question,
+        "question_key": question_key,
+        "language": language,
+        "decision": decision,
+        "answer": dict(answer),
+        "vector": list(vector) if vector is not None else None,
+    }
+    _, why = servable({"approved_answer_id": source_request_id or "draft", **values})
+    if why is not None:
+        raise ReviewError("unservable", why)
+    return values
+
+
+def store_draft(values: Mapping[str, Any], *, engine: sa.Engine | None = None) -> tuple[str, bool]:
+    """Write a draft's row from `draft_values`. Returns its ID and whether it is new: a row with
+    the same `source_request_id` is kept as it is, in any status. The lock on that ID makes two
+    writers of the same draft wait for each other, so neither stores it twice."""
+    source = values.get("source_request_id")
     with (engine or get_engine()).begin() as conn:
-        _insert(
-            conn,
-            new_id,
-            status="draft",
-            source="draft",
-            source_request_id=None,
-            question=question,
-            question_key=_exact_key(typed) if typed else None,
-            language=language,
-            decision=answer.get("decision"),
-            answer=dict(answer),
-            vector=list(vector) if vector is not None else None,
-        )
-    return new_id
+        if source:
+            conn.execute(sa.select(sa.func.pg_advisory_xact_lock(sa.func.hashtext(source))))
+            found = _draft_for(conn, source)
+            if found is not None:
+                return found, False
+        new_id = uuid.uuid4().hex
+        _insert(conn, new_id, **values)
+    return new_id, True
+
+
+def _draft_for(conn: sa.Connection, source_request_id: str) -> str | None:
+    stmt = (
+        sa.select(approved_answers.c.approved_answer_id)
+        .where(approved_answers.c.source_request_id == source_request_id)
+        .order_by(approved_answers.c.created, approved_answers.c.approved_answer_id)
+        .limit(1)
+    )
+    found = conn.execute(stmt).scalar()
+    return str(found) if found is not None else None
+
+
+def draft_for(source_request_id: str, *, engine: sa.Engine | None = None) -> str | None:
+    """The ID of the row that came from this request, in any status, or None (#402, rule 10).
+    A draft the committee turned down is found too, so a second run does not bring it back."""
+    with (engine or get_engine()).connect() as conn:
+        return _draft_for(conn, source_request_id)
+
+
+def asked_before(request_id: str, *, engine: sa.Engine | None = None) -> str | None:
+    """The decision of this request's audit row in ops.ask_log, or None if it was never asked
+    (#402, rule 10). A decline or a cut-off was paid for too, so a theme run skips its key.
+    A row with no decision gives "unknown"."""
+    stmt = sa.select(ask_log.c.decision).where(ask_log.c.request_id == request_id)
+    with (engine or get_engine()).connect() as conn:
+        row = conn.execute(stmt).first()
+    if row is None:
+        return None
+    return str(row.decision) if row.decision else "unknown"
 
 
 # ---------------------------------------------------------------- the numbers (X4.1)
