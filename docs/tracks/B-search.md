@@ -681,6 +681,10 @@ named A.
   - The levers on the select call were looked at already: the pool stays at 80 (`pool-size.md`), and `select` runs without thinking (#81). The lead accepts about 7.5 s (#359).
   - A pool of 60 against 80 is the next lever: a paid judged run for the lead's phase 4 list, if speed comes up there.
   - Asked for hi's search tail by arm in step 1's report.
+- **Synced the Answer laptop's landing 81** (412d295 as 58afa12): D's side of the theme drafts, a hand-off for A. `poe check`: 3,067 passed.
+- **Landing 77** (#410, merge 5ff7b74, from the reviewed head 486ed47, notice #411), at A's NEED, for C and D: A3.1's theme drafts on D's store, and B's 7f94ac6. B's cross-check of A's 4 commits: 7458298986. A's of B's 4: 7458307681. `poe check`: 3,070 passed.
+  - A's notes, logged with no change: a colon lead-in, or a "?" with no space after it, still takes the list cue away. Both are safe misses.
+- #266 closed: the full library's stopgap is not needed now that the server holds it.
 
 #### Needs the lead
 
