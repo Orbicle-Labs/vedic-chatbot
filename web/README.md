@@ -18,7 +18,7 @@ The admin page, with the review screen and the page of numbers, is `http://127.0
 
 To talk to session D's real API instead, start it (`uv run poe api`, port 8010) and run the page with `VEDIC_WEB_API=http://127.0.0.1:8010 npm run dev`.
 
-The fake API replays the recorded streams in `../tests/fixtures`, which session D writes with `uv run python -m vedic.api.demo`. To see one ending, put its name as a word in the question, for example `show deep`, `clarify`, `list`, `declined_related`, `passages`, `error_after_sentences`. A question with no name replays the full answer. `summary` and `deep_summary` replay the full answer and the deep answer with a hand-made summary on top (X8.2, `fake/summary.ts`), until the server's summary is recorded. The word `busy` gives the API's 429, and `paused` its 503.
+The fake API replays the recorded streams in `../tests/fixtures`, which session D writes with `uv run python -m vedic.api.demo`. To see one ending, put its name as a word in the question, for example `show deep`, `clarify`, `list`, `declined_related`, `passages`, `error_after_sentences`. A question with no name replays the full answer. `summary` and `deep_summary` replay the full answer and the deep answer with a hand-made summary on top (X8.2, `fake/summary.ts`), until the server's summary is recorded. Their first stage event carries `summary_planned`, as the server's does when its summary switch is on, so the statements wait in the closed fold and the summary is typed first. `summary_late` is planned but no summary comes, and `summary_unplanned` sends a summary without the field. The word `busy` gives the API's 429, and `paused` its 503.
 
 ## Check it
 

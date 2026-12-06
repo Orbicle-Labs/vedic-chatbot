@@ -306,10 +306,10 @@ cd /srv/vedic/vedic-chatbot && git pull --ff-only && uv sync && uv run poe migra
 scp -r web/dist vedic@<server address>:/srv/vedic/web-dist-new
 ```
 
-Then on the server. Caddy reads the files from the folder, so it needs no restart:
+Then on the server. Move the old page aside, move the new one in, then remove the old one, so the page is gone for only a moment between the two moves. Caddy reads the files from the folder, so it needs no restart:
 
 ```bash
-rm -rf /srv/vedic/web-dist && mv /srv/vedic/web-dist-new /srv/vedic/web-dist
+cd /srv/vedic && mv web-dist web-dist-old && mv web-dist-new web-dist && rm -rf web-dist-old
 ```
 
   If a copy stopped halfway, run `rm -rf /srv/vedic/web-dist-new` on the server before you copy again.

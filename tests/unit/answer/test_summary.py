@@ -185,7 +185,30 @@ def test_a_summary_is_due_only_when_on_and_with_enough_statements() -> None:
     assert due(STATEMENTS[:2], SummarySettings(min_statements=2))
 
 
-async def test_code_and_the_support_check_decide_which_sentences_are_kept(
+async def test_a_summary_whose_sentences_all_pass_is_shown_whole(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake_model(
+        monkeypatch,
+        [
+            ("Two invented works speak of the lamp.", [1, 1, 2]),
+            ("The Zorvexian Gloss says the lamp shows the way.", [3]),
+        ],
+    )
+    asked = fake_support(monkeypatch)
+    result = await made()
+    assert result.outcome == "shown"
+    assert result.sentences == (
+        SummarySentence(text="Two invented works speak of the lamp.", rests_on=(1, 2)),
+        SummarySentence(text="The Zorvexian Gloss says the lamp shows the way.", rests_on=(3,)),
+    )
+    assert (result.written, result.dropped) == (2, {})
+    assert len(asked) == 2
+    assert len(result.replies) == 3  # the summary call and two checks
+    assert result.ended == ()
+
+
+async def test_a_sentence_code_drops_shows_no_summary_and_no_check_is_paid_for(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     fake_model(
@@ -196,22 +219,33 @@ async def test_code_and_the_support_check_decide_which_sentences_are_kept(
             ("A fourth statement is named.", [4]),
             ('One calls it "care".', [2]),
             ("दीपक की बात दो ग्रंथ करते हैं।", [1]),
-            ("This one is partly said.", [3]),
+            ("This one is said.", [3]),
             ("It names no statement.", []),  # the seventh: past MAX_SENTENCES, never read
         ],
     )
     asked = fake_support(monkeypatch)
     result = await made()
-    assert result.outcome == "shown"
-    assert result.sentences == (
-        SummarySentence(text="Two invented works speak of the lamp.", rests_on=(1, 2)),
-        SummarySentence(text="The Zorvexian Gloss says the lamp shows the way.", rests_on=(3,)),
+    assert (result.outcome, result.sentences, result.written) == ("incomplete", (), 7)
+    assert result.dropped == {"positions": 1, "quote": 1, "script": 1, "length": 1}
+    assert asked == []  # all or nothing: a lost summary pays for no check
+    assert len(result.replies) == 1
+
+
+async def test_one_sentence_the_support_check_does_not_find_supported_drops_the_whole_summary(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake_model(
+        monkeypatch,
+        [
+            ("Two invented works speak of the lamp.", [1, 2]),
+            ("This one is partly said.", [3]),
+        ],
     )
-    assert result.written == 7
-    assert result.dropped == {"positions": 1, "quote": 1, "script": 1, "support": 1, "length": 1}
-    assert len(asked) == 3  # only the sentences code kept are paid for
-    assert len(result.replies) == 4  # the summary call and three checks
-    assert result.ended == ()
+    asked = fake_support(monkeypatch)
+    result = await made()
+    assert (result.outcome, result.sentences, result.written) == ("incomplete", (), 2)
+    assert result.dropped == {"support": 1}
+    assert len(asked) == 2
 
 
 async def test_the_support_check_reads_the_statements_a_sentence_rests_on_under_their_works(
@@ -263,11 +297,14 @@ async def test_a_failed_summary_call_shows_nothing_and_a_cut_off_one_is_counted(
     assert (result.outcome, result.ended) == ("failed", (cut,))
 
 
-async def test_no_sentence_left_means_an_empty_summary(monkeypatch: pytest.MonkeyPatch) -> None:
-    fake_model(monkeypatch, [("This one is partly said.", [1]), ('A "quote".', [2])])
-    fake_support(monkeypatch)
+async def test_a_reply_with_no_sentence_is_an_empty_summary(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fake_model(monkeypatch, [])
+    asked = fake_support(monkeypatch)
     result = await made()
-    assert (result.outcome, result.sentences, result.written) == ("empty", (), 2)
+    assert (result.outcome, result.sentences, result.written) == ("empty", (), 0)
+    assert asked == []
 
 
 # ---------------------------------------------------------------- in the pipeline

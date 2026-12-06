@@ -20,6 +20,8 @@ import {
   replyTag,
   shownSummary,
   stillWorking,
+  summaryStarted,
+  waitsForSummary,
 } from '../stream/answer.ts';
 import type { AnswerView, ShownSentence, StageLine } from '../stream/answer.ts';
 import type { ListData, MantraLine, Reference, ShownPassage, SummaryData } from '../stream/events.ts';
@@ -64,19 +66,30 @@ export function AnswerCard({ view, onAsk, onRetry, onDetailed, onReport }: Props
   const stageText = useStageText();
 
   // The run of text the cursor walks: the summary once it came, else the statements in reading
-  // order. Text outside the run shows whole: the statements, folded under a summary.
+  // order. Text outside the run shows whole: the statements, folded under a summary. While a
+  // summary the server planned may still come, nothing is walked: the statements collect in the
+  // closed fold, and the summary is the first text typed.
   const summary = shownSummary(view);
+  const waiting = waitsForSummary(view);
+  const [foldOpen, setFoldOpen] = useState(false);
+  const [readEarly, setReadEarly] = useState(false); // opened while the summary was awaited
   const statements = inPlanOrder(view.sentences);
-  const texts = summary !== null ? summary.sentences.map((s) => s.text) : statements.map((s) => s.text);
+  const run = summary !== null ? 'summary' : waiting ? 'held' : 'statements';
+  const texts = run === 'summary' ? (summary?.sentences ?? []).map((s) => s.text) : run === 'held' ? [] : statements.map((s) => s.text);
   const counts = texts.map(wordCount);
   const total = counts.reduce((sum, n) => sum + n, 0);
-  const revealed = useReveal(summary !== null ? 'summary' : 'statements', total);
+  // Statements the visitor already read in the fold are never typed out again.
+  const revealed = useReveal(run, total, run === 'statements' && readEarly);
   const shownWords = wordsShown(counts, revealed);
   const revealing = revealed < total;
   const statementWords = new Map<ShownSentence, number>();
-  if (summary === null) {
+  if (run === 'statements') {
     statements.forEach((sentence, i) => statementWords.set(sentence, shownWords[i] ?? 0));
   }
+  const toggleFold = () => {
+    if (!foldOpen && waiting) setReadEarly(true);
+    setFoldOpen(!foldOpen);
+  };
   const shown: Shown = (sentence) => {
     const words = statementWords.get(sentence);
     return words === undefined || words >= wordCount(sentence.text) ? null : words;
@@ -99,9 +112,9 @@ export function AnswerCard({ view, onAsk, onRetry, onDetailed, onReport }: Props
   // The reply's own language, once the stream has said it; the page's labels keep the page's.
   const replyLang = langTag(replyTag(view));
   // The progress lines stay until the first word shows, so the card is never empty between them.
-  const working = stillWorking(view) || (summary === null && total > 0 && revealed === 0);
+  const working = stillWorking(view) || (run === 'statements' && !view.summaryPlanned && total > 0 && revealed === 0);
   const stage = currentStage(view);
-  const live = view.phase === 'waiting' && !working && !revealing;
+  const live = view.phase === 'waiting' && !working && !revealing && !waiting;
   const finished = view.phase === 'done' && !revealing;
   const body = view.sentences.length > 0 && <Body view={view} lang={replyLang} shown={shown} />;
   return (
@@ -131,7 +144,14 @@ export function AnswerCard({ view, onAsk, onRetry, onDetailed, onReport }: Props
       {summary !== null && (
         <Summary summary={summary} words={shownWords} lang={langTag(summary.language) ?? replyLang} done={!revealing} />
       )}
-      {summary !== null ? <Statements count={view.sentences.length}>{body}</Statements> : body}
+      {waiting && <SummaryPending view={view} />}
+      {summary !== null || waiting ? (
+        <Statements count={view.sentences.length} open={foldOpen} onToggle={toggleFold}>
+          {body}
+        </Statements>
+      ) : (
+        body
+      )}
       {live && (
         <p className="live" aria-hidden="true">
           <span className="spinner" />
@@ -262,14 +282,42 @@ function Summary({
   );
 }
 
-/** The statements under a summary: "who said what", closed at first, opened by a tap. */
-function Statements({ count, children }: { count: number; children: ReactNode }) {
+/** While the summary the server planned is awaited: what runs now, and once the summary is being
+ *  written, that the answer itself is ready and can be read in the fold below. */
+function SummaryPending({ view }: { view: AnswerView }) {
   const t = useT();
-  const [open, setOpen] = useState(false);
+  const stageText = useStageText();
+  const stage = currentStage(view);
+  const ready = summaryStarted(view);
+  return (
+    <div className="summary-pending">
+      <Spinner />
+      <div>
+        <p className="pending-title">{ready ? t('ui.summary_pending') : stage !== null ? stageText(stage) : t('stage.unknown')}</p>
+        {ready && <p className="pending-hint">{t('ui.summary_pending_hint')}</p>}
+      </div>
+    </div>
+  );
+}
+
+/** The statements under a summary: "who said what", closed at first, opened by a tap. Its count
+ *  grows while the statements collect for a summary still to come. */
+function Statements({
+  count,
+  open,
+  onToggle,
+  children,
+}: {
+  count: number;
+  open: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}) {
+  const t = useT();
   const id = useId();
   return (
     <section className="statements">
-      <button type="button" className="fold" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+      <button type="button" className="fold" aria-expanded={open} aria-controls={id} onClick={onToggle}>
         <span className="fold-label">{t('ui.who_said_what')}</span>
         <span className="fold-count">{t('ui.statements', { count })}</span>
         <svg className="chevron" viewBox="0 0 16 16" aria-hidden="true" focusable="false">

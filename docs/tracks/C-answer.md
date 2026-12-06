@@ -2687,3 +2687,25 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - **Cost:** about 1 cent more for a normal answer and about 1.5 cents for a deep one.
   - **Tests:** 22 in `tests/unit/answer/test_summary.py`, on invented text and fakes. D's retention lists take the five fields in a save of D's own, right after this one.
   - **Not yet on:** the turn-on in `build_services` is a commit of its own. It comes after D's `client_event` mapping is saved, and after 2 or 3 live questions here (one normal, one deep, one in Hindi) once the local Postgres login is mended.
+- 6 Dec 19:30 IST, **D-78 trial on recorded answers, then prompt v2 and the 9-second limit** (Brain's idea while Postgres is down; Brain's word on 9 s, its own default). Tool: `vedic answer summary-trial <run>` (3457181, and the options of this save). It runs the real `summarize` call and the real support checks on a recorded answer's shown statements. Each answer's calls have their own `cli-summary-trial-` tag. The statements and summaries go only to `../vedic-local/reports/c/summary-trial/`. Run: `full360-v1-20261205-mini`. Answers are chosen by code: the first answered English normal, deep and Hindi normal answers with at least 3 statements. All of this run's deep answers are Hindi.
+  - **v1, 6 s, 3 answers ($0.020): 1 shown.**
+    - q1000 (normal, Hindi) was shown in 4.05 s.
+    - q2000 (normal, English, 7 statements) was late. The call alone took 4.6 s for 283 tokens out.
+    - q1013 (deep, Hindi, 8 statements) was late. The call took 5.2 s for 600 tokens out, the role's whole limit, with stop reason `end_turn`.
+    - The support checks run side by side and add 0.8 to 1.4 s.
+  - **v2, 9 s, 6 answers plus one repeat ($0.037): 6 of 7 shown.**
+    - The prompt now asks for at most two sentences under 25 words each, three for a deep answer, joining what the statements share. The line about reference marks is gone, because the page draws none on the summary.
+    - Every try ended within 5.6 s: the call took 2.8 to 4.5 s, and the slowest check 1.1 to 1.3 s.
+    - Output was 152 to 259 tokens, none near 600.
+    - Of 14 sentences written, 11 were kept. 1 was dropped by the support check (q2000) and 2 by the script check (q1015's first try).
+    - q1015 was shown on a second try, in 5.5 s. The first try's reply was not kept, so why it left Devanagari is not known. The trial now writes such a reply to its report.
+  - **The reading of the 11 kept sentences:**
+    - Nothing was added beyond the statements they name.
+    - No commentator's reading was turned into what the Veda says, and every sentence names its commentator.
+    - The language and script are right in all of them.
+    - Five of the six shown summaries join two or more statements in a sentence. These read as a summary, not a shortened list (v1's q1000 read as a list).
+    - Two weak points:
+      - In q2000, the dropped sentence leaves a summary that answers only the first half of the question. The statements below still give both halves.
+      - In q2006, one sentence uses another commentator's wording for one phrase of its owner's point, close in sense, and the support check passed it.
+  - **Order of `rests_on`:** it counts the statements in the order of the sentence events, which is the order of `done.answer.sentences` and of the references. On the deep path that is the plan order, except when a missing part is written again after the others. For the page (X): map `rests_on` by each statement's place in arrival, not by its place in the fold.
+  - **The switch stays off.** The full path cannot run here while the Postgres login is broken. Brain puts the choice to the lead: mend the database first, or turn it on with this trial as the evidence.

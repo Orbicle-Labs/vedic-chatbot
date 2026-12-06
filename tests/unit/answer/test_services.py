@@ -192,6 +192,28 @@ async def test_the_service_asks_for_the_dense_arm_when_the_pipeline_enables_it(
     assert (seen["qdrant"] is not None) is enabled
 
 
+async def test_the_service_turns_the_summary_on_and_a_measured_run_can_turn_it_off(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """D-78, on in the code on Brain's word: build_services has the summary with its defaults,
+    and "summary off" is None. Measured runs take it off by dataclasses.replace."""
+    import dataclasses
+
+    from vedic.answer.summary import SummarySettings
+
+    async def build(scope: str, *, dense: bool = False, qdrant: Any = None) -> _Search:
+        return _Search()
+
+    monkeypatch.setattr(services, "build_search", build)
+    monkeypatch.setattr(services, "exact_index", lambda scope: None)
+    monkeypatch.setattr(services, "reference_finder", lambda index: lambda text: None)
+    monkeypatch.setattr(services, "dense_on", lambda pipeline=None: False)
+    built = await services.build_services("mini")
+    assert built.summary == SummarySettings()
+    assert built.summary.time_limit_s == 9.0
+    assert dataclasses.replace(built, summary=None).summary is None
+
+
 async def test_the_theme_finder_is_built_once_for_the_scope_and_is_the_topic_hook(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

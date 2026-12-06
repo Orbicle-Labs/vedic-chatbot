@@ -470,6 +470,35 @@ button {
   font-weight: 700;
 }
 
+/* While a planned summary is awaited: where it will stand, what runs, and that the statements can
+   already be read. */
+.summary-pending {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  margin: 0 0 1rem;
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-soft);
+}
+
+.summary-pending .spinner {
+  margin-top: 0.25rem;
+}
+
+.pending-title {
+  margin: 0;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.pending-hint {
+  margin: 0.15rem 0 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
 .statements {
   border: 1px solid var(--line);
   border-radius: var(--radius-md);

@@ -11,6 +11,9 @@ export interface StageData {
   message_key: string | null; // the page turns it into text in the user's language
   elapsed_ms: number | null;
   count: number | null; // set on a stage's done event, such as the passages found
+  // On the request's first stage event when the server's summary switch is on (X8.2, D-78): a
+  // summary may follow the statements, so the page collects them in the fold until it comes.
+  summary_planned?: boolean;
 }
 
 export interface ClarifyData {

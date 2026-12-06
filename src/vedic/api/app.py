@@ -50,7 +50,7 @@ from vedic.answer.understand import Turn
 from vedic.api import ready, review, wiring
 from vedic.api.sessions import SessionTurns, answer_as_shown
 from vedic.api.shown import ShownAnswer
-from vedic.api.stream import blocked, client_event, safe_error, sse
+from vedic.api.stream import blocked, client_event, safe_error, sse, summary_planned
 from vedic.guard import accesslog, content, privacy
 from vedic.guard.admin import FailedAttempts
 from vedic.guard.limits import Limits, RateLimiter
@@ -91,11 +91,17 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             wiring.scope_from(scope),
             approved=app.state.approved_store,
             redact_contacts=app.state.redact_contacts,  # as the intake, one setting
-            on_services=lambda services: noted.update(arms=list(getattr(services, "arms", ()))),
+            on_services=lambda services: noted.update(
+                arms=list(getattr(services, "arms", ())),
+                summary=getattr(services, "summary", None) is not None,
+            ),
         )
         # What was wired, for /readyz: the scope and the search arms a question will use.
         app.state.wired = {"scope": scope, "arms": noted.get("arms", [])}
-        log.info("pipeline_wired", scope=scope)
+        # D-78: whether session C's build_services turned the summary on top on, so a
+        # question's first stage can tell the page that a summary may come.
+        app.state.summary_on = bool(noted.get("summary"))
+        log.info("pipeline_wired", scope=scope, summary=app.state.summary_on)
         # The injection filter's model, when it is in place, loads now and not on the first
         # question: a second or more on the CPU (#168).
         guard = await asyncio.to_thread(app.state.guard)
@@ -107,6 +113,7 @@ accesslog.install()  # uvicorn's access lines hold a hash of the address, never 
 app = FastAPI(title="Vedic chatbot", version=__version__, lifespan=lifespan)
 app.state.pipeline = None
 app.state.wired = None  # the scope and the search arms, once the live pipeline is wired
+app.state.summary_on = False  # D-78: the wired services write a summary on top (C's switch)
 app.state.db_ping = ready.database_ok  # /readyz asks the database with it; a test hands in its own
 app.state.turns = SessionTurns()
 app.state.limits = RateLimiter(Limits.from_config())  # config/app.yaml rate_limits
@@ -241,6 +248,9 @@ async def ask(request: Request, body: AskRequest | None = None) -> JSONResponse 
     async def events() -> AsyncIterator[str]:
         asked_back: str | None = None  # a clarifying question, the turn's answer when there is one
         drawn = ShownAnswer()  # the answer as the page draws it, for the review (D2.5)
+        # D-78: the first stage says a summary may come, when one can: the switch is on and the
+        # question may pay in normal mode. Past the cap the pipeline asks approved_only.
+        planned: bool = request.app.state.summary_on and mode == "normal" and may_pay
         try:
             # Every model call of this question carries its request ID in the call log, the
             # selector's, the embeddings' and the support checks' included, so a question's
@@ -251,6 +261,8 @@ async def ask(request: Request, body: AskRequest | None = None) -> JSONResponse 
                 ):
                     kind = getattr(event, "kind", None)
                     out = client_event(event, request_id)
+                    if planned and out.event == "stage":
+                        out, planned = summary_planned(out), False
                     drawn.add(out)
                     if kind in ("done", "error"):
                         record = getattr(event, "record", None)

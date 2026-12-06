@@ -14,6 +14,7 @@ import { canAskDetailed, foldEvents } from '../../src/stream/answer.ts';
 import { toStreamEvent } from '../../src/stream/events.ts';
 import type { StreamEvent } from '../../src/stream/events.ts';
 import { withSummary } from '../../fake/summary.ts';
+import type { SummaryOptions } from '../../fake/summary.ts';
 import { STREAMS, recordedStream } from '../recorded.ts';
 import type * as Render from './render.ts';
 
@@ -465,8 +466,8 @@ test('a tag in a mantra line or its reference shows as text and never runs', () 
 
 // ---- X8.2: the summary on top, "who said what" folded ----
 
-function summaryStream(name = 'answer'): StreamEvent[] {
-  return withSummary(STREAMS.get(name) ?? []).map((event) => {
+function summaryStream(name = 'answer', options: SummaryOptions = {}): StreamEvent[] {
+  return withSummary(STREAMS.get(name) ?? [], options).map((event) => {
     const parsed = toStreamEvent(event.event, JSON.stringify(event.data));
     assert.ok(parsed !== null);
     return parsed;
@@ -509,8 +510,8 @@ test('with no summary, the answer looks as before: statements open, no fold, no 
   }
 });
 
-test('while the summary is written, the statements stay open and a live line says so', () => {
-  const events = summaryStream();
+test('with no plan, while the summary is written, the statements stay open and a live line says so', () => {
+  const events = summaryStream('answer', { planned: false });
   const started = events.findIndex((event) => event.event === 'stage' && event.data.stage === 'summary');
   const html = card(foldEvents(events.slice(0, started + 1)));
   assert.doesNotMatch(html, /class="statements"/);
@@ -565,4 +566,46 @@ test('the page starts with what it does, in three lines, in its own language', (
   assert.match(html, /<section class="welcome" aria-labelledby="welcome-title"><h2 id="welcome-title">How it works<\/h2><ol><li>/);
   assert.equal(count(html, '<li>'), 3);
   assert.match(html, /<span class="emblem" aria-hidden="true"><svg/);
+});
+
+// ---- summary_planned: the statements collect in the closed fold, the summary is typed first ----
+
+function at(events: StreamEvent[], kind: string, stage?: string): StreamEvent[] {
+  const index = events.findIndex((event) => event.event === kind && (stage === undefined || (event.event === 'stage' && event.data.stage === stage)));
+  assert.ok(index !== -1);
+  return events.slice(0, index + 1);
+}
+
+test('with a plan, the first statement goes into the closed fold, with its count and the running stage on top', () => {
+  const html = card(foldEvents(at(summaryStream(), 'sentence')), { reveal: true });
+  assert.match(html, /<div class="summary-pending"><span class="spinner" aria-hidden="true"><\/span><div><p class="pending-title">Writing<\/p><\/div><\/div>/);
+  assert.match(html, /<button type="button" class="fold" aria-expanded="false"[^>]*><span class="fold-label">Who said what<\/span><span class="fold-count">1 statement<\/span>/);
+  assert.match(html, /hidden=""><div class="body"[^>]*><div><div class="block"><p class="sentence">An invented commentator says the lamp is lit at dawn\.<\/p>/, 'whole inside the fold, never typed there');
+  assert.doesNotMatch(html, /class="caret"/);
+  assert.doesNotMatch(html, /class="live"|class="progress"/, 'one line on top says what runs');
+});
+
+test('while the planned summary is written, the top line says the answer is ready and can be read below', () => {
+  const html = card(foldEvents(at(summaryStream(), 'stage', 'summary')), { reveal: true });
+  assert.match(html, /<p class="pending-title">The answer is ready\. Its summary is being written\.<\/p><p class="pending-hint">You can read the statements below while you wait\.<\/p>/);
+  assert.match(html, /<span class="fold-count">2 statements<\/span>/);
+  const hindi = card(foldEvents(at(summaryStream(), 'stage', 'summary')), { lang: 'hi' });
+  assert.match(hindi, /<p class="pending-title">उत्तर तैयार है। उसका सार लिखा जा रहा है।<\/p>/);
+});
+
+test('when the planned summary comes, it is the first text typed, and the fold stays closed', () => {
+  const html = card(foldEvents(at(summaryStream(), 'summary')), { reveal: true });
+  assert.doesNotMatch(html, /summary-pending/);
+  assert.match(html, /<p class="summary-text"><span class="caret" aria-hidden="true"><\/span><\/p>/, 'no word yet on the first draw; no language until done');
+  assert.match(html, /class="fold" aria-expanded="false"/);
+});
+
+test('when done comes with no summary, the fold goes and the statements are typed as before', () => {
+  const late = summaryStream('answer', { texts: [] });
+  const html = card(foldEvents(late), { reveal: true });
+  assert.doesNotMatch(html, /summary-pending|class="statements"|class="fold"/);
+  assert.doesNotMatch(html, /class="sentence"/, 'typed from the first word');
+  const whole = card(foldEvents(late));
+  assert.equal(count(whole, 'class="sentence"'), 2);
+  assert.ok(whole.includes(DETAILED), 'and it ends as any answer');
 });

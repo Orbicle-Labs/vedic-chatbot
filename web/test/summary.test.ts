@@ -5,7 +5,15 @@ import { test } from 'node:test';
 
 import { SUMMARY_TEXTS, summaryStreams, withSummary } from '../fake/summary.ts';
 import type { RecordedEvent } from '../fake/replay.ts';
-import { EMPTY_VIEW, currentStage, foldEvent, foldEvents, shownSummary } from '../src/stream/answer.ts';
+import {
+  EMPTY_VIEW,
+  currentStage,
+  foldEvent,
+  foldEvents,
+  shownSummary,
+  summaryStarted,
+  waitsForSummary,
+} from '../src/stream/answer.ts';
 import { toStreamEvent } from '../src/stream/events.ts';
 import type { StreamEvent } from '../src/stream/events.ts';
 import { stageText, t } from '../src/strings.ts';
@@ -48,10 +56,11 @@ test('the summary is folded beside the statements, which do not change', () => {
 
 test('each stream of the fake that has statements gets a summary; the others stay as recorded', () => {
   const added = new Map(summaryStreams(STREAMS));
-  assert.deepEqual([...added.keys()], ['summary', 'deep_summary']);
-  for (const [name, recorded] of added) {
-    assert.ok(shownSummary(foldEvents(events(recorded))) !== null, name);
+  assert.deepEqual([...added.keys()], ['summary', 'deep_summary', 'summary_late', 'summary_unplanned']);
+  for (const name of ['summary', 'deep_summary', 'summary_unplanned']) {
+    assert.ok(shownSummary(foldEvents(events(added.get(name) ?? []))) !== null, name);
   }
+  assert.equal(shownSummary(foldEvents(events(added.get('summary_late') ?? []))), null, 'late: no summary came');
   const notFound = STREAMS.get('not_found') ?? [];
   assert.deepEqual(withSummary(notFound), notFound, 'a reply with no statements gets no summary');
 });
@@ -108,4 +117,52 @@ test('the fold label counts the statements in both languages', () => {
   assert.equal(t('ui.statements', { count: 1 }), '1 statement');
   assert.equal(t('ui.statements', { count: 5 }), '5 statements');
   assert.equal(t('ui.statements', { count: 5 }, 'hi'), '5 कथन');
+});
+
+// ---- summary_planned (D's field, agreed 6 Dec): the statements wait in the fold ----
+
+function upTo(list: StreamEvent[], kind: string, stage?: string): StreamEvent[] {
+  const at = list.findIndex((event) => event.event === kind && (stage === undefined || (event.event === 'stage' && event.data.stage === stage)));
+  assert.ok(at !== -1, `${kind} ${stage ?? ''}`);
+  return list.slice(0, at + 1);
+}
+
+test('summary_planned on the first stage event is kept for the whole answer', () => {
+  assert.equal(foldEvents(WITH_SUMMARY.slice(0, 1)).summaryPlanned, true);
+  assert.equal(foldEvents(WITH_SUMMARY).summaryPlanned, true);
+  assert.equal(foldEvents(recordedStream('answer')).summaryPlanned, false, 'no field, no plan');
+  const plain = events(withSummary(ANSWER, { planned: false }));
+  assert.equal(foldEvents(plain).summaryPlanned, false);
+});
+
+test('with a plan, the statements wait from the first one until the summary comes', () => {
+  const firstSentence = foldEvents(upTo(WITH_SUMMARY, 'sentence'));
+  assert.equal(waitsForSummary(firstSentence), true);
+  assert.equal(summaryStarted(firstSentence), false, 'more statements may still come');
+  const writing = foldEvents(upTo(WITH_SUMMARY, 'stage', 'summary'));
+  assert.equal(waitsForSummary(writing), true);
+  assert.equal(summaryStarted(writing), true, 'every statement is in once the summary is being written');
+  assert.equal(waitsForSummary(foldEvents(upTo(WITH_SUMMARY, 'summary'))), false, 'the summary came');
+  assert.equal(waitsForSummary(foldEvents(WITH_SUMMARY.slice(0, 2))), false, 'nothing to hold before a statement');
+});
+
+test('with a plan and no summary, done ends the wait and the answer is as before', () => {
+  const late = events(withSummary(ANSWER, { texts: [] }));
+  assert.equal(waitsForSummary(foldEvents(late.slice(0, -1))), true, 'still waiting just before done');
+  const ended = foldEvents(late);
+  assert.equal(waitsForSummary(ended), false);
+  assert.equal(shownSummary(ended), null);
+  assert.deepEqual(ended.sentences, foldEvents(recordedStream('answer')).sentences);
+});
+
+test('without a plan nothing waits: the statements show as they arrive', () => {
+  const plain = events(withSummary(ANSWER, { planned: false }));
+  for (let i = 1; i <= plain.length; i += 1) {
+    assert.equal(waitsForSummary(foldEvents(plain.slice(0, i))), false, String(i));
+  }
+});
+
+test('a plan never holds a list or passages', () => {
+  const planned = foldEvents(upTo(WITH_SUMMARY, 'sentence'));
+  assert.equal(waitsForSummary({ ...planned, list: { kind: 'deity', total: 1, rows: [], complete: true } }), false);
 });

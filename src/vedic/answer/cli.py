@@ -35,6 +35,8 @@ import asyncio
 import dataclasses
 import json
 import uuid
+from collections import Counter
+from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
 from typing import Annotated, Any, cast, get_args
@@ -307,16 +309,22 @@ def routes(
 
 
 TRIAL_KINDS = ("normal en", "deep", "normal hi")
+MAX_TRIAL = 9  # answers in one trial, chosen by code or named by --qid
 
 
 def pick_trial(
-    answers: dict[str, dict[str, Any]], traces: dict[str, dict[str, Any]], minimum: int
+    answers: dict[str, dict[str, Any]],
+    traces: dict[str, dict[str, Any]],
+    minimum: int,
+    *,
+    each: int = 1,
 ) -> list[tuple[str, str]]:
     """D-78's trial answers, chosen by code and not by reading them: by qid order, the first
-    answered English normal answer, the first answered deep answer and the first answered
-    Hindi normal answer (Devanagari group), each with at least `minimum` shown statements."""
+    `each` answered English normal answers, deep answers and Hindi normal answers (the hi
+    group), each with at least `minimum` shown statements."""
     picked: list[tuple[str, str]] = []
     for kind in TRIAL_KINDS:
+        taken = 0
         for qid in sorted(answers):
             row, trace = answers[qid], traces.get(qid, {})
             deep = trace.get("deep_parts") is not None
@@ -325,9 +333,9 @@ def pick_trial(
                 and len(row.get("sentences") or []) >= minimum
                 and (deep if kind == "deep" else not deep and trace.get("group") == kind[-2:])
             )
-            if fits and qid not in {q for q, _ in picked}:
+            if fits and taken < each and qid not in {q for q, _ in picked}:
                 picked.append((qid, kind))
-                break
+                taken += 1
     return picked
 
 
@@ -357,7 +365,38 @@ def _jsonl(path: Path) -> list[dict[str, Any]]:
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
 
 
-async def _summary_trial(folder: Path, qids: list[str], target: Path) -> None:
+def call_times(tags: Sequence[str], path: Path | None = None) -> dict[str, str]:
+    """Each tag's calls from the call log, as one line of numbers: the summarize call's time,
+    output tokens and stop reason, and its support checks' count, slowest time and statuses."""
+    from vedic.llm import ledger
+
+    found: dict[str, list[ledger.CallRecord]] = {tag: [] for tag in tags}
+    source = path or ledger.ledger_path()
+    if source.is_file():
+        with source.open(encoding="utf-8", errors="replace") as handle:
+            for line in handle:
+                hit = next((tag for tag in tags if tag in line), None)
+                if hit is not None:
+                    found[hit].append(ledger.CallRecord.model_validate_json(line))
+    lines: dict[str, str] = {}
+    for tag, records in found.items():
+        writes = [r for r in records if r.role == summary_step.ROLE]
+        checks = [r for r in records if r.role != summary_step.ROLE]
+        parts = [
+            f"summarize {r.duration_ms} ms, {r.output_tokens} tokens out, {r.stop_reason}"
+            for r in writes
+        ]
+        if checks:
+            statuses = Counter(r.status for r in checks)
+            slowest = max(r.duration_ms for r in checks)
+            parts.append(f"{len(checks)} checks, slowest {slowest} ms, {dict(statuses)}")
+        lines[tag] = "; ".join(parts) or "no call"
+    return lines
+
+
+async def _summary_trial(
+    folder: Path, qids: list[str], target: Path, *, each: int, time_limit_s: float | None
+) -> None:
     from vedic.llm import ledger
 
     manifest = json.loads((folder / "run.json").read_text(encoding="utf-8"))
@@ -368,11 +407,19 @@ async def _summary_trial(folder: Path, qids: list[str], target: Path) -> None:
     questions = {str(r["qid"]): str(r["question"]) for r in _jsonl(set_path)}
     answers = {str(r["qid"]): r for r in _jsonl(folder / "answers.jsonl")}
     traces = {str(r["qid"]): r for r in _jsonl(folder / "traces.jsonl")}
+    unknown = [q for q in qids if q not in answers or q not in traces]
+    if unknown:
+        raise typer.BadParameter(f"not in {folder.name}: {', '.join(unknown)}")
     settings = summary_step.SummarySettings()
+    if time_limit_s is not None:
+        settings = dataclasses.replace(settings, time_limit_s=time_limit_s)
+    typer.echo(
+        f"Prompt {settings.prompt[0]} v{settings.prompt[1]}, limit {settings.time_limit_s:g} s"
+    )
     chosen = (
         [(q, "chosen") for q in qids]
         if qids
-        else pick_trial(answers, traces, settings.min_statements)
+        else pick_trial(answers, traces, settings.min_statements, each=each)
     )
     statements = {
         qid: [Sentence.model_validate(s) for s in answers[qid]["sentences"]] for qid, _ in chosen
@@ -382,7 +429,13 @@ async def _summary_trial(folder: Path, qids: list[str], target: Path) -> None:
     # The works table is in the database, which a trial does not read: each title is the work
     # ID, which names the work and its commentator, where the service shows "Title, Author".
     titles = {pid: work_label(works.get(pid, ""), {}) for pid in cited}
-    report = [f"# D-78 summary trial on {folder.name}", ""]
+    report = [
+        f"# D-78 summary trial on {folder.name}",
+        "",
+        f"Prompt {settings.prompt[0]} v{settings.prompt[1]}, limit {settings.time_limit_s:g} s",
+        "",
+    ]
+    heads: list[tuple[str, int]] = []  # each answer's tag and the index of its heading
     for qid, kind in chosen:
         stated = statements[qid]
         tag = f"{REQUEST_PREFIX}summary-trial-{uuid.uuid4().hex[:12]}"
@@ -403,14 +456,22 @@ async def _summary_trial(folder: Path, qids: list[str], target: Path) -> None:
             f"written {made.written}, kept {len(made.sentences)}, dropped {dict(made.dropped)}, "
             f"rests_on [{rests}], ${spent:.4f}, tag {tag}"
         )
-        report += [f"## {qid} ({kind}), {made.outcome}, {made.ms} ms, ${spent:.4f}", ""]
+        heads.append((tag, len(report)))
+        report += [f"## {qid} ({kind}), {made.outcome}, {made.ms} ms, ${spent:.4f}", "", ""]
         report += [f"Question: {questions.get(qid, '')}", "", "Statements:"]
         for number, sentence in enumerate(stated, start=1):
             sources = "; ".join(summary_step.sources(sentence, titles))
             report.append(f"{number}. [{sources}] {sentence.text}")
         report += ["", "Summary:"]
         report += [f"- ({','.join(map(str, s.rests_on))}) {s.text}" for s in made.sentences]
+        if not made.sentences:  # what the model wrote, to read why code kept none
+            report += ["", "The model's reply, of which nothing was kept:"]
+            report += [r.text for r in made.replies if r.role == summary_step.ROLE]
         report.append("")
+    times = call_times([tag for tag, _ in heads])
+    for tag, at in heads:
+        report[at + 1] = f"Calls: {times[tag]}"
+        typer.echo(f"{tag}: {times[tag]}")
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes("\n".join(report).encode("utf-8"))
     typer.echo(f"Written: {target}")
@@ -421,22 +482,42 @@ def summary_trial(
     run: Annotated[str, typer.Argument(help="A run ID under reports/d/runs, or its folder.")],
     qid: Annotated[
         list[str] | None,
-        typer.Option(help="A recorded answer to summarize. Default: three chosen by code."),
+        typer.Option(help="A recorded answer to summarize, at most 9. Default: chosen by code."),
     ] = None,
     out: Annotated[
         Path | None,
         typer.Option(help="The file to write. Default: reports/c/summary-trial/<time>.md."),
     ] = None,
+    each: Annotated[
+        int,
+        typer.Option(
+            min=1,
+            max=3,
+            help="Answers of each kind chosen by code (normal en, deep, "
+            "normal hi), at most 3, so at most 9 answers.",
+        ),
+    ] = 1,
+    time_limit: Annotated[
+        float | None,
+        typer.Option(
+            min=1.0,
+            max=30.0,
+            help="Seconds for the call and its checks, for this "
+            "trial only, to time a long summary in full. Default: the step's own limit.",
+        ),
+    ] = None,
 ) -> None:
     """D-78 before its switch is on: the summary step on recorded answers' shown statements,
     with the real `summarize` call and support checks. Paid, about 1 to 1.5 cents an answer,
-    like single test questions; each answer's calls carry their own `cli-` tag in the call
-    log. The terminal gets IDs, outcomes, counts and times; the statements and summaries go to
-    a file under ../vedic-local, never to Git."""
+    like single test questions, at most 9 answers; each answer's calls carry their own `cli-`
+    tag in the call log. The terminal gets IDs, outcomes, counts and times; the statements and
+    summaries go to a file under ../vedic-local, never to Git."""
+    if len(qid or []) > MAX_TRIAL:
+        raise typer.BadParameter(f"at most {MAX_TRIAL} answers in one trial")
     local = get_settings().local_dir
     folder = Path(run) if Path(run).is_dir() else local / "reports" / "d" / "runs" / run
     if not (folder / "answers.jsonl").is_file():
         raise typer.BadParameter(f"no answers.jsonl in {folder}")
     stamp = f"{datetime.now():%Y%m%d-%H%M%S}"
     target = out or local / "reports" / "c" / "summary-trial" / f"{stamp}.md"
-    asyncio.run(_summary_trial(folder, list(qid or []), target))
+    asyncio.run(_summary_trial(folder, list(qid or []), target, each=each, time_limit_s=time_limit))

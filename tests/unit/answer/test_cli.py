@@ -233,6 +233,53 @@ def test_the_summary_trial_picks_one_normal_english_one_deep_and_one_hindi_answe
         ("q3", "deep"),
         ("q5", "normal hi"),
     ]
+    assert cli.pick_trial(answers, traces, 3, each=2) == [
+        ("q2", "normal en"),
+        ("q3", "deep"),
+        ("q6", "deep"),
+        ("q5", "normal hi"),
+    ]
+
+
+def test_the_summary_trial_reads_each_tags_call_times_from_the_call_log(tmp_path: Path) -> None:
+    from vedic.llm.ledger import CallRecord
+
+    def record(tag: str, role: str, ms: int, out: int, status: str = "ok") -> str:
+        return CallRecord(
+            ts="2026-12-06T00:00:00+00:00",
+            day="2026-12-06",
+            call_id=f"{tag}-{role}-{ms}",
+            attempt=1,
+            provider="anthropic",
+            model="a-model",
+            role=role,
+            status=status,  # type: ignore[arg-type]
+            stop_reason="end_turn" if status == "ok" else None,
+            output_tokens=out,
+            duration_ms=ms,
+            tag=tag,
+        ).model_dump_json()
+
+    log = tmp_path / "calls.jsonl"
+    lines = [
+        record("cli-summary-trial-a", "summarize", 4000, 250),
+        record("cli-summary-trial-a", "support_check", 900, 12),
+        record("cli-summary-trial-a", "support_check", 1200, 12),
+        record("cli-other", "summarize", 1, 1),
+        record("cli-summary-trial-b", "summarize", 6000, 600),
+        record("cli-summary-trial-b", "support_check", 800, 0, status="error"),
+    ]
+    log.write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
+
+    times = cli.call_times(["cli-summary-trial-a", "cli-summary-trial-b", "cli-none"], log)
+
+    assert times["cli-summary-trial-a"] == (
+        "summarize 4000 ms, 250 tokens out, end_turn; 2 checks, slowest 1200 ms, {'ok': 2}"
+    )
+    assert times["cli-summary-trial-b"] == (
+        "summarize 6000 ms, 600 tokens out, end_turn; 1 checks, slowest 800 ms, {'error': 1}"
+    )
+    assert times["cli-none"] == "no call"
 
 
 def test_the_summary_trial_prints_ids_and_counts_and_writes_the_text_outside_the_terminal(
@@ -264,6 +311,7 @@ def test_the_summary_trial_prints_ids_and_counts_and_writes_the_text_outside_the
 
     monkeypatch.setattr(cli, "_work_ids", no_works)
     monkeypatch.setattr(summary, "summarize", fake_summarize)
+    monkeypatch.setattr(cli, "call_times", lambda tags: dict.fromkeys(tags, "no call"))
     target = tmp_path / "out.md"
 
     result = runner.invoke(
@@ -278,3 +326,23 @@ def test_the_summary_trial_prints_ids_and_counts_and_writes_the_text_outside_the
     written = target.read_text(encoding="utf-8")
     assert "- (1,2) An invented summary line." in written
     assert "3. [] Invented statement 2." in written
+
+
+def test_the_summary_trial_refuses_more_than_nine_answers_or_an_unknown_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder = tmp_path / "run-y"
+    folder.mkdir()
+    (folder / "run.json").write_text('{"scope": "mini", "question_set": "none"}', encoding="utf-8")
+    (folder / "answers.jsonl").write_text('{"qid": "q1", "sentences": []}\n', encoding="utf-8")
+    (folder / "traces.jsonl").write_text('{"qid": "q1"}\n', encoding="utf-8")
+    monkeypatch.setattr(cli, "_jsonl", lambda path: [{"qid": "q1", "question": "?"}])
+
+    many = [arg for n in range(10) for arg in ("--qid", f"q{n}")]
+    too_many = runner.invoke(vedic_app, ["answer", "summary-trial", str(folder), *many])
+    unknown = runner.invoke(vedic_app, ["answer", "summary-trial", str(folder), "--qid", "q9"])
+
+    assert too_many.exit_code == 2
+    assert "at most 9" in too_many.output
+    assert unknown.exit_code == 2
+    assert "q9" in unknown.output
