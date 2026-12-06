@@ -2709,3 +2709,23 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
       - In q2006, one sentence uses another commentator's wording for one phrase of its owner's point, close in sense, and the support check passed it.
   - **Order of `rests_on`:** it counts the statements in the order of the sentence events, which is the order of `done.answer.sentences` and of the references. On the deep path that is the plan order, except when a missing part is written again after the others. For the page (X): map `rests_on` by each statement's place in arrival, not by its place in the fold.
   - **The switch stays off.** The full path cannot run here while the Postgres login is broken. Brain puts the choice to the lead: mend the database first, or turn it on with this trial as the evidence.
+- 6 Dec 20:45 IST, **D-78 from v2 to v7: on, fuller, and held by its first sentence.** All trials ran `vedic answer summary-trial` on `full360-v1-20261205-mini`. The reports are in `../vedic-local/reports/c/summary-trial/`; here are IDs and counts only. `--time-limit 30` times each summary in full; the counts are read against the step's own limits.
+  - **All or nothing (0a259c9, Brain's rule after v2's q2000):** a summary was shown only when every written sentence passed. When code alone ruled it out, no check was paid for. The new outcome `incomplete` counts the rest.
+  - **The switch on (6c19ee1, on Brain's word):** `summary=SummarySettings()` in `build_services`. D-78 is the lead's decision. It reached visitors when the lead updated the server. The lead saw v2 live and said the summary was too short.
+  - **judge_summary v1 and its schema (0454074):** D's draft, saved by C. The commit message says "#402 thread" in error. The note on #402 for A (7458841983) is that the theme drafts turn the summary off, which A did in 72cb8aa.
+  - **v3 (2cc35d1, the lead's word through Brain):** three or four sentences, five or six on the deep path, each under 30 words and standing alone. Limits 9 s, and 14 s on the deep path. From 4 written sentences, one that fails is left out (Brain). D raised the role to 1,500 tokens (5cef8f9). Trial: 8 of 10 shown. Normal answers took 4.9 to 5.6 s and deep ones 6.8 to 7.7 s; output was 284 to 640 tokens. 2 Hindi replies came in Roman letters.
+  - **v4 (0b997c0):** the answer tag names the script in words, every sentence names its owner in full, and the summary answers the question first. Trial on 9: 7 shown. Normal 4.8 to 8.2 s, deep 6.5 to 9.1 s. 2 Hindi replies still came in Roman letters (q1015, q1044).
+  - **v5, v6, v7 and the first-sentence rule (9605923, landing 85, b44952a).** Same answers: 7 Hindi (q1000, q1002, q1003, q1013, q1015, q1025, q1044) and 3 English (q2000, q2006, q2008).
+
+    | Prompt and rule | Shown | Roman letters | Why the others were not shown |
+    |---|---|---|---|
+    | v5: a `write_in` tag by code after the answer, naming language and letters | 4 of 7 Hindi | 0 | Joined sentences failed the support check |
+    | v6: a joined sentence says only what each statement says, and takes no word from the question | 10 of 10 (5 with one left out) | 0 | — |
+    | v6 with the rule: the sentence left out may not be the first | 5 of 10 | 0 | 3 lost only their first sentence, which rested on all the statements |
+    | v7 with the rule: the first sentence claims less and rests only on the statements that plainly say it | 8 of 10 | 0 | q1015 lost 3 sentences; q2008 lost its first |
+
+    - v7's times were 4.8 to 7.8 s, all under 9 s and 14 s, with 269 to 693 tokens out.
+    - The v5 to v7 trials cost $0.3015, summed from their reports. The commit says about 0.26, which is wrong.
+    - Brain's bar, set before v7's trial: 8 of 10 or more keeps the rule. Fewer would have dropped the rule and kept the best prompt.
+    - To watch: v7 goes back towards one statement a sentence. The lead's next reading decides whether the later sentences need grouping again.
+  - **`vedic answer ask` shows the summary (9367698):** under "Summary" with the statements each sentence rests on. The numbers line gives the outcome and sentences shown of written.
