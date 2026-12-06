@@ -56,6 +56,8 @@ ListKind = Literal["deity", "seer", "metre", "word"]
 # either side are never read as one name of two words.
 _VEDA_GAP = " , "
 _DEVANAGARI = re.compile(r"[ऀ-ॿ]")
+# A sentence ends at . ? ! । or ॥ before a space or the end, so "1.2.3" stays whole.
+_SENTENCE_END = re.compile(r"[.?!।॥]+(?=\s|$)")
 _RIK = "ऋक्"  # the Rigveda, and also the word for a verse
 _SHORT_FORM = 3  # the most letters a Latin short form has: AVS
 
@@ -154,8 +156,9 @@ def _asks_what_they_do(words: Sequence[str]) -> bool:
 
 
 def _has_list_cue(words: Sequence[str]) -> bool:
-    """`words` are the tokens of the question with the Vedas' names taken out, so "which Rig
-    Veda mantras" reads as "which mantras"."""
+    """`words` are the tokens of one sentence of the question, with the Vedas' names taken
+    out, so "which Rig Veda mantras" reads as "which mantras". One sentence at a time, so a
+    lead-in ("What did the seer see? Which mantras are his?") does not reach the next."""
     for index, word in enumerate(words):
         if word not in _MANTRA or _asks_what_they_do(words[:index]):
             continue
@@ -230,7 +233,8 @@ def parse_list_request(
     if not kinds:
         return None
     asks_for_word = "word" in kinds and bool(set(words) & _OCCURS) and bool(set(words) & _WHERE)
-    if not _has_list_cue(tokens(without_vedas(text))) and not asks_for_word:
+    sentences = _SENTENCE_END.split(without_vedas(text))
+    if not any(_has_list_cue(tokens(part)) for part in sentences) and not asks_for_word:
         return None
     vedas = vedas_named(text)
     if lookup is None:
