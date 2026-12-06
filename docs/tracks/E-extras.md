@@ -50,9 +50,9 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 
 The lead's words of 6 Dec, through Brain. The IDs are X8, because X7.1 is the committee guide.
 
-- [ ] **X8.1 A light theme and a finished look.** Light everywhere: no switch to dark. Colours as tokens in one place, contrast at least AA, a calm look for a library of scripture, clear focus states, good at 360 px. The chat page first, then the review screen and the numbers take the same tokens. *Done when:* the page is drawn in headless Edge at phone and desktop width and the picture is read, a test holds every token pair used for text to AA, and `npm test`, `npm run test:view` and `npm run build` pass.
+- [x] **X8.1 A light theme and a finished look.** Light everywhere: no switch to dark. Colours as tokens in one place, contrast at least AA, a calm look for a library of scripture, clear focus states, good at 360 px. The chat page first, then the review screen and the numbers take the same tokens. *Done when:* the page is drawn in headless Edge at phone and desktop width and the picture is read, a test holds every token pair used for text to AA, and `npm test`, `npm run test:view` and `npm run build` pass.
 - [ ] **X8.2 Summary first, "who said what" folded.** When a `summary` event came, it stands on top as the answer, with a fixed line made by code under it, and the statements sit in a fold that is closed at first, with its label and count. With no summary the answer looks as before. *Done when:* the page's side is tested against a hand-made stream in D's agreed shape, and against a recorded one once C and D send it.
-- [ ] **X8.3 Words appear one after another.** The page reveals the checked text (`sentence` and `summary` only) word by word, shows the stages as live progress while the visitor waits, keeps still under `prefers-reduced-motion`, and announces a finished answer once to a screen reader. *Done when:* the reveal is tested with Node and in the rendered view, and seen moving in the dev page.
+- [x] **X8.3 Words appear one after another.** The page reveals the checked text (`sentence` and `summary` only) word by word, shows the stages as live progress while the visitor waits, keeps still under `prefers-reduced-motion`, and announces a finished answer once to a screen reader. *Done when:* the reveal is tested with Node and in the rendered view, and seen moving in the dev page.
 
 ## Starting the web page
 
@@ -624,6 +624,12 @@ C and D, beside the lead's tab named Brain.
   - **Tests:** with Node, and in the rendered view. **Seen on the dev page** with the fake's `summary`, `summary_late`, and `summary_late` with the fold opened early. No console error.
   - No recorded server stream carries the field yet. D's b59d96e tests it on the invented pipeline, and the fake's streams copy its shape.
   - Brain decided: no reference marks on the summary tonight. The fold shows the statements in plan order while `rests_on` counts them in the order they came, and marks wait until the two agree.
+  - C's word for later marks: `rests_on` N is the N-th statement as it arrived. That is the page's `view.sentences[N-1]`, never its place in the fold.
+- 6 Dec, **the review screen and the numbers page on the same tokens**: control edges at 3:1 (`--edge`), the login's language switch no longer stretched, the serif title, tiles and panels on the radius and shadow tokens.
+  - The cost chart is drawn one unit to one pixel across its box (a `ResizeObserver` measures it). Its 11px labels were about 24px at the default 14 days, because the drawing was stretched to the box. A long window on a phone now scrolls in its box.
+  - Drawn from a build in the scratchpad, never `web/dist`: the login and a draft statically, and the numbers live on the dev page with the fake's token. The chart is 928 units in a 928px box, its labels 11px, no console error.
+  - **X8.1 and X8.3 are ticked.** Their "done when" lines hold.
+  - **X8.2 stays open** until a recorded server stream with a summary and `summary_planned` exists to test against. The summary is switched on in landing 83.
 
 #### Decided without the lead
 

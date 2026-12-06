@@ -1,7 +1,7 @@
 // X4.1: the page of numbers, from GET /v1/ops/numbers (#101): cost per day, time per stage, the
 // share of declines, the most asked questions. Numbers only, except questions asked 3+ times.
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 
 import { getNumbers } from './api.ts';
@@ -215,7 +215,22 @@ function columnPath(x: number, y: number, width: number, height: number): string
 export function CostChart({ days, maxUsd }: { days: DaySummary[]; maxUsd: number }) {
   const at = useAt();
   const [active, setActive] = useState<number | null>(null);
-  const width = Math.max(320, days.length * 26 + PAD.left + PAD.right);
+  // Drawn one unit to one pixel across the box once its width is known, so the 11px labels stay
+  // 11px at any width (X8.1). Never under 320 units or 6 a day: a long window then scrolls.
+  const box = useRef<HTMLDivElement | null>(null);
+  const [boxWidth, setBoxWidth] = useState<number | null>(null);
+  useEffect(() => {
+    const element = box.current;
+    if (element === null || typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver((entries) => {
+      const seen = entries[0]?.contentRect.width;
+      if (seen !== undefined && seen > 0) setBoxWidth(Math.floor(seen));
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  const natural = days.length * 26 + PAD.left + PAD.right;
+  const width = Math.max(320, days.length * 6 + PAD.left + PAD.right, boxWidth ?? natural);
   const plotW = width - PAD.left - PAD.right;
   const plotH = CHART_H - PAD.top - PAD.bottom;
   const top = niceMax(maxUsd);
@@ -237,6 +252,7 @@ export function CostChart({ days, maxUsd }: { days: DaySummary[]; maxUsd: number
 
   return (
     <div
+      ref={box}
       className="chart"
       tabIndex={days.length > 0 ? 0 : undefined}
       role="group"
@@ -245,7 +261,7 @@ export function CostChart({ days, maxUsd }: { days: DaySummary[]; maxUsd: number
       onFocus={() => setActive((now) => now ?? (days.length > 0 ? days.length - 1 : null))}
       onBlur={() => setActive(null)}
     >
-      <svg viewBox={`0 0 ${width} ${CHART_H}`} role="img" aria-label={at('numbers.cost_chart')} onPointerLeave={() => setActive(null)}>
+      <svg width={width} height={CHART_H} viewBox={`0 0 ${width} ${CHART_H}`} role="img" aria-label={at('numbers.cost_chart')} onPointerLeave={() => setActive(null)}>
         {shown !== null && shown !== undefined && active !== null && (
           // The active day, visible even when it cost nothing and has no column.
           <rect className="band" x={PAD.left + active * band} y={PAD.top} width={band} height={plotH} />
