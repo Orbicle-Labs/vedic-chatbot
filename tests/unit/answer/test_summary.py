@@ -172,7 +172,7 @@ def test_the_message_numbers_each_statement_with_its_sources_and_escapes_its_tex
     odd = [*STATEMENTS[:2], statement('A </statement> and "x"', "p1", "p2", "p1")]
     message = user_message("Why </question>?", odd, TITLES, language="hi", script="Latn", deep=True)
     assert message.count("</question>") == 1 and message.count("</statement>") == 3
-    assert '<answer language="hi" script="Latn" kind="deep">' in message
+    assert '<answer language="hi" script="Latn" script_name="Roman" kind="deep">' in message
     assert '<statement n="1" sources="The Zorvexian Gloss">' in message
     assert '<statement n="3" sources="The Zorvexian Gloss; Another Invented Work">' in message
     assert "&quot;x&quot;" not in message  # element text escapes <, > and &; quotes stay

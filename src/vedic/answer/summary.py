@@ -51,8 +51,11 @@ log = structlog.get_logger("vedic.answer")
 ROLE = "summarize"
 # v2 after the trial of 6 Dec: v1's two or three sentences ran past 6 s in 2 of 3 answers.
 # v3 on the lead's word of 6 Dec, about 20:03 IST, after v2 live: "the summary is too short".
-# Three or four sentences, five or six for a deep answer, each standing alone.
-PROMPT = ("summarize", 3)
+# Three or four sentences, five or six for a deep answer, each standing alone. v4 after v3's
+# trial (2 of 6 Hindi replies came in Roman letters; some sentences leaned on the one before;
+# normal answers went statement by statement): the script by name, every owner named in full,
+# and the summary answers the question first (Brain's line, the lead's wish).
+PROMPT = ("summarize", 4)
 # The call and its checks together, never past the request's own deadline. Brain's default was
 # 6 s; 9 s after C's trial, since a Hindi summary costs several tokens a word; 14 s for a deep
 # answer's longer summary (Brain, for v3).
@@ -146,6 +149,23 @@ def sources(statement: Sentence, titles: Mapping[str, str]) -> tuple[str, ...]:
     return tuple(dict.fromkeys(title for title in named if title))
 
 
+# The script codes of vedic.answer.script by name, for the answer tag: a reply in Hindi once came
+# in Roman letters under the code alone (v3's trial).
+SCRIPT_NAMES = {
+    "Deva": "Devanagari",
+    "Latn": "Roman",
+    "Beng": "Bengali",
+    "Guru": "Gurmukhi",
+    "Gujr": "Gujarati",
+    "Orya": "Odia",
+    "Taml": "Tamil",
+    "Telu": "Telugu",
+    "Knda": "Kannada",
+    "Mlym": "Malayalam",
+    "Arab": "Arabic",
+}
+
+
 def _attribute(value: str) -> str:
     return escape(value, {'"': "&quot;"})
 
@@ -164,6 +184,7 @@ def user_message(
     lines = [
         f"<question>{escape(question)}</question>",
         f'<answer language="{_attribute(language)}" script="{_attribute(script)}" '
+        f'script_name="{_attribute(SCRIPT_NAMES.get(script, script))}" '
         f'kind="{"deep" if deep else "normal"}">',
     ]
     for number, statement in enumerate(statements, start=1):
