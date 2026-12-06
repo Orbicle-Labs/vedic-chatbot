@@ -1379,6 +1379,26 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
     - `run.json` records `at_once` and `per_group`.
     - A run at once never goes into the history file, and `--per-group` with `--limit` is refused.
   - **Tests:** 10 in `tests/unit/evals/test_at_once.py`, on invented answers and the invented pipeline. Nothing was run or spent.
+- 6 Dec, **D-78, the summary on top: D's side** (Brain's NEED, from the lead's word of about 18:55 IST; DECISIONS row 7e0ccd9). Nothing was run or spent.
+  - **The role** `summarize` in `config/models.yaml` (532c37e, the file alone): Sonnet, effort low, no thinking, 600 output tokens. Brain's guard test followed back to back (694fbd2).
+    - C's v2 trials stayed within 259 tokens out and 5.6 s on 7 tries (the call log's `cli-summary-trial-*` tags), so 600 holds.
+    - The cost, Brain's (d): at most about $0.009 for a normal answer and $0.012 for a deep one; typically about half.
+  - **The mapping** (f0179f4, back to back with C's step 0dd326b):
+    - `client_event` sends `summary` as `{request_id, sentences:[{text, rests_on}]}`; the language comes with `done`.
+    - The shown answer and the review screen keep the summary the visitor saw. An approved row keeps none (D-78).
+    - Retention removes the summary's text with the question, and keeps its outcome, counts and time.
+    - `live_pipeline(summary=False)` only turns it off, and every eval run asks with it off. C's `build_services` is the one switch.
+    - No migration: `ask_log.record` and `ask_log.shown` are JSONB.
+  - **`summary_planned`** (b59d96e; Brain's NEED, agreed word for word with X):
+    - It is `"summary_planned": true` on the first `stage` event of a question, only when the switch is on, the mode is normal and the cap is not reached. It is absent otherwise.
+    - The page then keeps the statements in their fold and types the summary first, so the answer does not jump.
+  - **The guide's step 13** (1f36c71, e9ad1d1): the page is updated by copying to `web-dist-new` and swapping. Move the old page aside, move the new one in, then remove the old one. A plain `scp -r` onto the old folder nests the page and serves the old one.
+  - **Landing 82's cross-check** (#412, 7458571660, last commits read 3457181 and 4575196): OK, with four notes to C and X. Merged as edb84f1 at 19:27 IST.
+  - **The measure (f)'s tooling** (5a4fadb):
+    - `vedic eval run --summary` and `vedic eval redteam --summary` are refused while the switch is off, with `--invented`, or with `--history`. Each question counts at most $0.02 more.
+    - Traces keep the summary's outcome, counts and ms. `summary.json` gets `summary_on_top`, and the manifest names the settings.
+    - The red team's leak check now reads the summary as model text.
+    - The judge prompt for summaries is drafted in `vedic-local/reports/d/drafts/judge_summary/`. C saves it as owner (prompts are C's by owners.py). `vedic eval judge-summary` follows after that save.
 - 5 Dec, **D2.4 done, #168 closed** at 07:27 IST. The mini questions load ran through the filter from 02:23 to about 07:25 IST, at $0, with exit 0.
   - It left out 1 of 74,102 sets whole: `0cabded0d58c27ff5d9f`, found by comparing the collection's IDs with the file. Its text is not read.
   - It checked every text and loaded 148,202 texts into `questions_mini__20261205T015153905825`. The alias `questions_mini` points to it.
