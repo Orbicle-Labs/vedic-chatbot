@@ -1407,6 +1407,22 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - **The `--summary` ceiling, recounted for v3:** $0.03 a question, up from $0.02. It covers 1,500 out ($0.015), at most about 5,000 in ($0.010), the prompt's cache write ($0.003), and 6 support checks ($0.002).
     - The call log's 13 trial calls of v1 and v2: $0.0056 at the median, $0.0093 at most, the largest reading 2,043 new tokens.
     - Brain's (d) figures above were for v2.
+- 6 Dec, 20:15 to 22:17 IST, **D-78 from v3 to v7: D's side**. Nothing was run or spent by D.
+  - **Landing 84** (#418, 1d1b9ae): my cross-check 7459354500, OK.
+    - The leave-one-out rule holds: code's and the support check's losses count together.
+    - My point, that v4 makes the first sentence the answer, so losing it must mean no summary, became Brain's rule. C wrote it in 9605923.
+  - **Landing 85** (#420, b44952a): my cross-check 7459531898, OK. `_may_show` is asked before any check is paid for and again after the verdicts.
+    - Afterwards a57968c: the summary judge's message leaves out C's `write_in` line. That line speaks to the writer, and the judge must reason in English. No judge had run.
+  - **The RUNBOOK:** 87c3a7d added section 3 (`vedic ops summaries` as the daily check), section 9 (measure f) and a section 10 row. 9a338e7 added "unless it is the first" and "14 s on the deep path". C's section 12 (e9a12ed) agrees with them.
+  - **Landing 86** (#422, aa2b113): my cross-check 7460998203, OK. It includes six points on C4.4's plan, read as its runner, and Brain decided all six:
+    - D adds a run option for C's switch and the trace fields, after C's code.
+    - The set has `answerable` on every row, so side B is labelled by code.
+    - The stop counts $0.05 a write. The largest of 2,772 writer calls cost $0.0461.
+    - The cost point reads "$0.03 at the median, none above $0.05".
+    - The extra write gets its own time bound, since the service sets no deadline.
+    - The measure runs with `--summary`.
+    - Ceiling about $10.30, real about $2. It waits for C's code, this laptop's database and Brain's word.
+  - **Which code the server runs** cannot be seen from outside: `/healthz` gives only the package version. The lead's free lines are a grep of the server's call log for `"prompt":"summarize/v…"`, and `git log -1` with the service's start time. They were given to Brain. The live summary at 21:22 IST (2 sentences on 3 statements) hints that v2 was still running.
 - 5 Dec, **D2.4 done, #168 closed** at 07:27 IST. The mini questions load ran through the filter from 02:23 to about 07:25 IST, at $0, with exit 0.
   - It left out 1 of 74,102 sets whole: `0cabded0d58c27ff5d9f`, found by comparing the collection's IDs with the file. Its text is not read.
   - It checked every text and loaded 148,202 texts into `questions_mini__20261205T015153905825`. The alias `questions_mini` points to it.
