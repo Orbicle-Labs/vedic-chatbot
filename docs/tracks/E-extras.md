@@ -630,6 +630,9 @@ C and D, beside the lead's tab named Brain.
   - Drawn from a build in the scratchpad, never `web/dist`: the login and a draft statically, and the numbers live on the dev page with the fake's token. The chart is 928 units in a 928px box, its labels 11px, no console error.
   - **X8.1 and X8.3 are ticked.** Their "done when" lines hold.
   - **X8.2 stays open** until a recorded server stream with a summary and `summary_planned` exists to test against. The summary is switched on in landing 83.
+- 6 Dec 19:47 IST, **the page for the showing is built.** Landing 83 merged at 19:45 (648f9ae, pull request 414). X's cross-check of L's 59dd6bf and D's b59d96e: OK (7458802380).
+  - The 19:17 build was never copied. `web/dist` was built again from the landed state: `web/` on `answer` is the same as on `main` 648f9ae. `npm test` 138, `npm run test:view` 70 and the type check pass.
+  - The lead copies this build, and Brain checks every served file against it by hash. The page's script is `main-Dr6Cp50Q.js`. X builds nothing more until Brain says the page is copied.
 
 #### Decided without the lead
 
