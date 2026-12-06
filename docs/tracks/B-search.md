@@ -654,6 +654,10 @@ named A.
 - **The list cue is read one sentence at a time** (A's nit on #403). Before, the "what do" pair was looked for anywhere before the mantra word, so a lead-in took the cue away: "What did the seer ... see? Which mantras are his?".
   - Sentences end at . ? ! । or ॥ before a space or the end, so "1.2.3" stays whole.
   - Free check unchanged: exact-v0 lists 300 of 300, and every other set 0.
+- **C's free check of e8d75b9 on the Answer laptop's sets** (#382, 7458006705): nothing moves.
+  - The red team keeps its 5 deity lists: r097, r107 and r117 are lists by code in the rc run. r105 and r115 got no row from the name lookup.
+  - c25-nomantra, invented90 and 11 more sets (647 questions): 0.
+  - C agrees with the rule. One form to watch, with no change asked: "what mantras say about ..." with no auxiliary. It is in 0 of the 24 files there.
 
 #### Needs the lead
 
