@@ -63,6 +63,11 @@ KEPT = {
     "list_rows",
     "list_sha",
     "calls_ended",  # "<stage>.<kind>" -> paid calls cut off: counts, no visitor text
+    # D-78, the summary on top: its outcome, counts and time, never its text
+    "summary_outcome",
+    "summary_written",
+    "summary_dropped",
+    "summary_ms",
 }
 
 
@@ -74,10 +79,21 @@ def test_every_field_of_the_ask_record_is_either_removed_or_kept() -> None:
 
 
 def test_a_record_after_removal_still_loads() -> None:
-    record = AskRecord(request_id="r1", question="An invented question?", forms=("a", "b"))
+    record = AskRecord.model_validate(
+        {
+            "request_id": "r1",
+            "question": "An invented question?",
+            "forms": ["a", "b"],
+            "summary": [{"text": "An invented summary.", "rests_on": [1]}],
+            "summary_outcome": "shown",
+        }
+    )
+    assert len(record.summary) == 1
     after = {**record.model_dump(mode="json"), **retention.RECORD_TEXT}
     loaded = AskRecord.model_validate(after)
     assert loaded.question == "" and loaded.forms == () and loaded.standalone_question is None
+    assert loaded.summary == ()  # D-78: the summary on top goes with the question
+    assert loaded.summary_outcome == "shown"  # its outcome stays
 
 
 def test_the_days_come_from_config_and_must_be_one_or_more() -> None:

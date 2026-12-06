@@ -11,6 +11,9 @@ export interface StageData {
   message_key: string | null; // the page turns it into text in the user's language
   elapsed_ms: number | null;
   count: number | null; // set on a stage's done event, such as the passages found
+  // On the request's first stage event when the server's summary switch is on (X8.2, D-78): a
+  // summary may follow the statements, so the page collects them in the fold until it comes.
+  summary_planned?: boolean;
 }
 
 export interface ClarifyData {
@@ -62,6 +65,22 @@ export interface MantraLine {
 
 export interface MantraData {
   mantras: MantraLine[];
+}
+
+// The summary that stands on top of an answer (X8.2, D-78): a few sentences that sum up the
+// answer's checked statements. It comes after the last `sentence` and before `done`. `rests_on`
+// holds the 1-based positions of the statements each summary sentence rests on, numbered in the
+// order their `sentence` events came. A stage `summary` (start, done) comes before it, and `done`
+// right after it carries the reply's language. As C's 0dd326b and D's f0179f4 send it.
+export interface SummarySentence {
+  text: string;
+  rests_on: number[];
+}
+
+export interface SummaryData {
+  request_id: string;
+  sentences: SummarySentence[];
+  language?: string | null; // not sent today: the reply's language comes with `done`
 }
 
 export interface PartData {
@@ -127,6 +146,7 @@ export type StreamEvent =
   | { event: 'references'; data: ReferencesData }
   | { event: 'passages'; data: PassagesData }
   | { event: 'list'; data: ListData }
+  | { event: 'summary'; data: SummaryData }
   | { event: 'done'; data: DoneData }
   | { event: 'error'; data: ErrorData };
 
@@ -141,6 +161,7 @@ export const EVENT_KINDS: readonly EventKind[] = [
   'references',
   'passages',
   'list',
+  'summary',
   'done',
   'error',
 ];

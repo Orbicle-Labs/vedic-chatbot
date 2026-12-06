@@ -21,6 +21,7 @@ from vedic.answer.lists import ListFinder, StoredRow, list_finder
 from vedic.answer.pipeline import Services
 from vedic.answer.quoted import QuoteFinder, quote_finder
 from vedic.answer.references import WorkNames
+from vedic.answer.summary import SummarySettings
 from vedic.answer.understand import reference_finder
 from vedic.contracts.models import Passage
 from vedic.core.config import get_settings, load_config
@@ -183,4 +184,10 @@ async def build_services(scope: Scope) -> Services:
         family=family_settings(),
         support_check=support_check_on(),
         topic_mantras=tagged,  # asked only for a deep plan's topics
+        # D-78, the summary on top, is the lead's decision of 6 Dec. The switch is on in the code
+        # on Brain's word, after C's trial on recorded answers (6 of 7 shown, all within 5.6 s);
+        # the full path has not yet run on a machine. It reaches visitors only when the lead
+        # updates the server. Measured runs turn it off (vedic.api.wiring.live_pipeline(
+        # summary=False), as the eval runner asks). The way back, "summary off": summary=None.
+        summary=SummarySettings(),
     )

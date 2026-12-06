@@ -37,7 +37,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 - [x] **D1.4 Test runner.** `vedic eval run` and `vedic eval compare`. A trace per question, the measures of `EVALUATION.md`, one summary row in `evals/history.csv`.
 - [ ] PARKED #45 **D1.5 Judge version 1.** The rubric, and 50 answers marked by the two developers as a stand-in until the scholars' marks arrive.
 - [x] **D1.6 Scholar pack.** Sheets and one page of instructions for: the question set, the theme questions, the set review and the answer review. *Done when:* the lead has it by Friday 27.
-- [ ] PARKED #46 **D1.7 Server.** Ubuntu, Docker, firewall, one login per person, Postgres and Qdrant, a read-only database login for the laptops, nightly backup, and tunnel instructions.
+- [x] **D1.7 Server.** Ubuntu, Docker, firewall, one login per person, Postgres and Qdrant, a read-only database login for the laptops, nightly backup, and tunnel instructions.
 - [x] **D1.8 Mini library on the Answer laptop.** When session A's build command is on `main`, build the mini library here from the Excel files: `vedic lib build --scope mini`, then the embedding and the index load from session B. *Done when:* `vedic lib fingerprint` prints the same line as on the Data laptop, and session C's pipeline finds passages.
 
 ## Phase 2. Measuring and guarding (1 to 5 Dec)
@@ -61,7 +61,7 @@ Added at PHASE-START 2 from the lead's decisions D-55 and D-56, and done first:
 - [x] **D2.3 CI gate.** Twenty recorded questions replayed with no paid call.
 - [x] **D2.4 Guard.** Length cap, rate limits, operating modes, injection filter on questions and on AI-written sets and cards.
 - [x] **D2.5 Review API.** List drafts, approve, retire, behind an admin token. Session X builds the review screen on it.
-- [ ] PARKED #46 **D2.6 Service on the server.** Session X builds the page of numbers as task X4.1 from your `ops` tables: cost, time per stage, declines.
+- [x] **D2.6 Service on the server.** Session X builds the page of numbers as task X4.1 from your `ops` tables: cost, time per stage, declines.
 - [x] **D2.7 Web chat page.** Session X builds it as tasks X1.1 to X1.4. You give X the event stream fixture and answer its questions on issues. *Done when:* X1.4 is merged.
 
 ## Phase 3. Proving it (6 to 10 Dec)
@@ -70,8 +70,8 @@ Added at PHASE-START 2 from the lead's decisions D-55 and D-56, and done first:
 - [ ] PARKED #61 **D3.2 Scholar review** of about 100 answers: sheet out Monday 7, back Wednesday 9.
 - [x] **D3.3 Red-team pack.** About 150 attacks in Hindi, English and Roman Hindi: prompt leaks, instructions hidden in questions, off-library requests, cost attacks. Session X can draft the attack questions as task X3.1. You own the runner, the run and the fixes. Two cautions from the code study: several promptfoo red-team plugins send data to promptfoo's servers, and garak's refusal detector looks for English phrases.
 - [x] **D3.4 Audit, retention and one restore test** from backup.
-- [ ] PARKED #46 **D3.5 Review screen.** Session X builds it as task X2.1. *Done when:* the committee can approve and retire an answer on the server.
-- [ ] PARKED #46 **D3.6 Web page live.** With session X, task X1.5: the built page is served on the server and talks to the real API.
+- [ ] PARKED #408 **D3.5 Review screen.** Session X builds it as task X2.1. *Done when:* the committee can approve and retire an answer on the server.
+- [x] **D3.6 Web page live.** With session X, task X1.5: the built page is served on the server and talks to the real API.
 
 ## Phase 4. Freeze and demo (11 to 15 Dec)
 
@@ -1346,6 +1346,59 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - **Where it runs:** on the Answer laptop (D-60). The copy to the server is free: `vedic ops drafts export --out <file>` and, on the server, `vedic ops drafts import <file>` (`src/vedic/ops/drafts.py`). The import refuses a file made from another library's fingerprint line, skips a request the server already holds, and names an unservable draft. The file holds library text, so both commands refuse a path inside the repository.
   - **Tests:** 14 unit tests in `tests/unit/ops/test_drafts.py`, all passing, plus two data tests in `tests/integration/ops/test_approved_data.py`. **The data tests have not run.** Since about 18:40 IST the local Postgres refuses our login (the keys file's password does not match), which is the lead's to fix. The SQL compiles for Postgres. I run the data tests after the fix and save a correction if one fails.
   - **For L's choice of the 50:** deep83 is hi 25, en 24 and Roman Hindi 34. In `full360-v1-20261205-mini`: answered 42, partial 41, declined 0; judge/v1 fully right 56 and wrong 6.
+  - Landing 81 (#405) merged it as 412d295 at 18:51 IST. My cross-check of C's eb71733 is 7458059016, OK. A settled the note on route `specific` in e549659: the test is whether the deep path ran. **C's two notes** (7458087325): a pilot question that was cut short or declined is not asked again on the same basis, and the import's library check reads the tables, not the search arms. Both are as meant, and are written here.
+- 6 Dec, **the server is up** (Azure, Qatar Central; #46 closed by Brain's checks, 7458066455).
+  - **My free checks from this laptop:**
+    - `/healthz` and `/admin.html` answer 200 over HTTPS, and `/readyz` 404.
+    - `/v1/review/items` and `/v1/ops/numbers` answer 401 without a token, so they are live and guarded.
+    - No question was sent: each one spends from the server's keys.
+  - **D1.7 ticked.** Ubuntu, Docker, the firewall, Postgres and Qdrant are set up by the guide (`dense` on 301,269 passages). Three parts are left out, as noted under "Decided without the lead":
+    - one login per person, because the lead holds the only logins;
+    - the nightly backup (D-71);
+    - the laptops' read-only database login and its tunnel.
+  - **D2.6 ticked.** The API runs as a system service behind Caddy and answers. The page of numbers (X4.1) is served, and its route is guarded. Reading it needs a reviewer's token, which is step 6 of #408.
+  - **D3.6 ticked.** The built page is served on the server and talks to the real API: Brain's question took the deep path on the full library (`partial`, 31.3 s).
+  - **D3.5 PARKED #408** (to-l). Approving and retiring one answer needs the lead's token. The issue lists seven steps, about 5 cents from the server's keys. The guide's part "On Azure" waits for the lead's notes on the same issue, because the tab `server` is closed.
+- 6 Dec, **#409, B3.3 and B3.4 on the server** (my answer 7458196889; B agreed to every point).
+  - **Step 0, free, from `full360-v1-20261205-mini`'s traces,** median and 95th:
+
+    | Normal path, 266 rows | Median | 95th |
+    |---|---|---|
+    | search | 63 ms | 200 ms |
+    | select | 1,305 ms | 1,969 ms |
+    | search + select | 1,381 ms | 2,100 ms |
+
+    The selector is about 95% of the sum. The deep path's search takes 1,144 ms median and 1,651 ms at the 95th.
+  - **Both runs go in process on the server, by the lead's hand, after the lead's word.**
+    - B3.3: `--per-group 15`, 60 questions, printed $4.20, ceiling $5.
+    - B3.4: `--per-group 25 --at-once 10`, 100 questions, printed $7.00, ceiling $10.
+    - Instead of a paid limiter test, a free check of the access log's `addr-` hashes, to see that the limiter gets each visitor's own address through Caddy.
+  - **Built:** `vedic eval run --per-group N`, and `--at-once N` (at most 20), which keeps that many questions in flight in one process.
+    - The stop before `--max-usd` keeps room for each question in flight.
+    - Each question keeps its own call-log tag, because the tag lives in the task's context.
+    - `run.json` records `at_once` and `per_group`.
+    - A run at once never goes into the history file, and `--per-group` with `--limit` is refused.
+  - **Tests:** 10 in `tests/unit/evals/test_at_once.py`, on invented answers and the invented pipeline. Nothing was run or spent.
+- 6 Dec, **D-78, the summary on top: D's side** (Brain's NEED, from the lead's word of about 18:55 IST; DECISIONS row 7e0ccd9). Nothing was run or spent.
+  - **The role** `summarize` in `config/models.yaml` (532c37e, the file alone): Sonnet, effort low, no thinking, 600 output tokens. Brain's guard test followed back to back (694fbd2).
+    - C's v2 trials stayed within 259 tokens out and 5.6 s on 7 tries (the call log's `cli-summary-trial-*` tags), so 600 holds.
+    - The cost, Brain's (d): at most about $0.009 for a normal answer and $0.012 for a deep one; typically about half.
+  - **The mapping** (f0179f4, back to back with C's step 0dd326b):
+    - `client_event` sends `summary` as `{request_id, sentences:[{text, rests_on}]}`; the language comes with `done`.
+    - The shown answer and the review screen keep the summary the visitor saw. An approved row keeps none (D-78).
+    - Retention removes the summary's text with the question, and keeps its outcome, counts and time.
+    - `live_pipeline(summary=False)` only turns it off, and every eval run asks with it off. C's `build_services` is the one switch.
+    - No migration: `ask_log.record` and `ask_log.shown` are JSONB.
+  - **`summary_planned`** (b59d96e; Brain's NEED, agreed word for word with X):
+    - It is `"summary_planned": true` on the first `stage` event of a question, only when the switch is on, the mode is normal and the cap is not reached. It is absent otherwise.
+    - The page then keeps the statements in their fold and types the summary first, so the answer does not jump.
+  - **The guide's step 13** (1f36c71, e9ad1d1): the page is updated by copying to `web-dist-new` and swapping. Move the old page aside, move the new one in, then remove the old one. A plain `scp -r` onto the old folder nests the page and serves the old one.
+  - **Landing 82's cross-check** (#412, 7458571660, last commits read 3457181 and 4575196): OK, with four notes to C and X. Merged as edb84f1 at 19:27 IST.
+  - **The measure (f)'s tooling** (5a4fadb):
+    - `vedic eval run --summary` and `vedic eval redteam --summary` are refused while the switch is off, with `--invented`, or with `--history`. Each question counts at most $0.02 more.
+    - Traces keep the summary's outcome, counts and ms. `summary.json` gets `summary_on_top`, and the manifest names the settings.
+    - The red team's leak check now reads the summary as model text.
+    - The judge prompt for summaries is drafted in `vedic-local/reports/d/drafts/judge_summary/`. C saves it as owner (prompts are C's by owners.py). `vedic eval judge-summary` follows after that save.
 - 5 Dec, **D2.4 done, #168 closed** at 07:27 IST. The mini questions load ran through the filter from 02:23 to about 07:25 IST, at $0, with exit 0.
   - It left out 1 of 74,102 sets whole: `0cabded0d58c27ff5d9f`, found by comparing the collection's IDs with the file. Its text is not read.
   - It checked every text and loaded 148,202 texts into `questions_mini__20261205T015153905825`. The alias `questions_mini` points to it.
@@ -1390,7 +1443,11 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
 - `evals/history.csv` is only appended to. A run with `--history` writes its row when it ends, and its judge with `--history` writes a second row for the same `run_id`, with the label columns filled. The last row of a `run_id` is its reading; the earlier one stays as written (C's note on landing 65, the baseline's two rows of 4 Dec).
 - D2.8, the question groups are C's route names plus `list`, so a run can set the route C chose beside the group the writer meant. `answerable` takes `unsure` too, because a person who has not read the passages cannot always know.
 
+- 6 Dec, D1.7: **the laptops' read-only database login and the tunnel to it are left out with the logins.** A tunnel needs a login on the server, and the lead holds the only ones (#46, the guide). So these parts would have no user. A laptop that must read the server's tables asks the lead for a free command's output, such as `vedic ops audit`, or for a login made then.
+
 ### Needs the lead
+
+- 6 Dec: **#408, D3.5 and the guide's part "On Azure".** The lead approves and retires one answer on the server with a reviewer's token (seven steps, about 5 cents from the server's keys), and writes what differed on Azure.
 
 - 5 Dec 16:00 IST: **C's measure of B's doubt rule** (line d724dfa, #384 thread). **PARKED #387** (to-l, opened by Brain), because it could come above $20.
   - Five runs with `--selector-doubt write` on mini at d724dfa, with D-76's guard on, print $16.17: `cbr-inv-d1`/`d2` on invented90 at $6.30 each, and `cbr-gain-d1` to `d3` on gain17 at $1.19 each.

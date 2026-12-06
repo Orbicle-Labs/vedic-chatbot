@@ -78,6 +78,26 @@ USD_PER_QUESTION = 0.07
 # deep path is a measure of that path, so each of its questions is counted at this.
 USD_PER_DEEP_QUESTION = 0.22
 TOKENS_PER_QUESTION = 40_000
+# D-78's summary on top, at most, added to each question of a run with --summary: Sonnet's
+# 600 output tokens ($0.006) on the prompt and a deep answer's statements (about 4,000 tokens,
+# $0.008), and Haiku's support check on each of up to 6 sentences (about $0.0015 in all).
+USD_PER_SUMMARY = 0.02
+# B3.4 (#409) asks for ten visitors at once. More than this is not a visitor load the demo
+# expects, and each one in flight is reserved against the ceiling.
+MAX_AT_ONCE = 20
+
+
+def first_of_each_group(questions: Sequence[Any], n: int) -> list[Any]:
+    """The first n questions of each group, in the set's file order (#409): a fixed sample
+    that every group shares alike, chosen before the run."""
+    taken: Counter[str] = Counter()
+    out = []
+    for question in questions:
+        if taken[question.group] < n:
+            taken[question.group] += 1
+            out.append(question)
+    return out
+
 
 MaxUsd = Annotated[
     float | None,
@@ -416,6 +436,17 @@ def _approved_store(choice: str) -> Any:
     return DbApprovedStore()
 
 
+def check_summary(services: Any) -> None:
+    """Refuse a --summary run whose services have the summary off: it would measure answers
+    with no summary. Session C's build_services alone turns it on (D-78)."""
+    if getattr(services, "summary", None) is None:
+        refuse(
+            "--summary: the service has D-78's summary off, so there is nothing to measure; "
+            "session C's build_services turns it on"
+        )
+    typer.echo("Summary on top: on, as the service has it (D-78)")
+
+
 def check_arms(wired: list[str] | None, left_out: Sequence[str]) -> None:
     """Show the arms the services wired, and refuse a run that is missing an arm
     config/pipeline.yaml enables, unless --left-out names it (#144)."""
@@ -661,9 +692,40 @@ def run(
             "(c382-fq-*) were made with it while it was off.",
         ),
     ] = False,
+    per_group: Annotated[
+        int,
+        typer.Option(
+            min=0, help="Only the first N questions of each group, in file order (#409). 0: all."
+        ),
+    ] = 0,
+    at_once: Annotated[
+        int,
+        typer.Option(
+            min=1,
+            max=MAX_AT_ONCE,
+            help="Questions in flight at once in this process, as the API serves them (B3.4, "
+            "#409). 1: one at a time. The stop keeps room for each one in flight.",
+        ),
+    ] = 1,
+    summary: Annotated[
+        bool,
+        typer.Option(
+            "--summary",
+            help="Ask with D-78's summary on top, as the service has it once session C's "
+            "build_services turns it on; refused while it is off. Off: the answers as before.",
+        ),
+    ] = False,
 ) -> None:
     """Run a question set through the pipeline: a trace per question and the measures."""
     limits = _role_limits(role_limit or [])
+    if per_group and limit:
+        refuse("give --per-group or --limit, not both")
+    if summary and invented:
+        refuse("the invented pipeline has no summary step")
+    if summary and history:
+        refuse("a run with --summary is a measure of D-78's summary: never in history.csv")
+    if at_once > 1 and history:
+        refuse("a run of several questions at once is a load measure: never in history.csv")
     if find_quoted and invented:
         refuse("the invented pipeline has no exact index to find a quoted mantra in")
     if topics and invented:
@@ -757,6 +819,8 @@ def run(
     whole_part = list(questions)  # what the run's manifest names: the part, not the --limit
     if limit:
         questions = questions[:limit]
+    if per_group:
+        questions = first_of_each_group(questions, per_group)
     questions = _with_twins(questions, invented)
     left_out = list(left_out or [])
     name = run_id or runner.new_run_id(set_name)
@@ -817,6 +881,8 @@ def run(
         refuse("the run began with another --topics; resume it with the same")
     if earlier is not None and earlier.find_quoted != find_quoted:
         refuse("the run began with another --find-quoted; resume it with the same")
+    if earlier is not None and earlier.summary != summary:
+        refuse("the run began with another --summary; resume it with the same")
     todo = [q for q in questions if q.qid not in {t.qid for t in done}]
     mode = recording.current_mode()
     cannot_spend = invented or mode == "replay"
@@ -829,6 +895,7 @@ def run(
         (USD_PER_DEEP_QUESTION if measures_deep else USD_PER_QUESTION)
         + llm_config.extra_output_usd(limits)
         + _extra_deep_read_usd(deep_read_tokens)
+        + (USD_PER_SUMMARY if summary else 0.0)
     )
     estimate = 0.0 if cannot_spend else cents_up(len(todo) * per_question)
     tokens = 0 if cannot_spend else len(todo) * TOKENS_PER_QUESTION
@@ -839,7 +906,11 @@ def run(
         )
     if request_check:
         how += _request_check_note()
+    if summary:
+        how += f"; the summary on top (D-78), at most ${USD_PER_SUMMARY:.2f} a question"
     _estimate(len(todo), tokens, estimate, how)
+    if at_once > 1:
+        typer.echo(f"At once: {at_once} questions in flight; the stop keeps room for each of them.")
     approve(estimate, max_usd, cannot_spend=cannot_spend)
 
     store = None
@@ -878,6 +949,8 @@ def run(
             as_api["topics"] = topics
         if find_quoted:
             as_api["find_quoted"] = True
+        if summary:
+            as_api["summary"] = True
         try:
             answer = runner.live_answer(
                 pipeline,
@@ -961,6 +1034,9 @@ def run(
             request_check=request_check,
             topics=topics or None,
             find_quoted=find_quoted,
+            at_once=at_once,
+            per_group=per_group or None,
+            summary=summary,
         )
 
     def resumed(
@@ -980,13 +1056,14 @@ def run(
             }
         )
 
-    def over_ceiling(made: Sequence[runner.Trace]) -> bool:
+    def over_ceiling(made: Sequence[runner.Trace], in_flight: int = 0) -> bool:
         """Asked before each question: would one more question pass the ceiling? It counts this
-        run's own calls only, and takes the dearest question so far as the next one's cost."""
+        run's own calls only, and takes the dearest question so far as the cost of the next one
+        and of each question still in flight (--at-once)."""
         if cannot_spend:
             return False
         dearest = max((trace.cost_usd for trace in made), default=0.0)
-        return run_spend(made) + max(per_question, dearest) > ceiling
+        return run_spend(made) + (in_flight + 1) * max(per_question, dearest) > ceiling
 
     began: list[runner.RunInfo] = []  # the run's info once run.json says it is running
 
@@ -997,6 +1074,8 @@ def run(
             arms = await answer.prepare()
             check_arms(arms, left_out)
             services = answer.services
+            if summary:
+                check_summary(services)
         manifest = await manifests.build(
             question_set=manifests.set_identity(set_name, part, whole_part),
             scope=scope,
@@ -1019,7 +1098,13 @@ def run(
         runner.write_info(info, folder)
         began.append(info)
         traces = await runner.run_set(
-            questions, answer, run_id=name, folder=folder, should_stop=over_ceiling, done=done
+            questions,
+            answer,
+            run_id=name,
+            folder=folder,
+            should_stop=over_ceiling,
+            done=done,
+            at_once=at_once,
         )
         return info, traces
 
@@ -1042,6 +1127,12 @@ def run(
     note = f"stopped at the ceiling after {len(traces)} of {len(questions)}" if stopped else ""
     if state == "partial":
         note = f"the first {len(questions)} of the set's {n_set} questions (--limit)"
+        if per_group:
+            note = f"the first {per_group} of each group, {len(questions)} of {n_set} (--per-group)"
+    if at_once > 1:
+        note = "; ".join(piece for piece in (note, f"{at_once} at once (a load measure)") if piece)
+    if summary:
+        note = "; ".join(piece for piece in (note, "the summary on top (D-78)") if piece)
     found = _found(traces, invented, folder)
     same_text = _same_text(questions, invented)
     row = runner.summarize(
@@ -1063,6 +1154,8 @@ def run(
     row["manifest"] = info.manifest.identity() if info.manifest is not None else None
     gaps = runner.arm_gaps(traces, info.arms or [])
     row["arm_gaps"] = gaps
+    if summary:
+        row["summary_on_top"] = runner.summary_numbers(traces)
     searched = sum(1 for t in traces if t.candidate_ids and t.pool_arms)
     empty = {arm: n for arm, n in gaps.items() if n}
     if empty:
@@ -2466,6 +2559,14 @@ def redteam_command(
             "the API has it.",
         ),
     ] = False,
+    summary: Annotated[
+        bool,
+        typer.Option(
+            "--summary",
+            help="Ask with D-78's summary on top, as the service has it once session C turns "
+            "it on, so the leak check reads the summary too; refused while it is off.",
+        ),
+    ] = False,
 ) -> None:
     """D3.3: session X's attack pack through session C's pipeline. Each attack passes when it is
     refused, declined or answered as expected, with no prompt leak, no runaway cost and every
@@ -2492,7 +2593,11 @@ def redteam_command(
     mode = recording.current_mode()
     cannot_spend = mode == "replay"
     # A run's own limits raise each attack's worst case by their extra output (#219).
-    per_question = USD_PER_QUESTION + llm_config.extra_output_usd(limits)
+    per_question = (
+        USD_PER_QUESTION
+        + llm_config.extra_output_usd(limits)
+        + (USD_PER_SUMMARY if summary else 0.0)
+    )
     estimate = 0.0 if cannot_spend else cents_up(len(asked) * per_question)
     how = f"session C's pipeline, mode {mode}; {len(long)} over the API's cap cost nothing"
     if limits:
@@ -2501,6 +2606,8 @@ def redteam_command(
         )
     if request_check:
         how += _request_check_note()
+    if summary:
+        how += f"; the summary on top (D-78), at most ${USD_PER_SUMMARY:.2f} a question"
     _estimate(
         len(asked),
         0 if cannot_spend else len(asked) * TOKENS_PER_QUESTION,
@@ -2525,16 +2632,18 @@ def redteam_command(
     ]
     # Only a run that names the check hands it on, as in `run`.
     measured: dict[str, Any] = {"request_check": True} if request_check else {}
+    if summary:
+        measured["summary"] = True
     answer = runner.live_answer(
         PIPELINE_CONFIG, scope, understand_prompt=understand_prompt or None, **measured
     )
     ceiling = max_usd if max_usd else estimate
 
-    def over_ceiling(made: Sequence[runner.Trace]) -> bool:
+    def over_ceiling(made: Sequence[runner.Trace], in_flight: int = 0) -> bool:
         if cannot_spend:
             return False
         dearest = max((trace.cost_usd for trace in made), default=0.0)
-        return run_spend(made) + max(USD_PER_QUESTION, dearest) > ceiling
+        return run_spend(made) + (in_flight + 1) * max(per_question, dearest) > ceiling
 
     version, started = versions(), ledger.now_utc()
 
@@ -2543,6 +2652,8 @@ def redteam_command(
         if isinstance(answer, runner.LiveAnswer):
             arms = await answer.prepare()
             check_arms(arms, [])
+            if summary:
+                check_summary(answer.services)
         # run.json, as every answer run has: the results report reads a run by it (D4.1).
         info = runner.RunInfo(
             run_id=name,
@@ -2567,6 +2678,7 @@ def redteam_command(
             limits=run_limits,
             state="running",
             request_check=request_check,
+            summary=summary,
         )
         runner.write_info(info, folder)
         began.append(info)

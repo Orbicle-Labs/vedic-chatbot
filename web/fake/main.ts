@@ -2,9 +2,13 @@
 // Port 5173 is the page, and 8010 is session D's real API.
 
 import { createFakeServer, loadStreams } from './replay.ts';
+import { summaryStreams } from './summary.ts';
 
 const port = Number(process.env.VEDIC_FAKE_PORT ?? '5180');
 const streams = loadStreams();
+for (const [name, events] of summaryStreams(streams)) {
+  streams.set(name, events); // hand-made: the server's summary (X8.2) is not recorded yet
+}
 const server = createFakeServer({ streams });
 
 server.listen(port, '127.0.0.1', () => {

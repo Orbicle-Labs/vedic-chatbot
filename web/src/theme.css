@@ -1,0 +1,53 @@
+/* The page's look in one place (X8.1, D-78): colours, type, spacing, corners and shadows as
+   tokens. The chat page and the admin page both take them, so one change here changes both.
+   Light only: the lead asked for a light page, so there is no dark switch.
+   Every pair of colours that carries text is held to WCAG AA by test/theme.test.ts. */
+
+:root {
+  color-scheme: light;
+
+  /* ground and surfaces: a warm, paper-like light */
+  --bg: #f7f3ec;
+  --surface: #ffffff;
+  --surface-soft: #fbf8f3;
+
+  /* text */
+  --text: #2a231d;
+  --muted: #665b50;
+
+  /* lines: --line only divides; --edge marks a control's edge and holds 3:1 */
+  --line: #e7dfd3;
+  --edge: #8f8275;
+
+  /* the one accent: a deep saffron, used sparingly */
+  --accent: #8f3d12;
+  --accent-strong: #6e2e0c;
+  --accent-soft: #f5e7da;
+  --on-accent: #ffffff;
+
+  /* states */
+  --ok: #2e6a3a;
+  --warn: #875000;
+  --error: #a3282a;
+  --error-soft: #fbeceb;
+  --focus: #8f3d12;
+
+  /* the admin page's chart: one series (validated with the dataviz validator on #ffffff) */
+  --chart-bar: #257de0;
+  --chart-bar-active: #1b64be;
+
+  /* type: the device's own fonts, and the served Devanagari font for Devanagari and the Vedic signs */
+  --font-ui: 'Vedic Devanagari', system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
+  --font-read: 'Vedic Devanagari', 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia,
+    'Noto Serif', serif;
+
+  /* shape */
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --shadow-sm: 0 1px 2px rgb(60 40 20 / 6%);
+  --shadow-md: 0 1px 2px rgb(60 40 20 / 5%), 0 6px 20px rgb(60 40 20 / 7%);
+
+  /* time */
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}

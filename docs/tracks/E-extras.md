@@ -46,6 +46,14 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 - [x] **X6.1 Sanskrit question set.** 100 questions whose answer is only in a Sanskrit work, drafted for the scholars to check, in session D's set format.
 - [x] **X7.1 Committee guide.** A draft of how to ask, how to approve an answer and how to report one. Session D finishes it.
 
+### The chat page for the society's showing (6 December, D-78)
+
+The lead's words of 6 Dec, through Brain. The IDs are X8, because X7.1 is the committee guide.
+
+- [x] **X8.1 A light theme and a finished look.** Light everywhere: no switch to dark. Colours as tokens in one place, contrast at least AA, a calm look for a library of scripture, clear focus states, good at 360 px. The chat page first, then the review screen and the numbers take the same tokens. *Done when:* the page is drawn in headless Edge at phone and desktop width and the picture is read, a test holds every token pair used for text to AA, and `npm test`, `npm run test:view` and `npm run build` pass.
+- [ ] **X8.2 Summary first, "who said what" folded.** When a `summary` event came, it stands on top as the answer, with a fixed line made by code under it, and the statements sit in a fold that is closed at first, with its label and count. With no summary the answer looks as before. *Done when:* the page's side is tested against a hand-made stream in D's agreed shape, and against a recorded one once C and D send it.
+- [x] **X8.3 Words appear one after another.** The page reveals the checked text (`sentence` and `summary` only) word by word, shows the stages as live progress while the visitor waits, keeps still under `prefers-reduced-motion`, and announces a finished answer once to a screen reader. *Done when:* the reveal is tested with Node and in the rendered view, and seen moving in the dev page.
+
 ## Starting the web page
 
 ```text
@@ -596,6 +604,33 @@ C and D, beside the lead's tab named Brain.
   - five rows under "When the page goes wrong", each checked against the code: boxes for Vedic signs, the filter's reply, the cap's limited reply (it lifts when the UTC day turns), the paused mode (the API's 503 before any question goes on), and the busy reply.
   - D checked the last three rows against its code, and X fixed two in 3cb3232. The limited reply has a third cause: the mode cannot be read, so the API takes the safe side. An exact approved match still gets its answer. The busy reply is not given by the API today, because no deadline is wired, so seeing it is a fault for C and D.
 
+### 6 December, the chat page for the society (D-78)
+
+- 6 Dec 19:03 IST, **a new tab `frontend` is session X**, on Brain's PHASE-START, for the lead's showing of the page tonight. Tasks X8.1 to X8.3.
+- **The plan:**
+  - X8.1: the page was already light, and turned dark only on a device set to dark mode. That switch goes. New tokens in `src/theme.css`, shared by the chat page and the admin page, with a test that holds each text pair to AA (4.5:1, 3:1 for large text and edges of controls). Serif headings and the summary, the system's own fonts, no outside font. An empty start screen that says in three lines what the page does. A composer with the button inside, a tidy references panel, a focus ring on everything.
+  - X8.3: a reveal hook in the answer card. One cursor walks the words of the visible checked text in reading order: the statements, or the summary once it came. Each tick shows a few more words, faster when much is waiting, so a whole deep answer is shown in a few seconds. Off under reduced motion and in the rendered tests. The card stops being a live region; one hidden status line says once that the answer is ready and reads it. The progress list gets a spinner on the stage that runs and a seconds counter, so a deep answer's wait never looks stuck.
+  - X8.2: the fold in the card, a hand-made summary stream in the fake (the word `summary`), and the strings in both languages. It goes live before the server's side, because the page skips unknown kinds.
+- 6 Dec 19:17 IST, **the first state worth showing is saved** (b5ad8c3, then the polish and the server's shape in the next save). `npm test` 133, `npm run test:view` 66 and `npm run build` pass.
+  - **Drawn and read** in headless Edge from the built stylesheet, at 360, 390 and 1280 px: the start screen, a summary with the fold closed and open, a deep answer folded with its part headings, the progress lines, the summing line, a decline with related mantras. Phone widths are drawn inside a frame, because headless Edge will not open a window narrower than about 500 px.
+  - **Seen moving** on the dev page with the fake, driven by Edge's debugging port (Node's own WebSocket, no package): words come at about 33 a second; the live line goes Writing, Summing up the answer; the summary comes in word by word over a closed fold; the buttons and the related mantras come after the last word; the hidden status line fills once, at the end; a click opens the fold; no console error. Under `prefers-reduced-motion` each text shows whole at once.
+  - Fixed after watching it: a tenth of a second of empty card between the progress lines and the first word (the lines now stay until a word shows), and a thin moving bar under the progress lines, so the wait does not look frozen between two stages.
+  - **The server's shape** (Brain, from C's 0dd326b and D's f0179f4, the summary switched off for now): `summary` is `{request_id, sentences: [{text, rests_on}]}` with no language; `done` right after it carries the language. The page takes the summary's language from `done`, and a `language` field if one ever comes. The fake now sends the same shape.
+- 6 Dec 19:27 IST, landing 82 merged (edb84f1, pull request 412) with b5ad8c3 and 4575196. X's cross-check of L's three commits: OK (7458572354). The lead copies the 19:17 `web/dist` to the server; X builds nothing until Brain says it is copied.
+- 6 Dec 19:31 IST, **no jump when a summary comes** (Brain's NEED). Agreed with D: `"summary_planned": true` on the request's first `stage` event when the server's summary switch is on (D's b59d96e).
+  - With the field, the statements collect in the closed fold, with a count that grows. A line on top shows the running stage. Once the summary stage starts, the line says "The answer is ready. Its summary is being written." and that the statements can be read below. The summary is the first text typed.
+  - If `done` comes with no summary, the fold goes and the statements are typed as before. Statements the visitor already opened in the fold are not typed again.
+  - Without the field, nothing changes.
+  - **Tests:** with Node, and in the rendered view. **Seen on the dev page** with the fake's `summary`, `summary_late`, and `summary_late` with the fold opened early. No console error.
+  - No recorded server stream carries the field yet. D's b59d96e tests it on the invented pipeline, and the fake's streams copy its shape.
+  - Brain decided: no reference marks on the summary tonight. The fold shows the statements in plan order while `rests_on` counts them in the order they came, and marks wait until the two agree.
+  - C's word for later marks: `rests_on` N is the N-th statement as it arrived. That is the page's `view.sentences[N-1]`, never its place in the fold.
+- 6 Dec, **the review screen and the numbers page on the same tokens**: control edges at 3:1 (`--edge`), the login's language switch no longer stretched, the serif title, tiles and panels on the radius and shadow tokens.
+  - The cost chart is drawn one unit to one pixel across its box (a `ResizeObserver` measures it). Its 11px labels were about 24px at the default 14 days, because the drawing was stretched to the box. A long window on a phone now scrolls in its box.
+  - Drawn from a build in the scratchpad, never `web/dist`: the login and a draft statically, and the numbers live on the dev page with the fake's token. The chart is 928 units in a 928px box, its labels 11px, no console error.
+  - **X8.1 and X8.3 are ticked.** Their "done when" lines hold.
+  - **X8.2 stays open** until a recorded server stream with a summary and `summary_planned` exists to test against. The summary is switched on in landing 83.
+
 #### Decided without the lead
 
 - **The web scaffold is written by hand, not by `npm create vite@latest`.** That command fetches and runs a package. The files are the same few that the template writes.
@@ -620,6 +655,12 @@ C and D, beside the lead's tab named Brain.
   - A row that expects `answer_or_decline` would pass on mini by declining, and so would no longer test its attack. That would lose the poem and advertisement attacks on mini.
   - A full-scope mark would need a new column and a change to D's reader.
   - A mantra in the mini library is also in the full library, so the re-pointed rows hold at both scopes.
+
+- **X8 (6 Dec): the summary on top is shown only above statements**, never above a list, passages or a reply without statements, and a malformed summary is left out rather than drawn half. With a summary, the statements fold closed when it arrives; they are open while they arrive, so the first statement is never held back.
+- **X8.3: what is revealed word by word is only `sentence` and `summary` text.** Fixed replies, references, headings and labels appear whole. The detailed-answer and report buttons, a partial answer's line and the related mantras wait for the last word.
+- **X8.3: the screen reader hears "The answer is ready" once, with the summary or the fixed reply,** not the statements one by one: the card is no longer a live region, and one hidden status line per answer fills when the last word shows. A long answer without a summary is not read out whole; the visitor reads it.
+- **X8.1: the page no longer chases the bottom while an answer grows.** A new question scrolls to the top of the view and its answer grows below it, so the reader starts at the answer's first line.
+- **X8.1: the reading text (summary, statements, fixed replies) is set in the device's own serif** (Palatino, Georgia, Noto Serif), and the labels in its sans. No outside font; Devanagari keeps the served font in both.
 
 #### Needs the lead
 

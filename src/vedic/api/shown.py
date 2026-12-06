@@ -11,6 +11,7 @@ under, as the page's fold gives it: the last `part` event before it.
     passages           [ShownPassage], in passages-only mode
     listed             ShownList, for a list answer
     mantras            [MantraLine], the line above the answer for named mantras (M1)
+    summary            [{"text", "rests_on": [n, ...]}], the summary on top (D-78), when shown
     decision, language, approved_answer_id, fixed_text, original_decision   from the done event
 
 It holds library text (quotes and passages), so it lives in the database only, never in Git.
@@ -33,6 +34,7 @@ class ShownAnswer:
         self.passages: list[Any] = []
         self.listed: dict[str, Any] | None = None
         self.mantras: list[Any] = []
+        self.summary: list[Any] = []
         self.done: dict[str, Any] = {}
         self._part: int | None = None
 
@@ -56,6 +58,8 @@ class ShownAnswer:
             self.listed = dict(data)
         elif event.event == "mantra":
             self.mantras = list(data.get("mantras", []))
+        elif event.event == "summary":
+            self.summary = list(data.get("sentences", []))
         elif event.event in ("done", "error"):
             self.done = {k: v for k, v in data.items() if k != "request_id"}
 
@@ -69,6 +73,9 @@ class ShownAnswer:
             "passages": self.passages,
             "listed": self.listed,
             "mantras": self.mantras,  # the line above the answer, as shown (M1)
+            # the summary on top (D-78), as shown; empty when none was. Its `rests_on` counts the
+            # sentences above from 1, so the summary is read against them, never alone.
+            "summary": self.summary,
             "decision": self.done.get("decision"),
             "language": self.done.get("language"),
             "approved_answer_id": self.done.get("approved_answer_id"),

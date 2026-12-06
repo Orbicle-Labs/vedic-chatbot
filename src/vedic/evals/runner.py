@@ -30,6 +30,7 @@ them, so that 41 wins against 3 losses counts as real and 12 against 9 does not.
 
 from __future__ import annotations
 
+import asyncio
 import csv
 import json
 import math
@@ -44,6 +45,7 @@ from typing import Any, Literal
 import sqlalchemy as sa
 from pydantic import BaseModel, ConfigDict, Field
 
+from vedic.answer.summary import SummarySentence
 from vedic.contracts.models import Sentence
 from vedic.core.config import REPO_ROOT, get_settings
 from vedic.core.database import get_engine
@@ -174,6 +176,15 @@ class Trace(BaseModel):
     prefetch_discarded: bool = False
     cost_usd: float = 0.0
     error: str | None = None
+    # D-78, session C's record of the summary on top, in a run that turns it on (--summary):
+    # shown, late, failed or empty, and None when none was due (off, a decline, a list, too few
+    # statements); its sentences shown and written, those code left out (check -> count), and
+    # its time. None or empty in older traces and in every run with the summary off.
+    summary_outcome: str | None = None
+    summary_shown: int = 0
+    summary_written: int = 0
+    summary_dropped: dict[str, int] = Field(default_factory=dict)
+    summary_ms: int | None = None
 
 
 # How a run stands (the lead's audit of 2 Dec, section 1). A run's files alone never say it
@@ -274,6 +285,14 @@ class RunInfo(BaseModel):
     # The guard is on in the service since D-76 (879559a), so from then on a run has it either
     # way; the manifest's settings say what each run had.
     find_quoted: bool = False
+    # B3.4 (#409): how many questions were in flight at once in this one process. 1 is one at a
+    # time, as every run before. The stage times of a run with more are a load measure.
+    at_once: int = 1
+    # The first N questions of each group in file order (#409), or None for no such cut.
+    per_group: int | None = None
+    # D-78: the run asked with the summary on top, as the service has it (--summary). False,
+    # as every run before: the answers as they were before the summary.
+    summary: bool = False
 
 
 def new_run_id(set_name: str) -> str:
@@ -390,6 +409,7 @@ def live_answer(
     request_check: bool = False,
     topics: str | None = None,
     find_quoted: bool = False,
+    summary: bool = False,
 ) -> LiveAnswer:
     """Session C's pipeline on live services, built once, at the first question, by the same
     function that builds it for /v1/ask (`vedic.api.wiring.live_pipeline`). Session B's search
@@ -399,7 +419,11 @@ def live_answer(
 
     `approved` is the approved-answer store, as the API hands it in; None, the default of a
     measured run, serves no approved answer. `mode` and `may_pay` are the operating mode every
-    question is asked in, which the API reads from ops.flags and the daily cap."""
+    question is asked in, which the API reads from ops.flags and the daily cap.
+
+    `summary`: D-78's summary on top. Off by default, as D-78 has it for test runs, so a
+    measured run answers as it did before the service turned the summary on; on only for a
+    run that measures it."""
     if pipeline.resolve() != PIPELINE_SETTINGS.resolve():
         raise NotReady(
             f"session B's search reads config/pipeline.yaml only, not {pipeline}; test another "
@@ -451,6 +475,7 @@ def live_answer(
             understand_prompt=understand_prompt,
             on_services=lambda services: wired.update(services=services),
             approved=approved,
+            summary=summary,
             **more,
         )
         return pipeline, arms_of(wired.get("services"))
@@ -475,10 +500,13 @@ class Answered(BaseModel):
     clarify: tuple[str, ...] = ()
     parts: tuple[str, ...] = ()
     list_rows: int = 0  # the rows of a list built by code (D-58), each a stored name
+    # D-78: the summary on top, as shown, in a run with --summary. Empty otherwise.
+    summary: tuple[SummarySentence, ...] = ()
 
     def model_texts(self) -> list[str]:
-        """Every text a model wrote that the user would see."""
-        return [*(s.text for s in self.sentences), *self.clarify, *self.parts]
+        """Every text a model wrote that the user would see, the summary on top included."""
+        summary = (s.text for s in self.summary)
+        return [*(s.text for s in self.sentences), *self.clarify, *self.parts, *summary]
 
 
 class Outcome(BaseModel):
@@ -499,6 +527,7 @@ async def run_question(question: SetQuestion, answer: AnswerFn, run_id: str) -> 
     clarify: list[str] = []
     parts: list[str] = []
     list_rows = 0
+    summary: list[SummarySentence] = []  # D-78: the summary on top, when one came
     ended: str | None = None  # the decision on the last event, if the record has none
     # Every model call of this question carries its request ID in the call log, the
     # selector's and the support checks' included, so its cost is whole (ledger.tagged).
@@ -518,6 +547,11 @@ async def run_question(question: SetQuestion, answer: AnswerFn, run_id: str) -> 
                 parts.append(event.part.question)
             elif event.kind == "list" and getattr(event, "listed", None) is not None:
                 list_rows = len(event.listed.rows)
+            elif event.kind == "summary":
+                summary = [
+                    SummarySentence(text=line.text, rests_on=tuple(line.rests_on))
+                    for line in getattr(event, "summary", ())
+                ]
             elif event.kind in ("done", "error"):
                 record = event.record
                 fixed_text = event.fixed_text
@@ -564,6 +598,11 @@ async def run_question(question: SetQuestion, answer: AnswerFn, run_id: str) -> 
         # The call log's sum covers every call; the record's covers session C's calls only.
         cost_usd=max(logged, float(data.get("cost_usd", 0.0))),
         error=data.get("error") if record is not None else "no_record",
+        summary_outcome=data.get("summary_outcome"),
+        summary_shown=len(summary),
+        summary_written=int(data.get("summary_written", 0)),
+        summary_dropped=data.get("summary_dropped", {}),
+        summary_ms=data.get("summary_ms"),
     )
     answered = Answered(
         qid=question.qid,
@@ -574,6 +613,7 @@ async def run_question(question: SetQuestion, answer: AnswerFn, run_id: str) -> 
         clarify=tuple(clarify),
         parts=tuple(parts),
         list_rows=list_rows,
+        summary=tuple(summary),
     )
     return Outcome(trace=trace, answered=answered)
 
@@ -584,14 +624,21 @@ async def run_set(
     *,
     run_id: str,
     folder: Path,
-    should_stop: Callable[[Sequence[Trace]], bool] | None = None,
+    should_stop: Callable[[Sequence[Trace], int], bool] | None = None,
     done: Sequence[Trace] = (),
+    at_once: int = 1,
 ) -> list[Trace]:
     """One question at a time, in order. Each trace (numbers and IDs) and each answer (with
     its text, for the judge) is written as soon as it is done. `should_stop` is asked before
-    each question with the traces of this call so far, so a run stops before the question
-    that could take it past its ceiling, counting only its own calls. With `done`, a stopped
-    run goes on: its questions are skipped and the new ones are added to its files.
+    each question with the traces of this call so far and the number of questions still in
+    flight, so a run stops before the question that could take it past its ceiling, counting
+    only its own calls. With `done`, a stopped run goes on: its questions are skipped and the
+    new ones are added to its files.
+
+    With `at_once` above 1, that many questions are in flight together in this one process, as
+    the API serves its visitors in one event loop (B3.4, #409). Each is written when it ends,
+    so the files hold them in the order they ended. Each question's calls keep their own tag,
+    because the tag lives in the task's context.
 
     The answer line is written before the trace line, so every trace has its answer. On going
     on, both files are first cut back to exactly the done questions: a question that a stop
@@ -606,17 +653,35 @@ async def run_set(
         (folder / "traces.jsonl").open(how, encoding="utf-8") as trace_file,
         (folder / "answers.jsonl").open(how, encoding="utf-8") as answer_file,
     ):
-        for question in questions:
-            if question.qid in skip:
-                continue
-            if should_stop is not None and should_stop(traces):
-                break
-            outcome = await run_question(question, answer, run_id)
+
+        def keep(outcome: Outcome) -> None:
             answer_file.write(outcome.answered.model_dump_json() + "\n")
             answer_file.flush()
             trace_file.write(outcome.trace.model_dump_json() + "\n")
             trace_file.flush()
             traces.append(outcome.trace)
+
+        todo = iter([question for question in questions if question.qid not in skip])
+        running: set[asyncio.Task[Outcome]] = set()
+        stopped = False
+        try:
+            while True:
+                while not stopped and len(running) < max(1, at_once):
+                    question = next(todo, None)
+                    if question is None:
+                        break
+                    if should_stop is not None and should_stop(traces, len(running)):
+                        stopped = True
+                        break
+                    running.add(asyncio.create_task(run_question(question, answer, run_id)))
+                if not running:
+                    break
+                ended, running = await asyncio.wait(running, return_when=asyncio.FIRST_COMPLETED)
+                for task in ended:
+                    keep(task.result())
+        finally:  # a failure or Ctrl-C: no question is left running behind the run
+            for task in running:
+                task.cancel()
     return [*done, *traces]
 
 
@@ -1041,6 +1106,29 @@ def write_summary(row: Mapping[str, Any], split: Mapping[str, Any], folder: Path
     body = {"summary": dict(row), "split": dict(split)}
     text = json.dumps(body, indent=2, ensure_ascii=False)
     (folder / "summary.json").write_text(text + "\n", encoding="utf-8")
+
+
+def summary_numbers(traces: Sequence[Trace]) -> dict[str, Any]:
+    """D-78's summary on top in a run with --summary, from its traces: how many answers it was
+    due for and how each ended, its sentences shown, written and left out by code, and its
+    time on the answers it was due for (median and 95th percentile, in ms)."""
+    due = [t for t in traces if t.summary_outcome is not None]
+    outcomes: dict[str, int] = defaultdict(int)
+    dropped: dict[str, int] = defaultdict(int)
+    for trace in due:
+        outcomes[str(trace.summary_outcome)] += 1
+        for check, n in trace.summary_dropped.items():
+            dropped[check] += n
+    times = [float(t.summary_ms) for t in due if t.summary_ms is not None]
+    return {
+        "due": len(due),
+        "outcomes": dict(sorted(outcomes.items())),
+        "sentences_shown": sum(t.summary_shown for t in due),
+        "sentences_written": sum(t.summary_written for t in due),
+        "dropped": dict(sorted(dropped.items())),
+        "ms_median": _percentile(times, 50),
+        "ms_p95": _percentile(times, 95),
+    }
 
 
 def append_history(row: Mapping[str, Any], path: Path | None = None) -> None:

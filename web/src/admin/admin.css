@@ -1,16 +1,4 @@
-/* The admin page: review screen and numbers. Builds on app.css's tokens. */
-
-:root {
-  --chart-bar: #257de0; /* validated on #ffffff (dataviz validator, single series) */
-  --chart-bar-active: #1b64be;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --chart-bar: #338ced; /* validated on #211f1c */
-    --chart-bar-active: #6aabf1;
-  }
-}
+/* The admin page: review screen and numbers. Builds on the tokens of theme.css, through app.css. */
 
 .admin {
   max-width: 60rem;
@@ -31,7 +19,9 @@
 
 .admin-top h1 {
   margin: 0;
-  font-size: 1.25rem;
+  font-family: var(--font-read);
+  font-size: 1.35rem;
+  font-weight: 600;
   flex: 1 1 auto;
 }
 
@@ -66,10 +56,14 @@
   margin-top: 3rem;
 }
 
+.gate .languages {
+  align-self: flex-start;
+}
+
 .gate input {
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--line);
-  border-radius: 0.5rem;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--text);
   font: inherit;
@@ -82,7 +76,7 @@
   border: none;
   border-radius: 999px;
   background: var(--accent);
-  color: var(--surface);
+  color: var(--on-accent);
   font-weight: 600;
 }
 
@@ -154,7 +148,8 @@
 .status {
   padding: 0 0.5rem;
   border-radius: 999px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--edge);
+  background: var(--surface);
   color: var(--text);
   font-weight: 600;
 }
@@ -201,9 +196,10 @@
   flex-direction: column;
   gap: 0.4rem;
   flex: 1 1 16rem;
-  padding: 0.75rem;
+  padding: 0.85rem;
   border: 1px solid var(--line);
-  border-radius: 0.5rem;
+  border-radius: var(--radius-md);
+  background: var(--surface);
 }
 
 .action label {
@@ -215,8 +211,8 @@
 
 .action textarea {
   padding: 0.5rem;
-  border: 1px solid var(--line);
-  border-radius: 0.5rem;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--text);
   font: inherit;
@@ -237,10 +233,11 @@
   display: flex;
   flex-direction: column;
   flex: 1 1 8rem;
-  padding: 0.6rem 0.8rem;
+  padding: 0.7rem 0.9rem;
   border: 1px solid var(--line);
-  border-radius: 0.5rem;
+  border-radius: var(--radius-md);
   background: var(--surface);
+  box-shadow: var(--shadow-sm);
 }
 
 .tile-label {
@@ -257,11 +254,10 @@
   overflow-x: auto;
 }
 
+/* One unit to one pixel (NumbersScreen measures the box); a wider chart scrolls in its box. */
 .chart svg {
   display: block;
-  width: 100%;
-  min-width: 20rem;
-  height: auto;
+  max-width: none;
 }
 
 .chart .bar {
@@ -296,7 +292,7 @@
 /* The chart and the tables are each one tab stop: the ring shows where the keyboard is. */
 .chart:focus-visible,
 .table-wrap:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 

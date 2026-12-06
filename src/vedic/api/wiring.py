@@ -133,6 +133,7 @@ async def live_pipeline(
     request_check: bool = False,
     topics: str | None = None,
     find_quoted: bool = False,
+    summary: bool = True,
 ) -> LivePipeline:
     """For measuring runs only; the API always takes the defaults. `support_check=False`, such
     as the run that gives check-v0 its points: session C's pipeline then makes no support call
@@ -141,7 +142,10 @@ async def live_pipeline(
     check or name_and_check, session C's ways against a sentence that points to the wrong
     source (docs/experiments/attribution.md), for the lead's choice. `redact_contacts`: D-67's
     redaction at the start of session C's answer path; None reads config/app.yaml's
-    privacy.redact_contacts (off since D-71), the setting the API's intake follows too."""
+    privacy.redact_contacts (off since D-71), the setting the API's intake follows too.
+    `summary=False`: D-78's summary on top is left out, as a measured run asks by default
+    (vedic.evals.runner). It only ever turns the summary off: session C's build_services alone
+    turns it on, and True keeps whatever that built."""
     services = await build_services(scope)
     if redact_contacts is None:
         redact_contacts = privacy.redact_contacts_on()
@@ -152,6 +156,10 @@ async def live_pipeline(
     log.info("services_wired", scope=scope, arms=list(getattr(services, "arms", ())))
     if not support_check:
         services = dataclasses.replace(services, support_check=False)
+    if not summary and getattr(services, "summary", None) is not None:
+        # D-78: no summary on top. By name, so this holds before and after C's field lands.
+        off: dict[str, Any] = {"summary": None}
+        services = dataclasses.replace(services, **off)
     if family is not None:
         services = dataclasses.replace(services, family=family_for(family, services.family))
     if attribution is not None:

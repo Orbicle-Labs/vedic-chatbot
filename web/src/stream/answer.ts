@@ -12,6 +12,8 @@ import type {
   ShownPassage,
   StageStatus,
   StreamEvent,
+  SummaryData,
+  SummarySentence,
 } from './events.ts';
 import { KEY_GENERIC } from './events.ts';
 
@@ -44,6 +46,8 @@ export interface AnswerView {
   numbers: Record<string, number>; // passage_id -> n
   passages: ShownPassage[];
   list: ListData | null;
+  summary: SummaryData | null; // the summary on top (X8.2), as the server sent it
+  summaryPlanned: boolean; // the server said a summary may follow (summary_planned)
   decision: Decision | null;
   language: string | null;
   script: string | null; // set only when not the language's usual script, as Latn for Roman Hindi
@@ -65,6 +69,8 @@ export const EMPTY_VIEW: AnswerView = {
   numbers: {},
   passages: [],
   list: null,
+  summary: null,
+  summaryPlanned: false,
   decision: null,
   language: null,
   script: null,
@@ -104,6 +110,7 @@ export function foldEvent(view: AnswerView, event: StreamEvent): AnswerView {
         ...view,
         requestId: view.requestId ?? data.request_id,
         stages: SILENT_STAGES.has(line.stage) ? view.stages : withStage(view.stages, line),
+        summaryPlanned: view.summaryPlanned || data.summary_planned === true,
       };
     }
     case 'clarify':
@@ -133,6 +140,10 @@ export function foldEvent(view: AnswerView, event: StreamEvent): AnswerView {
       return { ...view, passages: event.data.passages };
     case 'list':
       return { ...view, list: event.data };
+    case 'summary': {
+      const sentences = summarySentences(event.data);
+      return sentences.length === 0 ? view : { ...view, summary: { ...event.data, sentences } };
+    }
     case 'done':
       return {
         ...view,
@@ -159,6 +170,54 @@ export function foldEvent(view: AnswerView, event: StreamEvent): AnswerView {
 
 export function foldEvents(events: readonly StreamEvent[], view: AnswerView = EMPTY_VIEW): AnswerView {
   return events.reduce(foldEvent, view);
+}
+
+/** A summary's sentences that the page can show: each with text, its `rests_on` kept to whole
+ *  numbers. The shape is new, so a malformed one is left out rather than drawn half. */
+function summarySentences(data: SummaryData): SummarySentence[] {
+  if (!Array.isArray(data.sentences)) {
+    return [];
+  }
+  return data.sentences
+    .filter((sentence) => typeof sentence?.text === 'string' && sentence.text.trim() !== '')
+    .map((sentence) => ({
+      text: sentence.text,
+      rests_on: Array.isArray(sentence.rests_on) ? sentence.rests_on.filter((n) => Number.isInteger(n)) : [],
+    }));
+}
+
+/** The summary to stand on top of the answer, or null when the answer looks as before: a summary
+ *  sums up statements, so it is shown only above statements, and never above a list or passages. */
+export function shownSummary(view: AnswerView): SummaryData | null {
+  if (view.summary === null || view.sentences.length === 0 || view.list !== null || view.passages.length > 0) {
+    return null;
+  }
+  return view.summary;
+}
+
+/** True while the statements wait in the closed fold for a summary the server said may come:
+ *  the summary is then the first text the visitor sees typed. When `done` comes with no summary,
+ *  this turns false and the statements are typed out as before. Without the server's word
+ *  (`summary_planned`) it is never true, and the statements show as they arrive. */
+export function waitsForSummary(view: AnswerView): boolean {
+  return (
+    view.summaryPlanned &&
+    view.summary === null &&
+    view.phase === 'waiting' &&
+    view.sentences.length > 0 &&
+    view.list === null &&
+    view.passages.length === 0
+  );
+}
+
+/** True once the server has started to write the summary: every statement is then in. */
+export function summaryStarted(view: AnswerView): boolean {
+  return view.stages.some((line) => line.stage === 'summary');
+}
+
+/** The stage that runs now, for the live line under an answer that is still growing. */
+export function currentStage(view: AnswerView): StageLine | null {
+  return view.stages.findLast((line) => line.status === 'start') ?? null;
 }
 
 /** The reply's language tag: its language, and its script when the stream named one, as hi-Latn

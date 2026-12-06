@@ -68,6 +68,7 @@ Kind = Literal[
     "references",
     "passages",
     "list",
+    "summary",
     "done",
     "error",
 ]
@@ -116,6 +117,17 @@ def client_event(event: Any, request_id: str) -> ClientEvent:
     elif kind == "list":
         # session C's ShownList: kind, total, rows of {name, count, references}, complete
         data = _dump(event.listed)
+    elif kind == "summary":
+        # D-78: session C's summary on top, once, after the last sentence and before `done`.
+        # Each sentence names the statements it rests on, from 1, in the order the page got
+        # them; the page builds their reference marks from those statements (rule 5).
+        data = {
+            "request_id": request_id,
+            "sentences": [
+                {"text": line.text, "rests_on": list(line.rests_on)}
+                for line in getattr(event, "summary", ())
+            ],
+        }
     elif kind == "done":
         answer = event.answer
         decision = event.decision or (answer.decision if answer is not None else None)
@@ -140,6 +152,18 @@ def client_event(event: Any, request_id: str) -> ClientEvent:
     else:
         raise ValueError(f"unknown pipeline event kind {kind!r}")
     return ClientEvent(event=kind, data=data)
+
+
+SUMMARY_PLANNED = "summary_planned"
+
+
+def summary_planned(event: ClientEvent) -> ClientEvent:
+    """D-78: the question's first `stage` event, marked so the page knows a summary MAY come on
+    top: it then keeps the statements in their closed fold and types the summary first. Set
+    only when the service's summary switch is on and the question may pay in normal mode, and
+    never false: a `done` with no `summary` before it tells the page none came (an approved
+    answer, a list, a fixed text, too few statements, or a late, failed or empty summary)."""
+    return ClientEvent(event=event.event, data={**event.data, SUMMARY_PLANNED: True})
 
 
 def blocked(request_id: str, language: str, script: str, fixed_text: str) -> ClientEvent:

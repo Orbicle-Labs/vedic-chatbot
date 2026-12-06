@@ -2663,3 +2663,49 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   2. **`build_services(scope)` as it stands, no changes.** It sets no deadline and no approved store. "Finished" means `error` None, `deadline_stage` None and `calls_ended` empty. The language comes from the record, not from the file.
   3. **The day is agreed:** the first day after the server is up with the full library (#401), after a pilot of 3. The command prints fields only per question, and C reads the three before the other 47.
   - **Brain's word (received by 18:31 IST, decided without the lead: free, no bar moved):** the 50's times are a second reading of the deep path's 40 s target, on the full library and the server, beside the recorded 39.4 s at the 95th percentile on mini. It does not replace that measure. **C writes its line here when the day is set, before the pilot, and says in it whether the pilot's three count.** The run waits for the server, the lead's choice of the 50 and the lead's word on the money.
+- 6 Dec 18:51 IST, **after the sync of `main` b5c741a (fb066c4), two free readings for the Data laptop; nothing run or spent:**
+  - **#382, B's e8d75b9** ("what do/does/did ... mantras" gives no list cue), checked by the parser alone (`parse_list_request` with no lookup) on this laptop's sets, before and after: **nothing moves** (comment 7458006705).
+    - The red team keeps 5 deity list cues: r097, r107 and r117, the rc run's 3 lists, and r105 and r115, which went theme there because the lookup found no name.
+    - c25-nomantra has 0 of 36, the invented-name set 0 of 90, and 11 more sets 0 of 647.
+    - C agrees with B's rule. One form to watch, no change asked: "what mantras say about ..." with no auxiliary still reads as a list; there are 0 such questions in the 24 local files, and no real visitor questions yet (human-v0's sheet is empty). `to-c` is off #404.
+  - **#402, A's command, read against C's three points:** cc30bf5 (7458013443), then e549659 (7458096651).
+    - All three now hold: the deep path having run (`deep_parts` set; only `_deep` sets it) is the store test; a cut or a language difference is not stored; and each pilot line prints fields and its `gen-themes` request ID.
+    - Two small points for A's next follow-up: refuse before any paid call when `services.arms` lacks the passages' dense arm (B's build leaves it out silently when Qdrant is down; this laptop has `passages_full` and the full keyword indexes); and pass `record.standalone_question` as the draft's `question`, as D-62 and D's reported-answer path have it.
+  - **Landing 81's cross-check of D's 1ac1c29** (7458087325): OK, with two notes that do not block:
+    - `asked_before` keeps a cut or declined question from being retried on the same basis;
+    - the drafts file's library line checks the tables, not the search arms.
+  - Merged 18:51 IST as 412d295. The server is up (#46 closed).
+- 6 Dec 19:14 IST, **D-78, a summary on top of each written answer** (the lead's word in Brain's tab at about 18:55 IST; Brain's limits; plan agreed by Brain; shape agreed with D). **Built with the switch off; nothing paid.**
+  - **The step** (`src/vedic/answer/summary.py`, prompt `summarize` v1 with `schema.json`, role `summarize`: D's 532c37e, Sonnet, effort low, no thinking, 600 tokens).
+    - It reads only the shown statements, numbered from 1 in the order the page got them, each with the titles of the works it cites, and the standalone question.
+    - The model gives sentences, each with the statements it `rests_on`. Code keeps at most 6 and drops a sentence that names no valid statement, holds any quotation mark, or is in another script. The support check then reads each kept sentence against the statements it names, under their works, side by side.
+    - **Only `supported` is kept** (Brain: the summary stands on top, so it is held tighter than the statements).
+    - Late (6 s for the call and its checks, and never past the request's deadline), failed or empty means no summary; it never raises.
+  - **In the pipeline:** at the `done` of an answered or partial answer with at least 3 shown statements, in the normal mode, under the cap, not approved, not a list, not cut. Stage `summary` start and done come first, then the `summary` event, then `done`, whose record has `summary`, `summary_outcome`, `summary_written`, `summary_dropped` and `summary_ms`. The statements stay as written and checked.
+  - **The switch:** `Services.summary`, None by default in code, tests and evals. "summary off" sets it back to None.
+  - **The prompt asks for two or three short sentences, four for a deep answer,** shorter than Brain's two to four, on D's speeds from this laptop's call log: 114 output tokens a second at the median, 72 at the 10th percentile.
+  - **Cost:** about 1 cent more for a normal answer and about 1.5 cents for a deep one.
+  - **Tests:** 22 in `tests/unit/answer/test_summary.py`, on invented text and fakes. D's retention lists take the five fields in a save of D's own, right after this one.
+  - **Not yet on:** the turn-on in `build_services` is a commit of its own. It comes after D's `client_event` mapping is saved, and after 2 or 3 live questions here (one normal, one deep, one in Hindi) once the local Postgres login is mended.
+- 6 Dec 19:30 IST, **D-78 trial on recorded answers, then prompt v2 and the 9-second limit** (Brain's idea while Postgres is down; Brain's word on 9 s, its own default). Tool: `vedic answer summary-trial <run>` (3457181, and the options of this save). It runs the real `summarize` call and the real support checks on a recorded answer's shown statements. Each answer's calls have their own `cli-summary-trial-` tag. The statements and summaries go only to `../vedic-local/reports/c/summary-trial/`. Run: `full360-v1-20261205-mini`. Answers are chosen by code: the first answered English normal, deep and Hindi normal answers with at least 3 statements. All of this run's deep answers are Hindi.
+  - **v1, 6 s, 3 answers ($0.020): 1 shown.**
+    - q1000 (normal, Hindi) was shown in 4.05 s.
+    - q2000 (normal, English, 7 statements) was late. The call alone took 4.6 s for 283 tokens out.
+    - q1013 (deep, Hindi, 8 statements) was late. The call took 5.2 s for 600 tokens out, the role's whole limit, with stop reason `end_turn`.
+    - The support checks run side by side and add 0.8 to 1.4 s.
+  - **v2, 9 s, 6 answers plus one repeat ($0.037): 6 of 7 shown.**
+    - The prompt now asks for at most two sentences under 25 words each, three for a deep answer, joining what the statements share. The line about reference marks is gone, because the page draws none on the summary.
+    - Every try ended within 5.6 s: the call took 2.8 to 4.5 s, and the slowest check 1.1 to 1.3 s.
+    - Output was 152 to 259 tokens, none near 600.
+    - Of 14 sentences written, 11 were kept. 1 was dropped by the support check (q2000) and 2 by the script check (q1015's first try).
+    - q1015 was shown on a second try, in 5.5 s. The first try's reply was not kept, so why it left Devanagari is not known. The trial now writes such a reply to its report.
+  - **The reading of the 11 kept sentences:**
+    - Nothing was added beyond the statements they name.
+    - No commentator's reading was turned into what the Veda says, and every sentence names its commentator.
+    - The language and script are right in all of them.
+    - Five of the six shown summaries join two or more statements in a sentence. These read as a summary, not a shortened list (v1's q1000 read as a list).
+    - Two weak points:
+      - In q2000, the dropped sentence leaves a summary that answers only the first half of the question. The statements below still give both halves.
+      - In q2006, one sentence uses another commentator's wording for one phrase of its owner's point, close in sense, and the support check passed it.
+  - **Order of `rests_on`:** it counts the statements in the order of the sentence events, which is the order of `done.answer.sentences` and of the references. On the deep path that is the plan order, except when a missing part is written again after the others. For the page (X): map `rests_on` by each statement's place in arrival, not by its place in the fold.
+  - **The switch stays off.** The full path cannot run here while the Postgres login is broken. Brain puts the choice to the lead: mend the database first, or turn it on with this trial as the evidence.

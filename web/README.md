@@ -18,7 +18,7 @@ The admin page, with the review screen and the page of numbers, is `http://127.0
 
 To talk to session D's real API instead, start it (`uv run poe api`, port 8010) and run the page with `VEDIC_WEB_API=http://127.0.0.1:8010 npm run dev`.
 
-The fake API replays the recorded streams in `../tests/fixtures`, which session D writes with `uv run python -m vedic.api.demo`. To see one ending, put its name as a word in the question, for example `show deep`, `clarify`, `list`, `declined_related`, `passages`, `error_after_sentences`. A question with no name replays the full answer. The word `busy` gives the API's 429, and `paused` its 503.
+The fake API replays the recorded streams in `../tests/fixtures`, which session D writes with `uv run python -m vedic.api.demo`. To see one ending, put its name as a word in the question, for example `show deep`, `clarify`, `list`, `declined_related`, `passages`, `error_after_sentences`. A question with no name replays the full answer. `summary` and `deep_summary` replay the full answer and the deep answer with a hand-made summary on top (X8.2, `fake/summary.ts`), until the server's summary is recorded. Their first stage event carries `summary_planned`, as the server's does when its summary switch is on, so the statements wait in the closed fold and the summary is typed first. `summary_late` is planned but no summary comes, and `summary_unplanned` sends a summary without the field. The word `busy` gives the API's 429, and `paused` its 503.
 
 ## Check it
 
@@ -61,7 +61,9 @@ What the server needs:
 
 | Path | What |
 |---|---|
-| `src/stream/events.ts` | The ten events of `POST /v1/ask`, as `src/vedic/api/stream.py` sends them, the mantra line among them |
+| `src/stream/events.ts` | The eleven events of `POST /v1/ask`, as `src/vedic/api/stream.py` sends them, the mantra line and the summary (X8.2) among them |
+| `src/theme.css` | The look in one place (X8.1): colours, fonts, corners and shadows as tokens, light only. `test/theme.test.ts` holds every text pair to WCAG AA |
+| `src/stream/reveal.ts`, `src/components/reveal.tsx` | Words one after another (X8.3): the arithmetic, and the card's hook. Off under `prefers-reduced-motion` and in the rendered tests |
 | `src/fonts` | The Devanagari font the pages serve (its licence is in `public/fonts`), checked by `test/font.test.ts` |
 | `src/stream/sse.ts` | Reads a server-sent event stream. `fetch` reads it, because an `EventSource` cannot send a POST |
 | `src/stream/ask.ts` | Sends one question and hands each event on. A refusal (429, 503), a lost connection or a cut stream becomes one error event |

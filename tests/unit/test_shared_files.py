@@ -221,6 +221,10 @@ ROLE_MODELS = {
     "theme_drafts": "opus",
     "translations": "haiku",
     "judge": "opus",
+    # D-78, 6 Dec 2026, the lead's own word in the lead's tab: a model may write the summary that
+    # stands on top of an answer, "the good Claude model or the good Gemini model". Sonnet,
+    # because Opus cannot turn thinking off and would add seconds to every answer
+    "summarize": "sonnet",
 }
 
 
