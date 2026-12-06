@@ -4,8 +4,9 @@ The statements stay as they are written and checked; the page shows them under t
 as "who said what". The summary is one more model call, role `summarize`, that reads ONLY the
 statements that were checked and shown, each with the titles of the works it cites, never a
 passage and never search-only text (rule 7). Each summary sentence names the statements it
-rests on by their position, from 1, in the order the page got them. Code then keeps a sentence
-only when:
+rests on by their position, from 1, in the order the page got them. A sentence passes only
+when:
+- it is one of the first MAX_SENTENCES;
 - its positions are statements of this answer;
 - it holds no quotation mark (rule 6: the summary quotes nothing);
 - it is written in the answer's script;
@@ -13,9 +14,13 @@ only when:
   The summary stands on top of the answer, so it is held tighter than the statements, which
   also show a sentence that was not checked.
 
-A summary that is late, fails or keeps no sentence is not shown, and the answer goes out as
-it would without one. Nothing here raises: the summary never fails an answer. The page builds
-each sentence's reference marks from the statements it rests on (rule 5).
+**All or nothing** (Brain, 6 Dec, after C's trial): the summary is shown only when every
+sentence the model wrote passes. A summary that lost a sentence can answer half the question
+while it stands on top as the answer; the statements below it are whole. When code drops a
+sentence, no support check is paid for. A summary that is late, fails, is incomplete or has no
+sentence is not shown, and the answer goes out as it would without one. Nothing here raises:
+the summary never fails an answer. Reference marks on the summary, when the page draws them,
+come from the statements each sentence rests on (rule 5); the model writes none.
 """
 
 from __future__ import annotations
@@ -47,12 +52,14 @@ PROMPT = ("summarize", 2)
 # Hindi summary costs several tokens a word. Never past the request's own deadline.
 TIME_LIMIT_S = 9.0
 MIN_STATEMENTS = 3  # fewer statements need no summary
-# The prompt asks for at most two sentences, three for a deep answer. Code keeps at most this
-# many, in order, and counts the rest as dropped: a longer reply is no failure.
+# The prompt asks for at most two sentences, three for a deep answer. A reply with more than
+# this many is far off the prompt: its sentences past the cap are counted as dropped, `length`,
+# so it is incomplete and shown as none.
 MAX_SENTENCES = 6
 STATEMENT = "statement-"  # the support check's stand-in passage ID for a statement
 
-Outcome = Literal["shown", "late", "failed", "empty"]
+# incomplete: the model wrote sentences and at least one did not pass (all or nothing).
+Outcome = Literal["shown", "late", "failed", "empty", "incomplete"]
 
 # Double quotation marks of any kind, and the low and angle single ones, are quotation marks
 # wherever they stand. A straight or curly single quote is one unless it stands between two
@@ -243,11 +250,13 @@ async def _write(
     calls.replies.append(structured.reply)
     calls.written = len(structured.value.sentences)
     kept = _kept_by_code(structured.value, len(statements), script, dropped)
+    if len(kept) < calls.written:  # all or nothing: no check is paid for a lost summary
+        return []
     verdicts = await asyncio.gather(
         *(_checked(s, statements, titles, settings.support_prompt, calls) for s in kept)
     )
     dropped["support"] += sum(1 for ok in verdicts if not ok)
-    return [s for s, ok in zip(kept, verdicts, strict=True) if ok]
+    return kept if all(verdicts) else []
 
 
 async def summarize(
@@ -280,7 +289,7 @@ async def summarize(
         kept = await asyncio.wait_for(
             _write(message, statements, titles, script, settings, calls, dropped), timeout=limit
         )
-        outcome = "shown" if kept else "empty"
+        outcome = "shown" if kept else "incomplete" if calls.written else "empty"
     except TimeoutError:
         outcome = "late"
         log.warning("summary_late", limit_s=round(limit, 2))
