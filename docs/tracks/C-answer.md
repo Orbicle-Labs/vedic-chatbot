@@ -2731,6 +2731,7 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - To watch: v7 goes back towards one statement a sentence. The lead's next reading decides whether the later sentences need grouping again.
   - **`vedic answer ask` shows the summary (9367698):** under "Summary" with the statements each sentence rests on. The numbers line gives the outcome and sentences shown of written.
 - 6 Dec 21:30 IST, **C4.4 planned: one more write when code's checks dropped every sentence** (Brain's task). No code before Brain's word, after the showing.
+  - Changed at 22:18 IST, after landing 86 (aa2b113), before any run. Sources: D's six notes in its cross-check on #422 (comment 7460998203), Brain's decision on notes 5 and 6, and D's notes 1 to 4 as written. The changes are the 12 s limit, D's side of the run, `answerable` on the set, `--summary`, the ceiling of about $10.30, and line points 5 and 6.
   - **Why.** The server answered q2006 three times tonight: answered (8fe357e5), partial (47ebdc60), then declined (7cafe106). The last one wrote 8 sentences and showed none. Which check stopped them is in that request's audit row, `dropped`.
     - In D's traces (scratch c385/flips.py), 34 of 360 questions moved between shown and declined across two full runs.
     - 26 of those were declined before writing: the selector's doubt, which #363 measured and the lead kept as `decline`. The other 8 were declined after writing, with every sentence dropped.
@@ -2746,9 +2747,14 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - **The design** (code only on Brain's word):
     - `Services` gets a switch, off by default. It acts on the normal path only: never on the deep path, an approved answer, a list, an answer the writer's cut ended, or past the cap.
     - It makes one more `write` from the same passages with the same prompt, once only. Its sentences go through the same checks. Nothing of the first write reached the page, so the visitor sees only the extra time.
-    - It runs only when the request's deadline leaves at least the write's p90: 9.9 s on full360-v1, where the median is 6.5 s.
+    - **Its own time limit: 12 s for the second write and its checks**, as the summary has its own (Brain, landing 86, on D's note 5).
+      - A guard on the request's deadline would never bind on the server. The live service sets none: `Services.deadline_s` is None, and only a run with `--deadline-s` sets one.
+      - 12 s is the write stage's p95 (11.6 s), over the 740 normal answers of the three full runs, rounded up. The median is 6.7 s, p90 10.0 s, p99 13.8 s; 26 of the 740 took longer than 12 s.
+      - A second write still running at 12 s is cut. None of its sentences is shown, and the answer declines as the first write did. Under a request deadline, the shorter limit counts.
+      - What a visitor waits where it fires: the first pass (about 10 s at the median), plus at most 12 s, plus the summary (at most 9 s).
     - If the second write also shows nothing, the reply is the fixed decline, as now (rule 8 unchanged).
-    - The record and the trace get `rewritten` and the first write's drops. So a run with the switch on also shows what the switch off would have given. D adds the trace field.
+    - The record gets `rewritten` and the first write's drops. So a run with the switch on also shows what the switch off would have given.
+    - D's side comes after C's code lands (D's note 1): an option on `vedic eval run` that turns the switch on, as `--summary` does; the trace fields; the manifest's setting; a refusal with `--history`.
     - The stage reuses `write`, so X's page and D's mapping see no new stage key. This is to be agreed with X and D before any code.
     - Tests, on fakes:
       - it fires on 3 sentences all dropped by code;
@@ -2758,17 +2764,26 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - **The set.** `../vedic-local/evalsets/c-rewrite/` will hold 15 questions, made by a scratch script from the sets when Brain says go:
     - 8 answerable questions of regression360 where it fired or the server flipped: q1008, q1014, q2006, q2079, q2088, q3002, q3015, q4058;
     - 7 questions of c-doubt side B: the 4 where it fired (cdb-013, cdb-028, cdb-033, cdb-039) and #363's three red rows (cdb-r098, cdb-r108, cdb-r118).
+    - **Every row carries `answerable`**, false on side B (D's note 2). The judge sends only answerable questions with an answer. An answer shown on side B is marked `wrong` by code, at no cost.
   - **The run** (D, on mini, when this laptop's database is back):
     - One arm, with the switch on: 4 draws of the 15, so 60 answers.
-    - The judge marks only the 32 answerable ones; side B is counted by code, as in #363.
+    - The four draws are four runs of the 15, each with its own `--run-id` and `--max-usd`.
+    - **With `--summary`** (Brain, on D's note 6), so the seconds are what a visitor waits.
+    - The judge marks only the 32 answerable ones. Side B is counted by code, as in #363.
     - One arm is enough, because each trace's first write is what the switch off gives.
-    - **Estimate.** Per answer, at D's worst case: about $0.07, plus about $0.03 for one more write, so 60 × $0.10 = $6.00. The judge, at its worst case of about $0.041 an answer, costs 32 × $0.041 = $1.31. The ceiling is about $7.40.
-    - **Real cost expected:** a normal answer costs $0.0157 at the median on full360-v1, so about $1.50 in all.
+    - **Estimate.** At most $9.00 for the answers and $1.31 for the judge, so a ceiling of **about $10.30**.
+      - Each answer counts 60 × ($0.07 + $0.05 + $0.03) = $9.00. That is the answer at D's worst case, plus one more write, plus the summary.
+      - The extra write counts $0.05: the largest `write_normal` call in the call log was $0.0461, over 2,772 calls (D's note 3).
+      - The judge costs 32 × $0.041 = $1.31 at its worst case.
+    - **Real cost expected:** about $1.50 for the answers, and about $0.50 for the summaries.
+      - A normal answer costs $0.0157 at the median on full360-v1.
+      - 2,723 of the 2,772 writes read the cache, and a second write from the same passages should too.
   - **The line,** written before any run:
     1. It fires on at least 8 of the 60 answers. With fewer, D runs 4 draws more and there is no verdict yet.
     2. On the answerable questions, at least half of the answers where it fired end answered or partial.
     3. Of those, the judge marks at most 1 wrong, and none has a wrong reference or an inexact quote.
     4. On side B, no answer where it fired shows any sentence. One such answer sinks it by itself.
-    5. Where it fired, `ms_to_end` stays under 25 s, and none passes the request's deadline.
-    6. The extra write costs at most $0.03 each.
+    5. Where it fired, no second write and its checks runs past its 12 s (Brain, landing 86). The answers cut at 12 s are counted, and count as not rescued in point 2. The run reports `ms_to_end` with the summary, at the median and the largest, for the lead.
+    6. The extra write costs at most $0.03 at the median, and none costs above $0.05 (Brain, on D's note 4: a first write alone passed $0.03 in about 1 call of 100).
+    - These points were changed on landing 86's cross-check, before any run. The first form of points 5 and 6 was "`ms_to_end` under 25 s and none past the request's deadline" and "at most $0.03 each".
   - **Verdict.** If every point passes, Brain takes the counts to the lead, and the switch goes on in `build_services` as its own commit on the lead's word. If any point fails, the switch stays off and the reason goes in this log.
