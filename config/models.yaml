@@ -74,9 +74,14 @@ roles:
   approved_match: { model: haiku, effort: low, no_thinking: true, max_tokens: 100 }
   # summarize (D-78): a few short sentences above an answer, from its checked, shown statements
   # only. Sonnet, as the lead allowed "the good Claude model"; no thinking, as write_normal, so
-  # its words come in time. Sonnet writes about 114 tokens a second here (median, write_normal
-  # since 4 Dec), so 600 tokens is the most that can end near the step's 6 seconds.
-  summarize: { model: sonnet, effort: low, no_thinking: true, max_tokens: 600 }
+  # its words come in time. Prompt v3 (the lead's word of 6 Dec: too short) asks 3 to 4
+  # sentences for a normal answer and 5 to 6 for a deep one. On v2's kept replies C measured
+  # about 2.1 tokens a word in English and 2.9 to 3.9 in Hindi, JSON counted, and the model
+  # writes 30 to 45 words a sentence: 6 deep Hindi sentences come to about 1,100 tokens. A cut
+  # reply shows no summary, so 1500 leaves room; it costs only what is written. The step's own
+  # time limit (9 s normal, 14 s deep), not this figure, bounds the wait: Sonnet writes about
+  # 114 tokens a second here (median, write_normal since 4 Dec).
+  summarize: { model: sonnet, effort: low, no_thinking: true, max_tokens: 1500 }
   # sets and cards as C2 measured them (legacy/c2/D/gen.py): effort low, max_tokens 8000
   sets: { model: haiku, effort: low, max_tokens: 8000, batch: true }
   cards: { model: sonnet, effort: low, max_tokens: 8000, batch: true }
