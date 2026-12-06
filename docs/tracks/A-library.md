@@ -561,6 +561,16 @@ named B.
   - **What D refuses:** `ReviewError("unservable")` is counted by ID as `unservable`. Any other refusal stops the run.
   - **The search arms (C's point 1):** the command prints the arms the services wired, and the enabled arms not wired. It refuses before any paid call when `dense_passage` is missing. The sets' arm may be missing, as on the full library and the server (#38).
   - 21 tests; `poe check` 3,070 passed, and the repo guard passed.
+- **Landing 77: #410 merged** (6 Dec, merge 5ff7b74, at the reviewed head 486ed47). It was a hand-off at A's NEED for C and D: A3.1's command is on `main` on D's store.
+  - It also carried B's list cue, now read one sentence at a time (A's nit on #403).
+  - A's cross-check was OK (7458307681); B's of A was OK too (7458298986).
+  - A3.1 stays PARKED #402. It waits for the lead's 50 themes and their languages, and for the lead's word on D's run on the Answer laptop: first the pilot of 3, read by C.
+- **D-78's summary off in the theme drafts** (C's ask on #402 after landing 83, #415).
+  - Landing 83 (648f9ae) turned the summary on in `build_services`. An approved answer shows no summary, so each draft would pay about a cent for one and wait up to 9 s for it inside `ms_to_end`.
+  - The command now takes the service's settings with one change, `summary=None`, as the eval runner does. The summary prompt stays out of the key's basis.
+  - One new test: the drafts' services have the summary off and every other setting as built. The file now collects 23 tests. `poe mine A`: 576 passed.
+  - D starts no pilot until this is on `main`. A asks B to land it at once.
+  - #413 and #415 were read; neither needs anything else from A.
 
 ### Decided without the lead
 

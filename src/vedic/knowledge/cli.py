@@ -24,6 +24,7 @@ ask-log row has the same ID. So `vedic ops spend` names their origin (#271).
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import sys
 from collections import Counter
 from pathlib import Path
@@ -702,7 +703,10 @@ async def _draft_themes(
 ) -> list[themes_run.Drafted]:
     from vedic.answer.services import build_services  # the database and Qdrant: only here
 
-    services = await build_services(scope)  # the frozen default, no changes (C on #402)
+    # The service's own settings (C on #402), with one change: D-78's summary off. An approved
+    # answer shows no summary, so each draft would pay for one and wait for it inside ms_to_end
+    # for nothing (C on #402, after landing 83 turned it on in build_services).
+    services = dataclasses.replace(await build_services(scope), summary=None)
     check_theme_arms(tuple(services.arms))
 
     async def answer(question: themes_run.ThemeQuestion, key: str) -> themes_run.Answered:
