@@ -1359,6 +1359,26 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - **D2.6 ticked.** The API runs as a system service behind Caddy and answers. The page of numbers (X4.1) is served, and its route is guarded. Reading it needs a reviewer's token, which is step 6 of #408.
   - **D3.6 ticked.** The built page is served on the server and talks to the real API: Brain's question took the deep path on the full library (`partial`, 31.3 s).
   - **D3.5 PARKED #408** (to-l). Approving and retiring one answer needs the lead's token. The issue lists seven steps, about 5 cents from the server's keys. The guide's part "On Azure" waits for the lead's notes on the same issue, because the tab `server` is closed.
+- 6 Dec, **#409, B3.3 and B3.4 on the server** (my answer 7458196889; B agreed to every point).
+  - **Step 0, free, from `full360-v1-20261205-mini`'s traces,** median and 95th:
+
+    | Normal path, 266 rows | Median | 95th |
+    |---|---|---|
+    | search | 63 ms | 200 ms |
+    | select | 1,305 ms | 1,969 ms |
+    | search + select | 1,381 ms | 2,100 ms |
+
+    The selector is about 95% of the sum. The deep path's search takes 1,144 ms median and 1,651 ms at the 95th.
+  - **Both runs go in process on the server, by the lead's hand, after the lead's word.**
+    - B3.3: `--per-group 15`, 60 questions, printed $4.20, ceiling $5.
+    - B3.4: `--per-group 25 --at-once 10`, 100 questions, printed $7.00, ceiling $10.
+    - Instead of a paid limiter test, a free check of the access log's `addr-` hashes, to see that the limiter gets each visitor's own address through Caddy.
+  - **Built:** `vedic eval run --per-group N`, and `--at-once N` (at most 20), which keeps that many questions in flight in one process.
+    - The stop before `--max-usd` keeps room for each question in flight.
+    - Each question keeps its own call-log tag, because the tag lives in the task's context.
+    - `run.json` records `at_once` and `per_group`.
+    - A run at once never goes into the history file, and `--per-group` with `--limit` is refused.
+  - **Tests:** 10 in `tests/unit/evals/test_at_once.py`, on invented answers and the invented pipeline. Nothing was run or spent.
 - 5 Dec, **D2.4 done, #168 closed** at 07:27 IST. The mini questions load ran through the filter from 02:23 to about 07:25 IST, at $0, with exit 0.
   - It left out 1 of 74,102 sets whole: `0cabded0d58c27ff5d9f`, found by comparing the collection's IDs with the file. Its text is not read.
   - It checked every text and loaded 148,202 texts into `questions_mini__20261205T015153905825`. The alias `questions_mini` points to it.

@@ -217,7 +217,9 @@ async def test_a_run_writes_each_trace_and_stops_when_asked(tmp_path: Path) -> N
     plan = {q.question: ((), {"decision": Decision.DECLINED}) for q in questions}
     asked: list[int] = []
 
-    def stop(made: object) -> bool:  # asked before each question: the third never starts
+    def stop(
+        made: object, in_flight: int = 0
+    ) -> bool:  # asked before each question: the third never starts
         asked.append(1)
         return len(asked) == 3
 

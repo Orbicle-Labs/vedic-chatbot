@@ -30,6 +30,7 @@ them, so that 41 wins against 3 losses counts as real and 12 against 9 does not.
 
 from __future__ import annotations
 
+import asyncio
 import csv
 import json
 import math
@@ -274,6 +275,11 @@ class RunInfo(BaseModel):
     # The guard is on in the service since D-76 (879559a), so from then on a run has it either
     # way; the manifest's settings say what each run had.
     find_quoted: bool = False
+    # B3.4 (#409): how many questions were in flight at once in this one process. 1 is one at a
+    # time, as every run before. The stage times of a run with more are a load measure.
+    at_once: int = 1
+    # The first N questions of each group in file order (#409), or None for no such cut.
+    per_group: int | None = None
 
 
 def new_run_id(set_name: str) -> str:
@@ -584,14 +590,21 @@ async def run_set(
     *,
     run_id: str,
     folder: Path,
-    should_stop: Callable[[Sequence[Trace]], bool] | None = None,
+    should_stop: Callable[[Sequence[Trace], int], bool] | None = None,
     done: Sequence[Trace] = (),
+    at_once: int = 1,
 ) -> list[Trace]:
     """One question at a time, in order. Each trace (numbers and IDs) and each answer (with
     its text, for the judge) is written as soon as it is done. `should_stop` is asked before
-    each question with the traces of this call so far, so a run stops before the question
-    that could take it past its ceiling, counting only its own calls. With `done`, a stopped
-    run goes on: its questions are skipped and the new ones are added to its files.
+    each question with the traces of this call so far and the number of questions still in
+    flight, so a run stops before the question that could take it past its ceiling, counting
+    only its own calls. With `done`, a stopped run goes on: its questions are skipped and the
+    new ones are added to its files.
+
+    With `at_once` above 1, that many questions are in flight together in this one process, as
+    the API serves its visitors in one event loop (B3.4, #409). Each is written when it ends,
+    so the files hold them in the order they ended. Each question's calls keep their own tag,
+    because the tag lives in the task's context.
 
     The answer line is written before the trace line, so every trace has its answer. On going
     on, both files are first cut back to exactly the done questions: a question that a stop
@@ -606,17 +619,35 @@ async def run_set(
         (folder / "traces.jsonl").open(how, encoding="utf-8") as trace_file,
         (folder / "answers.jsonl").open(how, encoding="utf-8") as answer_file,
     ):
-        for question in questions:
-            if question.qid in skip:
-                continue
-            if should_stop is not None and should_stop(traces):
-                break
-            outcome = await run_question(question, answer, run_id)
+
+        def keep(outcome: Outcome) -> None:
             answer_file.write(outcome.answered.model_dump_json() + "\n")
             answer_file.flush()
             trace_file.write(outcome.trace.model_dump_json() + "\n")
             trace_file.flush()
             traces.append(outcome.trace)
+
+        todo = iter([question for question in questions if question.qid not in skip])
+        running: set[asyncio.Task[Outcome]] = set()
+        stopped = False
+        try:
+            while True:
+                while not stopped and len(running) < max(1, at_once):
+                    question = next(todo, None)
+                    if question is None:
+                        break
+                    if should_stop is not None and should_stop(traces, len(running)):
+                        stopped = True
+                        break
+                    running.add(asyncio.create_task(run_question(question, answer, run_id)))
+                if not running:
+                    break
+                ended, running = await asyncio.wait(running, return_when=asyncio.FIRST_COMPLETED)
+                for task in ended:
+                    keep(task.result())
+        finally:  # a failure or Ctrl-C: no question is left running behind the run
+            for task in running:
+                task.cancel()
     return [*done, *traces]
 
 
