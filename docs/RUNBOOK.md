@@ -113,8 +113,8 @@ The numbers page reads its cost per day from the database, not from the call log
 
 **The summary on top (D-78).** Since 6 December a written answer of 3 or more statements, in `normal` mode and under the cap, gets a short summary above its statements. Approved answers, lists, fixed replies and cut answers get none.
 - The summary rests only on the statements shown. Each of its sentences passes the support check against the statements it names.
-- From 4 written sentences up, one that fails is left out and the rest is shown. Otherwise a failure means no summary.
-- It has its own time limit: 9 s, or 14 s for a detailed answer. It never fails an answer: when it is late or fails, the answer goes out without it.
+- From 4 written sentences up, one that fails is left out and the rest is shown, unless it is the first. The first sentence is the summary's answer, so when it fails there is no summary. Any other failure also means no summary.
+- It has its own time limit: 9 s, or 14 s for a detailed answer on the deep path. It never fails an answer: when it is late or fails, the answer goes out without it.
 - `uv run vedic ops summaries` checks the last 24 hours from the audit rows. `--hours N` gives another span, and `--request <id>` (repeatable) checks the named questions. It is free and reads only.
   - One line per question: the outcome (`shown`, `late`, `failed`, `empty` or `incomplete`), its time, the sentences written and shown, the checks that dropped one, and the answer's time and cost.
   - `agrees` says whether the stored summary equals the one sent to the page. It reads `gone` once retention has removed the text.
