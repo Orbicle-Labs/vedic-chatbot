@@ -64,6 +64,7 @@ def parse(text: str) -> ListRequest | None:
         ("Which Rig Veda mantras are addressed to Kalpa?", ("deity", "Kalpa", "कल्प")),
         ("शब्द रथम् किस मंत्र में आता है?", ("word", "रथम्", "रथम्")),
         ("shabd रथम् kis mantra mein aata hai", ("word", "रथम्", "रथम्")),
+        ("Which mantras does the seer Sudhanva have?", ("seer", "Sudhanva", "सुधन्वा")),
     ],
 )
 def test_a_list_question_is_noticed(question: str, expected: tuple[str, str, str]) -> None:
@@ -103,6 +104,9 @@ def test_anything_else_goes_the_normal_way(question: str) -> None:
         "Which part of the hymn addressed to the god Kalpa asks for rain?",  # A on #388
         "Which line of the mantra by the seer Sudhanva names a chariot?",  # "of the" + singular
         "What kind of the hymn to the deity Kalpa is this?",
+        "What do Rig Veda mantras say about the god Kalpa?",  # C on #382: what they say
+        "What do mantras say about the deity Vayuna?",
+        "What do the mantras of the seer Sudhanva say about rain?",  # "mantras of" after "what do"
     ],
 )
 def test_a_question_about_one_hymn_is_not_a_list(question: str) -> None:
