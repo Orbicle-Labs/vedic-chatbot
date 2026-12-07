@@ -1152,6 +1152,10 @@ async def _answer(
     u = run.understanding = understood.understanding
     if understood.reply is not None:
         run.calls.append(understood.reply)
+    if understood.again is not None:  # D-79: the second reading of a clarify, taken or not
+        run.calls.append(understood.again)
+    if understood.again_ended is not None:
+        run.end("understand", understood.again_ended)
     run.calls.extend(requested.replies)  # every call of the check (`request_check.CALLS`)
     run.harm = understood.asks_harm or requested.asks_harm
     route = apply_request_check(

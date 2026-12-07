@@ -126,6 +126,21 @@ def test_a_dense_arm_that_was_not_wired_is_said_as_a_lexical_fallback(state: Any
     assert body["problems"] == ["arm_not_wired:dense_passage"]
 
 
+def test_a_missing_question_arm_beside_the_passage_vectors_keeps_the_search_dense(
+    state: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The full library on the server, 7 Dec: no sets, so dense_question is not wired (#38),
+    while dense_passage is. Its answers use vectors, so it is no lexical fallback; the
+    missing arm is named, and the service is degraded."""
+    monkeypatch.setattr(ready, "enabled_arms", lambda pipeline=None: [*ARMS, "dense_question"])
+    state.wired = {"scope": "full", "arms": list(ARMS)}
+    code, body = readyz()
+    assert code == 200 and body["ready"] is True and body["status"] == "degraded"
+    assert body["search"] == "dense"
+    assert body["arms"]["missing"] == ["dense_question"]
+    assert body["problems"] == ["arm_not_wired:dense_question"]
+
+
 def test_without_the_exact_or_the_keyword_arm_no_question_can_be_searched(state: Any) -> None:
     state.wired = {"scope": "mini", "arms": ["exact_mantra"]}
     code, body = readyz()
