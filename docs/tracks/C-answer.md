@@ -77,8 +77,8 @@ Added by the tab `Brain` after PHASE-DONE 3, inside session C's own files, until
 - [x] **C4.3 The deep path's done line** (theme questions inside 40 seconds) on the theme questions D can run before the scholars' set arrives: a small run, asked of D.
 - [ ] **C4.4 One more write when code's checks dropped every sentence** (Brain, 6 Dec about 21:26 IST, after the server's q2006 went from answered to declined). Behind a switch that is off. The plan, the set, the estimate and the line are in the phase log of 6 Dec 21:30. No code before Brain's word, after the showing. D runs the paired run when this laptop's database is back.
 - [ ] **C4.5 A question that only names a subject is answered** (D-79, the lead's word through Brain, 7 Dec about 14:20 IST; before C4.4). Understand v13 = v2 plus one line: a subject with nothing asked about it is a question on what the commentaries say about it, routed as it would be with those words added. `clarify` stays only for a text that names no subject, or a follow-up that cannot be resolved. Before and after: the routes of every set the understand step runs on, plus the lead's two questions and about 20 invented bare subjects. The service's switch to v13 is a commit of its own, saved only with the numbers, with a HEADS-UP to D for the gate. The measure waits for this laptop's database.
-- [ ] **C4.6 The summary closes the answer** (D-79). X draws it under the statements (X8.4). Brain's rule: every sentence that passed is shown when at least two passed; with fewer, no summary. The first-sentence rule of landing 85 falls. RUNBOOK section 12 follows.
-- [ ] **C4.7 `docs/ANSWER_LAYOUT.md` after D-79**: the statements first, the summary under them with its heading, no partial line on the chat page while the decision and the fixed text stay in the stream and the record, and the ask-back only when no subject is named. A shared file, so it is saved by name in a commit of its own.
+- [x] **C4.6 The summary closes the answer** (D-79). X draws it under the statements (X8.4). Brain's rule: every sentence that passed is shown when at least two passed; with fewer, no summary. The first-sentence rule of landing 85 falls. RUNBOOK section 12 follows.
+- [x] **C4.7 `docs/ANSWER_LAYOUT.md` after D-79**: the statements first, the summary under them with its heading, no partial line on the chat page while the decision and the fixed text stay in the stream and the record, and the ask-back only when no subject is named. A shared file, so it is saved by name in a commit of its own.
 
 ## Paid runs
 
@@ -2821,3 +2821,11 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - line 1, "stands on top of an answer";
     - line 8, "a summary whose first sentence does not hold is not shown".
     - Told to Brain. v7 ran in recorded trials, so a change would be a v8.
+    - **Brain's word:** write v8 with only those two lines changed, and trial it on the same 10 answers, about 7 cents, after C4.5's prompt and C4.7. Wire it only on Brain's word, with the numbers beside v7's.
+  - **Saved for landing 89:**
+    - 2d4d281: C4.6's code and tests.
+    - 1599fc7: RUNBOOK section 12, saved alone. D saved section 3 as 151d5dc.
+    - a4d28ba: line 1 of `prompts/judge_summary/v1.md`, in D's words. v1 never ran, so it changed in place.
+    - 1f85df8: understand v13 and its 5 tests, not wired. `output_model` gives the harm shape to v7 to v12 only, so v13 is sent v2's shape.
+    - 63a5a53: C4.7, `docs/ANSWER_LAYOUT.md`, saved alone, with the page's details from X's c3d5e04.
+  - **C4.5 waits for the database.** Its set is invented, outside Git: about 20 bare subjects in English, in Hindi in Devanagari and in Hindi in Roman letters, 3 texts that name nothing, and the lead's two questions. The service's switch to v13 comes only with the numbers.
