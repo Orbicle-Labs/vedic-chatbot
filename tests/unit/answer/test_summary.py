@@ -378,6 +378,42 @@ async def test_a_first_sentence_that_fails_is_left_out_like_any_other(
     assert len(asked) == checks  # a sentence code rules out pays for no check
 
 
+async def test_a_support_check_that_is_cut_off_counts_as_failed_and_its_call_is_kept(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """D's point on landing 89: a check that gives no verdict never lets a sentence through."""
+    cut = Truncated("no verdict", call_id="c-cut", cost_usd=0.001)
+
+    async def check(sentence: Sentence, titles: Any, **_: Any) -> Supported:
+        if "cut short" in sentence.text:
+            unchecked = sentence.checks.model_copy(update={"support": Support.NOT_CHECKED})
+            return Supported(sentence=sentence.model_copy(update={"checks": unchecked}), ended=cut)
+        checks = sentence.checks.model_copy(update={"support": Support.SUPPORTED})
+        return Supported(
+            sentence=sentence.model_copy(update={"checks": checks}), reply=reply("support_check")
+        )
+
+    monkeypatch.setattr(summary, "check_support", check)
+    fake_model(monkeypatch, [FOUR_GOOD[0], ("Its check is cut short here.", [2]), FOUR_GOOD[2]])
+    result = await made()
+    assert result.outcome == "shown"
+    assert [s.rests_on for s in result.sentences] == [(1,), (3,)]
+    assert (result.written, result.dropped) == (3, {"support": 1})
+    assert result.ended == (cut,)  # paid for, so the record counts it
+
+
+def test_v8_changes_only_v7_s_opening_line_and_the_reason_in_its_first_sentence_rule() -> None:
+    """D-79: the summary closes the answer, and a lost first sentence no longer hides it."""
+    folder = ROOT / "prompts" / "summarize"
+    v7 = (folder / "v7.md").read_text(encoding="utf-8").splitlines()
+    v8 = (folder / "v8.md").read_text(encoding="utf-8").splitlines()
+    changed = [n for n, (old, new) in enumerate(zip(v7, v8, strict=True)) if old != new]
+    assert changed == [0, 7]
+    assert "on top" in v7[0] and "on top" not in v8[0] and "closes an answer" in v8[0]
+    reason = ", because a summary whose first sentence does not hold is not shown:"
+    assert v8[7] == v7[7].replace(reason, ":") != v7[7]
+
+
 @pytest.mark.parametrize(("deep", "outcome"), [(True, "shown"), (False, "late")])
 async def test_a_deep_answer_has_its_own_longer_time_limit(
     monkeypatch: pytest.MonkeyPatch, deep: bool, outcome: str

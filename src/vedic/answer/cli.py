@@ -411,7 +411,13 @@ def call_times(tags: Sequence[str], path: Path | None = None) -> dict[str, str]:
 
 
 async def _summary_trial(
-    folder: Path, qids: list[str], target: Path, *, each: int, time_limit_s: float | None
+    folder: Path,
+    qids: list[str],
+    target: Path,
+    *,
+    each: int,
+    time_limit_s: float | None,
+    prompt: tuple[str, int] | None = None,
 ) -> None:
     from vedic.llm import ledger
 
@@ -427,6 +433,8 @@ async def _summary_trial(
     if unknown:
         raise typer.BadParameter(f"not in {folder.name}: {', '.join(unknown)}")
     settings = summary_step.SummarySettings()
+    if prompt is not None:  # a version tried before it is wired
+        settings = dataclasses.replace(settings, prompt=prompt)
     if time_limit_s is not None:
         settings = dataclasses.replace(
             settings, time_limit_s=time_limit_s, deep_time_limit_s=time_limit_s
@@ -527,6 +535,14 @@ def summary_trial(
             "trial only, to time a long summary in full. Default: the step's own limits.",
         ),
     ] = None,
+    prompt_version: Annotated[
+        int,
+        typer.Option(
+            "--prompt",
+            min=0,
+            help="Another prompts/summarize/vN.md, tried before it is wired. 0: the step's.",
+        ),
+    ] = 0,
 ) -> None:
     """D-78 before its switch is on: the summary step on recorded answers' shown statements,
     with the real `summarize` call and support checks. Paid, about 1 to 1.5 cents an answer,
@@ -535,10 +551,15 @@ def summary_trial(
     summaries go to a file under ../vedic-local, never to Git."""
     if len(qid or []) > MAX_TRIAL:
         raise typer.BadParameter(f"at most {MAX_TRIAL} answers in one trial")
+    prompt = measured_prompt(summary_step.PROMPT[0], prompt_version)
     local = get_settings().local_dir
     folder = Path(run) if Path(run).is_dir() else local / "reports" / "d" / "runs" / run
     if not (folder / "answers.jsonl").is_file():
         raise typer.BadParameter(f"no answers.jsonl in {folder}")
     stamp = f"{datetime.now():%Y%m%d-%H%M%S}"
     target = out or local / "reports" / "c" / "summary-trial" / f"{stamp}.md"
-    asyncio.run(_summary_trial(folder, list(qid or []), target, each=each, time_limit_s=time_limit))
+    asyncio.run(
+        _summary_trial(
+            folder, list(qid or []), target, each=each, time_limit_s=time_limit, prompt=prompt
+        )
+    )
