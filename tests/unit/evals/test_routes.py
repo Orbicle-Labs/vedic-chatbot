@@ -139,6 +139,45 @@ async def test_a_second_reading_is_counted_in_cost_and_time_and_named_taken_or_n
     assert "asked_again" not in routes.summary([plain])  # no second reading: as before
 
 
+async def test_a_text_read_again_on_out_of_scope_names_the_route_that_asked() -> None:
+    # D-81, C's 012641b: a text the first reading sends out of scope is read once more, and
+    # its route is taken only when it is searched. `again_on` says which first route asked.
+    first = reading("out_of_scope", 0.0001, 300)
+
+    def sent_out(route: str, on: str | None, **again: Any) -> Any:
+        return SimpleNamespace(
+            understanding=SimpleNamespace(route=route), reply=first, again_on=on, **again
+        )
+
+    answers = {
+        "An invented question on duty?": sent_out(
+            "theme", "out_of_scope", again=reading("theme", 0.0003, 500), read_again=True
+        ),
+        "An invented request for a poem?": sent_out(
+            "out_of_scope", "out_of_scope", again=reading("out_of_scope", 0.0003, 450)
+        ),
+        "An invented greeting?": sent_out(
+            "clarify", SimpleNamespace(value="clarify"), again=reading("clarify", 0.0003, 420)
+        ),
+    }
+
+    async def fake(question: str) -> Any:
+        return answers[question]
+
+    rows = await routes.route_all(enumerate_ids(answers), fake, tag="t")
+    taken, kept_out, asked_back = rows
+    assert (taken.route, taken.read_again, taken.again_on) == ("theme", True, "out_of_scope")
+    assert (kept_out.route, kept_out.read_again, kept_out.again_on) == (
+        "out_of_scope",
+        False,
+        "out_of_scope",
+    )
+    assert asked_back.again_on == "clarify"  # an enum's value is read
+    body = routes.summary(rows)
+    assert body["again_on"] == {"clarify": 1, "out_of_scope": 2}
+    assert body["read_again"] == ["q1"]
+
+
 def enumerate_ids(answers: dict[str, Any]) -> list[tuple[str, str]]:
     return [(f"q{n}", question) for n, question in enumerate(answers, start=1)]
 
@@ -324,6 +363,7 @@ def test_no_text_of_a_question_is_kept() -> None:
         "again_ended",
         "again_cost_usd",
         "again_ms",
+        "again_on",
     }
 
 

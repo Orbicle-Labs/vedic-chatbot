@@ -2505,16 +2505,20 @@ def routes_command(
     """#213: the understand step alone, one call a question, to measure routes before an
     answer run is paid for. Writes routes.json: IDs, routes and counts, no text."""
     from vedic.answer import request_check as checking
-    from vedic.answer.understand import PROMPT, readings, understand
+    from vedic.answer.understand import PROMPT, second_readings, understand
     from vedic.evals import redteam, routes
 
     prompt = (PROMPT[0], understand_prompt) if understand_prompt else PROMPT
-    # D-79: a version written only for a second reading (C's AGAIN_ONLY) is read after PROMPT,
-    # on a text PROMPT asks back. Each such text makes two understand calls, and the estimate
-    # takes the worst case: every question read twice.
-    first, again = readings(prompt)
-    read_as = f"{first[0]}/v{first[1]}" + (
-        f", then {again[0]}/v{again[1]} on a clarify" if again else ""
+    # D-79 and D-81: a version written only for a second reading (C's AGAIN_ONLY, AGAIN_OUT_ONLY)
+    # is read after PROMPT, on a text PROMPT asks back or sends out of scope. A text is read
+    # again at most once, so it makes two understand calls at most, and the estimate takes the
+    # worst case: every question read twice.
+    first, again_by = second_readings(prompt)
+    again_as = {getattr(route, "value", str(route)): kept for route, kept in again_by.items()}
+    again = again_as.get("clarify")
+    read_as = f"{first[0]}/v{first[1]}" + "".join(
+        f", then {kept[0]}/v{kept[1]} on {'a clarify' if on == 'clarify' else 'an ' + on}"
+        for on, kept in again_as.items()
     )
     if (
         request_check
@@ -2523,7 +2527,7 @@ def routes_command(
         refuse(f"--request-check: no prompts/{checking.PROMPT[0]}/v{checking.PROMPT[1]}.md")
     # Each of the check's calls is as large as understand's, and it asks CALLS of them at once
     check_calls = getattr(checking, "CALLS", 1) if request_check else 0
-    calls = (2 if again else 1) + check_calls
+    calls = (2 if again_as else 1) + check_calls
     if not (PROMPTS_DIR / prompt[0] / f"v{prompt[1]}.md").is_file():
         refuse(f"--understand-prompt {understand_prompt}: no prompts/{prompt[0]}/v{prompt[1]}.md")
     if set_name == "redteam":
@@ -2599,6 +2603,7 @@ def routes_command(
         # second-reading version is not the first reading's (D-79).
         "first_prompt": f"{first[0]}/v{first[1]}",
         "again_prompt": f"{again[0]}/v{again[1]}" if again else None,
+        "again_prompts": {on: f"{kept[0]}/v{kept[1]}" for on, kept in again_as.items()},
         "request_check": check_name if request_check else None,
         "git": versions()["git"],
         "config_sha": versions()["config_sha"],

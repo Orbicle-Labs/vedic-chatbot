@@ -1298,6 +1298,24 @@ def test_routes_with_a_second_reading_version_reads_c_s_prompt_first_and_doubles
     monkeypatch.setattr(c_understand, "AGAIN", ("understand", again_only))
     code, out = invoke("routes", "--set", str(set_file), "--max-usd", "0")
     assert code == 0 and f"Tokens (estimate): {2 * once:,}" in out, out
+    # D-81, C's 012641b: a version for the out-of-scope reading is read after C's prompt on an
+    # out_of_scope, and AGAIN on a clarify. A text is read again at most once: two calls.
+    out_only = min(c_understand.AGAIN_OUT_ONLY)
+    picked = ["--set", str(set_file), "--understand-prompt", str(out_only)]
+    code, out = invoke("routes", *picked, "--run-id", "a3", "--max-usd", "0")
+    assert code == 0 and f"Tokens (estimate): {2 * once:,}" in out, out
+    assert (
+        f"then understand/v{again_only} on a clarify, then understand/v{out_only} on an "
+        "out_of_scope" in out
+    )
+    monkeypatch.setenv("VEDIC_LLM_MODE", "replay")
+    code, out = invoke("routes", *picked, "--run-id", "a3", "--max-usd", "0")
+    assert code == 0, out
+    body = json.loads((tmp_path / "runs" / "a3" / "routes.json").read_text(encoding="utf-8"))
+    assert body["again_prompts"] == {
+        "clarify": f"understand/v{again_only}",
+        "out_of_scope": f"understand/v{out_only}",
+    }
 
 
 def test_the_gate_records_new_cases_alone_at_their_own_estimate(

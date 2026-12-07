@@ -85,6 +85,9 @@ class RouteRow(BaseModel):
     again_ended: str | None = None
     again_cost_usd: float = 0.0
     again_ms: int | None = None
+    # The first reading's route that asked for the second: clarify, or out_of_scope since D-81
+    # (C's 012641b). With `read_again`, it says which first route was replaced.
+    again_on: str | None = None
 
 
 CONTACT = re.compile(r"@|\d(?:[\s-]?\d){6,}")
@@ -142,7 +145,16 @@ def _again_fields(understood: Any, first: Any) -> dict[str, Any]:
         "again_ended": f"understand.{type(ended).__name__}" if ended is not None else None,
         "again_cost_usd": again_cost,
         "again_ms": again_ms,
+        "again_on": _name(getattr(understood, "again_on", None)),
     }
+
+
+def _name(route: Any) -> str | None:
+    """A route enum's value, or a plain string, or None."""
+    if route is None:
+        return None
+    value = getattr(route, "value", route)
+    return value if isinstance(value, str) else None
 
 
 def _check_fields(checked: Any, route: Any, apply: Apply | None) -> dict[str, Any]:
@@ -252,6 +264,10 @@ def summary(
         body["read_again"] = sorted(row.qid for row in rows if row.read_again)
         body["again_ended"] = sorted(row.qid for row in rows if row.again_ended)
         body["again_usd"] = round(sum(row.again_cost_usd for row in rows), 6)
+        # D-81: the first route that asked for the second reading, and how many of each.
+        body["again_on"] = dict(
+            sorted(Counter(row.again_on or "unknown" for row in rows if row.asked_again).items())
+        )
     if any(
         row.route_after is not None or row.check_failed or row.check_calls is not None
         for row in rows
