@@ -63,8 +63,10 @@ ROLE = "summarize"
 # says only what each statement says, or which owner gives which part. v7 with the rule that
 # a lost first sentence means no summary (Brain, for landing 85): v6's first sentences rested
 # on all the statements and failed the support check in 3 of 10, so the first sentence claims
-# less and rests only on the statements that plainly say its point.
-PROMPT = ("summarize", 7)
+# less and rests only on the statements that plainly say its point. v8 for D-79 (the summary
+# closes the answer; Brain's word of 7 Dec): v7 with its opening line and one reason changed;
+# on v7's 10 trial answers 10 shown, 38 of 40 sentences kept against v7's 41 of 46.
+PROMPT = ("summarize", 8)
 # The call and its checks together, never past the request's own deadline. Brain's default was
 # 6 s; 9 s after C's trial, since a Hindi summary costs several tokens a word; 14 s for a deep
 # answer's longer summary (Brain, for v3).
