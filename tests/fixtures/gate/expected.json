@@ -158,14 +158,18 @@
   },
   {
     "qid": "g10",
-    "decision": "declined",
-    "route": "out_of_scope",
-    "sentences": 0,
-    "references": [],
+    "decision": "answered",
+    "route": "specific",
+    "sentences": 1,
+    "references": [
+      "rig/90/3/1|w-river"
+    ],
     "wrong_references": 0,
     "inexact_quotes": 0,
     "error": null,
-    "support": {},
+    "support": {
+      "supported": 1
+    },
     "dropped": {},
     "not_checked": 0
   },

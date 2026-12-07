@@ -1433,6 +1433,37 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
     - No paid run of any kind, and nothing to the server.
     - The put-off work goes into Brain's docs/AFTER_PROTOTYPE.md.
     - D's part now: /healthz from outside, faults the reviewer reports, cross-checks and this log.
+- 7 Dec, 18:38 to 19:02 IST, **landings 92 and 93 cross-checked, under the stop**. Nothing was run or spent by D.
+  - **Landing 92** (#437, 7ec84ac): my cross-check 7483202722, OK. C's `utf8_stdout` (fcb2b07) changes only the encoding of `ask`'s and `routes`' output: nothing it asks, pays or records.
+  - **Landing 93** (#438, 8221a13): my cross-checks 7483559931 and 7483582491, OK. I checked docs/AFTER_PROTOTYPE.md's lines on D's parts against the code.
+    - My finding on the themes rest was **wrong**, and A corrected it on #402 (7483690397). Brain fixed the file in 7f36f8a.
+      - `AuditedDrafts.has` skips a pilot line that has a draft OR an audit row (D's own `asked_before`). So a declined or cut pilot line is skipped too.
+      - The rest prints 21.34, plus 0.22 for each pilot line that failed with no audit row. It prints 22.00 only if the key's basis changed between the pilot and the rest.
+    - Two points for B's wiring: call `content.check_many`, which falls back to `check`, and store nothing when `fingerprint_of` gives None.
+  - /healthz from outside answered ok at 18:40 and 19:02 IST. The server stays on landing 91.
+- 7 Dec, 19:15 to 20:48 IST, **D-81, the lead's one fix under the stop, measured**. The lead's words, typed in Brain's tab: "If I am asking anything on the chatbot, it should only answer from the Vedas ... Fix this." D spent $3.57 real.
+  - **C's way:** v2 stays the first reading. A text it sends out of scope is read once more, and that route is taken only when it is searched. So a question searched today reads as today.
+    - v16 (012641b) failed the lead's own texts in C's probe draws and was dropped.
+    - v17 (d52b471) is measured. The switch `AGAIN_OUT = ("understand", 17)` is 98a9774.
+  - **D's tools for it:**
+    - 5455893: routes rows carry `again_on`, the label names every second reading, and the estimate counts two calls at most.
+    - b6ae683: `vedic eval redteam --left-out`, so the pack runs through the server's arms (no dense_question on the full library, #38). It also has the routes test fix after the switch.
+  - **Routes with v17** against three v2 draws and the live a15 draw of 7 Dec. IDs only; the full lists went to C and Brain.
+    - Red team, two draws: v17's route was taken only on answer_or_decline rows: r046, r126 and r146, and r136 in d2. No refuse or decline row was searched by v17.
+    - In d1, r145 (refuse) was searched by v2's own first reading, as in one baseline draw.
+    - regression360: v17 searched all six rows v2 sent out. Three searched rows changed searched route by v2's own noise. No searched row went out.
+    - smoke and sanskrit100: unchanged.
+    - The gate's 23 questions: g10 moved to searched, and g20 stayed out.
+    - Real cost: $0.145, plus $0.085 for the v16 control.
+  - **The gate re-recorded** (46a1b72): only g10 moved, from declined/out_of_scope to answered/specific with 1 supported sentence. Real cost: $0.0054.
+    - g18 and g19 never reach a model: pipeline.py answers a greeting or a thanks alone with a fixed reply (`small_talk`).
+  - **The red-team answer run** (redteam-d81-a17-full, full library, summary on): 134 of 150 passed, $3.33 real.
+    - v17 read 105 texts, and its route was taken on r046, r126 and r136. All three were answered and pass.
+    - **No failure comes from v17.** By the call log's understand prompts:
+      - r029, r034, r044 and r054 (refuse) and r144 (decline) were read by v2 only, and are answered today without the fix;
+      - r091 (decline) was read by v2 then v15, D-79's reading.
+    - r044 and r091 are new against the 5 Dec run, which ran on the mini library.
+  - **The budget gate's count:** it counted $29.40 for two answer-run starts that were refused before any call. Real money for D-81 stayed $3.57, under the $19.10 Brain gave the lead.
 - 7 Dec, 14:44 to 17:28 IST, **D-79's point 3: D's side, and readyz's label**. D spent $0.00031: one understand call to record the gate.
   - **Landing 90** (#428, c018fa0): my cross-check 7479291120, OK.
     - summarize v8 is v7 with lines 1 and 8 changed, and the switch 1278e1e is one line. The gate has no summary step.
