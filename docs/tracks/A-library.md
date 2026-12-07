@@ -623,6 +623,15 @@ named B.
   - **Kept:** `vedic gen themes` is finished, green, on `main`, and called by nothing but its own command line.
   - **L's plan file:** L writes the plan into one file in `docs`, with A's 50 by comment ID and the lead's later wishes: themes in English and Hindi after a pilot, and cards after an exact estimate.
   - A1.7, A2.4, A2.5 and A3.1 stay PARKED until the lead's word after the approval.
+- **Landing 92 (7ec84ac on `main`): `docs/AFTER_PROTOTYPE.md`.** It is L's plan of the work that waits, with D-80, the stop. A read its sections 3.1 to 3.3 and answered on #436 (7483372292).
+  - **One correction, 3.2 step 1:** the pilot's line needs `--first 3`, with the pilot's three lines first in the file. Without it the command estimates all 100 lines ($22) against `--max-usd 0.66` and refuses.
+  - **The rest after the pilot:** the same line without `--first`. 97 lines are left, at most $21.34.
+  - **Details added:**
+    - the file's three fields (`id`, `question`, `language`), and a check of C's routes file before using it;
+    - the pilot's languages as A proposed them;
+    - the key's basis;
+    - A's two facts on #38 (7482651018, 7482716494).
+  - 3.3's cards figures are right.
 
 ### Decided without the lead
 
