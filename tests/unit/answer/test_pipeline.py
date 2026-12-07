@@ -350,6 +350,15 @@ async def test_an_unclear_question_gets_one_short_question(
         route="clarify", clarify_question="Which one?", clarify_options=["a", "b"]
     )
     replay(tmp_path, monkeypatch, understood=understood)
+    assert understand_step.AGAIN is not None  # D-79: the second reading asks back too
+    register_reply(
+        Path(tmp_path) / "recordings",
+        role=understand_step.ROLE,
+        prompt=understand_step.AGAIN,
+        user=understand_step.user_message(QUESTION),
+        text=understood,
+        schema=UnderstandOut,
+    )
     events = await run(QUESTION, services())
     assert [e.kind for e in events if e.kind != "stage"] == ["clarify", "done"]
     assert events[-1].decision is Decision.CLARIFY

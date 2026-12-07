@@ -104,7 +104,8 @@ def output_model(prompt: tuple[str, int]) -> type[UnderstandOut]:
 # v13 rewrote v2's clarify line for every question and moved 34 routes of regression360, where
 # two v2 draws move 7 to 11 (C4.5). So the first reading stays PROMPT for every question, and
 # only a clarify is read again, by a prompt written for nothing else. None: no second reading.
-AGAIN: tuple[str, int] | None = None
+# v15 since 7 Dec (C4.5's third line, 0038eb2: all six points passed, 17:12 IST).
+AGAIN: tuple[str, int] | None = ("understand", 15)
 # Versions written only for a second reading. Passed as `prompt`, one of them is read after
 # PROMPT on a clarify, so `vedic eval routes --understand-prompt 14` measures the second
 # reading as the service would run it, before it is wired. v14 asked back bare names that v13

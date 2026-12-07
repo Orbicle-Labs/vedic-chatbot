@@ -175,6 +175,16 @@ async def test_the_approved_answer_is_served_where_the_model_would_have_routed_i
     # D-64's first difference, written down: the early match comes before the model's route.
     env = temp_gateway(tmp_path, monkeypatch.setenv)
     understood_as(env.recordings, model_out(route=route, **changes))
+    if route == "clarify" and understand_step.AGAIN is not None:
+        # D-79: a clarify is read again; here the second reading asks back too, so it stands.
+        register_reply(
+            env.recordings,
+            role=understand_step.ROLE,
+            prompt=understand_step.AGAIN,
+            user=understand_step.user_message(QUESTION),
+            text=model_out(route=route, **changes),
+            schema=UnderstandOut,
+        )
     served = await ask(services(Store()))
     assert served[-1].decision is Decision.APPROVED
     assert served[-1].record is not None and served[-1].record.call_ids == ()

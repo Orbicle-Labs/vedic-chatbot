@@ -94,21 +94,19 @@ def test_a_second_reading_prompt_is_sent_v2_s_shape(version: tuple[str, int]) ->
     assert output_model(version) is UnderstandOut
 
 
-def test_no_second_reading_is_wired_until_the_switch_is_saved_with_its_numbers() -> None:
+def test_the_service_reads_v2_first_and_v15_on_a_clarify_since_c4_5_s_third_line() -> None:
     assert PROMPT == ("understand", 2)
-    assert AGAIN is None
-    assert readings(PROMPT) == (PROMPT, None)
+    assert AGAIN == V15
+    assert readings(PROMPT) == (PROMPT, V15)
     assert readings(V13) == (V13, None)  # a measured first prompt reads once, as before
     assert readings(V14) == (PROMPT, V14)  # v14 is only ever a second reading, after v2
     assert readings(V15) == (PROMPT, V15)
 
 
-def test_once_switched_the_service_reads_v2_and_then_the_second_prompt(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(understand_step, "AGAIN", V14)
-    assert understand_step.readings(PROMPT) == (PROMPT, V14)
-    assert understand_step.readings(V13) == (V13, None)
+def test_with_no_second_prompt_the_service_reads_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(understand_step, "AGAIN", None)  # the way back: AGAIN = None
+    assert understand_step.readings(PROMPT) == (PROMPT, None)
+    assert understand_step.readings(V15) == (PROMPT, V15)
 
 
 async def test_a_clarify_that_the_second_reading_searches_takes_the_second_route(
@@ -171,8 +169,27 @@ async def test_a_refused_second_reading_leaves_the_first_and_is_kept_as_ended(
 async def test_without_a_second_prompt_a_clarify_stays_one_call(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(understand_step, "AGAIN", None)  # the way back
     env = temp_gateway(tmp_path, monkeypatch.setenv)
     register(env.recordings, PROMPT, said())
-    understood = await understand(TEXT)  # the service today: PROMPT, AGAIN None
+    understood = await understand(TEXT)
     assert understood.understanding.route is Route.CLARIFY
     assert understood.again is None and understood.again_ended is None
+
+
+async def test_the_service_reads_a_clarify_again_with_v15_by_default(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    env = temp_gateway(tmp_path, monkeypatch.setenv)
+    register(env.recordings, PROMPT, said())
+    register(
+        env.recordings,
+        V15,
+        said(
+            route="specific", standalone_question=ASKED, clarify_question=None, clarify_options=[]
+        ),
+    )
+    understood = await understand(TEXT)  # the service: PROMPT, then AGAIN on a clarify
+    assert understood.understanding.route is Route.SPECIFIC
+    assert understood.read_again is True
+    assert understood.again is not None and understood.again.prompt.endswith("/v15")
