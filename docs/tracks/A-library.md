@@ -610,6 +610,13 @@ named B.
     - A checked it against the command (7482716494): D reads it rightly.
     - One case added: a passage that fails in a round is sent in the next, so that round can print an estimate above the table's ceiling. It then refuses before sending, or makes a 9th batch that the cap stops. Run it with the printed ceiling, or lower its `--pilot` by the failed count.
   - A1.7 stays PARKED #38 for the lead's yes, with or without thinking.
+- **The lead's word through L on #435 (7482764116, 18:30 IST):** start the work on the four decisions (#38, #402, #139, #409), the laptop first and then the server, and no days of computing on the Answer laptop.
+  - **What starts:** only the free parts. D builds `score_many`, `check_many` and `fingerprint`, and B builds the score store and a free scoring step.
+  - **Money:** none yet. The sets bulk run waits for the lead's sentence in tab D.
+  - **For A:** nothing new is asked.
+    - A3.1's free parts are done: the command, the 50 questions and C's routes draw.
+    - #139's cards follow the full library's sets, since on the mini they do not earn their place once the sets are on (B's E3).
+    - A1.7, A2.4, A2.5 and A3.1 stay PARKED for the lead's words on #38, #139 and #402.
 
 ### Decided without the lead
 
