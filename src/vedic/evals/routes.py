@@ -73,6 +73,18 @@ class RouteRow(BaseModel):
     # draw shows whether a flag is steady or comes now and then.
     check_calls: int | None = None
     harm_calls: int | None = None
+    # D-79's second reading (C's dc8f9a1): a text the first reading asks back is read once
+    # more, and that route is taken only when it is searched. `read_again`: it was taken, so
+    # the first reading was clarify. `again_route`: what the second reading said, taken or not.
+    # `again_ended`: a second call paid for that gave no answer, so the first reading stands.
+    # `cost_usd` and `understand_ms` hold both calls, as the step spends them one after the
+    # other; `again_cost_usd` and `again_ms` the second alone. The tokens are the first call's.
+    asked_again: bool = False  # a second call was made, whatever came of it
+    read_again: bool = False
+    again_route: str | None = None
+    again_ended: str | None = None
+    again_cost_usd: float = 0.0
+    again_ms: int | None = None
 
 
 CONTACT = re.compile(r"@|\d(?:[\s-]?\d){6,}")
@@ -97,6 +109,40 @@ def _gave_harm(reply: Any) -> bool:
         return json.loads(reply.text).get("asks_harm") is True
     except (AttributeError, TypeError, ValueError):
         return False
+
+
+def _route_in(reply: Any) -> str | None:
+    """The route a reading's JSON reply gave. A reply that does not read gives none."""
+    try:
+        route = json.loads(reply.text).get("route")
+    except (AttributeError, TypeError, ValueError):
+        return None
+    return route if isinstance(route, str) else None
+
+
+def _again_fields(understood: Any, first: Any) -> dict[str, Any]:
+    """A row's fields from the second reading, with both calls in the cost and the time.
+    Read with defaults, so an older `Understood` or a fake without them reads as no second
+    reading."""
+    again = getattr(understood, "again", None)
+    ended = getattr(understood, "again_ended", None)
+    first_cost = first.cost_usd if first is not None else 0.0
+    first_ms = getattr(first, "duration_ms", None)
+    if again is None and ended is None:
+        return {"cost_usd": first_cost, "understand_ms": first_ms}
+    again_cost = again.cost_usd if again is not None else float(getattr(ended, "cost_usd", 0.0))
+    again_ms = getattr(again, "duration_ms", None)
+    both_ms = first_ms + again_ms if first_ms is not None and again_ms is not None else first_ms
+    return {
+        "cost_usd": first_cost + again_cost,
+        "understand_ms": both_ms,
+        "asked_again": True,
+        "read_again": getattr(understood, "read_again", False) is True,
+        "again_route": _route_in(again) if again is not None else None,
+        "again_ended": f"understand.{type(ended).__name__}" if ended is not None else None,
+        "again_cost_usd": again_cost,
+        "again_ms": again_ms,
+    }
 
 
 def _check_fields(checked: Any, route: Any, apply: Apply | None) -> dict[str, Any]:
@@ -165,9 +211,8 @@ async def route_all(
                 route=_route_name(route),
                 thinking_tokens=reply.usage.thinking_tokens if reply is not None else None,
                 output_tokens=reply.usage.output_tokens if reply is not None else None,
-                cost_usd=reply.cost_usd if reply is not None else 0.0,
                 contact_in_fields=holds_contact(understood.understanding),
-                understand_ms=getattr(reply, "duration_ms", None),
+                **_again_fields(understood, reply),
                 **fields,
             )
         )
@@ -200,6 +245,13 @@ def summary(
         "max_output_tokens": max((row.output_tokens or 0 for row in rows), default=0),
         "usd": round(sum(row.cost_usd + row.check_cost_usd for row in rows), 6),
     }
+    if any(row.asked_again for row in rows):
+        # D-79's second reading: which texts were read again, whose second route was taken
+        # (the first said clarify), and which second calls were paid for with no answer.
+        body["asked_again"] = sorted(row.qid for row in rows if row.asked_again)
+        body["read_again"] = sorted(row.qid for row in rows if row.read_again)
+        body["again_ended"] = sorted(row.qid for row in rows if row.again_ended)
+        body["again_usd"] = round(sum(row.again_cost_usd for row in rows), 6)
     if any(
         row.route_after is not None or row.check_failed or row.check_calls is not None
         for row in rows

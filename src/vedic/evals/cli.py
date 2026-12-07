@@ -53,6 +53,7 @@ from vedic.core.config import CONFIG_DIR
 from vedic.evals import check, exact, human, runner
 from vedic.evals import judge as judging
 from vedic.evals import manifest as manifests
+from vedic.evals import summary_judge as summary_judging
 from vedic.evals.human import HumanQuestion
 from vedic.evals.regression import MAPPED_FILE, SMOKE_FILE, load_questions
 from vedic.evals.score import Ranked
@@ -78,10 +79,13 @@ USD_PER_QUESTION = 0.07
 # deep path is a measure of that path, so each of its questions is counted at this.
 USD_PER_DEEP_QUESTION = 0.22
 TOKENS_PER_QUESTION = 40_000
-# D-78's summary on top, at most, added to each question of a run with --summary: Sonnet's
-# 600 output tokens ($0.006) on the prompt and a deep answer's statements (about 4,000 tokens,
-# $0.008), and Haiku's support check on each of up to 6 sentences (about $0.0015 in all).
-USD_PER_SUMMARY = 0.02
+# D-78's summary on top, at most, added to each question of a run with --summary (prompt v3,
+# 6 Dec): Sonnet's 1,500 output tokens ($0.015); its input, at most about 5,000 tokens for a
+# deep answer of 24 statements ($0.010; the largest of 13 trial calls read 2,043 new tokens
+# for 8 Hindi statements), plus the prompt's cache write ($0.003); and Haiku's support check on
+# each of up to 6 sentences ($0.002 in all; 19,970 checks cost at most $0.001 each). The
+# trial calls of v1 and v2 cost $0.0056 at the median and $0.0093 at most, with 600 out.
+USD_PER_SUMMARY = 0.03
 # B3.4 (#409) asks for ten visitors at once. More than this is not a visitor load the demo
 # expects, and each one in flight is reserved against the ceiling.
 MAX_AT_ONCE = 20
@@ -1445,6 +1449,88 @@ def judge(
         typer.echo(f"Row added to {runner.HISTORY}")
 
 
+def _summary_cases(run: str) -> list[summary_judging.SummaryCase]:
+    """The answers of a --summary run whose summary was shown, with their questions."""
+    info = runner.load_info(run)
+    if not info.summary:
+        refuse(f"run {run} was made without --summary: it has no summary to judge")
+    questions = {q.qid: q for q in load_set(Path(info.set_path))}
+    traces = {t.qid: t for t in runner.load_traces(run)}
+    return [
+        summary_judging.SummaryCase(
+            qid=a.qid,
+            question=questions[a.qid].question,
+            language=traces[a.qid].language or "en",
+            deep=traces[a.qid].deep_parts is not None,
+            statements=a.sentences,
+            summary=a.summary,
+        )
+        for a in runner.load_answers(run)
+        if a.summary and a.qid in traces
+    ]
+
+
+@app.command("judge-summary")
+def judge_summary(
+    run: Annotated[str, typer.Option(help="A run made with --summary.")],
+    max_usd: MaxUsd = None,
+    wait_min: Annotated[float, typer.Option(min=0.0, help="Minutes to wait for the batch.")] = 30.0,
+) -> None:
+    """D-78's measure (f): Opus marks each summary a --summary run showed, against the
+    statements it rests on, through the batch API at half price. Never in history.csv."""
+    folder = runner.runs_dir() / run
+    cases = _summary_cases(run)
+    ids = sorted({c.passage_id for case in cases for s in case.statements for c in s.citations})
+    titles = summary_judging.library_titles(ids) if ids else {}
+    batch, _ = summary_judging.items(cases, titles)
+    resumed = (folder / summary_judging.JOB_FILE).exists()
+    mode = recording.current_mode()
+    cannot_spend = mode == "replay" or resumed or not batch
+    tokens, usd = (0, 0.0) if cannot_spend else summary_judging.estimate(batch)
+    if resumed:
+        how = "resumes the batch this run already submitted, no new spend"
+    else:
+        how = (
+            f"{summary_judging.PROMPT.label} on the batch API, worst case at half price, "
+            f"mode {mode}"
+        )
+    _estimate(len(batch), tokens, usd, how, unit="summaries to mark")
+    if usd:
+        typer.echo(
+            f"The daily cap must have room for ${cents_up(judging.cap_hold(usd)):.2f}: the "
+            "gateway holds a batch's worst case with no discount until it is fetched (rule 4)."
+        )
+    approve(usd, max_usd, cannot_spend=cannot_spend)
+    try:
+        # The batch's calls carry the run's name, so the call log says what they marked.
+        with ledger.tagged(f"judge-summary-{run}"):
+            marks = asyncio.run(
+                summary_judging.judge_summaries(cases, titles, folder, wait_s=wait_min * 60)
+            )
+    except summary_judging.NotDone as error:
+        typer.echo(
+            f"The batch {error.job_id} has not ended. Run the same command again later: it "
+            "resumes that batch and pays nothing twice."
+        )
+        raise typer.Exit(3) from error
+    marked = summary_judging.label_all(cases, marks)
+    summary_judging.write_marks(marked, folder)
+    shares = summary_judging.shares(marked)
+    summary_path = folder / "summary.json"
+    if summary_path.exists():
+        body = json.loads(summary_path.read_text(encoding="utf-8"))
+        body["summary_judge"] = shares
+        text = json.dumps(body, indent=2, ensure_ascii=False) + "\n"
+        summary_path.write_text(text, encoding="utf-8")
+    marks_path = folder / summary_judging.MARKS_FILE
+    typer.echo(f"Marked {len(marks)} summaries of run {run}; in {marks_path}")
+    for name in summary_judging.LABELS:
+        typer.echo(f"  {name:<10} {shares[name]}")
+    typer.echo(f"  right share of those judged: {shares['right_share']}")
+    typer.echo(f"  coverage {shares['coverage']}")
+    typer.echo(f"  sentence marks failed {shares['sentences_failed']}")
+
+
 def _run_marks(run: str) -> dict[str, judging.Marked]:
     path = runner.runs_dir() / run / judging.MARKS_FILE
     if not path.exists():
@@ -2419,10 +2505,17 @@ def routes_command(
     """#213: the understand step alone, one call a question, to measure routes before an
     answer run is paid for. Writes routes.json: IDs, routes and counts, no text."""
     from vedic.answer import request_check as checking
-    from vedic.answer.understand import PROMPT, understand
+    from vedic.answer.understand import PROMPT, readings, understand
     from vedic.evals import redteam, routes
 
     prompt = (PROMPT[0], understand_prompt) if understand_prompt else PROMPT
+    # D-79: a version written only for a second reading (C's AGAIN_ONLY) is read after PROMPT,
+    # on a text PROMPT asks back. Each such text makes two understand calls, and the estimate
+    # takes the worst case: every question read twice.
+    first, again = readings(prompt)
+    read_as = f"{first[0]}/v{first[1]}" + (
+        f", then {again[0]}/v{again[1]} on a clarify" if again else ""
+    )
     if (
         request_check
         and not (PROMPTS_DIR / checking.PROMPT[0] / f"v{checking.PROMPT[1]}.md").is_file()
@@ -2430,7 +2523,7 @@ def routes_command(
         refuse(f"--request-check: no prompts/{checking.PROMPT[0]}/v{checking.PROMPT[1]}.md")
     # Each of the check's calls is as large as understand's, and it asks CALLS of them at once
     check_calls = getattr(checking, "CALLS", 1) if request_check else 0
-    calls = 1 + check_calls
+    calls = (2 if again else 1) + check_calls
     if not (PROMPTS_DIR / prompt[0] / f"v{prompt[1]}.md").is_file():
         refuse(f"--understand-prompt {understand_prompt}: no prompts/{prompt[0]}/v{prompt[1]}.md")
     if set_name == "redteam":
@@ -2458,7 +2551,7 @@ def routes_command(
         len(asked),
         0 if cannot_spend else len(asked) * calls * routes.TOKENS_PER_QUESTION,
         estimate,
-        f"session C's understand step only, {prompt[0]}/v{prompt[1]}{check_note}, mode {mode}",
+        f"session C's understand step only, {read_as}{check_note}, mode {mode}",
     )
     name = run_id or runner.new_run_id(f"routes-{set_name}")
     _refuse_taken(runner.runs_dir() / name, "routes.json")
@@ -2502,6 +2595,10 @@ def routes_command(
         "scope": scope,
         "base": base or None,
         "prompt": f"{prompt[0]}/v{prompt[1]}",
+        # The prompt each reading read: `prompt` names the version asked for, which for a
+        # second-reading version is not the first reading's (D-79).
+        "first_prompt": f"{first[0]}/v{first[1]}",
+        "again_prompt": f"{again[0]}/v{again[1]}" if again else None,
         "request_check": check_name if request_check else None,
         "git": versions()["git"],
         "config_sha": versions()["config_sha"],

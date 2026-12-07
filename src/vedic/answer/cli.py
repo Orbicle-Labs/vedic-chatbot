@@ -46,6 +46,7 @@ import typer
 from vedic.answer import route_reading
 from vedic.answer import summary as summary_step
 from vedic.answer.pipeline import (
+    AskRecord,
     Attribution,
     Event,
     GapRule,
@@ -84,6 +85,14 @@ def switches(attribution: str, gap_rule: str, selector_doubt: str) -> dict[str, 
     return changes
 
 
+def _summary_numbers(record: AskRecord) -> str:
+    """D-78 on the numbers line: the summary's outcome, then its sentences shown of written."""
+    if record.summary_outcome is None:
+        return ""
+    shown = f" {len(record.summary)} of {record.summary_written}" if record.summary_written else ""
+    return f", summary {record.summary_outcome}{shown}"
+
+
 def lines(event: Event) -> list[str]:
     """What the terminal shows for one event, as the page would draw it."""
     if event.kind == "stage" and event.stage is not None and event.stage.status == "done":
@@ -106,6 +115,12 @@ def lines(event: Event) -> list[str]:
         for passage in event.passages:
             out += ["", passage.reference.display, passage.text]
         return out
+    if event.kind == "summary" and event.summary:  # D-78: the page draws it under the answer
+        return [
+            "",
+            "Summary (under the answer on the page):",
+            *(f"  {s.text} (statements {', '.join(map(str, s.rests_on))})" for s in event.summary),
+        ]
     if event.kind == "references":
         out = ["", "References:"] if event.references else []
         out += [f"  [{n}] {ref.display}" for n, ref in enumerate(event.references, start=1)]
@@ -124,6 +139,7 @@ def lines(event: Event) -> list[str]:
                 f"{len(record.call_ids)} calls, ${record.cost_usd:.4f}, "
                 f"shown {record.sentences_shown} of {record.sentences_written} written"
                 + (f", approved by {record.approved_by}" if record.approved_by else "")
+                + _summary_numbers(record)
                 + (f", error {record.error}" if record.error else "")
             )
         return out
@@ -395,7 +411,13 @@ def call_times(tags: Sequence[str], path: Path | None = None) -> dict[str, str]:
 
 
 async def _summary_trial(
-    folder: Path, qids: list[str], target: Path, *, each: int, time_limit_s: float | None
+    folder: Path,
+    qids: list[str],
+    target: Path,
+    *,
+    each: int,
+    time_limit_s: float | None,
+    prompt: tuple[str, int] | None = None,
 ) -> None:
     from vedic.llm import ledger
 
@@ -411,11 +433,17 @@ async def _summary_trial(
     if unknown:
         raise typer.BadParameter(f"not in {folder.name}: {', '.join(unknown)}")
     settings = summary_step.SummarySettings()
+    if prompt is not None:  # a version tried before it is wired
+        settings = dataclasses.replace(settings, prompt=prompt)
     if time_limit_s is not None:
-        settings = dataclasses.replace(settings, time_limit_s=time_limit_s)
-    typer.echo(
-        f"Prompt {settings.prompt[0]} v{settings.prompt[1]}, limit {settings.time_limit_s:g} s"
+        settings = dataclasses.replace(
+            settings, time_limit_s=time_limit_s, deep_time_limit_s=time_limit_s
+        )
+    limits = (
+        f"Prompt {settings.prompt[0]} v{settings.prompt[1]}, limit {settings.time_limit_s:g} s,"
+        f" deep {settings.deep_time_limit_s:g} s"
     )
+    typer.echo(limits)
     chosen = (
         [(q, "chosen") for q in qids]
         if qids
@@ -432,7 +460,7 @@ async def _summary_trial(
     report = [
         f"# D-78 summary trial on {folder.name}",
         "",
-        f"Prompt {settings.prompt[0]} v{settings.prompt[1]}, limit {settings.time_limit_s:g} s",
+        limits,
         "",
     ]
     heads: list[tuple[str, int]] = []  # each answer's tag and the index of its heading
@@ -451,10 +479,11 @@ async def _summary_trial(
             )
         spent = ledger.take_spent(tag)
         rests = " ".join(",".join(map(str, s.rests_on)) for s in made.sentences)
+        words = ",".join(str(len(s.text.split())) for s in made.sentences)
         typer.echo(
             f"{qid} ({kind}, {len(stated)} statements): {made.outcome}, {made.ms} ms, "
             f"written {made.written}, kept {len(made.sentences)}, dropped {dict(made.dropped)}, "
-            f"rests_on [{rests}], ${spent:.4f}, tag {tag}"
+            f"rests_on [{rests}], words [{words}], ${spent:.4f}, tag {tag}"
         )
         heads.append((tag, len(report)))
         report += [f"## {qid} ({kind}), {made.outcome}, {made.ms} ms, ${spent:.4f}", "", ""]
@@ -502,10 +531,18 @@ def summary_trial(
         typer.Option(
             min=1.0,
             max=30.0,
-            help="Seconds for the call and its checks, for this "
-            "trial only, to time a long summary in full. Default: the step's own limit.",
+            help="Seconds for the call and its checks, normal and deep alike, for this "
+            "trial only, to time a long summary in full. Default: the step's own limits.",
         ),
     ] = None,
+    prompt_version: Annotated[
+        int,
+        typer.Option(
+            "--prompt",
+            min=0,
+            help="Another prompts/summarize/vN.md, tried before it is wired. 0: the step's.",
+        ),
+    ] = 0,
 ) -> None:
     """D-78 before its switch is on: the summary step on recorded answers' shown statements,
     with the real `summarize` call and support checks. Paid, about 1 to 1.5 cents an answer,
@@ -514,10 +551,15 @@ def summary_trial(
     summaries go to a file under ../vedic-local, never to Git."""
     if len(qid or []) > MAX_TRIAL:
         raise typer.BadParameter(f"at most {MAX_TRIAL} answers in one trial")
+    prompt = measured_prompt(summary_step.PROMPT[0], prompt_version)
     local = get_settings().local_dir
     folder = Path(run) if Path(run).is_dir() else local / "reports" / "d" / "runs" / run
     if not (folder / "answers.jsonl").is_file():
         raise typer.BadParameter(f"no answers.jsonl in {folder}")
     stamp = f"{datetime.now():%Y%m%d-%H%M%S}"
     target = out or local / "reports" / "c" / "summary-trial" / f"{stamp}.md"
-    asyncio.run(_summary_trial(folder, list(qid or []), target, each=each, time_limit_s=time_limit))
+    asyncio.run(
+        _summary_trial(
+            folder, list(qid or []), target, each=each, time_limit_s=time_limit, prompt=prompt
+        )
+    )

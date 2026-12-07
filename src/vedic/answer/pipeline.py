@@ -218,7 +218,8 @@ class Services:
     # terminal): called on the normal path with each written sentence a check drops, and the
     # check's name. None, the default and the service's: nothing is kept. Never a log.
     on_drop: Callable[[Sentence, str], None] | None = None
-    # D-78, the lead's word of 6 Dec: a short summary on top of a written answer, from its shown
+    # D-78, the lead's word of 6 Dec: a short summary of a written answer (under it since D-79),
+    # from its shown
     # statements only (`summary`). None, the default here, in every test and in every measured
     # run: no summary, and the answer is as before. The service turns it on in build_services.
     # "summary off" sets it back to None.
@@ -369,10 +370,12 @@ class AskRecord(BaseModel):
     list_count: int | None = None
     list_rows: dict[str, int] = Field(default_factory=dict)  # stored name -> mantras
     list_sha: str | None = None
-    # D-78, the summary on top: the sentences shown and the statements each rests on, from 1.
-    # `summary_outcome` is shown, late, failed, empty or incomplete (a written sentence did not
-    # pass, so none is shown: all or nothing), and None when no summary was due (off, a decline,
-    # a list, an approved answer, a cut answer, fewer statements than the minimum).
+    # D-78, the summary (under the statements since D-79): the sentences shown and the
+    # statements each rests on, from 1. `summary_outcome` is shown, late, failed, empty or
+    # incomplete (fewer than two written sentences passed, so none is shown), and None when no
+    # summary was due (off, a decline, a list, an approved answer, a cut answer, fewer
+    # statements than the minimum). A summary shown with sentences left out, the first one
+    # too, is `shown`, and `summary_dropped` counts them.
     # `summary_dropped` counts the written sentences that did not pass: length, positions,
     # quote, script, support. Its calls are in `call_ids`, `cost_usd` and `paid_calls` with the
     # others.
@@ -402,7 +405,7 @@ class Event(BaseModel):
         "error",
     ]
     stage: StageEvent | None = None
-    # on `summary` (D-78): the summary on top, once, after the last sentence and before `done`,
+    # on `summary` (D-78): the summary, once, after the last sentence and before `done`,
     # only when one passed. `rests_on` counts the statements from 1 in the order they were sent.
     summary: tuple[SummarySentence, ...] = ()
     # on `mantra`: the named mantras' line above the answer, once, before anything else is
@@ -1149,6 +1152,10 @@ async def _answer(
     u = run.understanding = understood.understanding
     if understood.reply is not None:
         run.calls.append(understood.reply)
+    if understood.again is not None:  # D-79: the second reading of a clarify, taken or not
+        run.calls.append(understood.again)
+    if understood.again_ended is not None:
+        run.end("understand", understood.again_ended)
     run.calls.extend(requested.replies)  # every call of the check (`request_check.CALLS`)
     run.harm = understood.asks_harm or requested.asks_harm
     route = apply_request_check(

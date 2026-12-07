@@ -1,16 +1,17 @@
 // One answer as the page draws it (docs/ANSWER_LAYOUT.md), from the folded view of its stream.
 // References are shown exactly as code built them (rule 5). Fixed texts are shown as given.
 //
-// X8.2: when the server sent a summary, it stands on top as the answer, and the statements, each
-// with its reference, sit in a fold that opens on a tap. X8.3: the checked text, and only that,
-// appears word by word as it arrives; a finished answer is announced once to a screen reader.
+// X8.4 (D-79): every statement is shown in full, in reading order, and when the server sent a
+// summary it stands under the last one, below the heading "Summary". X8.3: the checked text, and
+// only that, appears word by word as it arrives; a finished answer is announced once to a screen
+// reader. X8.5: a partial answer's fixed line is not drawn.
 
-import { useId, useState } from 'react';
-import type { ReactNode } from 'react';
+import { useState } from 'react';
 
 import { useStageText, useT } from '../i18n.tsx';
 import { langTag } from '../strings.ts';
 import {
+  answerReady,
   canAskDetailed,
   canReport,
   commentatorBlocks,
@@ -18,16 +19,16 @@ import {
   inPlanOrder,
   markers,
   replyTag,
+  shownFixedText,
   shownSummary,
   stillWorking,
-  summaryStarted,
   waitsForSummary,
 } from '../stream/answer.ts';
 import type { AnswerView, ShownSentence, StageLine } from '../stream/answer.ts';
 import type { ListData, MantraLine, Reference, ShownPassage, SummaryData } from '../stream/events.ts';
 import { KEY_GENERIC } from '../stream/events.ts';
 import type { ReportKind } from '../stream/report.ts';
-import { firstWords, wordCount, wordsShown } from '../stream/reveal.ts';
+import { firstWords, statementsThenSummary, wordCount } from '../stream/reveal.ts';
 import { ReportBox } from './ReportBox.tsx';
 import { useReveal, useSeconds } from './reveal.tsx';
 
@@ -65,31 +66,21 @@ export function AnswerCard({ view, onAsk, onRetry, onDetailed, onReport }: Props
   const t = useT();
   const stageText = useStageText();
 
-  // The run of text the cursor walks: the summary once it came, else the statements in reading
-  // order. Text outside the run shows whole: the statements, folded under a summary. While a
-  // summary the server planned may still come, nothing is walked: the statements collect in the
-  // closed fold, and the summary is the first text typed.
+  // The run of text the cursor walks: the statements in reading order, then the summary under
+  // them. The stream brings them in that order, so the cursor goes on from where it is when more
+  // comes, from the last statement's last word to the summary's first.
   const summary = shownSummary(view);
   const waiting = waitsForSummary(view);
-  const [foldOpen, setFoldOpen] = useState(false);
-  const [readEarly, setReadEarly] = useState(false); // opened while the summary was awaited
   const statements = inPlanOrder(view.sentences);
-  const run = summary !== null ? 'summary' : waiting ? 'held' : 'statements';
-  const texts = run === 'summary' ? (summary?.sentences ?? []).map((s) => s.text) : run === 'held' ? [] : statements.map((s) => s.text);
-  const counts = texts.map(wordCount);
-  const total = counts.reduce((sum, n) => sum + n, 0);
-  // Statements the visitor already read in the fold are never typed out again.
-  const revealed = useReveal(run, total, run === 'statements' && readEarly);
-  const shownWords = wordsShown(counts, revealed);
+  const statementCounts = statements.map((sentence) => wordCount(sentence.text));
+  const summaryCounts = (summary?.sentences ?? []).map((sentence) => wordCount(sentence.text));
+  const statementTotal = statementCounts.reduce((sum, n) => sum + n, 0);
+  const total = summaryCounts.reduce((sum, n) => sum + n, statementTotal);
+  const revealed = useReveal('answer', total);
+  const run = statementsThenSummary(statementCounts, summaryCounts, revealed);
   const revealing = revealed < total;
   const statementWords = new Map<ShownSentence, number>();
-  if (run === 'statements') {
-    statements.forEach((sentence, i) => statementWords.set(sentence, shownWords[i] ?? 0));
-  }
-  const toggleFold = () => {
-    if (!foldOpen && waiting) setReadEarly(true);
-    setFoldOpen(!foldOpen);
-  };
+  statements.forEach((sentence, i) => statementWords.set(sentence, run.statements[i] ?? 0));
   const shown: Shown = (sentence) => {
     const words = statementWords.get(sentence);
     return words === undefined || words >= wordCount(sentence.text) ? null : words;
@@ -106,25 +97,26 @@ export function AnswerCard({ view, onAsk, onRetry, onDetailed, onReport }: Props
       </div>
     );
   }
-  // A list's line, the passages-only line and a reply with no sentences go above; a partial
-  // answer's line goes below the sentences it qualifies.
+  // A list's line, the passages-only line and a reply with no sentences go above. A partial
+  // answer's line is not drawn (X8.5); any other line that comes with sentences goes below them.
+  const fixedLine = shownFixedText(view);
   const lineOnTop = view.list !== null || view.passages.length > 0 || view.sentences.length === 0;
   // The reply's own language, once the stream has said it; the page's labels keep the page's.
   const replyLang = langTag(replyTag(view));
   // The progress lines stay until the first word shows, so the card is never empty between them.
-  const working = stillWorking(view) || (run === 'statements' && !view.summaryPlanned && total > 0 && revealed === 0);
+  const working = stillWorking(view) || (statementTotal > 0 && revealed === 0);
   const stage = currentStage(view);
-  const live = view.phase === 'waiting' && !working && !revealing && !waiting;
+  // Once the summary came, only `done` is left: no line between the statements and the summary.
+  const live = view.phase === 'waiting' && !working && !revealing && !waiting && summary === null;
   const finished = view.phase === 'done' && !revealing;
-  const body = view.sentences.length > 0 && <Body view={view} lang={replyLang} shown={shown} />;
   return (
     <div className="answer" aria-busy={view.phase === 'waiting' || revealing}>
       {view.mantras.length > 0 && <Mantras mantras={view.mantras} />}
       {working && <Progress stages={view.stages} />}
       {view.decision === 'approved' && <p className="approved">{t('ui.approved')}</p>}
-      {view.fixedText !== null && lineOnTop && (
+      {fixedLine !== null && lineOnTop && (
         <p className="fixed" lang={replyLang}>
-          {view.fixedText}
+          {fixedLine}
         </p>
       )}
       {view.clarify !== null && (
@@ -141,16 +133,11 @@ export function AnswerCard({ view, onAsk, onRetry, onDetailed, onReport }: Props
       )}
       {view.list !== null && <ListAnswer list={view.list} onAsk={onAsk} />}
       {view.passages.length > 0 && <Passages passages={view.passages} />}
-      {summary !== null && (
-        <Summary summary={summary} words={shownWords} lang={langTag(summary.language) ?? replyLang} done={!revealing} />
-      )}
-      {waiting && <SummaryPending view={view} />}
-      {summary !== null || waiting ? (
-        <Statements count={view.sentences.length} open={foldOpen} onToggle={toggleFold}>
-          {body}
-        </Statements>
-      ) : (
-        body
+      {view.sentences.length > 0 && <Body view={view} lang={replyLang} shown={shown} />}
+      {fixedLine !== null && !lineOnTop && revealed >= statementTotal && (
+        <p className="fixed below" lang={replyLang}>
+          {fixedLine}
+        </p>
       )}
       {live && (
         <p className="live" aria-hidden="true">
@@ -158,10 +145,9 @@ export function AnswerCard({ view, onAsk, onRetry, onDetailed, onReport }: Props
           {stage !== null ? stageText(stage) : t('stage.unknown')}
         </p>
       )}
-      {view.fixedText !== null && !lineOnTop && !revealing && (
-        <p className="fixed partial" lang={replyLang}>
-          {view.fixedText}
-        </p>
+      {waiting && !working && <SummaryPending view={view} />}
+      {summary !== null && run.summary !== null && (
+        <Summary summary={summary} words={run.summary} lang={langTag(summary.language) ?? replyLang} done={!revealing} />
       )}
       {view.references.length > 0 && view.passages.length === 0 && (
         <section className="references">
@@ -175,7 +161,7 @@ export function AnswerCard({ view, onAsk, onRetry, onDetailed, onReport }: Props
           </ol>
         </section>
       )}
-      {view.related.length > 0 && !revealing && <Related references={view.related} onAsk={onAsk} />}
+      {view.related.length > 0 && !revealing && !waiting && <Related references={view.related} onAsk={onAsk} />}
       {!revealing && <Actions view={view} onDetailed={onDetailed} onReport={onReport} />}
       <Announcement view={view} summary={summary} finished={finished} lang={replyLang} />
     </div>
@@ -201,7 +187,7 @@ function Announcement({
     summary !== null
       ? summary.sentences.map((s) => s.text).join(' ')
       : view.sentences.length === 0
-        ? (view.clarify?.question ?? view.fixedText ?? '')
+        ? (view.clarify?.question ?? shownFixedText(view) ?? '')
         : '';
   return (
     <p className="visually-hidden" role="status">
@@ -249,8 +235,8 @@ function Progress({ stages }: { stages: StageLine[] }) {
   );
 }
 
-/** The summary on top (X8.2): its sentences as one paragraph, revealed word by word, and under
- *  it one fixed line made by code that says what it is. */
+/** The summary under the statements (X8.4): its heading, its sentences as one paragraph revealed
+ *  word by word, and under it one fixed line made by code that says what it is. */
 function Summary({
   summary,
   words,
@@ -267,7 +253,8 @@ function Summary({
     .map((sentence, i) => ({ text: sentence.text, shown: words[i] ?? 0, total: wordCount(sentence.text) }))
     .filter((part) => part.shown > 0);
   return (
-    <section className="summary" aria-label={t('ui.summary')}>
+    <section className="summary">
+      <h2>{t('ui.summary')}</h2>
       <p className="summary-text" lang={lang}>
         {parts.map((part, i) => (
           <span key={i}>
@@ -282,52 +269,37 @@ function Summary({
   );
 }
 
-/** While the summary the server planned is awaited: what runs now, and once the summary is being
- *  written, that the answer itself is ready and can be read in the fold below. */
+/** While the summary the server planned is awaited, under the statements, where the summary will
+ *  stand: what runs now, and once every statement is in, that the answer itself is ready above. */
 function SummaryPending({ view }: { view: AnswerView }) {
   const t = useT();
   const stageText = useStageText();
-  const stage = currentStage(view);
-  const ready = summaryStarted(view);
+  // Between two stages none runs: the last one stays, rather than a bare "Working".
+  const stage = currentStage(view) ?? view.stages.at(-1) ?? null;
+  const ready = answerReady(view);
   return (
     <div className="summary-pending">
       <Spinner />
-      <div>
+      <div className="pending-words">
         <p className="pending-title">{ready ? t('ui.summary_pending') : stage !== null ? stageText(stage) : t('stage.unknown')}</p>
         {ready && <p className="pending-hint">{t('ui.summary_pending_hint')}</p>}
+        {ready && <PendingTime />}
       </div>
     </div>
   );
 }
 
-/** The statements under a summary: "who said what", closed at first, opened by a tap. Its count
- *  grows while the statements collect for a summary still to come. */
-function Statements({
-  count,
-  open,
-  onToggle,
-  children,
-}: {
-  count: number;
-  open: boolean;
-  onToggle: () => void;
-  children: ReactNode;
-}) {
+/** How long the summary has been awaited since every statement came in: a moving bar, and the
+ *  seconds from 3 on. A deep answer's summary can take some 14 s, and under reduced motion the bar
+ *  and the spinner stand still, so the count is what shows that the page has not stopped. */
+function PendingTime() {
   const t = useT();
-  const id = useId();
+  const seconds = useSeconds(true);
   return (
-    <section className="statements">
-      <button type="button" className="fold" aria-expanded={open} aria-controls={id} onClick={onToggle}>
-        <span className="fold-label">{t('ui.who_said_what')}</span>
-        <span className="fold-count">{t('ui.statements', { count })}</span>
-        <svg className="chevron" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-          <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      </button>
-      <div className="fold-body" id={id} hidden={!open}>
-        {children}
-      </div>
-    </section>
+    <div className="pending-time" aria-hidden="true">
+      <span className="progress-bar" />
+      {seconds >= 3 && <span className="elapsed">{t('ui.seconds', { count: seconds })}</span>}
+    </div>
   );
 }
 

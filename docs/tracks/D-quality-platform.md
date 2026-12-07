@@ -1399,6 +1399,49 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
     - Traces keep the summary's outcome, counts and ms. `summary.json` gets `summary_on_top`, and the manifest names the settings.
     - The red team's leak check now reads the summary as model text.
     - The judge prompt for summaries is drafted in `vedic-local/reports/d/drafts/judge_summary/`. C saves it as owner (prompts are C's by owners.py). `vedic eval judge-summary` follows after that save.
+  - **`vedic eval judge-summary --run <id>`** (acb3c7b; C's prompt and schema 0454074, my schema test 918ee45): Opus marks each shown summary sentence for faithful, owners kept and views apart, and the whole for coverage and language. A verdict whose sentence numbers are not 1 to N is unjudged.
+  - **The server's 403** after the page swap: scp from Windows gives owner-only rights, and Caddy runs as `caddy`. The guide now runs `chmod -R a+rX` after the copy and checks as `caddy` before the swap (50fd2ac). The lead's chmod mended the live page.
+  - **`vedic ops summaries`** (1c71fb6): free and read-only, from `ops.ask_log`. For each question with a summary due it prints the outcome, ms, sentences written and shown, drops, the answer's ms and cost, whether the row's summary equals the one sent, and whether every `rests_on` names a statement shown. It prints counts and IDs only, so the lead's output from the server may be passed on.
+  - **Live on the server, about 20:03 IST** (Brain): the lead saw a summary on a deep answer of 24 statements. Brain's normal question 47ebdc6061fb49fcbfbb94e81fb8d0c6 had `summary_planned` on its first stage, a summary stage at 3,718 ms with 2 sentences, and `done` at 14.5 s.
+  - **Prompt v3, the lead's word "too short"** (through Brain): the role `summarize` now has 1500 output tokens (5cef8f9, the file alone; Brain asked 1200, and C's count gives 1500). On v2's kept replies C measured 2.9 to 3.9 tokens a word in Hindi and 30 to 45 words a sentence. So 6 deep Hindi sentences come to about 1,100 tokens, and a cut reply shows no summary.
+  - **The `--summary` ceiling, recounted for v3:** $0.03 a question, up from $0.02. It covers 1,500 out ($0.015), at most about 5,000 in ($0.010), the prompt's cache write ($0.003), and 6 support checks ($0.002).
+    - The call log's 13 trial calls of v1 and v2: $0.0056 at the median, $0.0093 at most, the largest reading 2,043 new tokens.
+    - Brain's (d) figures above were for v2.
+- 7 Dec, 01:45 to 14:44 IST, **C4.4's plan read, and D-79: D's side**. Nothing was run or spent by D.
+  - **Landing 87** (#424, 606e60d): my cross-check 7464230826, OK. C's 12 s limit for the second write holds against D's traces.
+    - Over the 740 non-deep answers of the three full runs, the write stage took 6.7 s at the median, 10.0 s at the 90th percentile, 11.6 s at the 95th and 13.8 s at the 99th. 26 took longer than 12 s, at most 23.8 s.
+    - My point: once the cut works, line point 5 holds by itself. So the record carries the second write's own ms and whether the cut hit it, D's trace copies both, and the run counts the cuts. C wrote it in 1f4cd89, landing 88 (#425, 7104ba9), my cross-check 7467423956.
+  - **D-79** (the lead, about 14:20 IST, by Brain): the statements first and in full, the summary under them; no partial line on the page; a question that only names a subject is answered (understand v13); the summary shows every sentence that passed, when at least 2 passed.
+    - **D's sets:** none names `clarify`. Code accepts it only on the red team's 66 `decline` rows. In the red team runs of 4 and 5 December, no `decline` row was asked back; the only questions asked back were r022 and r055 (refuse) and r119 (answer normally), and all three already failed. So v13 cannot move an expected decision in a D set, and no set changes.
+    - **The gate:** a switch of the service to v13 changes every understand request the gate replays, so `test_gate` would fail at `poe check` and not at `poe mine C`. Brain's order:
+      - C sends a HEADS-UP when the switch is saved;
+      - D records the gate at once, under $1, with no database needed;
+      - D reports any moved case to Brain before saving;
+      - the fixtures ride the same landing.
+      - The switch waits for C's route numbers, which wait for this laptop's database.
+    - **The summary judge's line 1** said "on top" and "read first". v1 has never run (0 `judge_summary` calls in the call log), so it changed in place: D's words, saved by C as a4d28ba. `summary_judge.py` is unchanged.
+    - **RUNBOOK** 151d5dc, after a HEADS-UP and C's section 12 (1599fc7): section 3 has the summary under the statements and the new show rule, and section 9's heading drops "on top".
+  - **Landing 89** (#426, aaa47df): my cross-check 7477298879, OK.
+    - v13 is not wired: `PROMPT` stays `("understand", 2)`, and nothing in the API, the services, the gate or config changes.
+    - `_may_show` lets through no sentence that failed a check. Only `SUPPORTED` passes, and fewer than 2 shows none.
+    - X's c3d5e04 agrees with D's stream.
+  - **The server** got the code at about 14:08 IST, with summarize v7 live (4 sentences in 4.9 s and 5.3 s on two test questions), and the page of 20:24 at 14:14 IST (10 of 10 files the same, no 403). A readyz line that prints nothing just after a restart means the API was not yet listening. `curl -s -w ' %{http_code}\n'` prints 000 then.
+- 6 Dec, 20:15 to 22:17 IST, **D-78 from v3 to v7: D's side**. Nothing was run or spent by D.
+  - **Landing 84** (#418, 1d1b9ae): my cross-check 7459354500, OK.
+    - The leave-one-out rule holds: code's and the support check's losses count together.
+    - My point, that v4 makes the first sentence the answer, so losing it must mean no summary, became Brain's rule. C wrote it in 9605923.
+  - **Landing 85** (#420, b44952a): my cross-check 7459531898, OK. `_may_show` is asked before any check is paid for and again after the verdicts.
+    - Afterwards a57968c: the summary judge's message leaves out C's `write_in` line. That line speaks to the writer, and the judge must reason in English. No judge had run.
+  - **The RUNBOOK:** 87c3a7d added section 3 (`vedic ops summaries` as the daily check), section 9 (measure f) and a section 10 row. 9a338e7 added "unless it is the first" and "14 s on the deep path". C's section 12 (e9a12ed) agrees with them.
+  - **Landing 86** (#422, aa2b113): my cross-check 7460998203, OK. It includes six points on C4.4's plan, read as its runner, and Brain decided all six:
+    - D adds a run option for C's switch and the trace fields, after C's code.
+    - The set has `answerable` on every row, so side B is labelled by code.
+    - The stop counts $0.05 a write. The largest of 2,772 writer calls cost $0.0461.
+    - The cost point reads "$0.03 at the median, none above $0.05".
+    - The extra write gets its own time bound, since the service sets no deadline.
+    - The measure runs with `--summary`.
+    - Ceiling about $10.30, real about $2. It waits for C's code, this laptop's database and Brain's word.
+  - **Which code the server runs** cannot be seen from outside: `/healthz` gives only the package version. The lead's free lines are a grep of the server's call log for `"prompt":"summarize/v…"`, and `git log -1` with the service's start time. They were given to Brain. The live summary at 21:22 IST (2 sentences on 3 statements) hints that v2 was still running.
 - 5 Dec, **D2.4 done, #168 closed** at 07:27 IST. The mini questions load ran through the filter from 02:23 to about 07:25 IST, at $0, with exit 0.
   - It left out 1 of 74,102 sets whole: `0cabded0d58c27ff5d9f`, found by comparing the collection's IDs with the file. Its text is not read.
   - It checked every text and loaded 148,202 texts into `questions_mini__20261205T015153905825`. The alias `questions_mini` points to it.

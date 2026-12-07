@@ -1,7 +1,8 @@
-"""D-78: a short summary on top of a written answer (the lead's word of 6 Dec, 18:55 IST).
+"""D-78: a short summary of a written answer (the lead's word of 6 Dec, 18:55 IST). Since D-79
+(the lead, 7 Dec) the page shows it under the statements, as a closing summary.
 
-The statements stay as they are written and checked; the page shows them under the summary,
-as "who said what". The summary is one more model call, role `summarize`, that reads ONLY the
+The statements stay as they are written and checked, as "who said what". The summary is one
+more model call, role `summarize`, that reads ONLY the
 statements that were checked and shown, each with the titles of the works it cites, never a
 passage and never search-only text (rule 7). Each summary sentence names the statements it
 rests on by their position, from 1, in the order the page got them. A sentence passes only
@@ -11,14 +12,17 @@ when:
 - it holds no quotation mark (rule 6: the summary quotes nothing);
 - it is written in the answer's script;
 - the support check, with the statements it names as the cited text, finds it `supported`.
-  The summary stands on top of the answer, so it is held tighter than the statements, which
-  also show a sentence that was not checked.
+  The summary speaks for all the statements at once, so it is held tighter than they are:
+  they also show a sentence that was not checked.
 
-**All or nothing** (Brain, 6 Dec, after C's trial): the summary is shown only when every
-sentence the model wrote passes. A summary that lost a sentence can answer half the question
-while it stands on top as the answer; the statements below it are whole. When code drops a
-sentence, no support check is paid for. A summary that is late, fails, is incomplete or has no
-sentence is not shown, and the answer goes out as it would without one. Nothing here raises:
+**Every sentence that passes is shown, when at least MIN_SHOWN pass** (Brain's rule for D-79,
+7 Dec). A sentence that fails is left out, the first one too, and the rest is shown in order,
+each standing alone (the prompt asks it). Fewer than MIN_SHOWN passing means no summary: one
+sentence closing a whole answer says less than the statements above it. Until D-79 the
+summary stood on top: one could be left out from 4 written, never the first, which was the
+answer (Brain, for v3 and landing 85). When code alone already leaves fewer than MIN_SHOWN, no
+support check is paid for. A summary that is late, fails, is incomplete or has no sentence is
+not shown, and the answer goes out as it would without one. Nothing here raises:
 the summary never fails an answer. Reference marks on the summary, when the page draws them,
 come from the statements each sentence rests on (rule 5); the model writes none.
 """
@@ -47,18 +51,36 @@ log = structlog.get_logger("vedic.answer")
 
 ROLE = "summarize"
 # v2 after the trial of 6 Dec: v1's two or three sentences ran past 6 s in 2 of 3 answers.
-PROMPT = ("summarize", 2)
-# The call and its checks together. Brain's default was 6 s; 9 s after that trial, since a
-# Hindi summary costs several tokens a word. Never past the request's own deadline.
+# v3 on the lead's word of 6 Dec, about 20:03 IST, after v2 live: "the summary is too short".
+# Three or four sentences, five or six for a deep answer, each standing alone. v4 after v3's
+# trial (2 of 6 Hindi replies came in Roman letters; some sentences leaned on the one before;
+# normal answers went statement by statement): the script by name, every owner named in full,
+# and the summary answers the question first (Brain's line, the lead's wish). v5: v4 still sent
+# 2 of 7 Hindi replies in Roman letters, so the language and letters to write in come last, on
+# a write_in tag by code after the statements, by name; the works' titles may be in Roman letters.
+# v6: v5's trial on the 7 Hindi answers had no Roman letters, but the support check failed
+# sentences that joined several owners under the question's own words; a joined sentence now
+# says only what each statement says, or which owner gives which part. v7 with the rule that
+# a lost first sentence means no summary (Brain, for landing 85): v6's first sentences rested
+# on all the statements and failed the support check in 3 of 10, so the first sentence claims
+# less and rests only on the statements that plainly say its point. v8 for D-79 (the summary
+# closes the answer; Brain's word of 7 Dec): v7 with its opening line and one reason changed;
+# on v7's 10 trial answers 10 shown, 38 of 40 sentences kept against v7's 41 of 46.
+PROMPT = ("summarize", 8)
+# The call and its checks together, never past the request's own deadline. Brain's default was
+# 6 s; 9 s after C's trial, since a Hindi summary costs several tokens a word; 14 s for a deep
+# answer's longer summary (Brain, for v3).
 TIME_LIMIT_S = 9.0
+DEEP_TIME_LIMIT_S = 14.0
 MIN_STATEMENTS = 3  # fewer statements need no summary
-# The prompt asks for at most two sentences, three for a deep answer. A reply with more than
-# this many is far off the prompt: its sentences past the cap are counted as dropped, `length`,
-# so it is incomplete and shown as none.
+# The prompt asks for three or four sentences, five or six for a deep answer. A sentence past
+# this cap is counted as dropped, `length`, like any sentence that does not pass.
 MAX_SENTENCES = 6
+# A summary is shown when at least this many of its sentences pass (Brain, D-79).
+MIN_SHOWN = 2
 STATEMENT = "statement-"  # the support check's stand-in passage ID for a statement
 
-# incomplete: the model wrote sentences and at least one did not pass (all or nothing).
+# incomplete: the model wrote sentences and fewer than MIN_SHOWN passed.
 Outcome = Literal["shown", "late", "failed", "empty", "incomplete"]
 
 # Double quotation marks of any kind, and the low and angle single ones, are quotation marks
@@ -73,6 +95,7 @@ class SummarySettings:
     """`Services.summary`: None is off, which is the default in code, tests and evals."""
 
     time_limit_s: float = TIME_LIMIT_S
+    deep_time_limit_s: float = DEEP_TIME_LIMIT_S
     min_statements: int = MIN_STATEMENTS
     prompt: tuple[str, int] = PROMPT
     support_prompt: tuple[str, int] = SUPPORT_PROMPT
@@ -137,6 +160,42 @@ def sources(statement: Sentence, titles: Mapping[str, str]) -> tuple[str, ...]:
     return tuple(dict.fromkeys(title for title in named if title))
 
 
+# The script codes of vedic.answer.script by name, for the answer tag: a reply in Hindi once came
+# in Roman letters under the code alone (v3's trial).
+SCRIPT_NAMES = {
+    "Deva": "Devanagari",
+    "Latn": "Roman",
+    "Beng": "Bengali",
+    "Guru": "Gurmukhi",
+    "Gujr": "Gujarati",
+    "Orya": "Odia",
+    "Taml": "Tamil",
+    "Telu": "Telugu",
+    "Knda": "Kannada",
+    "Mlym": "Malayalam",
+    "Arab": "Arabic",
+}
+
+
+# Language codes by name, for the write_in tag; an unknown code is sent as it is.
+LANGUAGE_NAMES = {
+    "en": "English",
+    "hi": "Hindi",
+    "sa": "Sanskrit",
+    "mr": "Marathi",
+    "ne": "Nepali",
+    "gu": "Gujarati",
+    "bn": "Bengali",
+    "pa": "Punjabi",
+    "or": "Odia",
+    "ta": "Tamil",
+    "te": "Telugu",
+    "kn": "Kannada",
+    "ml": "Malayalam",
+    "ur": "Urdu",
+}
+
+
 def _attribute(value: str) -> str:
     return escape(value, {'"': "&quot;"})
 
@@ -155,6 +214,7 @@ def user_message(
     lines = [
         f"<question>{escape(question)}</question>",
         f'<answer language="{_attribute(language)}" script="{_attribute(script)}" '
+        f'script_name="{_attribute(SCRIPT_NAMES.get(script, script))}" '
         f'kind="{"deep" if deep else "normal"}">',
     ]
     for number, statement in enumerate(statements, start=1):
@@ -163,6 +223,11 @@ def user_message(
             f'<statement n="{number}" sources="{cited}">{escape(statement.text)}</statement>'
         )
     lines.append("</answer>")
+    # Last, so the model reads it just before it writes (v5): the language and letters by name.
+    lines.append(
+        f'<write_in language="{_attribute(LANGUAGE_NAMES.get(language, language))}" '
+        f'letters="{_attribute(SCRIPT_NAMES.get(script, script))}"/>'
+    )
     return "\n".join(lines)
 
 
@@ -185,6 +250,7 @@ def _as_cited(
 def _kept_by_code(
     out: SummaryOut, count: int, script: str, dropped: Counter[str]
 ) -> list[SummarySentence]:
+    """The sentences that pass code's checks, in the reply's order."""
     kept: list[SummarySentence] = []
     for index, written in enumerate(out.sentences):
         text = written.text.strip()
@@ -201,6 +267,11 @@ def _kept_by_code(
         else:
             kept.append(SummarySentence(text=text, rests_on=rests_on))
     return kept
+
+
+def _may_show(passed: Sequence[SummarySentence]) -> bool:
+    """At least MIN_SHOWN sentences passed; which ones failed does not matter (Brain, D-79)."""
+    return len(passed) >= MIN_SHOWN
 
 
 @dataclass
@@ -250,13 +321,14 @@ async def _write(
     calls.replies.append(structured.reply)
     calls.written = len(structured.value.sentences)
     kept = _kept_by_code(structured.value, len(statements), script, dropped)
-    if len(kept) < calls.written:  # all or nothing: no check is paid for a lost summary
+    if not _may_show(kept):  # decided by code: no check is paid for
         return []
     verdicts = await asyncio.gather(
         *(_checked(s, statements, titles, settings.support_prompt, calls) for s in kept)
     )
     dropped["support"] += sum(1 for ok in verdicts if not ok)
-    return kept if all(verdicts) else []
+    passed = [s for s, ok in zip(kept, verdicts, strict=True) if ok]
+    return passed if _may_show(passed) else []
 
 
 async def summarize(
@@ -273,9 +345,8 @@ async def summarize(
     """The summary of an answer's shown statements, or the reason there is none. Never raises.
     `time_left_s` is what the request's own deadline leaves; the shorter limit counts."""
     began = time.perf_counter()
-    limit = (
-        settings.time_limit_s if time_left_s is None else min(settings.time_limit_s, time_left_s)
-    )
+    own = settings.deep_time_limit_s if deep else settings.time_limit_s
+    limit = own if time_left_s is None else min(own, time_left_s)
     calls = _Calls()
     dropped: Counter[str] = Counter()
     message = user_message(

@@ -323,7 +323,7 @@ test('the refusal reads with its reason by name, in English and Hindi, and other
   assert.equal(refusalText('admin.not_found', undefined, 'hi'), at('admin.not_found', {}, 'hi'));
 });
 
-test('a partial answer under review keeps its notice; an answer with none has none', async () => {
+test('a partial answer under review keeps its notice in the view, which the card no longer draws; an answer with none has none', async () => {
   const result = await getItem(token, 'draft-invented-deep', { base });
   assert.ok(result.ok);
   assert.equal(itemToView(result.data).fixedText, null);

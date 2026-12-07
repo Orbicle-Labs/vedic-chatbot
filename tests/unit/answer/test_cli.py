@@ -11,9 +11,10 @@ import typer
 from typer.testing import CliRunner
 
 from vedic.answer import cli
-from vedic.answer.pipeline import Event, Services
+from vedic.answer.pipeline import AskRecord, Event, Services
 from vedic.answer.references import WorkNames
 from vedic.answer.replies import fixed_reply
+from vedic.answer.summary import SummarySentence
 from vedic.cli import app as vedic_app
 from vedic.contracts.models import (
     Candidate,
@@ -205,6 +206,32 @@ def test_each_event_is_shown_as_the_page_draws_it() -> None:
     ]
 
 
+def test_the_summary_is_shown_with_its_statements_and_counted_on_the_numbers_line() -> None:
+    summary = (
+        SummarySentence(text="An Invented Work says the lamp burns.", rests_on=(1, 3)),
+        SummarySentence(text="Another Invented Work calls it care.", rests_on=(2,)),
+    )
+    assert cli.lines(Event(kind="summary", summary=summary)) == [
+        "",
+        "Summary (under the answer on the page):",
+        "  An Invented Work says the lamp burns. (statements 1, 3)",
+        "  Another Invented Work calls it care. (statements 2)",
+    ]
+    assert cli.lines(Event(kind="summary")) == []
+    shown = AskRecord(
+        request_id="r",
+        question="Why the invented lamp?",
+        summary=summary,
+        summary_outcome="shown",
+        summary_written=3,
+    )
+    late = AskRecord(request_id="r", question="Why the invented lamp?", summary_outcome="late")
+    assert cli.lines(Event(kind="done", record=shown))[-1].endswith(", summary shown 2 of 3")
+    assert cli.lines(Event(kind="done", record=late))[-1].endswith(", summary late")
+    none_due = AskRecord(request_id="r", question="Why the invented lamp?")
+    assert "summary" not in cli.lines(Event(kind="done", record=none_due))[-1]
+
+
 def _row(qid: str, count: int, decision: str = "answered") -> dict[str, Any]:
     sentence = {"text": f"Invented statement of {qid}.", "citations": []}
     return {"qid": qid, "decision": decision, "sentences": [sentence] * count}
@@ -282,11 +309,8 @@ def test_the_summary_trial_reads_each_tags_call_times_from_the_call_log(tmp_path
     assert times["cli-none"] == "no call"
 
 
-def test_the_summary_trial_prints_ids_and_counts_and_writes_the_text_outside_the_terminal(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    from vedic.answer import summary
-
+def trial_folder(tmp_path: Path) -> Path:
+    """A recorded run of one invented answer of three statements."""
     folder = tmp_path / "run-x"
     folder.mkdir()
     set_path = tmp_path / "set.jsonl"
@@ -301,17 +325,34 @@ def test_the_summary_trial_prints_ids_and_counts_and_writes_the_text_outside_the
         encoding="utf-8",
     )
     (folder / "traces.jsonl").write_text('{"qid": "q2", "group": "en"}\n', encoding="utf-8")
+    return folder
+
+
+def fake_trial(monkeypatch: pytest.MonkeyPatch) -> list[Any]:
+    """No Qdrant, no model and no call log; the settings each summary was asked with are kept."""
+    from vedic.answer import summary
+
+    asked: list[Any] = []
 
     async def no_works(scope: str, passage_ids: list[str]) -> dict[str, str]:
         return {}
 
     async def fake_summarize(*args: Any, **kwargs: Any) -> summary.Summary:
+        asked.append(kwargs["settings"])
         made = summary.SummarySentence(text="An invented summary line.", rests_on=(1, 2))
         return summary.Summary(outcome="shown", sentences=(made,), written=1, ms=900)
 
     monkeypatch.setattr(cli, "_work_ids", no_works)
     monkeypatch.setattr(summary, "summarize", fake_summarize)
     monkeypatch.setattr(cli, "call_times", lambda tags: dict.fromkeys(tags, "no call"))
+    return asked
+
+
+def test_the_summary_trial_prints_ids_and_counts_and_writes_the_text_outside_the_terminal(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder = trial_folder(tmp_path)
+    fake_trial(monkeypatch)
     target = tmp_path / "out.md"
 
     result = runner.invoke(
@@ -326,6 +367,25 @@ def test_the_summary_trial_prints_ids_and_counts_and_writes_the_text_outside_the
     written = target.read_text(encoding="utf-8")
     assert "- (1,2) An invented summary line." in written
     assert "3. [] Invented statement 2." in written
+
+
+def test_the_summary_trial_tries_another_prompt_version_without_wiring_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from vedic.answer import summary
+
+    folder = trial_folder(tmp_path)
+    asked = fake_trial(monkeypatch)
+    args = ["answer", "summary-trial", str(folder), "--qid", "q2", "--out", str(tmp_path / "o.md")]
+
+    tried = runner.invoke(vedic_app, [*args, "--prompt", "6"])
+    wired = runner.invoke(vedic_app, args)
+    unknown = runner.invoke(vedic_app, [*args, "--prompt", "99"])
+
+    assert tried.exit_code == 0 and "Prompt summarize v6," in tried.output
+    assert [s.prompt for s in asked] == [("summarize", 6), summary.PROMPT]
+    assert wired.exit_code == 0 and f"Prompt summarize v{summary.PROMPT[1]}," in wired.output
+    assert unknown.exit_code == 2 and "no prompts/summarize/v99.md" in unknown.output
 
 
 def test_the_summary_trial_refuses_more_than_nine_answers_or_an_unknown_one(

@@ -46,9 +46,10 @@ export interface AnswerView {
   numbers: Record<string, number>; // passage_id -> n
   passages: ShownPassage[];
   list: ListData | null;
-  summary: SummaryData | null; // the summary on top (X8.2), as the server sent it
+  summary: SummaryData | null; // the summary under the statements (X8.4), as the server sent it
   summaryPlanned: boolean; // the server said a summary may follow (summary_planned)
   decision: Decision | null;
+  originalDecision: 'answered' | 'partial' | null; // an approved answer's own, the one it was approved with
   language: string | null;
   script: string | null; // set only when not the language's usual script, as Latn for Roman Hindi
   approvedAnswerId: string | null;
@@ -72,6 +73,7 @@ export const EMPTY_VIEW: AnswerView = {
   summary: null,
   summaryPlanned: false,
   decision: null,
+  originalDecision: null,
   language: null,
   script: null,
   approvedAnswerId: null,
@@ -150,6 +152,7 @@ export function foldEvent(view: AnswerView, event: StreamEvent): AnswerView {
         phase: 'done',
         requestId: event.data.request_id || view.requestId,
         decision: event.data.decision,
+        originalDecision: event.data.original_decision ?? null,
         language: event.data.language,
         script: event.data.script ?? null,
         approvedAnswerId: event.data.approved_answer_id,
@@ -186,8 +189,8 @@ function summarySentences(data: SummaryData): SummarySentence[] {
     }));
 }
 
-/** The summary to stand on top of the answer, or null when the answer looks as before: a summary
- *  sums up statements, so it is shown only above statements, and never above a list or passages. */
+/** The summary to stand under the statements (X8.4), or null when the answer looks as before: a
+ *  summary sums up statements, so it is shown only with statements, never with a list or passages. */
 export function shownSummary(view: AnswerView): SummaryData | null {
   if (view.summary === null || view.sentences.length === 0 || view.list !== null || view.passages.length > 0) {
     return null;
@@ -195,10 +198,10 @@ export function shownSummary(view: AnswerView): SummaryData | null {
   return view.summary;
 }
 
-/** True while the statements wait in the closed fold for a summary the server said may come:
- *  the summary is then the first text the visitor sees typed. When `done` comes with no summary,
- *  this turns false and the statements are typed out as before. Without the server's word
- *  (`summary_planned`) it is never true, and the statements show as they arrive. */
+/** True while a summary the server said may come (`summary_planned`) is awaited under statements
+ *  that are already shown (X8.4): the page then draws the wait where the summary will stand. When
+ *  `done` comes with no summary, this turns false and nothing stands there. Without the server's
+ *  word it is never true. */
 export function waitsForSummary(view: AnswerView): boolean {
   return (
     view.summaryPlanned &&
@@ -213,6 +216,20 @@ export function waitsForSummary(view: AnswerView): boolean {
 /** True once the server has started to write the summary: every statement is then in. */
 export function summaryStarted(view: AnswerView): boolean {
   return view.stages.some((line) => line.stage === 'summary');
+}
+
+/** True once every statement is in, so the answer itself is ready while its summary is awaited:
+ *  the references came (the server sends them after the last statement and before the summary
+ *  stage, request 47ebdc60…, 6 Dec), or the summary is being written. */
+export function answerReady(view: AnswerView): boolean {
+  return view.references.length > 0 || summaryStarted(view);
+}
+
+/** The fixed line the chat page draws, or null. A partial answer's line is never drawn, nor an
+ *  approved answer's that was partial (D-79, X8.5): its statements stand alone, while the stream and
+ *  the record still carry the decision and the text. Every other fixed reply shows as given. */
+export function shownFixedText(view: Pick<AnswerView, 'decision' | 'originalDecision' | 'fixedText'>): string | null {
+  return view.decision === 'partial' || view.originalDecision === 'partial' ? null : view.fixedText;
 }
 
 /** The stage that runs now, for the live line under an answer that is still growing. */

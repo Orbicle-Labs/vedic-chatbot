@@ -1,0 +1,16 @@
+{
+  "cache_read_tokens": 0,
+  "cache_write_tokens": 1790,
+  "input_tokens": 34,
+  "output_tokens": 166,
+  "request_id": "req_011ChnJuFCBktquJPGXoNjiN",
+  "segments": [
+    {
+      "citations": [],
+      "text": "{\"route\":\"specific\",\"user_language\":\"en\",\"standalone_question\":\"Which metal is the fire altar made of, according to the commentary?\",\"devanagari\":\"अग्निवेदी किस धातु की बनी है, टीका के अनुसार?\",\"english\":\"Which metal is the fire altar (agnivedi) made of, according to the commentary?\",\"sanskrit_terms\":[\"अग्निवेदी\"],\"commentators\":[],\"word_asked\":null,\"clarify_question\":null,\"clarify_options\":[]}"
+    }
+  ],
+  "stop_reason": "end_turn",
+  "text": "{\"route\":\"specific\",\"user_language\":\"en\",\"standalone_question\":\"Which metal is the fire altar made of, according to the commentary?\",\"devanagari\":\"अग्निवेदी किस धातु की बनी है, टीका के अनुसार?\",\"english\":\"Which metal is the fire altar (agnivedi) made of, according to the commentary?\",\"sanskrit_terms\":[\"अग्निवेदी\"],\"commentators\":[],\"word_asked\":null,\"clarify_question\":null,\"clarify_options\":[]}",
+  "thinking_tokens": 0
+}

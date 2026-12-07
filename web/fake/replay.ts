@@ -66,7 +66,8 @@ export function chooseStream(question: string, names: Iterable<string>): string 
 
 // Pauses between events, in milliseconds, so the page shows the answer as it grows.
 // A summary is a model's call after the checks, so it comes after a longer wait.
-const PAUSE: Record<string, number> = { stage: 250, sentence: 600, part: 300, summary: 1800 };
+// summary: the server took 3.7 s to write one (request 47ebdc60…, 6 Dec); a deep one takes up to 14 s
+const PAUSE: Record<string, number> = { stage: 250, sentence: 600, part: 300, summary: 3700 };
 const OTHER_PAUSE = 150;
 
 export interface FakeOptions {

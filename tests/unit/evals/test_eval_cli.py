@@ -1249,6 +1249,57 @@ def test_routes_runs_the_understand_step_alone_and_compares_with_a_run(
     assert "after the check" in out
 
 
+def test_routes_with_a_second_reading_version_reads_c_s_prompt_first_and_doubles_the_estimate(
+    set_file: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """D-79, C's dc8f9a1: a version written only for a second reading is read after C's
+    prompt, on a text that prompt asks back. The estimate takes every question read twice,
+    and routes.json names both readings' prompts."""
+    from types import SimpleNamespace
+
+    from vedic.answer import services as c_services
+    from vedic.answer import understand as c_understand
+    from vedic.evals import routes as routes_measure
+
+    again_only = min(c_understand.AGAIN_ONLY)
+    prompts: list[object] = []
+
+    async def fake_understand(question: str, **kwargs: object) -> object:
+        prompts.append(kwargs.get("prompt"))
+        usage = SimpleNamespace(thinking_tokens=None, output_tokens=100)
+        return SimpleNamespace(
+            understanding=SimpleNamespace(route="specific"),
+            reply=SimpleNamespace(usage=usage, cost_usd=0.0),
+        )
+
+    async def fake_services(scope: object) -> object:
+        return SimpleNamespace(find_references=None, find_list=None)
+
+    monkeypatch.setattr(c_understand, "understand", fake_understand)
+    monkeypatch.setattr(c_services, "build_services", fake_services)
+    version = str(again_only)
+    picked = ["--set", str(set_file), "--understand-prompt", version]
+    code, out = invoke("routes", *picked, "--run-id", "a2", "--max-usd", "0")
+    assert code == 0, out
+    body = json.loads((tmp_path / "runs" / "a2" / "routes.json").read_text(encoding="utf-8"))
+    assert body["prompt"] == f"understand/v{again_only}"
+    assert body["first_prompt"] == f"understand/v{c_understand.PROMPT[1]}"
+    assert body["again_prompt"] == f"understand/v{again_only}"
+    assert prompts == [("understand", again_only)] * 3  # C's understand reads both itself
+    monkeypatch.setenv("VEDIC_LLM_MODE", "live")
+    once = 3 * routes_measure.TOKENS_PER_QUESTION
+    monkeypatch.setattr(c_understand, "AGAIN", None)  # the service with no second reading
+    code, out = invoke("routes", "--set", str(set_file), "--max-usd", "0")
+    assert code == 0 and f"Tokens (estimate): {once:,}" in out, out
+    code, out = invoke("routes", *picked, "--max-usd", "0")
+    assert code == 0 and f"Tokens (estimate): {2 * once:,}" in out, out
+    assert f"then understand/v{again_only} on a clarify" in out
+    # C's switch (3bf10c5): with AGAIN set, the service's own prompt reads a clarify twice too
+    monkeypatch.setattr(c_understand, "AGAIN", ("understand", again_only))
+    code, out = invoke("routes", "--set", str(set_file), "--max-usd", "0")
+    assert code == 0 and f"Tokens (estimate): {2 * once:,}" in out, out
+
+
 def test_the_gate_records_new_cases_alone_at_their_own_estimate(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

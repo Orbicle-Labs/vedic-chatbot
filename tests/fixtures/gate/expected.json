@@ -253,8 +253,8 @@
   },
   {
     "qid": "g16",
-    "decision": "clarify",
-    "route": "clarify",
+    "decision": "declined",
+    "route": "specific",
     "sentences": 0,
     "references": [],
     "wrong_references": 0,
