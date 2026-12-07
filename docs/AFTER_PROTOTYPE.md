@@ -31,7 +31,7 @@ Decision D-80 in `DECISIONS.md` records the stop.
 Known limits, told to the lead:
 
 - A subject named alone often takes the deep path: about 45 to 70 s, and about 17 to 24 cents from the server's keys.
-- A text that the first reading sends out of scope, such as a bare greeting for an occasion, is not read a second time.
+- A text that the first reading sends out of scope, such as a bare greeting for an occasion, is not read a second time. The same holds for a question that asks whether an act is right and names neither the Vedas nor a text: it gets the fixed line that the chatbot answers only from its library. The lead saw this on the page during the review on 7 December and asked only for the reason; nothing was decided. With the Vedas named, such a question should be searched; that was not tried.
 - A visitor whose question is answered only in part is not told so on the page (D-79, point 2). The stream and the audit row keep `partial`, and the review screen's item line says it.
 
 ## 3. The four pieces of work
@@ -140,10 +140,10 @@ Each answer is counted at 0.22.
 1. Session D runs the pilot: `uv run vedic gen themes --questions <file> --scope full --first 3 --max-usd 0.66`. Without `--first 3` the command estimates every line of the file, and refuses at 0.66 before any call.
 2. Session C reads the pilot's drafts by ID. The lead may read the three.
 3. The lead's own sentence in session D's tab for the rest, because it is above 20. For example: "Run the rest of the theme drafts in English and Hindi, 22 dollars at most."
-4. Session D runs the same line without `--first`, with the ceiling it prints. A pilot line that became a draft is skipped and not paid twice, and the rest then prints 21.34. A pilot line that failed, was cut, was declined or did not take the deep path is asked and paid again, so the rest can print up to 22.00.
+4. Session D runs the same line without `--first`, with the ceiling it prints. The pilot's lines are skipped whatever came of them, a decline, a cut or an answer off the deep path included, because each was paid for and has its audit row. So the rest prints 21.34. Only a pilot line whose answer ended with no record is asked and paid again, at 0.22 each. Session A corrected this on #402 (comment 7483690397).
 5. `vedic ops drafts` copies the drafts to the server. It is free (D-60).
 
-**The key of a draft** hashes `pipeline.yaml`, `models.yaml`, the scope and privacy settings of `app.yaml`, and the prompt versions that the answer path sends. A change to them before the run is harmless, because no draft exists yet. A change after the run makes new drafts and pays again.
+**The key of a draft** hashes `pipeline.yaml`, `models.yaml`, the scope and privacy settings of `app.yaml`, and the prompt versions that the answer path sends. A change to them before the run is harmless, because no draft exists yet. A change between the pilot and the rest changes every key: nothing is skipped, the rest prints 22.00, and each of the pilot's questions gets a second draft beside the first. So the rest runs on the pilot's basis. After such a change, take the pilot's lines out of the file first.
 
 ### 3.3 The study cards (#139, tasks A2.4 and A2.5)
 
