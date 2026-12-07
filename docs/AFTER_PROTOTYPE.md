@@ -74,12 +74,13 @@ Embedding and scoring can run beside each other, from the first fetched batch on
 - A round starts when the last round's batches have ended. To fetch without sending, the last round's line runs again at `--max-usd 0`.
 - Start after 05:30 IST, so the run has a whole UTC day of the cap. Other paid work on that day takes room from it.
 - The `--pilot` values hold only while the store and the library do not change. Print them again on the day.
-- A reply that reaches `max_tokens` is cut off. The largest reply of the pilot was 3,366 tokens, against the role's 8,000.
+- A reply that reaches `max_tokens` is cut off. It is never stored, and its passage counts as failed (session A, comment 7482651018). The largest reply of the pilot was 3,366 tokens, against the role's 8,000.
+- A passage that fails in a round, by a cut reply, an error or an expiry, is sent again in the next round. That round then sends a little more than the table says. It may refuse at the table's ceiling before it sends, or make a 9th batch, which the cap stops loudly with nothing lost. Run it again with the ceiling it prints, or lower its `--pilot` by the number of failed passages. Each fetch line shows that number (session A, comment 7482716494).
 
 **To build first. All of it is free.**
 
 1. Session D, in `src/vedic/guard`: `PromptGuard.score_many` (batches of 32, sorted by length, returned in the caller's order), `ClassifierGuard.check_many`, and `PromptGuard.fingerprint` (one hash over the five model files and the window settings). With a test that `score_many` equals `score` text by text and no verdict changes. D measured it on 2,000 texts: the largest score difference was 3.6e-9, and no verdict changed at 0.7. Comment 7482417109 on #435. **Built on 7 December and called by nothing** (be2bf29, section 5).
-2. Session B, in `src/vedic/search`: a score store keyed by the SHA-256 of the scored text plus D's fingerprint, with the threshold applied at load time; `guard_units` calling `check_many` a chunk at a time; and a free `vedic index` step that scores the sets. A load that finds another fingerprint scores again. Comment 7482463544 on #38.
+2. Session B, in `src/vedic/search`: a score store keyed by the SHA-256 of the scored text plus D's fingerprint, with the threshold applied at load time; `guard_units` calling `check_many` a chunk at a time; and a free `vedic index` step that scores the sets. A load that finds another fingerprint scores again. Comment 7482463544 on #38. **The store and the scoring loop are built and called by nothing; the wiring is not built** (section 5). Two points from session D for the wiring: call the module's `content.check_many`, which falls back to `check`, and store nothing when `fingerprint_of` gives none (comment 7483559931 on pull request 438).
 3. Three things the scoring step must do, because it runs on another machine:
    - run on any machine that holds the sets' files and the model, not only where Qdrant is;
    - lose nothing on a stop: a second start scores only the texts that have no score;
@@ -91,6 +92,7 @@ Where this stood at the stop is in section 5.
 
 - It needs no key. The filter is a local model.
 - It needs: Python 3.13 and `uv`, the repo at the commit that has the scoring step, the five model files, and the sets' store (about 1.1 GB for the full library).
+- **It needs no database, but only once session B's step is built that way.** As the load stands on 7 December, the reader of the sets takes a scope's passages from the library's tables, so the scoring would need Postgres with the library on that machine. B builds the scoring step so that it takes the passages from the sets' store itself (comment 7483342360 on #436).
 - It gives back the score store, about 0.1 GB.
 - The sets are made from library text. They travel by `scp` between machines the lead controls, and never through Git.
 - The lead creates the machine and types every line there, as on the server. Session D writes the steps for the machine and session B gives the scoring line, once the step exists.
@@ -126,14 +128,22 @@ Where this stood at the stop is in section 5.
 |---|---|
 | The pilot of 3 | 0.66 |
 | The 50 in one language | 11.00 |
-| The 50 in both languages | 22.00 |
+| The 50 in both languages, the pilot's 3 among them | 22.00 |
+| The other 97 lines, after the pilot | 21.34 |
 
-**The steps.**
+Each answer is counted at 0.22.
 
-1. Session D runs the pilot: `uv run vedic gen themes --questions <file> --scope full --max-usd 0.66`.
+**The question file.** One JSONL line for each question and language. The command reads only three names: `id` (for example `th18-en`), `question`, and `language` (`en`, or `hi` for Hindi in Devanagari). A line without them refuses the whole file before any call. The pilot's three lines come first in the file. Session A proposed them as th18 in English, th30 in Hindi and th40 in English, so that three answers try both languages. C's `themes100-now.jsonl` was made for `vedic eval routes` and cannot serve as it is: its ID field is named `qid`, and its lines run in order from th01-en to th50-hi. A copy serves once `qid` is renamed `id` and the pilot's lines are moved to the front. Its other fields are ignored. If A edits its table again, take a fresh copy from #402.
+
+**The steps.** Session A corrected the pilot's line on #436 (comment 7483372292).
+
+1. Session D runs the pilot: `uv run vedic gen themes --questions <file> --scope full --first 3 --max-usd 0.66`. Without `--first 3` the command estimates every line of the file, and refuses at 0.66 before any call.
 2. Session C reads the pilot's drafts by ID. The lead may read the three.
-3. The lead's own sentence in session D's tab for the 100 drafts, because 22 is above 20. For example: "Run the 50 theme drafts in English and Hindi, 22 dollars at most."
-4. `vedic ops drafts` copies the drafts to the server. It is free (D-60).
+3. The lead's own sentence in session D's tab for the rest, because it is above 20. For example: "Run the rest of the theme drafts in English and Hindi, 22 dollars at most."
+4. Session D runs the same line without `--first`, with the ceiling it prints. A pilot line that became a draft is skipped and not paid twice, and the rest then prints 21.34. A pilot line that failed, was cut, was declined or did not take the deep path is asked and paid again, so the rest can print up to 22.00.
+5. `vedic ops drafts` copies the drafts to the server. It is free (D-60).
+
+**The key of a draft** hashes `pipeline.yaml`, `models.yaml`, the scope and privacy settings of `app.yaml`, and the prompt versions that the answer path sends. A change to them before the run is harmless, because no draft exists yet. A change after the run makes new drafts and pays again.
 
 ### 3.3 The study cards (#139, tasks A2.4 and A2.5)
 
@@ -143,7 +153,7 @@ Where this stood at the stop is in section 5.
 
 **What the numbers say.** `docs/experiments/E03-cards.md`: the cards were measured twice on the mini library and dropped twice. They gained 0.027 alone and 0.011 on top of the question sets, against the rule of 0.03. The card arms `dense_card` and `kw_card` are disabled, and their code stays. **So as the pipeline stands, search would not use the cards.** A measure on the full library, once the cards exist, would decide that again.
 
-**Money.** Session A's estimate on #139, for every mantra: about 265 dollars if 90 % of the requests read the cache, about 420 at 30 %, about 498 with no cache.
+**Money.** Session A's estimate on #139, for every mantra: about 265 dollars if 90 % of the requests read the cache, about 420 at 30 %, about 498 with no cache. The cards' pilot read the cache in 199 of 200 requests, so the exact estimate should come out near the 265.
 
 **The steps.**
 
@@ -188,7 +198,7 @@ None of this was asked on 7 December. It was open before, and it stays open.
 Brain started the free building at 18:28 IST on 7 December and stopped it a few minutes later.
 
 - **Session D, the batch path of the filter (section 3.1, point 1): built, and called by nothing** (be2bf29). It holds `PromptGuard.score_many` and `fingerprint`, `ClassifierGuard.check_many`, and `check_many` and `fingerprint_of` in `content.py`. The API and B's `guard_units` still call `check`, one text at a time, as before. D's checks were green, and its data test passed: `score_many` equals `score` to 1e-6, and no verdict changed at 0.7. It can hold the threads: `score_many(threads=N)`. One existing path changes, at load time only: the guard now hashes its five model files when it loads, about 0.7 s. No score and no verdict moves (session C's cross-check of landing 92).
-- **Session B, the score store:** B had begun. See B's track file and #435.
+- **Session B, the score store: the store and the scoring loop are built, and called by nothing.** `src/vedic/search/guard_scores.py`, with 24 tests on invented text, saved on `data`. It reaches `main` with the Data laptop's next landing. The store is one JSONL file for each fingerprint under `work/guard-scores/`, keyed by the SHA-256 of the scored text, at full precision and with no threshold. The loop keeps each chunk before the next and scores only the texts that have no score. **Not built:** the wiring into `vedic index load`, and a `vedic index score` command on D's `check_many` and `fingerprint_of`. B's note to D on the calls is comment 7482843184 on #435. The task is B3.5, parked on #436.
 - **Session C, C4.4:** written, green, taken back out, and kept as the patch named in section 4.
 - **Session X:** two tests that pin what the page does when the stream says `write` twice (22d4578). No page code changed.
 
@@ -211,9 +221,9 @@ Brain started the free building at 18:28 IST on 7 December and stopped it a few 
 
 | Issue | Holds |
 |---|---|
-| #38 | The sets: the pilot, the load time (7481943221, 7482463544), the making time (7482618008), the rounds (7482686587) |
+| #38 | The sets: the pilot, the load time (7481943221, 7482463544), the making time (7482618008), the rounds (7482686587), a cut reply and a failed passage in the rounds (7482651018, 7482716494) |
 | #435 | The filter's speed in batches and the key of the score store (7482417109); the start and the stop (7482764116, 7482944884) |
 | #402 | The 50 theme questions, C's reading and C's draw |
 | #139 | The cards' estimate |
 | #409 | The two server runs |
-| #436 | The notice of the stop to sessions A and B |
+| #436 | The notice of the stop to sessions A and B, and their corrections to this file (7483342360, 7483372292) |
