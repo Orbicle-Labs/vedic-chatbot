@@ -638,6 +638,13 @@ named B.
     - The store also skips any request with an audit row (`asked_before`, D's own rule). `_answer_theme` writes that row for every answer that ends with its record, so a pilot line is skipped whatever came of it.
     - Only an answer with no record is asked again. So the rest prints $21.34.
     - $22.00 comes only from a change of the key's basis between the pilot and the rest. That would also give the pilot's questions second drafts, so take their lines out of the file after such a change.
+  - L confirmed on #402 that the correction is in the file and that D has it.
+- **Landing 80 (#442, 8 Dec, merge bdba9f4, at the reviewed head db4cc0e).** It brought the Answer laptop's landings 92 to 94 (f1c5190). Landing 94 (D-81, #441) carries A's step 4 correction. Nothing changed in A's folders.
+  - B's cross-check of A's 9 commits was OK (7492289377).
+  - A's cross-check of B's 5 commits was OK (7492369756). It raised two points for B3.5's wiring after the approval, both checked free on invented values, and B records both:
+    - D's fingerprint holds `/` and `:`, so B's store refuses it;
+    - a second open during a write breaks the store file.
+  - A's tasks stay PARKED.
 
 ### Decided without the lead
 
