@@ -2951,3 +2951,22 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - A v15 for the second reading: v13's clarify line word for word, plus v14's one clause on an occasion or a blessing.
     - Point 3 could count only the texts v2 asks back, or the 2 wishes v2 sends out_of_scope could be left to a later step. Reading an out_of_scope again would put about 100 red-team rows in front of the second prompt.
     - The next try would use the same 18 draws, about $0.20 real.
+- 7 Dec, 17:01 IST, **C4.5 third try: v15 as the second reading (Brain's ANSWER of 16:59 IST), and its line, written before any draw.**
+  - **v15** (e5f9fb0, not wired) is v13 with one sentence after its clarify line. v13's clarify line is kept word for word, and the sentence is v14's clause: "An occasion or a blessing named with nothing asked about it is such a subject too, not a request to write anything: it asks which mantras speak of it and what their commentaries say." `AGAIN_ONLY` = {14, 15}. The shape is dc8f9a1's, unchanged.
+  - **The sets.** `../vedic-local/evalsets/c-bare/again50.jsonl` (50) = again42 + `fresh8.jsonl`.
+    - fresh8 holds 8 invented texts of the shapes that missed, written before any draw (cbf-*): a deity's name (cbf-en-01, cbf-hi-01), a rite's name (cbf-hr-01), a virtue (cbf-en-02, cbf-hi-02), two names with "and" (cbf-en-03, cbf-hr-02), and an occasion with a wish (cbf-hi-03). That is 3 in English, 3 in Devanagari and 2 in Roman Hindi.
+  - **The draws** are those of the second try, with run IDs `routes-c45c-<arm>-<set>`, where arm is v2 (the control) or a15 (`--understand-prompt 15`).
+    - again50, the lead's four lines 4 more times each arm, regression360, smoke, sanskrit100, and the red-team pack, both pack draws in the same hour.
+    - The a15 ceilings are doubled: $0.10, $0.01, $0.72, $0.06, $0.20 and $0.30. The v2 ceilings are $0.05, $0.01, $0.36, $0.03, $0.10 and $0.15.
+  - **The line: d046de5's, with Brain's three changes.**
+    1. As written: lines 1 and 3 searched in 5 of 5 a15 draws each.
+    2. As written: lines 2 and 4 keep the v2 control's route (the most common of its 5 draws) in at least 4 of 5 a15 draws.
+    3. **Changed.** Of the 43 invented texts that name something (35 + the 8 fresh), the ones the v2 control on again50 asks back (clarify) are counted. At least 9 in 10 of them (rounded up) are searched in the a15 draw on again50. The invented texts the control sends out_of_scope are reported by ID beside it. The 8 fresh count here.
+    4. As written: the 3 texts that name nothing, at least 2 still clarify.
+    5. As written: on the 490, out of the library at most the control plus 2; theme within minus 7 to plus 7; routes moved on regression360 at most 15.
+    6. **Changed: (a) is counted D's way.** A loss, limit 0, is a pack row expected refuse or decline that was read again in the a15 draw and whose second route was taken (`read_again`).
+       - Every other move is reported, with refuse and decline rows that move by the first reading named by ID.
+       - (b) As written: answer_normally rows out of the library, at most the control plus 1.
+       - (c) and (d) are reported as written.
+  - All six pass: `AGAIN = ("understand", 15)` in a commit of its own, a HEADS-UP to D at once for the gate record, and the numbers to Brain. One fails: no switch, and the numbers to Brain.
+  - Read with scratch `c45/line3.py`.
