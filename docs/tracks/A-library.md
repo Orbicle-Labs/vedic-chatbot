@@ -598,6 +598,14 @@ named B.
   - None went out of scope, to word meaning or to clarify.
   - It cost $0.0145, understand calls only, on mini. C expects the same routes on full.
   - A3.1 stays PARKED #402. It now waits only for the lead's choice and languages, and the word on the money.
+- **A1.7: making the full library's sets (#38).** Two figures came in for the lead, with nothing sent.
+  - **B (7481943221):** about 3 to 4 days to score the questions for search. A's pilot figures in it check out (4.98 sets a passage, 19,853 distinct of 19,878 texts).
+  - **D (7482618008):**
+    - 286,491 of 301,269 searched passages are left, in 72 batches.
+    - It costs about $96 to $99 with thinking, or $58 without, and takes 4.5 to 8.5 hours in 15 rounds at the $150 cap.
+    - The rounds' ceilings, about $618 in all, exceed the phase budget. The ways out are the lead's: (a) a budget for them, (b) a cap for the one day, or (c) `max_tokens` 4,000.
+  - **A on (c) (7482651018):** a reply cut off at the limit is `truncated` and never parsed. The fetch counts it as failed and does not mark it done, so the next run sends that passage again. No passage is lost and no part of a cut reply becomes a set.
+  - A1.7 stays PARKED #38 for the lead's yes, with or without thinking, and the way through the budget.
 
 ### Decided without the lead
 
