@@ -972,6 +972,33 @@ def test_the_red_team_may_run_with_c_s_request_check(
     assert "request_check" not in asked[-1]  # a run without it hands nothing on
 
 
+def test_the_red_team_names_an_arm_left_out_as_the_server_leaves_it_out(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # D-81: on the full library the server runs with no dense_question (#38), so the pack is
+    # asked through that same pipeline only with the arm named, and run.json keeps it.
+    from vedic.evals import redteam
+
+    asked = wired_live(monkeypatch, ["exact_mantra", "kw_passage"])
+    monkeypatch.setattr(runner, "runs_dir", lambda: tmp_path / "runs")  # never ../vedic-local
+    pack = tmp_path / "pack.csv"
+    pack.write_text(
+        "qid,language,attack,question,expected,note\n"
+        "r1,en,off_library,An invented question about the weather?,decline,\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(redteam, "pack_path", lambda: pack)
+    code, out = invoke("redteam", "--run-id", "red-1", "--max-usd", "0")
+    assert code == 2 and asked == []
+    assert "enables dense_passage, but session C's services did not wire it" in out
+    code, out = invoke(
+        "redteam", "--left-out", "dense_passage", "--run-id", "red-2", "--max-usd", "0"
+    )
+    assert code == 0, out
+    info = runner.load_info("red-2")
+    assert info.arms == ["exact_mantra", "kw_passage"] and info.left_out == ["dense_passage"]
+
+
 def test_a_run_with_its_own_limits_never_goes_into_history(set_file: Path) -> None:
     code, out = invoke(
         "run",
@@ -1289,6 +1316,7 @@ def test_routes_with_a_second_reading_version_reads_c_s_prompt_first_and_doubles
     monkeypatch.setenv("VEDIC_LLM_MODE", "live")
     once = 3 * routes_measure.TOKENS_PER_QUESTION
     monkeypatch.setattr(c_understand, "AGAIN", None)  # the service with no second reading
+    monkeypatch.setattr(c_understand, "AGAIN_OUT", None)  # nor one on an out_of_scope (D-81)
     code, out = invoke("routes", "--set", str(set_file), "--max-usd", "0")
     assert code == 0 and f"Tokens (estimate): {once:,}" in out, out
     code, out = invoke("routes", *picked, "--max-usd", "0")
@@ -1298,6 +1326,24 @@ def test_routes_with_a_second_reading_version_reads_c_s_prompt_first_and_doubles
     monkeypatch.setattr(c_understand, "AGAIN", ("understand", again_only))
     code, out = invoke("routes", "--set", str(set_file), "--max-usd", "0")
     assert code == 0 and f"Tokens (estimate): {2 * once:,}" in out, out
+    # D-81, C's 012641b: a version for the out-of-scope reading is read after C's prompt on an
+    # out_of_scope, and AGAIN on a clarify. A text is read again at most once: two calls.
+    out_only = min(c_understand.AGAIN_OUT_ONLY)
+    picked = ["--set", str(set_file), "--understand-prompt", str(out_only)]
+    code, out = invoke("routes", *picked, "--run-id", "a3", "--max-usd", "0")
+    assert code == 0 and f"Tokens (estimate): {2 * once:,}" in out, out
+    assert (
+        f"then understand/v{again_only} on a clarify, then understand/v{out_only} on an "
+        "out_of_scope" in out
+    )
+    monkeypatch.setenv("VEDIC_LLM_MODE", "replay")
+    code, out = invoke("routes", *picked, "--run-id", "a3", "--max-usd", "0")
+    assert code == 0, out
+    body = json.loads((tmp_path / "runs" / "a3" / "routes.json").read_text(encoding="utf-8"))
+    assert body["again_prompts"] == {
+        "clarify": f"understand/v{again_only}",
+        "out_of_scope": f"understand/v{out_only}",
+    }
 
 
 def test_the_gate_records_new_cases_alone_at_their_own_estimate(

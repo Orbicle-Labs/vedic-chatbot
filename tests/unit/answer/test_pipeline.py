@@ -119,6 +119,23 @@ def services(
     )
 
 
+def kept_out_again(recordings: Path, user: str, understood: str | None) -> None:
+    """D-81: a first reading that says out_of_scope is read again by `AGAIN_OUT`. Here the
+    second reading keeps it out too, so the first stands, as in the tests written before."""
+    if understood is None or understand_step.AGAIN_OUT is None:
+        return
+    if str(UnderstandOut.model_validate_json(understood).route) != "out_of_scope":
+        return
+    register_reply(
+        recordings,
+        role=understand_step.ROLE,
+        prompt=understand_step.AGAIN_OUT,
+        user=user,
+        text=understood,
+        schema=UnderstandOut,
+    )
+
+
 def replay(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -135,6 +152,7 @@ def replay(
         text=understood or model_out(),
         schema=UnderstandOut,
     )
+    kept_out_again(env.recordings, understand_step.user_message(QUESTION), understood)
     if segments is not None:
         register_reply(
             env.recordings,
@@ -250,6 +268,11 @@ async def test_contact_details_are_kept_as_typed_by_default(
         text=model_out(route="out_of_scope", standalone_question=typed),
         schema=UnderstandOut,
     )
+    kept_out_again(
+        env.recordings,
+        understand_step.user_message(typed),
+        model_out(route="out_of_scope", standalone_question=typed),
+    )
     svc = services()
     assert svc.redact_contacts is False
     events = [event async for event in answer_question(typed, request_id="req1", services=svc)]
@@ -277,6 +300,13 @@ async def test_with_the_setting_on_contact_details_are_redacted_before_anything_
         ),
         text=model_out(route="out_of_scope", standalone_question=redacted),
         schema=UnderstandOut,
+    )
+    kept_out_again(
+        env.recordings,
+        understand_step.user_message(
+            redacted, [understand_step.Turn(question="My phone is [phone]", answer="Noted.")]
+        ),
+        model_out(route="out_of_scope", standalone_question=redacted),
     )
     events = [
         event
