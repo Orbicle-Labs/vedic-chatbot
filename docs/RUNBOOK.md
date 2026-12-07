@@ -519,7 +519,7 @@ Write each paid command alone on its line, with its ceiling once. In a phase, th
 | `summary` (D-78) | On: `SummarySettings()` in `build_services` (`src/vedic/answer/services.py`), since 6 December (6c19ee1) | None: no summary, the answer as before. Code, tests and runs keep it off unless they turn it on (section 9, `--summary`) |
 
 **The summary (D-78; under the statements since D-79).** Section 3 says what a visitor sees and how to check it every day. This part says how it works and how to turn it off.
-- **The step** is `src/vedic/answer/summary.py`. It uses the role `summarize` (in `config/models.yaml`, session D) and the prompt `prompts/summarize/v7.md`.
+- **The step** is `src/vedic/answer/summary.py`. It uses the role `summarize` (in `config/models.yaml`, session D) and the prompt `prompts/summarize/v8.md` (since 7 December; v7 until then).
   - It reads only the statements that were shown, each with the works it cites. It never reads a passage or search-only text (rule 7).
   - The model writes up to 6 sentences. Each names the statements it rests on, by their place on the page, counted from 1. Code draws any reference marks from those statements, never from the model's text (rule 5).
 - **A sentence is shown only when it passes every check:**
