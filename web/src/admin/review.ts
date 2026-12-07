@@ -32,8 +32,8 @@ export function notServed(item: Pick<ItemSummary, 'unservable'>): string | null 
 }
 
 /** The item's answer as the chat page draws one, so the screen reuses the page's answer card. A
- *  partial answer keeps its notice below its sentences, as it was shown and as it is served once
- *  approved (audit 2.1). */
+ *  partial answer's notice stays in the view, but the card draws it no more, on the chat page or
+ *  here (D-79, X8.5): the committee sees what visitors see, and the item's line says `partial`. */
 export function itemToView(item: ItemDetail): AnswerView {
   return {
     ...EMPTY_VIEW,

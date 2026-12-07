@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { REVEAL_EASY_BACKLOG, REVEAL_TICK_MS, firstWords, revealStep, wordCount, wordsShown } from '../src/stream/reveal.ts';
+import { REVEAL_EASY_BACKLOG, REVEAL_TICK_MS, firstWords, revealStep, statementsThenSummary, wordCount, wordsShown } from '../src/stream/reveal.ts';
 
 test('words are counted between spaces, in Devanagari as in English', () => {
   assert.equal(wordCount('An invented lamp burns.'), 4);
@@ -59,4 +59,17 @@ test('a short answer reads as it grows, and a whole deep answer shows within sec
   const deep = secondsToShow(800);
   assert.ok(deep <= 8, `800 words in ${deep} s`);
   assert.ok(secondsToShow(150) <= 4, '150 words');
+});
+
+test('one cursor types the statements first, then the summary under them (X8.4)', () => {
+  const statements = [3, 2];
+  const summary = [4, 1];
+  assert.deepEqual(statementsThenSummary(statements, summary, 0), { statements: [0, 0], summary: null });
+  assert.deepEqual(statementsThenSummary(statements, summary, 4), { statements: [3, 1], summary: null }, 'the summary waits its turn');
+  assert.deepEqual(statementsThenSummary(statements, summary, 5), { statements: [3, 2], summary: [0, 0] }, 'heading and caret, no word yet');
+  assert.deepEqual(statementsThenSummary(statements, summary, 7), { statements: [3, 2], summary: [2, 0] });
+  assert.deepEqual(statementsThenSummary(statements, summary, Number.POSITIVE_INFINITY), { statements: [3, 2], summary: [4, 1] });
+  // While the summary is awaited the run is the statements alone; when it comes, the cursor goes on.
+  assert.deepEqual(statementsThenSummary(statements, [], 5), { statements: [3, 2], summary: [] });
+  assert.deepEqual(statementsThenSummary(statements, summary, 5).statements, [3, 2], 'no statement is typed again');
 });

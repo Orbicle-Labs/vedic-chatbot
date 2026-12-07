@@ -108,7 +108,7 @@ test('an approved answer carries the committee mark', () => {
   assert.match(shown('approved'), /class="approved">Approved by the review committee</);
 });
 
-test('an approved partial answer is drawn whole: mark, parts, commentators, markers, notice', () => {
+test('an approved partial answer is drawn whole: mark, parts, commentators, markers; no notice (X8.5)', () => {
   // Audit 2.1: the stream the live path serves for an approved two-part partial answer
   // (tests/unit/api/test_approved_path.py checks that it is exactly that stream).
   const events = recordedStream('approved_partial');
@@ -123,20 +123,31 @@ test('an approved partial answer is drawn whole: mark, parts, commentators, mark
   assert.match(html, /as care\.<button[^>]*class="marker"[^>]*>\[2\]<\/button>/);
   assert.match(html, /runs east\.<button[^>]*class="marker"[^>]*>\[1\]\[3\]<\/button>/);
   assert.match(html, /<li value="3">Invented Veda 1\.2\.4 · Work A<\/li>/);
-  // The partial notice survives, below the last sentence.
-  assert.ok(html.lastIndexOf('class="sentence"') < html.indexOf('class="fixed partial"'));
-  assert.match(html, /class="fixed partial"[^>]*>This invented reply stands in for the fixed partial text\.</);
+  // D-79: the partial notice the stream still carries is not drawn, as on any partial answer.
+  assert.doesNotMatch(html, /class="fixed/);
+  assert.ok(!html.includes('This invented reply stands in for the fixed partial text.'));
   assert.doesNotMatch(html, />Detailed answer<\/button>/);
   const done = events.at(-1);
   assert.ok(done?.event === 'done' && done.data.original_decision === 'partial');
 });
 
-test('a partial answer puts its fixed line below the sentences', () => {
-  const html = shown('partial');
-  assert.ok(html.indexOf('class="sentence"') < html.indexOf('class="fixed partial"'));
+test('a partial answer shows its statements alone: its fixed line is not drawn, in either page language (X8.5)', () => {
+  const view = foldEvents(recordedStream('partial'));
+  assert.ok(view.fixedText !== null, 'the stream still carries it');
+  for (const lang of ['en', 'hi'] as const) {
+    const html = card(view, { lang });
+    assert.equal(count(html, 'class="sentence"'), view.sentences.length, lang);
+    assert.doesNotMatch(html, /class="fixed/, lang);
+    assert.ok(!html.includes(view.fixedText), lang);
+  }
+  assert.ok(card(view).includes(DETAILED) && card(view).includes(REPORT), 'it ends as any answer');
+  // Every other fixed reply shows as before.
+  for (const name of ['not_found', 'declined_related', 'blocked']) {
+    assert.match(shown(name), /<p class="fixed"[^>]*>This invented reply stands in/, name);
+  }
 });
 
-test('a deep answer that ends partial keeps its parts, puts the line below the last one, and offers no detailed answer', () => {
+test('a deep answer that ends partial keeps its parts, draws no partial line, and offers no detailed answer', () => {
   // C's fac1f1b: a second-round writer cut off makes a deep answer partial. No recorded stream
   // ends so, so the recorded deep answer's done is made partial, with an invented line.
   const events = recordedStream('deep');
@@ -149,8 +160,7 @@ test('a deep answer that ends partial keeps its parts, puts the line below the l
   const html = card(foldEvents([...events.slice(0, -1), ending]));
   assert.equal(count(html, 'class="part"'), 2);
   assert.equal(count(html, 'class="sentence"'), 2);
-  assert.ok(html.lastIndexOf('class="sentence"') < html.indexOf('class="fixed partial"'));
-  assert.match(html, /class="fixed partial"[^>]*>An invented partial line\.</);
+  assert.doesNotMatch(html, /class="fixed|An invented partial line/);
   assert.doesNotMatch(html, />Detailed answer<\/button>/);
   assert.match(shown('answer'), />Detailed answer<\/button>/, 'the button is there under a normal answer');
 });
@@ -178,7 +188,7 @@ test('a deep answer that shows fewer parts than its plan draws the parts it has,
   assert.ok(html.indexOf('>When is the invented lamp lit?</h3>') < html.indexOf('lamp is lit at dawn'));
   assert.ok(html.indexOf('lamp is lit at dawn') < html.indexOf('>When does the invented river wake?</h3>'));
   assert.ok(html.indexOf('>When does the invented river wake?</h3>') < html.indexOf('river wakes at noon'));
-  assert.ok(html.lastIndexOf('class="sentence"') < html.indexOf('class="fixed partial"'));
+  assert.doesNotMatch(html, /class="fixed/, 'a partial line is not drawn');
   assert.doesNotMatch(html, /Split into|class="progress"/, 'the plan count is a progress line, gone once sentences show');
   const planned = events.findIndex((event) => event.event === 'stage' && event.data.stage === 'plan' && event.data.status === 'done');
   assert.match(card(foldEvents(events.slice(0, planned + 1))), /Split into 3 parts/, 'shown while it works');
@@ -309,7 +319,7 @@ test('the twenty gate streams draw as the page shows them: the answer in its lan
     const view = foldEvents(events);
     const html = card(view);
     if (view.sentences.length > 0) assert.match(html, /<div class="body" lang="en">/, stream.qid);
-    if (stream.kept.decision === 'partial') assert.match(html, /class="fixed partial"/, stream.qid);
+    if (stream.kept.decision === 'partial') assert.doesNotMatch(html, /class="fixed/, `${stream.qid}: no partial line (X8.5)`);
     if (stream.kept.decision === 'declined') assert.match(html, /<p class="fixed" lang="en">/, stream.qid);
     assert.equal(/>Detailed answer</.test(html), canAskDetailed(view), stream.qid);
     assert.match(html, />Report this answer</, stream.qid);
@@ -336,7 +346,7 @@ test('the gate’s named-mantra stream draws its mantra line first, tagged sa, a
       assert.ok(html.includes(`<figcaption>${mantra.display}</figcaption><p lang="sa">${mantra.text}</p>`), stream.qid);
     }
     assert.ok(html.indexOf('class="mantra-line"') < html.indexOf('class="sentence"'), stream.qid);
-    if (stream.kept.decision === 'partial') assert.match(html, /class="fixed partial"/, stream.qid);
+    if (stream.kept.decision === 'partial') assert.doesNotMatch(html, /class="fixed/, `${stream.qid}: no partial line (X8.5)`);
     assert.match(html, /<h2>References<\/h2>/, `${stream.qid}: the cited commentary is listed too`);
   }
 });
@@ -370,7 +380,7 @@ test('the gate’s deep streams draw one heading per shown part, each above its 
       assert.ok(at > heading, `${stream.qid}: part ${part.number} drawn after its sentence`);
       from = at;
     }
-    if (stream.kept.decision === 'partial') assert.match(html, /class="fixed partial"/, stream.qid);
+    if (stream.kept.decision === 'partial') assert.doesNotMatch(html, /class="fixed/, `${stream.qid}: no partial line (X8.5)`);
     assert.doesNotMatch(html, />Detailed answer</, stream.qid);
     assert.match(html, />Report this answer</, stream.qid);
     assert.doesNotMatch(html, /Working/, stream.qid);
@@ -464,7 +474,7 @@ test('a tag in a mantra line or its reference shows as text and never runs', () 
   assert.equal(count(html, '&lt;script&gt;alert(&quot;invented&quot;)&lt;/script&gt;'), 2);
 });
 
-// ---- X8.2: the summary on top, "who said what" folded ----
+// ---- X8.4 (D-79): every statement in full, then the summary under the last one ----
 
 function summaryStream(name = 'answer', options: SummaryOptions = {}): StreamEvent[] {
   return withSummary(STREAMS.get(name) ?? [], options).map((event) => {
@@ -474,49 +484,47 @@ function summaryStream(name = 'answer', options: SummaryOptions = {}): StreamEve
   });
 }
 
-test('with a summary, it stands on top and the statements sit in a closed fold', () => {
+test('with a summary, every statement shows in full and the summary stands directly under the last one', () => {
   const html = card(foldEvents(summaryStream()));
-  assert.match(html, /<section class="summary" aria-label="Summary"><p class="summary-text" lang="en"><span>In short, both invented teachers/);
-  assert.match(html, /<p class="summary-note">This sums up the checked statements below\. Each statement carries its reference\.<\/p>/);
-  assert.match(html, /<button type="button" class="fold" aria-expanded="false" aria-controls="([^"]+)"><span class="fold-label">Who said what<\/span><span class="fold-count">2 statements<\/span>/);
-  const controls = /aria-controls="([^"]+)"/.exec(html)?.[1] ?? '';
-  assert.ok(html.includes(`<div class="fold-body" id="${controls}" hidden="">`), 'the fold opens the statements');
-  assert.ok(html.indexOf('class="summary"') < html.indexOf('class="statements"'));
-  assert.ok(html.indexOf('class="statements"') < html.indexOf('class="sentence"'), 'the statements are inside the fold');
-  assert.equal(count(html, 'class="sentence"'), 2, 'every statement is still there, with its marker');
+  assert.doesNotMatch(html, /class="fold|class="statements"|class="chevron"|Who said what/, 'no fold, no arrow, no button');
+  assert.equal(count(html, 'class="sentence"'), 2, 'every statement, each with its marker');
   assert.match(html, /river wakes\.<button[^>]*class="marker"[^>]*>\[2\]<\/button>/);
-  assert.match(html, /<h2>References<\/h2>/, 'the references do not move');
-  assert.ok(html.includes(DETAILED) && html.includes(REPORT));
+  assert.match(html, /<\/p><\/div><\/div><\/div><section class="summary"><h2>Summary<\/h2><p class="summary-text" lang="en"><span>In short, both invented teachers/, 'the body ends, the summary begins');
+  assert.match(html, /<p class="summary-note">This sums up the checked statements above\. Each statement carries its reference\.<\/p><\/section>/);
+  assert.ok(html.indexOf('class="summary"') < html.indexOf('class="references"'));
+  assert.ok(html.indexOf('class="summary"') < html.indexOf('class="related"'), 'above the related mantras');
+  assert.ok(html.indexOf('class="summary"') < html.indexOf(REPORT), 'above the report link');
+  assert.ok(html.includes(DETAILED));
 });
 
-test('the summary and its fold speak the page language, the summary its own', () => {
+test('the summary heading and its note speak the page language, the summary its own', () => {
   const html = card(foldEvents(summaryStream()), { lang: 'hi' });
-  assert.match(html, /<section class="summary" aria-label="सार"><p class="summary-text" lang="en">/);
-  assert.match(html, /<span class="fold-label">किसने क्या कहा<\/span><span class="fold-count">2 कथन<\/span>/);
-  assert.match(html, /<p class="summary-note">यह नीचे दिए गए जाँचे हुए कथनों का सार है।/);
+  assert.match(html, /<section class="summary"><h2>सार<\/h2><p class="summary-text" lang="en">/);
+  assert.match(html, /<p class="summary-note">यह ऊपर दिए गए जाँचे हुए कथनों का सार है।/);
 });
 
-test('a deep answer with a summary folds its parts with their headings', () => {
+test('a deep answer with a summary keeps its part headings, and the summary comes after the last part', () => {
   const html = card(foldEvents(summaryStream('deep')));
-  assert.ok(html.indexOf('class="summary"') < html.indexOf('class="part"'));
-  assert.ok(html.indexOf('class="statements"') < html.indexOf('class="part"'));
   assert.equal(count(html, 'class="part"'), 2);
+  assert.ok(html.indexOf('class="part"') < html.indexOf('class="sentence"'));
+  assert.ok(html.lastIndexOf('class="sentence"') < html.indexOf('class="summary"'));
+  assert.doesNotMatch(html, /class="fold/);
 });
 
-test('with no summary, the answer looks as before: statements open, no fold, no note', () => {
+test('with no summary, nothing stands under the statements: no heading, no note', () => {
   for (const name of STREAMS.keys()) {
     const html = shown(name);
-    assert.doesNotMatch(html, /class="summary|class="statements"|class="fold"/, name);
+    assert.doesNotMatch(html, /class="summary|summary-note|class="statements"|class="fold"|<h2>Summary<\/h2>/, name);
   }
 });
 
-test('with no plan, while the summary is written, the statements stay open and a live line says so', () => {
+test('with no plan, while the summary is written, the statements show and a live line under them says so', () => {
   const events = summaryStream('answer', { planned: false });
   const started = events.findIndex((event) => event.event === 'stage' && event.data.stage === 'summary');
   const html = card(foldEvents(events.slice(0, started + 1)));
-  assert.doesNotMatch(html, /class="statements"/);
   assert.equal(count(html, 'class="sentence"'), 2);
   assert.match(html, /<p class="live" aria-hidden="true"><span class="spinner"><\/span>Summing up the answer<\/p>/);
+  assert.ok(html.lastIndexOf('class="sentence"') < html.indexOf('class="live"'));
 });
 
 // ---- X8.3: words one after another, and live progress ----
@@ -532,11 +540,11 @@ test('with the reveal on, the first draw shows no word yet, and nothing below th
   assert.match(html, /<p class="visually-hidden" role="status"><\/p>/, 'nothing is announced yet');
 });
 
-test('with the reveal on, a summary waits for its words while the fold holds the statements whole', () => {
+test('with the reveal on, the statements are typed first and the summary waits for its turn', () => {
   const html = card(foldEvents(summaryStream()), { reveal: true });
-  assert.match(html, /<p class="summary-text" lang="en"><span class="caret" aria-hidden="true"><\/span><\/p>/);
-  assert.doesNotMatch(html, /summary-note/, 'the note comes under the whole summary');
-  assert.equal(count(html, 'class="sentence"'), 2, 'the statements are not walked again');
+  assert.doesNotMatch(html, /class="sentence"/, 'the statements come in word by word after the first draw');
+  assert.doesNotMatch(html, /class="summary/, 'the summary is typed after the last statement (reveal.test.ts walks the cursor)');
+  assert.match(html, /class="progress"/, 'the progress lines stay until the first word');
 });
 
 test('a finished answer is announced once: that it is ready, and its summary or fixed reply', () => {
@@ -568,7 +576,7 @@ test('the page starts with what it does, in three lines, in its own language', (
   assert.match(html, /<span class="emblem" aria-hidden="true"><svg/);
 });
 
-// ---- summary_planned: the statements collect in the closed fold, the summary is typed first ----
+// ---- summary_planned: the statements show as they come, and the wait stands under them ----
 
 function at(events: StreamEvent[], kind: string, stage?: string): StreamEvent[] {
   const index = events.findIndex((event) => event.event === kind && (stage === undefined || (event.event === 'stage' && event.data.stage === stage)));
@@ -576,32 +584,38 @@ function at(events: StreamEvent[], kind: string, stage?: string): StreamEvent[] 
   return events.slice(0, index + 1);
 }
 
-test('with a plan, the first statement goes into the closed fold, with its count and the running stage on top', () => {
-  const html = card(foldEvents(at(summaryStream(), 'sentence')), { reveal: true });
-  assert.match(html, /<div class="summary-pending"><span class="spinner" aria-hidden="true"><\/span><div class="pending-words"><p class="pending-title">Writing<\/p><\/div><\/div>/);
-  assert.doesNotMatch(html, /pending-time/, 'no summary clock before the summary is being written');
-  assert.match(html, /<button type="button" class="fold" aria-expanded="false"[^>]*><span class="fold-label">Who said what<\/span><span class="fold-count">1 statement<\/span>/);
-  assert.match(html, /hidden=""><div class="body"[^>]*><div><div class="block"><p class="sentence">An invented commentator says the lamp is lit at dawn\.<\/p>/, 'whole inside the fold, never typed there');
-  assert.doesNotMatch(html, /class="caret"/);
-  assert.doesNotMatch(html, /class="live"|class="progress"/, 'one line on top says what runs');
+test('with a plan, the first statement shows at once, and the wait for the summary stands under it', () => {
+  const html = card(foldEvents(at(summaryStream(), 'sentence')));
+  assert.match(html, /<div class="body"[^>]*><div><div class="block"><p class="sentence">An invented commentator says the lamp is lit at dawn\./);
+  assert.match(html, /<\/div><\/div><\/div><div class="summary-pending"><span class="spinner" aria-hidden="true"><\/span><div class="pending-words"><p class="pending-title">Writing<\/p><\/div><\/div>/, 'directly under the statements, never on top');
+  assert.doesNotMatch(html, /pending-time/, 'no summary clock before every statement is in');
+  assert.doesNotMatch(html, /class="fold|class="live"|class="progress"/, 'one line says what runs');
 });
 
-test('while the planned summary is written, the top line says the answer is ready and can be read below', () => {
-  const html = card(foldEvents(at(summaryStream(), 'stage', 'summary')), { reveal: true });
-  assert.match(html, /<p class="pending-title">The answer is ready\. Its summary is being written\.<\/p><p class="pending-hint">You can read the statements below while you wait\.<\/p>/);
-  assert.match(html, /<span class="fold-count">2 statements<\/span>/);
+test('with a plan and the reveal on, the first statement is typed: the progress lines stay until its first word', () => {
+  const html = card(foldEvents(at(summaryStream(), 'sentence')), { reveal: true });
+  assert.match(html, /class="progress"/);
+  assert.doesNotMatch(html, /summary-pending|class="sentence"/, 'nothing under an empty card');
+});
+
+test('while the planned summary is written, the wait under the statements says the answer above is ready', () => {
+  const html = card(foldEvents(at(summaryStream(), 'stage', 'summary')));
+  assert.equal(count(html, 'class="sentence"'), 2, 'every statement shows; the wait hides none');
+  assert.ok(html.lastIndexOf('class="sentence"') < html.indexOf('class="summary-pending"'));
+  assert.ok(html.indexOf('class="summary-pending"') < html.indexOf('class="references"'), 'where the summary will stand');
+  assert.match(html, /<p class="pending-title">The answer is ready\. Its summary is being written\.<\/p><p class="pending-hint">You can read the statements above while you wait\.<\/p>/);
   assert.match(html, /<p class="pending-hint">[^<]*<\/p><div class="pending-time" aria-hidden="true"><span class="progress-bar"><\/span><\/div>/, 'a moving bar; the seconds from 3 on');
   const hindi = card(foldEvents(at(summaryStream(), 'stage', 'summary')), { lang: 'hi' });
-  assert.match(hindi, /<p class="pending-title">उत्तर तैयार है। उसका सार लिखा जा रहा है।<\/p>/);
+  assert.match(hindi, /<p class="pending-title">उत्तर तैयार है। उसका सार लिखा जा रहा है।<\/p><p class="pending-hint">प्रतीक्षा करते हुए आप ऊपर दिए कथन पढ़ सकते हैं।<\/p>/);
 });
 
-test("between the server's last stage and the summary stage, the top line never falls back to a bare Working", () => {
+test("between the server's last stage and the summary stage, the wait never falls back to a bare Working", () => {
   const stream = summaryStream();
   const writeDone = stream.findIndex((event) => event.event === 'stage' && event.data.stage === 'write' && event.data.status === 'done');
-  const between = card(foldEvents(stream.slice(0, writeDone + 1)), { reveal: true });
+  const between = card(foldEvents(stream.slice(0, writeDone + 1)));
   assert.match(between, /<p class="pending-title">Writing<\/p><\/div>/, 'the last stage stays while none runs');
   assert.doesNotMatch(between, /pending-time/);
-  const references = card(foldEvents(at(stream, 'references')), { reveal: true });
+  const references = card(foldEvents(at(stream, 'references')));
   assert.match(references, /<p class="pending-title">The answer is ready\. Its summary is being written\.<\/p>/, 'every statement is in once the references came');
   assert.match(references, /class="pending-time"/);
   assert.doesNotMatch(references, /class="related"/, 'related mantras come after the summary, never before it and again after');
@@ -609,19 +623,19 @@ test("between the server's last stage and the summary stage, the top line never 
   assert.match(whole, /class="related"/);
 });
 
-test('when the planned summary comes, it is the first text typed, and the fold stays closed', () => {
-  const html = card(foldEvents(at(summaryStream(), 'summary')), { reveal: true });
-  assert.doesNotMatch(html, /summary-pending/);
-  assert.match(html, /<p class="summary-text"><span class="caret" aria-hidden="true"><\/span><\/p>/, 'no word yet on the first draw; no language until done');
-  assert.match(html, /class="fold" aria-expanded="false"/);
+test('when the planned summary comes, it takes the place of the wait, under the statements', () => {
+  const html = card(foldEvents(at(summaryStream(), 'summary')));
+  assert.doesNotMatch(html, /summary-pending|class="live"/, 'nothing between the statements and the summary while done is on its way');
+  assert.equal(count(html, 'class="sentence"'), 2);
+  assert.match(html, /<\/div><\/div><\/div><section class="summary"><h2>Summary<\/h2><p class="summary-text"><span>In short/, 'no language until done');
+  assert.ok(html.indexOf('class="summary"') < html.indexOf('class="references"'));
 });
 
-test('when done comes with no summary, the fold goes and the statements are typed as before', () => {
+test('when done comes with no summary, the wait goes and nothing stands in its place', () => {
   const late = summaryStream('answer', { texts: [] });
-  const html = card(foldEvents(late), { reveal: true });
-  assert.doesNotMatch(html, /summary-pending|class="statements"|class="fold"/);
-  assert.doesNotMatch(html, /class="sentence"/, 'typed from the first word');
   const whole = card(foldEvents(late));
+  assert.doesNotMatch(whole, /summary-pending|class="summary|<h2>Summary<\/h2>|class="fold/);
   assert.equal(count(whole, 'class="sentence"'), 2);
   assert.ok(whole.includes(DETAILED), 'and it ends as any answer');
+  assert.doesNotMatch(card(foldEvents(late), { reveal: true }), /class="sentence"/, 'typed from the first word, as before');
 });

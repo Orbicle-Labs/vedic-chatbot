@@ -47,3 +47,20 @@ export function wordsShown(counts: readonly number[], revealed: number): number[
     return shown;
   });
 }
+
+export interface AnswerShown {
+  statements: number[]; // words shown of each statement, in reading order
+  summary: number[] | null; // of each summary sentence; null until the cursor reaches the summary
+}
+
+/** One cursor walks the statements first, then the summary under them (X8.4, D-79). The summary
+ *  shows from the moment every statement is whole, first with no word, so its heading and caret
+ *  stand under the last statement before its first word comes. */
+export function statementsThenSummary(statements: readonly number[], summary: readonly number[], revealed: number): AnswerShown {
+  const shown = wordsShown([...statements, ...summary], revealed);
+  const statementTotal = statements.reduce((sum, n) => sum + n, 0);
+  return {
+    statements: shown.slice(0, statements.length),
+    summary: revealed >= statementTotal ? shown.slice(statements.length) : null,
+  };
+}
