@@ -2842,6 +2842,6 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
       | Time | 4.8 to 7.8 s | 5.1 to 7.9 s |
 
     - Cost: $0.0715 for the 10 v8 answers.
-    - **Wired only on Brain's word.**
+    - **Wired on Brain's word of 7 Dec, after the trial:** 1278e1e (the one line in `summary.py`, in a commit of its own; `poe check` green, 3,176 passed), and RUNBOOK section 12 names v8 (4262e53). The server runs v7 until the landing after 89 is on it.
     - D's point on landing 89 is covered by a new test: a support check that is cut off counts as failed, and its paid call stays in the record.
   - **C4.5 waits for the database.** Its set is invented, outside Git: about 20 bare subjects in English, in Hindi in Devanagari and in Hindi in Roman letters, 3 texts that name nothing, and the lead's two questions. The service's switch to v13 comes only with the numbers.
