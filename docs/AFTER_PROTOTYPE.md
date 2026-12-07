@@ -32,7 +32,7 @@ Known limits, told to the lead:
 
 - A subject named alone often takes the deep path: about 45 to 70 s, and about 17 to 24 cents from the server's keys.
 - A text that the first reading sends out of scope, such as a bare greeting for an occasion, is not read a second time.
-- A visitor whose question is answered only in part is told so by one line under the answer.
+- A visitor whose question is answered only in part is not told so on the page (D-79, point 2). The stream and the audit row keep `partial`, and the review screen's item line says it.
 
 ## 3. The four pieces of work
 
