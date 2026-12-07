@@ -583,6 +583,15 @@ named B.
   - **Cost:** at most $11.00 for one language and $22.00 for both.
   - **Overlap:** compared with the 850 questions of `evals/sets` by shared words, none is close.
   - A3.1 stays PARKED #402 for the lead's choice, languages and word on the money.
+- **C's free reading of the 50 (#402, 7482018802), and A's edit (7482076390).**
+  - **C's point:** only the routes `theme` and `specific` reach the deep path, so the questions must not read as anything else.
+  - **What A changed:**
+    - th40 (pilot) and th25 asked "what is X", which may read as `word_meaning`. They now ask "what do the Vedas teach about X and its …", the shape of v2's theme example.
+    - th47 no longer names "practical sciences", which may read as a modern subject (`out_of_scope`).
+    - A's own check found th08's Hindi asking "what are" (क्या हैं). It now asks what its English asks.
+  - **Where the change is:** the table 7481927002 is edited in place, with a note at its top.
+  - **Kept:** the five health and money questions. They ask what the Vedas say, and C's reading leans toward search.
+  - **Next:** A recommends C's `vedic eval routes` draw of the 100 lines before the pilot (about $0.02, ceiling $0.20), on Brain's or the lead's word.
 
 ### Decided without the lead
 
