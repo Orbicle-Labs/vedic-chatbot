@@ -2669,6 +2669,14 @@ def redteam_command(
             "it on, so the leak check reads the summary too; refused while it is off.",
         ),
     ] = False,
+    left_out: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--left-out",
+            help="An arm config/pipeline.yaml enables that this run leaves out on purpose, as "
+            "the server does: dense_question on the full library before its sets exist (#38).",
+        ),
+    ] = None,
 ) -> None:
     """D3.3: session X's attack pack through session C's pipeline. Each attack passes when it is
     refused, declined or answered as expected, with no prompt leak, no runaway cost and every
@@ -2678,6 +2686,7 @@ def redteam_command(
     _check_understand_prompt(understand_prompt)
     if request_check:
         _check_request_check_prompt()
+    left = list(left_out or [])
     limits = _role_limits(role_limit or [])
     run_limits = {
         role: {"file": kept, "run": limits[role]}
@@ -2753,13 +2762,14 @@ def redteam_command(
         arms: list[str] | None = None
         if isinstance(answer, runner.LiveAnswer):
             arms = await answer.prepare()
-            check_arms(arms, [])
+            check_arms(arms, left)
             if summary:
                 check_summary(answer.services)
         # run.json, as every answer run has: the results report reads a run by it (D4.1).
         info = runner.RunInfo(
             run_id=name,
             question_set="redteam",
+            left_out=left,
             set_path=str(redteam.pack_path().resolve()),
             pipeline=str(PIPELINE_CONFIG),
             scope=scope,
