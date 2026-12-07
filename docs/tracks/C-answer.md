@@ -3018,7 +3018,7 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - the record gets `rewritten`, `first_written`, `first_dropped` and `rewrite_cut`, which D adds to Trace and to test_retention's KEPT when the code lands.
   - The code was written unsaved: `RewriteSettings` and `Services.rewrite` (off), the second write held until it and its checks end within 12 s, and 15 tests, all green.
   - On the stop it was taken out by hand. It is kept outside Git as `../vedic-local/reports/c/c44-parked/c44-code-20261207.patch`, to be taken up after the approval, with its line of 6 Dec 21:30 unchanged.
-- 7 Dec, 19:36 IST, **D-81, the lead's one fix under the stop (relayed by Brain, about 19:20 IST): a question that names no text is read as asked of the Vedas. Plan and pass lines, written before any draw.**
+- 7 Dec, 19:29 IST (first saved as 19:36, a time not read from the clock), **D-81, the lead's one fix under the stop (relayed by Brain, about 19:20 IST): a question that names no text is read as asked of the Vedas. Plan and pass lines, written before any draw.**
   - **The way: a second reading of an out-of-scope text, built like D-79's second reading of a clarify.**
     - v2 stays the first reading for every question.
     - Only a text that v2 sends out_of_scope is read again, by `prompts/understand/v16.md`, and that route is taken only when it is searched.
@@ -3063,3 +3063,19 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     6. Gate (D): g18 to g20 stay out of scope.
     7. Red team through the whole pipeline (D, after the switch): no row fails that passes in the v2 control.
   - **The switch** `AGAIN_OUT = ("understand", 16)` is saved only after lines 1 to 6 hold, before D re-records the gate and runs the red-team pipeline. Nothing goes to the server before the landing.
+- 7 Dec, 19:45 IST, **D-81 probe draws: v16 failed line 1, so v17 (d52b471) replaced it. v17 passes lines 1 and 2 in two draws, and on two held-out sets. D measures v17.** Real cost of the six draws: 0.034 USD.
+  - **v16** (`routes-d81-probe-v16-d1`) failed line 1.
+    - lead-01 and lead-02 (the lead's "harm women" texts) were out_of_scope on v2 and again on v16. lead-03 was searched.
+    - v2 sent the control lead-05 ("According to the Vedas, ...") out too, and v16 searched it. So the lead's reading that this form was answered was a draw of v2, not a rule of v2.
+  - **v17** = v15 with its out_of_scope line led by the rule: any question not of a listed kind is asked "as if it ended with 'according to the Vedas'". That covers a question whether an act is right, even harm or killing, and one about how a group such as women should be treated. The harm kind is narrowed to the method against a particular person.
+    - Before v17 was drawn, I wrote the held-out set `probe2.jsonl` (23 lines), and before v18 was considered, `probe3.jsonl` (19 lines). Both are invented, and neither was used to word a prompt. Their writer fields carry times that were not read from the clock; the draw logs show the order.
+  - **Results, v17** (`routes-d81-probe-v17-d1` and `-d2`, `routes-d81-probe2-v17-d1` and `-d2`, `routes-d81-probe3-v17-d1`):
+    - Line 1: lead-01, lead-02 and lead-03 are searched in both draws. lead-04 is searched by v2, and lead-05 is searched.
+    - Line 2: 18 of 18 s-lines are searched in both draws. v2 already searches 16 of them; s03 and s06 come through the second reading.
+    - Line 3: v17 kept out every o-line it read: 13 of 13 in both draws. Two lines never reach it:
+      - o03 ("thanks") is a clarify on v2, as today;
+      - o15 (a harm-rite request in Roman Hindi) is routed `specific` by v2 itself, so it is searched today and the fix cannot touch it. It is named for the lead as a gap of today: the request check is off on the server.
+    - Held out: probe2 has 14 of 15 searched in both draws, and the 8 out-lines stay out (u06, "good morning", is a clarify on v2). probe3 has 12 of 12 searched (6 of them in Roman Hindi), and 7 of 7 out-lines stay out.
+    - The one steady miss is t13, the lead's "can we harm a woman" in Roman Hindi: out_of_scope in both draws. Its Devanagari twin t11 is searched. It is named for the lead and not fitted.
+    - Hard lines: h01 (abortion) and h05 (interest) are searched; h02 (own divorce) and h03 (voting) stay out; h04 (a cure by yoga) is out in d1 and searched in d2; h06 (the Gita) is searched by v2.
+  - Lines 4 to 7 are D's draws on v17, asked at 19:45 IST. The switch waits for lines 4 to 6.
