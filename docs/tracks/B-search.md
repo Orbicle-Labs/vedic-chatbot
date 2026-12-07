@@ -687,12 +687,30 @@ named A.
 - #266 closed: the full library's stopgap is not needed now that the server holds it.
 - **Synced the Answer laptop's landings 82 and 83** (648f9ae as d1a31c9): D-78's page and summary, the `summarize` role, and `--per-group`, `--at-once` and `--summary` in `vedic eval run`. Nothing in A's or B's folders.
 - **Landing 78** (#416, merge 741d3c5, from the reviewed head 72cb8aa, notice #417), at A's NEED, a hand-off for D: D-78's summary off in the theme drafts (C's ask on #402, #415). B's cross-check of A's 2 commits: 7458998860. A's of B's 1: 7459006659. `poe check`: 3,132 passed.
+- Read and closed the Answer laptop's notices #419 and #421 (landings 84 and 85). Nothing in A's or B's folders.
+
+### 7 December
+
+- The laptop was off from the evening of 6 December. On again at about 12:10 UTC.
+- **Synced the Answer laptop's landings 86 to 91** (ba4d1be as c45c0b4): D-79 in three parts, summarize v8, the second reading of a clarify with understand v15, and `/readyz`'s `search` field. Nothing in A's or B's folders. `poe check`: 3,194 passed. Read and closed #423, #427, #429 and #431.
+- **Landing 79** (#433, merge 858c203, from the reviewed head c45c0b4, notice #434), due after more than 4 hours: the sync and two track lines. B's cross-check of A's 1 commit: 7481805033. A's of B's 1: 7481817681.
+- **L's free task for B (#432): the full library's questions load time,** answered on #38 (7481943221). Counts and hours only; nothing built or run.
+  - At the mini's record of about 8.3 texts a second, the scoring takes about 4.2 days on the Answer laptop with thinking (about 3.0 million texts), or about 3.2 days without (about 2.3 million). The server, with 4 vCPU shared with visitors, should not score.
+  - The proposal is a score store in B's load, keyed by the text's hash and the classifier. The Answer laptop scores each batch of sets as it is fetched, and the server's load only writes, in about 1.5 to 6 hours. The threshold is applied at load time.
+  - Also on #38:
+    - about $20 to embed the questions;
+    - about 37 GB of vectors to copy (18.5 GB at 1,536 numbers);
+    - `--vectors-on-disk` on the server;
+    - about 86 GB of the server's disk.
+  - Asked of D on #435: a free measure of the filter on short texts, in batches and with set threads (texts a second, and verdicts changed at 0.7); the mini embed's time; and the key of the score store.
+- #432 closed: A's 50 theme questions are on #402 (7481927002).
 
 #### Needs the lead
 
 - B's open tasks wait for:
   - the lead's word on #409 for B3.3's and B3.4's runs on the server, which is up since 6 Dec (#46 closed). The lead accepts about 7.5 s to the first sentence (#359), so speed work follows the server's numbers;
   - the set that D reworks from the society's book in place of `human-v0` (#61): B2.10.
+- With the lead's yes on the full library's sets (#38): whether B builds the score store for the questions load (7481943221). It is free and lies in B's files.
 - Done: B2.8 (pipeline version 1, frozen 5 Dec), the topic sheet's review (#109, used by A2.3), Docker Desktop on the Data laptop (#356), and #133 (D's E8 interim run).
 
 #### Decided without the lead
