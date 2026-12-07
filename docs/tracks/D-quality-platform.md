@@ -1433,6 +1433,12 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
     - No paid run of any kind, and nothing to the server.
     - The put-off work goes into Brain's docs/AFTER_PROTOTYPE.md.
     - D's part now: /healthz from outside, faults the reviewer reports, cross-checks and this log.
+- 7 Dec, 18:38 to 19:02 IST, **landings 92 and 93 cross-checked, under the stop**. Nothing was run or spent by D.
+  - **Landing 92** (#437, 7ec84ac): my cross-check 7483202722, OK. C's `utf8_stdout` (fcb2b07) changes only the encoding of `ask`'s and `routes`' output: nothing it asks, pays or records.
+  - **Landing 93** (#438, 8221a13): my cross-checks 7483559931 and 7483582491, OK. I checked docs/AFTER_PROTOTYPE.md's lines on D's parts against the code.
+    - One finding, fixed by Brain in b8209f8: after the themes pilot, a pilot line is skipped only if it became a draft. Any other is asked and paid again, so the rest prints 21.34 to 22.00.
+    - Two points for B's wiring: call `content.check_many`, which falls back to `check`, and store nothing when `fingerprint_of` gives None.
+  - /healthz from outside answered ok at 18:40 and 19:02 IST. The server stays on landing 91.
 - 7 Dec, 14:44 to 17:28 IST, **D-79's point 3: D's side, and readyz's label**. D spent $0.00031: one understand call to record the gate.
   - **Landing 90** (#428, c018fa0): my cross-check 7479291120, OK.
     - summarize v8 is v7 with lines 1 and 8 changed, and the switch 1278e1e is one line. The gate has no summary step.
