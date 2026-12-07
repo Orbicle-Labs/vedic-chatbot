@@ -107,8 +107,9 @@ def output_model(prompt: tuple[str, int]) -> type[UnderstandOut]:
 AGAIN: tuple[str, int] | None = None
 # Versions written only for a second reading. Passed as `prompt`, one of them is read after
 # PROMPT on a clarify, so `vedic eval routes --understand-prompt 14` measures the second
-# reading as the service would run it, before it is wired.
-AGAIN_ONLY = frozenset({14})
+# reading as the service would run it, before it is wired. v14 asked back bare names that v13
+# searched (C4.5, 16:57 IST); v15 is v13 with v14's one clause on an occasion or a blessing.
+AGAIN_ONLY = frozenset({14, 15})
 # A second reading is taken only when it routes the question to a search.
 _NOT_SEARCHED = frozenset({Route.CLARIFY, Route.OUT_OF_SCOPE})
 

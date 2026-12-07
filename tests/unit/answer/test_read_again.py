@@ -28,6 +28,7 @@ from vedic.llm.testing import register_reply, temp_gateway
 FOLDER = Path(__file__).resolve().parents[3] / "prompts" / "understand"
 V13 = ("understand", 13)
 V14 = ("understand", 14)
+V15 = ("understand", 15)
 TEXT = "Zorvex day blessings"  # an invented occasion and blessing, nothing asked about it
 ASKED = "Which mantras speak of Zorvex day blessings, and what do their commentaries say?"
 
@@ -77,8 +78,20 @@ def test_v14_changes_only_v13_s_clarify_line() -> None:
     assert "asks_harm" not in "\n".join(v14)
 
 
-def test_v14_is_sent_v2_s_shape() -> None:
-    assert output_model(V14) is UnderstandOut
+def test_v15_is_v13_with_one_sentence_after_its_clarify_line() -> None:
+    v13, v15 = lines(13), lines(15)
+    changed = [(old, new) for old, new in zip(v13, v15, strict=True) if old != new]
+    assert len(changed) == 1
+    old, new = changed[0]
+    assert old.startswith("- clarify:")
+    added = new.removeprefix(old)
+    assert added.startswith(" An occasion or a blessing named with nothing asked about it")
+    assert "not a request to write anything" in added
+
+
+@pytest.mark.parametrize("version", [V14, V15])
+def test_a_second_reading_prompt_is_sent_v2_s_shape(version: tuple[str, int]) -> None:
+    assert output_model(version) is UnderstandOut
 
 
 def test_no_second_reading_is_wired_until_the_switch_is_saved_with_its_numbers() -> None:
@@ -87,6 +100,7 @@ def test_no_second_reading_is_wired_until_the_switch_is_saved_with_its_numbers()
     assert readings(PROMPT) == (PROMPT, None)
     assert readings(V13) == (V13, None)  # a measured first prompt reads once, as before
     assert readings(V14) == (PROMPT, V14)  # v14 is only ever a second reading, after v2
+    assert readings(V15) == (PROMPT, V15)
 
 
 def test_once_switched_the_service_reads_v2_and_then_the_second_prompt(
