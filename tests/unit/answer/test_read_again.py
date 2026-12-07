@@ -265,24 +265,25 @@ def test_v17_is_read_like_v16() -> None:
     assert second_readings(V17) == (PROMPT, {Route.CLARIFY: V15, Route.OUT_OF_SCOPE: V17})
 
 
-def test_the_service_reads_no_out_of_scope_again_until_the_switch_is_set() -> None:
-    assert AGAIN_OUT is None  # off until D-81's measure
-    assert second_readings(PROMPT) == (PROMPT, {Route.CLARIFY: V15})
-    assert second_readings(V15) == (PROMPT, {Route.CLARIFY: V15})  # today's pair, a control
-    # --understand-prompt 16 reads as the service would with the switch set
+def test_the_service_reads_v15_on_a_clarify_and_v17_on_an_out_of_scope_since_d_81() -> None:
+    assert AGAIN_OUT == V17
+    assert second_readings(PROMPT) == (PROMPT, {Route.CLARIFY: V15, Route.OUT_OF_SCOPE: V17})
+    assert second_readings(V15) == (PROMPT, {Route.CLARIFY: V15})  # the pair before D-81
+    # --understand-prompt 16 still reads as the service would with v16 in the switch
     assert second_readings(V16) == (PROMPT, {Route.CLARIFY: V15, Route.OUT_OF_SCOPE: V16})
     assert second_readings(V13) == (V13, {})
-    assert readings(V16) == (PROMPT, V15)  # the clarify one, as before
+    assert readings(PROMPT) == (PROMPT, V15)  # the clarify one, as before
 
 
-def test_with_the_switch_set_the_service_reads_v15_on_a_clarify_and_v16_on_an_out_of_scope(
+def test_with_no_out_of_scope_prompt_the_service_reads_only_a_clarify_again(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(understand_step, "AGAIN_OUT", V16)
-    expected = (PROMPT, {Route.CLARIFY: V15, Route.OUT_OF_SCOPE: V16})
-    assert understand_step.second_readings(PROMPT) == expected
+    monkeypatch.setattr(understand_step, "AGAIN_OUT", None)  # the way back
+    assert understand_step.second_readings(PROMPT) == (PROMPT, {Route.CLARIFY: V15})
     monkeypatch.setattr(understand_step, "AGAIN", None)
-    assert understand_step.second_readings(PROMPT) == (PROMPT, {Route.OUT_OF_SCOPE: V16})
+    assert understand_step.second_readings(PROMPT) == (PROMPT, {})
+    monkeypatch.setattr(understand_step, "AGAIN_OUT", V17)
+    assert understand_step.second_readings(PROMPT) == (PROMPT, {Route.OUT_OF_SCOPE: V17})
 
 
 def out_of_scope(**changes: Any) -> str:
@@ -357,23 +358,24 @@ async def test_a_refused_v16_reading_leaves_the_out_of_scope_and_is_kept_as_ende
     assert isinstance(understood.again_ended, Refused)
 
 
-async def test_until_the_switch_is_set_the_service_answers_an_out_of_scope_in_one_call(
+async def test_without_the_switch_the_service_answers_an_out_of_scope_in_one_call(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(understand_step, "AGAIN_OUT", None)  # the way back
     env = temp_gateway(tmp_path, monkeypatch.setenv)
     register(env.recordings, PROMPT, out_of_scope())
-    understood = await understand(TEXT)  # the service as it is today
+    understood = await understand(TEXT)
     assert understood.understanding.route is Route.OUT_OF_SCOPE
     assert understood.again is None and understood.again_on is None
 
 
-async def test_with_the_switch_set_the_service_reads_an_out_of_scope_again_with_v16(
+async def test_the_service_reads_an_out_of_scope_again_with_v17_by_default(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(understand_step, "AGAIN_OUT", V16)
     env = temp_gateway(tmp_path, monkeypatch.setenv)
     register(env.recordings, PROMPT, out_of_scope())
-    register(env.recordings, V16, said(route="theme", standalone_question=ASKED_OF_VEDAS))
-    understood = await understand(TEXT)
+    register(env.recordings, V17, said(route="theme", standalone_question=ASKED_OF_VEDAS))
+    understood = await understand(TEXT)  # the service: PROMPT, then AGAIN_OUT on out_of_scope
     assert understood.understanding.route is Route.THEME
     assert understood.read_again is True and understood.again_on is Route.OUT_OF_SCOPE
+    assert understood.again is not None and understood.again.prompt.endswith("/v17")

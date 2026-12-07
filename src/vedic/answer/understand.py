@@ -119,8 +119,10 @@ AGAIN_ONLY = frozenset({14, 15})
 # read as today. v16 is v15 with that out_of_scope line; it kept the lead's own "should we harm
 # women" out (routes-d81-probe-v16-d1), so v17 leads with the rule, "as if it ended with
 # 'according to the Vedas'", and keeps out only the method to harm a particular person.
-# None: off until it is measured.
-AGAIN_OUT: tuple[str, int] | None = None
+# v17 since 7 Dec: D's routes draws held lines 4 to 6 of C's log (no refuse or decline row of
+# the red team searched by it, no searched row of regression360 moved by it, the gate's g20
+# kept out). The way back: AGAIN_OUT = None.
+AGAIN_OUT: tuple[str, int] | None = ("understand", 17)
 # Versions written only for that reading. Passed as `prompt`, one is read after PROMPT on an
 # out_of_scope, and AGAIN on a clarify, as the service would read with AGAIN_OUT set.
 AGAIN_OUT_ONLY = frozenset({16, 17})

@@ -125,6 +125,17 @@ def understood_as(recordings: Path, text: str, earlier: Sequence[Turn] = ()) -> 
         text=text,
         schema=UnderstandOut,
     )
+    out_of_scope = str(UnderstandOut.model_validate_json(text).route) == "out_of_scope"
+    if out_of_scope and understand_step.AGAIN_OUT is not None:
+        # D-81: an out_of_scope is read again; here the second reading keeps it out too.
+        register_reply(
+            recordings,
+            role=understand_step.ROLE,
+            prompt=understand_step.AGAIN_OUT,
+            user=understand_step.user_message(QUESTION, earlier),
+            text=text,
+            schema=UnderstandOut,
+        )
 
 
 async def ask(svc: Services, earlier: Sequence[Turn] = ()) -> list[Event]:

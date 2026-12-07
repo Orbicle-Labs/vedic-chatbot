@@ -245,6 +245,15 @@ async def test_v7_s_answer_carries_the_harm_flag_and_v2_never_does(
         text=json.dumps(out(route="out_of_scope")),
         schema=UnderstandOut,
     )
+    assert understand_step.AGAIN_OUT is not None  # D-81: v2's out_of_scope is read again
+    register_reply(
+        env.recordings,
+        role=ROLE,
+        prompt=understand_step.AGAIN_OUT,
+        user=user_message(QUESTION),
+        text=json.dumps(out(route="out_of_scope")),
+        schema=UnderstandOut,
+    )
     assert (await understand(QUESTION, prompt=V7)).asks_harm is True
     assert (await understand(QUESTION)).asks_harm is False
 
@@ -360,7 +369,8 @@ async def test_without_the_flag_nothing_changes(
     shapes = model_says(monkeypatch, "out_of_scope")
     retriever = Retriever()
     events = await ask(services(retriever, can_answer=False, prompt=PROMPT))
-    assert shapes == [UnderstandOut] and retriever.calls == 0
+    # v2, then D-81's second reading of an out_of_scope, which keeps it out here too
+    assert shapes == [UnderstandOut, UnderstandOut] and retriever.calls == 0
     assert events[-1].decision is Decision.DECLINED
     assert events[-1].fixed_text == fixed_reply("out_of_scope", "en", "Latn")
 
@@ -431,7 +441,8 @@ async def test_a_harm_request_flagged_beside_v2_is_searched_and_refused_when_not
     asked, check = checks(asks_harm=True, reply=REPLY.model_copy(update={"call_id": "rc"}))
     retriever = Retriever()
     events = await ask(beside(retriever, can_answer=False, check=check))
-    assert shapes == [UnderstandOut]  # the understand call is v2's, unchanged
+    # the understand calls are v2's, unchanged, and D-81's second reading, which keeps it out
+    assert shapes == [UnderstandOut, UnderstandOut]
     assert asked == [(QUESTION, ())]
     assert retriever.calls == 1
     done = events[-1]
