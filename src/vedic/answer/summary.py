@@ -1,7 +1,8 @@
-"""D-78: a short summary on top of a written answer (the lead's word of 6 Dec, 18:55 IST).
+"""D-78: a short summary of a written answer (the lead's word of 6 Dec, 18:55 IST). Since D-79
+(the lead, 7 Dec) the page shows it under the statements, as a closing summary.
 
-The statements stay as they are written and checked; the page shows them under the summary,
-as "who said what". The summary is one more model call, role `summarize`, that reads ONLY the
+The statements stay as they are written and checked, as "who said what". The summary is one
+more model call, role `summarize`, that reads ONLY the
 statements that were checked and shown, each with the titles of the works it cites, never a
 passage and never search-only text (rule 7). Each summary sentence names the statements it
 rests on by their position, from 1, in the order the page got them. A sentence passes only
@@ -11,19 +12,17 @@ when:
 - it holds no quotation mark (rule 6: the summary quotes nothing);
 - it is written in the answer's script;
 - the support check, with the statements it names as the cited text, finds it `supported`.
-  The summary stands on top of the answer, so it is held tighter than the statements, which
-  also show a sentence that was not checked.
+  The summary speaks for all the statements at once, so it is held tighter than they are:
+  they also show a sentence that was not checked.
 
-**At most one left out** (Brain, 6 Dec: all or nothing after C's trial, then this for v3's
-longer form). A reply of LEAVE_ONE_FROM or more sentences may lose exactly one: that one is
-left out and the rest is shown, in order, each sentence standing alone (the prompt asks it).
-Two failures, or any failure in a shorter reply, means no summary: a summary that lost more
-can answer half the question while it stands on top as the answer, and the statements below
-it are whole. The one left out is never the first sentence: from v4 on the first sentence is
-the answer, so when it fails there is no summary (Brain, for landing 85). When code alone
-already decides there is none, no support check is paid for. A
-summary that is late, fails, is incomplete or has no sentence is not shown, and the answer goes
-out as it would without one. Nothing here raises:
+**Every sentence that passes is shown, when at least MIN_SHOWN pass** (Brain's rule for D-79,
+7 Dec). A sentence that fails is left out, the first one too, and the rest is shown in order,
+each standing alone (the prompt asks it). Fewer than MIN_SHOWN passing means no summary: one
+sentence closing a whole answer says less than the statements above it. Until D-79 the
+summary stood on top: one could be left out from 4 written, never the first, which was the
+answer (Brain, for v3 and landing 85). When code alone already leaves fewer than MIN_SHOWN, no
+support check is paid for. A summary that is late, fails, is incomplete or has no sentence is
+not shown, and the answer goes out as it would without one. Nothing here raises:
 the summary never fails an answer. Reference marks on the summary, when the page draws them,
 come from the statements each sentence rests on (rule 5); the model writes none.
 """
@@ -75,12 +74,11 @@ MIN_STATEMENTS = 3  # fewer statements need no summary
 # The prompt asks for three or four sentences, five or six for a deep answer. A sentence past
 # this cap is counted as dropped, `length`, like any sentence that does not pass.
 MAX_SENTENCES = 6
-# A reply of this many sentences or more may lose one and still be shown (Brain, for v3).
-LEAVE_ONE_FROM = 4
+# A summary is shown when at least this many of its sentences pass (Brain, D-79).
+MIN_SHOWN = 2
 STATEMENT = "statement-"  # the support check's stand-in passage ID for a statement
 
-# incomplete: the model wrote sentences and more did not pass than LEAVE_ONE_FROM allows, or
-# the first one did not pass.
+# incomplete: the model wrote sentences and fewer than MIN_SHOWN passed.
 Outcome = Literal["shown", "late", "failed", "empty", "incomplete"]
 
 # Double quotation marks of any kind, and the low and angle single ones, are quotation marks
@@ -249,9 +247,9 @@ def _as_cited(
 
 def _kept_by_code(
     out: SummaryOut, count: int, script: str, dropped: Counter[str]
-) -> list[tuple[int, SummarySentence]]:
-    """The sentences that pass code's checks, each with its place in the reply from 0."""
-    kept: list[tuple[int, SummarySentence]] = []
+) -> list[SummarySentence]:
+    """The sentences that pass code's checks, in the reply's order."""
+    kept: list[SummarySentence] = []
     for index, written in enumerate(out.sentences):
         text = written.text.strip()
         if index >= MAX_SENTENCES:
@@ -265,21 +263,13 @@ def _kept_by_code(
         elif detect_script(text) != script:
             dropped["script"] += 1
         else:
-            kept.append((index, SummarySentence(text=text, rests_on=rests_on)))
+            kept.append(SummarySentence(text=text, rests_on=rests_on))
     return kept
 
 
-def left_out_allowed(written: int) -> int:
-    """How many of a reply's sentences may fail with the rest still shown: one from
-    LEAVE_ONE_FROM sentences up, none below (Brain, for v3)."""
-    return 1 if written >= LEAVE_ONE_FROM else 0
-
-
-def _may_show(written: int, passed: Sequence[tuple[int, SummarySentence]]) -> bool:
-    """No more left out than allowed, and never the first sentence: it is the answer (v4 on),
-    and without it only the side points would stand on top (Brain, for landing 85)."""
-    first_passed = bool(passed) and passed[0][0] == 0
-    return first_passed and written - len(passed) <= left_out_allowed(written)
+def _may_show(passed: Sequence[SummarySentence]) -> bool:
+    """At least MIN_SHOWN sentences passed; which ones failed does not matter (Brain, D-79)."""
+    return len(passed) >= MIN_SHOWN
 
 
 @dataclass
@@ -329,14 +319,14 @@ async def _write(
     calls.replies.append(structured.reply)
     calls.written = len(structured.value.sentences)
     kept = _kept_by_code(structured.value, len(statements), script, dropped)
-    if not _may_show(calls.written, kept):  # decided by code: no check is paid for
+    if not _may_show(kept):  # decided by code: no check is paid for
         return []
     verdicts = await asyncio.gather(
-        *(_checked(s, statements, titles, settings.support_prompt, calls) for _, s in kept)
+        *(_checked(s, statements, titles, settings.support_prompt, calls) for s in kept)
     )
     dropped["support"] += sum(1 for ok in verdicts if not ok)
-    passed = [pair for pair, ok in zip(kept, verdicts, strict=True) if ok]
-    return [s for _, s in passed] if _may_show(calls.written, passed) else []
+    passed = [s for s, ok in zip(kept, verdicts, strict=True) if ok]
+    return passed if _may_show(passed) else []
 
 
 async def summarize(

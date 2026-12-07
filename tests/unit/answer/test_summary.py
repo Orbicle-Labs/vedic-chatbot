@@ -1,5 +1,5 @@
-"""D-78, the summary on top of a written answer: what code keeps, the time limit, and the
-pipeline's events and record. Invented text only. No model is paid."""
+"""D-78, the summary of a written answer (under its statements since D-79): what code keeps,
+the time limit, and the pipeline's events and record. Invented text only. No model is paid."""
 
 from __future__ import annotations
 
@@ -210,30 +210,30 @@ async def test_a_summary_whose_sentences_all_pass_is_shown_whole(
     assert result.ended == ()
 
 
-async def test_when_code_alone_rules_the_summary_out_no_check_is_paid_for(
+async def test_when_code_alone_leaves_fewer_than_two_no_check_is_paid_for(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     fake_model(
         monkeypatch,
         [
             ("Two invented works speak of the lamp.", [1, 1, 2]),
-            ("The Zorvexian Gloss says the lamp shows the way.", [3]),
             ("A fourth statement is named.", [4]),
             ('One calls it "care".', [2]),
             ("दीपक की बात दो ग्रंथ करते हैं।", [1]),
-            ("This one is said.", [3]),
-            ("It names no statement.", []),  # the seventh: past MAX_SENTENCES, never read
+            ("It names no statement.", []),
+            ("It names a statement before the first.", [0]),
+            ("This one is said.", [3]),  # the seventh: past MAX_SENTENCES, never read
         ],
     )
     asked = fake_support(monkeypatch)
     result = await made()
     assert (result.outcome, result.sentences, result.written) == ("incomplete", (), 7)
-    assert result.dropped == {"positions": 1, "quote": 1, "script": 1, "length": 1}
-    assert asked == []  # all or nothing: a lost summary pays for no check
+    assert result.dropped == {"positions": 3, "quote": 1, "script": 1, "length": 1}
+    assert asked == []  # one sentence left cannot make a summary: no check is paid for
     assert len(result.replies) == 1
 
 
-async def test_one_support_failure_in_a_reply_of_three_or_fewer_shows_no_summary(
+async def test_with_only_one_sentence_passing_no_summary_is_shown(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     fake_model(
@@ -253,15 +253,21 @@ async def test_one_support_failure_in_a_reply_of_three_or_fewer_shows_no_summary
 async def test_the_support_check_reads_the_statements_a_sentence_rests_on_under_their_works(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    fake_model(monkeypatch, [("Two invented works speak of the lamp.", [2, 1])])
+    fake_model(
+        monkeypatch,
+        [
+            ("Two invented works speak of the lamp.", [2, 1]),
+            ("The Zorvexian Gloss says the lamp shows the way.", [3]),
+        ],
+    )
     asked = fake_support(monkeypatch)
     await made()
-    ((sentence, titles),) = asked
+    (sentence, titles), _ = asked
     assert [c.cited_text for c in sentence.citations] == [STATEMENTS[1].text, STATEMENTS[0].text]
     assert titles == {"statement-2": "Another Invented Work", "statement-1": "The Zorvexian Gloss"}
 
 
-async def test_one_code_failure_in_a_reply_of_three_shows_no_summary_and_pays_no_check(
+async def test_a_reply_of_three_with_one_code_failure_shows_the_other_two(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     fake_model(
@@ -274,9 +280,10 @@ async def test_one_code_failure_in_a_reply_of_three_shows_no_summary_and_pays_no
     )
     asked = fake_support(monkeypatch)
     result = await made()
-    assert (result.outcome, result.sentences, result.written) == ("incomplete", (), 3)
-    assert result.dropped == {"quote": 1}
-    assert asked == []
+    assert result.outcome == "shown"
+    assert [s.rests_on for s in result.sentences] == [(1,), (3,)]
+    assert (result.written, result.dropped) == (3, {"quote": 1})
+    assert len(asked) == 2  # the one code left out is not checked
 
 
 FOUR_GOOD = [
@@ -314,7 +321,7 @@ async def test_a_reply_of_four_with_one_code_failure_checks_the_rest_and_shows_t
     assert len(asked) == 3  # the left-out sentence is not checked; the others are
 
 
-async def test_two_failures_in_a_reply_of_four_show_no_summary(
+async def test_two_failures_in_a_reply_of_four_leave_two_and_they_are_shown(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     written = [
@@ -326,8 +333,26 @@ async def test_two_failures_in_a_reply_of_four_show_no_summary(
     fake_model(monkeypatch, written)
     asked = fake_support(monkeypatch)
     result = await made()
+    assert result.outcome == "shown"
+    assert [s.text for s in result.sentences] == [FOUR_GOOD[0][0], FOUR_GOOD[3][0]]
+    assert (result.written, result.dropped) == (4, {"quote": 1, "support": 1})
+    assert len(asked) == 3
+
+
+async def test_three_failures_in_a_reply_of_four_leave_one_and_no_summary_is_shown(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    written = [
+        FOUR_GOOD[0],
+        ('Another Invented Work calls it "care".', [2]),
+        ("The Zorvexian Gloss is partly said.", [3]),
+        ("Both invented works are partly said.", [1, 2]),
+    ]
+    fake_model(monkeypatch, written)
+    asked = fake_support(monkeypatch)
+    result = await made()
     assert (result.outcome, result.sentences, result.written) == ("incomplete", (), 4)
-    assert result.dropped == {"quote": 1, "support": 1}
+    assert result.dropped == {"quote": 1, "support": 2}
     assert len(asked) == 3
 
 
@@ -335,10 +360,10 @@ async def test_two_failures_in_a_reply_of_four_show_no_summary(
     ("first", "dropped", "checks"),
     [
         (("The Zorvexian Gloss is partly said.", [1]), {"support": 1}, 4),
-        (('The Zorvexian Gloss calls it "the lamp".', [1]), {"quote": 1}, 0),
+        (('The Zorvexian Gloss calls it "the lamp".', [1]), {"quote": 1}, 3),
     ],
 )
-async def test_when_the_first_sentence_of_four_fails_no_summary_is_shown(
+async def test_a_first_sentence_that_fails_is_left_out_like_any_other(
     monkeypatch: pytest.MonkeyPatch,
     first: tuple[str, list[int]],
     dropped: dict[str, int],
@@ -347,16 +372,17 @@ async def test_when_the_first_sentence_of_four_fails_no_summary_is_shown(
     fake_model(monkeypatch, [first, *FOUR_GOOD[1:]])
     asked = fake_support(monkeypatch)
     result = await made()
-    assert (result.outcome, result.sentences, result.written) == ("incomplete", (), 4)
-    assert result.dropped == dropped
-    assert len(asked) == checks  # a first sentence that code rules out pays for no check
+    assert result.outcome == "shown"  # D-79: the summary closes the answer, no lead sentence
+    assert [s.text for s in result.sentences] == [text for text, _ in FOUR_GOOD[1:]]
+    assert (result.written, result.dropped) == (4, dropped)
+    assert len(asked) == checks  # a sentence code rules out pays for no check
 
 
 @pytest.mark.parametrize(("deep", "outcome"), [(True, "shown"), (False, "late")])
 async def test_a_deep_answer_has_its_own_longer_time_limit(
     monkeypatch: pytest.MonkeyPatch, deep: bool, outcome: str
 ) -> None:
-    written = [("The Zorvexian Gloss says the lamp burns all night.", [1])]
+    written = FOUR_GOOD[:2]
     value = SummaryOut.model_validate(
         {"sentences": [{"text": t, "rests_on": r} for t, r in written]}
     )
@@ -522,16 +548,25 @@ async def test_with_the_switch_on_a_written_answer_gets_its_summary_just_before_
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     replay(tmp_path, monkeypatch, THREE)
-    sent = fake_model(monkeypatch, [("Two invented works speak of the lamp.", [1, 2])])
+    sent = fake_model(
+        monkeypatch,
+        [
+            ("Two invented works speak of the lamp.", [1, 2]),
+            ("Another Invented Work says the care is never left out.", [3]),
+        ],
+    )
     fake_support(monkeypatch)
     events = await run(services(SummarySettings()))
     kinds = [e.kind for e in events]
     assert kinds.count("sentence") == 3
     assert kinds[-5:] == ["references", "stage", "stage", "summary", "done"]
     stages = [(e.stage.stage, e.stage.status, e.stage.count) for e in events[-4:-2] if e.stage]
-    assert stages == [("summary", "start", None), ("summary", "done", 1)]
+    assert stages == [("summary", "start", None), ("summary", "done", 2)]
     assert events[-2].summary == (
         SummarySentence(text="Two invented works speak of the lamp.", rests_on=(1, 2)),
+        SummarySentence(
+            text="Another Invented Work says the care is never left out.", rests_on=(3,)
+        ),
     )
     assert "The Zorvexian Gloss" in sent[0] and "Another Invented Work" in sent[0]
     done = events[-1]
@@ -542,7 +577,7 @@ async def test_with_the_switch_on_a_written_answer_gets_its_summary_just_before_
     assert record.summary == events[-2].summary
     assert (record.summary_outcome, record.summary_written, record.summary_dropped) == (
         "shown",
-        1,
+        2,
         {},
     )
     assert record.summary_ms is not None and "summary" in record.stage_ms
