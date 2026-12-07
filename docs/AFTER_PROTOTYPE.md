@@ -224,6 +224,8 @@ Brain started the free building at 18:28 IST on 7 December and stopped it a few 
 4. The free building of section 3.1 comes first, because the sets wait for nothing else.
 5. The lead gives each yes on money where section 3 says, in session D's tab.
 
+**The Answer laptop's local services are off since 7 December, 22:00 IST.** The lead asked for it, to free space while the project waits for the society's word. Postgres and Qdrant were stopped with `uv run poe down`, and their images were removed (`postgres:17.12`, `postgres:17`, `qdrant/qdrant:v1.20.2`). The data is kept in the two named volumes, `vedic_vedic_pgdata` (2.7 GB) and `vedic_vedic_qdrant` (6.6 GB): the library's tables, the embeddings, the stores and the audit rows. Never remove these two volumes, and never run a Docker prune with volumes: the embeddings were paid for. To start again: start Docker Desktop, then `uv run poe up`, which pulls the two images again, then `uv run poe doctor`. Until then `vedic answer ask`, the local API and every test marked `data` fail on this laptop. The server is a separate machine and was not touched.
+
 ## 8. Where the details are
 
 | Issue | Holds |
