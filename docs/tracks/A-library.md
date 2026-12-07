@@ -617,6 +617,12 @@ named B.
     - A3.1's free parts are done: the command, the 50 questions and C's routes draw.
     - #139's cards follow the full library's sets, since on the mini they do not earn their place once the sets are on (B's E3).
     - A1.7, A2.4, A2.5 and A3.1 stay PARKED for the lead's words on #38, #139 and #402.
+- **STOP (#436 from L, the lead's word a few minutes after 18:30 IST).** The four decisions are put off until the prototype is approved: no full sets, no theme pilot or drafts, no cards, no server runs. The comment of 18:30 is taken back.
+  - A's read is on #436 (7483007141).
+  - **Unsaved:** nothing.
+  - **Kept:** `vedic gen themes` is finished, green, on `main`, and called by nothing but its own command line.
+  - **L's plan file:** L writes the plan into one file in `docs`, with A's 50 by comment ID and the lead's later wishes: themes in English and Hindi after a pilot, and cards after an exact estimate.
+  - A1.7, A2.4, A2.5 and A3.1 stay PARKED until the lead's word after the approval.
 
 ### Decided without the lead
 
