@@ -592,6 +592,12 @@ named B.
   - **Where the change is:** the table 7481927002 is edited in place, with a note at its top.
   - **Kept:** the five health and money questions. They ask what the Vedas say, and C's reading leans toward search.
   - **Next:** A recommends C's `vedic eval routes` draw of the 100 lines before the pilot (about $0.02, ceiling $0.20), on Brain's or the lead's word.
+- **C's routes draw of the 50 (#402, 7482204673), on Brain's word: every line reaches the deep path.**
+  - **Draw 1** read all 100 lines, from the table before A's edit: 93 went to theme and 7 to specific (a deity or a rite). Specific also takes the deep path with `detailed`.
+  - **Draws 2 and 3** read the 7 changed lines and the 10 edge lines as the table reads now: 17 of 17 went to theme both times.
+  - None went out of scope, to word meaning or to clarify.
+  - It cost $0.0145, understand calls only, on mini. C expects the same routes on full.
+  - A3.1 stays PARKED #402. It now waits only for the lead's choice and languages, and the word on the money.
 
 ### Decided without the lead
 
