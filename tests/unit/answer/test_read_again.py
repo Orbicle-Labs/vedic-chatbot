@@ -1,6 +1,6 @@
-"""C4.5 (D-79, Brain's shape of 7 Dec): only a text the first reading asks back is read again,
-by understand v14, and the second route is taken only when it is searched. Invented text only.
-No model is paid."""
+"""C4.5 (D-79, Brain's shape of 7 Dec): only a text the first reading (v2) asks back is read
+again, by understand v15 since the switch 3bf10c5 (v14 was the second try, measured, not wired),
+and the second route is taken only when it is searched. Invented text only. No model is paid."""
 
 from __future__ import annotations
 

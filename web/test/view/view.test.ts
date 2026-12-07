@@ -80,6 +80,28 @@ test('while it works, the page shows the progress lines and nothing else', () =>
   assert.doesNotMatch(html, /class="sentence"/);
 });
 
+test('a second write (C4.4) draws no second line: "Writing" stands once, running again, in its first place', () => {
+  const stage = (name: string, status: 'start' | 'done', count: number | null = null): StreamEvent => ({
+    event: 'stage',
+    data: { request_id: 'req-made-1', stage: name, status, message_key: `stage.${name}`, elapsed_ms: null, count },
+  });
+  const html = card(
+    foldEvents([
+      stage('search', 'start'),
+      stage('search', 'done', 12),
+      stage('write', 'start'),
+      stage('write', 'done'),
+      stage('check', 'start'),
+      stage('check', 'done', 4),
+      stage('write', 'start'),
+    ]),
+  );
+  assert.equal(count(html, 'Writing'), 1);
+  assert.equal(count(html, 'class="current"'), 1);
+  assert.ok(html.indexOf('Writing') < html.indexOf('Checked 4 points'), 'the line keeps the place of its first start');
+  assert.equal(count(html, 'class="progress"'), 1);
+});
+
 test('the answer: each sentence with its marker, then the numbered references and related mantras', () => {
   const html = shown('answer');
   assert.equal(count(html, 'class="sentence"'), 2);

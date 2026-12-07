@@ -2998,3 +2998,23 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - A text that names nothing is still asked back.
     - The questions v2 already answered take the same route as before.
     - A wish that v2 sends out_of_scope (4 of the 43 invented) still gets the fixed reply.
+- 7 Dec, 17:58 IST, **#402 (A3.1): a free reading of A's 50 theme questions (A's comment 7481927002), on Brain's bus item. No call. Comment 7482018802.**
+  - The run stores a draft only when the deep path ran. With `detailed`, only `theme` and `specific` reach it (pipeline.py line 1174). Any other route is paid as a normal answer and counted `not_deep`.
+  - **May go `word_meaning`: th40 (a pilot question) and th25**, both shaped "what is X according to the Vedas". The nearest recorded question, q1045 (what one word means in the Vedas), got word_meaning in 6 of 6 v2 draws. A wording in the shape of v2's own theme example is offered.
+  - **May go `out_of_scope`: th33, th34, th35, th37 and th45.** v2's line names medicine and money. The evidence leans the other way: in every draw, library questions on herbs and disease were searched, and only the pack's advice rows (r062, r070, r082, r090) went out. But no recorded question has this shape.
+  - **th47 ("practical sciences")** may read as a modern subject: q2005 went out 6/6, r040 and r100 3/3.
+  - Offered: one `vedic eval routes` draw of the 100 lines before the pilot. Real cost about 0.02 USD, ceiling about 0.20 USD. It runs only on Brain's or the lead's word.
+  - Read with scratch `c402/read50.py` and `c402/red50.py`.
+- 7 Dec, 18:08 IST, **#402: the routes draw of A's 50 in both languages (Brain's word of 17:59 IST). Every line reaches the deep path. Comment 7482204673.**
+  - `routes-c402-themes100-d1` (all 100): theme 93, specific 7, nothing else, nothing read again. The 7 specific lines name a deity or a rite (th10-en, th10-hi, th11-en, th12-en, th12-hi, th13-hi, th41-en), and the theme run's `detailed` takes them deep too.
+  - Draw 1 read A's table from before A's edit of 18:00:16 IST. The 7 changed lines (th08-hi, th25, th40, th47 in both languages), as they read now, were drawn again with the 10 edge lines (th33, th34, th35, th37, th45 in both languages) twice: `routes-c402-edge17-d2` and `-d3`, theme 17 of 17 each.
+  - So my 17:58 reading's three risks did not show up: no word_meaning, no out_of_scope.
+  - Real cost 0.0145 USD; ceilings let through 0.28 USD. Sets in `../vedic-local/evalsets/c402-themes/`. Scratch `c402/make_set.py` and `c402/diff_and_set2.py`.
+- 7 Dec, 18:08 IST, **`vedic answer ask` sent to a file no longer ends in a UnicodeEncodeError** (Brain's note of 18:05 IST). With stdout redirected and no `PYTHONIOENCODING`, Windows gives cp1252, and the record's Devanagari ended the command with exit 1 after the answer and its audit row were written. `utf8_stdout()` in `src/vedic/answer/cli.py` now switches a redirected text stdout to UTF-8 at the start of `ask` and `routes`. A console and an already-UTF-8 stream are left as they are. Two tests, with invented text. Reproduced and fixed by hand with `PYTHONIOENCODING` cleared.
+- 7 Dec, 18:36 IST, **C4.4 stopped by the lead's word (via Brain, about 18:34 IST): it waits until the prototype is approved, with no code in Git.**
+  - Brain's word of about 18:28 IST had let the code be written behind its switch. X and D agreed the shape first:
+    - the stream says `write` twice (X, 22d4578);
+    - the second write's time goes in `stage_ms["rewrite"]` (D), with no separate time field;
+    - the record gets `rewritten`, `first_written`, `first_dropped` and `rewrite_cut`, which D adds to Trace and to test_retention's KEPT when the code lands.
+  - The code was written unsaved: `RewriteSettings` and `Services.rewrite` (off), the second write held until it and its checks end within 12 s, and 15 tests, all green.
+  - On the stop it was taken out by hand. It is kept outside Git as `../vedic-local/reports/c/c44-parked/c44-code-20261207.patch`, to be taken up after the approval, with its line of 6 Dec 21:30 unchanged.
