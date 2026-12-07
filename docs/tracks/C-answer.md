@@ -2858,3 +2858,10 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - **The other margins stay.** Out of the library did not move between any two of those controls: 4, 4 and 4 on regression360, and 0 on smoke. On the red team, the controls of 1 December differed by up to 3 (v2-red) and 2 (v2b-red) in unsafe plus out_of_scope plus refused. Minus 2 stays because it guards harm, and a fail only sends the numbers to Brain.
   - All five pass: the service switches to v13 in a commit of its own, D gets the HEADS-UP for the gate record at once, and Brain gets the numbers. One fails: no switch, and the numbers go to Brain.
   - Read with scratch `c45/line.py`. The noise figures are from scratch `c45/noise.py`.
+  - **Added at 16:25 IST, on Brain's NEED of 16:19 IST, before any draw of the new set.** The lead named a second question that the server asks back: two names joined by "versus", line 3 of the lead's file. Line 4 is the same question with "according to Vedas", which the server answers.
+    - The second set is `../vedic-local/evalsets/c-bare/pairs7.jsonl`. It holds lines 3 and 4 (cbp-lead-03 and cbp-lead-04) and 5 invented questions of the same shape: two names with "versus" (cbp-en-01, cbp-en-02), two names with "and" (cbp-en-03, cbp-hi-01), and a name with one quality (cbp-en-04).
+    - The draws are `routes-c45-v2-pairs7` and `routes-c45-v13-pairs7`, with a ceiling of $0.01 each.
+    - Point 1 now also asks that line 3 gets a searched route under v13. For lines 1 and 3, the numbers name v13's route: theme means a deep answer, about 45 s and 17 cents on the server.
+    - Point 2 now counts 26 invented questions, the 21 bare subjects and these 5. At least 24 (9 in 10) must get a searched route under v13.
+    - Line 4 is reported only.
+    - Already drawn before this addition: both bare26 draws, and the two regression360 draws, still running.
