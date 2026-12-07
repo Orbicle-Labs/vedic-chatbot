@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import io
+import sys
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
@@ -135,6 +137,36 @@ def test_an_unknown_setting_is_refused_before_anything_runs(
     result = runner.invoke(vedic_app, ["answer", "ask", "Namaste", *args])
     assert result.exit_code != 0
     assert fake_services == []  # refused before the database or Qdrant is touched
+
+
+def test_a_stdout_sent_to_a_file_takes_devanagari_after_utf8_stdout(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Brain, 7 Dec: `ask ... --record` sent to a file ended in a UnicodeEncodeError, because a
+    # redirected stdout on Windows is cp1252. Invented text: नोरवा ज़ेलिक.
+    raw = io.BytesIO()
+    redirected = io.TextIOWrapper(raw, encoding="cp1252")
+    monkeypatch.setattr(sys, "stdout", redirected)
+    with pytest.raises(UnicodeEncodeError):
+        redirected.write("नोरवा ज़ेलिक")
+    cli.utf8_stdout()
+    redirected.write("नोरवा ज़ेलिक\n")
+    redirected.flush()
+    assert raw.getvalue().decode("utf-8").splitlines() == ["नोरवा ज़ेलिक"]
+
+
+def test_utf8_stdout_leaves_a_utf8_stream_and_a_plain_string_buffer_alone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    already = io.TextIOWrapper(io.BytesIO(), encoding="UTF-8")
+    monkeypatch.setattr(sys, "stdout", already)
+    cli.utf8_stdout()
+    assert already.encoding == "UTF-8"  # not reconfigured: the name is read loosely
+    plain = io.StringIO()
+    monkeypatch.setattr(sys, "stdout", plain)
+    cli.utf8_stdout()  # not a text wrapper over bytes: nothing to change, and no error
+    plain.write("नोरवा")
+    assert plain.getvalue() == "नोरवा"
 
 
 def test_the_settings_change_only_what_is_named() -> None:

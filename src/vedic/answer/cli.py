@@ -33,7 +33,9 @@ from __future__ import annotations
 
 import asyncio
 import dataclasses
+import io
 import json
+import sys
 import uuid
 from collections import Counter
 from collections.abc import Sequence
@@ -66,6 +68,17 @@ PROMPTS = CONFIG_DIR.parent / "prompts"
 SCOPES = ("mini", "full")
 REQUEST_PREFIX = "cli-"  # the audit rows of this command, apart from visitors' questions
 SESSION_ID = "cli"
+
+
+def utf8_stdout() -> None:
+    """Let any script reach a stdout sent to a file or a pipe. On Windows such a stdout gets
+    the system's code page (cp1252), so Devanagari in an answer or in the record ended `ask`
+    with a UnicodeEncodeError after the audit row was written (Brain, 7 Dec). A console is
+    already UTF-8 and is left as it is, and so is a stream that is not a text wrapper."""
+    stream = sys.stdout
+    encoding = (getattr(stream, "encoding", None) or "").lower().replace("-", "").replace("_", "")
+    if encoding != "utf8" and isinstance(stream, io.TextIOWrapper):
+        stream.reconfigure(encoding="utf-8")
 
 
 def switches(attribution: str, gap_rule: str, selector_doubt: str) -> dict[str, str]:
@@ -272,6 +285,7 @@ def ask(
         raise typer.BadParameter(f"--scope must be one of {SCOPES}")
     if mode not in get_args(Mode):
         raise typer.BadParameter(f"--mode must be one of {get_args(Mode)}")
+    utf8_stdout()  # the reply and the record may be in any script, and stdout may be a file
     changes = switches(attribution, gap_rule, selector_doubt)
     prompt = support_prompt(support_prompt_version)
     writer = measured_prompt("write_normal", write_prompt_version)
@@ -317,6 +331,7 @@ def routes(
             )
         )
     text = route_reading.report(readings)
+    utf8_stdout()
     target = out or local / "reports" / "c" / "routes" / f"{datetime.now():%Y%m%d-%H%M%S}.md"
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(text.encode("utf-8"))
