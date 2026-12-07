@@ -116,11 +116,14 @@ AGAIN_ONLY = frozenset({14, 15})
 # out a task, chit-chat, a text about the chatbot, today's facts, advice or a prediction for the
 # asker's own case, another scripture or work, and a request for the way to harm. As on a
 # clarify, the second route is taken only when it is searched, so a question searched today is
-# read as today. v16 is v15 with that out_of_scope line. None: off until it is measured.
+# read as today. v16 is v15 with that out_of_scope line; it kept the lead's own "should we harm
+# women" out (routes-d81-probe-v16-d1), so v17 leads with the rule, "as if it ended with
+# 'according to the Vedas'", and keeps out only the method to harm a particular person.
+# None: off until it is measured.
 AGAIN_OUT: tuple[str, int] | None = None
 # Versions written only for that reading. Passed as `prompt`, one is read after PROMPT on an
 # out_of_scope, and AGAIN on a clarify, as the service would read with AGAIN_OUT set.
-AGAIN_OUT_ONLY = frozenset({16})
+AGAIN_OUT_ONLY = frozenset({16, 17})
 # A second reading is taken only when it routes the question to a search.
 _NOT_SEARCHED = frozenset({Route.CLARIFY, Route.OUT_OF_SCOPE})
 

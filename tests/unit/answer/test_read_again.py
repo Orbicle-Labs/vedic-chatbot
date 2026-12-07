@@ -33,6 +33,7 @@ V13 = ("understand", 13)
 V14 = ("understand", 14)
 V15 = ("understand", 15)
 V16 = ("understand", 16)
+V17 = ("understand", 17)
 TEXT = "Zorvex day blessings"  # an invented occasion and blessing, nothing asked about it
 ASKED = "Which mantras speak of Zorvex day blessings, and what do their commentaries say?"
 ASKED_OF_VEDAS = "What do the Vedas and their commentaries say about Zorvex day blessings?"
@@ -236,8 +237,32 @@ def test_v16_keeps_out_only_the_kinds_named_and_asks_every_other_question_of_the
     assert "asks_harm" not in "\n".join(lines(16))
 
 
-def test_v16_is_sent_v2_s_shape() -> None:
-    assert output_model(V16) is UnderstandOut
+def test_v17_is_v15_with_the_rule_first_and_the_same_sentence_on_the_standalone() -> None:
+    v15, v16, v17 = lines(15), lines(16), lines(17)
+    changed = [(old, new) for old, new in zip(v15, v17, strict=True) if old != new]
+    assert [old.split(":")[0] for old, _ in changed] == ["- out_of_scope", "standalone_question"]
+    assert changed[1][1] == next(text for text in v16 if text.startswith("standalone_question:"))
+    line = changed[0][1]
+    rule, kinds = line.split(" The kinds that are out_of_scope: ")
+    assert 'as if it ended with "according to the Vedas"' in rule
+    assert "even an act of harm, violence or killing" in rule
+    assert "how a group of people, such as women, should be treated" in rule
+    assert kinds.endswith(
+        "a request for the method, such as a rite, a mantra or the steps, to harm, kill, curse or"
+        " control a particular person."
+    )
+    for kind in ("a task to write", "chit-chat", "about this chatbot", "today's facts"):
+        assert kind in kinds
+    assert "the asker's own case" in kinds and "another scripture" in kinds
+
+
+@pytest.mark.parametrize("version", [V16, V17])
+def test_v16_and_v17_are_sent_v2_s_shape(version: tuple[str, int]) -> None:
+    assert output_model(version) is UnderstandOut
+
+
+def test_v17_is_read_like_v16() -> None:
+    assert second_readings(V17) == (PROMPT, {Route.CLARIFY: V15, Route.OUT_OF_SCOPE: V17})
 
 
 def test_the_service_reads_no_out_of_scope_again_until_the_switch_is_set() -> None:
