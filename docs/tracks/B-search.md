@@ -60,7 +60,7 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 - [x] **B3.2 Second search round.** `retrieve_more` takes the gaps the checker found. *Covered by C's design (#127):* `src/vedic/answer/deep.py` (`gap_parts`, `next_mantras`) takes the next mantras of the part's own search; the gap round ran once in about 100 live deep answers. If `themes50` shows gaps more often, C asks for `retrieve_more(understanding, exclude_mantras, k)` on a new issue.
 - [ ] PARKED #409 **B3.3 Speed.** Parallel arms, reused connections, a cache for question vectors, quantization and index settings. *Done when:* search plus selection has a measured median and 95th percentile on the server.
 - [ ] PARKED #409 **B3.4 Load test.** Ten users at once, 100 questions.
-- [ ] **B3.5 The filter's kept scores (the lead's word through L, #435, 7 Dec).** The full library's questions load on the server only writes. The set texts are scored once, possibly on another machine, and the scores are kept: a store keyed by the SHA-256 of the scored text and session D's guard fingerprint, with the threshold applied at load time. A free `vedic index score` scores only the texts that have no kept score, with a thread limit, so it can run beside the API. *Done when:* `vedic index score` and `vedic index load` use the store on D's `check_many` and fingerprint, with tests on invented text, and the store's figures are on #38.
+- [ ] PARKED #436 **B3.5 The filter's kept scores (the lead's word through L, #435, 7 Dec; put off by the lead until the prototype is approved, #436).** *Kept: the store and the scoring loop (`guard_scores.py`, 24 tests), saved, called by nothing. Not built: the wiring into `vedic index load` and `vedic index score`.* The full library's questions load on the server only writes. The set texts are scored once, possibly on another machine, and the scores are kept: a store keyed by the SHA-256 of the scored text and session D's guard fingerprint, with the threshold applied at load time. A free `vedic index score` scores only the texts that have no kept score, with a thread limit, so it can run beside the API. *Done when:* `vedic index score` and `vedic index load` use the store on D's `check_many` and fingerprint, with tests on invented text, and the store's figures are on #38.
 
 ## Paid runs
 
@@ -710,6 +710,11 @@ named A.
     - the store's key is the SHA-256 of the scored text plus `PromptGuard.fingerprint`, a hash over the five model files and the window settings.
   - The corrected times are on #38 (7482463544). Both changes wait for the lead's yes: D's `score_many`, `check_many` and `fingerprint`, and B's store and chunks.
 - #432 closed: A's 50 theme questions are on #402 (7481927002). C's routes draw: all 100 lines reach the deep path.
+- **B3.5 started and stopped, both on the lead's word through L.** It started on #435 (7482764116) and stopped on #436.
+  - B told D on #435 (7482843184) which calls B's code would make.
+  - Saved: the store and the scoring loop, in `src/vedic/search/guard_scores.py` with 24 tests on invented text. It is green and called by nothing, so L allows it to stay.
+  - Nothing else was built, and nothing is unsaved.
+  - B3.5 is PARKED #436 until the prototype is approved. Then the lead wants the scoring on a second, larger cloud machine (#436).
 
 #### Needs the lead
 
