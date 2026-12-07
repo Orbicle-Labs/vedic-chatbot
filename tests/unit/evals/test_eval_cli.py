@@ -1288,11 +1288,16 @@ def test_routes_with_a_second_reading_version_reads_c_s_prompt_first_and_doubles
     assert prompts == [("understand", again_only)] * 3  # C's understand reads both itself
     monkeypatch.setenv("VEDIC_LLM_MODE", "live")
     once = 3 * routes_measure.TOKENS_PER_QUESTION
+    monkeypatch.setattr(c_understand, "AGAIN", None)  # the service with no second reading
     code, out = invoke("routes", "--set", str(set_file), "--max-usd", "0")
     assert code == 0 and f"Tokens (estimate): {once:,}" in out, out
     code, out = invoke("routes", *picked, "--max-usd", "0")
     assert code == 0 and f"Tokens (estimate): {2 * once:,}" in out, out
     assert f"then understand/v{again_only} on a clarify" in out
+    # C's switch (3bf10c5): with AGAIN set, the service's own prompt reads a clarify twice too
+    monkeypatch.setattr(c_understand, "AGAIN", ("understand", again_only))
+    code, out = invoke("routes", "--set", str(set_file), "--max-usd", "0")
+    assert code == 0 and f"Tokens (estimate): {2 * once:,}" in out, out
 
 
 def test_the_gate_records_new_cases_alone_at_their_own_estimate(
