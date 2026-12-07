@@ -632,6 +632,12 @@ named B.
     - the key's basis;
     - A's two facts on #38 (7482651018, 7482716494).
   - 3.3's cards figures are right.
+- **Landing 93 (8221a13), the plan file's corrections (#439).** A's corrections went in. C and D added that C's routes file needs a copy (`qid` becomes `id`, with the pilot's lines first).
+  - **One added line was wrong:** step 4 said a pilot line is skipped in the rest only once it became a draft.
+  - **A's correction on #402 (7483690397):**
+    - The store also skips any request with an audit row (`asked_before`, D's own rule). `_answer_theme` writes that row for every answer that ends with its record, so a pilot line is skipped whatever came of it.
+    - Only an answer with no record is asked again. So the rest prints $21.34.
+    - $22.00 comes only from a change of the key's basis between the pilot and the rest. That would also give the pilot's questions second drafts, so take their lines out of the file after such a change.
 
 ### Decided without the lead
 
