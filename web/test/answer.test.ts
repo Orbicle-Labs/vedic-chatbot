@@ -7,6 +7,7 @@ import {
   canAskDetailed,
   canReport,
   commentatorBlocks,
+  currentStage,
   foldEvent,
   foldEvents,
   inPlanOrder,
@@ -264,6 +265,33 @@ test('a stage count arrives on done and replaces the start line', () => {
       ['select', 'start', null],
     ],
   );
+});
+
+test('a stage that starts again keeps its one line in place, and the progress stays up (C4.4, a second write)', () => {
+  const events = [
+    stage('search', 'start'),
+    stage('search', 'done', 12),
+    stage('write', 'start'),
+    stage('write', 'done'),
+    stage('check', 'start'),
+    stage('check', 'done', 4),
+    stage('write', 'start'),
+  ];
+  const view = foldEvents(events);
+  assert.deepEqual(
+    view.stages.map((line) => [line.stage, line.status]),
+    [
+      ['search', 'done'],
+      ['write', 'start'],
+      ['check', 'done'],
+    ],
+  );
+  assert.equal(currentStage(view)?.stage, 'write');
+  assert.equal(stillWorking(view), true);
+  const after = foldEvents([stage('write', 'done'), stage('check', 'start')], view);
+  assert.equal(after.stages.filter((line) => line.stage === 'write').length, 1);
+  assert.equal(currentStage(after)?.stage, 'check');
+  assert.equal(stillWorking(after), true);
 });
 
 test('deep answer: each sentence belongs to the part announced before it', () => {

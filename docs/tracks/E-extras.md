@@ -653,6 +653,8 @@ C and D, beside the lead's tab named Brain.
   - **X8.5:** `shownFixedText` in `stream/answer.ts` gives no line for a partial answer. The fold keeps `fixedText`, and now also `original_decision` as `originalDecision`.
   - Seen on the dev page with the fake: the planned summary (statements typed with "Writing" under them, then the ready line and 3 s and 4 s, then the summary typed in its place, then the related mantras and buttons), the deep one (part headings, the summary after the last part), the late one (nothing stands there), and the partial one (statements, references, buttons; no line). No console error.
   - `npm test` 143, `npm run test:view` 72, the type check pass. Built into `web/dist` at 14:35:04 IST.
+- 7 Dec, **the page copied and two landings read.** The 14:35 build has been live since about 16:00 IST: 10 of 10 files are the same by SHA-256, and headless Edge loaded it at 1280 and 390 px with no error. My cross-checks were OK on landing 90 (7479254481) and landing 91 (7481243570).
+- 7 Dec, **C asked (C4.4) whether the page copes with `write` starting twice** before any sentence: a second write from the same passages when code drops every sentence, behind a switch that stays off. It does. The fold keeps one line per stage name, so a second start sets the same line running again in its first place. The progress block stays up until the first sentence, so its seconds go on and do not reset. So the stage keeps the name `write`, and the page needs no `stage.rewrite` text. Two tests pin it, one with Node and one in the rendered view: `npm test` 144, `npm run test:view` 73, and the type check passes. No build: the review of the live page runs.
 
 #### Decided without the lead
 
