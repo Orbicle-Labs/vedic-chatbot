@@ -1407,6 +1407,32 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - **The `--summary` ceiling, recounted for v3:** $0.03 a question, up from $0.02. It covers 1,500 out ($0.015), at most about 5,000 in ($0.010), the prompt's cache write ($0.003), and 6 support checks ($0.002).
     - The call log's 13 trial calls of v1 and v2: $0.0056 at the median, $0.0093 at most, the largest reading 2,043 new tokens.
     - Brain's (d) figures above were for v2.
+- 7 Dec, 17:28 to 18:38 IST, **#38's making time, #435's batch path saved unused, C4.4's stage question, and the lead's stop (D-80)**. Nothing was run or spent by D.
+  - **#38, the time to make the full library's sets** (Brain's NEED). At today's $150 cap it takes 1 day: 15 rounds of 17 to 33 minutes, about $98 real.
+    - Way (d) sizes each round with `--pilot`, so no round is above $20 and the 15 ceilings add up to $98.39, inside the open budget.
+    - It needs the lead's own sentence for the bulk run of sets. That sentence never came, and the stop below holds the run anyway.
+  - **The server took landing 91** at about 18:24 IST (Brain). Brain's test question 83120d5bdb21492a98fc0a0abf3b4325 was answered:
+    - 11 statements;
+    - a summary of 5 of 5 at 17.0 s;
+    - the first sentence at 7.6 s;
+    - understand at 2,074 ms.
+  - **C4.4, C's question about the second write** (my answer 18:31 IST). Nothing of D's breaks if the stage `write` comes twice:
+    - the API marks only the first stage;
+    - the gate reads only `gap`;
+    - misses.py only checks that `write` is there.
+    - The catch is C's `stage_ms[name] = elapsed`. It overwrites the first write's time, and audit, auditcheck and the numbers page sum or rank `stage_ms` by key.
+    - So I asked for the stream to keep `write`, the second write's time to go under `stage_ms["rewrite"]`, and no separate `rewrite_ms` field.
+    - C keeps this with its parked patch. Nothing was added to Trace or to test_retention's KEPT.
+  - **The injection filter's batch path for #435** (be2bf29), on Brain's request of 18:24 IST. It is finished, and called by nothing because of the stop below.
+    - `PromptGuard.score_many`: sorted by token length, at most 32 windows a forward pass, and a `threads` parameter that holds torch's threads and gives them back, even on a failure.
+    - `PromptGuard.fingerprint`: the name, one SHA-256 over the five files, and window 512, stride 64.
+    - `ClassifierGuard.check_many`, plus `content.check_many` and `fingerprint_of`. The `ContentGuard` protocol is unchanged, so B's fakes still work.
+    - 11 unit tests with fakes. One data test on the lead's model: `score_many` equals `score` to 1e-6 on invented texts, a long one read in several windows, with no verdict changed at 0.7.
+    - `poe mine D`: 893 passed.
+  - **The lead's stop, about 18:34 IST** (typed in Brain's tab, D-80): nothing changes until the prototype is approved.
+    - No paid run of any kind, and nothing to the server.
+    - The put-off work goes into Brain's docs/AFTER_PROTOTYPE.md.
+    - D's part now: /healthz from outside, faults the reviewer reports, cross-checks and this log.
 - 7 Dec, 14:44 to 17:28 IST, **D-79's point 3: D's side, and readyz's label**. D spent $0.00031: one understand call to record the gate.
   - **Landing 90** (#428, c018fa0): my cross-check 7479291120, OK.
     - summarize v8 is v7 with lines 1 and 8 changed, and the switch 1278e1e is one line. The gate has no summary step.
