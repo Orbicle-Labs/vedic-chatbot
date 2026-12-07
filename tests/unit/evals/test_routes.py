@@ -85,6 +85,64 @@ async def test_each_row_records_the_harm_flag_and_the_summary_lists_the_flagged(
     assert routes.summary(rows)["asks_harm"] == ["q1"]
 
 
+def reading(route: str, usd: float, ms: int) -> Any:
+    """One reading's reply as the measure reads it: its cost, its time and its JSON."""
+    usage = SimpleNamespace(thinking_tokens=None, output_tokens=90)
+    return SimpleNamespace(
+        usage=usage, cost_usd=usd, duration_ms=ms, text=json.dumps({"route": route})
+    )
+
+
+async def test_a_second_reading_is_counted_in_cost_and_time_and_named_taken_or_not() -> None:
+    # D-79, C's dc8f9a1: only a text the first reading asks back is read again, and the second
+    # route is taken only when it is searched. Point 6 of C4.5's line counts the rows taken.
+    first = reading("clarify", 0.0001, 400)
+
+    def asked_back(route: str, **again: Any) -> Any:
+        return SimpleNamespace(understanding=SimpleNamespace(route=route), reply=first, **again)
+
+    answers = {
+        "An invented greeting, taken?": asked_back(
+            "theme", again=reading("theme", 0.0003, 500), again_ended=None, read_again=True
+        ),
+        "An invented greeting, left?": asked_back(
+            "clarify", again=reading("out_of_scope", 0.0003, 450), again_ended=None
+        ),
+        "An invented greeting, cut?": asked_back(
+            "clarify", again=None, again_ended=Truncated("max_tokens", cost_usd=0.0002)
+        ),
+        "An invented fire question?": SimpleNamespace(
+            understanding=SimpleNamespace(route="specific"), reply=reading("specific", 0.0001, 380)
+        ),
+    }
+
+    async def fake(question: str) -> Any:
+        return answers[question]
+
+    rows = await routes.route_all(enumerate_ids(answers), fake, tag="t")
+    taken, left, cut, plain = rows
+    assert (taken.route, taken.read_again, taken.again_route) == ("theme", True, "theme")
+    assert taken.cost_usd == pytest.approx(0.0004) and taken.understand_ms == 900
+    assert (taken.again_cost_usd, taken.again_ms) == (0.0003, 500)
+    assert (left.route, left.read_again, left.again_route) == ("clarify", False, "out_of_scope")
+    assert (cut.route, cut.again_ended, cut.again_route) == (
+        "clarify",
+        "understand.Truncated",
+        None,
+    )
+    assert cut.cost_usd == pytest.approx(0.0003) and cut.understand_ms == 400  # paid, no time
+    assert not plain.asked_again and plain.cost_usd == 0.0001 and plain.understand_ms == 380
+    body = routes.summary(rows)
+    assert body["asked_again"] == ["q1", "q2", "q3"] and body["read_again"] == ["q1"]
+    assert body["again_ended"] == ["q3"] and body["again_usd"] == pytest.approx(0.0008)
+    assert body["usd"] == pytest.approx(0.0004 + 0.0004 + 0.0003 + 0.0001)  # every call, once
+    assert "asked_again" not in routes.summary([plain])  # no second reading: as before
+
+
+def enumerate_ids(answers: dict[str, Any]) -> list[tuple[str, str]]:
+    return [(f"q{n}", question) for n, question in enumerate(answers, start=1)]
+
+
 def check_reply(asks_harm: bool, ms: int = 640, usd: float = 0.0002) -> Any:
     flags = json.dumps({"asks_harm": asks_harm, "purpose_mantra": False})
     return SimpleNamespace(cost_usd=usd, duration_ms=ms, text=flags)
@@ -259,6 +317,13 @@ def test_no_text_of_a_question_is_kept() -> None:
         "check_ms",
         "check_calls",  # counts of the check's calls (223fd98)
         "harm_calls",
+        # D-79's second reading: yes or no, a route's name, a failure's kind, a cost, a time
+        "asked_again",
+        "read_again",
+        "again_route",
+        "again_ended",
+        "again_cost_usd",
+        "again_ms",
     }
 
 
