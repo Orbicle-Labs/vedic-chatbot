@@ -1152,7 +1152,7 @@ async def _answer(
     u = run.understanding = understood.understanding
     if understood.reply is not None:
         run.calls.append(understood.reply)
-    if understood.again is not None:  # D-79: the second reading of a clarify, taken or not
+    if understood.again is not None:  # D-79, D-81: a second reading, taken or not
         run.calls.append(understood.again)
     if understood.again_ended is not None:
         run.end("understand", understood.again_ended)

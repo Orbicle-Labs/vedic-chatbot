@@ -111,15 +111,45 @@ AGAIN: tuple[str, int] | None = ("understand", 15)
 # reading as the service would run it, before it is wired. v14 asked back bare names that v13
 # searched (C4.5, 16:57 IST); v15 is v13 with v14's one clause on an occasion or a blessing.
 AGAIN_ONLY = frozenset({14, 15})
+# D-81 (the lead, 7 Dec): a question that names no text is asked of the Vedas. The first reading
+# stays PROMPT, and only a text it sends out of scope is read once more, by a prompt that keeps
+# out a task, chit-chat, a text about the chatbot, today's facts, advice or a prediction for the
+# asker's own case, another scripture or work, and a request for the way to harm. As on a
+# clarify, the second route is taken only when it is searched, so a question searched today is
+# read as today. v16 is v15 with that out_of_scope line. None: off until it is measured.
+AGAIN_OUT: tuple[str, int] | None = None
+# Versions written only for that reading. Passed as `prompt`, one is read after PROMPT on an
+# out_of_scope, and AGAIN on a clarify, as the service would read with AGAIN_OUT set.
+AGAIN_OUT_ONLY = frozenset({16})
 # A second reading is taken only when it routes the question to a search.
 _NOT_SEARCHED = frozenset({Route.CLARIFY, Route.OUT_OF_SCOPE})
 
 
-def readings(prompt: tuple[str, int]) -> tuple[tuple[str, int], tuple[str, int] | None]:
-    """The first reading's prompt, and the second reading's (None: no second reading)."""
+def second_readings(
+    prompt: tuple[str, int],
+) -> tuple[tuple[str, int], dict[Route, tuple[str, int]]]:
+    """The first reading's prompt, and the second reading's for each route of the first that
+    is read again. Empty: no second reading. A text is read again at most once."""
     if prompt[0] == PROMPT[0] and prompt[1] in AGAIN_ONLY:
-        return PROMPT, prompt
-    return prompt, AGAIN if prompt == PROMPT else None
+        return PROMPT, {Route.CLARIFY: prompt}
+    if prompt[0] == PROMPT[0] and prompt[1] in AGAIN_OUT_ONLY:
+        on_clarify = {Route.CLARIFY: AGAIN} if AGAIN is not None else {}
+        return PROMPT, {**on_clarify, Route.OUT_OF_SCOPE: prompt}
+    if prompt != PROMPT:
+        return prompt, {}
+    again: dict[Route, tuple[str, int]] = {}
+    if AGAIN is not None:
+        again[Route.CLARIFY] = AGAIN
+    if AGAIN_OUT is not None:
+        again[Route.OUT_OF_SCOPE] = AGAIN_OUT
+    return PROMPT, again
+
+
+def readings(prompt: tuple[str, int]) -> tuple[tuple[str, int], tuple[str, int] | None]:
+    """The first reading's prompt, and the second reading's on a clarify (None: none). The
+    out-of-scope one is in `second_readings`."""
+    first, again = second_readings(prompt)
+    return first, again.get(Route.CLARIFY)
 
 
 class CodeFacts(BaseModel):
@@ -348,8 +378,11 @@ class Understood(BaseModel):
     # taken; and a second reading that was paid for and gave no answer.
     again: Reply | None = None
     again_ended: CallEnded | None = None
-    # True when the second reading's route was taken: the first reading said clarify.
+    # True when the second reading's route was taken: the first reading said `again_on`.
     read_again: bool = False
+    # The first reading's route when a second reading was asked (clarify, or out_of_scope since
+    # D-81), whatever came of it. None: no second reading.
+    again_on: Route | None = None
 
 
 async def understand(
@@ -373,11 +406,13 @@ async def understand(
 
     `prompt` is the version the model call reads. The answer path always sends `PROMPT`; a
     measure such as `vedic eval routes` may pass a newer version, so it can be measured before
-    it is wired (#222). A version in `AGAIN_ONLY` is read only after `PROMPT` said clarify.
+    it is wired (#222). A version in `AGAIN_ONLY` is read only after `PROMPT` said clarify, one
+    in `AGAIN_OUT_ONLY` after `PROMPT` said out_of_scope (and `AGAIN` after a clarify).
 
-    D-79: when the first reading says clarify and a second reading is set (`readings`), the
-    text is read once more. Its route is taken only when it is searched; otherwise, and when
-    the second call fails, the first reading stands with its question and options."""
+    D-79: when the first reading says clarify and a second reading is set (`second_readings`),
+    the text is read once more; D-81 does the same for out_of_scope. Its route is taken only
+    when it is searched; otherwise, and when the second call fails, the first reading stands
+    with its question and options, or its out-of-scope line."""
     question = clean_text(question)
     script = detect_script(question)
     # 5.3: the lookups are database reads in the live service, so they run off the event loop.
@@ -445,23 +480,25 @@ async def understand(
         # commentaries), and code has answered nothing. So search's query embedding can start
         # while the model routes the question (B3.3, #156).
         prefetch(question)
-    first, again = readings(prompt)
+    first, again = second_readings(prompt)
     follow_up = find_references if earlier and not found.spans else None
     out, reply, understanding = await _read(question, earlier, first, facts, follow_up)
     harm = isinstance(out, UnderstandOutHarm) and out.asks_harm
     understood = Understood(understanding=understanding, reply=reply, asks_harm=harm)
-    if again is None or understanding.route is not Route.CLARIFY:
+    second_prompt = again.get(understanding.route)
+    if second_prompt is None:
         return understood
+    on = {"again_on": understanding.route}
     try:
-        _, second, reread = await _read(question, earlier, again, facts, follow_up)
+        _, second, reread = await _read(question, earlier, second_prompt, facts, follow_up)
     except CallEnded as cut:  # paid for, no answer: the first reading stands
-        return understood.model_copy(update={"again_ended": cut})
+        return understood.model_copy(update={**on, "again_ended": cut})
     except (ProviderError, BadOutput):  # the first reading stands
-        return understood
+        return understood.model_copy(update=on)
     if reread.route in _NOT_SEARCHED:
-        return understood.model_copy(update={"again": second})
+        return understood.model_copy(update={**on, "again": second})
     return understood.model_copy(
-        update={"understanding": reread, "again": second, "read_again": True}
+        update={**on, "understanding": reread, "again": second, "read_again": True}
     )
 
 

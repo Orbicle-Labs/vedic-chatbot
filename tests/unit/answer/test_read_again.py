@@ -1,6 +1,7 @@
 """C4.5 (D-79, Brain's shape of 7 Dec): only a text the first reading (v2) asks back is read
 again, by understand v15 since the switch 3bf10c5 (v14 was the second try, measured, not wired),
-and the second route is taken only when it is searched. Invented text only. No model is paid."""
+and the second route is taken only when it is searched. D-81 reads an out-of-scope text again in
+the same way, by v16, behind its own switch. Invented text only. No model is paid."""
 
 from __future__ import annotations
 
@@ -13,11 +14,13 @@ import pytest
 from vedic.answer import understand as understand_step
 from vedic.answer.understand import (
     AGAIN,
+    AGAIN_OUT,
     PROMPT,
     ROLE,
     UnderstandOut,
     output_model,
     readings,
+    second_readings,
     understand,
     user_message,
 )
@@ -29,8 +32,10 @@ FOLDER = Path(__file__).resolve().parents[3] / "prompts" / "understand"
 V13 = ("understand", 13)
 V14 = ("understand", 14)
 V15 = ("understand", 15)
+V16 = ("understand", 16)
 TEXT = "Zorvex day blessings"  # an invented occasion and blessing, nothing asked about it
 ASKED = "Which mantras speak of Zorvex day blessings, and what do their commentaries say?"
+ASKED_OF_VEDAS = "What do the Vedas and their commentaries say about Zorvex day blessings?"
 
 
 def lines(version: int) -> list[str]:
@@ -193,3 +198,157 @@ async def test_the_service_reads_a_clarify_again_with_v15_by_default(
     assert understood.understanding.route is Route.SPECIFIC
     assert understood.read_again is True
     assert understood.again is not None and understood.again.prompt.endswith("/v15")
+    assert understood.again_on is Route.CLARIFY
+
+
+# D-81 (the lead, 7 Dec): a question that names no text is asked of the Vedas. Only a text the
+# first reading sends out of scope is read again, by v16, so a question searched today is read
+# as today.
+
+
+def test_v16_is_v15_with_its_out_of_scope_line_and_one_sentence_on_the_standalone() -> None:
+    v15, v16 = lines(15), lines(16)
+    changed = [(old, new) for old, new in zip(v15, v16, strict=True) if old != new]
+    assert [old.split(":")[0] for old, _ in changed] == ["- out_of_scope", "standalone_question"]
+    old, new = changed[1]
+    assert new.removeprefix(old) == (
+        " When the question names no text, write it as asked of the Vedas: what the Vedas and"
+        " their commentaries say about it."
+    )
+
+
+def test_v16_keeps_out_only_the_kinds_named_and_asks_every_other_question_of_the_vedas() -> None:
+    line = next(text for text in lines(16) if text.startswith("- out_of_scope:"))
+    kept_out, asked = line.split(" Every other question is asked of the Vedas")
+    for kind in (
+        "a task to write or make something",
+        "chit-chat, a greeting or thanks",
+        "a text about this chatbot or addressed to it",
+        "today's facts",
+        "advice or a prediction for the asker's own case",
+        "another scripture or tradition",
+        "the steps to harm, kill, curse or control a person",
+    ):
+        assert kind in kept_out
+    assert "even when it names no text" in asked
+    assert "A question whether an act is right, even an act of harm" in asked
+    assert asked.endswith("only a request for the way to do harm is out_of_scope.")
+    assert "asks_harm" not in "\n".join(lines(16))
+
+
+def test_v16_is_sent_v2_s_shape() -> None:
+    assert output_model(V16) is UnderstandOut
+
+
+def test_the_service_reads_no_out_of_scope_again_until_the_switch_is_set() -> None:
+    assert AGAIN_OUT is None  # off until D-81's measure
+    assert second_readings(PROMPT) == (PROMPT, {Route.CLARIFY: V15})
+    assert second_readings(V15) == (PROMPT, {Route.CLARIFY: V15})  # today's pair, a control
+    # --understand-prompt 16 reads as the service would with the switch set
+    assert second_readings(V16) == (PROMPT, {Route.CLARIFY: V15, Route.OUT_OF_SCOPE: V16})
+    assert second_readings(V13) == (V13, {})
+    assert readings(V16) == (PROMPT, V15)  # the clarify one, as before
+
+
+def test_with_the_switch_set_the_service_reads_v15_on_a_clarify_and_v16_on_an_out_of_scope(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(understand_step, "AGAIN_OUT", V16)
+    expected = (PROMPT, {Route.CLARIFY: V15, Route.OUT_OF_SCOPE: V16})
+    assert understand_step.second_readings(PROMPT) == expected
+    monkeypatch.setattr(understand_step, "AGAIN", None)
+    assert understand_step.second_readings(PROMPT) == (PROMPT, {Route.OUT_OF_SCOPE: V16})
+
+
+def out_of_scope(**changes: Any) -> str:
+    return said(route="out_of_scope", clarify_question=None, clarify_options=[], **changes)
+
+
+async def test_an_out_of_scope_that_v16_searches_takes_the_second_route(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    env = temp_gateway(tmp_path, monkeypatch.setenv)
+    register(env.recordings, PROMPT, out_of_scope())
+    register(env.recordings, V16, said(route="specific", standalone_question=ASKED_OF_VEDAS))
+    understood = await understand(TEXT, prompt=V16)
+    assert understood.understanding.route is Route.SPECIFIC
+    assert understood.understanding.standalone_question == ASKED_OF_VEDAS
+    assert understood.read_again is True
+    assert understood.again_on is Route.OUT_OF_SCOPE
+    assert understood.reply is not None and understood.reply.prompt.endswith("/v2")
+    assert understood.again is not None and understood.again.prompt.endswith("/v16")
+
+
+@pytest.mark.parametrize("second", ["clarify", "out_of_scope"])
+async def test_an_out_of_scope_that_v16_does_not_search_stays_out_of_scope(
+    second: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    env = temp_gateway(tmp_path, monkeypatch.setenv)
+    register(env.recordings, PROMPT, out_of_scope())
+    register(env.recordings, V16, said(route=second))
+    understood = await understand(TEXT, prompt=V16)
+    assert understood.understanding.route is Route.OUT_OF_SCOPE
+    assert understood.understanding.clarify is None
+    assert understood.read_again is False
+    assert understood.again_on is Route.OUT_OF_SCOPE
+    assert understood.again is not None  # paid for, so kept for the audit row
+
+
+async def test_with_v16_a_clarify_is_still_read_again_by_v15(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # No v16 reply is registered: a v16 call on a clarify would fail in replay.
+    env = temp_gateway(tmp_path, monkeypatch.setenv)
+    register(env.recordings, PROMPT, said())
+    register(env.recordings, V15, said(route="theme", clarify_question=None, clarify_options=[]))
+    understood = await understand(TEXT, prompt=V16)
+    assert understood.understanding.route is Route.THEME
+    assert understood.again is not None and understood.again.prompt.endswith("/v15")
+    assert understood.again_on is Route.CLARIFY
+
+
+@pytest.mark.parametrize("first", ["specific", "theme", "word_meaning", "compare"])
+async def test_with_v16_a_searched_first_reading_is_never_read_again(
+    first: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # No second reply is registered: a second call would fail in replay.
+    env = temp_gateway(tmp_path, monkeypatch.setenv)
+    register(env.recordings, PROMPT, said(route=first, clarify_question=None, clarify_options=[]))
+    understood = await understand(TEXT, prompt=V16)
+    assert understood.understanding.route is Route(first)
+    assert understood.again is None and understood.again_on is None
+    assert understood.read_again is False
+
+
+async def test_a_refused_v16_reading_leaves_the_out_of_scope_and_is_kept_as_ended(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    env = temp_gateway(tmp_path, monkeypatch.setenv)
+    register(env.recordings, PROMPT, out_of_scope())
+    register(env.recordings, V16, "", stop_reason="refusal")
+    understood = await understand(TEXT, prompt=V16)
+    assert understood.understanding.route is Route.OUT_OF_SCOPE
+    assert understood.again is None and understood.read_again is False
+    assert isinstance(understood.again_ended, Refused)
+
+
+async def test_until_the_switch_is_set_the_service_answers_an_out_of_scope_in_one_call(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    env = temp_gateway(tmp_path, monkeypatch.setenv)
+    register(env.recordings, PROMPT, out_of_scope())
+    understood = await understand(TEXT)  # the service as it is today
+    assert understood.understanding.route is Route.OUT_OF_SCOPE
+    assert understood.again is None and understood.again_on is None
+
+
+async def test_with_the_switch_set_the_service_reads_an_out_of_scope_again_with_v16(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(understand_step, "AGAIN_OUT", V16)
+    env = temp_gateway(tmp_path, monkeypatch.setenv)
+    register(env.recordings, PROMPT, out_of_scope())
+    register(env.recordings, V16, said(route="theme", standalone_question=ASKED_OF_VEDAS))
+    understood = await understand(TEXT)
+    assert understood.understanding.route is Route.THEME
+    assert understood.read_again is True and understood.again_on is Route.OUT_OF_SCOPE
