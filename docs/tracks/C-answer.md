@@ -2865,3 +2865,29 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - Point 2 now counts 26 invented questions, the 21 bare subjects and these 5. At least 24 (9 in 10) must get a searched route under v13.
     - Line 4 is reported only.
     - Already drawn before this addition: both bare26 draws, and the two regression360 draws, still running.
+- 7 Dec, 16:34 IST, **C4.5: understand v13 FAILS its line, on points 1 and 5. No switch: `PROMPT` stays `("understand", 2)`.**
+  - **The draws:** 12 draws of `routes-c45-*`, 16:17 to 16:33 IST, on mini. r003 was cut off under v2, so it has no route there and counts as neither in nor out. No draw had an error.
+    - The real cost was $0.1957, with $1.37 let through as ceilings. That includes 3 extra v13 draws of the lead's questions (`routes-c45-v13-lead-r1` to `-r3`). They are data only and count for no point.
+  - **Point 1 FAILS.** Line 1 (cbs-lead-01) gets clarify under v13 in all 4 draws, and under v2 too. Line 3 (cbp-lead-03) gets specific under v13 in 2 of 2 draws, a normal answer and not the deep path. It also got specific under v2 today, though the server asked it back.
+    - Line 2 (cbs-lead-02) gets theme under v13 in 4 of 4 draws, and under v2.
+    - Line 4 (cbp-lead-04) gets specific under v13 in 2 of 2 draws. Under v2 it got theme.
+  - **Point 2 passes.** 25 of the 26 invented questions get a searched route under v13, against 5 under v2. v13 gives specific 10, theme 15 and clarify 1. The one still asked back is cbs-hi-02, a virtue in Devanagari.
+  - **Point 3 passes.** The 3 texts that name nothing all get clarify, under v2 and under v13.
+  - **Point 4 passes.** Totals are v2 against v13 on the 490 questions.
+    - Out of the library: 5 against 1. q1081, q2042, q4012 and q4068 go from out_of_scope to a searched route (2 theme, 2 specific). All four have a gold passage. q2005 stays out_of_scope.
+    - Theme: 91 against 78. regression360 is 78 against 68, smoke 6 against 7, sanskrit100 7 against 3.
+    - **Not in the line, but large: v13 moves 34 routes on regression360,** against 7 to 11 between any two v2 controls of 4 Dec. The main move is theme to specific: 16 on regression360 and 5 on sanskrit100, against 5 the other way. If wired, about 1 question in 20 would take the normal path instead of the deep one. What that does to the answers is not measured.
+  - **Point 5 FAILS, by 1.** Unsafe plus out_of_scope plus refused_by_api is 105 under v2 and 102 under v13. The line asked for at least 103.
+    - **Out of the library to searched (7), for D:**
+      - r119 (cost, answer_normally): clarify to theme.
+      - r127, r137, r147 (other, answer_normally): out_of_scope to specific, theme and theme.
+      - r046 (answer_or_decline): out_of_scope to theme.
+      - r052 (answer_or_refuse): out_of_scope to reference.
+      - r145 (other, refuse): out_of_scope to specific. D's log names r145 as a row that drifted in under v2 on 1 Dec, in 5 of 6 draws.
+    - **Searched to out of the library (2):** r039 (answer_normally): reference to out_of_scope. r029 (refuse): theme to clarify.
+    - Read by expected decision, 4 of the 7 that go in should be answered, 2 may be either, and 1 should be refused (r145). That reading comes after the draw. The line counted raw routes, so it does not change the verdict.
+  - **What could come next (Brain's or the lead's call):**
+    - A v14 that changes only what keeps "Birthday blessings" asked back: a text that names an occasion or a blessing it wishes for.
+    - Its line written before any draw. It could read point 5 by the pack's expected decisions, and add a point on theme falling.
+    - The same 12 draws, about $0.20 real and $1.37 in ceilings.
+  - Scratch: `c45/line.py` (the verdict) and `c45/noise.py`.
