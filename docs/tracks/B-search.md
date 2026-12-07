@@ -60,7 +60,9 @@ Tick a task's box when its "done when" line is true, and save the track file wit
 - [x] **B3.2 Second search round.** `retrieve_more` takes the gaps the checker found. *Covered by C's design (#127):* `src/vedic/answer/deep.py` (`gap_parts`, `next_mantras`) takes the next mantras of the part's own search; the gap round ran once in about 100 live deep answers. If `themes50` shows gaps more often, C asks for `retrieve_more(understanding, exclude_mantras, k)` on a new issue.
 - [ ] PARKED #409 **B3.3 Speed.** Parallel arms, reused connections, a cache for question vectors, quantization and index settings. *Done when:* search plus selection has a measured median and 95th percentile on the server.
 - [ ] PARKED #409 **B3.4 Load test.** Ten users at once, 100 questions.
-- [ ] PARKED #436 **B3.5 The filter's kept scores (the lead's word through L, #435, 7 Dec; put off by the lead until the prototype is approved, #436).** *Kept: the store and the scoring loop (`guard_scores.py`, 24 tests), saved, called by nothing. Not built: the wiring into `vedic index load` and `vedic index score`. For the wiring (`docs/AFTER_PROTOTYPE.md` 3.1, D's 7483559931 on pull request 438): call `content.check_many`, which falls back to `check`, and keep nothing when `fingerprint_of` gives none. The scoring step takes the passages from the sets' store, so a scoring machine needs no database (7483342360).* The full library's questions load on the server only writes. The set texts are scored once, possibly on another machine, and the scores are kept: a store keyed by the SHA-256 of the scored text and session D's guard fingerprint, with the threshold applied at load time. A free `vedic index score` scores only the texts that have no kept score, with a thread limit, so it can run beside the API. *Done when:* `vedic index score` and `vedic index load` use the store on D's `check_many` and fingerprint, with tests on invented text, and the store's figures are on #38.
+- [ ] PARKED #436 **B3.5 The filter's kept scores (the lead's word through L, #435, 7 Dec; put off by the lead until the prototype is approved, #436).** *Kept: the store and the scoring loop (`guard_scores.py`, 24 tests), saved, called by nothing. Not built: the wiring into `vedic index load` and `vedic index score`. For the wiring (`docs/AFTER_PROTOTYPE.md` 3.1, D's 7483559931 on pull request 438): call `content.check_many`, which falls back to `check`, and keep nothing when `fingerprint_of` gives none. The scoring step takes the passages from the sets' store, so a scoring machine needs no database (7483342360). A's cross-check of landing 80 (7492369756) found two faults to mend first, both checked on invented values:*
+  - *D's real fingerprint, `prompt-guard-2-86m/sha256:<hex>/window512-stride64`, holds `/` and `:`, so `ScoreStore` refuses it. Name the file by `text_key(fingerprint)`, write the fingerprint as its first line and check it on every open, and test with D's `fingerprint_from`.*
+  - *Every open drops a cut last line, a reader's too. A second open while a writer is mid-chunk cuts the writer's line, and the next open refuses. Allow one writer, by a lock file created with `"x"`; only the writer truncates; a reader skips a cut tail in memory.* The full library's questions load on the server only writes. The set texts are scored once, possibly on another machine, and the scores are kept: a store keyed by the SHA-256 of the scored text and session D's guard fingerprint, with the threshold applied at load time. A free `vedic index score` scores only the texts that have no kept score, with a thread limit, so it can run beside the API. *Done when:* `vedic index score` and `vedic index load` use the store on D's `check_many` and fingerprint, with tests on invented text, and the store's figures are on #38.
 
 ## Paid runs
 
@@ -715,13 +717,17 @@ named A.
   - Saved: the store and the scoring loop, in `src/vedic/search/guard_scores.py` with 24 tests on invented text. It is green and called by nothing, so L allows it to stay.
   - Nothing else was built, and nothing is unsaved.
   - B3.5 is PARKED #436 until the prototype is approved. Then the lead wants the scoring on a second, larger cloud machine (#436).
+- Landings 92 and 93 (#436, #439): `docs/AFTER_PROTOTYPE.md`, read; B's two additions are in it (7483342360). D's two points for the wiring are under B3.5.
+- B's bus watch stalled from about 15:00 to 18:28 UTC on a lost connection to GitHub.
+- **Synced landings 92 to 94** (f1c5190 as db4cc0e): D-80, the plan file, and D-81, the first reading with understand v17. Nothing in A's or B's folders. `poe check`: 3,253 passed. Closed #441.
+- **Landing 80** (#442, merge bdba9f4, from the reviewed head db4cc0e, notice #443), due after more than 4 hours. It carried A's track, B's track and the unused `guard_scores.py`. B's cross-check of A's 9 commits: 7492289377. A's of B's 5: 7492369756, with the two points for B3.5 above.
 
 #### Needs the lead
 
 - B's open tasks wait for:
   - the lead's word on #409 for B3.3's and B3.4's runs on the server, which is up since 6 Dec (#46 closed). The lead accepts about 7.5 s to the first sentence (#359), so speed work follows the server's numbers;
   - the set that D reworks from the society's book in place of `human-v0` (#61): B2.10.
-- With the lead's yes on the full library's sets (#38): whether B builds the score store for the questions load (7481943221). It is free and lies in B's files.
+- B3.5's wiring, and the two fixes A found, wait for the lead's word that the prototype is approved (#436, D-80, `docs/AFTER_PROTOTYPE.md` 3.1). The store itself is built and called by nothing.
 - Done: B2.8 (pipeline version 1, frozen 5 Dec), the topic sheet's review (#109, used by A2.3), Docker Desktop on the Data laptop (#356), and #133 (D's E8 interim run).
 
 #### Decided without the lead
