@@ -78,7 +78,7 @@ Embedding and scoring can run beside each other, from the first fetched batch on
 
 **To build first. All of it is free.**
 
-1. Session D, in `src/vedic/guard`: `PromptGuard.score_many` (batches of 32, sorted by length, returned in the caller's order), `ClassifierGuard.check_many`, and `PromptGuard.fingerprint` (one hash over the five model files and the window settings). With a test that `score_many` equals `score` text by text and no verdict changes. D measured it on 2,000 texts: the largest score difference was 3.6e-9, and no verdict changed at 0.7. About an hour of work. Comment 7482417109 on #435.
+1. Session D, in `src/vedic/guard`: `PromptGuard.score_many` (batches of 32, sorted by length, returned in the caller's order), `ClassifierGuard.check_many`, and `PromptGuard.fingerprint` (one hash over the five model files and the window settings). With a test that `score_many` equals `score` text by text and no verdict changes. D measured it on 2,000 texts: the largest score difference was 3.6e-9, and no verdict changed at 0.7. Comment 7482417109 on #435. **Built on 7 December and called by nothing** (be2bf29, section 5).
 2. Session B, in `src/vedic/search`: a score store keyed by the SHA-256 of the scored text plus D's fingerprint, with the threshold applied at load time; `guard_units` calling `check_many` a chunk at a time; and a free `vedic index` step that scores the sets. A load that finds another fingerprint scores again. Comment 7482463544 on #38.
 3. Three things the scoring step must do, because it runs on another machine:
    - run on any machine that holds the sets' files and the model, not only where Qdrant is;
@@ -187,7 +187,7 @@ None of this was asked on 7 December. It was open before, and it stays open.
 
 Brain started the free building at 18:28 IST on 7 December and stopped it a few minutes later.
 
-- **Session D, the batch path of the filter (section 3.1, point 1): built, and called by nothing** (be2bf29). It holds `PromptGuard.score_many` and `fingerprint`, `ClassifierGuard.check_many`, and `check_many` and `fingerprint_of` in `content.py`. The API and B's `guard_units` still call `check`, one text at a time, as before. D's checks were green, and its data test passed: `score_many` equals `score` to 1e-6, and no verdict changed at 0.7. Still to do there: a way to hold the threads, if B's step needs one.
+- **Session D, the batch path of the filter (section 3.1, point 1): built, and called by nothing** (be2bf29). It holds `PromptGuard.score_many` and `fingerprint`, `ClassifierGuard.check_many`, and `check_many` and `fingerprint_of` in `content.py`. The API and B's `guard_units` still call `check`, one text at a time, as before. D's checks were green, and its data test passed: `score_many` equals `score` to 1e-6, and no verdict changed at 0.7. It can hold the threads: `score_many(threads=N)`. One existing path changes, at load time only: the guard now hashes its five model files when it loads, about 0.7 s. No score and no verdict moves (session C's cross-check of landing 92).
 - **Session B, the score store:** B had begun. See B's track file and #435.
 - **Session C, C4.4:** written, green, taken back out, and kept as the patch named in section 4.
 - **Session X:** two tests that pin what the page does when the stream says `write` twice (22d4578). No page code changed.
