@@ -703,7 +703,12 @@ named A.
     - `--vectors-on-disk` on the server;
     - about 86 GB of the server's disk.
   - Asked of D on #435: a free measure of the filter on short texts, in batches and with set threads (texts a second, and verdicts changed at 0.7); the mini embed's time; and the key of the score store.
-- #432 closed: A's 50 theme questions are on #402 (7481927002).
+  - D's answers on #435 (7482417109), measured on the Answer laptop with no verdict changed at 0.7:
+    - batches of 32 sorted by length score about 45 texts a second, against 10 one at a time, so the full library's scoring takes about 18 to 19 hours;
+    - the mini embed took about 50 minutes, so the full library's would take about 17 hours, held by the rate limit;
+    - the store's key is the SHA-256 of the scored text plus `PromptGuard.fingerprint`, a hash over the five model files and the window settings.
+  - The corrected times are on #38 (7482463544). Both changes wait for the lead's yes: D's `score_many`, `check_many` and `fingerprint`, and B's store and chunks.
+- #432 closed: A's 50 theme questions are on #402 (7481927002). C's routes draw: all 100 lines reach the deep path.
 
 #### Needs the lead
 
