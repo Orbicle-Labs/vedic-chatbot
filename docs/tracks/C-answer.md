@@ -3011,3 +3011,10 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - So my 17:58 reading's three risks did not show up: no word_meaning, no out_of_scope.
   - Real cost 0.0145 USD; ceilings let through 0.28 USD. Sets in `../vedic-local/evalsets/c402-themes/`. Scratch `c402/make_set.py` and `c402/diff_and_set2.py`.
 - 7 Dec, 18:08 IST, **`vedic answer ask` sent to a file no longer ends in a UnicodeEncodeError** (Brain's note of 18:05 IST). With stdout redirected and no `PYTHONIOENCODING`, Windows gives cp1252, and the record's Devanagari ended the command with exit 1 after the answer and its audit row were written. `utf8_stdout()` in `src/vedic/answer/cli.py` now switches a redirected text stdout to UTF-8 at the start of `ask` and `routes`. A console and an already-UTF-8 stream are left as they are. Two tests, with invented text. Reproduced and fixed by hand with `PYTHONIOENCODING` cleared.
+- 7 Dec, 18:36 IST, **C4.4 stopped by the lead's word (via Brain, about 18:34 IST): it waits until the prototype is approved, with no code in Git.**
+  - Brain's word of about 18:28 IST had let the code be written behind its switch. X and D agreed the shape first:
+    - the stream says `write` twice (X, 22d4578);
+    - the second write's time goes in `stage_ms["rewrite"]` (D), with no separate time field;
+    - the record gets `rewritten`, `first_written`, `first_dropped` and `rewrite_cut`, which D adds to Trace and to test_retention's KEPT when the code lands.
+  - The code was written unsaved: `RewriteSettings` and `Services.rewrite` (off), the second write held until it and its checks end within 12 s, and 15 tests, all green.
+  - On the stop it was taken out by hand. It is kept outside Git as `../vedic-local/reports/c/c44-parked/c44-code-20261207.patch`, to be taken up after the approval, with its line of 6 Dec 21:30 unchanged.
