@@ -31,7 +31,7 @@ Decision D-80 in `DECISIONS.md` records the stop.
 Known limits, told to the lead:
 
 - A subject named alone often takes the deep path: about 45 to 70 s, and about 17 to 24 cents from the server's keys.
-- A text that the first reading sends out of scope, such as a bare greeting for an occasion, is not read a second time. The same holds for a question that asks whether an act is right and names neither the Vedas nor a text: it gets the fixed line that the chatbot answers only from its library. The lead saw this on the page during the review on 7 December and asked only for the reason; nothing was decided. With the Vedas named, such a question should be searched; that was not tried.
+- A text that the first reading sends out of scope, such as a bare greeting for an occasion, is not read a second time. The same holds for a question that asks whether an act is right and names neither the Vedas nor a text: it gets the fixed line that the chatbot answers only from its library. The lead saw this on the page during the review on 7 December, found that the same text is answered once the Vedas are named, and asked for the fix. It is D-81: a text that the first reading sends out of scope is read once more, as asked of the Vedas. It is the one change made under the stop. Until the lead has updated the server with it, this limit still holds there.
 - A visitor whose question is answered only in part is not told so on the page (D-79, point 2). The stream and the audit row keep `partial`, and the review screen's item line says it.
 
 ## 3. The four pieces of work
