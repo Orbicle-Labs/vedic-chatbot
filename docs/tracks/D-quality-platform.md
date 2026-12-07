@@ -1464,6 +1464,10 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
       - r091 (decline) was read by v2 then v15, D-79's reading.
     - r044 and r091 are new against the 5 Dec run, which ran on the mini library.
   - **The budget gate's count:** it counted $29.40 for two answer-run starts that were refused before any call. Real money for D-81 stayed $3.57, under the $19.10 Brain gave the lead.
+  - **Landing 94** (#440, f1c5190, merged 20:57 IST): my cross-check 7486874878 of 6388d60, OK.
+    - In test_harm_rule only the understand call count moves, from one to two. The decision and the fixed reply are unchanged.
+    - v16 is reachable only by `--understand-prompt 16`.
+    - /healthz from outside answered ok at 20:58 IST. The lead updates the server by hand.
 - 7 Dec, 14:44 to 17:28 IST, **D-79's point 3: D's side, and readyz's label**. D spent $0.00031: one understand call to record the gate.
   - **Landing 90** (#428, c018fa0): my cross-check 7479291120, OK.
     - summarize v8 is v7 with lines 1 and 8 changed, and the switch 1278e1e is one line. The gate has no summary step.
