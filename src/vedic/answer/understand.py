@@ -20,6 +20,7 @@ from vedic.answer.lists import ListFinder, Listing, no_lists
 from vedic.answer.script import SCRIPT_LANGUAGE, detect_script, roman_sanskrit
 from vedic.contracts.models import Clarify, QuestionForms, Route, Understanding
 from vedic.core.text import clean_text, search_key
+from vedic.llm.errors import BadOutput, CallEnded, ProviderError
 from vedic.llm.gateway import Reply, complete_structured
 from vedic.search.exact import MantraTextIndex
 from vedic.search.references import invalid_references, parse_references
@@ -97,6 +98,26 @@ class UnderstandOutHarm(UnderstandOut):
 def output_model(prompt: tuple[str, int]) -> type[UnderstandOut]:
     """The output shape a version of the understand prompt is sent with."""
     return UnderstandOutHarm if HARM_FROM <= prompt[1] <= HARM_UNTIL else UnderstandOut
+
+
+# D-79, Brain's shape of 7 Dec: a second reading, only for a text the first reading asks back.
+# v13 rewrote v2's clarify line for every question and moved 34 routes of regression360, where
+# two v2 draws move 7 to 11 (C4.5). So the first reading stays PROMPT for every question, and
+# only a clarify is read again, by a prompt written for nothing else. None: no second reading.
+AGAIN: tuple[str, int] | None = None
+# Versions written only for a second reading. Passed as `prompt`, one of them is read after
+# PROMPT on a clarify, so `vedic eval routes --understand-prompt 14` measures the second
+# reading as the service would run it, before it is wired.
+AGAIN_ONLY = frozenset({14})
+# A second reading is taken only when it routes the question to a search.
+_NOT_SEARCHED = frozenset({Route.CLARIFY, Route.OUT_OF_SCOPE})
+
+
+def readings(prompt: tuple[str, int]) -> tuple[tuple[str, int], tuple[str, int] | None]:
+    """The first reading's prompt, and the second reading's (None: no second reading)."""
+    if prompt[0] == PROMPT[0] and prompt[1] in AGAIN_ONLY:
+        return PROMPT, prompt
+    return prompt, AGAIN if prompt == PROMPT else None
 
 
 class CodeFacts(BaseModel):
@@ -313,7 +334,7 @@ def user_message(question: str, earlier: Sequence[Turn] = ()) -> str:
 class Understood(BaseModel):
     """The understand step's result, and the model call behind it for the audit row."""
 
-    model_config = ConfigDict(frozen=True, extra="forbid")
+    model_config = ConfigDict(frozen=True, extra="forbid", arbitrary_types_allowed=True)
 
     understanding: Understanding
     reply: Reply | None  # None when rules alone decided
@@ -321,6 +342,12 @@ class Understood(BaseModel):
     # #222: the model said the question asks for a way to harm someone. Only a prompt from
     # v7 asks; rules alone, and an older prompt, never set it.
     asks_harm: bool = False
+    # D-79: the second reading's call, kept for the audit row whether or not its route was
+    # taken; and a second reading that was paid for and gave no answer.
+    again: Reply | None = None
+    again_ended: CallEnded | None = None
+    # True when the second reading's route was taken: the first reading said clarify.
+    read_again: bool = False
 
 
 async def understand(
@@ -344,7 +371,11 @@ async def understand(
 
     `prompt` is the version the model call reads. The answer path always sends `PROMPT`; a
     measure such as `vedic eval routes` may pass a newer version, so it can be measured before
-    it is wired (#222)."""
+    it is wired (#222). A version in `AGAIN_ONLY` is read only after `PROMPT` said clarify.
+
+    D-79: when the first reading says clarify and a second reading is set (`readings`), the
+    text is read once more. Its route is taken only when it is searched; otherwise, and when
+    the second call fails, the first reading stands with its question and options."""
     question = clean_text(question)
     script = detect_script(question)
     # 5.3: the lookups are database reads in the live service, so they run off the event loop.
@@ -412,16 +443,42 @@ async def understand(
         # commentaries), and code has answered nothing. So search's query embedding can start
         # while the model routes the question (B3.3, #156).
         prefetch(question)
+    first, again = readings(prompt)
+    follow_up = find_references if earlier and not found.spans else None
+    out, reply, understanding = await _read(question, earlier, first, facts, follow_up)
+    harm = isinstance(out, UnderstandOutHarm) and out.asks_harm
+    understood = Understood(understanding=understanding, reply=reply, asks_harm=harm)
+    if again is None or understanding.route is not Route.CLARIFY:
+        return understood
+    try:
+        _, second, reread = await _read(question, earlier, again, facts, follow_up)
+    except CallEnded as cut:  # paid for, no answer: the first reading stands
+        return understood.model_copy(update={"again_ended": cut})
+    except (ProviderError, BadOutput):  # the first reading stands
+        return understood
+    if reread.route in _NOT_SEARCHED:
+        return understood.model_copy(update={"again": second})
+    return understood.model_copy(
+        update={"understanding": reread, "again": second, "read_again": True}
+    )
+
+
+async def _read(
+    question: str,
+    earlier: Sequence[Turn],
+    prompt: tuple[str, int],
+    facts: CodeFacts,
+    follow_up: ReferenceFinder | None,
+) -> tuple[UnderstandOut, Reply, Understanding]:
+    """One model reading of the text, joined with what code found."""
     structured = await complete_structured(
         ROLE, prompt, user_message(question, earlier), output_model(prompt)
     )
-    if earlier and not found.spans:
+    if follow_up is not None:
         # A follow-up may name its mantra only in an earlier turn. The stand-alone question
         # carries it, so code reads the references from there.
-        again = await asyncio.to_thread(find_references, structured.value.standalone_question)
+        again = await asyncio.to_thread(follow_up, structured.value.standalone_question)
         facts = facts.model_copy(
             update={"mantra_ids": again.mantra_ids, "references_named": bool(again.spans)}
         )
-    understanding = to_understanding(question, structured.value, facts)
-    harm = isinstance(structured.value, UnderstandOutHarm) and structured.value.asks_harm
-    return Understood(understanding=understanding, reply=structured.reply, asks_harm=harm)
+    return structured.value, structured.reply, to_understanding(question, structured.value, facts)

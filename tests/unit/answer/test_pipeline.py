@@ -314,6 +314,35 @@ async def test_a_measured_answer_run_may_send_a_newer_understand_prompt(
     assert failed[-1].kind == "error"
 
 
+@pytest.mark.parametrize("refused", [False, True])
+async def test_a_second_reading_of_a_clarify_is_in_the_record(
+    refused: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # D-79: a measured run with understand v14 reads v2 first, then v14 on a clarify. Here v14
+    # does not search, so the first reading's question stands, and its call is in the record.
+    env = temp_gateway(tmp_path, monkeypatch.setenv)
+    asked = model_out(route="clarify", clarify_question="Which one?", clarify_options=["a", "b"])
+    for prompt, text, stop in (
+        (understand_step.PROMPT, asked, "end_turn"),
+        (("understand", 14), "" if refused else model_out(route="out_of_scope"), "end_turn"),
+    ):
+        register_reply(
+            env.recordings,
+            role=understand_step.ROLE,
+            prompt=prompt,
+            user=understand_step.user_message(QUESTION),
+            text=text,
+            schema=UnderstandOut,
+            stop_reason="refusal" if refused and text == "" else stop,
+        )
+    measured = dataclasses.replace(services(), understand_prompt=("understand", 14))
+    events = await run(QUESTION, measured)
+    done = events[-1]
+    assert done.decision is Decision.CLARIFY and done.record is not None
+    assert len(done.record.call_ids) == 2  # a refused call was paid for, so it is listed too
+    assert done.record.calls_ended == ({"understand.Refused": 1} if refused else {})
+
+
 async def test_an_unclear_question_gets_one_short_question(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
