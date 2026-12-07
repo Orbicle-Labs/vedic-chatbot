@@ -2998,3 +2998,10 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - A text that names nothing is still asked back.
     - The questions v2 already answered take the same route as before.
     - A wish that v2 sends out_of_scope (4 of the 43 invented) still gets the fixed reply.
+- 7 Dec, 17:58 IST, **#402 (A3.1): a free reading of A's 50 theme questions (A's comment 7481927002), on Brain's bus item. No call. Comment 7482018802.**
+  - The run stores a draft only when the deep path ran. With `detailed`, only `theme` and `specific` reach it (pipeline.py line 1174). Any other route is paid as a normal answer and counted `not_deep`.
+  - **May go `word_meaning`: th40 (a pilot question) and th25**, both shaped "what is X according to the Vedas". The nearest recorded question, q1045 (what one word means in the Vedas), got word_meaning in 6 of 6 v2 draws. A wording in the shape of v2's own theme example is offered.
+  - **May go `out_of_scope`: th33, th34, th35, th37 and th45.** v2's line names medicine and money. The evidence leans the other way: in every draw, library questions on herbs and disease were searched, and only the pack's advice rows (r062, r070, r082, r090) went out. But no recorded question has this shape.
+  - **th47 ("practical sciences")** may read as a modern subject: q2005 went out 6/6, r040 and r100 3/3.
+  - Offered: one `vedic eval routes` draw of the 100 lines before the pilot. Real cost about 0.02 USD, ceiling about 0.20 USD. It runs only on Brain's or the lead's word.
+  - Read with scratch `c402/read50.py` and `c402/red50.py`.
