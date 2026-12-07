@@ -8,6 +8,9 @@ Two uses, one call, `await guard.check(GuardInput(...))`:
   are never scored;
 - a card or a set that AI wrote, before it is indexed.
 
+A load of many sets or cards calls `check_many(guard, items)` once a chunk instead (#435): the
+same verdicts, scored in batches. A store of scores keys on `fingerprint_of(guard)`.
+
 A verdict keeps three outcomes apart: `safe`, `unsafe`, and `not_checked` (no guard, or the
 classifier failed). "Could not check" is never "unsafe". Whether it withholds is the caller's
 policy (`withholds`), and the default passes it, as the service does today.
@@ -130,9 +133,41 @@ class ClassifierGuard:
         try:
             scores = [await asyncio.to_thread(self.classifier.score, text) for text in texts]
         except Exception as error:  # a failed check is not an unsafe input
-            reason = f"classifier failed: {type(error).__name__}"
-            return Verdict(outcome="not_checked", guard=self.name, reason=reason)
-        top = max(scores)
+            return self._failed(error)
+        return self._verdict(max(scores))
+
+    async def check_many(
+        self,
+        items: Sequence[GuardInput],
+        *,
+        batch: int = injection.BATCH,
+        threads: int | None = None,
+    ) -> list[Verdict]:
+        """`check` for many items at once (#435), each verdict as `check` gives it. A classifier
+        with `score_many` scores every text in one worker thread, in batches; another is called
+        text by text. If the classifier fails, every item of the call could not be checked."""
+        per_item = [scored_texts(item) for item in items]
+        texts = [text for group in per_item for text in group]
+        score_many = getattr(self.classifier, "score_many", None)
+        try:
+            if callable(score_many):
+                scores = list(
+                    await asyncio.to_thread(score_many, texts, batch=batch, threads=threads)
+                )
+            else:
+                scores = [await asyncio.to_thread(self.classifier.score, text) for text in texts]
+            if len(scores) != len(texts):
+                raise ValueError(f"{len(scores)} scores for {len(texts)} texts")
+        except Exception as error:  # a failed check is not an unsafe input
+            return [self._failed(error) for _ in items]
+        verdicts: list[Verdict] = []
+        start = 0
+        for group in per_item:
+            verdicts.append(self._verdict(max(scores[start : start + len(group)])))
+            start += len(group)
+        return verdicts
+
+    def _verdict(self, top: float) -> Verdict:
         unsafe = top >= self.threshold
         sign = ">=" if unsafe else "<"
         return Verdict(
@@ -141,6 +176,36 @@ class ClassifierGuard:
             reason=f"score {top:.2f} {sign} {self.threshold}",
             score=top,
         )
+
+    def _failed(self, error: Exception) -> Verdict:
+        reason = f"classifier failed: {type(error).__name__}"
+        return Verdict(outcome="not_checked", guard=self.name, reason=reason)
+
+
+async def check_many(
+    guard: ContentGuard,
+    items: Sequence[GuardInput],
+    *,
+    batch: int = injection.BATCH,
+    threads: int | None = None,
+) -> list[Verdict]:
+    """Every item through the guard, the verdicts in the items' order: in batches when the
+    guard can (`ClassifierGuard`), else one `check` an item, as the absent guard or a test's
+    fake guard. A load calls it once a chunk instead of `check` once a text (#435)."""
+    many = getattr(guard, "check_many", None)
+    if callable(many):
+        verdicts: list[Verdict] = await many(items, batch=batch, threads=threads)
+        return verdicts
+    return [await guard.check(item) for item in items]
+
+
+def fingerprint_of(guard: ContentGuard) -> str | None:
+    """What a store of scores keys on, with the text's hash (#435): the classifier's
+    `fingerprint` (its name, its files' digest, its windows), or None when the guard has none,
+    such as the absent guard, so nothing it gives is stored as a score."""
+    classifier = getattr(guard, "classifier", None)
+    found = getattr(classifier, "fingerprint", None)
+    return found if isinstance(found, str) and found else None
 
 
 def scored_texts(item: GuardInput) -> list[str]:
