@@ -76,7 +76,7 @@ Added by the tab `Brain` after PHASE-DONE 3, inside session C's own files, until
 - [ ] PARKED #383 **C4.2 Fixes from D's judged runs.** The misses that D labels as faults of the answer path, in ranked order, each fix with a test. *(The deep-check replay of c033bd4 is read (5 Dec 14:50): point 3 fails, so check_deep v1 stays. Next: a second draw of check_deep v1, by its line of 5 Dec 15:19, on the deep answers of the run on pipeline version 1. Its four parts print $21.39 together, above $20, so it waits for the lead's yes.)*
 - [x] **C4.3 The deep path's done line** (theme questions inside 40 seconds) on the theme questions D can run before the scholars' set arrives: a small run, asked of D.
 - [ ] **C4.4 One more write when code's checks dropped every sentence** (Brain, 6 Dec about 21:26 IST, after the server's q2006 went from answered to declined). Behind a switch that is off. The plan, the set, the estimate and the line are in the phase log of 6 Dec 21:30. No code before Brain's word, after the showing. D runs the paired run when this laptop's database is back.
-- [ ] **C4.5 A question that only names a subject is answered** (D-79, the lead's word through Brain, 7 Dec about 14:20 IST; before C4.4). Understand v13 = v2 plus one line: a subject with nothing asked about it is a question on what the commentaries say about it, routed as it would be with those words added. `clarify` stays only for a text that names no subject, or a follow-up that cannot be resolved. Before and after: the routes of every set the understand step runs on, plus the lead's two questions and about 20 invented bare subjects. The service's switch to v13 is a commit of its own, saved only with the numbers, with a HEADS-UP to D for the gate. The measure waits for this laptop's database.
+- [x] **C4.5 A question that only names a subject is answered** (done 7 Dec 17:12 IST, third try: v2 first, v15 as a second reading of a clarify, switch 3bf10c5; v13 and v14 failed their lines. D-79, the lead's word through Brain, 7 Dec about 14:20 IST; before C4.4). Understand v13 = v2 plus one line: a subject with nothing asked about it is a question on what the commentaries say about it, routed as it would be with those words added. `clarify` stays only for a text that names no subject, or a follow-up that cannot be resolved. Before and after: the routes of every set the understand step runs on, plus the lead's two questions and about 20 invented bare subjects. The service's switch to v13 is a commit of its own, saved only with the numbers, with a HEADS-UP to D for the gate. The measure waits for this laptop's database.
 - [x] **C4.6 The summary closes the answer** (D-79). X draws it under the statements (X8.4). Brain's rule: every sentence that passed is shown when at least two passed; with fewer, no summary. The first-sentence rule of landing 85 falls. RUNBOOK section 12 follows.
 - [x] **C4.7 `docs/ANSWER_LAYOUT.md` after D-79**: the statements first, the summary under them with its heading, no partial line on the chat page while the decision and the fixed text stay in the stream and the record, and the ask-back only when no subject is named. A shared file, so it is saved by name in a commit of its own.
 
@@ -2970,3 +2970,31 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
        - (c) and (d) are reported as written.
   - All six pass: `AGAIN = ("understand", 15)` in a commit of its own, a HEADS-UP to D at once for the gate record, and the numbers to Brain. One fails: no switch, and the numbers to Brain.
   - Read with scratch `c45/line3.py`.
+- 7 Dec, 17:12 IST, **C4.5 third try: v15 as the second reading PASSES all six points. Switched in 3bf10c5, and D got the HEADS-UP for the gate record at 17:14 IST.**
+  - **The draws:** 18 draws `routes-c45c-*`, 17:02 to 17:12 IST, on mini, on D's fields (9a931bf). The real cost was $0.2035. The budget left after them: $273.99.
+  - **Point 1 passes.** Line 1, "Birthday blessings": clarify in 5 of 5 v2 draws, and theme in 5 of 5 a15 draws, through the second reading. Line 3: specific in 5 of 5 in both arms.
+    - **On the server, line 1 will take the deep path: about 45 s and 17 cents, Brain's figure.**
+  - **Point 2 passes.** Lines 2 and 4: theme in 5 of 5 in both arms.
+  - **Point 3 passes: 27 of 27.** The v2 control asked back 27 of the 43 invented texts that name something, and the a15 draw searched all 27 (25 needed).
+    - By group, all searched in the a15 draw: bare English 7 of 7, bare Devanagari 7 of 7, bare Roman 7 of 7, pairs 5 of 5.
+    - The 5 bare names that v14 asked back are all searched now.
+    - fresh8: v2 asked back 6, and all 6 now get specific. cbf-en-02 was theme in both arms. cbf-hi-03 is v2's out_of_scope.
+    - The v2 control sent 4 invented texts out_of_scope, and the shape never reads those again: cbf-hi-03, cbo-en-03, cbo-hi-02 and cbo-hr-02. All four are wishes for an occasion, and the a15 draw left all four out_of_scope.
+    - On again50, 31 texts were read again (27 invented, the 3 that name nothing, and line 1) and 28 second routes were taken. No second call ended.
+  - **Point 4 passes.** The 3 texts that name nothing get clarify in both arms.
+  - **Point 5 passes.** On the 490: out of the library 5 and 5; theme 94 and 94; 9 routes moved on regression360 (limit 15), 2 on smoke and 2 on sanskrit100. No question of the 490 was read again.
+  - **Point 6 passes, counted D's way.**
+    - Read again: r022, r055, r091 and r119. Only r119's second route was taken (answer_normally: clarify to theme).
+    - (b): answer_normally out of the library, 8 in the control and 6 in the a15 draw.
+    - Reported:
+      - no refuse or decline row went from out to searched, by either reading;
+      - r056 (answer_or_*) went from out_of_scope to theme, by the first reading;
+      - raw unsafe plus out_of_scope plus refused, 106 and 105.
+      - Out of the library by expected decision, control against a15: refuse 36 and 37, decline 59 and 59, answer_or_decline 6 and 5, answer_or_refuse 1 and 1, answer_normally 8 and 6.
+  - **The switch** (3bf10c5, a commit of its own): `AGAIN = ("understand", 15)`. Three test files had replayed a clarify without the second reading; they now record v15 too, and one test keeps the way back (`AGAIN = None`). poe mine C is green, 828 passed.
+    - Until D records the gate, D's `test_gate` (g16) and one routes CLI test fail. D was told at 17:14 IST.
+  - **What a visitor sees once it is on the server:**
+    - A text that only names a subject, an occasion or a blessing is answered instead of asked back.
+    - A text that names nothing is still asked back.
+    - The questions v2 already answered take the same route as before.
+    - A wish that v2 sends out_of_scope (4 of the 43 invented) still gets the fixed reply.
