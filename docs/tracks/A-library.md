@@ -605,7 +605,11 @@ named B.
     - It costs about $96 to $99 with thinking, or $58 without, and takes 4.5 to 8.5 hours in 15 rounds at the $150 cap.
     - The rounds' ceilings, about $618 in all, exceed the phase budget. The ways out are the lead's: (a) a budget for them, (b) a cap for the one day, or (c) `max_tokens` 4,000.
   - **A on (c) (7482651018):** a reply cut off at the limit is `truncated` and never parsed. The fetch counts it as failed and does not mark it done, so the next run sends that passage again. No passage is lost and no part of a cut reply becomes a set.
-  - A1.7 stays PARKED #38 for the lead's yes, with or without thinking, and the way through the budget.
+  - **D's way (d) (7482686587):** size each round with `--pilot`, with no change to the budget, the cap or `max_tokens`.
+    - That gives 15 rounds, each ceiling $0.86 to $11.03, $98.39 in all, which fits the open phase budget.
+    - A checked it against the command (7482716494): D reads it rightly.
+    - One case added: a passage that fails in a round is sent in the next, so that round can print an estimate above the table's ceiling. It then refuses before sending, or makes a 9th batch that the cap stops. Run it with the printed ceiling, or lower its `--pilot` by the failed count.
+  - A1.7 stays PARKED #38 for the lead's yes, with or without thinking.
 
 ### Decided without the lead
 
