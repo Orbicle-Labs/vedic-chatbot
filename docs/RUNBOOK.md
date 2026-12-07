@@ -111,9 +111,10 @@ The numbers page reads its cost per day from the database, not from the call log
 | `passages_only` | The library's passages for the question, or a list by code. No written answer, never an approved answer, no Claude call | The writing model is down or too slow |
 | `off` | A fixed message, HTTP 503 | The service must stop answering at once |
 
-**The summary on top (D-78).** Since 6 December a written answer of 3 or more statements, in `normal` mode and under the cap, gets a short summary above its statements. Approved answers, lists, fixed replies and cut answers get none.
+**The summary (D-78; under the statements since D-79).** Since 6 December a written answer of 3 or more statements, in `normal` mode and under the cap, gets a short summary. Approved answers, lists, fixed replies and cut answers get none.
+- Since D-79 (7 December), the statements come first and in full. The summary stands under them, with its own heading. The server's page shows it there once session X's page for D-79 (X8.4) has been copied to the server.
 - The summary rests only on the statements shown. Each of its sentences passes the support check against the statements it names.
-- From 4 written sentences up, one that fails is left out and the rest is shown, unless it is the first. The first sentence is the summary's answer, so when it fails there is no summary. Any other failure also means no summary.
+- Every sentence that passes is shown, in order, when at least 2 pass. A sentence that fails is left out, the first one too. With fewer than 2 passing there is no summary (`incomplete`). Section 12 lists the checks.
 - It has its own time limit: 9 s, or 14 s for a detailed answer on the deep path. It never fails an answer: when it is late or fails, the answer goes out without it.
 - `uv run vedic ops summaries` checks the last 24 hours from the audit rows. `--hours N` gives another span, and `--request <id>` (repeatable) checks the named questions. It is free and reads only.
   - One line per question: the outcome (`shown`, `late`, `failed`, `empty` or `incomplete`), its time, the sentences written and shown, the checks that dropped one, and the answer's time and cost.
@@ -420,7 +421,7 @@ Write each paid command alone on its line, with its ceiling once. In a phase, th
   - `--control` marks the changed answers again exactly as the run showed them, in `<id>/control/`.
   - The estimate is $0.05 a check plus the judge's worst case over all deep answers: $8.10 and $8.34 a part on the two full runs of 4 and 5 Dec. A real check costs $0.0255 at the median (301 calls, 3 to 5 Dec).
 
-**Measuring the summary on top (D-78, measure f):** every run asks with the summary off, unless it names `--summary`.
+**Measuring the summary (D-78, measure f):** every run asks with the summary off, unless it names `--summary`.
 - `vedic eval run --summary` and `vedic eval redteam --summary` ask with it on, as the service has it.
   - They are refused while the service has the summary off, with `--invented`, and with `--history`: a summary run never goes into `history.csv`.
   - A resumed run must keep the same setting.
