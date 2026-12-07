@@ -1,4 +1,5 @@
-// X8.2: the summary on top of an answer, as the page folds it from the stream. Node alone.
+// X8.2 and X8.4: the summary of an answer, under its statements, as the page folds it from the
+// stream. Node alone.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -17,7 +18,7 @@ import {
 } from '../src/stream/answer.ts';
 import { toStreamEvent } from '../src/stream/events.ts';
 import type { StreamEvent } from '../src/stream/events.ts';
-import { stageText, t } from '../src/strings.ts';
+import { hasText, stageText, t } from '../src/strings.ts';
 import { STREAMS, recordedStream } from './recorded.ts';
 
 function events(recorded: readonly RecordedEvent[]): StreamEvent[] {
@@ -114,13 +115,21 @@ test('the summary stage is the live line while the summary is written, in both l
   assert.equal(currentStage(EMPTY_VIEW), null);
 });
 
-test('the fold label counts the statements in both languages', () => {
-  assert.equal(t('ui.statements', { count: 1 }), '1 statement');
-  assert.equal(t('ui.statements', { count: 5 }), '5 statements');
-  assert.equal(t('ui.statements', { count: 5 }, 'hi'), '5 कथन');
+test('the summary and its wait say the statements stand above them, in both languages (X8.4)', () => {
+  assert.equal(t('ui.summary'), 'Summary');
+  assert.equal(t('ui.summary', {}, 'hi'), 'सार');
+  for (const lang of ['en', 'hi'] as const) {
+    for (const key of ['ui.summary_note', 'ui.summary_pending_hint']) {
+      assert.doesNotMatch(t(key, {}, lang), /below|नीचे/, `${key} ${lang}`);
+      assert.match(t(key, {}, lang), /above|ऊपर/, `${key} ${lang}`);
+    }
+  }
+  for (const key of ['ui.who_said_what', 'ui.statements', 'ui.statements.one']) {
+    for (const lang of ['en', 'hi'] as const) assert.equal(hasText(key, lang), false, `${key}: the fold is gone, and its words with it`);
+  }
 });
 
-// ---- summary_planned (D's field, agreed 6 Dec): the statements wait in the fold ----
+// ---- summary_planned (D's field, agreed 6 Dec): the summary is awaited under the statements ----
 
 function upTo(list: StreamEvent[], kind: string, stage?: string): StreamEvent[] {
   const at = list.findIndex((event) => event.event === kind && (stage === undefined || (event.event === 'stage' && event.data.stage === stage)));
@@ -136,7 +145,7 @@ test('summary_planned on the first stage event is kept for the whole answer', ()
   assert.equal(foldEvents(plain).summaryPlanned, false);
 });
 
-test('with a plan, the statements wait from the first one until the summary comes', () => {
+test('with a plan, the summary is awaited from the first statement until it comes', () => {
   const firstSentence = foldEvents(upTo(WITH_SUMMARY, 'sentence'));
   assert.equal(waitsForSummary(firstSentence), true);
   assert.equal(summaryStarted(firstSentence), false, 'more statements may still come');
@@ -144,7 +153,7 @@ test('with a plan, the statements wait from the first one until the summary come
   assert.equal(waitsForSummary(writing), true);
   assert.equal(summaryStarted(writing), true, 'every statement is in once the summary is being written');
   assert.equal(waitsForSummary(foldEvents(upTo(WITH_SUMMARY, 'summary'))), false, 'the summary came');
-  assert.equal(waitsForSummary(foldEvents(WITH_SUMMARY.slice(0, 2))), false, 'nothing to hold before a statement');
+  assert.equal(waitsForSummary(foldEvents(WITH_SUMMARY.slice(0, 2))), false, 'nothing to sum up before a statement');
 });
 
 test('with a plan and no summary, done ends the wait and the answer is as before', () => {
@@ -156,14 +165,14 @@ test('with a plan and no summary, done ends the wait and the answer is as before
   assert.deepEqual(ended.sentences, foldEvents(recordedStream('answer')).sentences);
 });
 
-test('without a plan nothing waits: the statements show as they arrive', () => {
+test('without a plan nothing is awaited', () => {
   const plain = events(withSummary(ANSWER, { planned: false }));
   for (let i = 1; i <= plain.length; i += 1) {
     assert.equal(waitsForSummary(foldEvents(plain.slice(0, i))), false, String(i));
   }
 });
 
-test('a plan never holds a list or passages', () => {
+test('a plan never awaits a summary for a list or passages', () => {
   const planned = foldEvents(upTo(WITH_SUMMARY, 'sentence'));
   assert.equal(waitsForSummary({ ...planned, list: { kind: 'deity', total: 1, rows: [], complete: true } }), false);
 });
@@ -256,7 +265,7 @@ test("the fake's summary answer has the server's order and keys", () => {
   assert.equal(summaryDone?.data.count, SUMMARY_TEXTS.length, "the server's stage done counts the summary's sentences");
 });
 
-test("in the server's order the page holds the statements from the first one until the summary", () => {
+test("in the server's order the page awaits the summary from the first statement until it comes", () => {
   const stream = serverShaped();
   assert.deepEqual(order(stream), SERVER_ORDER);
   assert.deepEqual(keysOf(stream), SERVER_KEYS);

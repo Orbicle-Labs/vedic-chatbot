@@ -12,7 +12,7 @@ export interface StageData {
   elapsed_ms: number | null;
   count: number | null; // set on a stage's done event, such as the passages found
   // On the request's first stage event when the server's summary switch is on (X8.2, D-78): a
-  // summary may follow the statements, so the page collects them in the fold until it comes.
+  // summary may follow the statements, so the page keeps its place under them until it comes.
   summary_planned?: boolean;
 }
 
@@ -124,7 +124,7 @@ export interface DoneData {
   approved_answer_id: string | null;
   fixed_text: string | null; // the fixed reply chosen by code, shown as given
   // An approved answer's own decision, the one it was approved with (audit 2.1). A partial one's
-  // fixed_text is its partial notice, drawn below its sentences beside the committee's mark.
+  // fixed_text is its partial notice, which the chat page no longer draws (D-79, X8.5).
   original_decision?: 'answered' | 'partial';
   // The reply's script when it is not its language's usual one, such as Latn for Hindi typed in
   // Roman letters (audit 2.4): the answer is then tagged hi-Latn, not hi.

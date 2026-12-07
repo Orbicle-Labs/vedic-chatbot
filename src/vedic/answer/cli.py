@@ -115,10 +115,10 @@ def lines(event: Event) -> list[str]:
         for passage in event.passages:
             out += ["", passage.reference.display, passage.text]
         return out
-    if event.kind == "summary" and event.summary:  # D-78: the page draws it above the answer
+    if event.kind == "summary" and event.summary:  # D-78: the page draws it under the answer
         return [
             "",
-            "Summary (on top of the answer on the page):",
+            "Summary (under the answer on the page):",
             *(f"  {s.text} (statements {', '.join(map(str, s.rests_on))})" for s in event.summary),
         ]
     if event.kind == "references":

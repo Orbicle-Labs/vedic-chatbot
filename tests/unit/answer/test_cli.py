@@ -213,7 +213,7 @@ def test_the_summary_is_shown_with_its_statements_and_counted_on_the_numbers_lin
     )
     assert cli.lines(Event(kind="summary", summary=summary)) == [
         "",
-        "Summary (on top of the answer on the page):",
+        "Summary (under the answer on the page):",
         "  An Invented Work says the lamp burns. (statements 1, 3)",
         "  Another Invented Work calls it care. (statements 2)",
     ]

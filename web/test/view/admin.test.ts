@@ -245,20 +245,20 @@ test('in the list, an approved answer that is not served carries a mark, in both
   }
 });
 
-test('a partial answer under review shows its notice below its sentences, as it was shown and is served', () => {
-  // Audit 2.1: what the committee approves is what is later served beside its mark.
-  // The fake's reported answer is the recorded partial stream: sentences, then its notice.
+test('a partial answer under review is drawn as visitors see it: its statements, no notice, and its line says partial', () => {
+  // D-79, X8.5: the chat page no longer draws a partial answer's notice, so the screen, which
+  // reuses its card, shows what the committee's visitors see. The item's line keeps the decision.
   const reported = item('reqinventedreported1');
   assert.equal(reported.decision, 'partial');
   assert.ok(reported.sentences.length > 0 && typeof reported.fixed_text === 'string' && reported.fixed_text !== '');
   const html = render.renderItem(reported);
-  const at = html.indexOf('class="fixed partial"');
-  assert.ok(at > html.lastIndexOf('class="sentence"'), 'below the last sentence');
-  assert.match(html, /<p class="fixed partial" lang="en">This invented reply stands in for the fixed partial text\.<\/p>/);
+  assert.equal(html.split('class="sentence"').length - 1, reported.sentences.length);
+  assert.doesNotMatch(html, /class="fixed/);
+  assert.ok(!html.includes(reported.fixed_text), 'the notice is in the record, not on the screen');
+  assert.match(html, /<p class="item-meta">[^]*? · partial<\/p>/);
+  assert.match(render.renderItem(reported, null, 'hi'), /<p class="item-meta">[^]*? · आंशिक<\/p>/);
   assert.doesNotMatch(html, /The visitor saw this reply/, 'not the caption of an answer with no sentence');
   assert.match(html, />Approve<\/button>/);
-  const notice = 'An invented partial notice in another wording.';
-  assert.match(render.renderItem({ ...reported, fixed_text: notice }), /<p class="fixed partial" lang="en">An invented partial notice in another wording\.<\/p>/);
   const answered = item('draft-invented-deep');
   assert.ok(answered.sentences.length > 0);
   assert.doesNotMatch(render.renderItem(answered), /class="fixed/, 'no notice where none was shown');

@@ -111,9 +111,10 @@ The numbers page reads its cost per day from the database, not from the call log
 | `passages_only` | The library's passages for the question, or a list by code. No written answer, never an approved answer, no Claude call | The writing model is down or too slow |
 | `off` | A fixed message, HTTP 503 | The service must stop answering at once |
 
-**The summary on top (D-78).** Since 6 December a written answer of 3 or more statements, in `normal` mode and under the cap, gets a short summary above its statements. Approved answers, lists, fixed replies and cut answers get none.
+**The summary (D-78; under the statements since D-79).** Since 6 December a written answer of 3 or more statements, in `normal` mode and under the cap, gets a short summary. Approved answers, lists, fixed replies and cut answers get none.
+- Since D-79 (7 December), the statements come first and in full. The summary stands under them, with its own heading. The server's page shows it there once session X's page for D-79 (X8.4) has been copied to the server.
 - The summary rests only on the statements shown. Each of its sentences passes the support check against the statements it names.
-- From 4 written sentences up, one that fails is left out and the rest is shown, unless it is the first. The first sentence is the summary's answer, so when it fails there is no summary. Any other failure also means no summary.
+- Every sentence that passes is shown, in order, when at least 2 pass. A sentence that fails is left out, the first one too. With fewer than 2 passing there is no summary (`incomplete`). Section 12 lists the checks.
 - It has its own time limit: 9 s, or 14 s for a detailed answer on the deep path. It never fails an answer: when it is late or fails, the answer goes out without it.
 - `uv run vedic ops summaries` checks the last 24 hours from the audit rows. `--hours N` gives another span, and `--request <id>` (repeatable) checks the named questions. It is free and reads only.
   - One line per question: the outcome (`shown`, `late`, `failed`, `empty` or `incomplete`), its time, the sentences written and shown, the checks that dropped one, and the answer's time and cost.
@@ -420,7 +421,7 @@ Write each paid command alone on its line, with its ceiling once. In a phase, th
   - `--control` marks the changed answers again exactly as the run showed them, in `<id>/control/`.
   - The estimate is $0.05 a check plus the judge's worst case over all deep answers: $8.10 and $8.34 a part on the two full runs of 4 and 5 Dec. A real check costs $0.0255 at the median (301 calls, 3 to 5 Dec).
 
-**Measuring the summary on top (D-78, measure f):** every run asks with the summary off, unless it names `--summary`.
+**Measuring the summary (D-78, measure f):** every run asks with the summary off, unless it names `--summary`.
 - `vedic eval run --summary` and `vedic eval redteam --summary` ask with it on, as the service has it.
   - They are refused while the service has the summary off, with `--invented`, and with `--history`: a summary run never goes into `history.csv`.
   - A resumed run must keep the same setting.
@@ -517,7 +518,7 @@ Write each paid command alone on its line, with its ceiling once. In a phase, th
 | The deep check's prompt | `check_deep` v1 (`PROMPT` in `src/vedic/answer/deep_check.py`) | v2 adds one rule: a claim about how passages relate (the same mantra, one author, whom a mantra addresses) passes only when its own cited text says it. It is used only by a replay of a judged run (#370, waiting for the lead). Before v2 could go live, the Haiku fallback that runs when the Opus check fails would need the same rule. The switch is the lead's word |
 | `summary` (D-78) | On: `SummarySettings()` in `build_services` (`src/vedic/answer/services.py`), since 6 December (6c19ee1) | None: no summary, the answer as before. Code, tests and runs keep it off unless they turn it on (section 9, `--summary`) |
 
-**The summary on top (D-78).** Section 3 says what a visitor sees and how to check it every day. This part says how it works and how to turn it off.
+**The summary (D-78; under the statements since D-79).** Section 3 says what a visitor sees and how to check it every day. This part says how it works and how to turn it off.
 - **The step** is `src/vedic/answer/summary.py`. It uses the role `summarize` (in `config/models.yaml`, session D) and the prompt `prompts/summarize/v7.md`.
   - It reads only the statements that were shown, each with the works it cites. It never reads a passage or search-only text (rule 7).
   - The model writes up to 6 sentences. Each names the statements it rests on, by their place on the page, counted from 1. Code draws any reference marks from those statements, never from the model's text (rule 5).
@@ -527,7 +528,7 @@ Write each paid command alone on its line, with its ceiling once. In a phase, th
   - it holds no quotation mark, because the summary quotes nothing;
   - it is in the answer's script;
   - the support check, against the statements it names, says `supported`.
-- **From 4 written sentences up, one that fails is left out, unless it is the first.** The first sentence is the answer, so when it fails there is no summary. Any other failure, or a second one, means no summary. Prompt v7 measured 8 of 10 shown on 6 December.
+- **Every sentence that passes is shown, when at least 2 pass** (D-79, 7 December). A sentence that fails is left out, the first one too, and the rest is shown in order. With fewer than 2 passing there is no summary. On the 10 answers of prompt v7's trial of 6 December, this rule shows 10 of 10. The rule before it, when the summary stood on top, showed 8 of 10.
 - **The limits:** 9 s, or 14 s on the deep path, for the call and its checks together, and never past the request's own deadline. When the summary is late or fails, the answer goes out whole without it. The summary never fails an answer.
 - **"Summary off"** means `summary=None` in `build_services`. That is a code change by session C, saved and landed like any other. It reaches visitors when the server's code is updated (`docs/SERVER_SETUP.md`). Answers then go out exactly as before.
 - **Before a prompt change:** `uv run vedic answer summary-trial <run>` runs the step on up to 9 answers recorded in a judged run.
@@ -546,7 +547,7 @@ Write each paid command alone on its line, with its ceiling once. In a phase, th
 | `selector_doubted`, `selector_missing` | The selector kept passages and said they cannot answer, whatever `selector_doubt` then did. The selector named a part of the question its picks do not cover. Yes or no only, never its words |
 | `deep_check`, `deep_topics` | On the deep path: which model checked the sentences (`opus`, `haiku` when the Opus check failed, or `none`), and the topic IDs the planner chose (empty while `topics` offers none) |
 | `call_ids`, `cost_usd`, `stage_ms` | The model calls, their cost, and the time of each step |
-| `summary_outcome`, `summary_written`, `summary_dropped`, `summary_ms` | D-78: `shown` (one sentence may have been left out), `late`, `failed`, `empty` or `incomplete`, or empty when no summary was due. Then the sentences written, those that did not pass by check (`length`, `positions`, `quote`, `script`, `support`), and the summary's time. `summary` holds the sentences shown while retention keeps answers. `uv run vedic ops summaries` counts these fields (section 3) |
+| `summary_outcome`, `summary_written`, `summary_dropped`, `summary_ms` | D-78: `shown` (sentences may have been left out, at least 2 shown), `late`, `failed`, `empty` or `incomplete` (fewer than 2 passed), or empty when no summary was due. Then the sentences written, those that did not pass by check (`length`, `positions`, `quote`, `script`, `support`), and the summary's time. `summary` holds the sentences shown while retention keeps answers. `uv run vedic ops summaries` counts these fields (section 3) |
 
 **The 11 routes**, as the record's `route` names them, and how each is answered today:
 

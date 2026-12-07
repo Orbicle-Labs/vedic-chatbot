@@ -11,6 +11,7 @@ import {
   foldEvents,
   inPlanOrder,
   markers,
+  shownFixedText,
   stillWorking,
 } from '../src/stream/answer.ts';
 import type { StreamEvent } from '../src/stream/events.ts';
@@ -336,6 +337,31 @@ test('a partial answer keeps its sentences and the fixed partial line', () => {
   assert.equal(view.decision, 'partial');
   assert.equal(view.sentences.length, 1);
   assert.equal(view.fixedText, 'Invented partial line.');
+});
+
+test('a partial answer keeps its line in the view, and the page draws it nowhere (D-79, X8.5)', () => {
+  const partial = foldEvents([sentence('An invented answered part.', 'p-1', ['WorkA']), done('partial', 'Invented partial line.')]);
+  assert.equal(partial.fixedText, 'Invented partial line.', 'the stream and the record still carry it');
+  assert.equal(shownFixedText(partial), null);
+  const recorded = foldEvents(recordedStream('partial'));
+  assert.ok(recorded.fixedText !== null);
+  assert.equal(shownFixedText(recorded), null);
+  // An approved answer that was partial carries the same notice: not drawn either.
+  const approved = foldEvents(recordedStream('approved_partial'));
+  assert.equal(approved.decision, 'approved');
+  assert.equal(approved.originalDecision, 'partial');
+  assert.ok(approved.fixedText !== null);
+  assert.equal(shownFixedText(approved), null);
+  assert.equal(foldEvents(recordedStream('approved')).originalDecision, null, 'no field, none');
+  // Every other fixed reply shows as given.
+  for (const name of ['not_found', 'declined_related', 'blocked', 'list', 'passages']) {
+    const view = foldEvents(recordedStream(name));
+    assert.ok(view.fixedText !== null, name);
+    assert.equal(shownFixedText(view), view.fixedText, name);
+  }
+  const declined = foldEvents([done('declined', 'Invented decline.')]);
+  assert.equal(shownFixedText(declined), 'Invented decline.');
+  assert.equal(shownFixedText(foldEvents([sentence('An invented point.', 'p-1', ['WorkA']), done('answered')])), null);
 });
 
 test('an approved answer carries its approved answer ID', () => {

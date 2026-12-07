@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-import { SILENT_STAGES, canAskDetailed, canReport, foldEvents, markers } from '../src/stream/answer.ts';
+import { SILENT_STAGES, canAskDetailed, canReport, foldEvents, markers, shownFixedText } from '../src/stream/answer.ts';
 import type { AnswerView } from '../src/stream/answer.ts';
 import { toStreamEvent } from '../src/stream/events.ts';
 import type { StreamEvent } from '../src/stream/events.ts';
@@ -91,7 +91,9 @@ test('a partial answer keeps its line, a decline its fixed reply, and only answe
     const view = folded(stream);
     const decision = stream.kept.decision;
     if (decision === 'partial') assert.ok(view.fixedText !== null && view.sentences.length > 0, stream.qid);
+    if (decision === 'partial') assert.equal(shownFixedText(view), null, `${stream.qid}: the line is kept, not drawn (X8.5)`);
     if (decision === 'declined') assert.ok(view.fixedText !== null && view.references.length === 0, stream.qid);
+    if (decision === 'declined') assert.equal(shownFixedText(view), view.fixedText, stream.qid);
     assert.equal(canAskDetailed(view), decision === 'answered' || decision === 'partial', stream.qid);
     assert.equal(canReport(view), true, stream.qid);
   }

@@ -24,13 +24,12 @@ export function useReducedMotion(): boolean {
 }
 
 /**
- * How many words of a run of text show now. `run` names the run: when it changes (the summary
- * came, so the cursor walks the summary now), the count starts again from 0. `total` may grow
- * while the stream brings more text; the cursor then goes on from where it is. `whole` shows the
- * run whole at once: text the visitor has already read is never typed out again.
+ * How many words of a run of text show now. `run` names the run: when it changes, the count
+ * starts again from 0. `total` may grow while the stream brings more text, such as the summary
+ * after the statements; the cursor then goes on from where it is.
  */
-export function useReveal(run: string, total: number, whole = false): number {
-  const animate = useContext(RevealContext) && !whole;
+export function useReveal(run: string, total: number): number {
+  const animate = useContext(RevealContext);
   const [state, setState] = useState(() => ({ run, words: animate ? 0 : Number.POSITIVE_INFINITY }));
   const words = state.run === run ? state.words : 0;
   useEffect(() => {

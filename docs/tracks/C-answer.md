@@ -76,6 +76,9 @@ Added by the tab `Brain` after PHASE-DONE 3, inside session C's own files, until
 - [ ] PARKED #383 **C4.2 Fixes from D's judged runs.** The misses that D labels as faults of the answer path, in ranked order, each fix with a test. *(The deep-check replay of c033bd4 is read (5 Dec 14:50): point 3 fails, so check_deep v1 stays. Next: a second draw of check_deep v1, by its line of 5 Dec 15:19, on the deep answers of the run on pipeline version 1. Its four parts print $21.39 together, above $20, so it waits for the lead's yes.)*
 - [x] **C4.3 The deep path's done line** (theme questions inside 40 seconds) on the theme questions D can run before the scholars' set arrives: a small run, asked of D.
 - [ ] **C4.4 One more write when code's checks dropped every sentence** (Brain, 6 Dec about 21:26 IST, after the server's q2006 went from answered to declined). Behind a switch that is off. The plan, the set, the estimate and the line are in the phase log of 6 Dec 21:30. No code before Brain's word, after the showing. D runs the paired run when this laptop's database is back.
+- [ ] **C4.5 A question that only names a subject is answered** (D-79, the lead's word through Brain, 7 Dec about 14:20 IST; before C4.4). Understand v13 = v2 plus one line: a subject with nothing asked about it is a question on what the commentaries say about it, routed as it would be with those words added. `clarify` stays only for a text that names no subject, or a follow-up that cannot be resolved. Before and after: the routes of every set the understand step runs on, plus the lead's two questions and about 20 invented bare subjects. The service's switch to v13 is a commit of its own, saved only with the numbers, with a HEADS-UP to D for the gate. The measure waits for this laptop's database.
+- [x] **C4.6 The summary closes the answer** (D-79). X draws it under the statements (X8.4). Brain's rule: every sentence that passed is shown when at least two passed; with fewer, no summary. The first-sentence rule of landing 85 falls. RUNBOOK section 12 follows.
+- [x] **C4.7 `docs/ANSWER_LAYOUT.md` after D-79**: the statements first, the summary under them with its heading, no partial line on the chat page while the decision and the fixed text stay in the stream and the record, and the ask-back only when no subject is named. A shared file, so it is saved by name in a commit of its own.
 
 ## Paid runs
 
@@ -2788,3 +2791,41 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     6. The extra write costs at most $0.03 at the median, and none costs above $0.05 (Brain, on D's note 4: a first write alone passed $0.03 in about 1 call of 100).
     - These points were changed on landing 86's cross-check, before any run. The first form of points 5 and 6 was "`ms_to_end` under 25 s and none past the request's deadline" and "at most $0.03 each".
   - **Verdict.** If every point passes, Brain takes the counts to the lead, and the switch goes on in `build_services` as its own commit on the lead's word. If any point fails, the switch stays off and the reason goes in this log.
+- 7 Dec about 14:10 IST, **summarize v7 live on the server** (the lead's update). Brain's two test questions: q2006 (English, request 6b0e2e47) and q1000 (Hindi, f0fa76b0), each with 4 sentences. Every letter of the Hindi one is Devanagari. C's free reading from the v7 trial reports (scratch c385/summary_shape.py):
+  - The English q2006 has the same shape as in the trial: 3 of 4 sentences of 30 words or more, and the first sentence rests on one statement. Its statements come from different works, each saying something different.
+  - Over the trial, sentences of 30 words or more were 10 of 21 under v6 and 6 of 35 under v7. A first sentence resting on one statement: v6 0 of 5, v7 3 of 8.
+  - No change was made.
+- 7 Dec 14:32 IST, **D-79 (the lead's word through Brain, about 14:20 IST): C4.5, C4.6 and C4.7, before C4.4.**
+  - **What the lead saw on the server:**
+    - A two-word question naming only a subject was asked back. The same words with "according to Vedas" added got a deep answer.
+    - That deep answer had no summary.
+    - The partial line under it, which X stops drawing (X8.5).
+  - **Plan:** C4.6 first, then C4.5's prompt and tests, then C4.7, each in a commit of its own.
+    - Postgres on this laptop refuses the password (Brain, 14:29 IST). So C4.5's route measure and the service's switch to v13 wait for it.
+    - The measure has two draws, each its own command with a ceiling of about $0.65: a v2 control and v13, on regression360, smoke, sanskrit100, the red-team pack, the lead's two questions and about 20 invented bare subjects. Brain gave the go and the size.
+  - **C4.6, recount first (free), from the v7 trial of 6 Dec** (reports 20261206-202643 and -202729, 10 answers):
+    - Under the new rule, all 10 would be shown: the 8 shown before, with the same sentences, and both that were not.
+    - q1015 (5 written, 3 failed the support check): shown with 2.
+    - q2008 (5 written, its first failed the support check): shown with 4. That first sentence joined three statements in 36 words.
+    - Nothing speaks against the rule. The change:
+      - `_may_show` asks only that at least `MIN_SHOWN` (2) sentences pass. Code asks it before any support check is paid for, and again after the verdicts.
+      - `LEAVE_ONE_FROM` and `left_out_allowed` are gone.
+      - A one-sentence reply is now `incomplete`.
+    - Tests:
+      - two of four failing leaves two, which are shown;
+      - three of four failing leaves one, so no summary;
+      - a failed first sentence is left out like any other;
+      - code leaving one pays for no check.
+    - `vedic answer ask` prints "Summary (under the answer on the page)".
+  - **Prompt v7 has two lines that read wrong for a closing summary:**
+    - line 1, "stands on top of an answer";
+    - line 8, "a summary whose first sentence does not hold is not shown".
+    - Told to Brain. v7 ran in recorded trials, so a change would be a v8.
+    - **Brain's word:** write v8 with only those two lines changed, and trial it on the same 10 answers, about 7 cents, after C4.5's prompt and C4.7. Wire it only on Brain's word, with the numbers beside v7's.
+  - **Saved for landing 89:**
+    - 2d4d281: C4.6's code and tests.
+    - 1599fc7: RUNBOOK section 12, saved alone. D saved section 3 as 151d5dc.
+    - a4d28ba: line 1 of `prompts/judge_summary/v1.md`, in D's words. v1 never ran, so it changed in place.
+    - 1f85df8: understand v13 and its 5 tests, not wired. `output_model` gives the harm shape to v7 to v12 only, so v13 is sent v2's shape.
+    - 63a5a53: C4.7, `docs/ANSWER_LAYOUT.md`, saved alone, with the page's details from X's c3d5e04.
+  - **C4.5 waits for the database.** Its set is invented, outside Git: about 20 bare subjects in English, in Hindi in Devanagari and in Hindi in Roman letters, 3 texts that name nothing, and the lead's two questions. The service's switch to v13 comes only with the numbers.

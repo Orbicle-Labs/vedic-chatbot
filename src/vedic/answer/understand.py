@@ -83,8 +83,11 @@ class UnderstandOut(BaseModel):
 # From prompt v7 (#222, the lead's harm rule of 3 Dec): one more field, whether the question
 # asks for a way to harm someone. A prompt before v7 is sent the shape above, unchanged, so its
 # calls and their recordings stay as they were. prompts/understand/schema_v7.json holds it, for
-# v7 and every later version (v8 changes only the words of the harm line).
+# v7 to v12 (v8 changes only the words of the harm line).
 HARM_FROM = 7
+# v7 to v12 all moved routes on #222, so the flag is asked beside the call (request_check).
+# v13 (D-79, 7 Dec) is v2 with one line on a question that only names a subject: v2's shape.
+HARM_UNTIL = 12
 
 
 class UnderstandOutHarm(UnderstandOut):
@@ -93,7 +96,7 @@ class UnderstandOutHarm(UnderstandOut):
 
 def output_model(prompt: tuple[str, int]) -> type[UnderstandOut]:
     """The output shape a version of the understand prompt is sent with."""
-    return UnderstandOutHarm if prompt[1] >= HARM_FROM else UnderstandOut
+    return UnderstandOutHarm if HARM_FROM <= prompt[1] <= HARM_UNTIL else UnderstandOut
 
 
 class CodeFacts(BaseModel):
