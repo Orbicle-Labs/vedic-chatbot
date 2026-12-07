@@ -29,7 +29,7 @@ The keys the app reads are `VEDIC_ANTHROPIC_API_KEY`, `VEDIC_GEMINI_API_KEY` and
   - the database: `ok`, `unreachable`, or `timeout` after 2 seconds;
   - the operating mode, and `may_pay` (false past the daily cap);
   - the search arms wired, those `config/pipeline.yaml` enables, and those missing;
-  - `search`: `dense`, `lexical`, `lexical_fallback` (a dense arm is enabled but not wired), or `none`;
+  - `search`: `dense` (a dense arm was wired), `lexical`, `lexical_fallback` (a dense arm is enabled and none was wired, so no vector answers), or `none`. A dense arm missing beside one that was wired, such as `dense_question` on the full library (#38), is named among the problems, and `search` stays `dense`;
   - the content guard's state: the injection filter, or the absent guard and what it still lacks (#168, section 6);
   - and `problems`, each by a short name.
 - `status` is `ready`, `degraded` or `not_ready`.
