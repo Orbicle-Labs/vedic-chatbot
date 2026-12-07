@@ -574,6 +574,15 @@ named B.
 - **Landing 78: #416 merged** (6 Dec, merge 741d3c5, at the reviewed head 72cb8aa). It was a hand-off at A's NEED: the summary off in the theme drafts is on `main`.
   - A's cross-check of B's 21008ce was OK (7459006659), and B's of A was OK too (7458998860).
   - A3.1 stays PARKED #402. D's pilot of 3 on the Answer laptop still waits for the lead's question file, languages and word on the money.
+- **7 Dec: the Data laptop on again (#432 from L).** The Answer laptop's landings 86 to 91 need nothing from A, and the theme command's answer-path names are unchanged on `main`.
+  - Landing 79 (#433, merge 858c203, at c45c0b4): A's cross-check of B's db73744 was OK (7481817681), and B's of A's 9a496ff was OK too (7481805033).
+- **7 Dec: the 50 theme questions proposed, L's free task on #432 (#402, 7481927002).** It is a proposal only: the lead chooses, and nothing is run.
+  - **What they are:** 50 broad questions in English and in Hindi (Devanagari), written by A in plain words. They hold no library text and no topic label, and none needs a quoted word of a mantra. None uses the word mantra, so the list route cannot take one.
+  - **How they spread:** over topic list v1's 19 top-level groups, in proportion to each group's topic count (392 in all), by largest remainder. Of the three groups tied at 2.55, the lowest ID got the extra seat.
+  - **The pilot:** th18, th30 and th40, proposed as one in English, one in Hindi, one in English (ceiling $0.66).
+  - **Cost:** at most $11.00 for one language and $22.00 for both.
+  - **Overlap:** compared with the 850 questions of `evals/sets` by shared words, none is close.
+  - A3.1 stays PARKED #402 for the lead's choice, languages and word on the money.
 
 ### Decided without the lead
 
