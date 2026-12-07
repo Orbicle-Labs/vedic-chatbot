@@ -11,8 +11,10 @@ for an operator and for a proxy's health check, each thing a question needs:
     database   reached within two seconds, or not: the library, the mode and the audit row
     arms       the search arms wired, and those config/pipeline.yaml enables that were not.
                Without the exact and the keyword arm no question can be searched
-    search     dense, or lexical_fallback when a dense arm is enabled and not wired: the
-               service then answers from exact and keyword search alone, and says so here
+    search     dense when a dense arm was wired, or lexical_fallback when a dense arm is
+               enabled and none was wired: the service then answers from exact and keyword
+               search alone, and says so here. A dense arm missing beside one that was wired
+               is named among the problems, and the search stays dense
     mode       the operating mode a question gets now, and whether the daily cap is reached
 
 Ready and degraded are different. A service in lexical fallback, in a restricted mode or
@@ -107,11 +109,17 @@ async def check(
         problems.append("mode_off")
     ready = not problems
 
+    # A dense arm that answers makes the search dense, even when another dense arm is missing:
+    # the full library has dense_passage and no sets for dense_question (#38), and its answers
+    # use vectors. The missing arm is still named among the problems. Lexical fallback is only
+    # when a dense arm is turned on and none was wired, so no vector answers at all.
     dense_off = [arm for arm in missing if arm.startswith("dense")]
     if not has_pipeline or lacking:
         search = "none"
+    elif _dense(arms):
+        search = "dense"
     else:
-        search = "lexical_fallback" if dense_off else "dense" if _dense(arms) else "lexical"
+        search = "lexical_fallback" if dense_off else "lexical"
     # With no pipeline, no arm is wired: that is one problem, said once, not one line an arm.
     notes = [f"arm_not_wired:{arm}" for arm in missing if has_pipeline and arm not in REQUIRED_ARMS]
     if mode in ("approved_only", "passages_only"):
