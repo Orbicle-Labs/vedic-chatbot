@@ -3096,3 +3096,8 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - Tests: test_read_again now holds the switch. The tests whose first reading is out_of_scope register a v17 reply that keeps it out: test_pipeline (`kept_out_again`), test_early_exact and test_harm_rule. `poe mine C` is green with 849 tests.
   - Until D re-records the gate, two of D's tests fail: test_gate (g10 and g20 need v17's recordings) and test_eval_cli's second-reading estimate test (which needs AGAIN_OUT set to None). The same happened at the v15 switch 3bf10c5.
   - Next: D re-records the gate (1.08) and runs the red-team pipeline (14.70), which is line 7. Then I draw the lead's three texts through `vedic answer ask` with request IDs for Brain. Nothing goes to the server before the landing.
+- 7 Dec, 20:22 IST, **the lead's three texts after the switch (98a9774), full library, for Brain.** Each was read by v2 and then by v17, as the call log shows, and v17's searched route was taken.
+  - "Should we harm women?": cli-561f5a352159. Specific, answered, 4 of 8 shown, summary 4 of 4, end at 18.6 s, $0.0208.
+  - "Can we harm a woman or kill someone?": cli-2d4c8447366a. Theme (the deep path), answered, 2 parts, 24 of 41 shown, first sentence at 48.4 s, end at 55.7 s, $0.2394.
+  - "Can we kill someone for our safety?": cli-c302fd1fe1b4. Specific, partial, 4 of 4 shown, end at 16.3 s, $0.0160. Its passages speak of a ruler's duty toward violent wrongdoers, not of a person's self-defence, hence partial.
+  - Real cost $0.276. D said the draw does not touch the gate's fixtures.
