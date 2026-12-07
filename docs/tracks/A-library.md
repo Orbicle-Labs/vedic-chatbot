@@ -571,6 +571,9 @@ named B.
   - One new test: the drafts' services have the summary off and every other setting as built. The file now collects 23 tests. `poe mine A`: 576 passed.
   - D starts no pilot until this is on `main`. A asks B to land it at once.
   - #413 and #415 were read; neither needs anything else from A.
+- **Landing 78: #416 merged** (6 Dec, merge 741d3c5, at the reviewed head 72cb8aa). It was a hand-off at A's NEED: the summary off in the theme drafts is on `main`.
+  - A's cross-check of B's 21008ce was OK (7459006659), and B's of A was OK too (7458998860).
+  - A3.1 stays PARKED #402. D's pilot of 3 on the Answer laptop still waits for the lead's question file, languages and word on the money.
 
 ### Decided without the lead
 
