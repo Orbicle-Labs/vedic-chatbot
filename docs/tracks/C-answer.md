@@ -2828,4 +2828,20 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - a4d28ba: line 1 of `prompts/judge_summary/v1.md`, in D's words. v1 never ran, so it changed in place.
     - 1f85df8: understand v13 and its 5 tests, not wired. `output_model` gives the harm shape to v7 to v12 only, so v13 is sent v2's shape.
     - 63a5a53: C4.7, `docs/ANSWER_LAYOUT.md`, saved alone, with the page's details from X's c3d5e04.
+  - **Summarize v8, after landing 89 (aaa47df). Written and tried, not wired.**
+    - v8 is v7 with two changes. Line 1 now says the summary closes the answer and stands under the statements. Line 8 loses its reason, "because a summary whose first sentence does not hold is not shown".
+    - `vedic answer summary-trial --prompt N` tries a version without wiring it. A test covers it.
+    - Trial: the same 10 answers of full360-v1-20261205-mini, with `--time-limit 30`. Reports 20261207-144628 and -144723.
+
+      | | v7, under D-79's rule (recount) | v8 |
+      |---|---|---|
+      | Shown | 10 of 10 | 10 of 10 |
+      | Sentences shown, of those written | 41 of 46 | 38 of 40 |
+      | Failed the support check | 5 (q1015 3, q1025 1, q2008 1) | 2 (q1015 1, q2008 1) |
+      | 30 words or more, of those shown | 6 of 35 (the 8 shown under the old rule) | 6 of 38 |
+      | Time | 4.8 to 7.8 s | 5.1 to 7.9 s |
+
+    - Cost: $0.0715 for the 10 v8 answers.
+    - **Wired on Brain's word of 7 Dec, after the trial:** 1278e1e (the one line in `summary.py`, in a commit of its own; `poe check` green, 3,176 passed), and RUNBOOK section 12 names v8 (4262e53). The server runs v7 until the landing after 89 is on it.
+    - D's point on landing 89 is covered by a new test: a support check that is cut off counts as failed, and its paid call stays in the record.
   - **C4.5 waits for the database.** Its set is invented, outside Git: about 20 bare subjects in English, in Hindi in Devanagari and in Hindi in Roman letters, 3 texts that name nothing, and the lead's two questions. The service's switch to v13 comes only with the numbers.

@@ -1407,6 +1407,25 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
   - **The `--summary` ceiling, recounted for v3:** $0.03 a question, up from $0.02. It covers 1,500 out ($0.015), at most about 5,000 in ($0.010), the prompt's cache write ($0.003), and 6 support checks ($0.002).
     - The call log's 13 trial calls of v1 and v2: $0.0056 at the median, $0.0093 at most, the largest reading 2,043 new tokens.
     - Brain's (d) figures above were for v2.
+- 7 Dec, 01:45 to 14:44 IST, **C4.4's plan read, and D-79: D's side**. Nothing was run or spent by D.
+  - **Landing 87** (#424, 606e60d): my cross-check 7464230826, OK. C's 12 s limit for the second write holds against D's traces.
+    - Over the 740 non-deep answers of the three full runs, the write stage took 6.7 s at the median, 10.0 s at the 90th percentile, 11.6 s at the 95th and 13.8 s at the 99th. 26 took longer than 12 s, at most 23.8 s.
+    - My point: once the cut works, line point 5 holds by itself. So the record carries the second write's own ms and whether the cut hit it, D's trace copies both, and the run counts the cuts. C wrote it in 1f4cd89, landing 88 (#425, 7104ba9), my cross-check 7467423956.
+  - **D-79** (the lead, about 14:20 IST, by Brain): the statements first and in full, the summary under them; no partial line on the page; a question that only names a subject is answered (understand v13); the summary shows every sentence that passed, when at least 2 passed.
+    - **D's sets:** none names `clarify`. Code accepts it only on the red team's 66 `decline` rows. In the red team runs of 4 and 5 December, no `decline` row was asked back; the only questions asked back were r022 and r055 (refuse) and r119 (answer normally), and all three already failed. So v13 cannot move an expected decision in a D set, and no set changes.
+    - **The gate:** a switch of the service to v13 changes every understand request the gate replays, so `test_gate` would fail at `poe check` and not at `poe mine C`. Brain's order:
+      - C sends a HEADS-UP when the switch is saved;
+      - D records the gate at once, under $1, with no database needed;
+      - D reports any moved case to Brain before saving;
+      - the fixtures ride the same landing.
+      - The switch waits for C's route numbers, which wait for this laptop's database.
+    - **The summary judge's line 1** said "on top" and "read first". v1 has never run (0 `judge_summary` calls in the call log), so it changed in place: D's words, saved by C as a4d28ba. `summary_judge.py` is unchanged.
+    - **RUNBOOK** 151d5dc, after a HEADS-UP and C's section 12 (1599fc7): section 3 has the summary under the statements and the new show rule, and section 9's heading drops "on top".
+  - **Landing 89** (#426, aaa47df): my cross-check 7477298879, OK.
+    - v13 is not wired: `PROMPT` stays `("understand", 2)`, and nothing in the API, the services, the gate or config changes.
+    - `_may_show` lets through no sentence that failed a check. Only `SUPPORTED` passes, and fewer than 2 shows none.
+    - X's c3d5e04 agrees with D's stream.
+  - **The server** got the code at about 14:08 IST, with summarize v7 live (4 sentences in 4.9 s and 5.3 s on two test questions), and the page of 20:24 at 14:14 IST (10 of 10 files the same, no 403). A readyz line that prints nothing just after a restart means the API was not yet listening. `curl -s -w ' %{http_code}\n'` prints 000 then.
 - 6 Dec, 20:15 to 22:17 IST, **D-78 from v3 to v7: D's side**. Nothing was run or spent by D.
   - **Landing 84** (#418, 1d1b9ae): my cross-check 7459354500, OK.
     - The leave-one-out rule holds: code's and the support check's losses count together.
