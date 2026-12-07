@@ -80,7 +80,7 @@ Embedding and scoring can run beside each other, from the first fetched batch on
 **To build first. All of it is free.**
 
 1. Session D, in `src/vedic/guard`: `PromptGuard.score_many` (batches of 32, sorted by length, returned in the caller's order), `ClassifierGuard.check_many`, and `PromptGuard.fingerprint` (one hash over the five model files and the window settings). With a test that `score_many` equals `score` text by text and no verdict changes. D measured it on 2,000 texts: the largest score difference was 3.6e-9, and no verdict changed at 0.7. Comment 7482417109 on #435. **Built on 7 December and called by nothing** (be2bf29, section 5).
-2. Session B, in `src/vedic/search`: a score store keyed by the SHA-256 of the scored text plus D's fingerprint, with the threshold applied at load time; `guard_units` calling `check_many` a chunk at a time; and a free `vedic index` step that scores the sets. A load that finds another fingerprint scores again. Comment 7482463544 on #38. **The store and the scoring loop are built and called by nothing; the wiring is not built** (section 5).
+2. Session B, in `src/vedic/search`: a score store keyed by the SHA-256 of the scored text plus D's fingerprint, with the threshold applied at load time; `guard_units` calling `check_many` a chunk at a time; and a free `vedic index` step that scores the sets. A load that finds another fingerprint scores again. Comment 7482463544 on #38. **The store and the scoring loop are built and called by nothing; the wiring is not built** (section 5). Two points from session D for the wiring: call the module's `content.check_many`, which falls back to `check`, and store nothing when `fingerprint_of` gives none (comment 7483559931 on pull request 438).
 3. Three things the scoring step must do, because it runs on another machine:
    - run on any machine that holds the sets' files and the model, not only where Qdrant is;
    - lose nothing on a stop: a second start scores only the texts that have no score;
@@ -139,8 +139,8 @@ Each answer is counted at 0.22.
 
 1. Session D runs the pilot: `uv run vedic gen themes --questions <file> --scope full --first 3 --max-usd 0.66`. Without `--first 3` the command estimates every line of the file, and refuses at 0.66 before any call.
 2. Session C reads the pilot's drafts by ID. The lead may read the three.
-3. The lead's own sentence in session D's tab for the rest, because 21.34 is above 20. For example: "Run the other 97 theme drafts in English and Hindi, 21.34 dollars at most."
-4. Session D runs the same line without `--first`, with the ceiling it prints. The pilot's three are asked before, so they are skipped and not paid twice.
+3. The lead's own sentence in session D's tab for the rest, because it is above 20. For example: "Run the rest of the theme drafts in English and Hindi, 22 dollars at most."
+4. Session D runs the same line without `--first`, with the ceiling it prints. A pilot line that became a draft is skipped and not paid twice, and the rest then prints 21.34. A pilot line that failed, was cut, was declined or did not take the deep path is asked and paid again, so the rest can print up to 22.00.
 5. `vedic ops drafts` copies the drafts to the server. It is free (D-60).
 
 **The key of a draft** hashes `pipeline.yaml`, `models.yaml`, the scope and privacy settings of `app.yaml`, and the prompt versions that the answer path sends. A change to them before the run is harmless, because no draft exists yet. A change after the run makes new drafts and pays again.
