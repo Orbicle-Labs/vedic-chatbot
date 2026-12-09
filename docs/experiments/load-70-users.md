@@ -129,6 +129,20 @@ What this advice rests on, and what it does not:
 
 1. **The filter holds the first event when questions arrive together** (session D's code). 0.1 s a question: 7 s at 70 in one instant, 0.3 s in steady traffic. The batch path of the filter is built and called by nothing (`check_many`, be2bf29). Wiring it is work for after the delivery.
 2. **The attribution check drops sentences in ordinary answers too** (session C's code). It dropped 246 of the 3,573 written sentences, in 138 of the 437 answers that wrote any. 10 answers ended with nothing shown, and all 10 had such drops. Part of it is the cascade found on the questions that name a mantra: while nothing is shown yet, a later sentence that points back is dropped. The audit rows count drops by check, not by cause, so how many of the 246 are the cascade is not known until the dropped sentences are read (session C's cross-check, comment 7561918987 on pull request 446). The clearest cases: three of the 10 answers lost 4, 4 and 6 sentences to this check with no gap reported (requests 60a89363, 3425d16a and 26d82268, by their first eight characters). In 7 of the 10 the writer also reported a gap. The dropped sentences are read first, and then the lead decides whether the check is mended before the delivery.
+
+   **Read on 10 December.** No record keeps a dropped sentence, so the reading needed new asks. On the lead's yes, 27 asks ran on the server: 9 questions of the kinds that lost sentences, three draws each, with the dropped sentences printed (18:48 to 18:58 UTC on 9 December, which is 00:19 to 00:28 IST on 10 December; none failed; 0.53 US dollars real). Session C read them (`../vedic-local/reports/c/dropped/reading-run1.md`). The check dropped 56 sentences. 51 of them had passed the support check as supported and 5 as partly. By cause:
+
+   | Cause | Drops |
+   |---|---|
+   | The cascade: nothing was shown yet, so the pointer was compared with nothing | 29 |
+   | Something was shown, but the sentence that the pointer points at had been dropped, so the pointer was compared with another commentator's shown sentence | 16 |
+   | A right pointer that the rule's wording refused | 2 |
+   | Not placed with certainty between the first two rows | 9 |
+   | A right drop, confirmed | 0 |
+
+   One of the 9 may be a right drop, depending on the order of the sentences. The sentence that the pointer points at had been dropped 45 times because it names the commentator and cites nothing, and 9 times by the support check. So the fault starts one sentence earlier: the writer opens a commentator's part with a sentence that names the work and cites nothing, code drops it, and the sentences that point back at it fall after it. 3 of the 27 asks ended with nothing shown. Two of them would have shown 4 supported sentences each without these drops. The third is declined either way.
+
+   The mend that session C proposes is in code only, with no prompt change: a sentence with no citation that names a work takes the citations of the next sentence, when that sentence cites passages of that work only. It then gets its own support check, and the pointers after it are compared with it. Two fixes to the rule's wording go with it. Nothing is built. The measure that session D proposes is a pair of runs of the 360 regression questions on the full library, the switch off and then on, the second run on the recorded calls of the first: about 22 US dollars real, 50.40 at most. Its pass marks are written before any run: no wrong reference, no inexact quote, no shown sentence that failed its support check, and fewer answers that end with nothing shown. The mend and the measure wait for the lead's word.
 3. **`dense_not_prepared` was logged 162 times** at info level. It is the repeated texts of this test: the second request with the same text finds the prepared vector already taken and embeds for itself. The dense arm is in the pool of every searched question.
 4. **The write-ahead log of Postgres holds 1.07 GB**, its default ceiling. It does not grow further.
 
@@ -138,3 +152,4 @@ Outside Git, on the Answer laptop:
 
 - `../vedic-local/reports/d/load/load70-1/` and `load70-pilot/`: session D's report, one line a question, the request IDs.
 - `../vedic-local/reports/l/load70/`: the watch files (`vedic-watch-run1` at rest, `vedic-watch-run2` the run, `vedic-watch-pilot`), the audit numbers by request ID (`run1-rows.jsonl`), the call log's counts (`run1-calls.txt`, `run1-per-minute.txt`), and the scripts that made and read them.
+- `../vedic-local/reports/c/dropped/`: the 9 questions and the script of the 27 asks of 10 December, their answers with the dropped sentences (`run1/`), and session C's reading (`reading-run1.md`).
