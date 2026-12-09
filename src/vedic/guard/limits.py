@@ -4,6 +4,12 @@ The limits are in config/app.yaml under `rate_limits`. A question over a limit g
 with a message key for the page and a Retry-After header, and costs nothing: it never reaches
 the pipeline. The windows slide: a question counts for exactly one minute, or one day.
 
+A limit of null is no limit: its window is neither checked nor counted (the lead, 9 Dec: the
+prototype goes to the society with no limit that can hinder a question). The switch stays, so a
+figure can be set again. A figure of 0 or below, or a missing key, is refused as a typo.
+The page's reports have a block of their own, `report_limits`, and stay limited: a report is
+not a question, and an open write route would let a script fill the review screen.
+
 Addresses are never kept or logged as they are. Each is hashed with a salt made when the
 process starts (`logging.hash_ip` in config/app.yaml), so the counts cannot be turned back into
 addresses, not even from a memory dump of another day.
@@ -34,21 +40,40 @@ from vedic.core.config import load_config
 MINUTE_S = 60
 DAY_S = 24 * 60 * 60
 SWEEP_S = MINUTE_S  # how often, at most, every window is looked at and the empty ones dropped
+QUESTIONS = "rate_limits"  # config/app.yaml's block for POST /v1/ask
+REPORTS = "report_limits"  # its block for POST /v1/report: a write route, kept limited (Brain)
 
 
 @dataclass(frozen=True)
 class Limits:
-    per_ip_per_minute: int
-    per_ip_per_day: int
-    per_session_per_minute: int
+    """Questions allowed in each window. None: no limit, the window is not kept at all."""
+
+    per_ip_per_minute: int | None
+    per_ip_per_day: int | None
+    per_session_per_minute: int | None
 
     @classmethod
-    def from_config(cls, config: Mapping[str, Any] | None = None) -> Limits:
-        section = (config if config is not None else load_config("app"))["rate_limits"]
-        values = {name: int(section[name]) for name in cls.__dataclass_fields__}
-        if any(value <= 0 for value in values.values()):
-            raise ValueError("every rate limit must be above 0")
+    def from_config(
+        cls, config: Mapping[str, Any] | None = None, *, section: str = QUESTIONS
+    ) -> Limits:
+        """The limits of one block of config/app.yaml: `rate_limits` for questions, or
+        `report_limits` for the page's reports."""
+        block = (config if config is not None else load_config("app"))[section]
+        values = {name: _limit(section, name, block) for name in cls.__dataclass_fields__}
         return cls(**values)
+
+
+def _limit(section: str, name: str, block: Mapping[str, Any]) -> int | None:
+    """One limit: a whole number above 0, or null for none. A missing key is refused, so a
+    limit is never dropped by a slip of the file."""
+    if name not in block:
+        raise ValueError(f"{section}.{name} is missing: give a number above 0, or null")
+    value = block[name]
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+        raise ValueError(f"{section}.{name} must be above 0, or null for no limit")
+    return value
 
 
 @dataclass(frozen=True)
@@ -95,11 +120,12 @@ class RateLimiter:
                 "limits.session_minute",
             ),
         )
-        for key, span, cap, message_key in windows:
+        kept = [window for window in windows if window[2] is not None]  # None: no limit
+        for key, span, cap, message_key in kept:
             hits = self._recent(key, span, now)
-            if len(hits) >= cap:
+            if cap is not None and len(hits) >= cap:
                 return Refusal(message_key, max(1, int(hits[0] + span - now) + 1))
-        for key, span, _, _ in windows:
+        for key, span, _, _ in kept:
             self._hits.setdefault(key, deque()).append(now)
             self._spans[key] = span
         return None

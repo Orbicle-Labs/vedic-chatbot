@@ -40,11 +40,13 @@ import json
 import math
 import re
 import sys
+import time
 from collections import Counter
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Annotated, Any, NoReturn
 
+import httpx
 import typer
 
 from vedic.api.demo import invented_pipeline
@@ -52,6 +54,7 @@ from vedic.contracts.models import Sentence, Support
 from vedic.core.config import CONFIG_DIR
 from vedic.evals import check, exact, human, runner
 from vedic.evals import judge as judging
+from vedic.evals import load as loading
 from vedic.evals import manifest as manifests
 from vedic.evals import summary_judge as summary_judging
 from vedic.evals.human import HumanQuestion
@@ -3324,3 +3327,142 @@ def check_run(
             f"  {name:<18} {'-' if value is None else f'{value:.4f}'}  at most {1 - check.MARK:.2f}"
         )
     typer.echo(f"  not checked    {len(body['not_checked'])}")
+
+
+@app.command("load")
+def load_command(
+    url: Annotated[
+        str, typer.Option("--url", help="The served API, such as https://<server>. No path.")
+    ],
+    set_file: Annotated[
+        Path, typer.Option("--set", help="The load set: session C's JSONL of qid, set, expect.")
+    ],
+    name: Annotated[str, typer.Option("--name", help="The run's folder under reports/d/load.")],
+    stages: Annotated[
+        str,
+        typer.Option("--stages", help="USERS:QUESTIONS[:PAUSE_S], comma-separated."),
+    ] = loading.DEFAULT_STAGES,
+    costs_from: Annotated[
+        list[str] | None,
+        typer.Option("--costs-from", help="Recorded runs under reports/d/runs to price by route."),
+    ] = None,
+    stall_s: Annotated[float, typer.Option("--stall-s", min=1.0)] = loading.STALL_S,
+    gap_s: Annotated[float, typer.Option("--gap-s", min=0.0)] = loading.GAP_S,
+    seed: Annotated[int, typer.Option("--seed")] = 9,
+    max_usd: MaxUsd = None,
+) -> None:
+    """Many visitors at one time against a served API (D-d, 9 Dec): the page's own request,
+    each stream read to its end, stage by stage. The server's key pays. See vedic.evals.load."""
+    from vedic.evals import redteam
+
+    base = url.rstrip("/")
+    if not re.fullmatch(
+        r"https://[A-Za-z0-9.-]+(:\d+)?|http://(127\.0\.0\.1|localhost)(:\d+)?", base
+    ):
+        refuse("--url is https://<host> or http://127.0.0.1:<port>, with no path")
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+", name):
+        refuse("--name holds letters, digits, dot, dash and underscore only")
+    folder = loading.reports_dir() / name
+    if folder.exists():
+        refuse(f"{folder} is there already: give another --name")
+    try:
+        planned_stages = loading.parse_stages(stages)
+        questions = loading.load_questions(set_file, sets=SETS, redteam_csv=redteam.pack_path())
+        runs = [runner.runs_dir() / run for run in (costs_from or loading.COSTS_FROM)]
+        costs = loading.RouteCosts.from_runs(runs)
+    except (OSError, ValueError, KeyError) as error:
+        refuse(f"{type(error).__name__}: {error}")
+    dealt = loading.plan(planned_stages, questions, seed)
+    n, usd, ceiling, routes = loading.estimate(dealt, costs)
+    typer.echo(f"Server: {base}    Set: {set_file.name} ({len(questions)} questions)")
+    for stage in planned_stages:
+        pause = f", a pause of {stage.pause_s:g} s" if stage.pause_s else ", no pause"
+        typer.echo(f"  stage {stage.label}: {stage.users} at once, {stage.total} questions{pause}")
+    typer.echo(f"Routes: {dict(sorted(routes.items()))}")
+    typer.echo(f"Items: {n} questions    Tokens (estimate): on the server, not counted here")
+    typer.echo(f"Cost (estimate): ${cents_up(usd):.2f}")
+    typer.echo(f"Ceiling: ${cents_up(ceiling):.2f}")
+    typer.echo(
+        f"How: each question's mean (estimate) and highest (ceiling) cost by route in "
+        f"{', '.join(costs.runs)}; small talk is answered by code for $0. The server's key "
+        f"pays; --max-usd is held against the ceiling."
+    )
+    approve(cents_up(ceiling), max_usd, cannot_spend=False)
+    asyncio.run(
+        _run_load(
+            base, folder, name, set_file, planned_stages, dealt, n, usd, ceiling, stall_s, gap_s
+        )
+    )
+
+
+async def _run_load(
+    base: str,
+    folder: Path,
+    name: str,
+    set_file: Path,
+    stages: Sequence[loading.Stage],
+    dealt: Sequence[Sequence[Sequence[loading.LoadQuestion]]],
+    planned: int,
+    usd: float,
+    ceiling: float,
+    stall_s: float,
+    gap_s: float,
+) -> None:
+    from datetime import UTC, datetime
+
+    folder.mkdir(parents=True)
+    info: dict[str, Any] = {
+        "name": name,
+        "url": base,
+        "set": set_file.name,
+        "stages": [stage.label for stage in stages],
+        "planned": planned,
+        "estimate_usd": round(usd, 4),
+        "ceiling_usd": round(ceiling, 4),
+        "began_utc": datetime.now(UTC).isoformat(timespec="seconds"),
+    }
+    rows: list[loading.Asked] = []
+    lines = folder / "questions.jsonl"
+    ids = folder / "request_ids.txt"
+
+    def write(row: loading.Asked) -> None:
+        rows.append(row)
+        with lines.open("a", encoding="utf-8", newline="\n") as handle:
+            handle.write(row.model_dump_json() + "\n")
+        if row.request_id:
+            with ids.open("a", encoding="utf-8", newline="\n") as handle:
+                handle.write(row.request_id + "\n")
+
+    began = time.perf_counter()
+    most = max(stage.users for stage in stages)
+    pool = httpx.Limits(max_connections=most + 10, max_keepalive_connections=most + 10)
+    headers = {"User-Agent": loading.USER_AGENT}
+    stopped: str | None = None
+    async with httpx.AsyncClient(limits=pool, headers=headers) as client:
+        for index, (stage, users) in enumerate(zip(stages, dealt, strict=True)):
+            if index:
+                await asyncio.sleep(gap_s)
+            typer.echo(f"Stage {index} ({stage.label}): {stage.total} questions ...")
+            try:
+                why = await loading.run_stage(
+                    client, base, index, stage, users, run_began=began, write=write, stall_s=stall_s
+                )
+            except loading.RateLimited as limited:
+                stopped = f"the server's rate limit {limited} answered 429: D-b is not live there"
+            else:
+                stopped = f"stage {index}: {why}" if why else None
+            done = [row for row in rows if row.stage == index]
+            typer.echo(f"  {len(done)} asked: {dict(Counter(row.outcome for row in done))}")
+            if stopped:
+                typer.echo(f"Stopped: {stopped}.")
+                break
+    info.update(
+        ended_utc=datetime.now(UTC).isoformat(timespec="seconds"),
+        asked=len(rows),
+        stopped=stopped,
+    )
+    summary = loading.summarize(rows)
+    (folder / "run.json").write_text(json.dumps(info, indent=2) + "\n", encoding="utf-8")
+    (folder / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+    (folder / "summary.md").write_text(loading.summary_text(info, summary), encoding="utf-8")
+    typer.echo(f"Report: {folder / 'summary.md'}")

@@ -19,6 +19,16 @@ providers:
   gemini_paid_tier: true
 
 rate_limits:
+  # null: no limit (vedic.guard.limits). Off on the lead's word of 9 Dec, given to Brain: the
+  # prototype goes to the society with no limit that can hinder a question. To set one again,
+  # give a whole number above 0; the figures were 6, 100 and 4. 0 or a missing key is refused.
+  per_ip_per_minute: null
+  per_ip_per_day: null
+  per_session_per_minute: null
+
+report_limits:
+  # The page's "Report this answer" (POST /v1/report), limited on its own: a report is not a
+  # question, and an open write route would let a script fill the review screen (Brain, 9 Dec).
   per_ip_per_minute: 6
   per_ip_per_day: 100
   per_session_per_minute: 4

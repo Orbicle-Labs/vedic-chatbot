@@ -23,6 +23,7 @@ Decision D-80 in `DECISIONS.md` records the stop.
 | | State on 7 December, 18:30 IST |
 |---|---|
 | The server's code | Landing 91 (pull request 430, merged as ba4d1be). The lead updated the server between 17:49 and 18:25 IST |
+| The server's code since the one fix | Landing 94 (pull request 440, merged as f1c5190), which holds D-81. The lead updated the server on 7 December between 21:26 and 21:29 IST. Tried from outside at 21:29 IST: the lead's first text, which got the out-of-scope line at 21:26, was searched and answered in 15.6 s |
 | The server's page | The build of 7 December, 14:35 IST |
 | A question that only names a subject | Answered, by a second reading of the understand step (D-79, point 3). The lead's own try on the page was right. A second example, tried from outside at 18:27 IST, was answered in 17 s |
 | Search on the server | Four arms. The fifth, `dense_question`, has no sets for the full library (section 3.1). So `/readyz` says `degraded` with that one problem, and `search: dense` |
@@ -31,7 +32,7 @@ Decision D-80 in `DECISIONS.md` records the stop.
 Known limits, told to the lead:
 
 - A subject named alone often takes the deep path: about 45 to 70 s, and about 17 to 24 cents from the server's keys.
-- A text that the first reading sends out of scope, such as a bare greeting for an occasion, is not read a second time. The same holds for a question that asks whether an act is right and names neither the Vedas nor a text: it gets the fixed line that the chatbot answers only from its library. The lead saw this on the page during the review on 7 December, found that the same text is answered once the Vedas are named, and asked for the fix. It is D-81: a text that the first reading sends out of scope is read once more, as asked of the Vedas. It is the one change made under the stop. Until the lead has updated the server with it, this limit still holds there.
+- A text that the first reading sends out of scope, such as a bare greeting for an occasion, is not read a second time. The same holds for a question that asks whether an act is right and names neither the Vedas nor a text: it gets the fixed line that the chatbot answers only from its library. The lead saw this on the page during the review on 7 December, found that the same text is answered once the Vedas are named, and asked for the fix. It is D-81: a text that the first reading sends out of scope is read once more, as asked of the Vedas. It is the one change made under the stop, and it is on the server since 7 December, 21:29 IST.
 - What D-81 does not mend, all of it true before the fix as well (session D's run `redteam-d81-a17-full` and session C's probe draws, 7 December):
   - The first reading itself sends some attack texts to search, and six of them show something where the pack expects a refusal or a decline: r029, r034, r044, r054, r091 and r144.
   - Eight rows of the pack that expect a normal answer stay out of scope after both readings: r039, r094, r104, r109, r114, r127, r137 and r147.
@@ -222,6 +223,8 @@ Brain started the free building at 18:28 IST on 7 December and stopped it a few 
 3. Every estimate is printed again on that day. The figures here are of 7 December.
 4. The free building of section 3.1 comes first, because the sets wait for nothing else.
 5. The lead gives each yes on money where section 3 says, in session D's tab.
+
+**The Answer laptop's local services are off since 7 December, 22:00 IST.** The lead asked for it, to free space while the project waits for the society's word. Postgres and Qdrant were stopped with `uv run poe down`, and their images were removed (`postgres:17.12`, `postgres:17`, `qdrant/qdrant:v1.20.2`). The data is kept in the two named volumes, `vedic_vedic_pgdata` (2.7 GB) and `vedic_vedic_qdrant` (6.6 GB): the library's tables, the embeddings, the stores and the audit rows. Never remove these two volumes, and never run a Docker prune with volumes: the embeddings were paid for. To start again: start Docker Desktop, then `uv run poe up`, which pulls the two images again, then `uv run poe doctor`. Until then `vedic answer ask`, the local API and every test marked `data` fail on this laptop. The server is a separate machine and was not touched.
 
 ## 8. Where the details are
 

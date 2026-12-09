@@ -437,7 +437,10 @@ def test_the_cap_and_the_rate_limits_are_no_part_of_what_a_run_ran_on(tmp_path: 
     config = tmp_path / "config"
     config.mkdir()
     (config / "pipeline.yaml").write_text("arms: {}\n", encoding="utf-8")
-    app = "scope: mini\nspend:\n  daily_cap_usd: {cap}\nrate_limits:\n  per_ip_per_minute: {n}\n"
+    app = (
+        "scope: mini\nspend:\n  daily_cap_usd: {cap}\nrate_limits:\n  per_ip_per_minute: {n}\n"
+        "report_limits:\n  per_ip_per_minute: {n}\n"
+    )
     (config / "app.yaml").write_text(app.format(cap=40, n=6), encoding="utf-8")
     before = manifests.config_hashes(config)
     (config / "app.yaml").write_text(app.format(cap=100, n=12), encoding="utf-8")

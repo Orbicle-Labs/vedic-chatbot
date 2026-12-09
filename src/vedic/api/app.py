@@ -53,7 +53,7 @@ from vedic.api.shown import ShownAnswer
 from vedic.api.stream import blocked, client_event, safe_error, sse, summary_planned
 from vedic.guard import accesslog, content, privacy
 from vedic.guard.admin import FailedAttempts
-from vedic.guard.limits import Limits, RateLimiter
+from vedic.guard.limits import REPORTS, Limits, RateLimiter
 from vedic.guard.modes import Mode, ModeReader
 from vedic.llm import ledger
 from vedic.ops.approved import DbApprovedStore
@@ -118,8 +118,9 @@ app.state.db_ping = ready.database_ok  # /readyz asks the database with it; a te
 app.state.turns = SessionTurns()
 app.state.limits = RateLimiter(Limits.from_config())  # config/app.yaml rate_limits
 app.state.mode = ModeReader()  # the operating mode, read on every request (vedic.guard.modes)
-# Reports have limiters of their own, so a report never uses up a question.
-app.state.report_limits = RateLimiter(Limits.from_config())
+# Reports have limiters of their own, so a report never uses up a question, and limits of their
+# own (config/app.yaml report_limits), kept when the questions' are off.
+app.state.report_limits = RateLimiter(Limits.from_config(section=REPORTS))
 # (request_id, kind, session_id, note) -> the report's ID: ops.feedback
 app.state.feedback = add_feedback
 # (request_id, session_id, earlier turns, record, shown): ops.ask_log, the file as fallback
