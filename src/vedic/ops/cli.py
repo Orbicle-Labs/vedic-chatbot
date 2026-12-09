@@ -6,6 +6,7 @@ import json
 from collections import Counter, defaultdict
 from datetime import timedelta
 from pathlib import Path
+from typing import Annotated
 
 import typer
 
@@ -13,6 +14,58 @@ from vedic.llm import holds, ledger
 from vedic.llm.config import model_book
 
 app = typer.Typer(no_args_is_help=True)
+
+
+@app.command()
+def calls(
+    since: str = typer.Option("", help="From this UTC time, ISO, such as 2026-12-09T15:00."),
+    until: str = typer.Option("", help="Before this UTC time, ISO."),
+    tags: Annotated[
+        Path | None,
+        typer.Option(help="A file of request IDs, one a line (a load test's request_ids.txt)."),
+    ] = None,
+    as_json: bool = typer.Option(False, "--json", help="The whole count as JSON."),
+) -> None:
+    """The call log counted by status, role and question (vedic.ops.calls): a provider's
+    limits (rate_limit, overloaded, timeout) against the hardware. Costs nothing."""
+    from vedic.ops import calls as counting
+
+    try:
+        start = counting.when(since) if since else None
+        end = counting.when(until) if until else None
+        wanted = (
+            {line.strip() for line in tags.read_text(encoding="utf-8").splitlines() if line.strip()}
+            if tags is not None
+            else None
+        )
+    except (OSError, ValueError) as error:
+        typer.echo(f"Refused: {type(error).__name__}: {error}.")
+        raise typer.Exit(2) from None
+    records, broken = ledger.read()
+    body = counting.count(counting.chosen(records, since=start, until=end, tags=wanted))
+    if as_json:
+        typer.echo(json.dumps(body, indent=2))
+        return
+    typer.echo(f"Call log: {ledger.ledger_path()}    broken lines skipped: {broken}")
+    if wanted is not None:
+        typer.echo(f"Request IDs given: {len(wanted)}; with calls: {body['questions']}")
+    typer.echo(
+        f"Attempts {body['attempts']}, calls {body['calls']}, asked again {body['asked_again']}, "
+        f"failed calls {body['failed_calls'] or 'none'}"
+    )
+    typer.echo(f"Statuses: {body['statuses']}")
+    if body["errors"]:
+        typer.echo(f"Errors: {body['errors']}")
+    for role, statuses in body["by_role"].items():
+        seconds = body["seconds_ok"].get(role, {})
+        typer.echo(
+            f"  {role:<28} {statuses}  ok p50 {seconds.get('p50')} s, p95 {seconds.get('p95')} s"
+        )
+    usd = body["question_usd"]
+    typer.echo(
+        f"Cost ${body['cost_usd']:.4f} ({body['cost_unknown']} attempts of unknown charge); "
+        f"per question mean {usd['mean']}, p95 {usd['p95']}, highest {usd['max']}"
+    )
 
 
 @app.command()
