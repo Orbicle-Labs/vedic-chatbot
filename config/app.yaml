@@ -26,6 +26,13 @@ rate_limits:
   per_ip_per_day: null
   per_session_per_minute: null
 
+report_limits:
+  # The page's "Report this answer" (POST /v1/report), limited on its own: a report is not a
+  # question, and an open write route would let a script fill the review screen (Brain, 9 Dec).
+  per_ip_per_minute: 6
+  per_ip_per_day: 100
+  per_session_per_minute: 4
+
 logging:
   keep_question_text_days: 90
   hash_ip: true
