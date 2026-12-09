@@ -1441,6 +1441,21 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
       - The rest prints 21.34, plus 0.22 for each pilot line that failed with no audit row. It prints 22.00 only if the key's basis changed between the pilot and the rest.
     - Two points for B's wiring: call `content.check_many`, which falls back to `check`, and store nothing when `fingerprint_of` gives None.
   - /healthz from outside answered ok at 18:40 and 19:02 IST. The server stays on landing 91.
+- 10 Dec, written 02:57 IST, **the plan for measuring C's attribution mend, at Brain's NEED. Nothing built, nothing run.** It waits for the lead's yes in Brain's tab. Until then: no build, no paid run, no `poe up`.
+  - **Where it runs:** this laptop, with the full library. That needs `poe up` on the lead's word. Local Postgres and Qdrant have been off since 7 Dec; their volumes are kept, so nothing is rebuilt. The server is not used beside real visitors. No free replay can do it: the recorded runs do not keep the dropped sentences.
+  - **The design, a record and replay pair on regression360:**
+    - Arm A, mend off, with the gateway in record mode.
+    - Arm B, mend on, on arm A's recordings. A call that the mend does not change is replayed for free.
+    - Both arms start from the same written answers, so the pair is exact. That matters because load70-1 showed answers swinging between answered and partial on their own.
+    - First a pilot of 5 questions, for cents, to prove the recordings are reused.
+  - **Money:** arm A about $19 to $21 real, arm B about $1 to $3. About $22 real for the pair, $50.40 at most ($25.20 each). Each arm's printed ceiling is above $20, because arm B's estimate cannot know about the reuse. So the lead clicks twice in tab D. The judge costs about $0.50.
+  - **Time:** arm A 25 to 30 minutes at `--at-once 4`; arm B 10 to 15.
+  - **The pass marks, set before any run:**
+    - Hard rules: 0 wrong references and 0 inexact quotes, as now. No shown sentence that failed its support check.
+    - Answers with nothing shown go down, and shown sentences per answer go up.
+    - Declined and partial do not go up.
+    - The judge's fully-right share on the answers that changed does not fall by more than 2 points.
+    - Summary shown does not go down.
 - 9 Dec, 19:55 to 23:30 IST, **the delivery to the society: the limits off and a 70-user test of the server** (the lead's word in Brain's tab, relayed by Brain; D-80 lifted for this work). The server's key paid $19.40 for the test and $0.67 for the pilot.
   - **D-a, to Brain:** every limit that can refuse, cut or slow a question, and what the visitor sees. Added to Brain's list:
     - the retries: 3 tries, then the fixed error reply;
