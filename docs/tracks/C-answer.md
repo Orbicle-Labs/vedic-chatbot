@@ -3109,3 +3109,13 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - Through v15: r022, r055 and r091.
   - v17's route was taken only on r046, r126 and r136, all `answer_or_decline`, answered, and passing (D).
   - The rows that v2 itself searches and that are answered (r029, r034, r044, r054, r144, and r091 through v15) are today's gap, which Brain takes to the lead and to docs/AFTER_PROTOTYPE.md.
+- **9 Dec, the 70-user load test (the lead's word of 19:55 IST through Brain: D-80 lifted for the delivery work only).** C's part was done from records, with no paid run and no prompt or pipeline change.
+  - C-a: `../vedic-local/reports/c/load70/load70-set.jsonl`, 48 lines with the decisions a healthy server gives (regression360, theme, word meaning, partial when healthy, not found, sanskrit100, red team, two named mantras, small talk). A line is taken only when every recorded route equals today's. ref-rig and ref-atharva were dropped after Brain read them at rest.
+  - C-b and C-c are in the same folder's README: every limit in the answer path that can cut or refuse an answer, and the calls and tokens by route. Median real cost: normal $0.027, deep $0.19, out of scope $0.0003, not found $0.003.
+  - The ref-atharva fault went to Brain for the lead's list, with no change: English "Explain <Veda> <number>" drops 4 sentences as uncited, then `_before` drops 9 pointing sentences through "it" and "its" (0 of 13 shown).
+  - The run load70-1 (D, 17:50 to 17:57 UTC): 515 of 515 HTTP 200, 118 other_decision rows. Read by the agreed load signs:
+    - C's local reading: the 31 qids that change decision are partial in 37% of stages 0 to 2 and 39% of stages 3 to 5, so no rise with load.
+    - Brain's server reading: retries 0, errors 0; calls_ended only write.Truncated (20 rows); no unchecked drop; no summary late or failed; real cost $19.40 (6,171 calls).
+    - The 6 unexpected declines: 4 are the selector's own doubt (the dense arm was in the pool); q1002 and q2029 are code-check drops.
+  - **Finding for the lead (nothing built):** q2029 (26d82268) dropped 6 of 8 sentences for attribution. The cascade reaches topical questions too: 246 attribution drops out of 3,573 written sentences in the run. A fix, on the lead's word, is in checks.py and pipeline `_before`, measured on q2029, ref-atharva and regression360 before it is wired. Brain's report: docs/experiments/load-70-users.md.
+  - A load sign for D: the injection filter runs before the stream and adds about 0.096 s per question arriving at the same moment (first event 6.7 s at 70 at once; p50 0.34 s with spread arrivals). D's fix comes after the delivery.
