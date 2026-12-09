@@ -28,6 +28,9 @@ Decision D-80 in `DECISIONS.md` records the stop.
 | A question that only names a subject | Answered, by a second reading of the understand step (D-79, point 3). The lead's own try on the page was right. A second example, tried from outside at 18:27 IST, was answered in 17 s |
 | Search on the server | Four arms. The fifth, `dense_question`, has no sets for the full library (section 3.1). So `/readyz` says `degraded` with that one problem, and `search: dense` |
 | Limits for a visitor | 6 questions a minute and 100 a day for one address, 4 a minute for one session |
+| The server's code since the delivery work of 9 December | Landing 95 (pull request 444, merged as f103a02), which holds D-82. Brain updated the server on the lead's word on 9 December at 20:52 IST, and it was ready after 12 s |
+| Limits for a visitor since 9 December, 20:52 IST | None: the three limits on questions are off (D-82). Reports keep limits of their own. The daily spend cap of 150 US dollars stays on until the lead's sentence in session D's tab |
+| 70 users at once, 9 December, 23:20 IST | 515 of 515 questions got a complete stream, with no failure and no retry: `docs/experiments/load-70-users.md`. Hardware for this prototype by that run: 4 vCPU, 8 GB of memory, a 64 GB disk |
 
 Known limits, told to the lead:
 
@@ -87,7 +90,7 @@ Embedding and scoring can run beside each other, from the first fetched batch on
 **To build first. All of it is free.**
 
 1. Session D, in `src/vedic/guard`: `PromptGuard.score_many` (batches of 32, sorted by length, returned in the caller's order), `ClassifierGuard.check_many`, and `PromptGuard.fingerprint` (one hash over the five model files and the window settings). With a test that `score_many` equals `score` text by text and no verdict changes. D measured it on 2,000 texts: the largest score difference was 3.6e-9, and no verdict changed at 0.7. Comment 7482417109 on #435. **Built on 7 December and called by nothing** (be2bf29, section 5).
-2. Session B, in `src/vedic/search`: a score store keyed by the SHA-256 of the scored text plus D's fingerprint, with the threshold applied at load time; `guard_units` calling `check_many` a chunk at a time; and a free `vedic index` step that scores the sets. A load that finds another fingerprint scores again. Comment 7482463544 on #38. **The store and the scoring loop are built and called by nothing; the wiring is not built** (section 5). Two points from session D for the wiring: call the module's `content.check_many`, which falls back to `check`, and store nothing when `fingerprint_of` gives none (comment 7483559931 on pull request 438).
+2. Session B, in `src/vedic/search`: a score store keyed by the SHA-256 of the scored text plus D's fingerprint, with the threshold applied at load time; `guard_units` calling `check_many` a chunk at a time; and a free `vedic index` step that scores the sets. A load that finds another fingerprint scores again. Comment 7482463544 on #38. **The store and the scoring loop are built and called by nothing; the wiring is not built** (section 5). Two points from session D for the wiring: call the module's `content.check_many`, which falls back to `check`, and store nothing when `fingerprint_of` gives none (comment 7483559931 on pull request 438). Two more, found by session A (the Data laptop's notice #443): the store refuses D's real fingerprint, which holds `/` and `:`, and a second open while a writer is in the middle of a chunk can break the file. Both are noted with their fixes under B3.5 in session B's track file.
 3. Three things the scoring step must do, because it runs on another machine:
    - run on any machine that holds the sets' files and the model, not only where Qdrant is;
    - lose nothing on a stop: a second start scores only the texts that have no score;
@@ -175,6 +178,8 @@ Each answer is counted at 0.22.
 **What it is.** Two runs in process on the server, typed by the lead. They meet no rate limit. The server is slow for visitors while they run, about 15 to 30 minutes each.
 
 **The lead's answer on 7 December.** After the review.
+
+**9 December: many users at once were measured another way.** On the lead's word of that day, session D's `vedic eval load` sent 515 questions from outside to the served API, up to 70 in the same instant, while Brain watched the server's CPU, memory and disk: `docs/experiments/load-70-users.md`. That run answers what B3.4 asks about the server's hardware under many users. The two runs in process below were not made. They measure search and answer quality at the same time, which the run from outside does not. Whether they are still wanted is for session B and the lead.
 
 **The steps** are in session D's comment 7458196889 on #409, and session B agreed to them (7458224511):
 

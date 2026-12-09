@@ -3417,8 +3417,8 @@ async def _run_load(
         "set": set_file.name,
         "stages": [stage.label for stage in stages],
         "planned": planned,
-        "estimate_usd": round(usd, 4),
-        "ceiling_usd": round(ceiling, 4),
+        "estimate_usd": cents_up(usd),  # as printed before the start, in whole cents up
+        "ceiling_usd": cents_up(ceiling),
         "began_utc": datetime.now(UTC).isoformat(timespec="seconds"),
     }
     rows: list[loading.Asked] = []
