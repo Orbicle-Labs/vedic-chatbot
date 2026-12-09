@@ -432,6 +432,7 @@ def test_a_run_writes_its_rows_request_ids_and_summary(
     ]
     info = json.loads((folder / "run.json").read_text(encoding="utf-8"))
     assert info["asked"] == 4 and info["stopped"] is None
+    assert info["ceiling_usd"] == 0.2  # the printed ceiling, never a cent under it
     assert "| 1 | 2:1 | 2 | 2 |" in (folder / "summary.md").read_text(encoding="utf-8")
     code, out = invoke(
         "--url",
