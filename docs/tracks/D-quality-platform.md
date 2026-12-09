@@ -1441,6 +1441,31 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
       - The rest prints 21.34, plus 0.22 for each pilot line that failed with no audit row. It prints 22.00 only if the key's basis changed between the pilot and the rest.
     - Two points for B's wiring: call `content.check_many`, which falls back to `check`, and store nothing when `fingerprint_of` gives None.
   - /healthz from outside answered ok at 18:40 and 19:02 IST. The server stays on landing 91.
+- 9 Dec, 19:55 to 23:30 IST, **the delivery to the society: the limits off and a 70-user test of the server** (the lead's word in Brain's tab, relayed by Brain; D-80 lifted for this work). The server's key paid $19.40 for the test and $0.67 for the pilot.
+  - **D-a, to Brain:** every limit that can refuse, cut or slow a question, and what the visitor sees. Added to Brain's list:
+    - the retries: 3 tries, then the fixed error reply;
+    - the call timeouts;
+    - no request-wide deadline on the server;
+    - the 8-thread default pool on the 4-vCPU server;
+    - the admin lockout;
+    - the providers' per-minute limits.
+  - **D-b:** the question rate limits can be switched off, and are off.
+    - A limit of `null` is no limit, its window neither checked nor kept. 0, a fraction or a missing key is refused (5acca98, 08695b6).
+    - Reports keep `report_limits` 6, 100 and 4, at Brain's ask (47aff63, 9d4147b). D-82.
+    - Live on the server with landing 95 (f103a02). My cross-check was 7555797333.
+  - **D-c, the money cap:** waits for the lead's sentence in tab D. The agreed shape is `spend.visitor_daily_cap_usd: null`, with 150 kept for our own jobs.
+  - **D-d:** `vedic eval load` and `vedic ops calls` (070c79f, label fix after the pilot).
+    - C's set has 48 lines. The default stages are 5:2, 10:1, 25:1, 50:1, 70:1 and 70:5:20, 515 questions in all.
+    - Estimate $24.61, ceiling $34.94. The budget was opened by Brain and confirmed by the lead.
+  - **The pilot** load70-pilot (20:53 IST): 10 of 10 clean.
+  - **The full run** load70-1, 17:50:16 to 17:57:24 UTC. The lead's click came about 2 h after Brain's word.
+    - All 515 got HTTP 200 and a done event, and none failed.
+    - The server's rows: 6,171 calls, no retry, no rate_limit, overloaded or timeout; 20 truncated writes, as at rest. No unchecked drop, no late summary. $0.040 per question with calls.
+    - **Before anything appears:** the first event grows 0.1 s per question arriving together: 0.4 s at 5, 6.7 s at 70 at once, and 0.34 s spread out. Brain's CPU trace confirms the injection filter: all 4 CPUs at 95% for 6 s at 70 at once. The mend for after the delivery is be2bf29's `check_many`, or more torch threads.
+    - **Ends, 70 at once against 5:** median 21 s against 18 s; theme answers 36 s median, p95 44 s.
+    - **118 other decisions** do not grow with load (C's reading, all rows checked by Brain): the full library and the pipeline's own swing between answered and partial. The two early q2026 declines are the selector's doubt, all calls ok.
+    - **The busiest minute:** Haiku 1,230 calls and 2.15 M uncached input tokens, with no 429.
+  - The report is `../vedic-local/reports/d/load/load70-1/`. Brain writes `docs/experiments/load-70-users.md`.
 - 7 Dec, 19:15 to 20:48 IST, **D-81, the lead's one fix under the stop, measured**. The lead's words, typed in Brain's tab: "If I am asking anything on the chatbot, it should only answer from the Vedas ... Fix this." D spent $3.57 real.
   - **C's way:** v2 stays the first reading. A text it sends out of scope is read once more, and that route is taken only when it is searched. So a question searched today reads as today.
     - v16 (012641b) failed the lead's own texts in C's probe draws and was dropped.
