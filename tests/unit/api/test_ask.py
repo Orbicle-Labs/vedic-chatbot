@@ -275,6 +275,18 @@ def test_questions_over_a_rate_limit_get_429_before_the_pipeline(wire: Any) -> N
     assert asked == ["one", "two"]  # the refused question never reached the pipeline
 
 
+def test_with_the_limits_off_one_address_asks_as_often_as_it_likes(wire: Any) -> None:
+    # The lead, 9 Dec: no limit that can hinder a question; a load test comes from one address.
+    client = wire(demo.invented_pipeline)
+    app.state.limits = RateLimiter(Limits(None, None, None))
+    session = "one-session"
+    answered = [
+        client.post("/v1/ask", json={"question": f"q{n}", "session_id": session}).status_code
+        for n in range(12)
+    ]
+    assert answered == [200] * 12
+
+
 def test_the_mode_reaches_the_pipeline_and_off_refuses_before_it(wire: Any) -> None:
     modes_seen: list[str] = []
 

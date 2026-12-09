@@ -122,12 +122,41 @@ def test_new_sessions_from_one_address_do_not_pile_up() -> None:
     assert len(limits) <= 2 + 2 * MINUTE_S
 
 
-def test_the_limits_come_from_config_and_must_be_above_zero() -> None:
-    config = {
+def test_the_limits_come_from_config_and_must_be_above_zero_or_null() -> None:
+    config: dict[str, dict[str, object]] = {
         "rate_limits": {"per_ip_per_minute": 6, "per_ip_per_day": 100, "per_session_per_minute": 4}
     }
     assert Limits.from_config(config) == Limits(6, 100, 4)
-    assert Limits.from_config() == Limits(6, 100, 4)  # config/app.yaml as committed
-    config["rate_limits"]["per_ip_per_day"] = 0
-    with pytest.raises(ValueError, match="above 0"):
+    config["rate_limits"]["per_ip_per_minute"] = None
+    assert Limits.from_config(config) == Limits(None, 100, 4)
+    for typo in (0, -1, True, "6", 6.5):
+        config["rate_limits"]["per_ip_per_day"] = typo
+        with pytest.raises(ValueError, match="above 0, or null"):
+            Limits.from_config(config)
+    del config["rate_limits"]["per_ip_per_day"]
+    with pytest.raises(ValueError, match="missing"):
         Limits.from_config(config)
+
+
+def test_the_committed_config_has_no_limit_that_can_hinder_a_question() -> None:
+    # The lead, 9 Dec (via Brain): the prototype goes to the society with the limits off.
+    assert Limits.from_config() == Limits(None, None, None)
+
+
+def test_with_every_limit_off_no_question_is_refused_or_kept() -> None:
+    clock = Clock()
+    limits = RateLimiter(Limits(None, None, None), clock=clock, salt=b"invented-salt")
+    assert all(limits.check("10.0.0.1", "s1") is None for _ in range(1000))
+    assert len(limits) == 0  # nothing is counted, so nothing is kept
+
+
+def test_a_limit_that_is_off_leaves_the_others_as_they_were() -> None:
+    clock = Clock()
+    limits = RateLimiter(Limits(None, 4, 2), clock=clock, salt=b"invented-salt")
+    assert limits.check("a", "s1") is None and limits.check("a", "s1") is None
+    refused = limits.check("a", "s1")
+    assert refused is not None and refused.message_key == "limits.session_minute"
+    assert limits.check("a", "s2") is None and limits.check("a", "s3") is None
+    refused = limits.check("a", "s4")
+    assert refused is not None and refused.message_key == "limits.address_day"
+    assert len(limits) == 4  # the day window and three session windows; no minute window
