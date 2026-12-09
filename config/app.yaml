@@ -19,9 +19,12 @@ providers:
   gemini_paid_tier: true
 
 rate_limits:
-  per_ip_per_minute: 6
-  per_ip_per_day: 100
-  per_session_per_minute: 4
+  # null: no limit (vedic.guard.limits). Off on the lead's word of 9 Dec, given to Brain: the
+  # prototype goes to the society with no limit that can hinder a question. To set one again,
+  # give a whole number above 0; the figures were 6, 100 and 4. 0 or a missing key is refused.
+  per_ip_per_minute: null
+  per_ip_per_day: null
+  per_session_per_minute: null
 
 logging:
   keep_question_text_days: 90
