@@ -16,7 +16,7 @@ Sessions L, D and C, 9 December 2026. The lead asked for it in the lead's tab on
 - The server's call log: 6,171 model calls, none asked a second time. No rate limit, no overload and no timeout from either provider. 20 writes were cut at their output limit, which also happens at rest.
 - The audit rows, all 515 found: no retry, no error, no sentence left unchecked, no summary late or failed.
 - The API did not restart, and the kernel killed nothing for memory.
-- Decisions: 275 answered, 152 partial, 88 declined. 74 of the declined are the out-of-scope questions of the set. The share of partial answers did not rise with the load (session C: 37% in the light stages against 39% in the heavy ones, for the questions whose decision moves).
+- Decisions: 275 answered, 152 partial, 88 declined. 74 of the declined are what the set expects to be declined: 42 out-of-scope questions and 32 small-talk lines, which code answers with a fixed line. The share of partial answers did not rise with the load (session C: 37% in the light stages against 39% in the heavy ones, for the questions whose decision moves).
 
 ## Stage by stage
 
@@ -29,7 +29,7 @@ Sessions L, D and C, 9 December 2026. The lead asked for it in the lead's tab on
 | 25 at once | 25 | 25 | 2.66 / 2.88 s | 9.8 / 13.5 s | 16.9 / 23.9 s |
 | 50 at once | 50 | 50 | 4.85 / 5.11 s | 11.8 / 30.4 s | 19.1 / 35.6 s |
 | 70 at once | 70 | 70 | 6.73 / 7.03 s | 14.5 / 31.3 s | 21.3 / 36.9 s |
-| 70 users, steady | 350 | 44 | 0.34 / 0.60 s | 6.8 / 22.4 s | 13.7 / 27.9 s |
+| 70 users, steady | 350 | 45 | 0.34 / 0.60 s | 6.8 / 22.4 s | 13.7 / 27.9 s |
 
 The slowest answer of the run took 44.2 s: a theme question in the stage of 70 at once.
 
@@ -128,7 +128,7 @@ What this advice rests on, and what it does not:
 ## Found on the way
 
 1. **The filter holds the first event when questions arrive together** (session D's code). 0.1 s a question: 7 s at 70 in one instant, 0.3 s in steady traffic. The batch path of the filter is built and called by nothing (`check_many`, be2bf29). Wiring it is work for after the delivery.
-2. **The attribution check drops sentences in ordinary answers too** (session C's code). It dropped 246 of the 3,573 written sentences, in 138 of the 437 answers that wrote any. 10 answers ended with nothing shown, and all 10 had such drops. It is the cascade found on the questions that name a mantra: once nothing is shown yet, a later sentence that points back is dropped. The lead decides whether it is mended before the delivery.
+2. **The attribution check drops sentences in ordinary answers too** (session C's code). It dropped 246 of the 3,573 written sentences, in 138 of the 437 answers that wrote any. 10 answers ended with nothing shown, and all 10 had such drops. Part of it is the cascade found on the questions that name a mantra: while nothing is shown yet, a later sentence that points back is dropped. The audit rows count drops by check, not by cause, so how many of the 246 are the cascade is not known until the dropped sentences are read (session C's cross-check, comment 7561918987 on pull request 446). The clearest cases: three of the 10 answers lost 4, 4 and 6 sentences to this check with no gap reported (requests 60a89363, 3425d16a and 26d82268, by their first eight characters). In 7 of the 10 the writer also reported a gap. The dropped sentences are read first, and then the lead decides whether the check is mended before the delivery.
 3. **`dense_not_prepared` was logged 162 times** at info level. It is the repeated texts of this test: the second request with the same text finds the prepared vector already taken and embeds for itself. The dense arm is in the pool of every searched question.
 4. **The write-ahead log of Postgres holds 1.07 GB**, its default ceiling. It does not grow further.
 
