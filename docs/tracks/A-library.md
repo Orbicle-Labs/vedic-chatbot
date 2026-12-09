@@ -574,6 +574,70 @@ named B.
 - **Landing 78: #416 merged** (6 Dec, merge 741d3c5, at the reviewed head 72cb8aa). It was a hand-off at A's NEED: the summary off in the theme drafts is on `main`.
   - A's cross-check of B's 21008ce was OK (7459006659), and B's of A was OK too (7458998860).
   - A3.1 stays PARKED #402. D's pilot of 3 on the Answer laptop still waits for the lead's question file, languages and word on the money.
+- **7 Dec: the Data laptop on again (#432 from L).** The Answer laptop's landings 86 to 91 need nothing from A, and the theme command's answer-path names are unchanged on `main`.
+  - Landing 79 (#433, merge 858c203, at c45c0b4): A's cross-check of B's db73744 was OK (7481817681), and B's of A's 9a496ff was OK too (7481805033).
+- **7 Dec: the 50 theme questions proposed, L's free task on #432 (#402, 7481927002).** It is a proposal only: the lead chooses, and nothing is run.
+  - **What they are:** 50 broad questions in English and in Hindi (Devanagari), written by A in plain words. They hold no library text and no topic label, and none needs a quoted word of a mantra. None uses the word mantra, so the list route cannot take one.
+  - **How they spread:** over topic list v1's 19 top-level groups, in proportion to each group's topic count (392 in all), by largest remainder. Of the three groups tied at 2.55, the lowest ID got the extra seat.
+  - **The pilot:** th18, th30 and th40, proposed as one in English, one in Hindi, one in English (ceiling $0.66).
+  - **Cost:** at most $11.00 for one language and $22.00 for both.
+  - **Overlap:** compared with the 850 questions of `evals/sets` by shared words, none is close.
+  - A3.1 stays PARKED #402 for the lead's choice, languages and word on the money.
+- **C's free reading of the 50 (#402, 7482018802), and A's edit (7482076390).**
+  - **C's point:** only the routes `theme` and `specific` reach the deep path, so the questions must not read as anything else.
+  - **What A changed:**
+    - th40 (pilot) and th25 asked "what is X", which may read as `word_meaning`. They now ask "what do the Vedas teach about X and its …", the shape of v2's theme example.
+    - th47 no longer names "practical sciences", which may read as a modern subject (`out_of_scope`).
+    - A's own check found th08's Hindi asking "what are" (क्या हैं). It now asks what its English asks.
+  - **Where the change is:** the table 7481927002 is edited in place, with a note at its top.
+  - **Kept:** the five health and money questions. They ask what the Vedas say, and C's reading leans toward search.
+  - **Next:** A recommends C's `vedic eval routes` draw of the 100 lines before the pilot (about $0.02, ceiling $0.20), on Brain's or the lead's word.
+- **C's routes draw of the 50 (#402, 7482204673), on Brain's word: every line reaches the deep path.**
+  - **Draw 1** read all 100 lines, from the table before A's edit: 93 went to theme and 7 to specific (a deity or a rite). Specific also takes the deep path with `detailed`.
+  - **Draws 2 and 3** read the 7 changed lines and the 10 edge lines as the table reads now: 17 of 17 went to theme both times.
+  - None went out of scope, to word meaning or to clarify.
+  - It cost $0.0145, understand calls only, on mini. C expects the same routes on full.
+  - A3.1 stays PARKED #402. It now waits only for the lead's choice and languages, and the word on the money.
+- **A1.7: making the full library's sets (#38).** Two figures came in for the lead, with nothing sent.
+  - **B (7481943221):** about 3 to 4 days to score the questions for search. A's pilot figures in it check out (4.98 sets a passage, 19,853 distinct of 19,878 texts).
+  - **D (7482618008):**
+    - 286,491 of 301,269 searched passages are left, in 72 batches.
+    - It costs about $96 to $99 with thinking, or $58 without, and takes 4.5 to 8.5 hours in 15 rounds at the $150 cap.
+    - The rounds' ceilings, about $618 in all, exceed the phase budget. The ways out are the lead's: (a) a budget for them, (b) a cap for the one day, or (c) `max_tokens` 4,000.
+  - **A on (c) (7482651018):** a reply cut off at the limit is `truncated` and never parsed. The fetch counts it as failed and does not mark it done, so the next run sends that passage again. No passage is lost and no part of a cut reply becomes a set.
+  - **D's way (d) (7482686587):** size each round with `--pilot`, with no change to the budget, the cap or `max_tokens`.
+    - That gives 15 rounds, each ceiling $0.86 to $11.03, $98.39 in all, which fits the open phase budget.
+    - A checked it against the command (7482716494): D reads it rightly.
+    - One case added: a passage that fails in a round is sent in the next, so that round can print an estimate above the table's ceiling. It then refuses before sending, or makes a 9th batch that the cap stops. Run it with the printed ceiling, or lower its `--pilot` by the failed count.
+  - A1.7 stays PARKED #38 for the lead's yes, with or without thinking.
+- **The lead's word through L on #435 (7482764116, 18:30 IST):** start the work on the four decisions (#38, #402, #139, #409), the laptop first and then the server, and no days of computing on the Answer laptop.
+  - **What starts:** only the free parts. D builds `score_many`, `check_many` and `fingerprint`, and B builds the score store and a free scoring step.
+  - **Money:** none yet. The sets bulk run waits for the lead's sentence in tab D.
+  - **For A:** nothing new is asked.
+    - A3.1's free parts are done: the command, the 50 questions and C's routes draw.
+    - #139's cards follow the full library's sets, since on the mini they do not earn their place once the sets are on (B's E3).
+    - A1.7, A2.4, A2.5 and A3.1 stay PARKED for the lead's words on #38, #139 and #402.
+- **STOP (#436 from L, the lead's word a few minutes after 18:30 IST).** The four decisions are put off until the prototype is approved: no full sets, no theme pilot or drafts, no cards, no server runs. The comment of 18:30 is taken back.
+  - A's read is on #436 (7483007141).
+  - **Unsaved:** nothing.
+  - **Kept:** `vedic gen themes` is finished, green, on `main`, and called by nothing but its own command line.
+  - **L's plan file:** L writes the plan into one file in `docs`, with A's 50 by comment ID and the lead's later wishes: themes in English and Hindi after a pilot, and cards after an exact estimate.
+  - A1.7, A2.4, A2.5 and A3.1 stay PARKED until the lead's word after the approval.
+- **Landing 92 (7ec84ac on `main`): `docs/AFTER_PROTOTYPE.md`.** It is L's plan of the work that waits, with D-80, the stop. A read its sections 3.1 to 3.3 and answered on #436 (7483372292).
+  - **One correction, 3.2 step 1:** the pilot's line needs `--first 3`, with the pilot's three lines first in the file. Without it the command estimates all 100 lines ($22) against `--max-usd 0.66` and refuses.
+  - **The rest after the pilot:** the same line without `--first`. 97 lines are left, at most $21.34.
+  - **Details added:**
+    - the file's three fields (`id`, `question`, `language`), and a check of C's routes file before using it;
+    - the pilot's languages as A proposed them;
+    - the key's basis;
+    - A's two facts on #38 (7482651018, 7482716494).
+  - 3.3's cards figures are right.
+- **Landing 93 (8221a13), the plan file's corrections (#439).** A's corrections went in. C and D added that C's routes file needs a copy (`qid` becomes `id`, with the pilot's lines first).
+  - **One added line was wrong:** step 4 said a pilot line is skipped in the rest only once it became a draft.
+  - **A's correction on #402 (7483690397):**
+    - The store also skips any request with an audit row (`asked_before`, D's own rule). `_answer_theme` writes that row for every answer that ends with its record, so a pilot line is skipped whatever came of it.
+    - Only an answer with no record is asked again. So the rest prints $21.34.
+    - $22.00 comes only from a change of the key's basis between the pilot and the rest. That would also give the pilot's questions second drafts, so take their lines out of the file after such a change.
 
 ### Decided without the lead
 
