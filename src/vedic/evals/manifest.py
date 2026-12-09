@@ -207,12 +207,15 @@ def installed(names: Sequence[str] = PACKAGES) -> dict[str, str]:
     return found
 
 
-# Parts of config/app.yaml that cannot change a run's answer: the daily cap, the rate limits, the
+# Parts of config/app.yaml that cannot change a run's answer: the daily cap, the rate limits (of
+# questions and of reports), the
 # logging and retention settings, and the injection filter, which only the API and the index
 # loads use (no eval run wires it). They stay out of a run's identity, so a run stopped by the
 # cap can go on after the lead has raised it, and the filter's threshold (0.7 since 5 Dec, #168)
 # does not read as a change between two runs on the same code (#45's two arms of 5 Dec did).
-NOT_AN_ANSWERS = {"app.yaml": ("spend", "rate_limits", "logging", "injection_filter")}
+NOT_AN_ANSWERS = {
+    "app.yaml": ("spend", "rate_limits", "report_limits", "logging", "injection_filter")
+}
 
 
 def config_hashes(root: Path | None = None) -> dict[str, str]:

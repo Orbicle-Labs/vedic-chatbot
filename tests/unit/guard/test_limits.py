@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from vedic.guard.limits import DAY_S, MINUTE_S, Limits, RateLimiter
+from vedic.guard.limits import DAY_S, MINUTE_S, REPORTS, Limits, RateLimiter
 
 
 class Clock:
@@ -141,6 +141,14 @@ def test_the_limits_come_from_config_and_must_be_above_zero_or_null() -> None:
 def test_the_committed_config_has_no_limit_that_can_hinder_a_question() -> None:
     # The lead, 9 Dec (via Brain): the prototype goes to the society with the limits off.
     assert Limits.from_config() == Limits(None, None, None)
+
+
+def test_reports_keep_limits_of_their_own_when_the_questions_have_none() -> None:
+    # Brain, 9 Dec: a report is a write route, so it stays limited.
+    assert Limits.from_config(section=REPORTS) == Limits(6, 100, 4)
+    config = {REPORTS: {"per_ip_per_minute": 6, "per_ip_per_day": 0, "per_session_per_minute": 4}}
+    with pytest.raises(ValueError, match=r"report_limits\.per_ip_per_day"):
+        Limits.from_config(config, section=REPORTS)
 
 
 def test_with_every_limit_off_no_question_is_refused_or_kept() -> None:
