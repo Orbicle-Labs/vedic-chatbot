@@ -3158,3 +3158,10 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - **"In his <work>, <name>".** The opening "his" points back before the name is said, so the sentence is read as a pointer (3 of the 15). Mend: when the same sentence names one work, read "his" as that work.
   - **Devanagari names.** A Devanagari answer that names an author is not covered: the table holds Roman titles only, and code would have to guess a spelling (1 of the 15; 56 of load70-1's 246 attribution drops by Brain's count). Mend: a person-written Devanagari name for each of the 107 works in session A's table, after the delivery.
   - None of these is built. A default of "mend" waits for D's pair and Brain's word.
+- **10 Dec, 22:46 IST, "mend" is the default (D-84): 268d438.** D's regression360 pair passed every mark set before the runs, and Brain gave the word under the lead's rule of about 22:11 IST: if it answers better, switch it on on the server.
+  - D's counts, 360 questions in each arm: the hard rules held in every language group in both arms (0 wrong references, 0 inexact quotes, 0 unsupported sentences shown).
+  - 22 answers changed (en 10, hi 0, hi_roman 4, sa_quote 8): 8 gained shown sentences, 15 more in all; 14 showed the same; none showed fewer; 1 partial became answered.
+  - The judge on those 22: fully right 14 before and 18 after (17 counted strictly), wrong 3 before and 3 after.
+  - Real cost: $18.88 (arm A), $0.12 (arm B), $0.41 (the judge).
+  - The server sets no `attribution` of its own, so it follows the default after its update.
+  - D updates the gate on 268d438; Brain writes D-84.
