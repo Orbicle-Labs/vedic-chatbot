@@ -3165,3 +3165,4 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - Real cost: $18.88 (arm A), $0.12 (arm B), $0.41 (the judge).
   - The server sets no `attribution` of its own, so it follows the default after its update.
   - D updates the gate on 268d438; Brain writes D-84.
+  - **Live on the server since 22:58 IST** (Brain): landing 99 (e426c59) is merged, the server runs it, and one test question was answered after the restart. C's cross-check of D's commits on the landing: 7594412147, OK.
