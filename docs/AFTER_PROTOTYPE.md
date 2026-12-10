@@ -31,6 +31,9 @@ Decision D-80 in `DECISIONS.md` records the stop.
 | The server's code since the delivery work of 9 December | Landing 95 (pull request 444, merged as f103a02), which holds D-82. Brain updated the server on the lead's word on 9 December at 20:52 IST, and it was ready after 12 s |
 | Limits for a visitor since 9 December, 20:52 IST | None: the three limits on questions are off (D-82). Reports keep limits of their own. The daily spend cap of 150 US dollars stays on until the lead's sentence in session D's tab |
 | 70 users at once, 9 December, 23:20 IST | 515 of 515 questions got a complete stream, with no failure and no retry: `docs/experiments/load-70-users.md`. Hardware for this prototype by that run: 4 vCPU, 8 GB of memory, a 64 GB disk |
+| The server's code since 10 December, 22:09 IST | Landing 98 (pull request 450, merged as 3f0f804), which holds D-83. Brain updated the server on the lead's word, and it was ready after 12 s |
+| Limits for a visitor since 10 December, 22:09 IST | None at all. The daily spend cap no longer applies to a visitor's question (D-83, on the lead's sentence typed in session D's tab). The cap of 150 US dollars holds the team's own jobs, test runs and command lines only. The stops that remain are the key owner's own spend limit at the provider and the operating modes that a person sets |
+| The attribution check since landing 99 | Mended, and the mend is the default (D-84, on the lead's word of 10 December): a sentence that names its commentator and cites nothing takes the next sentence's citations, and is shown only when its own support check passes. Measured by a pair of runs on the 360 regression questions: `docs/experiments/attribution-mend.md` |
 
 Known limits, told to the lead:
 
@@ -204,6 +207,9 @@ None of this was asked on 7 December. It was open before, and it stays open.
 | X1.5, one question typed on a phone | The lead |
 | #61, search numbers on `human-v0` (B2.10) | The set `human-v0` |
 | D4.1, the results report | The freeze |
+| What the attribution mend does not cover (D-84), found on 10 December | **Answers in Devanagari.** The works table holds each work's name in Roman letters only, and code guesses no spelling. A person writes a Devanagari name for each of the 107 works (session A's table, a decision about data); then session C's code can match them. In the load test, Hindi answers in Devanagari held 56 of the 246 attribution drops. **Three refinements in session C's code**, found in C's trial and not built, each to be measured by a pair of its own: two works of one author that the table links as twins, a title made only of common words, and a sentence that opens with "In his" before the work and the name. Counts in C's phase log of 10 December, 22:10 |
+| The sentence splitter ends a sentence at "etc." | Session C, a small fix with tests. Seen in the 27 asks of 10 December: the second half of the broken sentence fails its support check |
+| The injection filter holds the first event when many questions arrive in the same instant | Session D wires the batch path that is built and called by nothing (be2bf29, section 5) into the API. Measured on 9 December: 0.1 s for each question that arrives together, 7 s at 70 in one instant, 0.3 s in steady traffic (`docs/experiments/load-70-users.md`, finding 1) |
 
 ## 5. Where the free building stood at the stop
 
