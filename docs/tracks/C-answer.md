@@ -3126,3 +3126,29 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
   - Asks with nothing shown: q2014 2 of 3 (each would have shown 4 supported sentences without the drops), q2002 1 of 3 (declined either way), the rest 0.
   - Also seen: the sentence splitter breaks a sentence at "etc.", and the second half fails its check.
   - **The proposed mend (for the lead's list, not built):** when an uncited sentence names a work and the next sentence cites only that work's passages, code gives it the next sentence's citations; it then gets its own support check, and the pointers after it compare with it. With it, the 2 wording fixes in `checks.py`. No prompt change. The measure, its line written first: a pilot of the 27 asks (about $0.55), then a regression360 pair on the full library (D's figures: about $22 real, $50.40 at most). It waits for the lead's word.
+- **10 Dec, 17:47 to 18:16 IST, the attribution mend: built and tried (the lead's yes of 17:47 IST through Brain, for this work only).**
+  - **Built**, behind the setting `attribution` = "mend". "check" stays the default and runs exactly the path as before.
+    - 73691e4: `checks.borrowed` and `checks.named_works`. An uncited sentence that names one work the writer read takes the next sentence's citations, when that sentence cites that work only. Under mend, "the same commentary" needs only the same work.
+    - e020c6a: the normal path holds an uncited sentence for one sentence. A sentence that borrows gets every check and its own support check.
+    - It runs on the normal path only. The splitter at "etc." is left out.
+  - **How a name is matched.** The works table gives no author (display_author is empty for all 107 works), and its titles are in Roman letters. So a name is a word of 4 or more letters from a title, written with a capital, outside a stoplist (Veda names, kinds of work, languages, titles of respect, common words), and held by no other work the writer read.
+  - **Two cases are not covered, because code would have to guess:** a Devanagari answer naming an author, and a person on another work of the same author ("His <other work>"). Devanagari needs a person-written name for each work in session A's table.
+  - **Language counts from load70-1's audit rows (Brain's reading):** English and Roman Hindi answers hold 190 of the 246 attribution drops and 9 of the 10 empty answers. These are the languages the mend covers.
+  - **The trial, run2:** the 27 asks of run1, on this laptop, at e020c6a, `../vedic-local/reports/c/dropped/reading-run2.md`.
+    - Cost: $0.85 by the asks' cost lines.
+    - 2 asks took the theme route here, where the mend does not run, so they are left out of the comparison.
+    - On the other 25:
+
+      | | run1 | run2 |
+      |---|---|---|
+      | shown | 99 of 197 | 155 of 191 |
+      | attribution drops | 51 | 15 |
+      | uncited drops | 29 | 6 |
+      | asks with nothing shown | 3 | 1 |
+      | answered / partial / declined | 11 / 11 / 3 | 14 / 10 / 1 |
+
+    - Nothing shown names a work other than its own.
+    - Of the 15 drops left: 2 are right drops; 4 follow an author whose Hindi and Sanskrit twins were both read; 4 follow a title made only of stoplist words; 3 follow "In his <work>, <name>"; 1 is Devanagari; 1 follows an uncited framing sentence.
+    - Refinements for these cases are NOT built: D asked for no change to the answer path until its arm B ends.
+  - **D's measure:** "mend" in D's wiring (1f9a661) and a record folder for its runs (5d1459a); a pilot of 8, then the regression360 pair on the lead's click.
+  - **Landing 98:** merged as 3f0f804 (pull request 450). It carries the mend switched off. C's cross-check of D's three commits: 7586396506, OK.
