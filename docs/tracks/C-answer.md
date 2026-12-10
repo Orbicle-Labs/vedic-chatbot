@@ -3152,3 +3152,9 @@ Order: C0.2, C0.3, then C1.1 to C1.5. From the lead, by Brain: no live Gemini ca
     - Refinements for these cases are NOT built: D asked for no change to the answer path until its arm B ends.
   - **D's measure:** "mend" in D's wiring (1f9a661) and a record folder for its runs (5d1459a); a pilot of 8, then the regression360 pair on the lead's click.
   - **Landing 98:** merged as 3f0f804 (pull request 450). It carries the mend switched off. C's cross-check of D's three commits: 7586396506, OK.
+- **10 Dec, 22:10 IST, found and not built (Brain's word: out of this delivery; the pair D measures is e020c6a, and a change after it needs a pair of its own; Brain puts these on `docs/AFTER_PROTOTYPE.md`).**
+  - **Twins through the table's link.** When the Hindi and the Sanskrit work of one author are both read, their shared name words name neither, so the borrow is refused (4 of the 15 drops left). Mend: treat the two works joined by `twin_work_id` as one name, and borrow when the next sentence cites either of them only.
+  - **A title made only of stoplist words.** A work whose every title word is on the stoplist can never be named (4 of the 15). Mend: a short list of name words per work, written by a person, or a stoplist that keeps a word when it is that work's only name.
+  - **"In his <work>, <name>".** The opening "his" points back before the name is said, so the sentence is read as a pointer (3 of the 15). Mend: when the same sentence names one work, read "his" as that work.
+  - **Devanagari names.** A Devanagari answer that names an author is not covered: the table holds Roman titles only, and code would have to guess a spelling (1 of the 15; 56 of load70-1's 246 attribution drops by Brain's count). Mend: a person-written Devanagari name for each of the 107 works in session A's table, after the delivery.
+  - None of these is built. A default of "mend" waits for D's pair and Brain's word.
