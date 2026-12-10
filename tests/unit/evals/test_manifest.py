@@ -256,7 +256,7 @@ def test_the_wired_settings_are_read_from_the_services_themselves() -> None:
     )
     settings = manifests.wired_settings(services)
     assert settings["support_check"] is False and settings["selector_doubt"] == "write"
-    assert settings["attribution"] == "check" and settings["gap_rule"] == "any"
+    assert settings["attribution"] == "mend" and settings["gap_rule"] == "any"  # D-84
     assert settings["select_prompt"] == ["select", 2]
     assert settings["understand_prompt"][0] == "understand"
     assert settings["deep"]["max_mantras"] == 7
