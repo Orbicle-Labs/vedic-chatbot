@@ -6,10 +6,12 @@ Every other module asks it for a role, never for a model:
 
 It adds the model ID from config/models.yaml, the prompt file and its version, a time limit,
 retries for timeouts, rate limits and overloads, token and cost logging, and the daily spend cap.
+A visitor's question counts under a cap of its own, which may be none (`for_a_visitor`).
 Tests run it in replay mode (see vedic.llm.recording and vedic.llm.testing) and never pay.
 """
 
 from vedic.llm.citations import Citation, Document, Segment
+from vedic.llm.config import for_a_visitor
 from vedic.llm.errors import (
     BadOutput,
     CallEnded,
@@ -56,5 +58,6 @@ __all__ = [
     "complete",
     "complete_structured",
     "embed",
+    "for_a_visitor",
     "stream",
 ]

@@ -9,7 +9,13 @@ scope:
 spend:
   # 150 on the lead's own word in tab D, 5 Dec 2026 ("Raise the daily cap to 150 dollars"), so
   # no tab waits for the day to turn (D-75); it was 100 from 1 Dec, 40 before
-  daily_cap_usd: 150 # the gateway refuses paid calls beyond this
+  daily_cap_usd: 150 # the gateway refuses paid calls beyond this, for our own jobs and tests
+  # A visitor's question (POST /v1/ask) has a cap of its own. null: no cap, so a visitor's
+  # question is never refused or limited because of the day's spend. On the lead's own words in
+  # tab D, 10 Dec 2026: "Remove the daily money cap for the chatbot: a visitor's question is
+  # never refused or limited because of the day's spend. Keep the cap of 150 dollars for our own
+  # bulk jobs." Every call is still logged and held. A missing key means daily_cap_usd.
+  visitor_daily_cap_usd: null
   approval_needed_above_usd: 1 # a job must show its estimate and wait for a yes
 
 providers:
