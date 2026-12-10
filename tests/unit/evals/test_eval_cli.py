@@ -253,8 +253,9 @@ def test_a_run_without_the_support_check_is_marked_and_never_goes_into_the_histo
     left_out = runner.load_info("r2", tmp_path / "runs")
     assert left_out.support_check is False
     # Settings left out are recorded as session C's defaults, not as "none named" (D-65).
+    # "mend" is C's default since 268d438 (D-84).
     assert (left_out.attribution, left_out.gap_rule, left_out.selector_doubt) == (
-        "check",
+        "mend",
         "any",
         "decline",
     )

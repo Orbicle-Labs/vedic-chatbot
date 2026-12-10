@@ -965,8 +965,9 @@ def attribution_replay(
     )
 
 
-def test_the_attribution_check_is_the_default() -> None:
-    assert services().attribution == "check"  # D-65, the lead's word on #116
+def test_the_attribution_mend_is_the_default() -> None:
+    # D-65 made "check" the default (#116); D-84 made "mend" the default (10 Dec).
+    assert services().attribution == "mend"
 
 
 async def test_with_attribution_off_a_pointing_sentence_is_shown_as_before(
@@ -1042,20 +1043,21 @@ async def test_a_pointing_word_in_the_first_sentence_written_is_not_checked(
     ]
 
 
-# The mend of 10 Dec (`attribution` "mend"): an uncited sentence that names the work the next
-# sentence cites borrows its citations, and the pointing sentence after it then has it to
-# point at. Today's check drops both: the first as uncited, the second after nothing shown.
+# The mend of 10 Dec (`attribution` "mend", the default since D-84): an uncited sentence that
+# names the work the next sentence cites borrows its citations, and the pointing sentence after
+# it then has it to point at. The check alone drops both: the first as uncited, the second
+# after nothing shown.
 NAMED_THEN_CITED: list[CannedSegment] = [
     ("Writer's commentary explains the lamp.", []),  # "Writer": work_a's author
     (" He says the lamp always burns.", [("p1", 0, 1)]),
 ]
 
 
-async def test_with_today_check_the_named_sentence_and_the_pointer_after_it_are_dropped(
+async def test_with_the_check_alone_the_named_sentence_and_the_pointer_after_it_are_dropped(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     writer_replay(tmp_path, monkeypatch, NAMED_THEN_CITED)
-    events = await run(QUESTION, services())
+    events = await run(QUESTION, dataclasses.replace(services(), attribution="check"))
     assert [e.sentence for e in events if e.sentence is not None] == []
     record = events[-1].record
     assert record is not None and record.dropped == {"source": 1, "attribution": 1}

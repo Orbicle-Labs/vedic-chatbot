@@ -1441,6 +1441,14 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
       - The rest prints 21.34, plus 0.22 for each pilot line that failed with no audit row. It prints 22.00 only if the key's basis changed between the pilot and the rest.
     - Two points for B's wiring: call `content.check_many`, which falls back to `check`, and store nothing when `fingerprint_of` gives None.
   - /healthz from outside answered ok at 18:40 and 19:02 IST. The server stays on landing 91.
+- 10 Dec, 17:44 to 23:10 IST, **D-c and the measure of C's attribution mend.**
+  - **D-c:** a visitor's question has no money cap, on the lead's words typed in tab D at 17:44 IST. `spend.visitor_daily_cap_usd: null`, and our own jobs keep 150. A missing key means the jobs' cap. Every call is still logged and held (ddbf2f2). Live on the server with landing 98 (3f0f804).
+  - **The measure,** on the lead's yes in Brain's tab at 17:47 IST:
+    - `--attribution mend` for runs (1f9a661) and `vedic eval run --record-to` (5d1459a).
+    - The pilot, then the pair: attr-mend-a on the lead's click at 22:08 IST, attr-mend-b on the lead's second click.
+    - Every mark set in 248397f passed: docs/experiments/attribution-mend.md (b9470fb).
+    - $19.52 real, plus C's trial at $0.85.
+  - **The switch-on:** C made "mend" the default (268d438, D-84). The gate's kept outcomes were updated by a free replay, and two tests and two comments follow it (7937985).
 - 10 Dec, written 02:57 IST, **the plan for measuring C's attribution mend, at Brain's NEED. Nothing built, nothing run.** It waits for the lead's yes in Brain's tab. Until then: no build, no paid run, no `poe up`.
   - **Where it runs:** this laptop, with the full library. That needs `poe up` on the lead's word. Local Postgres and Qdrant have been off since 7 Dec; their volumes are kept, so nothing is rebuilt. The server is not used beside real visitors. No free replay can do it: the recorded runs do not keep the dropped sentences.
   - **The design, a record and replay pair on regression360:**

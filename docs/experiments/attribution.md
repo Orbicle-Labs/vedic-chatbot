@@ -74,3 +74,13 @@ Each is measured before and after. The 20 wrong and 20 fully right answers are a
 - A word that points at a person or a work ("he", "this translation") needs only the same work; one that points at a place ("there", "in the same context") still needs the same work on the same mantra.
 
 **What stays for measured runs:** `off`, and `name_and_check`, whose writer prompts name every new source.
+
+## Decided: the mend is the default (D-84)
+
+**On 10 December `attribution` `mend` became the service's default**, by the lead's rule of about 22:11 IST through Brain: switch it on when it gives better answers than before. It is recorded as D-84 in `docs/DECISIONS.md`. `check` stays for measured runs.
+
+**What the mend adds to the check** (73691e4, e020c6a): on the normal path, an uncited sentence that names one work the writer read takes the next sentence's citations, when that sentence cites that work only; it then gets every check, its own support check included. "The same commentary" needs only the same work. A name is a capitalised title word of 4 or more letters, outside a stoplist, and held by no other work read in that answer. Devanagari answers are not covered.
+
+**What supported it:** D's paired regression360 runs on the full library, 360 questions in each arm, A with `check` and B with `mend`, on one set of recordings. The hard rules held in every language group in both arms: 0 wrong references, 0 inexact quotes, 0 shown sentences that were not supported. The mend changed 22 answers (en 10, hi 0, hi_roman 4, sa_quote 8). 8 gained shown sentences, 15 more in all; 14 showed the same; none showed fewer; 1 partial answer became answered. D's judge on those 22: fully right 14 before and 18 after (17 counted strictly), wrong 3 before and 3 after. Real cost: arm A 18.88 US dollars, arm B 0.12, the judge 0.41.
+
+**Found and not built** (C's phase log of 10 Dec, `docs/AFTER_PROTOTYPE.md`): twin works through `twin_work_id`, a title made only of stoplist words, "In his <work>, <name>", and Devanagari names.

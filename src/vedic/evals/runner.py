@@ -218,7 +218,7 @@ class RunInfo(BaseModel):
     invented: bool
     support_check: bool = True  # False for a measuring run that gives check-v0 its points
     family: str | None = None  # off, record or mantra for the D-56 measure; None: as configured
-    attribution: str | None = None  # off, check or name_and_check; None: session C's default
+    attribution: str | None = None  # off, check, name_and_check or mend; None: C's default
     pool: dict[str, int | bool] = Field(default_factory=dict)  # B's pool settings changed
     gap_rule: str | None = None  # any or missing_only; None: session C's default
     selector_doubt: str | None = None  # decline or write; None: session C's default

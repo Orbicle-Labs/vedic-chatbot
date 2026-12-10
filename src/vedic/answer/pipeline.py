@@ -150,14 +150,15 @@ class Services:
     # The search arms session B's build wired, such as dense_passage: shown by every run, so
     # a keywords-only service cannot pass unseen (#144).
     arms: tuple[str, ...] = ()
-    # C4.2 and D-65, the lead's decision (docs/experiments/attribution.md). check, the default:
-    # drop a sentence that points back (he, there, this commentary) but cites a source the
-    # sentence before did not. off: as before, for measured runs. name_and_check: the writers
-    # name a new source too, and code checks. mend: check, and on the normal path an uncited
+    # C4.2, D-65 and D-84, the lead's decisions (docs/experiments/attribution.md). check: drop
+    # a sentence that points back (he, there, this commentary) but cites a source the sentence
+    # before did not. mend, the default since 10 Dec: check, and on the normal path an uncited
     # sentence that names one work borrows the next sentence's citations when that sentence
-    # cites that work only, and "the same commentary" needs the same work only (the lead's
-    # word of 10 Dec, for a measured run; `checks.borrowed`).
-    attribution: Attribution = "check"
+    # cites that work only, and "the same commentary" needs the same work only
+    # (`checks.borrowed`; D's regression360 pair of 10 Dec, the lead's rule of 22:11 IST).
+    # off: as before, for measured runs. name_and_check: the writers name a new source too,
+    # and code checks.
+    attribution: Attribution = "mend"
     # C4.2: when the writer may report a gap. any: as measured (v2). missing_only: only when
     # a part the question asks for is covered by no document (the judge found the writer
     # reports gaps in answers that are complete), on both paths. missing_only_normal: the same

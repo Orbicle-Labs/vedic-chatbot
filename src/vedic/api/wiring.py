@@ -70,9 +70,10 @@ def family_for(choice: str, current: FamilySettings) -> FamilySettings:
     return FamilySettings(scope=cast(FamilyScope, choice), max_chars=current.max_chars)
 
 
-# "mend": session C's attribution mend (e020c6a, the lead's yes of 10 Dec), measured against
-# "check" before it is the default: an uncited sentence that names a work takes the next
-# sentence's citations and gets its own support check.
+# "mend": session C's attribution mend (e020c6a), session C's default since landing 99 (the
+# lead's rule of 10 Dec, D's measure in docs/experiments/attribution-mend.md): an uncited
+# sentence that names a work takes the next sentence's citations and gets its own support
+# check. "check", the rule before it, stays for measured runs.
 ATTRIBUTIONS = ("off", "check", "name_and_check", "mend")
 # Session C's gap rules (f02fffb): any, or missing_only, a gap only for a part no document
 # covers.
