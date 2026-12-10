@@ -258,7 +258,7 @@ def ask(
         bool, typer.Option(help="The page's detailed-answer button: the deep path.")
     ] = False,
     attribution: Annotated[
-        str, typer.Option(help="off, check or name_and_check. Empty: C's default.")
+        str, typer.Option(help="off, check, name_and_check or mend. Empty: C's default.")
     ] = "",
     gap_rule: Annotated[
         str,

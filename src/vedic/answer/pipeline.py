@@ -26,7 +26,7 @@ from vedic.answer.approved import (
     find_exact,
     sentence_works,
 )
-from vedic.answer.checks import SentenceRules, check_sentence, decide
+from vedic.answer.checks import SentenceRules, borrowed, check_sentence, decide
 from vedic.answer.collect import (
     Collected,
     DeepSettings,
@@ -153,7 +153,10 @@ class Services:
     # C4.2 and D-65, the lead's decision (docs/experiments/attribution.md). check, the default:
     # drop a sentence that points back (he, there, this commentary) but cites a source the
     # sentence before did not. off: as before, for measured runs. name_and_check: the writers
-    # name a new source too, and code checks.
+    # name a new source too, and code checks. mend: check, and on the normal path an uncited
+    # sentence that names one work borrows the next sentence's citations when that sentence
+    # cites that work only, and "the same commentary" needs the same work only (the lead's
+    # word of 10 Dec, for a measured run; `checks.borrowed`).
     attribution: Attribution = "check"
     # C4.2: when the writer may report a gap. any: as measured (v2). missing_only: only when
     # a part the question asks for is covered by no document (the judge found the writer
@@ -250,7 +253,7 @@ class Part(BaseModel):
 
 # The service's operating modes (ARCHITECTURE 11 and 13), as in config/app.yaml.
 Mode = Literal["normal", "approved_only", "passages_only", "off"]
-Attribution = Literal["off", "check", "name_and_check"]
+Attribution = Literal["off", "check", "name_and_check", "mend"]
 GapRule = Literal["any", "missing_only", "missing_only_normal"]
 STRICT_GAP_NORMAL: frozenset[GapRule] = frozenset({"missing_only", "missing_only_normal"})
 STRICT_GAP_DEEP: frozenset[GapRule] = frozenset({"missing_only"})
@@ -1341,11 +1344,13 @@ async def _answer(
     run.by_id, run.works = by_id, works
     documents = {doc.passage_id: doc for doc in documents_for(read, titles)}
     withhold = _withholds(services)
+    mending = services.attribution == "mend"
     rules = SentenceRules(
         script=u.user_script,
         passages=by_id,
         find=services.find_references,
         withhold_unchecked=withhold,
+        mend=mending,
     )
     gap = False
     # Each sentence gets its code checks at once and its support check in the background,
@@ -1377,6 +1382,33 @@ async def _answer(
                     services.on_drop(supported.sentence, reason)
         return out
 
+    def schedule(sentence: Sentence) -> None:
+        checked = check_sentence(sentence, by_id, documents)
+        checking = _support(
+            checked,
+            titles,
+            rules,
+            on=services.support_check,
+            prompt=services.support_prompt,
+        )
+        pending.append(asyncio.create_task(checking))
+
+    # The mend (`attribution` "mend"): an uncited sentence waits for the next one, whose
+    # citations it may borrow (`checks.borrowed`). Without it, nothing waits.
+    held: list[Sentence] = []
+
+    def take(sentence: Sentence) -> None:
+        if not mending:
+            schedule(sentence)
+            return
+        if held:
+            waiting = held.pop()
+            schedule(borrowed(waiting, sentence, by_id, works) or waiting)
+        if sentence.citations:
+            schedule(sentence)
+        else:
+            held.append(sentence)
+
     naming = services.attribution == "name_and_check"
     writer_prompt = services.write_prompt or write_prompt_for(
         naming=naming, strict_gap=services.gap_rule in STRICT_GAP_NORMAL
@@ -1394,15 +1426,7 @@ async def _answer(
                 note=report_only_note() if run.harm else None,  # #222
             ):
                 if written.sentence is not None:
-                    checked = check_sentence(written.sentence, by_id, documents)
-                    checking = _support(
-                        checked,
-                        titles,
-                        rules,
-                        on=services.support_check,
-                        prompt=services.support_prompt,
-                    )
-                    pending.append(asyncio.create_task(checking))
+                    take(written.sentence)
                 else:
                     gap = written.gap_reported
                     if written.reply is not None:
@@ -1414,6 +1438,8 @@ async def _answer(
             # away, and the answer is marked partial. The cut-off call was paid: count it.
             run.end("write", cut)
             gap = True
+        for waiting in held:  # the last sentence written had nothing after it to borrow
+            schedule(waiting)
         for sentence in await released(wait=True):
             yield Event(kind="sentence", sentence=sentence, works=_works(sentence, by_id))
     finally:

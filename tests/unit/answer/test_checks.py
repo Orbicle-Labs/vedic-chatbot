@@ -381,6 +381,7 @@ def test_a_word_of_the_name_that_only_this_work_holds_names_it(text: str) -> Non
         ("The Hindi commentary explains the lamp.", cited()),  # generic words only
         ("The Kalpveda Bhashyam explains the lamp.", cited()),  # words every title shares
         ("Ram reads the lamp as a guide.", cited()),  # too short to be sure
+        ("The lamp of kalpanik light burns.", cited()),  # a word, not a name: no capital
         ("रमेश कल्पनिक दीपक को मार्ग कहते हैं।", cited()),  # another script: no guess
         # The next sentence cites nothing, two works, or a passage the writer did not read.
         ("Ramesh Kalpanik explains the lamp.", uncited("It burns.")),

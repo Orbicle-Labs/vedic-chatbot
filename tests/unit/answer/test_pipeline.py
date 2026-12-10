@@ -1042,6 +1042,109 @@ async def test_a_pointing_word_in_the_first_sentence_written_is_not_checked(
     ]
 
 
+# The mend of 10 Dec (`attribution` "mend"): an uncited sentence that names the work the next
+# sentence cites borrows its citations, and the pointing sentence after it then has it to
+# point at. Today's check drops both: the first as uncited, the second after nothing shown.
+NAMED_THEN_CITED: list[CannedSegment] = [
+    ("Writer's commentary explains the lamp.", []),  # "Writer": work_a's author
+    (" He says the lamp always burns.", [("p1", 0, 1)]),
+]
+
+
+async def test_with_today_check_the_named_sentence_and_the_pointer_after_it_are_dropped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    writer_replay(tmp_path, monkeypatch, NAMED_THEN_CITED)
+    events = await run(QUESTION, services())
+    assert [e.sentence for e in events if e.sentence is not None] == []
+    record = events[-1].record
+    assert record is not None and record.dropped == {"source": 1, "attribution": 1}
+
+
+async def test_with_the_mend_the_named_sentence_borrows_and_both_are_shown(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    writer_replay(tmp_path, monkeypatch, NAMED_THEN_CITED)
+    events = await run(QUESTION, dataclasses.replace(services(), attribution="mend"))
+    shown = [e.sentence for e in events if e.sentence is not None]
+    assert [s.text for s in shown] == [
+        "Writer's commentary explains the lamp.",
+        "He says the lamp always burns.",
+    ]
+    assert [c.passage_id for c in shown[0].citations] == ["p1"]  # borrowed, then checked
+    assert shown[0].checks.id_ok and shown[0].checks.span_ok
+    record = events[-1].record
+    assert record is not None and record.dropped == {}
+
+
+async def test_with_the_mend_a_borrowed_sentence_gets_its_own_support_check(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from vedic.answer import pipeline
+    from vedic.answer.support import Supported
+    from vedic.contracts.models import Support
+
+    writer_replay(tmp_path, monkeypatch, NAMED_THEN_CITED)
+    asked: list[str] = []
+
+    async def judge(sentence: Any, titles: Any, **_: Any) -> Supported:
+        asked.append(sentence.text)
+        verdict = Support.PARTLY if sentence.text.startswith("Writer") else Support.SUPPORTED
+        checks = sentence.checks.model_copy(update={"support": verdict})
+        return Supported(sentence=sentence.model_copy(update={"checks": checks}))
+
+    monkeypatch.setattr(pipeline, "check_support", judge)
+    events = await run(QUESTION, dataclasses.replace(services(), attribution="mend"))
+    assert asked == ["Writer's commentary explains the lamp.", "He says the lamp always burns."]
+    # The borrowed sentence is only partly borne out: dropped, so the pointer after it is
+    # compared with nothing shown, as today.
+    assert [e.sentence for e in events if e.sentence is not None] == []
+    record = events[-1].record
+    assert record is not None and record.dropped == {"support": 1, "attribution": 1}
+
+
+@pytest.mark.parametrize(
+    "segments",
+    [
+        # Names the other work: nothing is borrowed.
+        [
+            ("Another Invented Work explains the lamp.", []),
+            (" He says the lamp always burns.", [("p1", 0, 1)]),
+        ],
+        # Names no work.
+        [("An opening remark.", []), (" He says the lamp always burns.", [("p1", 0, 1)])],
+    ],
+)
+async def test_with_the_mend_nothing_is_borrowed_from_a_name_the_code_is_not_sure_of(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, segments: list[CannedSegment]
+) -> None:
+    writer_replay(tmp_path, monkeypatch, segments)
+    events = await run(QUESTION, dataclasses.replace(services(), attribution="mend"))
+    assert [e.sentence for e in events if e.sentence is not None] == []
+    record = events[-1].record
+    assert record is not None and record.dropped == {"source": 1, "attribution": 1}
+
+
+async def test_with_the_mend_an_uncited_sentence_at_the_end_is_still_checked(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    writer_replay(
+        tmp_path,
+        monkeypatch,
+        [
+            ("An Invented Commentary says the lamp always burns.", [("p1", 0, 1)]),
+            (" Writer's commentary ends here.", []),
+            (" Writer adds nothing more.", []),
+        ],
+    )
+    events = await run(QUESTION, dataclasses.replace(services(), attribution="mend"))
+    shown = [e.sentence.text for e in events if e.sentence is not None]
+    assert shown == ["An Invented Commentary says the lamp always burns."]
+    record = events[-1].record
+    assert record is not None and record.sentences_written == 3  # none is lost waiting
+    assert record.dropped == {"source": 2}
+
+
 async def test_name_and_check_asks_the_writer_with_the_naming_prompt_and_still_checks(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

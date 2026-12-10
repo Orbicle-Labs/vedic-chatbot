@@ -232,33 +232,40 @@ _GENERIC_WORDS = (
     "yajur yajurveda yajurved atharva atharvaveda atharvaved based basedon from with holy "
     "english hindi sanskrit bengali marathi gujarati tamil urdu hinglish "
     "swami pandit acharya maharshi maharishi shri saraswati vidya martand martanda "
-    "vidyamartanda vidyamartand"
+    "vidyamartanda vidyamartand "
+    # Ordinary words, deities and a Rigveda division that titles in the table hold: a sentence
+    # may say them without naming the work.
+    "ancient hindu hymns collection acollectionof made easy verbatim inspirations parichay "
+    "sandesh bhajan darshan yagya praveshika satya mata devi chand arya deep dharma deva "
+    "mandal vishvedeva yama yami another"
 )
 _GENERIC = frozenset(_GENERIC_WORDS.split())
 MIN_NAME_LETTERS = 4
 
 
-def _name_words(text: str) -> set[str]:
-    return {
-        word
-        for word in _WORD.findall(search_key(text))
-        if len(word) >= MIN_NAME_LETTERS and word not in _GENERIC
-    }
+def _name_words(text: str, *, capitals: bool = False) -> set[str]:
+    """The words of `text` that may name a work, as search keys. With `capitals`, only words
+    written with a capital letter, as a name is: "the ancient hymns" names nothing."""
+    words = _WORD.findall(text)
+    if capitals:
+        words = [word for word in words if word[0].isupper()]
+    found = (search_key(word) for word in words)
+    return {word for word in found if len(word) >= MIN_NAME_LETTERS and word not in _GENERIC}
 
 
 def named_works(
     text: str, passages: Mapping[str, Passage], works: Mapping[str, WorkNames]
 ) -> set[str]:
     """The works the writer read that `text` names: by a word of the work's title, such as its
-    author's name, that the title of no other work the writer read holds. A name written in
-    another script than the table's (the table is in Roman letters) names nothing: code does
-    not guess a spelling."""
+    author's name, written with a capital letter, that the title of no other work the writer
+    read holds. A name written in another script than the table's (the table is in Roman
+    letters) names nothing: code does not guess a spelling."""
     words: dict[str, set[str]] = {}
     for work_id in {passage.work_id for passage in passages.values()}:
         names = works.get(work_id)
         if names is not None:
             words[work_id] = _name_words(names.title) | _name_words(names.author or "")
-    said = _name_words(text)
+    said = _name_words(text, capitals=True)
     named: set[str] = set()
     for work_id, own in words.items():
         others = set().union(*(o for w, o in words.items() if w != work_id))
