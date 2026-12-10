@@ -267,13 +267,19 @@ def test_a_run_without_the_support_check_is_marked_and_never_goes_into_the_histo
     assert families == [None, "off"]
     assert runner.load_info("r3", tmp_path / "runs").family == "off"
     code, out = invoke("run", "--set", str(set_file), "--attribution", "loud", "--max-usd", "0")
-    assert code == 2 and "--attribution must be one of off, check, name_and_check" in out
+    assert code == 2 and "--attribution must be one of off, check, name_and_check, mend" in out
     code, out = invoke(
         "run", "--set", str(set_file), "--attribution", "check", "--max-usd", "0", "--run-id", "r4"
     )
     assert code == 0, out
     assert attributions == [None, None, "check"]
     assert runner.load_info("r4", tmp_path / "runs").attribution == "check"
+    code, out = invoke(  # session C's mend (e020c6a), for the measure of 10 Dec
+        "run", "--set", str(set_file), "--attribution", "mend", "--max-usd", "0", "--run-id", "r4m"
+    )
+    assert code == 0, out
+    assert attributions[-1] == "mend"
+    assert runner.load_info("r4m", tmp_path / "runs").attribution == "mend"
     code, out = invoke(
         "run",
         "--set",

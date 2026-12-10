@@ -543,7 +543,9 @@ def run(
     ] = "",
     attribution: Annotated[
         str,
-        typer.Option(help="Session C's attribution: off, check or name_and_check. Empty: C's."),
+        typer.Option(
+            help="Session C's attribution: off, check, name_and_check or mend. Empty: C's."
+        ),
     ] = "",
     pool: Annotated[
         int, typer.Option(min=0, help="Session B's pool size for this run (#102). 0: as set.")

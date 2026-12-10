@@ -70,7 +70,10 @@ def family_for(choice: str, current: FamilySettings) -> FamilySettings:
     return FamilySettings(scope=cast(FamilyScope, choice), max_chars=current.max_chars)
 
 
-ATTRIBUTIONS = ("off", "check", "name_and_check")
+# "mend": session C's attribution mend (e020c6a, the lead's yes of 10 Dec), measured against
+# "check" before it is the default: an uncited sentence that names a work takes the next
+# sentence's citations and gets its own support check.
+ATTRIBUTIONS = ("off", "check", "name_and_check", "mend")
 # Session C's gap rules (f02fffb): any, or missing_only, a gap only for a part no document
 # covers.
 GAP_RULES: tuple[str, ...] = get_args(GapRule)
@@ -139,7 +142,7 @@ async def live_pipeline(
     as the run that gives check-v0 its points: session C's pipeline then makes no support call
     and shows every sentence that passed the code checks as not checked. `family`: off, record
     or mantra in place of config/pipeline.yaml's, for the D-56 measure. `attribution`: off,
-    check or name_and_check, session C's ways against a sentence that points to the wrong
+    check, name_and_check or mend, session C's ways against a sentence that points to the wrong
     source (docs/experiments/attribution.md), for the lead's choice. `redact_contacts`: D-67's
     redaction at the start of session C's answer path; None reads config/app.yaml's
     privacy.redact_contacts (off since D-71), the setting the API's intake follows too.
