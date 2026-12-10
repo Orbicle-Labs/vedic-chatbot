@@ -6,12 +6,15 @@ import pytest
 
 from vedic.answer.checks import (
     SentenceRules,
+    borrowed,
     check_sentence,
     cites_what_it_names,
     decide,
+    named_works,
     passes,
     points_elsewhere,
 )
+from vedic.answer.references import WorkNames
 from vedic.answer.replies import fixed_reply
 from vedic.answer.understand import ReferenceFinder, References
 from vedic.answer.writer import documents_for
@@ -290,3 +293,124 @@ def test_the_attribution_check_runs_only_with_a_previous_sentence() -> None:
     previous = from_passage("कल्पित भाष्य कहता है कि दीपक जलता है।", PASSAGE)
     assert rules.dropped_by(sentence) is None
     assert rules.dropped_by(sentence, previous) == "attribution"
+
+
+# The mend of 10 Dec (`attribution` "mend"): "the same commentary" needs the same work only.
+
+
+@pytest.mark.parametrize(
+    ("text", "passage", "today", "mended"),
+    [
+        ("The same translation adds that the lamp burns.", OTHER_MANTRA, True, False),
+        ("The same translation adds that the lamp burns.", OTHER_WORK, True, True),
+        ("The same translation adds that the lamp burns.", PASSAGE, False, False),
+        ("In the same commentary the lamp is a guide.", OTHER_MANTRA, True, False),
+        ("The same commentator calls the lamp a guide.", OTHER_MANTRA, True, False),
+        ("The same commentator calls the lamp a guide.", OTHER_WORK, True, True),
+        # A place stays a place: the same mantra too.
+        ("In the same context the lamp is a guide.", OTHER_MANTRA, True, True),
+        ("The sameness of the lamp is a guide.", OTHER_MANTRA, False, False),
+        ("There it says the lamp burns.", OTHER_MANTRA, True, True),
+        ("He says the lamp burns.", OTHER_WORK, True, True),  # a person: as before
+    ],
+)
+def test_the_mend_reads_the_same_commentary_as_a_work(
+    text: str, passage: Passage, today: bool, mended: bool
+) -> None:
+    previous = from_passage("The invented work says the lamp burns.", PASSAGE)
+    sentence = from_passage(text, passage)
+    assert points_elsewhere(sentence, previous, BOOK) is today
+    assert points_elsewhere(sentence, previous, BOOK, mend=True) is mended
+
+
+def test_the_rules_read_the_same_commentary_as_a_work_only_with_the_mend() -> None:
+    sentence = from_passage("The same translation adds that the lamp burns.", OTHER_MANTRA)
+    sentence = sentence.model_copy(update={"checks": SentenceChecks(id_ok=True, span_ok=True)})
+    previous = from_passage("The invented work says the lamp burns.", PASSAGE)
+    today = SentenceRules(script="Latn", passages=BOOK, find=lambda text: References())
+    mended = SentenceRules(script="Latn", passages=BOOK, find=lambda text: References(), mend=True)
+    assert today.dropped_by(sentence, previous) == "attribution"
+    assert mended.dropped_by(sentence, previous) is None
+
+
+# The mend of 10 Dec: an uncited sentence that names a work borrows the next one's citations.
+# Invented titles, with the author's name inside, as the works table holds them.
+WORKS = {
+    "w": WorkNames(work_id="w", title="Kalpveda Bhashyam Ramesh Kalpanik Hindi"),
+    "w2": WorkNames(work_id="w2", title="Kalpveda Translation Dr Suresh Kalpanath English"),
+    "w9": WorkNames(work_id="w9", title="Kalpveda Bhashya Ramesh Kalpanik Bengali"),  # not read
+}
+
+
+def uncited(text: str) -> Sentence:
+    return Sentence(text=text)
+
+
+def test_an_uncited_sentence_that_names_the_next_sentences_work_borrows_its_citations() -> None:
+    following = cited()
+    sentence = uncited("Ramesh Kalpanik's Hindi commentary explains the lamp.")
+    mended = borrowed(sentence, following, BOOK, WORKS)
+    assert mended is not None
+    assert mended.text == sentence.text
+    assert mended.citations == following.citations
+    assert following.citations and not sentence.citations  # neither is changed
+    # It then gets every check on its own: the borrowed span is the stored text.
+    assert passes(checked(mended))
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Kalpanik reads the lamp as a guide.",  # one word of the name is enough
+        "According to the Bhashyam of Ramesh Kalpanik, the lamp is a guide.",
+        "Ramesh kalpanik ke Hindi bhashya mein deepak jalta hai.",  # Roman Hindi
+    ],
+)
+def test_a_word_of_the_name_that_only_this_work_holds_names_it(text: str) -> None:
+    assert named_works(text, BOOK, WORKS) == {"w"}
+    assert borrowed(uncited(text), cited(), BOOK, WORKS) is not None
+
+
+@pytest.mark.parametrize(
+    ("text", "following"),
+    [
+        # The sentence names another work, both, or none the code is sure of.
+        ("Dr Suresh Kalpanath's translation explains the lamp.", cited()),
+        ("Ramesh Kalpanik and Suresh Kalpanath both explain the lamp.", cited()),
+        ("The documents only partly answer this.", cited()),
+        ("The Hindi commentary explains the lamp.", cited()),  # generic words only
+        ("The Kalpveda Bhashyam explains the lamp.", cited()),  # words every title shares
+        ("Ram reads the lamp as a guide.", cited()),  # too short to be sure
+        ("The lamp of kalpanik light burns.", cited()),  # a word, not a name: no capital
+        ("रमेश कल्पनिक दीपक को मार्ग कहते हैं।", cited()),  # another script: no guess
+        # The next sentence cites nothing, two works, or a passage the writer did not read.
+        ("Ramesh Kalpanik explains the lamp.", uncited("It burns.")),
+        (
+            "Ramesh Kalpanik explains the lamp.",
+            Sentence(
+                text="Both say so.",
+                citations=[*cited().citations, *from_passage("x", OTHER_WORK).citations],
+            ),
+        ),
+        ("Ramesh Kalpanik explains the lamp.", cited(passage_id="p9")),
+    ],
+)
+def test_nothing_is_borrowed_unless_the_code_is_sure_of_the_work(
+    text: str, following: Sentence
+) -> None:
+    assert borrowed(uncited(text), following, BOOK, WORKS) is None
+
+
+def test_a_sentence_that_cites_something_borrows_nothing() -> None:
+    sentence = from_passage("Ramesh Kalpanik explains the lamp.", OTHER_WORK)
+    assert borrowed(sentence, cited(), BOOK, WORKS) is None
+
+
+def test_a_name_word_shared_with_a_work_not_read_still_names_the_work_read() -> None:
+    # "w9" holds the same author's name but the writer did not read it.
+    assert named_works("Ramesh Kalpanik explains the lamp.", BOOK, WORKS) == {"w"}
+
+
+def test_a_name_word_two_works_read_share_names_neither() -> None:
+    works = {**WORKS, "w2": WorkNames(work_id="w2", title="Kalpveda Tika Ramesh Kalpanik Urdu")}
+    assert named_works("Ramesh Kalpanik explains the lamp.", BOOK, works) == set()

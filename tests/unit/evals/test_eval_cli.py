@@ -267,13 +267,19 @@ def test_a_run_without_the_support_check_is_marked_and_never_goes_into_the_histo
     assert families == [None, "off"]
     assert runner.load_info("r3", tmp_path / "runs").family == "off"
     code, out = invoke("run", "--set", str(set_file), "--attribution", "loud", "--max-usd", "0")
-    assert code == 2 and "--attribution must be one of off, check, name_and_check" in out
+    assert code == 2 and "--attribution must be one of off, check, name_and_check, mend" in out
     code, out = invoke(
         "run", "--set", str(set_file), "--attribution", "check", "--max-usd", "0", "--run-id", "r4"
     )
     assert code == 0, out
     assert attributions == [None, None, "check"]
     assert runner.load_info("r4", tmp_path / "runs").attribution == "check"
+    code, out = invoke(  # session C's mend (e020c6a), for the measure of 10 Dec
+        "run", "--set", str(set_file), "--attribution", "mend", "--max-usd", "0", "--run-id", "r4m"
+    )
+    assert code == 0, out
+    assert attributions[-1] == "mend"
+    assert runner.load_info("r4m", tmp_path / "runs").attribution == "mend"
     code, out = invoke(
         "run",
         "--set",
@@ -1381,3 +1387,31 @@ def test_the_gate_takes_only_with_record_and_only_its_own_cases() -> None:
     assert code != 0 and "--record" in out
     code, out = invoke("gate", "--record", "--only", "g99", "--max-usd", "0")
     assert code != 0 and "g99" in out
+
+
+def test_record_to_puts_the_run_in_record_mode_with_its_folder_outside_the_repo(
+    set_file: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The measure of session C's attribution mend (10 Dec): two runs on one recordings folder,
+    so the second pays only for the calls its setting changes."""
+    from vedic.core.config import REPO_ROOT
+    from vedic.llm import recording
+
+    monkeypatch.setenv(recording.MODE_ENV, "live")  # restored after the test
+    monkeypatch.setenv(recording.RECORDINGS_ENV, str(tmp_path / "elsewhere"))
+    fake_live(monkeypatch)
+    inside = REPO_ROOT / "never-made"
+    code, out = invoke("run", "--set", str(set_file), "--record-to", str(inside), "--max-usd", "0")
+    assert code == 2 and "--record-to must lie outside the repo" in out
+    assert not inside.exists()
+    code, out = invoke(
+        "run", "--set", str(set_file), "--invented", "--record-to", str(tmp_path / "rec")
+    )
+    assert code == 2 and "makes no model call to record" in out
+    folder = tmp_path / "rec"
+    code, out = invoke("run", "--set", str(set_file), "--record-to", str(folder), "--max-usd", "0")
+    assert code == 0, out
+    assert "Record mode: recordings in" in out and "mode record" in out
+    assert "Cost (estimate): $0.00" not in out  # a recording run is priced as a paid run
+    assert folder.is_dir()
+    assert recording.current_mode() == "record" and recording.recordings_dir() == folder.resolve()

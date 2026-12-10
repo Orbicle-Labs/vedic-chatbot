@@ -84,8 +84,13 @@ def spend(
     typer.echo(f"Attempts: {len(todays)}    Failed: {sum(r.status != 'ok' for r in todays)}")
     for provider in sorted(by_provider):
         typer.echo(f"  {provider:<10} ${by_provider[provider]:.6f}")
-    cap = model_book().daily_cap_usd
-    typer.echo(f"Total ${total:.6f} of the daily cap ${cap:.2f}")
+    book = model_book()
+    typer.echo(f"Total ${total:.6f} of the daily cap ${book.daily_cap_usd:.2f}")
+    visitor = book.visitor_daily_cap_usd
+    typer.echo(
+        "A visitor's question: "
+        + ("no cap" if visitor is None else f"its own daily cap ${visitor:.2f}")
+    )
     # What the cap counts beyond the spend (vedic.llm.holds): calls in flight or of unknown
     # charge, for this day, and today the batches submitted and not yet fetched.
     held = holds.open_holds(chosen)
@@ -99,7 +104,8 @@ def spend(
         typer.echo(f"Held for batches not yet fetched: ${batches:.6f}.")
     if held or batches:
         counted = total + sum(held.values()) + batches
-        typer.echo(f"The cap counts ${counted:.6f}; room left ${max(0.0, cap - counted):.6f}.")
+        room = max(0.0, book.daily_cap_usd - counted)
+        typer.echo(f"The cap counts ${counted:.6f}; room left ${room:.6f}.")
     incomplete = [record for record in todays if not record.cost_complete]
     failed = [r for r in incomplete if r.status != "ok"]
     bounded = [r for r in failed if r.cost_usd > 0]  # a stream that broke or was left early

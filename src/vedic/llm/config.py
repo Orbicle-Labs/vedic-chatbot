@@ -1,4 +1,5 @@
-"""Roles, models and prices from config/models.yaml, and the daily cap from config/app.yaml.
+"""Roles, models and prices from config/models.yaml, and the daily caps from config/app.yaml:
+one for our own jobs, and one for a visitor's question (`for_a_visitor`), which may be none.
 
 Code asks for a role. Only this module turns a role into a model ID and a price.
 """
@@ -7,6 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
+from contextvars import ContextVar
 from functools import lru_cache
 from typing import Any, Literal
 
@@ -80,6 +82,8 @@ class ModelBook(BaseModel):
     embedding: EmbeddingModel
     roles: dict[str, Role]
     daily_cap_usd: float
+    # A visitor's question has a cap of its own (`for_a_visitor`). None: no cap.
+    visitor_daily_cap_usd: float | None
     gemini_paid_tier: bool = False
     batch_discount: float = 0.0
 
@@ -119,14 +123,53 @@ def parse_book(models: dict[str, Any], app: dict[str, Any]) -> ModelBook:
         embedding=EmbeddingModel(**models["google"]["embedding"]),
         roles=roles,
         daily_cap_usd=float(app["spend"]["daily_cap_usd"]),
+        visitor_daily_cap_usd=_visitor_cap(app["spend"]),
         gemini_paid_tier=paid_tier,
         batch_discount=float(models["anthropic"].get("batch_discount", 0.0)),
     )
 
 
+def _visitor_cap(spend: Mapping[str, Any]) -> float | None:
+    """spend.visitor_daily_cap_usd: null is no cap, a number above 0 is a cap, and a missing
+    key is the daily cap itself, the safe side. Anything else is refused."""
+    if "visitor_daily_cap_usd" not in spend:
+        return float(spend["daily_cap_usd"])
+    value = spend["visitor_daily_cap_usd"]
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, int | float) or value <= 0:
+        raise GatewayError(
+            "spend.visitor_daily_cap_usd in config/app.yaml must be above 0, or null for no cap"
+        )
+    return float(value)
+
+
 @lru_cache(maxsize=1)
 def model_book() -> ModelBook:
     return parse_book(load_config("models"), load_config("app"))
+
+
+# Whether the calls of this moment are a visitor's question (POST /v1/ask). Set only by the API,
+# around one question, with `for_a_visitor`; every job, test run and command line has the
+# default. It follows the question into its tasks and worker threads, as `ledger.tagged` does.
+_VISITOR: ContextVar[bool] = ContextVar("vedic_llm_visitor", default=False)
+
+
+@contextmanager
+def for_a_visitor() -> Iterator[None]:
+    """The calls inside are a visitor's question: they count under the visitor's cap. Each is
+    still written to the call log and held while in flight, as every call is."""
+    token = _VISITOR.set(True)
+    try:
+        yield
+    finally:
+        _VISITOR.reset(token)
+
+
+def cap_now(book: ModelBook) -> float | None:
+    """The book's cap that a paid call made now counts under: the visitor's cap inside
+    `for_a_visitor`, else the daily cap of our own jobs. None: no cap."""
+    return book.visitor_daily_cap_usd if _VISITOR.get() else book.daily_cap_usd
 
 
 # A measuring run's own output limits (#215, #219): role -> max_tokens, in place of the file's,

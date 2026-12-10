@@ -17,8 +17,11 @@ when the database cannot be.
   approved_only, and the log names the cause.
 - **The database cannot be read:** the mirror file's mode; with no file, approved_only. It
   costs nothing, so it is the safe side.
-- **When the day's spend reaches the gateway's daily cap,** normal becomes approved_only
-  (ARCHITECTURE 13), so a visitor gets the fixed reply and not an error from the cap.
+- **When the day's spend reaches the visitor's cap,** normal becomes approved_only
+  (ARCHITECTURE 13), so a visitor gets the fixed reply and not an error from the cap. The
+  visitor's cap is `spend.visitor_daily_cap_usd` in config/app.yaml, which the gateway uses for
+  a visitor's question (`vedic.llm.config.for_a_visitor`). It is null since the lead's words of
+  10 Dec: no cap, so the day's spend never changes the mode.
 """
 
 from __future__ import annotations
@@ -126,9 +129,10 @@ def set_mode(mode: str, path: Path | None = None) -> Path:
     return write_file_mode(mode, flags_path())
 
 
-def effective_mode(stored: Mode, spent_today: float, daily_cap: float) -> Mode:
-    """The mode a question gets: the stored one, unless the day's spend has reached the cap."""
-    if stored == "normal" and spent_today >= daily_cap:
+def effective_mode(stored: Mode, spent_today: float, daily_cap: float | None) -> Mode:
+    """The mode a question gets: the stored one, unless the day's spend has reached the cap.
+    With no cap (None), always the stored one."""
+    if stored == "normal" and daily_cap is not None and spent_today >= daily_cap:
         return SAFE
     return stored
 
@@ -144,10 +148,11 @@ def _spent_today() -> float:
     return holds.committed_on(ledger.now_utc().date().isoformat())
 
 
-def _daily_cap() -> float:
+def _visitor_cap() -> float | None:
+    """The cap a visitor's question counts under in the gateway. None: no cap."""
     from vedic.llm.config import model_book
 
-    return model_book().daily_cap_usd
+    return model_book().visitor_daily_cap_usd
 
 
 class ModeReader:
@@ -159,7 +164,7 @@ class ModeReader:
         *,
         stored: Callable[[], Mode] = stored_mode,
         spent: Callable[[], float] = _spent_today,
-        cap: Callable[[], float] = _daily_cap,
+        cap: Callable[[], float | None] = _visitor_cap,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._stored, self._spent, self._cap, self._clock = stored, spent, cap, clock
@@ -175,6 +180,6 @@ class ModeReader:
         if self._at is None or now - self._at >= CACHE_S:
             stored, spent, cap = self._stored(), self._spent(), self._cap()
             self._mode = effective_mode(stored, spent, cap)
-            self.capped = self._mode == SAFE and spent >= cap
+            self.capped = self._mode == SAFE and cap is not None and spent >= cap
             self._at = now
         return self._mode

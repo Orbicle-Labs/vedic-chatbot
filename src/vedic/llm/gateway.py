@@ -13,6 +13,7 @@ The daily cap is checked before every attempt. Tests run in replay mode and neve
 
 from __future__ import annotations
 
+import math
 import time
 import uuid
 from collections.abc import AsyncGenerator, AsyncIterator, Sequence
@@ -26,7 +27,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 from vedic.core.config import get_settings
 from vedic.llm import claude, cost, gemini, holds, ledger, recording
 from vedic.llm.citations import Citation, Document, Segment
-from vedic.llm.config import ClaudeModel, Role, model_book
+from vedic.llm.config import ClaudeModel, Role, cap_now, model_book
 from vedic.llm.errors import (
     BadOutput,
     GatewayError,
@@ -248,16 +249,19 @@ class CapGuard:
         self._held: dict[int, holds.Hold] = {}
 
     def before_attempt(self, attempt: int) -> None:
-        cap = model_book().daily_cap_usd
+        # A visitor's question counts under the visitor's cap, which may be none (D-c, the
+        # lead's words of 10 Dec). With none, the hold is still written and nothing is refused.
+        cap = cap_now(model_book())
         role = str(self._base.get("role") or self._base.get("provider") or "")
-        taken = holds.take(f"{self._base['call_id']}:{attempt}", self._worst, cap, role=role)
+        key = f"{self._base['call_id']}:{attempt}"
+        taken = holds.take(key, self._worst, math.inf if cap is None else cap, role=role)
         if isinstance(taken, holds.NoRoom):
             _write(self._base, attempt, "cap_refused", error="SpendCapReached")
             raise SpendCapReached(
                 f"today's spend ${taken.spent:.4f}, plus ${taken.held:.4f} held for calls in "
                 f"flight or of unknown charge, plus ${taken.batches:.4f} held for batches not "
                 f"yet fetched, plus this call's worst case ${self._worst:.4f} passes the daily "
-                f"cap of ${cap:.2f} in config/app.yaml"
+                f"cap of ${taken.cap:.2f} in config/app.yaml"
             )
         self._held[attempt] = taken
 

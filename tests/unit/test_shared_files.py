@@ -233,7 +233,14 @@ def test_the_spend_cap_and_the_model_of_each_role_are_what_the_lead_set() -> Non
     app = yaml.safe_load((ROOT / "config" / "app.yaml").read_text(encoding="utf-8"))
     # 150 on the lead's own word, 5 Dec 2026: to raise it, in the lead's tab; the figure, typed in
     # tab D (D-75). It was 100 from 1 Dec 2026, on the lead's own word in the lead's tab (40 before)
-    assert app["spend"] == {"daily_cap_usd": 150, "approval_needed_above_usd": 1}
+    # No cap for a visitor's question from 10 Dec 2026 (D-83), for the delivery to the society:
+    # the lead's own word in the lead's tab on 9 Dec ("remove the money cap"), and the sentence
+    # typed in tab D on 10 Dec. The 150 stays for the team's own jobs, tests and command lines.
+    assert app["spend"] == {
+        "daily_cap_usd": 150,
+        "visitor_daily_cap_usd": None,
+        "approval_needed_above_usd": 1,
+    }
     models = yaml.safe_load((ROOT / "config" / "models.yaml").read_text(encoding="utf-8"))
     for role, model in ROLE_MODELS.items():
         assert models["roles"][role]["model"] == model, f"the role {role} moved to another model"

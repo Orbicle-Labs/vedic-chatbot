@@ -55,7 +55,7 @@ from vedic.guard import accesslog, content, privacy
 from vedic.guard.admin import FailedAttempts
 from vedic.guard.limits import REPORTS, Limits, RateLimiter
 from vedic.guard.modes import Mode, ModeReader
-from vedic.llm import ledger
+from vedic.llm import for_a_visitor, ledger
 from vedic.ops.approved import DbApprovedStore
 from vedic.ops.audit import add_feedback, record_question
 
@@ -190,7 +190,9 @@ async def ask(request: Request, body: AskRequest | None = None) -> JSONResponse 
     # The mode is read from ops.flags at most once in 10 s. In a worker thread, so a slow or
     # unreachable database never holds up the event loop and the other requests (C, #171).
     mode = await asyncio.to_thread(reader)
-    may_pay = not getattr(reader, "capped", False)  # False only when the daily cap is reached
+    # False only when the day's spend reaches the visitor's cap, which is none since the lead's
+    # words of 10 Dec (spend.visitor_daily_cap_usd: null), so today always True.
+    may_pay = not getattr(reader, "capped", False)
     if mode == "off":  # the service is switched off: no question goes on
         return JSONResponse(
             status_code=503,
@@ -255,8 +257,9 @@ async def ask(request: Request, body: AskRequest | None = None) -> JSONResponse 
         try:
             # Every model call of this question carries its request ID in the call log, the
             # selector's, the embeddings' and the support checks' included, so a question's
-            # whole cost can be read from the log (`ledger.spent_by_tag`, audit 5.2).
-            with ledger.tagged(request_id):
+            # whole cost can be read from the log (`ledger.spent_by_tag`, audit 5.2). They count
+            # under the visitor's cap and not under our own jobs' cap (`for_a_visitor`, D-c).
+            with ledger.tagged(request_id), for_a_visitor():
                 async for event in pipeline(
                     question, request_id, earlier, mode=mode, may_pay=may_pay, detailed=detailed
                 ):
