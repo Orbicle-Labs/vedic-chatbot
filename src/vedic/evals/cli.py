@@ -38,6 +38,7 @@ import asyncio
 import hashlib
 import json
 import math
+import os
 import re
 import sys
 import time
@@ -131,6 +132,25 @@ def c_default(name: str) -> str:
     from vedic.answer.pipeline import Services
 
     return str({f.name: f.default for f in dataclasses.fields(Services)}[name])
+
+
+def _record_into(folder: Path, *, invented: bool, history: bool) -> None:
+    """Put this process's gateway in record mode with its recordings in `folder`. A recording
+    holds the request and its reply, library text included, so the folder must lie outside the
+    repo (rule 1). The run's manifest records the mode as `record`."""
+    from vedic.core.config import REPO_ROOT
+
+    if invented:
+        refuse("the invented pipeline makes no model call to record")
+    if history:
+        refuse("a run with --record-to is a paired measure: never in evals/history.csv")
+    where = folder.resolve()
+    if where == REPO_ROOT or REPO_ROOT in where.parents:
+        refuse(f"--record-to must lie outside the repo: {where} would put library text in Git")
+    where.mkdir(parents=True, exist_ok=True)
+    os.environ[recording.MODE_ENV] = "record"
+    os.environ[recording.RECORDINGS_ENV] = str(where)
+    typer.echo(f"Record mode: recordings in {where}; a request already there is not paid again.")
 
 
 def wiring_attributions() -> tuple[str, ...]:
@@ -724,8 +744,20 @@ def run(
             "build_services turns it on; refused while it is off. Off: the answers as before.",
         ),
     ] = False,
+    record_to: Annotated[
+        Path | None,
+        typer.Option(
+            "--record-to",
+            help="The gateway in record mode for this run, its recordings in this folder "
+            "outside the repo: a request already in it is replayed free, any other is paid and "
+            "kept. Two runs on one folder are a paired measure: the second pays only for the "
+            "calls its setting changes. Empty: live, or the mode VEDIC_LLM_MODE names.",
+        ),
+    ] = None,
 ) -> None:
     """Run a question set through the pipeline: a trace per question and the measures."""
+    if record_to is not None:
+        _record_into(record_to, invented=invented, history=history)
     limits = _role_limits(role_limit or [])
     if per_group and limit:
         refuse("give --per-group or --limit, not both")
