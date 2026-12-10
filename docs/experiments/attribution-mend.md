@@ -7,7 +7,7 @@ Session D's record of the measure of session C's attribution mend (73691e4, e020
 The writer often opens a commentator's part with a sentence that names the work and cites nothing, then cites in the next sentence. Code dropped the first sentence as uncited. The "he says" sentences after it were then dropped by the attribution check, because they pointed at nothing shown.
 
 With `attribution` "mend", on the normal path:
-- an uncited sentence that names exactly one work the writer read, by a capitalised word of its title that no other read work shares, takes the citations of the next sentence;
+- an uncited sentence that names exactly one work the writer read takes the citations of the next sentence. A name is a word of its title that is capitalised, has 4 or more letters, is outside a stoplist (Veda names, kinds of work, languages, titles of respect, common words), and is shared by no other read work;
 - this happens only when that next sentence cites that work alone;
 - the sentence then gets every check, its own support check included;
 - "the same commentary" needs the same work only.
@@ -95,5 +95,5 @@ Outside Git, on the Answer laptop:
 - `../vedic-local/reports/d/runs/attr-mend-*`: the runs, with traces, answers, and marks for the two runs of 28.
 - `../vedic-local/reports/d/attr-mend/`: the comparison (`pair.md`, `changed.tsv`, the request IDs of both arms) and the set of the 28 changed questions.
 - `../vedic-local/work/recordings-d/attr-mend-20261210/`: the pair's recordings.
-- Session C's trials: `../vedic-local/reports/c/dropped/run1/` with `reading-run1.md` (27 asks on the server, "check", 9 to 10 December), and `../vedic-local/reports/c/dropped/run2/` with `reading-run2.md` (the same 27 asks with "mend" on this laptop, at e020c6a, 10 December, read beside run1).
+- Session C's trials: `../vedic-local/reports/c/dropped/run1/` with `reading-run1.md` (27 asks on the server, "check", 10 December, 00:18 to 00:28 IST), and `../vedic-local/reports/c/dropped/run2/` with `reading-run2.md` (the same 27 asks with "mend" on this laptop, at e020c6a, 10 December, read beside run1).
 - run1 and run2 are on different machines and different draws. So they are not a paired measure; the pair above is.
