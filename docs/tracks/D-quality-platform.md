@@ -1448,7 +1448,9 @@ Holds: no budget is open, the Gemini hold #12 stands, and #45 and #46 stay parke
     - The pilot, then the pair: attr-mend-a on the lead's click at 22:08 IST, attr-mend-b on the lead's second click.
     - Every mark set in 248397f passed: docs/experiments/attribution-mend.md (b9470fb).
     - $19.52 real, plus C's trial at $0.85.
-  - **The switch-on:** C made "mend" the default (268d438, D-84). The gate's kept outcomes were updated by a free replay, and two tests and two comments follow it (7937985).
+  - **The judge,** on the 28 changed answers replayed from the recordings (attr-mend-a28, attr-mend-b28): $0.41 real. On the 22 the mend changed, fully right went from 14 to 17 counted strictly (18 by the judge's own count). Wrong went from 3 to 3, the same 3 answers.
+  - **The switch-on:** C made "mend" the default (268d438, D-84). The gate's kept outcomes were updated by a free replay, and two tests and two comments follow it (7937985). C's two wording points on my record were mended in 213c44d.
+  - **Both live on the server** (Brain's check): the visitor's question without a cap since 22:09 IST (landing 98), and the mend since 22:58 IST (landing 99, e426c59).
 - 10 Dec, written 02:57 IST, **the plan for measuring C's attribution mend, at Brain's NEED. Nothing built, nothing run.** It waits for the lead's yes in Brain's tab. Until then: no build, no paid run, no `poe up`.
   - **Where it runs:** this laptop, with the full library. That needs `poe up` on the lead's word. Local Postgres and Qdrant have been off since 7 Dec; their volumes are kept, so nothing is rebuilt. The server is not used beside real visitors. No free replay can do it: the recorded runs do not keep the dropped sentences.
   - **The design, a record and replay pair on regression360:**
