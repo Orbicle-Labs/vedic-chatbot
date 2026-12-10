@@ -13,8 +13,10 @@ from dataclasses import dataclass
 from pydantic import BaseModel, ConfigDict
 
 from vedic.answer.language import language_ok
+from vedic.answer.references import WorkNames
 from vedic.answer.understand import ReferenceFinder
 from vedic.contracts.models import Decision, Passage, Sentence, SentenceChecks, Support
+from vedic.core.text import search_key
 from vedic.llm import Document
 
 # A sentence the support check found unsupported, or only partly supported, is dropped
@@ -156,6 +158,19 @@ _AT_A_PERSON_OR_WORK = re.compile(
 # the 8 judged runs of 4 Dec it touched 2 wrong answers and no right one.
 _FURTHER_ON = re.compile(r"^\W*(?:aage|aagey|आगे)(?![\wऀ-ॿ])", re.IGNORECASE)
 
+# The mend of 10 Dec (`attribution` "mend", C's reading of 27 asks on the server, the lead's
+# word of 10 Dec): "the same commentary" or "the same translator" points at a work or its
+# author, not at a place, so it needs the same work, not the same mantra too. The asks dropped
+# it as a place on another mantra of the same work. A person on another work of the same
+# author ("His other translation") is left as it is: the works table names no author, so code
+# cannot tell that two works have one.
+_THE_SAME_WORK = re.compile(
+    r"^\W*(?:in\s+)?the\s+same\s+"
+    r"(?:commentary|commentator|translation|translator|author|work|bhashya|bhashyam)"
+    r"(?![\wऀ-ॿ])",
+    re.IGNORECASE,
+)
+
 
 def _opening(text: str) -> str:
     """The sentence up to the end of its first `OPENING_WORDS` words."""
@@ -185,21 +200,98 @@ def sources(sentence: Sentence, passages: Mapping[str, Passage]) -> frozenset[tu
 
 
 def points_elsewhere(
-    sentence: Sentence, previous: Sentence, passages: Mapping[str, Passage]
+    sentence: Sentence,
+    previous: Sentence,
+    passages: Mapping[str, Passage],
+    *,
+    mend: bool = False,
 ) -> bool:
     """C4.2: the sentence opens with a pointing word, or points at a person a little later, but
     cites a source the sentence before it did not. Read in order, it would give its view to the
     wrong commentator or mantra. A word that points at a person or a work ("he", "this
     translation") needs only the same work; one that points at a place ("there", "in the same
-    context") needs the same work on the same mantra. "Further on" needs the same work."""
+    context") needs the same work on the same mantra. "Further on" needs the same work.
+    `mend` (`attribution` "mend"): "the same commentary" needs only the same work too."""
     text = sentence.text
     later = _points_later(text) or _further_on(text)
     if not (later or _POINTERS.match(text)):
         return False
-    if later or _AT_A_PERSON_OR_WORK.match(text):
+    if later or _AT_A_PERSON_OR_WORK.match(text) or (mend and _THE_SAME_WORK.match(text)):
         cited = {work for work, _ in sources(sentence, passages)}
         return not cited <= {work for work, _ in sources(previous, passages)}
     return not sources(sentence, passages) <= sources(previous, passages)
+
+
+# Words of a work's title that name nothing in particular: the Vedas, kinds of work,
+# languages, titles of respect. They never tell which work a sentence names. The works table
+# gives no author: its titles hold the author's name, in Roman letters.
+_GENERIC_WORDS = (
+    "commentary commentaries commentator translation translator translated translatedto "
+    "bhashya bhashyam bhasya bhasyam bhasha tika anuvad tarjuma vyakhya adhyatmik samhita "
+    "sanhita sukta veda vedas vedam vedic rigveda rigved samaveda samveda samved saama "
+    "yajur yajurveda yajurved atharva atharvaveda atharvaved based basedon from with holy "
+    "english hindi sanskrit bengali marathi gujarati tamil urdu hinglish "
+    "swami pandit acharya maharshi maharishi shri saraswati vidya martand martanda "
+    "vidyamartanda vidyamartand"
+)
+_GENERIC = frozenset(_GENERIC_WORDS.split())
+MIN_NAME_LETTERS = 4
+
+
+def _name_words(text: str) -> set[str]:
+    return {
+        word
+        for word in _WORD.findall(search_key(text))
+        if len(word) >= MIN_NAME_LETTERS and word not in _GENERIC
+    }
+
+
+def named_works(
+    text: str, passages: Mapping[str, Passage], works: Mapping[str, WorkNames]
+) -> set[str]:
+    """The works the writer read that `text` names: by a word of the work's title, such as its
+    author's name, that the title of no other work the writer read holds. A name written in
+    another script than the table's (the table is in Roman letters) names nothing: code does
+    not guess a spelling."""
+    words: dict[str, set[str]] = {}
+    for work_id in {passage.work_id for passage in passages.values()}:
+        names = works.get(work_id)
+        if names is not None:
+            words[work_id] = _name_words(names.title) | _name_words(names.author or "")
+    said = _name_words(text)
+    named: set[str] = set()
+    for work_id, own in words.items():
+        others = set().union(*(o for w, o in words.items() if w != work_id))
+        if said & (own - others):
+            named.add(work_id)
+    return named
+
+
+def borrowed(
+    sentence: Sentence,
+    following: Sentence,
+    passages: Mapping[str, Passage],
+    works: Mapping[str, WorkNames],
+) -> Sentence | None:
+    """The mend of 10 Dec: a sentence with no citation that names a work, followed by a
+    sentence that cites passages of that work only, takes those citations. The writer often
+    opens a commentator's part so ("X's commentary explains ...") and cites in the next
+    sentence; code dropped the first as uncited, and the "he says" after it then pointed at
+    nothing shown (29 of the 56 attribution drops in the 27 asks, and 16 more compared with
+    another commentator's sentence). The sentence borrowed from is not changed. With its
+    citations the sentence gets every check, its own support check too, so it is shown only
+    when the cited passages bear it. None: nothing is borrowed, because the sentence cites
+    something, the next cites nothing or a passage the writer did not read, the next cites
+    more than one work, or the sentence names no work the code is sure of, another work, or
+    more than one."""
+    if sentence.citations or not following.citations:
+        return None
+    if any(c.passage_id not in passages for c in following.citations):
+        return None
+    cited = {passages[c.passage_id].work_id for c in following.citations}
+    if len(cited) != 1 or named_works(sentence.text, passages, works) != cited:
+        return None
+    return sentence.model_copy(update={"citations": list(following.citations)})
 
 
 @dataclass(frozen=True)
@@ -213,6 +305,9 @@ class SentenceRules:
     # Audit 3.1: a sentence the support check gave no verdict (time-out, failure, a verdict
     # left out) is dropped as "unchecked". False keeps D-57: it is shown as not checked.
     withhold_unchecked: bool = False
+    # The mend of 10 Dec (`attribution` "mend"): the wording fix of `points_elsewhere`. False,
+    # the default: the check as before.
+    mend: bool = False
 
     def dropped_by(
         self, sentence: Sentence, previous: Sentence | None = None, *, judged: bool = True
@@ -232,7 +327,9 @@ class SentenceRules:
             return "unknown_mantra"
         if not cites_what_it_names(sentence, self.passages, self.find):
             return "uncited_mantra"
-        if previous is not None and points_elsewhere(sentence, previous, self.passages):
+        if previous is not None and points_elsewhere(
+            sentence, previous, self.passages, mend=self.mend
+        ):
             return "attribution"
         if not judged:
             return None
